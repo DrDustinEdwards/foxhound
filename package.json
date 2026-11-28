@@ -11,7 +11,6 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "check-tokens": "devkit-tokens",
-    "gen:recova-map": "vitest run test/redirect-map.test.ts --update",
     "deploy": "npm run build && wrangler deploy",
     "cf-typegen": "wrangler types",
     "auth:generate": "npx auth@1.7.17 generate --config app/lib/auth/generate.config.ts --output app/db/auth-schema.ts --yes",
