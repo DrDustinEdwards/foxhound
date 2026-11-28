@@ -98,7 +98,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
 }
-@container cap-hero (inline-size >= 60rem) {
+@media (min-width: 60rem) {
   .fh-home-hero[data-aside] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;

@@ -47,6 +47,7 @@ export const TRUST_ITEMS = [
   "Baseline recoveries are free",
   `No fee until ${MATURITY_DAYS}-day maturity`,
   "Disconnect anytime",
+  "Multi-account",
 ];
 
 export interface HomeStat {
