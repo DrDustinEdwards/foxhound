@@ -1,6 +1,5 @@
 import { createSiteApi } from "@dustinedwards/site-api";
 import { runConformance } from "@dustinedwards/site-api/conformance";
-import { memoryLimiter } from "@dustinedwards/site-api/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderPostBody } from "~/lib/blog/markdown.server";
@@ -169,7 +168,7 @@ function setup() {
       media: blogMediaAdapter(env, db),
     },
     key: KEY,
-    limiter: memoryLimiter(),
+    limiter: { limit: async () => ({ success: true }) },
     log: () => {},
   });
   const call = (path: string, init: RequestInit = {}) =>

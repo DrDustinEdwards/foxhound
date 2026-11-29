@@ -1,6 +1,5 @@
 import { createSiteApi } from "@dustinedwards/site-api";
 import { runConformance } from "@dustinedwards/site-api/conformance";
-import { memoryLimiter } from "@dustinedwards/site-api/testing";
 import { d1SiteApiStore } from "@dustinedwards/site-api/store";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -22,7 +21,7 @@ function setup(limit = () => true) {
   const api = createSiteApi({
     adapter: carrelAdapter(db, d1Over(sqlite), { renderDocument: renderDraft }),
     key: KEY,
-    limiter: memoryLimiter(() => limit()),
+    limiter: { limit: async () => ({ success: limit() }) },
     // site-api's own store, so the conformance suite's replay checks run too.
     store: d1SiteApiStore(d1Over(sqlite)),
     log: () => {},
