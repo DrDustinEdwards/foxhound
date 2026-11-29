@@ -1,5 +1,5 @@
 import { barChart } from "enarratio/lite/bar";
-import { formatShortMonth } from "~/lib/intelligence/churn";
+import { formatShortMonth } from "~/lib/dates";
 import type { ChartFit } from "capsomer/react/chart-frame";
 
 export interface ExpiringMonth {

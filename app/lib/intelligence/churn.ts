@@ -1,5 +1,6 @@
 import { dayKey } from "@dustinedwards/site-runtime/time";
 import { lineChart } from "enarratio/lite/line";
+import { formatShortMonth } from "~/lib/dates";
 import type { ChartFit } from "capsomer/react/chart-frame";
 
 // Pure churn-surface helpers, separate from views.server.ts because the churn route's component needs them and a
@@ -9,17 +10,6 @@ export interface ChurnRatePointLike {
   at: Date;
   voluntaryPct: number | null;
   involuntaryPct: number | null;
-}
-
-const MONTH = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-/** "Sep 2025", pinned to UTC so server and browser agree: the churn and expiring-card charts' months, and "Customer since". */
-export function formatShortMonth(date: Date | number): string {
-  return MONTH.format(date);
 }
 
 function formatChurnPct(value: number): string {

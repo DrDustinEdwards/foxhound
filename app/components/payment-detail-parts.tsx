@@ -1,4 +1,4 @@
-import { formatShortMonth } from "~/lib/intelligence/churn";
+import { formatShortMonth } from "~/lib/dates";
 import { formatDate, relative, toMs } from "capsomer/behavior/time";
 import { Form } from "react-router";
 import { ButtonLink } from "capsomer/react/link";
