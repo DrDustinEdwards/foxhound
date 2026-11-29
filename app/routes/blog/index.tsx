@@ -166,11 +166,7 @@ function BlogHero({
           </Link>
         ) : (
           <div className="fh-blog-block-5">
-            {/* Legacy's hand-drawn cover fallback, ported from app/(marketing)/blog/page.tsx.
-                Legacy inlines four literal colors plus a [data-theme="light"] override block.
-                Capsomer's --ground and --accent-text follow the theme, so legacy's override
-                block is not needed. Keeping the literals would also trip check-tokens, which
-                bans raw hex outside the token file. */}
+            {/* The hand-drawn cover fallback, on Capsomer's --ground and --accent-text, which follow the theme. */}
             <svg
               width="100%"
               height="100%"

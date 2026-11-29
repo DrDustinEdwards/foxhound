@@ -1,10 +1,9 @@
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import {
-  DISPUTE_FEE_CAP_CENTS,
-  INVOICE_DAYS_UNTIL_DUE,
-  RECOVERY_MATURITY_DAYS,
-} from "~/lib/constants";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+  DISPUTE_FEE_CAP_LABEL,
+} from "~/lib/billing/page";
+import { INVOICE_DAYS_UNTIL_DUE, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import type { LegalSection } from "capsomer/react/legal-doc";
 
@@ -216,10 +215,10 @@ export const TERMS_USE: LegalSection[] = [
           shown to you for free and never billed. A recovery is billed only once you have held the
           money for {RECOVERY_MATURITY_DAYS} days. A dispute is billed only when Foxhound drafted
           and submitted its evidence, and the fee on one dispute is capped at{" "}
-          {formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")}, converted at Stripe&apos;s rate on the
-          day the dispute resolves. Intelligence and Audit are free with no billing. You will be
-          charged only for results that became billable in the prior billing period. There is no
-          subscription and no fixed charge: a month with no billable result has no invoice.
+          {DISPUTE_FEE_CAP_LABEL}, converted at Stripe&apos;s rate on the day the dispute resolves.
+          Intelligence and Audit are free with no billing. You will be charged only for results that
+          became billable in the prior billing period. There is no subscription and no fixed charge:
+          a month with no billable result has no invoice.
         </p>
         <h3>Credits</h3>
         <p>

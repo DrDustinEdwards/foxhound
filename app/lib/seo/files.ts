@@ -4,7 +4,7 @@ import { INDEXNOW_KEY } from "~/lib/seo/indexnow-key";
 import { SITE_ORIGIN, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 
 // The disallow list covers every authenticated/sensitive Foxhound path (App, Auth, Public-utility,
-// Webhooks, Admin sections of ROUTES.md); everything else (marketing, blog, docs, pricing, /audit)
+// Webhooks, Admin); everything else (marketing, blog, docs, pricing, /audit)
 // is crawlable.
 export const DISALLOW_PATHS = [
   "/console",

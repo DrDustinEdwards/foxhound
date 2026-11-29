@@ -9,7 +9,7 @@ import { session as sessionTable } from "~/db";
  * Point ONE session row at an account.
  *
  * MONEY-ADJACENT, NOT MONEY, so it deliberately does NOT go through
- * MoneyWriteDurableObject. ARCHITECTURE.md's rule is that a write rides the
+ * MoneyWriteDurableObject. A write rides the
  * money DO if it gates billing, is webhook-claim-driven, or links a Stripe
  * account or customer to an account.
  */

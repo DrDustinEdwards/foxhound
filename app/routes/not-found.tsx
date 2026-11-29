@@ -1,6 +1,6 @@
 import { data } from "react-router";
 
-import { MarketingError, recovaWords } from "~/components/error-view";
+import { MarketingError, errorWords } from "~/components/error-view";
 
 import type { Route } from "./+types/not-found";
 
@@ -16,7 +16,7 @@ export function action(): never {
 }
 
 export function meta({ error }: Route.MetaArgs) {
-  return [{ title: `${recovaWords(error, false).title} | Foxhound` }];
+  return [{ title: `${errorWords(error, false).title} | Foxhound` }];
 }
 
 export default function NotFound() {

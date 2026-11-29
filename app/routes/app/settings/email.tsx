@@ -213,7 +213,6 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
             </div>
 
             <div className="fh-mb-6">
-              {/* Recova puts help under the control. */}
               <TextField
                 announce
                 name="replyToEmail"
@@ -226,12 +225,7 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
               />
             </div>
 
-            {/* Legacy's test button, last in the card, at its own width,
-                saying each outcome on itself. It belongs to the test form
-                below. The words are the button's own color: Recova tints them
-                green or red, and a Capsomer status inside a button measured
-                4.18:1 in dark, so the tint waits for the per-site layer. The
-                live region repeats the outcome so it is announced. */}
+            {/* The test button belongs to the test form below. Its words keep the button's own color: a Capsomer status inside a button measured 4.18:1 in dark. The live region repeats the outcome so it is announced. */}
             <div>
               <Button type="submit" form={TEST_FORM_ID} pending={pendingAction === "test-email"}>
                 {pendingAction === "test-email" ? TEST_SENDING : (outcome ?? TEST_IDLE)}
@@ -243,8 +237,7 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
           </div>
         </section>
 
-        {/* Legacy's SaveBar: right-aligned under the card, the result beside
-            the button. The live region is on the page from the start. */}
+        {/* The result beside the button; the live region is on the page from the start. */}
         <SaveBar
           pending={pendingAction === "sender"}
           saved={saveResult?.ok === true}

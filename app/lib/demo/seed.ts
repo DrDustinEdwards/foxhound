@@ -34,9 +34,12 @@ import { healthScoreBand } from "~/lib/intelligence/health-band";
 import { recommendForAccount } from "~/lib/intelligence/recommendations.server";
 import { isBillableDisputeRow, isBillableRecoveryRow } from "~/lib/billing/billable-predicates";
 import { disputeFeeCents, recoveryFeeCents } from "~/lib/billing/fees";
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
+import {
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+  DISPUTE_FEE_CAP_LABEL,
+} from "~/lib/billing/page";
 import { CRON_LOCK_LEASE_MS, DAY_MS, DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 import {
   BOLT_DEMO,
@@ -180,8 +183,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     idPrefix: business.idPrefix,
   });
 
-  // 1) Account + member. billing_exempt + processing_paused = the firewall flags
-  //    (belt and suspenders alongside the demo_ id prefix).
+  // 1) Account + member, with the firewall flags billing_exempt + processing_paused.
   await db.insert(accounts).values({
     id: accountId,
     name: business.name,
@@ -215,8 +217,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     senderName: business.name,
   });
 
-  // 2) Customer portfolio (200 base customers + the net-new dispute customers) + health
-  //    history + predictions for the at-risk subset.
+  // 2) Customers (200 base + net-new dispute ones), health history, at-risk predictions.
   await runBatched(
     db,
     intelligence.customerContext.map((row) => {
@@ -427,7 +428,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
           amountCents: fee,
           feeCents: fee,
           disputeId: d.id,
-          description: `${DISPUTE_FEE_PERCENT}% of a won dispute (capped at ${formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")})`,
+          description: `${DISPUTE_FEE_PERCENT}% of a won dispute (capped at ${DISPUTE_FEE_CAP_LABEL})`,
           createdAt: new Date(now.getTime() - 2 * DAY_MS),
         }),
       );

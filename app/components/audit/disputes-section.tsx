@@ -2,10 +2,8 @@ import { ButtonLink } from "capsomer/react/link";
 import { Panel } from "capsomer/react/panel";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { percent } from "capsomer/behavior/meter";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { anyAbove, formatTotals, type AuditRunView } from "~/lib/audit/render";
-import { DISPUTE_FEE_PERCENT } from "~/lib/billing/page";
-import { DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
+import { DISPUTE_FEE_PERCENT, DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { Headline, StatRow, Unread, type CtaState } from "~/components/audit/section-parts";
 
 type Disputes = NonNullable<AuditRunView["disputes"]>;
@@ -33,7 +31,7 @@ function DisputesCta({ state }: { state: CtaState }) {
     <div className="cap-stack" data-gap="4">
       <p className="fh-small fh-soft">
         Disputes is free until we win. You pay {DISPUTE_FEE_PERCENT}% of disputes we win, capped at{" "}
-        {formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")} per dispute.
+        {DISPUTE_FEE_CAP_LABEL} per dispute.
       </p>
       <div>
         <ButtonLink to="/connect" variant="primary">

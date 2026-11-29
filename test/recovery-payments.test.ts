@@ -152,7 +152,7 @@ describe("recovery payments", () => {
     return (await res.text()).trim().split("\r\n").slice(1);
   }
 
-  it("exports the rows on screen, as Recova's Export CSV does, never every filtered row", async () => {
+  it("exports the rows on screen, never every filtered row", async () => {
     for (let i = 0; i < 30; i++) seed(sqlite, db, { detectedAt: new Date(NOW - (i + 1) * 60_000) });
     expect(await exportRows("/recovery/payments/export.csv")).toHaveLength(25);
     expect(await exportRows("/recovery/payments/export.csv?perPage=10&page=3")).toHaveLength(10);

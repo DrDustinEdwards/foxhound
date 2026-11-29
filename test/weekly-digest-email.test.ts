@@ -139,7 +139,7 @@ describe("the digest content", () => {
         }),
       ).blocks,
     );
-    expect(words).toContain("$50.00 + ¥1,000");
+    expect(words).toContain("$50.00 · ¥1,000");
   });
 });
 

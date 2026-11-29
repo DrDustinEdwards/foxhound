@@ -120,9 +120,7 @@ export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
               />
             </aside>
 
-            {/* Recova wraps this column in <main>; Foxhound renders one main
-                landmark per document from the layout (approved 2026-07-29), so
-                this is a plain div. */}
+            {/* The layout renders the one main landmark, so this is a plain div. */}
             <div className="fh-features-block-4">
               {sections.map((s) => (
                 <section key={s.id} id={s.id} className="fh-features-band">

@@ -386,13 +386,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
             stopHref={viewingAs.stopHref}
           />
         ) : null}
-        {/* Ruling 146: exactly one <main> on every app page. It is the shell's
-            own (AdminShell's main region, #cap-main, the skip link's target),
-            and the page renders inside it. Legacy replaces the SEGMENT's
-            content with its splash and keeps the layout chrome mounted, so the
-            header, menu and footer stay put and only the page swaps. The
-            footer stays below the page, as legacy's SiteFooter is a sibling of
-            the page content. */}
+        {/* Exactly one <main> on every app page: the shell's own (#cap-main, the skip link's target). The splash replaces only the page, so the header, menu and footer stay put. */}
         <div className="fh-app-page">
           {splash ? <RouteSplash mark={{ src: "/icon-512.png", alt: "Foxhound" }} /> : <Outlet />}
         </div>

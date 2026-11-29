@@ -1,3 +1,4 @@
+import { formatShortMonth } from "~/lib/intelligence/churn";
 import { formatDate, relative, toMs } from "capsomer/behavior/time";
 import { Form } from "react-router";
 import { ButtonLink } from "capsomer/react/link";
@@ -176,7 +177,6 @@ export function PaymentTiles({
         <p className="fh-mono fh-title fh-bold cap-num fh-text">
           {failedPayment.customerAgeDays != null ? `${failedPayment.customerAgeDays}d` : "-"}
         </p>
-        {/* Recova shows no subtext below two recovered payments. */}
         {estimatedLtvCents != null ? (
           <p className="fh-mt-2 fh-tiny fh-quiet">
             ~{formatMoney(Math.round(estimatedLtvCents), failedPayment.currency)} est. LTV
@@ -221,11 +221,7 @@ export function PaymentFactPanels({
           {failedPayment.customerSince ? (
             <DetailRow
               label="Customer since"
-              value={failedPayment.customerSince.toLocaleDateString("en-US", {
-                month: "short",
-                year: "numeric",
-                timeZone: "UTC",
-              })}
+              value={formatShortMonth(failedPayment.customerSince)}
             />
           ) : null}
           {failedPayment.resolvedAt ? (

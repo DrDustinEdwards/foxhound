@@ -1,3 +1,4 @@
+import { formatDate } from "capsomer/behavior/time";
 import { pageEnvelope, statusText } from "capsomer/behavior/pagination";
 import { useState } from "react";
 import { data, useNavigation, useRouteLoaderData, useSubmit } from "react-router";
@@ -28,7 +29,7 @@ import "~/site-header.css";
 
 import { personalOutreachCustomerIds } from "~/lib/intelligence/recommendations.server";
 import { accountScope } from "~/lib/auth/context";
-import { formatDetectedDate, paymentStepSummary } from "~/lib/dashboard/recovery-dashboard";
+import { paymentStepSummary } from "~/lib/dashboard/recovery-dashboard";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
   getGlobalPaymentStatusCounts,
@@ -227,7 +228,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
   const confirmLine = (id: string) => {
     const r = rows.find((p) => p.id === id);
     return r
-      ? `${r.customerName ?? r.customerEmail}, ${formatMoney(r.amountCents, r.currency)}, detected ${formatDetectedDate(r.detectedAt)}`
+      ? `${r.customerName ?? r.customerEmail}, ${formatMoney(r.amountCents, r.currency)}, detected ${formatDate(r.detectedAt, { style: "medium" })}`
       : id;
   };
 

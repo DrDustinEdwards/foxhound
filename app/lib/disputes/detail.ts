@@ -1,7 +1,7 @@
+import { DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { humanize } from "@drdustinedwards/site-helpers/text";
-import { DISPUTE_FEE_BPS, DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
+import { DISPUTE_FEE_BPS } from "~/lib/constants";
 import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 // Pure pieces of /disputes/:id, client-safe: no database, no Stripe.
 
@@ -107,7 +107,7 @@ export function splitEvidence(
  */
 export function disputeFeeTerms(): string {
   const pct = DISPUTE_FEE_BPS / 100;
-  return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}% of the disputed amount, capped at ${formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")}`;
+  return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}% of the disputed amount, capped at ${DISPUTE_FEE_CAP_LABEL}`;
 }
 
 /** The line beside a held-back Approve. */

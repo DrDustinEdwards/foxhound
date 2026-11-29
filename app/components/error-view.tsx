@@ -33,7 +33,7 @@ export function ErrorFooter() {
 
 // A 404 is "Page not found"; anything else is "Something went wrong" with the message a route threw with data() (the demo's read-only 405, DEMO_READ_ONLY_MESSAGE), else the status text, else "An unexpected error occurred." (lib/errors/boundary-message). The home link is "Go home".
 export const HOME_LABEL = "Go home";
-export function recovaWords(error: unknown, isDev: boolean): { title: string; text: string } {
+export function errorWords(error: unknown, isDev: boolean): { title: string; text: string } {
   if (isRouteErrorResponse(error) && error.status === 404) {
     return {
       title: "Page not found",
@@ -58,7 +58,7 @@ export function MarketingError({ error }: { error: unknown }) {
   const words =
     status === 410
       ? { title: WITHDRAWN_BLOG_HEADING, text: WITHDRAWN_BLOG_REASON }
-      : recovaWords(error, import.meta.env.DEV);
+      : errorWords(error, import.meta.env.DEV);
   return (
     <div className="fh-cap fh-error-page" data-cap-site="foxhound" data-family="amber">
       <ErrorPage

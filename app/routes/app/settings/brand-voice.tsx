@@ -125,9 +125,7 @@ function CategoryVoice({
         </div>
       </div>
 
-      {/* One hidden field per category carries what actually saves: the
-          textarea when Custom is chosen, the preset otherwise. Legacy's
-          resolvedVoice, same shape. */}
+      {/* One hidden field per category carries what saves: the textarea when Custom is chosen, the preset otherwise. */}
       <input type="hidden" name={voiceFieldName(row.key)} value={submittedVoice(preset, custom)} />
 
       <Select

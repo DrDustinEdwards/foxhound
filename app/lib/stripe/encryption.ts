@@ -1,5 +1,5 @@
-// AES-256-GCM encryption for connected-account Stripe tokens at rest (ARCHITECTURE.md
-// non-negotiable #5: never log decrypted Stripe tokens). The crypto itself now lives in
+// AES-256-GCM encryption for connected-account Stripe tokens at rest; a decrypted
+// token is never logged. The crypto itself now lives in
 // site-runtime ./secret-box (moved there from this file); what is left here binds it to Foxhound's
 // env and its ENCRYPTION_KEY* names. The day a real merchant connects, the same change becomes a
 // migration touching every connected account, because rotating without a key id makes every stored

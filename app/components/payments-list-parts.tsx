@@ -1,5 +1,5 @@
 import { Table } from "capsomer/react/table";
-import { relative, toMs } from "capsomer/behavior/time";
+import { relative, toMs, formatDate } from "capsomer/behavior/time";
 import { Icon, iconArrowRight, iconTrendingUp } from "capsomer/react/icons";
 import { Form } from "react-router";
 import type { Filters } from "~/lib/recovery/payments-page";
@@ -10,7 +10,6 @@ import { Banner } from "capsomer/react/banner";
 import { Glyph, Pill } from "capsomer/react/status";
 import { toggleAllVisible, toggleOne } from "capsomer/behavior/bulk-bar";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { formatDetectedDate } from "~/lib/dashboard/recovery-dashboard";
 import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/recovery/labels";
 import { declineWord, bulkResultLine } from "~/lib/recovery/payments-list";
 import {
@@ -134,8 +133,7 @@ export function PaymentsTable({
         <Table caption="Payments" captionHidden reflow="medium">
           <thead>
             <tr>
-              {/* Recova gates both boxes on !isDemo, so the demo has no
-                        column at all. The 405 middleware is the boundary. */}
+              {/* No select boxes in the demo; the 405 middleware is the boundary. */}
               {!isDemo ? (
                 <th scope="col">
                   <label className="cap-check">
@@ -237,7 +235,7 @@ export function PaymentsTable({
                           {relative(toMs(p.detectedAt), nowMs, "UTC")}
                         </span>
                         <span className="fh-mt-1 fh-line fh-nowrap">
-                          {formatDetectedDate(p.detectedAt)}
+                          {formatDate(p.detectedAt, { style: "medium" })}
                         </span>
                       </span>
                       <Link

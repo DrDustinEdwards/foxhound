@@ -1,3 +1,4 @@
+import { formatDate } from "capsomer/behavior/time";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { appOrigin } from "~/lib/app-origin";
 import {
@@ -158,11 +159,7 @@ export function buildStaleAlertEmail(
 
 export function billingFailureError(failedAccountIds: string[], periodStart: Date): string | null {
   if (failedAccountIds.length === 0) return null;
-  const monthLabel = periodStart.toLocaleString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const monthLabel = formatDate(periodStart, { style: "monthYear" });
   return `${failedAccountIds.length} account(s) failed to invoice for ${monthLabel}: ${failedAccountIds.join(", ")}.`;
 }
 

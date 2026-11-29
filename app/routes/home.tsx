@@ -293,10 +293,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className="fh-mk-wrap">
           <div className="cap-reveal">
             <div className="fh-mb-7-5 fh-center">
-              {/* Recova: "The actual email Recova would send" and "Same AI, same
-                  prompts, same output as the product." The sample runs its own
-                  prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a
-                  fictional customer, so neither claim holds here. */}
+              {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
               <h2 className={H2}>What a Foxhound recovery email looks like</h2>
             </div>
           </div>
@@ -372,10 +369,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {/* From the blog: featured first, then the two latest (legacy section 10
-          of 12, between the trust bar and the closing block). Recova hand-rolls
-          this card here rather than using its BlogPostCard (M3b): a tag, the
-          title and the reading time, no excerpt. Each is a Capsomer panel. */}
+      {/* From the blog: featured first, then the two latest, each a Capsomer panel with a tag, the title and the reading time. */}
       <HomeBlogStrip blogPosts={blogPosts} />
 
       <CtaBand

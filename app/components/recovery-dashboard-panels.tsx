@@ -172,8 +172,7 @@ export function StatCardsPrimary({ w }: { w: RecoveryDashboardWindow }) {
         value={formatAmounts(w.atRiskRevenue)}
         sub={atRiskPct !== null ? `${atRiskPct}% of MRR` : undefined}
       />
-      {/* A rate with nothing failed is no rate: Foxhound shows "-" and says
-          why, where Recova printed 0%. */}
+      {/* A rate with nothing failed is no rate: "-", and why. */}
       <StatCard
         primary
         icon={iconPercent}

@@ -203,7 +203,7 @@ export default [
   }),
   route("og/:params", "./routes/files/og.ts"),
   // The card URL, /og?type=blog&title=...&description=.... Same module as the path form, so it needs its own id.
-  route("og", "./routes/files/og.ts", { id: "og-recova" }),
+  route("og", "./routes/files/og.ts", { id: "og-query" }),
   // The blog's media library (Carrel uploads): an original, or one size for ?w=.
   route("media/*", "./routes/files/media.ts"),
 

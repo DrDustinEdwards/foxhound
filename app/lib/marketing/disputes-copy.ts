@@ -1,25 +1,22 @@
-import { DISPUTE_FEE_PERCENT } from "~/lib/billing/page";
-import { DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
+import { DISPUTE_FEE_PERCENT, DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { DEADLINE_SOON_DAYS, DEADLINE_URGENT_DAYS } from "~/lib/disputes/labels";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 // The /product/disputes copy. Every product fact is read from the engine, never typed: the fee from DISPUTE_FEE_PERCENT, the
-// cap from DISPUTE_FEE_CAP_CENTS, the deadline bands from DEADLINE_SOON_DAYS and DEADLINE_URGENT_DAYS. Where a sentence would
+// cap from DISPUTE_FEE_CAP_LABEL, the deadline bands from DEADLINE_SOON_DAYS and DEADLINE_URGENT_DAYS. Where a sentence would
 // claim more than Foxhound does, the reason is beside the string. Recurring: every submission stands on a person's approval,
 // enforced by the schema (Approve and submit, or auto-submit, which is off by default; app/lib/cron/dispute-auto-submit.ts);
 // triage and the Stripe context are read at intake (app/lib/disputes/triage.ts, context.server.ts); the fee is capped.
 
 const pct = `${DISPUTE_FEE_PERCENT}%`;
-const cap = formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd");
 
 // Submission waits for an approval, and the fee is capped.
-export const DISPUTES_META_DESCRIPTION = `Automated dispute evidence building and Stripe submission once you approve. ${pct} only when you win, capped at ${cap}.`;
+export const DISPUTES_META_DESCRIPTION = `Automated dispute evidence building and Stripe submission once you approve. ${pct} only when you win, capped at ${DISPUTE_FEE_CAP_LABEL}.`;
 
 export const DISPUTES_HERO = {
   headline: `Evidence built automatically.\n${pct} only when you win.`,
   // Foxhound submits only what a person approved.
   sub: "When a dispute opens, Foxhound builds evidence from your recovery history, Stripe signals, and transaction data, then submits it to Stripe once someone on your team approves it. You pay nothing on disputes you lose or accept.",
-  pricing: `${pct} of won disputes, capped at ${cap} · Nothing on losses or accepted disputes · Invoiced monthly`,
+  pricing: `${pct} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} · Nothing on losses or accepted disputes · Invoiced monthly`,
 };
 
 export const DISPUTES_STEPS = [
@@ -63,7 +60,7 @@ export const DISPUTES_BLOCKS = {
 
 export const DISPUTES_PRICING = {
   price: pct,
-  priceLabel: `of disputes Foxhound wins, capped at ${cap} per dispute`,
+  priceLabel: `of disputes Foxhound wins, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute`,
   points: [
     "Nothing on disputes you lose or accept",
     "Evidence built automatically from 5 sources",

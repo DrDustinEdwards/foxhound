@@ -1,3 +1,4 @@
+import { dayKey } from "@dustinedwards/site-runtime/time";
 import { getDb } from "~/db";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -31,6 +32,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     result.payments.map((p) => p.id),
   );
   const csv = buildPaymentsCsv(result.payments, stepCounts);
-  const filename = `foxhound-payments-${new Date(nowMs).toISOString().slice(0, 10)}.csv`;
+  const filename = `foxhound-payments-${dayKey(nowMs, "UTC")}.csv`;
   return csvResponse(csv, filename);
 }

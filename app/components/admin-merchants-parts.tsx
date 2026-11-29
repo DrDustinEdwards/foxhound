@@ -21,7 +21,6 @@ import {
   MERCHANTS_PATH,
   merchantLabel,
   merchantViewPath,
-  moneyWords,
   toggleMessage,
   type MerchantView,
   type ToggleIntent,
@@ -29,6 +28,7 @@ import {
 import type { AdminMerchantRow } from "~/lib/admin/merchants.server";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { merchantHref } from "~/lib/admin/page";
+import { formatAmounts } from "~/lib/money/totals";
 import { recoveryRateBand, recoveryRateStatusTone } from "~/lib/dashboard/recovery-rate";
 import type { Route } from "../routes/admin/merchants/+types/index";
 import type { ActionData } from "../routes/admin/merchants/index";
@@ -157,9 +157,9 @@ function PlatformFigures({ figures, reading }: { figures: Figures; reading: bool
       <dl className="fh-halves" data-cols="5">
         <Figure
           label="Estimated MRR"
-          figure={moneyWords(
+          figure={formatAmounts(
             figures.mrrByCurrency.map((m) => ({ cents: m.totalCents, currency: m.currency })),
-            "No data",
+            { none: "No data" },
           )}
           detail={
             mrrAccounts === 0
@@ -174,12 +174,12 @@ function PlatformFigures({ figures, reading }: { figures: Figures; reading: bool
         />
         <Figure
           label="Total recovered"
-          figure={moneyWords(figures.totalRecovered, "$0.00")}
+          figure={formatAmounts(figures.totalRecovered)}
           detail="All time"
         />
         <Figure
           label="Recovery fees this month"
-          figure={moneyWords(figures.recoveryFeesThisMonth, "$0.00")}
+          figure={formatAmounts(figures.recoveryFeesThisMonth)}
           detail="Invoiced since the 1st (UTC)"
         />
         <Figure
@@ -289,7 +289,7 @@ function MerchantRow({
         )}
       </td>
       <td data-num="" data-label="Recovered">
-        {moneyWords(m.recovered, "None yet")}
+        {formatAmounts(m.recovered, { none: "None yet" })}
       </td>
       <td data-num="" data-drop="1" data-label="Active recoveries">
         {m.activeRecoveriesCount}

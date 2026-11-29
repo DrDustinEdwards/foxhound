@@ -90,8 +90,7 @@ function Block({ block }: { block: DocBlock }) {
           <ol className="cap-steps-list" aria-label="Steps">
             {block.items.map((item, i) => (
               <li key={i} className="cap-step fh-subhead fh-relaxed fh-soft">
-                {/* Recova hand-writes "01", "02"; derived here so a step cannot
-                    be inserted without its number following. */}
+                {/* Derived, so a step cannot be inserted without its number following. */}
                 <span className="cap-step-number fh-brand" aria-hidden="true">
                   {String(i + 1).padStart(2, "0")}
                 </span>

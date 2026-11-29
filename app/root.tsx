@@ -21,7 +21,7 @@ import {
   ErrorFooter,
   errorActions,
   HOME_LABEL,
-  recovaWords,
+  errorWords,
 } from "./components/error-view";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { useNonce } from "@dustinedwards/site-runtime/nonce";
@@ -31,7 +31,7 @@ import { usePageHydrates } from "./lib/page-hydrates";
 import { resolveThemeForRequest } from "./lib/theme.server";
 
 export function meta({ error }: Route.MetaArgs) {
-  return [{ title: error ? `${recovaWords(error, false).title} | Foxhound` : "Foxhound" }];
+  return [{ title: error ? `${errorWords(error, false).title} | Foxhound` : "Foxhound" }];
 }
 
 // The font preloads, also sent as the Early Hints `Link` header (lib/preloads.ts).
@@ -98,16 +98,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             onto each style element it injects. Production serves CSS as <link>
             files and never renders this element. */}
         {import.meta.env.DEV ? <meta property="csp-nonce" nonce={nonce} /> : null}
-        {/* Legacy declares the feed site-wide from its root layout
-            (app/layout.tsx, metadata.alternates.types), so every legacy page
-            carries this link. Foxhound had the feed route but advertised it
-            from nowhere: not here, not the sitemap, not robots.txt, not the
-            llms pair, verified live. A feed nothing points at is shipped but
-            dark, reachable only by guessing the URL. Row F5.
-            The href is relative where legacy's is absolute: legacy hardcodes
-            recovamrr.com, which Foxhound's site-URL discipline bars, and this
-            element has no env access. Relative resolves identically for every
-            feed reader and cannot go stale at the Phase 9 cutover. */}
+        {/* The feed, advertised site-wide. Relative, since this element has no env access; it resolves the same for every feed reader. */}
         <link rel="alternate" type="application/rss+xml" href="/feed.rss" />
         <Meta />
         <Links />
@@ -135,7 +126,7 @@ export default function App() {
 // Capsomer's error page under Foxhound's wordmark bar (components/error-view.tsx), with dashboard and demo links under its message. A missed address and the blog's 410 never reach here: the marketing layout's catch-all and the blog post route answer them (MarketingError).
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const routeError = isRouteErrorResponse(error) ? error : null;
-  const { title, text } = recovaWords(error, import.meta.env.DEV);
+  const { title, text } = errorWords(error, import.meta.env.DEV);
   return (
     <div
       className="fh-page-frame fh-cap fh-error-page"

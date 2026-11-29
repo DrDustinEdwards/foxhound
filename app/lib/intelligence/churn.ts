@@ -1,3 +1,4 @@
+import { dayKey } from "@dustinedwards/site-runtime/time";
 import { lineChart } from "enarratio/lite/line";
 import type { ChartFit } from "capsomer/react/chart-frame";
 
@@ -16,8 +17,8 @@ const MONTH = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-/** "Sep 2025": a snapshot's month, pinned to UTC so server and browser agree. Shared by the chart's axis table and text alternative. */
-function formatChurnMonth(date: Date | number): string {
+/** "Sep 2025", pinned to UTC so server and browser agree: the churn and expiring-card charts' months, and "Customer since". */
+export function formatShortMonth(date: Date | number): string {
   return MONTH.format(date);
 }
 
@@ -35,7 +36,7 @@ function seriesSentence(
   const first = present[0];
   const last = present[present.length - 1];
   const at = (p: ChurnRatePointLike) =>
-    `${formatChurnPct(pick(p) as number)} in ${formatChurnMonth(p.at)}`;
+    `${formatChurnPct(pick(p) as number)} in ${formatShortMonth(p.at)}`;
   if (present.length === 1) return `${name} churn was ${at(first)}`;
   return `${name} churn went from ${at(first)} to ${at(last)}`;
 }
@@ -45,8 +46,8 @@ function seriesSentence(
  *  is a gap, never a zero. */
 export function churnRateAlt(points: readonly ChurnRatePointLike[]): string {
   if (points.length === 0) return "Monthly churn rate: no snapshots yet.";
-  const start = formatChurnMonth(points[0].at);
-  const end = formatChurnMonth(points[points.length - 1].at);
+  const start = formatShortMonth(points[0].at);
+  const end = formatShortMonth(points[points.length - 1].at);
   const window = start === end ? start : `${start} to ${end}`;
   const involuntary = seriesSentence("Involuntary", points, (p) => p.involuntaryPct);
   const voluntary = seriesSentence("voluntary", points, (p) => p.voluntaryPct);
@@ -69,7 +70,7 @@ export function drawChurnRate(
   fit: ChartFit = {},
 ): string {
   const data: ChurnRow[] = points.flatMap((p) => {
-    const Month = p.at.toISOString().slice(0, 10);
+    const Month = dayKey(p.at, "UTC");
     return [
       { Month, series: "Involuntary" as const, rate: p.involuntaryPct },
       { Month, series: "Voluntary" as const, rate: p.voluntaryPct },
@@ -88,7 +89,7 @@ export function drawChurnRate(
     // Enarratio has no tick format, so ticks read as plain numbers under an axis label naming the unit.
     yLabel: "Churn rate (%)",
     formatValue: formatChurnPct,
-    formatX: formatChurnMonth,
+    formatX: formatShortMonth,
     alt: churnRateAlt(points),
     hoverTitles: false,
     width,

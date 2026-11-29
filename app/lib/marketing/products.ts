@@ -1,9 +1,11 @@
 // Shared product metadata. The home page's product cards take key, name and href (copy in home-copy.ts); the /products hub
 // (app/routes/products/index.tsx) takes the same, with its card copy from products-hub.ts. Each href is a /product/<name> page.
 
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
-import { DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import {
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+  DISPUTE_FEE_CAP_LABEL,
+} from "~/lib/billing/page";
 
 import {
   DECLINE_CATEGORY_COUNT_WORD,
@@ -48,7 +50,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
     description:
       "Evidence drafted for every dispute. You approve every submission before it reaches Stripe, or turn on auto-submit.",
     price: `${DISPUTE_FEE_PERCENT}%`,
-    priceLabel: `of won disputes, capped at ${formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")}`,
+    priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL}`,
     href: "/product/disputes",
   },
   intelligence: {

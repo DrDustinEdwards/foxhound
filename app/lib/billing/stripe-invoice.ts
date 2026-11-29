@@ -1,3 +1,4 @@
+import { formatDate } from "capsomer/behavior/time";
 import { and, eq, notInArray } from "drizzle-orm";
 import type Stripe from "stripe";
 
@@ -104,11 +105,7 @@ function hasDefaultPaymentMethod(customer: CustomerPaymentMethodFields): boolean
 }
 
 function platformInvoiceDescription(periodStart: Date): string {
-  const month = periodStart.toLocaleString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const month = formatDate(periodStart, { style: "monthYear" });
   return `Foxhound: ${month}`;
 }
 

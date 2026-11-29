@@ -1,3 +1,4 @@
+import { formatDate } from "capsomer/behavior/time";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import type Stripe from "stripe";
 
@@ -65,15 +66,6 @@ export function currentHealthProblems(health: AccountHealth): HealthProblem[] {
  *  which shows Stripe's own banner for whatever it needs. */
 export const STRIPE_DASHBOARD_URL = "https://dashboard.stripe.com/";
 
-function formatDeadline(at: Date): string {
-  return at.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
-
 /** One sentence per problem, each stating only what the event said. Pure. */
 export function healthProblemLines(problems: HealthProblem[], health: AccountHealth): string[] {
   const lines: string[] = [];
@@ -97,7 +89,7 @@ export function healthProblemLines(problems: HealthProblem[], health: AccountHea
   }
   if (health.currentDeadline) {
     lines.push(
-      `Stripe's current deadline for this account is ${formatDeadline(health.currentDeadline)}.`,
+      `Stripe's current deadline for this account is ${formatDate(health.currentDeadline, { style: "medium" })}.`,
     );
   }
   return lines;

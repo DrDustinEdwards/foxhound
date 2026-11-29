@@ -172,9 +172,7 @@ export function AuditRecoverySection({
               <Unread label="Expiring cards (through next month)" />
             ) : (
               <>
-                {/* Truthfulness fix: Recova labels this "(next 30 days)", but the
-                    engine counts cards already expired and those expiring this
-                    month or next (app/lib/audit/engine.ts computeExpiringCards). */}
+                {/* The engine counts cards already expired and those expiring this month or next (computeExpiringCards), hence "through next month". */}
                 <StatRow
                   label="Expiring cards (through next month)"
                   primary={formatTotals(expiring.mrrAtRisk, cur)}

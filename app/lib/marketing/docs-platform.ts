@@ -1,9 +1,11 @@
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
+import {
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+  DISPUTE_FEE_CAP_LABEL,
+} from "~/lib/billing/page";
 import {
   AUDIT_LOOKBACK_DAYS,
-  DISPUTE_FEE_CAP_CENTS,
   EXPIRING_CARD_DAYS_AHEAD,
   CUSTOMER_EMAILS_TOGGLE_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
@@ -279,7 +281,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Roles" },
         "Each person on an account is its Owner or a Member. The owner invites and removes members and cannot be removed. Only the owner connects or disconnects Stripe, puts the card on file for billing, creates or revokes API keys, turns dispute auto-submit on or off, accepts a dispute, and cancels the account. Every other setting is open to every member.",
         { kind: "h3", text: "Billing and subscription" },
-        `Each monthly run bills the prior month's matured recoveries, meaning recoveries held for ${RECOVERY_MATURITY_DAYS} or more days, at ${RECOVERY_FEE_PERCENT}%. Recoveries Stripe would have gotten on its own are never billed. Disputes are billed at ${DISPUTE_FEE_PERCENT}% of wins only, capped at ${formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")} per dispute. Intelligence and the audit are always free.`,
+        `Each monthly run bills the prior month's matured recoveries, meaning recoveries held for ${RECOVERY_MATURITY_DAYS} or more days, at ${RECOVERY_FEE_PERCENT}%. Recoveries Stripe would have gotten on its own are never billed. Disputes are billed at ${DISPUTE_FEE_PERCENT}% of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and the audit are always free.`,
         "A payment method goes on file once, under Billing. Invoices and the full evidence ledger are visible there at any time.",
         { kind: "h3", text: "Cancellation" },
         "Cancel account under Danger zone in Settings and My account stops the work. Only the account's owner sees it. Every Stripe connection on the account is disconnected, no further sequence runs, and the recoveries Foxhound already attributed still invoice. Your billing history and the evidence behind it are left intact.",

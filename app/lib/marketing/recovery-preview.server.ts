@@ -1,11 +1,11 @@
 import { formatDate, relative, toMs } from "capsomer/behavior/time";
 import { isBillableRecoveryRow } from "~/lib/billing/billable-predicates";
-import { recoveryFeeCents } from "~/lib/billing/fees";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { DAY_MS, type DeclineCategory, RECOVERY_MATURITY_MS } from "~/lib/constants";
 import { recoveryRateBand, recoveryRateTone } from "~/lib/dashboard/recovery-rate";
-import { groupSumByCurrency } from "~/lib/money/totals";
+import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
+import { roiColumn } from "~/lib/dashboard/recovery-dashboard";
 import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { buildTeamflowBase } from "~/lib/demo/customer-roster";
 import { buildRecoverySeed } from "~/lib/demo/recovery-seed";
@@ -21,7 +21,7 @@ import { percent } from "capsomer/behavior/meter";
 // The data behind the /product/recovery previews: the demo account's seed, never a merchant's rows. Foxhound builds the Teamflow
 // account its demo runs on (app/lib/demo/, pure builders, no database or Stripe) and reads it the way the merchant dashboard
 // reads its own rows: Recovered (30d) as listRecoveredWithFailureContext (renewal noise left out); Currently at risk as
-// listActiveFailedPayments; Recovery rate as getRecoveryDashboardWindow with recoveryRateBand's word; ROI as recoveryFeeCents on
+// listActiveFailedPayments; Recovery rate as getRecoveryDashboardWindow with recoveryRateBand's word; ROI as the dashboard's roiColumn on
 // Foxhound-attributed recoveries (all time: the billable ones, as the dashboard's RoiWidget; this month: every attributed
 // recovery since the 1st); Payments as the eight most recent failures (listRecentFailedPayments) with their steps. Strings are
 // formatted here, on the server, so the page renders the same text on the server and in the browser.
@@ -29,24 +29,18 @@ import { percent } from "capsomer/behavior/meter";
 const PREVIEW_PAYMENT_ROWS = 8;
 
 function money(rows: { amountCents: number; currency: string }[]): string {
-  // One computation for a money total. The demo bills in one currency; a second would be a seed change.
-  const [first] = groupSumByCurrency(
-    rows.map((r) => ({ currency: r.currency, cents: r.amountCents })),
+  return formatAmounts(
+    groupSumByCurrency(rows.map((r) => ({ currency: r.currency, cents: r.amountCents }))),
   );
-  return formatMoney(first?.cents ?? 0, first?.currency ?? "usd");
 }
 
-function roiColumn(rows: { amountCents: number; currency: string }[]): RoiColumn {
-  const [total] = groupSumByCurrency(
-    rows.map((r) => ({ currency: r.currency, cents: r.amountCents })),
-  );
-  const cents = total?.cents ?? 0;
-  const currency = total?.currency ?? "usd";
-  const fee = recoveryFeeCents(cents);
+/** The dashboard's ROI arithmetic (roiColumn), written out. The demo seed refunds nothing. */
+function roiWords(rows: { amountCents: number; currency: string }[]): RoiColumn {
+  const roi = roiColumn(rows.map((r) => ({ ...r, refundedCents: 0 })));
   return {
-    recovered: formatMoney(cents, currency),
-    fee: formatMoney(fee, currency),
-    kept: formatMoney(cents - fee, currency),
+    recovered: formatAmounts(roi.recovered),
+    fee: formatAmounts(roi.fee),
+    kept: formatAmounts(roi.kept),
   };
 }
 
@@ -144,8 +138,8 @@ function buildRecoveryPreview(now: Date): RecoveryPreview {
     },
     roi: {
       feePct: RECOVERY_FEE_PERCENT,
-      thisMonth: roiColumn(thisMonth),
-      allTime: roiColumn(billable),
+      thisMonth: roiWords(thisMonth),
+      allTime: roiWords(billable),
     },
     payments: { totalCount: failures.length, activeCount: active.length, rows },
   };

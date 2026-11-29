@@ -171,8 +171,7 @@ export function RecoveryCalculator() {
                   <span data-calc="netGainAnnual">{`+${fmt(netGainAnnual)}`}</span>
                   <span className="fh-caption fh-regular fh-quiet">/yr</span>
                 </p>
-                {/* Recova dims this line to 70%, which takes it and its "/mo" under
-                4.5:1 in both themes (measured 3.02 and 3.29). Full strength here. */}
+                {/* Full strength: at 70% this line and its "/mo" measure under 4.5:1 in both themes (3.02 and 3.29). */}
                 <p className="fh-calc-text fh-mono fh-subhead fh-medium fh-success">
                   <span data-calc="netGain">{`+${fmt(netGain)}`}</span>
                   <span className="fh-tiny fh-regular fh-quiet">/mo</span>

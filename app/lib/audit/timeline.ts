@@ -1,4 +1,5 @@
 import { barChart } from "enarratio/lite/bar";
+import { formatShortMonth } from "~/lib/intelligence/churn";
 import type { ChartFit } from "capsomer/react/chart-frame";
 
 export interface ExpiringMonth {
@@ -16,12 +17,7 @@ export function expiringCardsMonths(expiresByMonth: Record<string, number>): Exp
     .slice(0, 4)
     .map(([ym, count]) => {
       const [y, m] = ym.split("-");
-      const label = new Date(Date.UTC(Number(y), Number(m) - 1, 1)).toLocaleDateString("en-US", {
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      });
-      return { label, count };
+      return { label: formatShortMonth(Date.UTC(Number(y), Number(m) - 1, 1)), count };
     });
 }
 

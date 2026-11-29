@@ -1,4 +1,4 @@
-import { Icon, iconArrowRight } from "capsomer/react/icons";
+import { Arrow } from "~/components/home-parts";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Link } from "capsomer/react/link";
 
@@ -79,11 +79,6 @@ export default function DocsIndexPage() {
 }
 
 const CROSS_LINK = "fh-hover-group fh-docs-cross fh-brand";
-
-/** The 13px arrow, nudged on the link's hover. Decorative. */
-function Arrow() {
-  return <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />;
-}
 
 /** One guide card: Capsomer's linked panel, the whole-card link, at its p-5 and 8px corners. The card takes the amber edge under the pointer without the lift, so the lift is off. "group" carries no style; it drives the arrow's nudge. */
 function GuideCard({ guide }: { guide: DocGuide }) {

@@ -1,12 +1,13 @@
 // Pure: no env, no database, no clock, built on Capsomer's blocks. Its link is a digest token:
 // following it switches off this account's digest and suppresses no address.
 
+import { formatDate } from "capsomer/behavior/time";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import type { Block } from "capsomer/email";
 
 import { recoveryFooterNote } from "~/lib/email/templates";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import type { CurrencyAmount } from "~/lib/money/totals";
+import { formatAmounts, type CurrencyAmount } from "~/lib/money/totals";
 import { percent } from "capsomer/behavior/meter";
 
 export const DIGEST_TEMPLATE = "weekly_digest";
@@ -64,23 +65,11 @@ export function resolveDigestCurrency(
   return failed[0]?.currency ?? "usd";
 }
 
-/** Per-currency totals joined ("$693.00 + €40.00"), or zero in the account's
- *  currency when there is nothing to total. */
-function formatAmounts(amounts: CurrencyAmount[], fallbackCurrency: string): string {
-  const shown = amounts.filter((a) => a.cents !== 0);
-  if (shown.length === 0) return formatMoney(0, fallbackCurrency);
-  return shown.map((a) => formatMoney(a.cents, a.currency)).join(" + ");
-}
-
 /**
  * Intelligence is on for every account, so it is always `platform`. The date is formatted in UTC.
  */
 function digestSubject(input: { now: Date }): string {
-  const date = input.now.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  const date = formatDate(input.now, { year: false });
   return `Your weekly platform report: ${date}`;
 }
 
@@ -91,13 +80,13 @@ function row(label: string, value: string): Block {
 function disputesSection(input: DigestInput): Block[] {
   if (!input.disputesActive || input.openDisputeCount === 0) return [];
   const noun = input.openDisputeCount === 1 ? "dispute" : "disputes";
-  const amount = formatAmounts(input.openDisputeAmounts, input.currency);
+  const amount = formatAmounts(input.openDisputeAmounts, { currency: input.currency });
   return [
     { type: "paragraph", text: "Disputes" },
     {
       type: "paragraph",
       text:
-        `${input.openDisputeCount} open ${noun} totaling ${amount} need a response. ` +
+        `${input.openDisputeCount} open ${noun} totaling ${amount} ${input.openDisputeCount === 1 ? "needs" : "need"} a response. ` +
         "Foxhound has staged evidence for each.",
     },
     { type: "button", label: "View disputes \u2192", url: `${input.baseUrl}/disputes/dashboard` },
@@ -137,21 +126,16 @@ function intelligenceSection(input: DigestInput): Block[] {
 /** Pure. */
 function buildDigestBlocks(input: DigestInput): Block[] {
   const rate = percent(input.totalRecovered, input.totalFailed);
-  const weekEnding = input.now.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  const weekEnding = formatDate(input.now, { style: "weekday" });
 
   return [
     { type: "fine", text: `Week ending ${weekEnding}` },
     { type: "heading", text: "Your recovery summary" },
-    row("Revenue recovered", formatAmounts(input.recoveredRevenue, input.currency)),
+    row("Revenue recovered", formatAmounts(input.recoveredRevenue, { currency: input.currency })),
     row("Recovery rate", `${rate}%`),
     row("Failed payments detected", String(input.totalFailed)),
     row("Payments recovered", String(input.totalRecovered)),
-    row("Revenue at risk", formatAmounts(input.atRiskRevenue, input.currency)),
+    row("Revenue at risk", formatAmounts(input.atRiskRevenue, { currency: input.currency })),
     row("Active recovery sequences", String(input.activeCount)),
     row("Recovery emails sent", String(input.emailsSent)),
     row("Active win-back sequences", String(input.winBackCount)),
@@ -162,7 +146,7 @@ function buildDigestBlocks(input: DigestInput): Block[] {
       ? [
           row(
             "Open disputes",
-            `${input.openDisputeCount}, ${formatAmounts(input.openDisputeAmounts, input.currency)}`,
+            `${input.openDisputeCount}, ${formatAmounts(input.openDisputeAmounts, { currency: input.currency })}`,
           ),
         ]
       : []),

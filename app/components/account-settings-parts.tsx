@@ -1,3 +1,4 @@
+import { moneyInputValue } from "@dustinedwards/site-runtime/money";
 import { ButtonLink } from "capsomer/react/link";
 import { useState } from "react";
 import { Form, useNavigation, useSearchParams } from "react-router";
@@ -62,10 +63,6 @@ function industryOptions(stored: string | null) {
   return options;
 }
 
-function mrrDollars(cents: number | null): string {
-  return cents === null ? "" : String(cents / 100);
-}
-
 export function ProfileForm({
   account,
   result,
@@ -91,7 +88,6 @@ export function ProfileForm({
       {/* AccountNameSection */}
       <section className="cap-panel">
         <div className="cap-panel-body">
-          {/* Recova puts help under the control. */}
           <TextField
             announce
             label="Account name"
@@ -153,7 +149,7 @@ export function ProfileForm({
                     type="number"
                     name="merchantMrrSelfReported"
                     className="cap-input"
-                    defaultValue={mrrDollars(account.merchantMrrSelfReported)}
+                    defaultValue={moneyInputValue(account.merchantMrrSelfReported, "usd")}
                     placeholder="0"
                     min="0"
                     step="any"

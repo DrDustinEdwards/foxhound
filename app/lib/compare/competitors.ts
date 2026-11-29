@@ -1,18 +1,17 @@
 // Competitor comparison data for /compare (Phase 6 Pass 3, net-new).
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
-import { DISPUTE_FEE_CAP_CENTS, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
+import {
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+  DISPUTE_FEE_CAP_LABEL,
+} from "~/lib/billing/page";
+import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import {
   DECLINE_CATEGORY_COUNT_WORD_LOWER,
   RECOVERY_SEQUENCE_DAYS,
 } from "~/lib/marketing/decline-categories";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
-// SOURCING DISCIPLINE (TASK-foxhound-phase6.md): every Foxhound-side row is
-// stated plainly from PRICING.md/DESIGN.md canon. Every competitor-side claim
-// is reconciled against recova/phase6-content-comparisons.md (the dedicated
-// content pass's researched facts), or omitted outright rather than invented.
-//
-// A price that cannot be re-read on the vendor's page comes out rather than
-// being guessed.
+// Every Foxhound-side row is stated from PRICING.md and DESIGN.md. A competitor
+// claim or price that cannot be re-read on the vendor's page comes out rather
+// than being guessed.
 
 interface ComparisonRow {
   dimension: string;
@@ -46,7 +45,6 @@ export interface CompetitorDef {
 const COMPETITOR_PRICES_CHECKED = "2026-10-30";
 
 const recoveryFee = `${RECOVERY_FEE_PERCENT}%`;
-const disputeCap = formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd");
 
 const FOXHOUND_PRICING_ROW: ComparisonRow = {
   dimension: "Pricing model",
@@ -206,7 +204,7 @@ export const COMPETITORS: Record<string, CompetitorDef> = {
       },
       {
         dimension: "Disputes",
-        foxhound: `Evidence drafted automatically, human-approved, ${DISPUTE_FEE_PERCENT}% of wins capped at ${disputeCap}.`,
+        foxhound: `Evidence drafted automatically, human-approved, ${DISPUTE_FEE_PERCENT}% of wins capped at ${DISPUTE_FEE_CAP_LABEL}.`,
         competitor: "Not the product's primary focus.",
       },
     ],

@@ -6,51 +6,48 @@ import {
   CRON_SCHEDULE_RECOVERY_TICK,
   CRON_SCHEDULE_WEEKLY,
 } from "~/lib/constants";
-import { cronWeekdayIndex } from "~/lib/admin/crons";
+import { parseCronSchedule, WEEKDAYS, type CronShape } from "~/lib/admin/crons";
 import { ordinal } from "~/lib/billing/page";
 import { capitalize, plural } from "@drdustinedwards/site-helpers/text";
 
-function cronEveryMinutes(expr: string): number {
-  const m = /^\*\/(\d+) \* \* \* \*$/.exec(expr);
-  if (!m) throw new Error(`not an every-N-minutes schedule: ${expr}`);
-  return Number(m[1]);
+function shapeOf(expr: string): CronShape {
+  const shape = parseCronSchedule(expr);
+  if (!shape) throw new Error(`no cadence word for schedule: ${expr}`);
+  return shape;
 }
 
-function cronIsDaily(expr: string): boolean {
-  return /^\d+ \d+ \* \* \*$/.test(expr);
+function cronEveryMinutes(expr: string): number {
+  const shape = shapeOf(expr);
+  if (shape.kind !== "every") throw new Error(`not an every-N-minutes schedule: ${expr}`);
+  return shape.minutes;
 }
+
+const CADENCE = { every: "", daily: "nightly", weekly: "weekly", monthly: "monthly" } as const;
 
 /** The cadence word for a schedule: "nightly" for a daily run (daily jobs run at night, UTC), "weekly", "monthly", or "every N minutes". */
 function cronCadence(expr: string): string {
-  if (/^\*\/\d+ \* \* \* \*$/.test(expr)) return `every ${cronEveryMinutes(expr)} minutes`;
-  if (cronIsDaily(expr)) return "nightly";
-  if (/^\d+ \d+ \* \* \w+$/.test(expr)) return "weekly";
-  if (/^\d+ \d+ \d+ \* \*$/.test(expr)) return "monthly";
-  throw new Error(`no cadence word for schedule: ${expr}`);
+  const shape = shapeOf(expr);
+  return shape.kind === "every" ? `every ${shape.minutes} minutes` : CADENCE[shape.kind];
 }
 
 /** When in its period a schedule runs: "the 1st of each month", "each Tuesday", "each night". */
 function cronWhen(expr: string): string {
-  const cadence = cronCadence(expr);
-  if (cadence === "monthly") return `the ${ordinal(cronMonthDay(expr))} of each month`;
-  if (cadence === "weekly") return `each ${cronWeekday(expr)}`;
-  if (cadence === "nightly") return "each night";
-  return cadence;
+  const shape = shapeOf(expr);
+  if (shape.kind === "monthly") return `the ${ordinal(shape.day)} of each month`;
+  if (shape.kind === "weekly") return `each ${WEEKDAYS[shape.weekday]}`;
+  if (shape.kind === "daily") return "each night";
+  return cronCadence(expr);
 }
-
-function cronMonthDay(expr: string): number {
-  const m = /^\d+ \d+ (\d+) \* \*$/.exec(expr);
-  if (!m) throw new Error(`not a monthly schedule: ${expr}`);
-  return Number(m[1]);
-}
-
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function cronWeekday(expr: string): string {
-  const m = /^\d+ \d+ \* \* (\w+)$/.exec(expr);
-  const day = m ? cronWeekdayIndex(m[1]) : null;
-  if (day === null) throw new Error(`not a weekly schedule: ${expr}`);
-  return WEEKDAYS[day];
+  const shape = shapeOf(expr);
+  if (shape.kind !== "weekly") throw new Error(`not a weekly schedule: ${expr}`);
+  return WEEKDAYS[shape.weekday];
+}
+
+/** "daily" for a daily schedule, else its cadence word. */
+function dailyOr(expr: string): string {
+  return shapeOf(expr).kind === "daily" ? "daily" : cronCadence(expr);
 }
 
 export function minutesText(minutes: number): string {
@@ -66,10 +63,8 @@ export function featureCadence() {
   const nightly = cronCadence(CRON_SCHEDULE_DAILY);
   const Nightly = capitalize(nightly);
   // Expiring cards run on their own schedule.
-  const CardsCadence = capitalize(
-    cronIsDaily(CRON_SCHEDULE_EXPIRING_CARDS) ? "daily" : cronCadence(CRON_SCHEDULE_EXPIRING_CARDS),
-  );
-  const daily = cronIsDaily(CRON_SCHEDULE_DAILY) ? "daily" : cronCadence(CRON_SCHEDULE_DAILY);
+  const CardsCadence = capitalize(dailyOr(CRON_SCHEDULE_EXPIRING_CARDS));
+  const daily = dailyOr(CRON_SCHEDULE_DAILY);
   const monthly = cronCadence(CRON_SCHEDULE_MONTHLY);
   const Monthly = capitalize(monthly);
   const auditCadence = cronCadence(CRON_SCHEDULE_MONTHLY_AUDIT);

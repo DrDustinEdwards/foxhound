@@ -1,7 +1,6 @@
 // The admin Merchants page's pure helpers (not a .server module: the page renders them).
 
 import { PAUSE_REASON_BRAKE } from "~/lib/admin/brake";
-import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 export const MERCHANTS_PATH = "/admin/merchants";
 const MERCHANTS_ACTION = `${MERCHANTS_PATH}?index`;
@@ -85,19 +84,6 @@ export const CONNECTION_WORDS = {
   disconnected: "Disconnected",
   never_connected: "Never connected",
 } as const;
-
-/**
- * Amounts in several currencies are never added together: each is said once,
- * joined with a plus.
- */
-export function moneyWords(
-  amounts: ReadonlyArray<{ cents: number; currency: string }>,
-  none: string,
-): string {
-  return amounts.length === 0
-    ? none
-    : amounts.map((m) => formatMoney(m.cents, m.currency)).join(" + ");
-}
 
 export type ToggleIntent = "billing-exempt" | "processing-paused";
 

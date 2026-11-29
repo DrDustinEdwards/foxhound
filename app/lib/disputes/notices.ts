@@ -1,11 +1,12 @@
+import { DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { plural, titleCase } from "@drdustinedwards/site-helpers/text";
 import { isoDay } from "@drdustinedwards/site-helpers/xml";
 
 import { DISPUTE_AUTO_SUBMIT_HOURS } from "~/lib/disputes/approval";
 import { disputeFeeCents } from "~/lib/billing/fees";
-import { CRON_SCHEDULE_MONTHLY, DISPUTE_FEE_BPS, DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
+import { CRON_SCHEDULE_MONTHLY, DISPUTE_FEE_BPS } from "~/lib/constants";
 import { recoveryFooterNote, type EmailNotice } from "~/lib/email/templates";
-import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 export const DISPUTE_CREATED_TEMPLATE = "merchant_dispute_created";
 export const DISPUTE_REMINDER_TEMPLATE = "merchant_dispute_reminder";
@@ -211,9 +212,7 @@ function wonFeeTerms(amountCents: number, feeCents: number): string {
   const pct = DISPUTE_FEE_BPS / 100;
   const terms = `${Number.isInteger(pct) ? pct : pct.toFixed(1)}% of the saved amount`;
   const uncapped = disputeFeeCents(amountCents, Number.POSITIVE_INFINITY);
-  return feeCents < uncapped
-    ? `${terms}, capped at ${formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")}`
-    : terms;
+  return feeCents < uncapped ? `${terms}, capped at ${DISPUTE_FEE_CAP_LABEL}` : terms;
 }
 
 export function outcomeNotice(input: OutcomeNoticeInput): NoticeMail {

@@ -1,11 +1,8 @@
 import { classifyDecline, isRetryable } from "~/lib/recovery/decline";
 import type { DeclineCategory } from "~/lib/constants";
 
-// The seeded code list for the /decline-codes library. Synced to the full
-// 32-code set researched in recova/phase6-content-decline-codes.md, plus
-// card_error (present in decline.ts's NETWORK_CODES but not covered by that
-// content doc; card_error's copy is hand-written in content.ts, grounded in
-// ordinary payments-industry knowledge, matching the doc's tone).
+// The seeded code list for the /decline-codes library: 32 researched codes plus
+// card_error (in decline.ts's NETWORK_CODES; its copy is hand-written in content.ts).
 export interface DeclineCodeMeta {
   code: string;
   displayName: string;

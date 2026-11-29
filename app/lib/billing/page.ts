@@ -1,4 +1,5 @@
-import { DISPUTE_FEE_BPS, RECOVERY_FEE_BPS } from "~/lib/constants";
+import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import { DISPUTE_FEE_BPS, DISPUTE_FEE_CAP_CENTS, RECOVERY_FEE_BPS } from "~/lib/constants";
 
 // What /billing shows, in the shapes its sections render. Pure and client-safe:
 // the rows themselves are built on the server (page.server.ts) and these are
@@ -8,6 +9,8 @@ const BPS_PER_PERCENT = 100;
 
 export const RECOVERY_FEE_PERCENT = RECOVERY_FEE_BPS / BPS_PER_PERCENT;
 export const DISPUTE_FEE_PERCENT = DISPUTE_FEE_BPS / BPS_PER_PERCENT;
+/** "$500": the per-dispute fee cap as every page says it. */
+export const DISPUTE_FEE_CAP_LABEL = formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd");
 
 /** 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... */
 export function ordinal(n: number): string {
@@ -23,15 +26,6 @@ export function ordinal(n: number): string {
     default:
       return `${n}th`;
   }
-}
-
-export function formatInvoiceDate(ms: number): string {
-  return new Date(ms).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }
 
 /**

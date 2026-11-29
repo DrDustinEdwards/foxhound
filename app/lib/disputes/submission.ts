@@ -130,7 +130,7 @@ export interface DisputeSubmissionContext {
 
 /**
  * Default IO: decrypt the connection token, build the connected client, submit.
- * Never logs the token (ARCHITECTURE.md non-negotiable #5).
+ * Never logs the token.
  */
 export async function submitDisputeEvidence(
   env: Env,

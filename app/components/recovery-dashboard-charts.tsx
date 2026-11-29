@@ -1,6 +1,7 @@
 // The recovery dashboard's charts (routes/app/recovery/index.tsx split): rate,
 // revenue, decline breakdown, email category and timing. Presentational.
 
+import { formatDate } from "capsomer/behavior/time";
 import { areaChart } from "enarratio/lite/area";
 import { barChart } from "enarratio/lite/bar";
 import { sparkline } from "enarratio/lite/sparkline";
@@ -16,7 +17,6 @@ import {
   declineRowText,
   emailCategoryAlt,
   emailCategoryRows,
-  formatShortDate,
   recoveredRevenueAlt,
   recoveryTimingAlt,
 } from "~/lib/dashboard/recovery-dashboard";
@@ -34,7 +34,7 @@ function recoveryRateAlt(points: readonly DailyRatePoint[], rangeLabel: string):
   if (!present.length) return `Recovery rate, ${rangeLabel}: no failed payments in this range yet.`;
   return describeSeries({
     what: `Running recovery rate, ${rangeLabel}`,
-    x: present.map((p) => formatShortDate(p.date)),
+    x: present.map((p) => formatDate(p.date, { style: "monthDay" }) ?? ""),
     values: present.map((p) => p.rate),
     format: (v) => `${v}%`,
     at: "on",
@@ -82,7 +82,7 @@ export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
         xLabel: null,
         yLabel: "Recovery rate (%)",
         formatValue: pctText,
-        formatX: (d) => formatShortDate(d instanceof Date ? d : new Date(d)),
+        formatX: (d) => formatDate(d, { style: "monthDay" }) ?? "",
         alt: recoveryRateAlt(w.recoveryRateDaily, w.rangeLabel),
         hoverTitles: false,
         height: RATE_HEIGHT,
@@ -124,7 +124,7 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
           yLabel: "Recovered",
           formatValue: (v) =>
             single ? formatMoney(fromMajorUnits(v, single), single) : v.toFixed(2),
-          formatX: (d) => formatShortDate(d),
+          formatX: (d) => formatDate(d, { style: "monthDay" }) ?? "",
           maxXTicks: 4,
           alt: recoveredRevenueAlt(rows, days),
           hoverTitles: false,
