@@ -1,9 +1,4 @@
-import {
-  standardSiteApi,
-  type RateLimiter,
-  type ScheduleRun,
-  type SiteApi,
-} from "@dustinedwards/site-api";
+import { standardSiteApi, type ScheduleRun, type SiteApi } from "@dustinedwards/site-api";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 
 import { getDb } from "~/db";
@@ -24,9 +19,9 @@ const CARREL_RATE_LIMIT = { limit: 120, periodMs: 60_000 } as const;
  * returned success past its limit here. Unlike the auth limiter this FAILS
  * CLOSED (the throw becomes a refusal in site-api), which suits a write API.
  */
-function carrelLimiter(env: Env): RateLimiter {
+function carrelLimiter(env: Env) {
   return {
-    async limit({ key }) {
+    async limit({ key }: { key: string }) {
       const within = await isWithinRateLimit(
         env,
         "carrel",
