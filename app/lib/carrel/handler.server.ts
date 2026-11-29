@@ -1,13 +1,11 @@
 import {
   standardSiteApi,
-  type RateLimiter,
   type ScheduleRun,
   type SiteApi,
 } from "@dustinedwards/site-api";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 
 import { getDb } from "~/db";
-import { isWithinRateLimit } from "~/lib/http/rate-limit";
 import { INDEXNOW_KEY } from "~/lib/seo/indexnow-key";
 
 import { carrelAdapter } from "./adapter.server";
@@ -15,32 +13,7 @@ import type { RenderDocument } from "./post-preview.server";
 import { blogMediaAdapter } from "./media-adapter.server";
 
 // Mounts site-api at /api/carrel/v1, and its preview links at /preview/<token>.
-// The guard order is the package's: prefix, rate limit, key, route.
-
-const CARREL_RATE_LIMIT = { limit: 120, periodMs: 60_000 } as const;
-
-/**
- * The RATE_LIMITER Durable Object, not the Workers ratelimit binding, which
- * returned success past its limit here. Unlike the auth limiter this FAILS
- * CLOSED (the throw becomes a refusal in site-api), which suits a write API.
- */
-function carrelLimiter(env: Env): RateLimiter {
-  return {
-    async limit({ key }) {
-      const within = await isWithinRateLimit(
-        env,
-        "carrel",
-        key,
-        CARREL_RATE_LIMIT.limit,
-        CARREL_RATE_LIMIT.periodMs,
-        {
-          failClosed: true,
-        },
-      );
-      return { success: within };
-    },
-  };
-}
+// The guard order is the package's: prefix, rate limit (on RATE_LIMITER), key, route.
 
 /**
  * One site-api over the blog, for a Carrel request and for the cron alike:
@@ -62,7 +35,7 @@ export function carrelSiteApi(env: Env, renderDocument?: RenderDocument): SiteAp
       insight: { notFound: (options) => notFoundReport(env.DB, options) },
     },
     key: env.CARREL_SITE_KEY,
-    limiter: carrelLimiter(env),
+    limiter: env.RATE_LIMITER,
     indexNow: { origin: "https://foxhoundapp.com", key: INDEXNOW_KEY },
     hooks: (standard) => [standard.indexNow, standard.webmention, standard.purge],
   });
