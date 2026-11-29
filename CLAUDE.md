@@ -2,14 +2,6 @@
 
 Foxhound, https://foxhoundapp.com: failed-payment recovery and disputes for Stripe merchants. Fees are `foxhound/PRICING.md` in Capsid.
 
-## Rules every repo shares
-
-- **Tests.** Reproduce a reported failure before fixing it: red before, green after.
-- **UI copy.** No eyebrows, restating subtitles, intros or hints a label already gives (Dustin, 2026-11-18).
-- **Shared code.** Check devkit's [SHARED.md](https://github.com/DrDustinEdwards/devkit/blob/shared-list/SHARED.md) before writing anything another repo might have; change it in place.
-- **Secrets.** Never commit or print a key or token. AI provider keys stay on the server.
-- **Production.** Never deploy, tag, release or run production DDL from a session; a merge deploys. Back up and restore D1 only with d1-dump.
-
 ## Rules for this repo
 
 - **Money writes.** One writer per money table (recoveries through buildRecoveryBatch, account state through cancelMerchant, outcomes through recordOutcome); money parameters have no default; totals go through groupSumByCurrency. An UPDATE that matches zero rows is a failure: join each guard to the write it guards.
@@ -17,6 +9,7 @@ Foxhound, https://foxhoundapp.com: failed-payment recovery and disputes for Stri
 - **Agent tools and demo.** No agent tool submits a dispute, cancels, disconnects, connects, writes an outcome or a bill, or takes an account argument; they mask customer name, phone, IP, billing address and email. The demo refuses every non-GET before any database work and never calls Stripe or Anthropic.
 - **Live tests.** A test against production runs on a billing-exempt account. A migration that recreates a money table is proven against real D1 with row counts before and after. Never delete a Cloudflare resource Dustin has not named.
 - **Launch.** No paying merchant's money moves until an LLC exists. Copy makes no claim, statistic or promise without a real source.
+- **Production.** Never deploy, tag, release or run production DDL from a session; a merge deploys. Back up and restore D1 only with d1-dump.
 
 ## Commands
 
