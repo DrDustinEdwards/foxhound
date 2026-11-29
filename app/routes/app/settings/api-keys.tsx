@@ -165,10 +165,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   );
 }
 
-function dateOrNever(at: Date | null): string {
-  return at ? (formatDate(new Date(at), { style: "medium" }) ?? "") : "Never";
-}
-
 /** Generate new key stays where it is while the form or the key is open, but cannot be pressed. Capsomer's disabled button keeps focus and says why; the reason is read by a screen reader, not shown. */
 function GenerateDisabled() {
   const reason = useId();
@@ -301,8 +297,12 @@ export default function ApiKeySettings({ loaderData, actionData }: Route.Compone
                 {keys.map((k) => (
                   <tr key={k.id}>
                     <th scope="row">{k.label}</th>
-                    <td data-label="Created">{dateOrNever(k.createdAt)}</td>
-                    <td data-label="Last used">{dateOrNever(k.lastUsedAt)}</td>
+                    <td data-label="Created">
+                      {formatDate(k.createdAt, { style: "medium" }) ?? "Never"}
+                    </td>
+                    <td data-label="Last used">
+                      {formatDate(k.lastUsedAt, { style: "medium" }) ?? "Never"}
+                    </td>
                     <td data-label="Actions" data-num>
                       {owner ? (
                         <DemoForm method="post">

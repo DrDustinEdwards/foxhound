@@ -1,3 +1,4 @@
+import { dayKey } from "@dustinedwards/site-runtime/time";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
 
@@ -81,9 +82,9 @@ export function hasGroundingFacts(facts: EvidenceFacts): boolean {
 function formatCommunicationLog(communications: CommunicationRecord[]): string | null {
   if (communications.length === 0) return null;
   const lines = communications.map((c) => {
-    const parts = [`${c.stepType} sent ${c.sentAt.toISOString().slice(0, 10)}`];
-    if (c.openedAt) parts.push(`opened ${c.openedAt.toISOString().slice(0, 10)}`);
-    if (c.clickedAt) parts.push(`clicked ${c.clickedAt.toISOString().slice(0, 10)}`);
+    const parts = [`${c.stepType} sent ${dayKey(c.sentAt, "UTC")}`];
+    if (c.openedAt) parts.push(`opened ${dayKey(c.openedAt, "UTC")}`);
+    if (c.clickedAt) parts.push(`clicked ${dayKey(c.clickedAt, "UTC")}`);
     return parts.join(", ");
   });
   return lines.join("\n");
@@ -123,7 +124,7 @@ function buildUserPrompt(facts: EvidenceFacts): string {
   }
   if (facts.productName) lines.push(`Product/plan: ${untrusted("plan_name", facts.productName)}`);
   if (facts.serviceDate) {
-    lines.push(`Service/subscription start: ${facts.serviceDate.toISOString().slice(0, 10)}`);
+    lines.push(`Service/subscription start: ${dayKey(facts.serviceDate, "UTC")}`);
   }
   const log = formatCommunicationLog(facts.communications);
   if (log) lines.push(`Customer communication log:\n${log}`);
@@ -151,7 +152,7 @@ export async function draftDisputeEvidence(
   if (facts.serviceDate) {
     fields.push({
       fieldName: "service_date",
-      fieldValue: facts.serviceDate.toISOString().slice(0, 10),
+      fieldValue: dayKey(facts.serviceDate, "UTC"),
     });
   }
   const log = formatCommunicationLog(facts.communications);

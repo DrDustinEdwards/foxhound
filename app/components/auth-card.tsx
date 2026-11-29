@@ -233,8 +233,7 @@ export function SocialContinue({
     <>
       {providers.map((p) => (
         <Form key={p.id} method="post" action={`/auth/${p.id}`} className="fh-auth-provider">
-          {/* Where to land afterwards, validated again by the start
-              route. Recova carried it in a pending_redirect cookie. */}
+          {/* Where to land afterwards, validated again by the start route. */}
           {next ? <input type="hidden" name="next" value={next} /> : null}
           <Button type="submit" size="lg">
             {p.mark}

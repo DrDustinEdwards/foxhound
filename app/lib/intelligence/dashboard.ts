@@ -1,6 +1,7 @@
 import { describeSeries } from "capsomer/behavior/chart-frame";
 import { formatDate } from "capsomer/behavior/time";
 import { CRON_SCHEDULE_DAILY } from "~/lib/constants";
+import { cronTimeText, parseCronSchedule } from "~/lib/admin/crons";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 
@@ -14,20 +15,15 @@ export function shiftMonth(yyyymm: string, delta: number): string {
 
 export function monthLabel(yyyymm: string): string {
   const [y, m] = yyyymm.split("-");
-  return new Date(Date.UTC(Number(y), Number(m) - 1, 1)).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDate(Date.UTC(Number(y), Number(m) - 1, 1), { style: "monthYear" }) ?? "";
 }
 
 /** The first-snapshot sentence; the time is read from CRON_SCHEDULE_DAILY (when intelligence-sync runs), so a
  *  schedule change cannot leave it naming the wrong hour. */
 export function firstSnapshotSentence(): string {
-  const match = /^(\d+) (\d+) \* \* \*$/.exec(CRON_SCHEDULE_DAILY);
-  if (!match) throw new Error(`not a daily schedule: ${CRON_SCHEDULE_DAILY}`);
-  const time = `${match[2].padStart(2, "0")}:${match[1].padStart(2, "0")}`;
-  return `The first snapshot runs tonight at ${time} UTC. Check back tomorrow.`;
+  const shape = parseCronSchedule(CRON_SCHEDULE_DAILY);
+  if (shape?.kind !== "daily") throw new Error(`not a daily schedule: ${CRON_SCHEDULE_DAILY}`);
+  return `The first snapshot runs tonight at ${cronTimeText(shape)}. Check back tomorrow.`;
 }
 
 /** Every `stride`th item plus the last, keeping the newest day (NRR and churn charts). */

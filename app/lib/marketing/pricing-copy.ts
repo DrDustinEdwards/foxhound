@@ -1,9 +1,9 @@
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import {
-  DISPUTE_FEE_CAP_CENTS,
-  EMAIL_ENGAGEMENT_WINDOW_DAYS,
-  RECOVERY_MATURITY_DAYS,
-} from "~/lib/constants";
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+  DISPUTE_FEE_CAP_LABEL,
+} from "~/lib/billing/page";
+import { EMAIL_ENGAGEMENT_WINDOW_DAYS, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import {
   DECLINE_CATEGORY_COUNT,
   DECLINE_CATEGORY_COUNT_WORD,
@@ -11,15 +11,12 @@ import {
   DISTINCT_SEQUENCE_COUNT,
   RECOVERY_SEQUENCE_DAYS,
 } from "~/lib/marketing/decline-categories";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 import type { ProductKey } from "./products";
 
 // /pricing's card, FAQ and meta copy, out of the route so tests can import it. The wording is frozen for the claims pass; every
 // number is read from the engine constants, never typed (the Recovery bullet reads DECLINE_CATEGORY_COUNT, as the card
 // description does).
-
-const usd = (cents: number) => formatMoneyShort(cents, "usd");
 
 export interface PricingCard {
   id: ProductKey;
@@ -70,7 +67,7 @@ export const PRICING_CARDS: PricingCard[] = [
     id: "disputes",
     name: "Disputes",
     price: `${DISPUTE_FEE_PERCENT}%`,
-    priceLabel: `of won disputes, capped at ${usd(DISPUTE_FEE_CAP_CENTS)}`,
+    priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL}`,
     description:
       "Evidence drafted from your Stripe data and recovery history. You approve every submission, or turn on auto-submit.",
     features: [
@@ -78,7 +75,7 @@ export const PRICING_CARDS: PricingCard[] = [
       "Recovery email history included",
       "Draft, review, approve, submit, every time",
       "Auto-submit before deadline, off by default",
-      `${DISPUTE_FEE_PERCENT}% only when Foxhound wins, capped at ${usd(DISPUTE_FEE_CAP_CENTS)}`,
+      `${DISPUTE_FEE_PERCENT}% only when Foxhound wins, capped at ${DISPUTE_FEE_CAP_LABEL}`,
     ],
   },
   {

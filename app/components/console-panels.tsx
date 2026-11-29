@@ -9,14 +9,10 @@ import "capsomer/row-list.css";
 import "capsomer/stat-tile.css";
 import "capsomer/status.css";
 
-import {
-  atRiskSubtext,
-  formatCurrencyTotalsShort,
-  lastRunPhrase,
-  protectedSubtext,
-} from "~/lib/dashboard/console";
+import { atRiskSubtext, lastRunPhrase, protectedSubtext } from "~/lib/dashboard/console";
 import { recoveryRateBand, recoveryRateClassNameOrNull } from "~/lib/dashboard/recovery-rate";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import { formatAmounts } from "~/lib/money/totals";
 import type { AttentionRow, ConsoleHero, ConsoleTiles } from "~/lib/dashboard/console.server";
 
 // The console's three parts: the hero row of three platform figures, the four product tiles, then the needs-attention rows. Hero cards are Panels, product tiles StatTiles, attention rows row-list rows with a Pill for the product.
@@ -53,17 +49,14 @@ export function ConsoleHeroRow({ hero }: { hero: ConsoleHero }) {
     <div className="fh-console-tiles">
       <HeroCard
         label="Protected this month"
-        value={formatCurrencyTotalsShort(hero.protectedThisMonth)}
+        value={formatAmounts(hero.protectedThisMonth, { short: true })}
         valueClassName={anyAboveZero(hero.protectedThisMonth) ? "fh-success" : null}
         sub={protectedSubtext(hero.recoveredAllTimeCount)}
       />
-      {/* The real total of what is in recovery now, per currency. Recova shipped
-          a literal $0 here (const atRiskCents = 0) while its subtext carried
-          the signal: a figure that was never true (RULES.md 1.2, copy where
-          Recova lied). */}
+      {/* The real total of what is in recovery now, per currency. */}
       <HeroCard
         label="At risk right now"
-        value={formatCurrencyTotalsShort(hero.atRisk)}
+        value={formatAmounts(hero.atRisk, { short: true })}
         sub={atRiskSubtext(hero.activeSequenceCount, hero.openDisputeCount)}
       />
       <HeroCard
@@ -85,7 +78,7 @@ export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: n
         {tiles.stripeConnected ? (
           <StatTile
             label="Recovery"
-            figure={formatCurrencyTotalsShort(tiles.recoveredThisMonth)}
+            figure={formatAmounts(tiles.recoveredThisMonth, { short: true })}
             unit="this month"
             tone={recovered ? "ok" : undefined}
             detail={
@@ -104,10 +97,7 @@ export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: n
         )}
       </li>
 
-      {/* Always active. Recova gated this tile on account_products, which
-          nothing in Foxhound writes, and dispute intake is webhook-driven with
-          no switch to turn on, so the "Enable in Settings"
-          state could never be true. */}
+      {/* Always active: dispute intake is webhook-driven, with no switch to turn on. */}
       <li className="fh-fill">
         <StatTile
           label="Disputes"
@@ -127,7 +117,7 @@ export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: n
       <li className="fh-fill">
         <StatTile
           label="Intelligence"
-          figure={formatCurrencyTotalsShort(tiles.highRiskMrr)}
+          figure={formatAmounts(tiles.highRiskMrr, { short: true })}
           unit="MRR at risk"
           // MRR at risk is amber while any is at risk and green when none is: Capsomer's warn tone, then ok.
           tone={highRisk ? "warn" : "ok"}
@@ -145,7 +135,7 @@ export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: n
         {tiles.lastAuditAt ? (
           <StatTile
             label="Audit"
-            figure={formatCurrencyTotalsShort(tiles.auditLeaking)}
+            figure={formatAmounts(tiles.auditLeaking, { short: true })}
             unit="leaking"
             tone={anyAboveZero(tiles.auditLeaking) ? "crit" : "ok"}
             detail={lastRunPhrase(tiles.lastAuditAt, nowMs)}

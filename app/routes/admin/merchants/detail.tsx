@@ -1,3 +1,4 @@
+import { dateRange } from "capsomer/behavior/time";
 import { BADGE_PILL } from "~/lib/recovery/labels";
 import { Table } from "capsomer/react/table";
 import { Alert, Banner } from "capsomer/react/banner";
@@ -407,7 +408,7 @@ export default function AdminMerchantDetail({ loaderData, actionData }: Route.Co
               {recentInvoices.map((inv) => (
                 <tr key={inv.id}>
                   <th scope="row" className="fh-regular">
-                    {inv.periodStart.toLocaleDateString()} - {inv.periodEnd.toLocaleDateString()}
+                    {dateRange(inv.periodStart, inv.periodEnd, { style: "medium" })}
                   </th>
                   <td data-label="Total" data-num="">
                     {formatMoney(inv.totalCents, inv.currency)}

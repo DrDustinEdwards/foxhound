@@ -209,9 +209,7 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
               return (
                 <li key={m.id} className="fh-team-member">
                   <span className="fh-team-name fh-small fh-text">{name}</span>
-                  {/* `removable` is legacy's three refusals, resolved in the
-                      loader. The server enforces them again. The two steps work
-                      without script: the first is a link to ?confirm=<id>. */}
+                  {/* `removable` is resolved in the loader and enforced again by the server. The two steps work without script: the first is a link to ?confirm=<id>. */}
                   <span className="fh-team-actions">
                     {m.removable ? (
                       <InlineConfirm
@@ -234,8 +232,7 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
                     <Pill variant={m.isOwnerRole ? "default" : "secondary"}>
                       {m.isOwnerRole ? "Owner" : "Member"}
                     </Pill>
-                    {/* Legacy shows a status pill ONLY when pending, never an
-                        "active" pill beside every member. */}
+                    {/* A pill only when pending, never "active" beside every member. */}
                     {m.status === "active" ? null : <Pill variant="secondary">Pending</Pill>}
                   </span>
                 </li>

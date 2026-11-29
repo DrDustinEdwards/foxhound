@@ -161,7 +161,6 @@ export default function NotificationSettings({ loaderData, actionData }: Route.C
         <section className="cap-panel">
           <div className="cap-panel-body">
             <div className="fh-mb-5-5">
-              {/* Recova puts help under the control. */}
               <TextField
                 helpPlacement="after"
                 announce
@@ -208,7 +207,6 @@ export default function NotificationSettings({ loaderData, actionData }: Route.C
           </div>
         </section>
 
-        {/* Legacy's SaveBar: right-aligned under the card, the result beside the button. */}
         <SaveBar pending={busy} saved={result?.ok === true} error={otherError} />
       </DemoForm>
 

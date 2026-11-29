@@ -71,7 +71,6 @@ export default function DemosPage() {
                   <div>
                     <p className="fh-body fh-medium fh-text">{entry.name}</p>
                     <p className="fh-demos-text fh-small fh-soft">{entry.blurb}</p>
-                    {/* Capsomer's primary button as the link Recova draws full width. */}
                     <ButtonLink to={entry.href} rel="nofollow" variant="primary" block>
                       <Icon d={entry.icon} data-icon="start" />
                       View {entry.name} demo

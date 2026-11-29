@@ -111,9 +111,7 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
       </div>
 
       <div className="cap-cluster fh-mb-5-5 fh-small" data-gap="5">
-        {/* Recova computes `account.name ?? 'Customers'`, so an account with no
-            name read "All Customers customers"; with no name this reads "All
-            customers". */}
+        {/* With no account name this reads "All customers". */}
         <Link to="/intelligence/customers" className="fh-customer-id-link fh-mono fh-brand">
           <span aria-hidden="true">←&nbsp;</span>
           {accountName ? `All ${accountName} customers` : "All customers"}
@@ -156,10 +154,7 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
 
         <HealthScoreCard score={customer.healthScore} history={customer.history} />
 
-        {/* Recova leaves this card out entirely when there is no assessment.
-            Foxhound writes one for the at-risk customers it names in the
-            month's narrative (ai-run.server.ts writeNarrativeReport),
-            so the heading is true of every customer that has one. */}
+        {/* Foxhound writes an assessment for the at-risk customers it names in the month's narrative (writeNarrativeReport). */}
         {customer.aiAssessment ? (
           <Panel title="Why this customer needs attention">
             <p className="fh-body fh-relaxed fh-text">{customer.aiAssessment}</p>
@@ -251,16 +246,12 @@ function HeaderCard({
             </p>
           </div>
           <div className="fh-customer-score-row">
-            {/* Capsomer's pill markup rather than its Pill component, which
-                adds a status glyph to any toned pill; a plan is not a status
-                (the customers page's choice, J30). Recova shows the plan's name
-                and falls back to the tier's word. */}
+            {/* Capsomer's pill markup rather than its Pill component, which adds a status glyph to any toned pill; a plan is not a status. The plan's name, else the tier's word. */}
             <span className="cap-pill" data-tone={pill.tone} data-variant="outline">
               {customer.currentPlanName ?? pill.label}
             </span>
             <span className="fh-mono fh-body fh-text">
-              {/* Recova: any value, zero included, as "$X/mo"; "-" only when
-                  there is none. */}
+              {/* Any value, zero included, as "$X/mo"; "-" only when there is none. */}
               {customer.mrrContributionCents != null
                 ? `${formatMoney(customer.mrrContributionCents, customer.currency)}/mo`
                 : "-"}

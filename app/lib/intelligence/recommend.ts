@@ -184,8 +184,7 @@ function lookupActionAndRationale(
       if (isHigh) {
         return {
           action: "personal_outreach",
-          // Recova: "... Personal outreach this week is the highest-yield action."
-          // Nothing measures yield yet.
+          // Nothing measures yield yet, so the line claims none.
           rationale:
             "High-value customer who engages with email but rarely recovers via automation. Try personal outreach this week.",
         };
@@ -214,8 +213,6 @@ function lookupActionAndRationale(
     if (isHigh) {
       return {
         action: "personal_outreach",
-        // Recova: "... Personal note now is the integrity move." An opinion
-        // stated as a finding.
         rationale: "High-value customer with declining engagement. Send a personal note now.",
       };
     }
@@ -248,17 +245,14 @@ function lookupActionAndRationale(
       if (isHigh) {
         return {
           action: "personal_outreach",
-          // Recova: "... but has stopped engaging entirely. Email isn't reaching
-          // them: reach out directly." No tracked open cannot show either: a
-          // blocked pixel or a click without images leaves no open.
+          // "No tracked opens", not "stopped engaging": a blocked pixel or a click
+          // without images leaves no open.
           rationale:
             "High-value customer who used to recover well but has no tracked email opens in the last 30 days. Reach out directly.",
         };
       }
       return {
         action: "personal_outreach",
-        // Recova: "Customer used to recover well but has stopped engaging. ..."
-        // Nothing shows they once engaged, or that they stopped.
         rationale:
           "Customer used to recover well but has no tracked email opens in the last 30 days. Worth one direct touch before deprioritizing.",
       };
@@ -267,8 +261,6 @@ function lookupActionAndRationale(
       if (isHigh) {
         return {
           action: "personal_outreach",
-          // Recova: "... Direct outreach is the integrity move." An opinion
-          // stated as a finding.
           rationale: "High-value customer not engaging; mixed history. Reach out directly.",
         };
       }

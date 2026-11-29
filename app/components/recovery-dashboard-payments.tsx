@@ -1,16 +1,12 @@
 import { Table } from "capsomer/react/table";
-import { relative, toMs } from "capsomer/behavior/time";
+import { relative, toMs, formatDate } from "capsomer/behavior/time";
 import { Link } from "capsomer/react/link";
 import { Empty } from "capsomer/react/empty";
 import { Panel } from "capsomer/react/panel";
 import { Row } from "capsomer/react/row-list";
 import { Pill } from "capsomer/react/status";
 import type { RecoveryDashboardWindow } from "~/lib/dashboard/recovery-window.server";
-import {
-  declineLabel,
-  formatDetectedDate,
-  type PaymentStepSummary,
-} from "~/lib/dashboard/recovery-dashboard";
+import { declineLabel, type PaymentStepSummary } from "~/lib/dashboard/recovery-dashboard";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/recovery/labels";
@@ -32,8 +28,7 @@ export function PaymentsTable({
       flush
       actions={
         <span className="fh-recpanel-legend fh-small">
-          {/* Recova counted "active" among the eight rows on show; this is
-              every payment in recovery now, which is what the word claims. */}
+          {/* "active" is every payment in recovery now, not the eight rows on show. */}
           <span className="fh-quiet">
             {w.totalFailedCount} total · {w.activePaymentsCount} active
           </span>
@@ -144,7 +139,9 @@ export function PaymentsTable({
                         <span className="fh-line">
                           {relative(toMs(p.detectedAt), nowMs, "UTC", { granularity: "day" })}
                         </span>
-                        <span className="fh-line">{formatDetectedDate(p.detectedAt)}</span>
+                        <span className="fh-line">
+                          {formatDate(p.detectedAt, { style: "medium" })}
+                        </span>
                       </td>
                       <td data-label="Actions">
                         <Link

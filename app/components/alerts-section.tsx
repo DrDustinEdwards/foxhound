@@ -35,10 +35,6 @@ import type { AlertActionResult, loadAlertsSection } from "~/lib/settings/alerts
 
 // The alerts part of /settings/notifications. The nightly evaluator (evaluateAlerts) reads alerts and writes alert_history; this is the UI that creates the rows. Email or Slack channel (Slack disabled until a webhook is saved). A failed action is shown, never silently reverted.
 
-function dateOrNever(at: Date | null): string {
-  return at ? (formatDate(new Date(at), { style: "medium" }) ?? "") : "Never";
-}
-
 function formatDateTime(at: Date): string {
   return formatDate(at, { style: "medium", time: true, zoneName: true }) ?? "";
 }
@@ -142,7 +138,7 @@ export function AlertsSection({
                           </td>
                           <td data-label="Last triggered">
                             <span className="fh-mono fh-quiet">
-                              {dateOrNever(a.lastTriggeredAt)}
+                              {formatDate(a.lastTriggeredAt, { style: "medium" }) ?? "Never"}
                             </span>
                           </td>
                           <td data-label="Status">

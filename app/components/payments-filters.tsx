@@ -108,10 +108,7 @@ export function PaymentsFilters({
                   />
                 </div>
                 <div className="fh-payments-scroll">
-                  {/* Capsomer's segmented control, as its markup: its React
-                    wrapper hides the legend with cap-sr-only, which lives in
-                    Capsomer's base.css, which the app does not load, so the
-                    legend would show where Recova shows none. */}
+                  {/* Capsomer's segmented control, as its markup: its React wrapper hides the legend with cap-sr-only, which lives in Capsomer's base.css, which the app does not load. */}
                   <fieldset className="cap-seg">
                     <legend className="cap-sr-only">Filter by status</legend>
                     <div className="cap-seg-options">

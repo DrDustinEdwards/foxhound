@@ -17,7 +17,7 @@ import { getAdminOverview, listRecentAdminActions } from "~/lib/admin/overview.s
 import { getD1SizeBytes } from "~/lib/admin/operations.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { AdminHandle } from "~/lib/admin/page";
-import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { formatAmounts } from "~/lib/money/totals";
 
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -42,14 +42,6 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { overview, d1SizeBytes, recentActions, now };
 }
 
-/** Amounts in several currencies are never added together:
- *  each currency is said once, joined with a plus. */
-function moneyFigure(amounts: ReadonlyArray<{ cents: number; currency: string }>): string {
-  return amounts.length === 0
-    ? "$0.00"
-    : amounts.map((m) => formatMoney(m.cents, m.currency)).join(" + ");
-}
-
 // The overview: the figures first, then the one worst-first list of what needs a person, then the top of the audit log and the crons' health, each with a link to its full page. Plain sentences in normal case, numbers said in words, relative times with the exact time on hover, real icons, no row of buttons repeating the menu.
 export default function AdminOverview({ loaderData }: Route.ComponentProps) {
   const { overview, d1SizeBytes, recentActions, now } = loaderData;
@@ -72,7 +64,7 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
           href="/admin/merchants"
           renderLink={routerRenderLink}
           label="MRR under management"
-          figure={moneyFigure(
+          figure={formatAmounts(
             overview.mrrByCurrency.map((m) => ({ cents: m.totalCents, currency: m.currency })),
           )}
           detail={
@@ -92,7 +84,7 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
           href="/admin/merchants"
           renderLink={routerRenderLink}
           label="Recovered this month"
-          figure={moneyFigure(overview.recoveredThisMonth.byCurrency)}
+          figure={formatAmounts(overview.recoveredThisMonth.byCurrency)}
           detail={`${plural(overview.recoveredThisMonth.paymentCount, "attributed payment", "attributed payments")} since the 1st (UTC)`}
         />
         <StatTile

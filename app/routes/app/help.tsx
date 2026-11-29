@@ -181,9 +181,7 @@ export default function Help({ loaderData }: Route.ComponentProps) {
               </th>
               <td data-label="Tools">{mcpNote}</td>
               <td data-label="Status">
-                {/* Legacy's green dot says nothing a reader needs (the row
-                    existing is the news), so it stays decorative: Capsomer's
-                    ok Status with no word, hidden from assistive tech. */}
+                {/* Decorative: the row existing is the news. */}
                 <span aria-hidden="true">
                   <Status tone="ok">{null}</Status>
                 </span>

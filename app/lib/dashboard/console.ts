@@ -92,13 +92,6 @@ export function isCardInAttentionWindow(expiresAt: Date, nowMs: number): boolean
   return expiresAt.getTime() <= end && expiresAt.getTime() >= nowMs - DAY_MS;
 }
 
-export function formatCurrencyTotalsShort(
-  rows: readonly { currency: string; cents: number }[],
-): string {
-  if (rows.length === 0) return formatMoneyShort(0, "usd");
-  return rows.map((r) => formatMoneyShort(r.cents, r.currency)).join(" · ");
-}
-
 /** The latest month's five MRR movements, in the console chart's order. */
 export interface MovementTotals {
   newMrrCents: number;

@@ -1,6 +1,8 @@
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
-import { DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import {
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+  DISPUTE_FEE_CAP_LABEL,
+} from "~/lib/billing/page";
 
 import type { ProductKey } from "./products";
 
@@ -26,7 +28,7 @@ export const HUB_COPY: Record<ProductKey, HubCardCopy> = {
   },
   disputes: {
     description: "Chargeback response and recovery. Pay only on success.",
-    price: `${DISPUTE_FEE_PERCENT}% on wins, capped at ${formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")}`,
+    price: `${DISPUTE_FEE_PERCENT}% on wins, capped at ${DISPUTE_FEE_CAP_LABEL}`,
   },
   intelligence: {
     description: "MRR analytics, churn prediction, customer health scoring, monthly narrative",

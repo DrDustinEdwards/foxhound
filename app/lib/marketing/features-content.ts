@@ -54,8 +54,8 @@ export function healthBandExampleScores(): [number, number, number] {
     [50, HEALTH_SCORE_AT_RISK_THRESHOLD, WATCH_CEILING - 1],
     [82, WATCH_CEILING, 100],
   ];
-  const [a, b, c] = bands.map(([recova, lo, hi]) =>
-    recova >= lo && recova <= hi ? recova : Math.floor((lo + hi) / 2),
+  const [a, b, c] = bands.map(([example, lo, hi]) =>
+    example >= lo && example <= hi ? example : Math.floor((lo + hi) / 2),
   );
   return [a, b, c];
 }

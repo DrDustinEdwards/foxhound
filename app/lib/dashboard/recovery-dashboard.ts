@@ -1,3 +1,4 @@
+import { formatDate } from "capsomer/behavior/time";
 import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
 import {
   DAY_MS,
@@ -54,25 +55,6 @@ export function atRiskPctOfMrr(
   return Math.round((atRisk[0]!.cents / mrrEstimateCents) * 1000) / 10;
 }
 
-/**
- * "Oct 3" for a YYYY-MM-DD day key or a Date, in UTC so the server and the
- * browser print the same day.
- */
-export function formatShortDate(day: string | Date): string {
-  const date = typeof day === "string" ? new Date(`${day}T00:00:00Z`) : day;
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
-
-/** "Oct 3, 2026", in UTC, for the Detected column. */
-export function formatDetectedDate(date: Date): string {
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
-
 export interface DailyRecoveredRow {
   Day: string;
   currency: string;
@@ -120,7 +102,7 @@ export function recoveredRevenueAlt(rows: readonly DailyRecoveredRow[], days: nu
   const parts = [...byCurrency.entries()].map(([currency, e]) => {
     const total = formatMoney(fromMajorUnits(e.total, currency), currency);
     if (!e.best) return `${total}`;
-    return `${total}, most on ${formatShortDate(e.best.Day)} (${formatMoney(fromMajorUnits(e.best.amount, currency), currency)})`;
+    return `${total}, most on ${formatDate(e.best.Day, { style: "monthDay" })} (${formatMoney(fromMajorUnits(e.best.amount, currency), currency)})`;
   });
   return `Revenue recovered per day over the last ${days} days: ${parts.join("; ")}.`;
 }

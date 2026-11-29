@@ -186,7 +186,7 @@ const RECONCILE_RETRY_DELAYS_MS = [0, 150, 350];
 
 /**
  * Reconcile a landed retry against whatever the webhook already recorded. Routed through the
- * per-account money-write DO like every other recovery write (ARCHITECTURE.md #1), even though the
+ * per-account money-write DO like every other recovery write, even though the
  * UPDATE-only shape is idempotent by construction. Returns true only when an attempt actually
  * upgraded a row; a webhook that lands after the last attempt is caught by the daily sweep below
  * (upgradeMissedRetryAttributions).

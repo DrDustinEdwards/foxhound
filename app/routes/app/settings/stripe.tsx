@@ -1,3 +1,4 @@
+import { formatDate } from "capsomer/behavior/time";
 import { routerRenderLink, ButtonLink } from "capsomer/react/link";
 import { useEffect, useId, useState } from "react";
 import { data, redirect, useNavigation } from "react-router";
@@ -133,19 +134,9 @@ export async function action({ request, context }: Route.ActionArgs) {
   return redirect("/settings");
 }
 
-/** The date line on a connection row: "Connected Aug 21, 2026" (month short, day numeric, year numeric, en-US). Omitted entirely when the timestamp is null. */
+/** The date line on a connection row: "Connected Aug 21, 2026". Omitted entirely when the timestamp is null. */
 function connectedLabel(at: Date | null): string | null {
-  if (!at) return null;
-  return (
-    "Connected " +
-    new Date(at).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      // Pinned, as every formatter in ~/lib/date-format.ts: unpinned, the server renders UTC and the browser its own zone, and hydration disagrees.
-      timeZone: "UTC",
-    })
-  );
+  return at ? `Connected ${formatDate(at, { style: "medium" })}` : null;
 }
 
 type Connection = {

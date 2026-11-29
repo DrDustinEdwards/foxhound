@@ -305,11 +305,7 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
         </div>
       ) : null}
 
-      {/* Legacy renders SyncDisputeLink directly below DisputesDashboardView and
-          OUTSIDE its empty-state branch, so it shows on both states. That is
-          deliberate on legacy's part and kept here: an account with no disputes
-          yet is exactly the one importing a dispute that predates the
-          connection. */}
+      {/* Below the dashboard and outside its empty state: an account with no disputes yet is exactly the one importing a dispute that predates the connection. */}
       {warnings ? (
         <EarlyFraudWarnings
           warnings={warnings}

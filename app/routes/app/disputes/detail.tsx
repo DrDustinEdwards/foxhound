@@ -220,7 +220,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
           <div className="fh-mt-1 fh-small fh-quiet">{humanizeDisputeReason(dispute.reason)}</div>
         </div>
         <div className="fh-right">
-          {/* An inquiry is not a chargeback; Recova did not tell them apart. */}
+          {/* An inquiry is not a chargeback. */}
           {!resolved && isInquiryStatus(dispute.status) ? (
             <div className="fh-mb-2">
               <Pill>Inquiry</Pill>
@@ -424,8 +424,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                     </div>
                   </div>
                 ) : null}
-                {/* With no staged evidence Recova had no Save draft at all; the
-                    IP still needs one to be kept. */}
+                {/* With no staged evidence the IP still needs a Save draft to be kept. */}
                 {drafted.length === 0 ? saveControls : null}
               </div>
             </Panel>

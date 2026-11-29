@@ -80,7 +80,7 @@ async function buildAuth(env: Env) {
     database: drizzleAdapter(db, { provider: "sqlite", schema: authSchema }),
     socialProviders: {
       ...signIn.socialProviders,
-      // Google returns to the canonical ROUTES.md path (/auth/google/callback)
+      // Google returns to the canonical path (/auth/google/callback)
       // instead of Better Auth's default /api/auth/callback/google. That route
       // forwards into the Better Auth handler, so the redirect_uri sent to
       // Google, the token exchange, and the CSRF state cookie validation all

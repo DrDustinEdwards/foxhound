@@ -75,7 +75,7 @@ describe("the /u/:token page", () => {
     await db.insert(accounts).values({ id: "acct_other", name: "Other" });
     await db.insert(emailSuppressions).values({
       email: EMAIL,
-      token: "tok_recova_registered",
+      token: "tok_registered",
       reason: null,
       accountId: "acct_other",
       suppressedAt: null,

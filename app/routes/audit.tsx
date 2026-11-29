@@ -128,10 +128,7 @@ export default function AuditPage() {
       <div className="fh-audit-grid-5">
         <div className="cap-panel">
           <div className="cap-panel-body">
-            {/* SESSION 71, PHASE (f): the CTA is the audit, which needs no
-                account and is the top of PRICING rev 3's funnel; signup is
-                what the RESULTS page offers afterwards, which is where Recova
-                puts it too. */}
+            {/* The CTA is the audit, which needs no account; signup is what the results page offers afterwards. */}
             <div>
               <p className="fh-mb-5-5 fh-small fh-relaxed fh-soft">
                 Connect Stripe and Foxhound runs the full audit on the spot: what failed and why,

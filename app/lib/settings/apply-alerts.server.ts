@@ -1,3 +1,4 @@
+import { parseMoneyInput } from "@dustinedwards/site-runtime/money";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { alerts } from "~/db";
@@ -61,7 +62,8 @@ export async function applyAlertCreate(
   if (!raw || !Number.isFinite(parsed) || parsed < 0) {
     return { ok: false, error: ALERT_THRESHOLD_ERROR };
   }
-  const thresholdValue = isCentsMetric(metric) ? Math.round(parsed * 100) : parsed;
+  const thresholdValue = isCentsMetric(metric) ? parseMoneyInput(raw, "usd") : parsed;
+  if (thresholdValue === null) return { ok: false, error: ALERT_THRESHOLD_ERROR };
   const label = asLabel(input.label, "the label");
   if (!label.ok) return label;
   const channel = (ALERT_CHANNELS as readonly unknown[]).includes(input.channel)

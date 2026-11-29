@@ -2,7 +2,7 @@ import type { customerContext, intelligenceReports, mrrSnapshots } from "~/db";
 import { narrativeFactsFor, writeIntelligenceNarrative } from "~/lib/intelligence/narrative";
 import type { HealthFactor } from "~/lib/intelligence/risk";
 
-// Narratives seed (TASK-foxhound-demo-data-engine.md Phase 3): the demo
+// Narratives seed: the demo
 // business's Intelligence report and its at-risk customers' assessments,
 // written by the same template real merchants get (narrative.ts) from the
 // seeded scores and the latest seeded MRR snapshot. The demo account is

@@ -99,13 +99,7 @@ export default function PricingPage() {
           <h2 className="fh-pricing-title-2 fh-center fh-subsection fh-medium fh-text">
             Questions
           </h2>
-          {/* Static list, not the shared FaqAccordion. Legacy makes this choice
-              per surface: pricing/page.tsx:181-188 is a plain ul with every
-              answer always visible, while its home page does use an accordion
-              (components/FaqAccordion.tsx, imported at (marketing)/page.tsx:7).
-              Foxhound had flattened both onto the accordion. Ruled 2026-07-28:
-              match legacy per surface, so home keeps the accordion. Each item
-              is Capsomer's panel, as the cards are. */}
+          {/* Static list, every answer visible; the home page keeps the accordion (ruled 2026-07-28). Each item is Capsomer's panel, as the cards are. */}
           <ul className="cap-stack" data-gap="4">
             {PRICING_FAQS.map((faq) => (
               <li key={faq.question} className={CARD}>

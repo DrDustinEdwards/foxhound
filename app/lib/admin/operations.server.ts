@@ -1,7 +1,6 @@
 // /admin/operations data layer: the recovery queue's depth, cron-lock health,
-// D1 cap telemetry, env sanity and migration status. ARCHITECTURE.md requires
-// D1 size + per-table growth surfaced here, alert at 50% of the 10GB cap, from
-// day one.
+// D1 cap telemetry, env sanity and migration status: D1 size and per-table
+// growth, with an alert at 50% of the 10GB cap.
 
 import { and, count, eq, isNotNull, isNull, min } from "drizzle-orm";
 
@@ -129,7 +128,7 @@ export interface GrowthTableRow {
 }
 
 /**
- * Row counts for every table ARCHITECTURE.md's retention table governs.
+ * Row counts for every table a retention rule governs.
  * Byte-level per-table breakdown isn't available from the binding (only the
  * whole-database size_after is); row counts are the honest available signal.
  */
@@ -185,7 +184,7 @@ function stripeKeyProblem(key: unknown): string | null {
 
 /**
  * Every configured-or-configurable binding/var/secret this Worker uses, by NAME
- * ONLY - values are never rendered here (ARCHITECTURE.md #5), and the one value
+ * ONLY - values are never rendered here, and the one value
  * read at all is the Stripe key's mode prefix (stripeKeyProblem). Static list
  * mirrors wrangler.jsonc + env.d.ts; kept in sync by hand since there is no
  * runtime introspection of "what secrets exist" on Workers.

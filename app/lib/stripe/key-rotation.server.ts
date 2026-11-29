@@ -7,7 +7,7 @@ import { keyIdOf, loadKeyring, reencryptToken } from "~/lib/stripe/encryption";
 /**
  * Step 4 of the rotation runbook in app/lib/stripe/encryption.ts: move every stored connection
  * token onto the ACTIVE key, so ENCRYPTION_KEYS_OLD can be dropped. NEVER LOGS A TOKEN, plaintext
- * or ciphertext (ARCHITECTURE.md non-negotiable #5). The report carries counts, connection ids and
+ * or ciphertext. The report carries counts, connection ids and
  * error messages only.
  */
 export interface RotationReport {

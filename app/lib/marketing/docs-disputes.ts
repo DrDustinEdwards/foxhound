@@ -1,6 +1,4 @@
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
-import { DISPUTE_FEE_PERCENT } from "~/lib/billing/page";
-import { DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
+import { DISPUTE_FEE_PERCENT, DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { EVIDENCE_FILES_LIMITS_LINE } from "~/lib/disputes/evidence-files";
 import { DEADLINE_SOON_DAYS, DEADLINE_URGENT_DAYS } from "~/lib/disputes/labels";
 import type { DocGuide } from "~/lib/marketing/docs-content";
@@ -132,7 +130,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: "Billing",
       body: [
-        `${DISPUTE_FEE_PERCENT}% of disputes Foxhound wins, capped at ${formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")} per dispute. Nothing on disputes you lose or accept.`,
+        `${DISPUTE_FEE_PERCENT}% of disputes Foxhound wins, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Nothing on disputes you lose or accept.`,
         "Nothing is charged on a dispute you lose, a dispute you accept, or a dispute you handled yourself outside Foxhound. The Fees owed card on the disputes dashboard shows what is still owed.",
       ],
     },

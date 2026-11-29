@@ -1,3 +1,4 @@
+import { formatDate } from "capsomer/behavior/time";
 import { capitalize } from "@drdustinedwards/site-helpers/text";
 import type { ReactNode } from "react";
 import { routerRenderLink, AwayLink } from "capsomer/react/link";
@@ -16,19 +17,15 @@ import type { CardSummary } from "~/lib/billing/platform-customer";
 import {
   DISPUTE_FEE_PERCENT,
   RECOVERY_FEE_PERCENT,
-  formatInvoiceDate,
   ordinal,
   type DisputeFeeRow,
   type FeeStatusTone,
   type RecoveryHistoryRow,
+  DISPUTE_FEE_CAP_LABEL,
 } from "~/lib/billing/page";
 import type { AccountBillingState } from "~/lib/billing/preview.server";
 import type { CurrencyAmount } from "~/lib/money/totals";
-import {
-  BILLING_RUN_DAY_OF_MONTH,
-  DISPUTE_FEE_CAP_CENTS,
-  RECOVERY_MATURITY_DAYS,
-} from "~/lib/constants";
+import { BILLING_RUN_DAY_OF_MONTH, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 // /billing's five sections: each a Panel, each list a row list, each status a Pill. Every number is Foxhound's own engine: rates from the fee constants, the day from the run's cron fields, amounts from the billing preview and the stored invoices. Read-only, apart from the one existing action the payment method button posts to. Text is on the five sizes (0.8125rem is label, 0.6875rem micro, 0.9375rem body).
@@ -167,7 +164,7 @@ export function RecoverySection({
           />
         </div>
         <p className="fh-mt-4 fh-tiny fh-quiet">
-          {stateNote ?? `Next invoice: ${formatInvoiceDate(nextRunAtMs)}`}
+          {stateNote ?? `Next invoice: ${formatDate(nextRunAtMs, { style: "long" })}`}
         </p>
         {accountBillingState.cancelledAt && !stateNote ? (
           <p className="fh-mt-2 fh-tiny fh-quiet">
@@ -221,7 +218,7 @@ export function DisputeFeesSection({
   return (
     <Panel
       title="Dispute Fees"
-      meta={`${DISPUTE_FEE_PERCENT}% of disputes won, capped at ${formatMoneyShort(DISPUTE_FEE_CAP_CENTS, "usd")} each`}
+      meta={`${DISPUTE_FEE_PERCENT}% of disputes won, capped at ${DISPUTE_FEE_CAP_LABEL} each`}
       footer={
         // PRICING.md: "$500, converted at Stripe's rate on the day the dispute resolves".
         <p className="fh-mt-2 fh-tiny fh-quiet">
@@ -233,7 +230,8 @@ export function DisputeFeesSection({
       <SummaryBox>
         <SummaryRow label="Pending fees this month" value={estimatedDisputeFees} fee />
         <p className="fh-mt-2 fh-tiny fh-quiet">
-          {stateNote ?? `Added to your next monthly invoice on ${formatInvoiceDate(nextRunAtMs)}.`}
+          {stateNote ??
+            `Added to your next monthly invoice on ${formatDate(nextRunAtMs, { style: "long" })}.`}
         </p>
       </SummaryBox>
 
@@ -274,9 +272,6 @@ export function PaymentMethodSection({ card, busy }: { card: CardSummary | null;
         ) : (
           <div>
             <p className="fh-small fh-quiet">No payment method on file.</p>
-            {/* Truthfulness fix: Recova said "We'll email you a payment link with
-                each invoice". Foxhound's invoices are charge_automatically with
-                no emailed link (app/lib/billing/stripe-invoice.ts). */}
             <p className="fh-mt-2 fh-tiny fh-quiet">
               Add one so Foxhound can charge each monthly invoice automatically on the {INVOICE_DAY}
               .

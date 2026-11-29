@@ -13,10 +13,6 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { reports: await getReportsArchive(db, accountId) };
 }
 
-function monthLabel(date: Date): string {
-  return date.toLocaleDateString(undefined, { year: "numeric", month: "long", timeZone: "UTC" });
-}
-
 export default function IntelligenceReportsPage({ loaderData }: Route.ComponentProps) {
   const { reports } = loaderData;
 
@@ -30,7 +26,9 @@ export default function IntelligenceReportsPage({ loaderData }: Route.ComponentP
         <ol className="cap-stack fh-mt-6" data-gap="5">
           {reports.map((r) => (
             <li key={r.id} className="fh-box">
-              <p className="fh-mono fh-tiny fh-quiet fh-caps">{monthLabel(r.reportMonth)}</p>
+              <p className="fh-mono fh-tiny fh-quiet fh-caps">
+                {formatDate(r.reportMonth, { style: "monthYear" })}
+              </p>
               <p className="fh-mt-3 fh-body fh-text">{r.narrative}</p>
               <p className="fh-mt-3 fh-tiny fh-quiet">
                 Generated {formatDate(r.generatedAt, { style: "medium" }) ?? ""}

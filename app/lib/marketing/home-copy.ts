@@ -1,6 +1,10 @@
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
-import { DISPUTE_FEE_CAP_CENTS, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
+import {
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+  DISPUTE_FEE_CAP_LABEL,
+} from "~/lib/billing/page";
+import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import {
   DECLINE_CATEGORY_COUNT_WORD,
   DECLINE_CATEGORY_LIST_AND,
@@ -15,7 +19,6 @@ import {
   STRIPE_RECOVERY_RATE_PERCENT,
   STRIPE_UNRECOVERED_RATE_PERCENT,
 } from "~/lib/marketing/statistics";
-import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 import type { ProductKey } from "./products";
 
@@ -24,11 +27,8 @@ import type { ProductKey } from "./products";
 // Stripe statistic. Where a sentence would claim more than the engine does, the fix is beside the string (read and write
 // scope, review-and-sign disputes, baseline free, 30-day maturity, attribution language).
 
-const usd = (cents: number) => formatMoneyShort(cents, "usd");
-
 export const RECOVERY_FEE = `${RECOVERY_FEE_PERCENT}%`;
 const DISPUTE_FEE = `${DISPUTE_FEE_PERCENT}%`;
-const DISPUTE_CAP = usd(DISPUTE_FEE_CAP_CENTS);
 export const MATURITY_DAYS = RECOVERY_MATURITY_DAYS;
 export const SEQUENCE_DAYS = RECOVERY_SEQUENCE_DAYS;
 const STRIPE_RATE = `${STRIPE_RECOVERY_RATE_PERCENT}%`;
@@ -103,7 +103,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
       "Stripe emails you when a dispute opens and shows you a deadline. Evidence submission, response writing, and Stripe submission are all manual.",
     // The merchant signs; auto-submit is an opt-in that is off by default.
     foxhoundTitle: "Evidence drafted, you review and sign",
-    foxhoundBody: `Evidence built from your recovery history, Stripe signals, and transaction data. You approve every submission before the deadline, or turn on auto-submit. ${DISPUTE_FEE} only when you win, capped at ${DISPUTE_CAP}.`,
+    foxhoundBody: `Evidence built from your recovery history, Stripe signals, and transaction data. You approve every submission before the deadline, or turn on auto-submit. ${DISPUTE_FEE} only when you win, capped at ${DISPUTE_FEE_CAP_LABEL}.`,
     foxhoundHref: "/product/disputes",
   },
 ];
@@ -129,7 +129,7 @@ export const PRODUCT_CARDS: Record<ProductKey, HomeProductCard> = {
   disputes: {
     description:
       "Evidence drafted for every dispute. You approve every submission before it reaches Stripe, or turn on auto-submit.",
-    price: `${DISPUTE_FEE} of won disputes, capped at ${DISPUTE_CAP}`,
+    price: `${DISPUTE_FEE} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL}`,
   },
   intelligence: {
     description: "Customer health scoring, churn prediction, and MRR trend analysis.",
@@ -165,7 +165,7 @@ export const FAQS: HomeFaq[] = [
   },
   {
     question: BILLING_FAQ_QUESTION,
-    answer: `Recovery is ${RECOVERY_FEE} of the prior month's matured recoveries, meaning recoveries you've held for ${MATURITY_DAYS} or more days, billed in each monthly run. Disputes are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_CAP} per dispute. Intelligence and Audit are always free. You owe nothing for sequences that do not recover.`,
+    answer: `Recovery is ${RECOVERY_FEE} of the prior month's matured recoveries, meaning recoveries you've held for ${MATURITY_DAYS} or more days, billed in each monthly run. Disputes are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and Audit are always free. You owe nothing for sequences that do not recover.`,
   },
   {
     question: "Can I see what the emails look like before they send?",
@@ -184,7 +184,7 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   { to: "/product/recovery", label: "Recovery" },
   ` is ${RECOVERY_FEE} of the prior month's matured recoveries, meaning recoveries you've held for ${MATURITY_DAYS} or more days, billed in each monthly run. `,
   { to: "/product/disputes", label: "Disputes" },
-  ` are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_CAP} per dispute. `,
+  ` are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. `,
   { to: "/product/intelligence", label: "Intelligence" },
   " and ",
   { to: "/product/audit", label: "Audit" },
