@@ -1,8 +1,4 @@
-import {
-  standardSiteApi,
-  type ScheduleRun,
-  type SiteApi,
-} from "@dustinedwards/site-api";
+import { standardSiteApi, type ScheduleRun, type SiteApi } from "@dustinedwards/site-api";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 
 import { getDb } from "~/db";
