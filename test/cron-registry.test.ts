@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { readFileSync } from "node:fs";
 
+import { parseJsonc } from "@dustinedwards/devkit/node";
+
 import { CRON_JOBS, jobsForSchedule } from "~/lib/cron/registry";
 
 import {
@@ -13,13 +15,10 @@ import {
 
 // Schedules are read from wrangler.jsonc triggers.crons, so the check fails in both directions.
 const WRANGLER_CRONS: string[] = (() => {
-  const raw = readFileSync("wrangler.jsonc", "utf8");
-  // JSONC: drop whole-line comments only (a blanket "//" strip would eat https://).
-  const stripped = raw
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("//"))
-    .join("\n");
-  return (JSON.parse(stripped) as { triggers?: { crons?: string[] } }).triggers?.crons ?? [];
+  const config = parseJsonc(readFileSync("wrangler.jsonc", "utf8")) as {
+    triggers?: { crons?: string[] };
+  };
+  return config.triggers?.crons ?? [];
 })();
 
 describe("cron registry", () => {

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { parseJsonc } from "@dustinedwards/devkit/node";
+
 import { describe, expect, it } from "vitest";
 
 import { SCOPE_READ, SCOPE_WRITE } from "../mcp/src/scopes";
@@ -14,14 +16,6 @@ import { mcpRequest, readMcp, toolOutput } from "./helpers/mcp-client";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, ROOT)), "utf8");
-const strip = (source: string) =>
-  source
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("//"))
-    .join("\n");
-const jsonc = (source: string) =>
-  JSON.parse(strip(source).replace(/,(\s*[}\]])/g, "$1")) as Record<string, unknown>;
 
 const ADMIN = "dustin@foxhound.test";
 const KEY = "fox_mcp_test_admin_key_at_least_32_chars";
@@ -116,7 +110,7 @@ async function callTool(
 }
 
 describe("the Worker holds no Stripe key, no money binding and no D1", () => {
-  const config = jsonc(read("mcp/wrangler.jsonc"));
+  const config = parseJsonc(read("mcp/wrangler.jsonc")) as Record<string, unknown>;
 
   it("binds only the foxhound service, the OAuth KV, its own limiter and log and the log's bucket", () => {
     expect(config.services).toEqual([
