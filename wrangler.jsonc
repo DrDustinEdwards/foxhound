@@ -60,41 +60,10 @@
     "enabled": true
   },
 
-  // Single environment. Worker "foxhound" at foxhoundapp.com (Phase 9 domain
-  // cutover, TASK-foxhound-domain-cutover.md). workers_dev was left enabled
-  // during the transition so foxhound.dustin-edwards.workers.dev kept serving
-  // until the cutover was verified. This is the follow-up that config promised:
-  // the cutover is verified by this repo's own standard, since the CI
-  // deploy-consistency gate polls https://foxhoundapp.com directly, so the
-  // second unauthenticated origin serving the same Worker, D1 and KV is closed.
-  //
-  // THE DATABASE IS NOW PLAINLY NAMED (301, 2026-08-15). The app binds
-  // "foxhound", id 3ad240ed-de30-4684-a181-1da33ea08b65. The name finally
-  // matches the thing: no label to read past, no inversion to remember.
-  //
-  // The lineage, because two moves in one day is easy to misread. For most of
-  // the rebuild the binding was "foxhound-staging", id 4aa23f57, a dashboard
-  // label only: that database WAS production. 299 ended that deferral by moving
-  // to "foxhound-production", id 7469d599. 301 finished the job by moving to
-  // "foxhound". There is no D1 rename API, so each step was a new database:
-  // export, create, load in foreign-key order, count-walk parity, rebind,
-  // deploy. 301 landed 54 of 55 tables at exact parity, the one difference being
-  // sqlite_sequence, a SQLite internal.
-  //
-  // EVERY EARLIER DATABASE IS GONE, and who deleted each one is recorded because
-  // the no-delete rule is about WHO may act, not about the fact of deletion.
-  // 4aa23f57 was deleted by the SEAT under 302's quoted delegation; 7469d599 by
-  // the seat under 303; the old empty foxhound-production ae406c63 was retired
-  // by Dustin himself. Measured 2026-08-15: all three unreachable by id.
-  //
-  // The no-delete sentence 299 and 301 carried is DISCHARGED, not dropped. It
-  // protected 7469d599 until 303 authorized its deletion, and it did its job:
-  // no agent deleted anything without a quoted ruling naming the id.
-  //
-  // The KV is id 8ff187... and is now titled "foxhound" too (renamed 303), so
-  // no "-staging" label survives anywhere. devkit-db-migrate still guards
-  // the migration path, and every --remote command naming "foxhound" is a
-  // production write.
+  // Single environment: Worker "foxhound" at foxhoundapp.com, with workers_dev
+  // off so no second origin serves it. D1 "foxhound" is production: every
+  // --remote command naming it is a production write, and devkit-db-migrate
+  // guards the migration path.
 
   "workers_dev": false,
   "routes": [
@@ -130,8 +99,7 @@
       "bucket_name": "foxhound-backups"
     },
     {
-      // J07: merchant dispute evidence files (Recova's recova-dispute-evidence).
-      // Bucket created by Dustin 2026-10-18.
+      // Merchant dispute evidence files.
       "binding": "EVIDENCE",
       "bucket_name": "foxhound-dispute-evidence"
     },
@@ -161,7 +129,7 @@
   "images": {
     "binding": "IMAGES"
   },
-  // Cloudflare Email Service send binding (TASK-foxhound-email-provisioning.md).
+  // Cloudflare Email Service send binding.
   // Three domains onboarded, Enabled + DNS Configured: foxhoundapp.com (apex),
   // send.foxhoundapp.com (EMAIL_SEND_DOMAIN, dunning), auth.foxhoundapp.com
   // (EMAIL_AUTH_DOMAIN, transactional auth). No destination_address or
@@ -233,13 +201,12 @@
   "durable_objects": {
     "bindings": [
       {
-        // Per-account money-write serializer (Phase 4a). SQLite-backed.
+        // Per-account money-write serializer.
         "name": "MONEY_WRITER",
         "class_name": "MoneyWriteDurableObject"
       },
       {
-        // Per-cron mutex (Phase 4e). Replaces the legacy hand-rolled cron_locks
-        // table; addressed by idFromName(cronName).
+        // Per-cron mutex, addressed by idFromName(cronName).
         "name": "CRON_LOCK",
         "class_name": "CronLockDurableObject"
       },
@@ -277,17 +244,9 @@
     ]
   },
 
-  // DO lifecycle: declarative exports, replacing the legacy migrations array
-  // (which failed deploys with the wrangler 10074 migration-tag error after the
-  // two-env to one-env consolidation; tag state on the Worker no longer matched
-  // the config). Per Cloudflare docs, existing Workers move from migrations to
-  // exports with no data migration: namespaces stay in place, only the config
-  // shape changes, and there is no tag field to conflict. The original two
-  // classes were created via new_sqlite_classes, hence storage sqlite; a
-  // brand-new class (RateLimiterDurableObject) can be declared directly in
-  // this map with storage sqlite too, no migrations step required. Future
-  // lifecycle changes (delete, rename, transfer) happen by editing this map;
-  // do not reintroduce a migrations array, the two are mutually exclusive.
+  // DO lifecycle: declarative exports. Lifecycle changes (delete, rename,
+  // transfer) happen by editing this map; a migrations array cannot sit beside
+  // it (the two are mutually exclusive).
   "exports": {
     // The edge page cache's two entrypoints (see "cache" above).
     "default": { "type": "worker", "cache": { "enabled": false } },
@@ -311,18 +270,17 @@
     }
   ],
 
-  // All scheduled jobs are Cron Triggers (ARCHITECTURE.md; no HTTP cron surface,
-  // no CRON_SECRET). scheduled() dispatches by controller.cron to the registered
+  // All scheduled jobs are Cron Triggers (no HTTP cron surface, no
+  // CRON_SECRET). scheduled() dispatches by controller.cron to the registered
   // jobs (app/lib/cron/registry.ts); each is gated by cron_config + a per-cron DO
   // lock and logs to cron_run_log. These schedules MUST match the
   // CRON_SCHEDULE_* constants (every 5 min recovery tick, 0 3 * * * daily
   // retention, 0 4 1 * * monthly billing, 0 9 * * * expiring-card alerts).
   "triggers": {
-    // "0 8 * * MON" is the weekly merchant digest at legacy's Monday 08:00 UTC.
-    // Written as MON because Cloudflare numbers weekdays 1 = Sunday; the "1"
-    // ported from Recova's Vercel cron ran it on Sundays until 2026-10-29. Every schedule in the cron
+    // "0 8 * * MON" is the weekly merchant digest, written as MON because
+    // Cloudflare numbers weekdays 1 = Sunday. Every schedule in the cron
     // registry MUST appear here or the job never fires, and a test guards it.
-    // "0 9 * * *" is the expiring-card alert at legacy's hour (parity gap 11).
+    // "0 9 * * *" is the expiring-card alert.
     // "* * * * *" is scheduled blog publishing (site-api v0.10.0): the
     // blog-schedules job runs runSchedules, so a post Carrel scheduled goes
     // live within a minute of its time. The five-minute ticker runs it too, in
