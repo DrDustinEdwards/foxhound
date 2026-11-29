@@ -94,17 +94,6 @@
   align-items: center;
   justify-content: center;
 }
-.fh-home-hero[data-aside] {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-}
-@media (min-width: 60rem) {
-  .fh-home-hero[data-aside] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    column-gap: var(--space-9);
-  }
-}
 
 .fh-product-hero {
   --hero-title: 2.5rem;
