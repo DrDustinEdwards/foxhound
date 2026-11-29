@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import { parseJsonc } from "@dustinedwards/devkit/node";
+
 import { describe, expect, it } from "vitest";
 
 import * as constants from "~/lib/queue/constants";
@@ -10,15 +12,6 @@ const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "
 
 function read(relativePath: string): string {
   return readFileSync(`${ROOT}/${relativePath}`, "utf8");
-}
-
-/** JSONC: drop whole-line comments only. A blanket "//" strip would eat https://. */
-function parseJsonc(raw: string): unknown {
-  const stripped = raw
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("//"))
-    .join("\n");
-  return JSON.parse(stripped);
 }
 
 const WRANGLER = parseJsonc(read("wrangler.jsonc")) as {
