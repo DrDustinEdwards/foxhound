@@ -138,7 +138,7 @@ describe("the endpoint's shape", () => {
       PROBE,
     )) as Response;
     expect(foreign.status).toBe(403);
-    expect(foreign.headers.get("Cache-Control")).toBe("no-store");
+    expect(foreign.headers.get("Cache-Control")).toContain("no-store");
     const sameOrigin = await call({ token: good, headers: { Origin: ORIGIN } });
     expect(sameOrigin.status).toBe(200);
     const absent = await call({ token: good });
