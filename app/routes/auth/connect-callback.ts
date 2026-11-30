@@ -9,11 +9,10 @@ import {
   resolveActiveMembershipFrom,
   setSessionActiveAccount,
 } from "~/lib/auth";
-import type { Membership } from "~/lib/auth/account";
-import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
+import { ownerMembership, type Membership } from "~/lib/auth/account";
+import { MEMBER_ROLE } from "~/lib/auth/roles";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { isConstraintOn } from "~/lib/money/serializer";
 import {
   exchangeConnectCode,
   fetchConnectedAccountName,
@@ -22,7 +21,7 @@ import {
 } from "~/lib/stripe/connect";
 import { ADD_ACCOUNT_ACTION, AUDIT_ACTION, verifyConnectState } from "~/lib/stripe/connect-state";
 import { encryptToken } from "~/lib/stripe/encryption";
-import { findLiveAttachment } from "~/lib/stripe/connections.server";
+import { findLiveAttachment, isLiveAttachmentConflict } from "~/lib/stripe/connections.server";
 import { clearOAuthStateCookie, readOAuthStateCookie } from "~/lib/stripe/state-cookie";
 
 import type { Route } from "./+types/connect-callback";
@@ -206,14 +205,7 @@ async function addAccount(
         connectedAt: now,
         createdAt: now,
       }),
-      tx.insert(accountMembers).values({
-        id: crypto.randomUUID(),
-        accountId,
-        userId,
-        role: MEMBER_ROLE.OWNER,
-        status: MEMBER_STATUS.ACTIVE,
-        createdAt: now,
-      }),
+      tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
     ],
   });
   // Only a landed write moves the session; a refusal means the account was never created.
@@ -309,12 +301,7 @@ async function writeConnection(
   try {
     return await executeMoneyWrite(env, write);
   } catch (err) {
-    // Either live-attachment index: the account-wide one, or the per-mode one that replaces it.
-    if (
-      isConstraintOn(err, "stripe_connections.stripe_user_id") ||
-      isConstraintOn(err, "stripe_connections.stripe_user_id, stripe_connections.livemode")
-    )
-      return { applied: false };
+    if (isLiveAttachmentConflict(err)) return { applied: false };
     throw err;
   }
 }

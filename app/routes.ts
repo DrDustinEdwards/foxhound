@@ -68,6 +68,8 @@ export default [
     route("sign-in/confirm", "./routes/auth/sign-in-confirm.tsx"),
     // Both email-change links' page (send-auth-email.ts).
     route("email/confirm", "./routes/auth/email-confirm.tsx"),
+    // The Stripe App's link page: a signed link from the app's onboarding view (app/lib/stripe-app/link.server.ts).
+    route("stripe-app/link", "./routes/stripe-app/link.tsx"),
   ]),
 
   // The console is /console and each product's overview is /<product>/dashboard.

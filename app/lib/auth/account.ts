@@ -94,6 +94,18 @@ export async function resolveMembership(db: Db, userId: string): Promise<Members
   return resolveActiveMembership(db, userId, null);
 }
 
+/** The row that makes `userId` the active owner of `accountId`. */
+export function ownerMembership(accountId: string, userId: string, now: Date) {
+  return {
+    id: crypto.randomUUID(),
+    accountId,
+    userId,
+    role: MEMBER_ROLE.OWNER,
+    status: MEMBER_STATUS.ACTIVE,
+    createdAt: now,
+  };
+}
+
 export type CreateAccountResult =
   | { ok: true; accountId: string }
   | { ok: false; reason: "already_member" };
@@ -131,14 +143,7 @@ export async function createAccountForUser(
       idempotencyKey: `connect:first:${userId}`,
       build: (tx) => [
         tx.insert(accounts).values({ id: accountId, name, createdAt: now }),
-        tx.insert(accountMembers).values({
-          id: crypto.randomUUID(),
-          accountId,
-          userId,
-          role: MEMBER_ROLE.OWNER,
-          status: MEMBER_STATUS.ACTIVE,
-          createdAt: now,
-        }),
+        tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
         // THE DATABASE'S HALF OF THE KEY. The DO's seen set is written after D1
         // commits, so a DO that dies between the two would let a retry mint a
         // second account; this unique row refuses that retry's whole batch.
