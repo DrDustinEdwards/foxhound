@@ -20,6 +20,9 @@ export const disputes = sqliteTable(
     accountId: accountRef(),
     stripeDisputeId: text("stripe_dispute_id").notNull(),
     stripeChargeId: text("stripe_charge_id").notNull(),
+    /** The disputed charge's payment intent, from the dispute itself: the id Stripe's payment page names, so the Stripe
+     *  App's payment panel can find this dispute. Null for a dispute stored before it was kept, or one without one. */
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
     stripeCustomerId: text("stripe_customer_id"),
     customerEmail: text("customer_email"),
     customerName: text("customer_name"),

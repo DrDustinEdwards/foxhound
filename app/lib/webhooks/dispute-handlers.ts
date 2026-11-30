@@ -109,6 +109,7 @@ export async function handleStampDispute(
         stripeConnectionId: connectionId,
         stripeDisputeId: intent.stripeDisputeId,
         stripeChargeId: intent.chargeId,
+        stripePaymentIntentId: intent.paymentIntentId,
         stripeCustomerId:
           linked?.failedPayment.stripeCustomerId ?? stripeContext.context.customerId,
         customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,

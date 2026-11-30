@@ -275,6 +275,7 @@ describe("a refund that arrives BEFORE the recovery still unbills it", () => {
         stripeConnectionId: CONNECTION_ID,
         stripeDisputeId: "dp_stripe_1",
         stripeChargeId: "ch_1",
+        stripePaymentIntentId: "pi_1",
         stripeCustomerId: "cus_1",
         customerEmail: null,
         customerName: null,
@@ -288,6 +289,9 @@ describe("a refund that arrives BEFORE the recovery still unbills it", () => {
         evidence: [],
       }),
     );
+    // The intake keeps the payment intent, which the Stripe App's payment panel finds the dispute by.
+    const [dispute] = await db.select().from(schema.disputes);
+    expect(dispute.stripePaymentIntentId).toBe("pi_1");
 
     // 2. The recovery lands afterwards and is born disputed, so it never bills.
     expect(

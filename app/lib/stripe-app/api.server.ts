@@ -9,7 +9,7 @@ import { readJson } from "@dustinedwards/site-runtime/body";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 
-import { accounts, getDb } from "~/db";
+import { accounts, getDb, type Db } from "~/db";
 import { DISPUTE_URGENT_HOURS } from "~/lib/dashboard/console";
 import { getConsoleView } from "~/lib/dashboard/console.server";
 import { getRecoveryStats } from "~/lib/dashboard/stats.server";
@@ -18,7 +18,7 @@ import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
 import { confirmLink, linkUrl, pendingClaim, type AppInstall } from "./link.server";
-import { customerPanel, invoicePanel } from "./objects.server";
+import { customerPanel, invoicePanel, paymentPanel } from "./objects.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
@@ -165,23 +165,16 @@ function objectId(body: unknown, prefix: string): string | null {
   return typeof id === "string" && id.startsWith(prefix) && id.length <= 255 ? id : null;
 }
 
-/** POST /api/stripe-app/invoice: the invoice's recovery, or null when Foxhound never saw it fail. */
-async function invoice(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
-  const id = objectId(body, "in_");
-  if (!id) return reply({ error: "bad_request" }, 400);
-  const accountId = await linkedAccount(env, caller);
-  if (accountId instanceof Response) return accountId;
-  return reply({ recovery: await invoicePanel(getDb(env), accountId, id) });
-}
-
-/** POST /api/stripe-app/customer: the customer's recoveries and disputes, newest first. */
-async function customer(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
-  const id = objectId(body, "cus_");
-  if (!id) return reply({ error: "bad_request" }, 400);
-  const accountId = await linkedAccount(env, caller);
-  if (accountId instanceof Response) return accountId;
-  return reply(await customerPanel(getDb(env), accountId, id));
-}
+/** A detail panel's route: the object id under its prefix, the caller's linked account, then the panel's read. */
+const panelRoute =
+  (prefix: string, read: (db: Db, accountId: string, objectId: string) => Promise<unknown>) =>
+  async (env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> => {
+    const id = objectId(body, prefix);
+    if (!id) return reply({ error: "bad_request" }, 400);
+    const accountId = await linkedAccount(env, caller);
+    if (accountId instanceof Response) return accountId;
+    return reply(await read(getDb(env), accountId, id));
+  };
 
 const ROUTES: Record<
   string,
@@ -190,8 +183,14 @@ const ROUTES: Record<
   status,
   confirm,
   summary,
-  invoice,
-  customer,
+  // POST /api/stripe-app/invoice: the invoice's recovery, or null when Foxhound never saw it fail.
+  invoice: panelRoute("in_", async (db, accountId, id) => ({
+    recovery: await invoicePanel(db, accountId, id),
+  })),
+  // POST /api/stripe-app/customer: the customer's recoveries and disputes, newest first.
+  customer: panelRoute("cus_", customerPanel),
+  // POST /api/stripe-app/payment: the disputes on this payment.
+  payment: panelRoute("pi_", paymentPanel),
 };
 
 /** The gateway step's answer for any path under /api/stripe-app/. */

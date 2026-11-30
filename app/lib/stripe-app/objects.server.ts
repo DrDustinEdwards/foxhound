@@ -99,39 +99,56 @@ export async function invoicePanel(
   return recovery ?? null;
 }
 
+async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<PanelDispute[]> {
+  const rows = await db
+    .select({
+      id: disputes.id,
+      state: disputes.state,
+      amountCents: disputes.amountCents,
+      currency: disputes.currency,
+      reason: disputes.reason,
+      evidenceDeadline: disputes.evidenceDeadline,
+    })
+    .from(disputes)
+    .where(and(eq(disputes.accountId, accountId), match))
+    .orderBy(desc(disputes.createdAt))
+    .limit(PANEL_ROWS);
+  return rows.map((d) => ({
+    id: d.id,
+    state: d.state,
+    stateLabel: DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state,
+    amountCents: d.amountCents,
+    currency: d.currency,
+    reason: d.reason,
+    evidenceDeadline: iso(d.evidenceDeadline),
+    path: `/disputes/${d.id}`,
+  }));
+}
+
 /** A customer's recoveries and disputes, newest first, at most PANEL_ROWS of each. */
 export async function customerPanel(
   db: Db,
   accountId: string,
   customerId: string,
 ): Promise<{ recoveries: PanelRecovery[]; disputes: PanelDispute[] }> {
-  const [recoveries, disputeRows] = await Promise.all([
+  const [recoveries, found] = await Promise.all([
     recoveriesWhere(db, accountId, eq(failedPayments.stripeCustomerId, customerId), PANEL_ROWS),
-    db
-      .select({
-        id: disputes.id,
-        state: disputes.state,
-        amountCents: disputes.amountCents,
-        currency: disputes.currency,
-        reason: disputes.reason,
-        evidenceDeadline: disputes.evidenceDeadline,
-      })
-      .from(disputes)
-      .where(and(eq(disputes.accountId, accountId), eq(disputes.stripeCustomerId, customerId)))
-      .orderBy(desc(disputes.createdAt))
-      .limit(PANEL_ROWS),
+    disputesWhere(db, accountId, eq(disputes.stripeCustomerId, customerId)),
   ]);
+  return { recoveries, disputes: found };
+}
+
+/** The disputes on one payment, by the payment intent Stripe's payment page names. */
+export async function paymentPanel(
+  db: Db,
+  accountId: string,
+  paymentIntentId: string,
+): Promise<{ disputes: PanelDispute[] }> {
   return {
-    recoveries,
-    disputes: disputeRows.map((d) => ({
-      id: d.id,
-      state: d.state,
-      stateLabel: DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state,
-      amountCents: d.amountCents,
-      currency: d.currency,
-      reason: d.reason,
-      evidenceDeadline: iso(d.evidenceDeadline),
-      path: `/disputes/${d.id}`,
-    })),
+    disputes: await disputesWhere(
+      db,
+      accountId,
+      eq(disputes.stripePaymentIntentId, paymentIntentId),
+    ),
   };
 }

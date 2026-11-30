@@ -93,6 +93,7 @@ function intake(db: Db, claim: WebhookClaimInput, disputeRowId: string) {
     stripeConnectionId: CONNECTION,
     stripeDisputeId: STRIPE_DISPUTE_ID,
     stripeChargeId: "ch_manual_1",
+    stripePaymentIntentId: null,
     stripeCustomerId: null,
     customerEmail: null,
     customerName: null,

@@ -93,6 +93,7 @@
     "0092_drop_recommendation_log.sql": "762a1a1809540acce1bec6eb328e2113331638df78ccfa47981035dddf8d6b84",
     "0093_drop_last_visited_and_evidence_hash.sql": "6f733a60c4098ed4986be580272378cb947c5edf53ff7172ec0e30469f16b608",
     "0094_stripe_app_connections.sql": "3ff7d28e130252fa5e4181d242430084b9931e2ea06e301a83eb545ed58606a9",
-    "0095_stripe_app_link_claims.sql": "d23e12d6630dc6181b572b47a525d2315bd9eacdcb20249ca7a0c1d54bc429fa"
+    "0095_stripe_app_link_claims.sql": "d23e12d6630dc6181b572b47a525d2315bd9eacdcb20249ca7a0c1d54bc429fa",
+    "0096_disputes_payment_intent.sql": "ea2628503d1f07bfffc53639352cc3f29f250bcb29c16092dcbe140b03e7d134"
   }
 }

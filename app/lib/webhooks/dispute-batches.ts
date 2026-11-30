@@ -49,6 +49,7 @@ export interface DisputeIntakeInput {
   stripeConnectionId: string;
   stripeDisputeId: string;
   stripeChargeId: string;
+  stripePaymentIntentId: string | null;
   stripeCustomerId: string | null;
   customerEmail: string | null;
   customerName: string | null;
@@ -85,6 +86,7 @@ export function buildDisputeIntakeBatch(db: Db, input: DisputeIntakeInput): Mone
     accountId: input.accountId,
     stripeDisputeId: input.stripeDisputeId,
     stripeChargeId: input.stripeChargeId,
+    stripePaymentIntentId: input.stripePaymentIntentId,
     stripeCustomerId: input.stripeCustomerId,
     customerEmail: input.customerEmail,
     customerName: input.customerName,
