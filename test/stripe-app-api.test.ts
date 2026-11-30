@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+
+import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
 import Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 
@@ -399,5 +402,19 @@ describe("reviewing and approving a dispute in Stripe", () => {
     );
     expect(res.status).toBe(409);
     expect(harness.approvals).toEqual([]);
+  });
+});
+
+describe("the gateway", () => {
+  it("lets the extension's cross-site calls through to the signature check, and keeps the block everywhere else", () => {
+    // The Dashboard extension's iframe has a null origin, so the browser marks every call it makes cross-site.
+    const call = (path: string) =>
+      new Request(`https://foxhoundapp.com${path}`, {
+        method: "POST",
+        headers: { Origin: "null", "Sec-Fetch-Site": "cross-site" },
+      });
+    expect(refuseCrossSite(call("/api/stripe-app/status"))?.status).toBe(403);
+    const worker = readFileSync(new URL("../workers/app.ts", import.meta.url), "utf8");
+    expect(worker).toContain('crossSiteExempt: ["/api/auth/", "/api/stripe-app/"]');
   });
 });

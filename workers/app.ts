@@ -117,6 +117,10 @@ const site = defineSite<Env>({
   files: siteFiles,
   speculationExclude: SPECULATION_OPTIONS.exclude,
   steps: [rateLimit, carrel, operator, mcp, stripeApp],
+  // A cross-site write is refused before the steps, except here. Better Auth's own endpoints (the default), and the
+  // Stripe App's backend: its calls come from the Dashboard extension's null-origin iframe, carry no cookie, and are
+  // proved by Stripe's signature alone (app/lib/stripe-app/api.server.ts).
+  crossSiteExempt: ["/api/auth/", "/api/stripe-app/"],
   publicCookies: [THEME_COOKIE],
   preloads: [...FONT_PRELOADS],
   onNotFound: (response, request, env) =>
