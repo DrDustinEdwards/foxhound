@@ -31,11 +31,19 @@
       {
         "viewport": "settings",
         "component": "Settings"
+      },
+      {
+        "viewport": "stripe.dashboard.invoice.detail",
+        "component": "InvoiceDetail"
+      },
+      {
+        "viewport": "stripe.dashboard.customer.detail",
+        "component": "CustomerDetail"
       }
     ],
     "content_security_policy": {
       "connect-src": ["https://foxhoundapp.com/api/stripe-app/"],
-      "purpose": "Foxhound's own backend: whether this account is linked, and confirming the link"
+      "purpose": "Foxhound's own backend: whether this account is linked, confirming the link, and what Foxhound knows about the account, an invoice or a customer"
     }
   },
   "sandbox_install_compatible": true,

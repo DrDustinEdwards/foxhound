@@ -1,0 +1,137 @@
+// What Foxhound knows about one Stripe object, for the app's detail panels in the Stripe Dashboard: an invoice's
+// recovery, and a customer's recoveries and disputes. Every read is scoped to the Foxhound account the signed caller
+// is linked to, so an object id from the body can only ever name that account's own rows.
+
+import { inList } from "@dustinedwards/site-runtime/d1";
+import { and, desc, eq, isNull, type SQL } from "drizzle-orm";
+
+import { disputes, failedPayments, recoveredPayments, type Db } from "~/db";
+import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
+import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
+import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
+import type { DisputeState } from "~/lib/constants";
+
+import type { PanelDispute, PanelRecovery } from "./panel-types";
+
+/** How many of a customer's recoveries and disputes a panel lists, newest first. */
+const PANEL_ROWS = 10;
+
+const iso = (at: Date | null) => (at ? at.toISOString() : null);
+
+async function recoveriesWhere(
+  db: Db,
+  accountId: string,
+  match: SQL,
+  limit: number,
+): Promise<PanelRecovery[]> {
+  const rows = await db
+    .select({
+      id: failedPayments.id,
+      invoiceId: failedPayments.stripeInvoiceId,
+      status: failedPayments.status,
+      amountCents: failedPayments.amountCents,
+      currency: failedPayments.currency,
+      detectedAt: failedPayments.detectedAt,
+    })
+    .from(failedPayments)
+    .where(and(eq(failedPayments.accountId, accountId), isNull(failedPayments.deletedAt), match))
+    .orderBy(desc(failedPayments.detectedAt))
+    .limit(limit);
+  const ids = rows.map((r) => r.id);
+  const [steps, recovered] = await Promise.all([
+    listStepsForFailedPayments(db, accountId, ids),
+    ids.length === 0
+      ? []
+      : db
+          .select({
+            failedPaymentId: recoveredPayments.failedPaymentId,
+            cents: recoveredPayments.amountCents,
+            at: recoveredPayments.recoveredAt,
+          })
+          .from(recoveredPayments)
+          .where(
+            and(
+              eq(recoveredPayments.accountId, accountId),
+              inList(recoveredPayments.failedPaymentId, ids),
+            ),
+          )
+          .orderBy(recoveredPayments.recoveredAt),
+  ]);
+  return rows.map((r) => {
+    const own = steps.filter((s) => s.failedPaymentId === r.id);
+    // The first recovery is the one that paid the invoice.
+    const paid = recovered.find((p) => p.failedPaymentId === r.id);
+    const waiting = own
+      .filter((s) => s.executedAt === null)
+      .map((s) => s.scheduledAt.getTime())
+      .sort((a, b) => a - b);
+    return {
+      id: r.id,
+      invoiceId: r.invoiceId,
+      status: r.status,
+      statusLabel: FAILED_PAYMENT_STATUS_LABELS[r.status] ?? r.status,
+      amountCents: r.amountCents,
+      currency: r.currency,
+      detectedAt: r.detectedAt.toISOString(),
+      stepsSent: own.length - waiting.length,
+      stepsTotal: own.length,
+      nextStepAt:
+        r.status === "active" && waiting.length > 0 ? new Date(waiting[0]!).toISOString() : null,
+      recoveredCents: paid?.cents ?? null,
+      recoveredAt: iso(paid?.at ?? null),
+      path: `/recovery/payments/${r.id}`,
+    };
+  });
+}
+
+/** An invoice's recovery, its newest when Foxhound worked it more than once; null when Foxhound never saw it fail. */
+export async function invoicePanel(
+  db: Db,
+  accountId: string,
+  invoiceId: string,
+): Promise<PanelRecovery | null> {
+  const [recovery] = await recoveriesWhere(
+    db,
+    accountId,
+    eq(failedPayments.stripeInvoiceId, invoiceId),
+    1,
+  );
+  return recovery ?? null;
+}
+
+/** A customer's recoveries and disputes, newest first, at most PANEL_ROWS of each. */
+export async function customerPanel(
+  db: Db,
+  accountId: string,
+  customerId: string,
+): Promise<{ recoveries: PanelRecovery[]; disputes: PanelDispute[] }> {
+  const [recoveries, disputeRows] = await Promise.all([
+    recoveriesWhere(db, accountId, eq(failedPayments.stripeCustomerId, customerId), PANEL_ROWS),
+    db
+      .select({
+        id: disputes.id,
+        state: disputes.state,
+        amountCents: disputes.amountCents,
+        currency: disputes.currency,
+        reason: disputes.reason,
+        evidenceDeadline: disputes.evidenceDeadline,
+      })
+      .from(disputes)
+      .where(and(eq(disputes.accountId, accountId), eq(disputes.stripeCustomerId, customerId)))
+      .orderBy(desc(disputes.createdAt))
+      .limit(PANEL_ROWS),
+  ]);
+  return {
+    recoveries,
+    disputes: disputeRows.map((d) => ({
+      id: d.id,
+      state: d.state,
+      stateLabel: DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state,
+      amountCents: d.amountCents,
+      currency: d.currency,
+      reason: d.reason,
+      evidenceDeadline: iso(d.evidenceDeadline),
+      path: `/disputes/${d.id}`,
+    })),
+  };
+}

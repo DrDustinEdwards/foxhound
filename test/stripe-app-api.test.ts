@@ -223,6 +223,29 @@ describe("/api/stripe-app/*", () => {
     expect(await unlinked.json()).toEqual({ error: "not_linked" });
   });
 
+  it("opens an invoice or customer panel only on a well-formed id, for a linked account", async () => {
+    await seed();
+    const ask = async (path: string, extra: object, fields = caller) => {
+      const url = `/api/stripe-app/${path}`;
+      const json = { ...body, livemode: fields.livemode, ...extra };
+      return stripeAppReply(post(json, await signed(fields), url), env, url);
+    };
+    const inv = await ask("invoice", { object_id: "in_none" });
+    expect(inv.status).toBe(200);
+    expect(await inv.json()).toEqual({ recovery: null });
+    const cus = await ask("customer", { object_id: "cus_none" });
+    expect(await cus.json()).toEqual({ recoveries: [], disputes: [] });
+
+    expect((await ask("invoice", { object_id: "cus_x" })).status).toBe(400);
+    expect((await ask("customer", {})).status).toBe(400);
+    expect((await ask("customer", { object_id: `cus_${"x".repeat(300)}` })).status).toBe(400);
+    const unlinked = await ask("invoice", { object_id: "in_1" }, { ...caller, livemode: false });
+    expect(unlinked.status).toBe(409);
+    expect(
+      (await ask("customer", { object_id: "cus_1" }, { ...caller, livemode: false })).status,
+    ).toBe(409);
+  });
+
   it("answers 404 for a path it does not serve and 405 for a GET", async () => {
     const other = "/api/stripe-app/nope";
     expect((await stripeAppReply(post(body, ""), env, other)).status).toBe(404);
