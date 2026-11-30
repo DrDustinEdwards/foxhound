@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+
+import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
 import Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 
@@ -398,6 +401,49 @@ describe("reviewing and approving a dispute in Stripe", () => {
       "/api/stripe-app/dispute",
     );
     expect(res.status).toBe(409);
+    expect(harness.approvals).toEqual([]);
+  });
+});
+
+describe("the gateway", () => {
+  // The Dashboard extension's iframe has a null origin, so the browser marks every call it makes cross-site.
+  const crossSite = (path: string, signature = "") =>
+    new Request(`https://foxhoundapp.com${path}`, {
+      method: "POST",
+      headers: {
+        Origin: "null",
+        "Sec-Fetch-Site": "cross-site",
+        "Content-Type": "application/json",
+        "Stripe-Signature": signature,
+      },
+      body: JSON.stringify(body),
+    });
+
+  it("would refuse the extension's calls without the worker's exemption for the app's prefix", () => {
+    // site-runtime's default block refuses them; workers/app.ts names the prefix in crossSiteExempt.
+    expect(refuseCrossSite(crossSite(PATH))?.status).toBe(403);
+    const worker = readFileSync(new URL("../workers/app.ts", import.meta.url), "utf8");
+    expect(worker).toContain('crossSiteExempt: ["/api/auth/", "/api/stripe-app/"]');
+  });
+
+  it("answers no unsigned cross-site call on any route under the exempt prefix", async () => {
+    await seed();
+    const routes = [
+      "status",
+      "confirm",
+      "summary",
+      "invoice",
+      "customer",
+      "payment",
+      "dispute",
+      "approve",
+    ];
+    for (const route of routes) {
+      const path = `/api/stripe-app/${route}`;
+      expect((await stripeAppReply(crossSite(path), env, path)).status).toBe(401);
+      const other = await signed(caller, "absec_other");
+      expect((await stripeAppReply(crossSite(path, other), env, path)).status).toBe(401);
+    }
     expect(harness.approvals).toEqual([]);
   });
 });
