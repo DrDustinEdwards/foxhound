@@ -10,6 +10,9 @@ import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 
 import { accounts, getDb } from "~/db";
+import { DISPUTE_URGENT_HOURS } from "~/lib/dashboard/console";
+import { getConsoleView } from "~/lib/dashboard/console.server";
+import { getRecoveryStats } from "~/lib/dashboard/stats.server";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { resolveConnection } from "~/lib/webhooks/lookups";
@@ -127,9 +130,36 @@ async function confirm(env: Env, caller: StripeAppCaller): Promise<Response> {
   return status(env, caller);
 }
 
+/** POST /api/stripe-app/summary: the linked account's headline figures for the app's home view, the same numbers
+ *  the console shows (getRecoveryStats and getConsoleView), money one entry per currency. */
+async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
+  const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
+  if (!resolved) return reply({ error: "not_linked" }, 409);
+  const db = getDb(env);
+  const nowMs = Date.now();
+  const stats = await getRecoveryStats(db, resolved.accountId, nowMs);
+  const { hero, tiles } = await getConsoleView(
+    db,
+    resolved.accountId,
+    nowMs,
+    stats.recoveryRatePct,
+  );
+  return reply({
+    livemode: caller.livemode,
+    recoveredThisMonth: tiles.recoveredThisMonth,
+    recoveryRatePct: stats.recoveryRatePct,
+    atRisk: hero.atRisk,
+    activeSequenceCount: hero.activeSequenceCount,
+    openDisputeCount: tiles.openDisputeCount,
+    disputesDueSoonCount: tiles.disputesDueSoonCount,
+    disputesDueSoonHours: DISPUTE_URGENT_HOURS,
+  });
+}
+
 const ROUTES: Record<string, (env: Env, caller: StripeAppCaller) => Promise<Response>> = {
   status,
   confirm,
+  summary,
 };
 
 /** The gateway step's answer for any path under /api/stripe-app/. */

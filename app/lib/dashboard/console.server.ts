@@ -128,12 +128,19 @@ export async function getConsoleView(
   // matches what the billing run considers a month.
   const startOfMonth = new Date(startOfUtcMonthMs(nowMs));
   const urgentBefore = new Date(nowMs + DISPUTE_URGENT_HOURS * HOUR_MS);
+  const dueSoon = and(
+    eq(disputes.accountId, accountId),
+    notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
+    sql`${disputes.evidenceDeadline} is not null`,
+    lte(disputes.evidenceDeadline, urgentBefore),
+  );
 
   const [
     monthRecovered,
     recoveredAllTimeCount,
     activeFailed,
     openDisputeCount,
+    dueSoonCount,
     dueSoonDisputes,
     highRiskCustomers,
     personalOutreach,
@@ -161,6 +168,7 @@ export async function getConsoleView(
         notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
       ),
     ),
+    countRows(db, disputes, dueSoon),
     db
       .select({
         id: disputes.id,
@@ -169,14 +177,7 @@ export async function getConsoleView(
         evidenceDeadline: disputes.evidenceDeadline,
       })
       .from(disputes)
-      .where(
-        and(
-          eq(disputes.accountId, accountId),
-          notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
-          sql`${disputes.evidenceDeadline} is not null`,
-          lte(disputes.evidenceDeadline, urgentBefore),
-        ),
-      )
+      .where(dueSoon)
       .orderBy(disputes.evidenceDeadline)
       .limit(DISPUTE_ATTENTION_LIMIT),
     db
@@ -378,7 +379,8 @@ export async function getConsoleView(
       recoveredThisMonth: protectedThisMonth,
       recoveryRatePct,
       openDisputeCount,
-      disputesDueSoonCount: dueSoonDisputes.length,
+      // Counted on its own: the rows below stop at DISPUTE_ATTENTION_LIMIT.
+      disputesDueSoonCount: dueSoonCount,
       highRiskMrr,
       highRiskCustomerCount: highRisk.length,
       lastAuditAt: audit?.runAt ?? null,
