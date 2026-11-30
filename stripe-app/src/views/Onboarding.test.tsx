@@ -40,12 +40,12 @@ describe("the onboarding view", () => {
     });
     const { wrapper, update } = render(<Onboarding {...getMockContextProps()} />);
     await update();
-    await wrapper
+    wrapper
       .findAll(Button)
       .find((b) => b.text.includes("signed in"))!
       .trigger("onPress");
     await update();
-    await wrapper
+    wrapper
       .findAll(Button)
       .find((b) => b.text.includes("Confirm"))!
       .trigger("onPress");

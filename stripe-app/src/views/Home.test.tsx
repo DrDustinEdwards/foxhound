@@ -37,7 +37,7 @@ describe("the home view", () => {
       href: "https://foxhoundapp.com/stripe-app/link?t=tok",
       target: "_blank",
     });
-    await button(wrapper, "signed in")!.trigger("onPress");
+    button(wrapper, "signed in")!.trigger("onPress");
     await update();
     expect(calls.map((c) => c.path)).toEqual(["status", "status"]);
     expect(bannerWords(wrapper.find(Banner))).toContain("d@example.com asked to link");
@@ -49,7 +49,7 @@ describe("the home view", () => {
       confirm: [{ body: linked }],
     });
     expect(calls.map((c) => c.path)).toEqual(["status"]);
-    await button(wrapper, "Confirm")!.trigger("onPress");
+    button(wrapper, "Confirm")!.trigger("onPress");
     await update();
     expect(calls.map((c) => c.path)).toEqual(["status", "confirm"]);
     expect(wrapper.find(ContextView)).toContainText("linked to Acme");
@@ -60,7 +60,7 @@ describe("the home view", () => {
       status: [{ body: unlinked("d@example.com") }, { body: unlinked() }],
       confirm: [{ status: 409, body: { error: "no_pending_link" } }],
     });
-    await button(wrapper, "Confirm")!.trigger("onPress");
+    button(wrapper, "Confirm")!.trigger("onPress");
     await update();
     expect(bannerWords(wrapper.find(Banner))).toContain("That request has expired");
     expect(button(wrapper, "Sign in to Foxhound")).not.toBeNull();
