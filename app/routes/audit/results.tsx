@@ -19,6 +19,7 @@ import { getDb } from "~/db";
 import { saveAuditRun } from "~/lib/audit/persist.server";
 import { toAuditRunView } from "~/lib/audit/render";
 import { runFullAudit } from "~/lib/audit/run.server";
+import { getConnectedStripe } from "~/lib/stripe/client";
 import { getSession, resolveActiveMembership } from "~/lib/auth";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
@@ -79,7 +80,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const ranAt = new Date();
   const { result, summary } = await runFullAudit(
     env,
-    accessToken,
+    getConnectedStripe(accessToken),
     stripeAccountId,
     lookbackDays,
     ranAt,

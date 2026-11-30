@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { oauthConnection } from "./helpers/connection";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -292,7 +293,7 @@ describe("trigger", () => {
       customerEmail: "customer@example.com",
       declineCategory: "soft",
       liveSendsEnabled: true,
-      connectionAccessToken: "iv:cipher",
+      connection: oauthConnection("iv:cipher"),
       merchantName: "Acme",
       brandVoice: null,
       ...over,
@@ -466,7 +467,7 @@ describe("trigger: the concurrent-claim race", () => {
               customerEmail: "customer@example.com",
               declineCategory: "soft",
               liveSendsEnabled: true,
-              connectionAccessToken: "iv:cipher",
+              connection: oauthConnection("iv:cipher"),
               merchantName: "Acme",
               brandVoice: null,
             }) as DueStepRow,

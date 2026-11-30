@@ -1,7 +1,6 @@
 import type Stripe from "stripe";
 
 import { pickDeclineCode } from "~/lib/recovery/decline";
-import { getConnectedStripe } from "~/lib/stripe/client";
 import { latestInvoiceCharge } from "~/lib/stripe/invoice-charge";
 import {
   readCardUpdaterEvents,
@@ -93,20 +92,19 @@ async function withDeclineCodes(
 }
 
 /**
- * One audit, end to end, from a connected account's access token.
+ * One audit, end to end, from a client on the connected account.
  *
- * THE TOKEN IS A PARAMETER AND NEVER A LOOKUP. The anonymous flow holds its
+ * THE CLIENT IS A PARAMETER AND NEVER A LOOKUP. The anonymous flow holds its
  * token in a five-minute cookie and has no row to read it from, so a signature
  * that took an account id could not serve it.
  */
 export async function runFullAudit(
   env: Env,
-  accessToken: string,
+  stripe: Stripe,
   stripeAccountId: string,
   lookbackDays: number,
   ranAt: Date = new Date(),
 ): Promise<AuditRunOutcome> {
-  const stripe = getConnectedStripe(accessToken);
   const reads = await collectAuditInputs(stripe, lookbackDays, ranAt);
   const result = runAudit({ stripeAccountId, lookbackDays, ranAt, reads });
   const summary = await generateAuditSummary(env, result);

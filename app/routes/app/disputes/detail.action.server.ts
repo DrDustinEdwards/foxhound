@@ -31,7 +31,7 @@ import { deleteEvidenceFile, uploadEvidenceFile } from "~/lib/disputes/evidence-
 import { importDisputeFromStripe } from "~/lib/disputes/manual-import.server";
 import {
   approveAndSubmitDispute,
-  getConnectionAccessToken,
+  getConnectionCredential,
   getDisputeDetail,
   saveDisputeDraft,
 } from "~/lib/disputes/queries.server";
@@ -189,10 +189,10 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
     if (detail.approval) {
       return data({ error: ACCEPT_APPROVED_MESSAGE, intent: "accept" as const }, { status: 409 });
     }
-    const token = detail.dispute.stripeConnectionId
-      ? await getConnectionAccessToken(db, detail.dispute.stripeConnectionId)
+    const connection = detail.dispute.stripeConnectionId
+      ? await getConnectionCredential(db, detail.dispute.stripeConnectionId)
       : null;
-    if (!token) {
+    if (!connection) {
       return data(
         { error: "No connected Stripe account for this dispute.", intent: "accept" as const },
         { status: 409 },
@@ -206,7 +206,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
         state: detail.dispute.state,
         amountCents: detail.dispute.amountCents,
         currency: detail.dispute.currency,
-        connectionAccessToken: token,
+        connection,
         acceptedAt: new Date(),
         hasApproval: Boolean(detail.approval),
       });
@@ -239,11 +239,10 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
       );
     }
 
-    let resolvedToken: string | null = null;
-    if (detail.dispute.stripeConnectionId) {
-      resolvedToken = await getConnectionAccessToken(db, detail.dispute.stripeConnectionId);
-    }
-    if (!resolvedToken) {
+    const connection = detail.dispute.stripeConnectionId
+      ? await getConnectionCredential(db, detail.dispute.stripeConnectionId)
+      : null;
+    if (!connection) {
       return data(
         { error: "No connected Stripe account for this dispute.", intent: "approve" as const },
         { status: 409 },
@@ -259,7 +258,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
           disputeId: detail.dispute.id,
           accountId,
           stripeDisputeId: detail.dispute.stripeDisputeId,
-          connectionAccessToken: resolvedToken,
+          connection,
           approvedByUserId: auth.userId,
           approvedByEmail: auth.email,
           approvedAt: new Date(),

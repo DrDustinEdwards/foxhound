@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { oauthConnection } from "./helpers/connection";
 import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -126,7 +127,7 @@ function input(overrides: Partial<Parameters<typeof acceptDispute>[1]> = {}) {
     state: "pending_review",
     amountCents: 5000,
     currency: "usd",
-    connectionAccessToken: "cipher",
+    connection: oauthConnection("cipher"),
     acceptedAt: NOW,
     hasApproval: false,
     ...overrides,

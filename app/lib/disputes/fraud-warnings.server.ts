@@ -4,9 +4,8 @@ import type Stripe from "stripe";
 import type { Db } from "~/db";
 import { accounts, earlyFraudWarnings, getDb, stripeConnections } from "~/db";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { getConnectedStripe } from "~/lib/stripe/client";
+import { stripeForConnection } from "~/lib/stripe/connection-client";
 import { asId } from "~/lib/stripe/ids";
-import { decryptToken } from "~/lib/stripe/encryption";
 
 import { isDefiniteRefusal } from "./accept.server";
 import {
@@ -20,7 +19,7 @@ import {
 } from "./fraud-warnings";
 import { disputeNoticeFooterNote } from "./notices";
 import { appUrl, type DisputeNoticeOutcome, send } from "./notices.server";
-import { getConnectionAccessToken } from "./queries.server";
+import { getConnectionCredential } from "./queries.server";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 // EARLY FRAUD WARNINGS, the reads and writes (the words are
@@ -83,11 +82,12 @@ export async function readWarningCharge(
   connectionId: string,
   chargeId: string,
 ): Promise<WarningCharge> {
-  const token = await getConnectionAccessToken(getDb(env), connectionId);
-  if (!token) throw new Error("no stored access token for connection");
-  const charge = await getConnectedStripe(await decryptToken(env, token)).charges.retrieve(
-    chargeId,
+  const stripe = await stripeForConnection(
+    env,
+    await getConnectionCredential(getDb(env), connectionId),
   );
+  if (!stripe) throw new Error("connection cannot be reached");
+  const charge = await stripe.charges.retrieve(chargeId);
   return {
     amountCents: charge.amount,
     currency: charge.currency,
@@ -190,11 +190,14 @@ export async function refundEarlyFraudWarning(
 
   let stripe = deps.stripe;
   if (!stripe) {
-    const token = warning.stripeConnectionId
-      ? await getConnectionAccessToken(db, warning.stripeConnectionId)
+    const found = warning.stripeConnectionId
+      ? await stripeForConnection(
+          env,
+          await getConnectionCredential(db, warning.stripeConnectionId),
+        )
       : null;
-    if (!token) return refused("no_connection");
-    stripe = getConnectedStripe(await decryptToken(env, token));
+    if (!found) return refused("no_connection");
+    stripe = found;
   }
 
   // Stripe's own word on the charge, read now: the warning row can be behind

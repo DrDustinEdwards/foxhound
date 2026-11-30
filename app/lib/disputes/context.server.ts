@@ -2,8 +2,8 @@ import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import { getDb, stripeConnections } from "~/db";
-import { getConnectedStripe } from "~/lib/stripe/client";
-import { decryptToken } from "~/lib/stripe/encryption";
+import { stripeForConnection } from "~/lib/stripe/connection-client";
+import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 
 import { readDisputeSettings } from "./queries.server";
 import {
@@ -140,12 +140,12 @@ async function fetchDisputeContext(
 ): Promise<DisputeContext> {
   try {
     const [row] = await getDb(env)
-      .select({ token: stripeConnections.stripeAccessToken })
+      .select(connectionCredentialColumns)
       .from(stripeConnections)
       .where(eq(stripeConnections.id, connectionId))
       .limit(1);
-    if (!row?.token) return emptyDisputeContext(input.customerId);
-    const stripe = getConnectedStripe(await decryptToken(env, row.token));
+    const stripe = await stripeForConnection(env, row);
+    if (!stripe) return emptyDisputeContext(input.customerId);
     return await fetchDisputeContextWith(stripe, input);
   } catch (err) {
     console.error("dispute context: connection read failed", errorMessage(err));

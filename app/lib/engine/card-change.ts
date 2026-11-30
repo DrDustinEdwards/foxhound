@@ -9,10 +9,9 @@ import type Stripe from "stripe";
 
 import { getDb } from "~/db";
 import { hasCardUpdateSignal } from "~/lib/card-update/signal";
-import { getConnectedStripe } from "~/lib/stripe/client";
+import { stripeForConnection } from "~/lib/stripe/connection-client";
 import { asId } from "~/lib/stripe/ids";
 import { latestInvoiceCharge } from "~/lib/stripe/invoice-charge";
-import { decryptToken } from "~/lib/stripe/encryption";
 import type { RetryStepContext } from "./retry-step";
 
 export function retryNeedsChangedCard(declineCategory: string): boolean {
@@ -145,7 +144,8 @@ export async function checkCardChanged(
 ): Promise<CardChangeVerdict> {
   try {
     if (await hasCardUpdateSignal(getDb(env), ctx.failedPaymentId)) return "changed";
-    const stripe = getConnectedStripe(await decryptToken(env, ctx.connectionAccessToken));
+    const stripe = await stripeForConnection(env, ctx.connection);
+    if (!stripe) return "unverified";
     return await compareCardsWithClient(stripe, ctx.invoiceId);
   } catch (err) {
     console.error("expired retry card check failed:", errorMessage(err));

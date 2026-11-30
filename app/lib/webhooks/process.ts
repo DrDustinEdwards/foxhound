@@ -40,20 +40,26 @@ export async function processConnectedWebhook(
   if (!connectedAccountId) {
     return { status: "ignored", reason: "no_connected_account" };
   }
-  const resolved = await resolveConnection(env, connectedAccountId);
+  // Only an explicit false is test mode, as before this routing existed.
+  const livemode = event.livemode !== false;
+  const resolved = await resolveConnection(env, connectedAccountId, livemode);
   if (!resolved) {
     try {
       // A merchant who disconnected here: answer 200 but claim NOTHING. Claiming it lost a refund,
       // dispute or recovery in the gap for good.
       if (
         event.type !== "account.application.deauthorized" &&
-        (await hasDisconnectedConnection(env, connectedAccountId))
+        (await hasDisconnectedConnection(env, connectedAccountId, livemode))
       ) {
         return { status: "ignored", reason: "disconnected_account" };
       }
       // Unknown account: claim via a plain insert (not a money write) so replays
       // short-circuit, then ignore. The unique index makes the claim idempotent.
-      await claimEventWithoutPayload(env, event, receivedAt);
+      const claimed = await claimEventWithoutPayload(env, event, receivedAt);
+      // Stripe sends a live Connect endpoint the connected accounts' test-mode events too. One with no sandbox
+      // install to route to is claimed and ignored, so it never mails a real customer or bills a recovery.
+      if (!livemode)
+        return claimed ? { status: "ignored", reason: "test_mode" } : { status: "duplicate" };
     } catch (err) {
       return {
         status: "error",
@@ -71,13 +77,8 @@ export async function processConnectedWebhook(
     receivedAt,
     payload: event,
   };
-  // TEST-MODE EVENTS ARE CLAIMED AND IGNORED. Stripe sends a live Connect endpoint the connected
-  // accounts' test-mode events too, and Foxhound holds a live key only, so acting on one would mail
-  // a real customer about a test invoice and bill a recovery that never happened.
-  const intent =
-    event.livemode === false
-      ? ({ kind: "ignore", reason: "test_mode" } as const)
-      : classifyStripeEvent(event);
+  // The connection was resolved in the event's mode, so a test-mode event here belongs to a sandbox install.
+  const intent = classifyStripeEvent(event);
   const idempotencyKey = `webhook:${event.id}`;
   const ctx: WebhookContext = {
     env,

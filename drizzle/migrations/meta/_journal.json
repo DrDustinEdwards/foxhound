@@ -631,6 +631,13 @@
       "when": 1795723344262,
       "tag": "0093_drop_last_visited_and_evidence_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "6",
+      "when": 1795998103824,
+      "tag": "0094_stripe_app_connections",
+      "breakpoints": true
     }
   ]
 }

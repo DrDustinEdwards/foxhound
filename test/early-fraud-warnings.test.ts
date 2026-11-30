@@ -64,8 +64,8 @@ vi.mock("~/lib/money/execute", () => ({
 
 vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
 
-vi.mock("~/lib/stripe/client", () => ({
-  getConnectedStripe: () => ({
+vi.mock("~/lib/stripe/client", () => {
+  const fake = () => ({
     charges: {
       retrieve: async (id: string) => ({
         id,
@@ -86,8 +86,9 @@ vi.mock("~/lib/stripe/client", () => ({
         return { id: "re_1" };
       },
     },
-  }),
-}));
+  });
+  return { getConnectedStripe: fake, getAccountStripe: fake };
+});
 
 const { processConnectedWebhook } = await import("~/lib/webhooks/process");
 const { refundEarlyFraudWarning } = await import("~/lib/disputes/fraud-warnings.server");
@@ -290,5 +291,40 @@ describe("a connected account's test-mode event is claimed and ignored", () => {
     });
     expect(harness.sent).toHaveLength(0);
     expect(await processConnectedWebhook(env, event, RECEIVED)).toEqual({ status: "duplicate" });
+  });
+});
+
+describe("a Stripe App sandbox install's test-mode event", () => {
+  it("lands only in the sandbox install's own account, never in a live merchant's", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO accounts (id, name, created_at, processing_paused, live_sends_enabled, billing_exempt) VALUES ('acct_sb', 'Sandbox', 1000, 0, 0, 1)",
+      )
+      .run();
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, kind, livemode, connected_at, created_at) VALUES ('c_sb', 'acct_sb', 'acct_sandbox', 1, 'app', 0, 1000, 1000)",
+      )
+      .run();
+    const event = {
+      ...(warningEvent("created", "evt_sb") as object),
+      account: "acct_sandbox",
+      livemode: false,
+    } as never;
+    const sandboxEnv = { ...env, STRIPE_TEST_SECRET_KEY: "sk_test_platform" } as Env;
+    const outcome = await processConnectedWebhook(sandboxEnv, event, RECEIVED);
+    expect(outcome.status).not.toBe("ignored");
+    expect(sqlite.prepare("SELECT account_id FROM early_fraud_warnings").all()).toEqual([
+      { account_id: "acct_sb" },
+    ]);
+    expect(harness.sent).toHaveLength(0);
+    // A live-mode event for that Stripe account has no live connection, so it is never processed.
+    const live = {
+      ...(warningEvent("created", "evt_sb_live") as object),
+      account: "acct_sandbox",
+    } as never;
+    expect(await processConnectedWebhook(sandboxEnv, live, RECEIVED)).toMatchObject({
+      status: "ignored",
+    });
   });
 });

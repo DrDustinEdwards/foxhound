@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { oauthConnection } from "./helpers/connection";
 
 import { cardChangedSinceDecline } from "~/lib/engine/card-change";
 import { executeRetryStep, type RetryStepContext } from "~/lib/engine/retry-step";
@@ -37,7 +38,7 @@ describe("the expired day 21 retry charges only a changed card", () => {
     invoiceId: "in_1",
     amountCents: 4200,
     currency: "usd",
-    connectionAccessToken: "iv:cipher",
+    connection: oauthConnection("iv:cipher"),
     declineCategory,
   });
 

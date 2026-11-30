@@ -18,8 +18,7 @@ import {
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
 import { loadSlackCustomer, postToSlack, resolveSlackTarget } from "~/lib/notify/slack.server";
-import { getConnectedStripe } from "~/lib/stripe/client";
-import { decryptToken } from "~/lib/stripe/encryption";
+import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 import { buildDeclineRefreshBatch } from "~/lib/webhooks/batches";
 import { type CardChangeVerdict, checkCardChanged, retryNeedsChangedCard } from "./card-change";
 import { decideRetryStep, type RetryAttempt } from "./step-runner";
@@ -32,8 +31,8 @@ import { decideRetryStep, type RetryAttempt } from "./step-runner";
 // UPDATE-only correction for the reverse race (webhook lands before this step's patch), so it can never
 // collide with the webhook's insert. See record-recovery.ts.
 
-/** Everything the retry executor needs, loaded by the cron. connectionAccessToken is the ENCRYPTED token;
- *  it is decrypted here and never logged. */
+/** Everything the retry executor needs, loaded by the cron. The connection's token is ENCRYPTED; it is
+ *  decrypted here and never logged. */
 export interface RetryStepContext {
   stepId: string;
   failedPaymentId: string;
@@ -41,7 +40,7 @@ export interface RetryStepContext {
   invoiceId: string;
   amountCents: number;
   currency: string;
-  connectionAccessToken: string;
+  connection: ConnectionCredential;
   /** failed_payments.decline_category; an expired card's retry charges only a changed card (card-change.ts). */
   declineCategory: string;
   /** failed_payments.network_advice_code. "do_not_try_again" stops the retry whatever the category says. */
@@ -140,8 +139,7 @@ export interface RetryStepDeps {
 }
 
 async function defaultPayInvoice(env: Env, ctx: RetryStepContext): Promise<RetryAttempt> {
-  const token = await decryptToken(env, ctx.connectionAccessToken);
-  const stripe = getConnectedStripe(token);
+  const stripe = await reachConnection(env, ctx.connection);
   return payInvoiceWithClient(stripe, ctx);
 }
 

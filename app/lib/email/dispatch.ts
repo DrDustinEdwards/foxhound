@@ -1,9 +1,9 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, exists, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
-import { accounts, getDb, emailSends, emailSuppressions } from "~/db";
+import { accounts, getDb, emailSends, emailSuppressions, stripeConnections } from "~/db";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 
 import { redact } from "@dustinedwards/site-runtime/email";
@@ -222,6 +222,20 @@ async function recordClaimError(db: Db, idempotencyKey: string, error: string): 
   await db.update(emailSends).set({ error }).where(eq(emailSends.idempotencyKey, idempotencyKey));
 }
 
+/** The account's active Stripe connections in one mode, for the send gate below. */
+function connectionsInMode(db: Db, livemode: boolean) {
+  return db
+    .select({ id: stripeConnections.id })
+    .from(stripeConnections)
+    .where(
+      and(
+        eq(stripeConnections.accountId, accounts.id),
+        eq(stripeConnections.livemode, livemode),
+        isNull(stripeConnections.disconnectedAt),
+      ),
+    );
+}
+
 type GatedJob = Pick<OutboundEmailJob, "to" | "accountId">;
 
 /**
@@ -270,7 +284,15 @@ export class SendGates {
       db
         .select({ id: accounts.id })
         .from(accounts)
-        .where(and(inList(accounts.id, [...accountIds]), eq(accounts.liveSendsEnabled, true))),
+        .where(
+          and(
+            inList(accounts.id, [...accountIds]),
+            eq(accounts.liveSendsEnabled, true),
+            // A sandbox-only account (a Stripe App sandbox install gets its own account) never mails anyone,
+            // whatever its switch says. An account with any live connection is not held back by a sandbox row.
+            or(notExists(connectionsInMode(db, false)), exists(connectionsInMode(db, true))),
+          ),
+        ),
     ]);
     return new SendGates(
       emails,

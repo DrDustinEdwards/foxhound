@@ -309,7 +309,12 @@ async function writeConnection(
   try {
     return await executeMoneyWrite(env, write);
   } catch (err) {
-    if (isConstraintOn(err, "stripe_connections.stripe_user_id")) return { applied: false };
+    // Either live-attachment index: the account-wide one, or the per-mode one that replaces it.
+    if (
+      isConstraintOn(err, "stripe_connections.stripe_user_id") ||
+      isConstraintOn(err, "stripe_connections.stripe_user_id, stripe_connections.livemode")
+    )
+      return { applied: false };
     throw err;
   }
 }

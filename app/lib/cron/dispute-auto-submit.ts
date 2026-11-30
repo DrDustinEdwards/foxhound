@@ -8,7 +8,7 @@ import { DISPUTE_AUTO_SUBMIT_HOURS, SUBMITTED_OR_RESOLVED } from "~/lib/disputes
 import { sendDisputeAutoSubmittedNotice } from "~/lib/disputes/notices.server";
 import {
   approveAndSubmitDispute,
-  getConnectionAccessToken,
+  getConnectionCredential,
   getDisputeDetail,
 } from "~/lib/disputes/queries.server";
 import { recordOutcome } from "~/lib/engine/outcomes";
@@ -107,11 +107,11 @@ async function autoSubmitOne(
   dispute: DueDispute,
 ): Promise<boolean> {
   const db = getDb(env);
-  const token = dispute.stripeConnectionId
-    ? await getConnectionAccessToken(db, dispute.stripeConnectionId)
+  const connection = dispute.stripeConnectionId
+    ? await getConnectionCredential(db, dispute.stripeConnectionId)
     : null;
   const detail = await getDisputeDetail(db, dispute.accountId, dispute.id);
-  if (!token || !detail || !dispute.optInEmail || !dispute.optInAt) {
+  if (!connection || !detail || !dispute.optInEmail || !dispute.optInAt) {
     console.error(
       `dispute auto-submit skipped dispute ${dispute.id}: no Stripe connection or opt-in`,
     );
@@ -125,7 +125,7 @@ async function autoSubmitOne(
       disputeId: dispute.id,
       accountId: dispute.accountId,
       stripeDisputeId: dispute.stripeDisputeId,
-      connectionAccessToken: token,
+      connection,
       approvedByUserId: dispute.optInUserId,
       approvedByEmail: dispute.optInEmail,
       approvedAt: now,

@@ -1,8 +1,7 @@
 import type Stripe from "stripe";
 
 import { STRIPE_FILE_SLOTS, type EvidenceFileUpload } from "~/lib/disputes/evidence-files";
-import { getConnectedStripe } from "~/lib/stripe/client";
-import { decryptToken } from "~/lib/stripe/encryption";
+import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
 // Dispute evidence submission.
 // The ONLY place stripe.disputes.update is called.
@@ -110,9 +109,9 @@ export async function submitDisputeEvidenceWithClient(
 /** Whether Stripe already holds an evidence submission for the dispute (evidence_details.submission_count). */
 export async function disputeSubmittedAtStripe(
   env: Env,
-  ctx: { stripeDisputeId: string; connectionAccessToken: string },
+  ctx: { stripeDisputeId: string; connection: ConnectionCredential },
 ): Promise<boolean> {
-  const stripe = getConnectedStripe(await decryptToken(env, ctx.connectionAccessToken));
+  const stripe = await reachConnection(env, ctx.connection);
   const dispute = await stripe.disputes.retrieve(ctx.stripeDisputeId);
   return (dispute.evidence_details?.submission_count ?? 0) > 0;
 }
@@ -122,7 +121,7 @@ export interface DisputeSubmissionContext {
   /**
    * Encrypted stripe_connections.stripe_access_token for the connected account.
    */
-  connectionAccessToken: string;
+  connection: ConnectionCredential;
   evidence: Stripe.DisputeUpdateParams.Evidence;
   /** The merchant's evidence files, read from the EVIDENCE bucket. */
   files?: EvidenceFileUpload[];
@@ -136,7 +135,6 @@ export async function submitDisputeEvidence(
   env: Env,
   ctx: DisputeSubmissionContext,
 ): Promise<DisputeSubmissionResult> {
-  const token = await decryptToken(env, ctx.connectionAccessToken);
-  const stripe = getConnectedStripe(token);
+  const stripe = await reachConnection(env, ctx.connection);
   return submitDisputeEvidenceWithClient(stripe, ctx);
 }

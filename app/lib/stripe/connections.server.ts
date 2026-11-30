@@ -3,6 +3,7 @@ import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { stripeConnections } from "~/db";
 import type { Db } from "~/db";
+import type { ConnectionCredential } from "~/lib/stripe/connection-client";
 
 // Where a Stripe account is attached, asked once for the whole repo. Server-only code lives in a `*.server.ts` and a route module never reaches the database directly.
 
@@ -47,13 +48,21 @@ export function senderNameOrAccountName(
   return sql<string | null>`coalesce(nullif(trim(${senderName}), ''), ${accountName})`;
 }
 
-/** Every live connection of the account, with its encrypted access token. */
+/** The columns stripeForConnection needs, for a select: spread it, or nest it under a key. */
+export const connectionCredentialColumns = {
+  kind: stripeConnections.kind,
+  stripeUserId: stripeConnections.stripeUserId,
+  stripeAccessToken: stripeConnections.stripeAccessToken,
+  livemode: stripeConnections.livemode,
+};
+
+/** Every live connection of the account, with what reaching it takes. */
 export function listActiveConnections(
   db: Db,
   accountId: string,
-): Promise<{ id: string; stripeAccessToken: string | null }[]> {
+): Promise<({ id: string } & ConnectionCredential)[]> {
   return db
-    .select({ id: stripeConnections.id, stripeAccessToken: stripeConnections.stripeAccessToken })
+    .select({ id: stripeConnections.id, ...connectionCredentialColumns })
     .from(stripeConnections)
     .where(activeConnectionWhere(accountId));
 }
@@ -65,9 +74,9 @@ export function listActiveConnections(
 export async function findActiveConnection(
   db: Db,
   accountId: string,
-): Promise<{ id: string; stripeAccessToken: string | null } | null> {
+): Promise<({ id: string } & ConnectionCredential) | null> {
   const rows = await db
-    .select({ id: stripeConnections.id, stripeAccessToken: stripeConnections.stripeAccessToken })
+    .select({ id: stripeConnections.id, ...connectionCredentialColumns })
     .from(stripeConnections)
     .where(activeConnectionWhere(accountId))
     .orderBy(stripeConnections.connectedAt)

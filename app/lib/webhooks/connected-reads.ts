@@ -3,9 +3,9 @@ import { eq } from "drizzle-orm";
 import { getDb, stripeConnections } from "~/db";
 import { pickDeclineCode } from "~/lib/recovery/decline";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
-import { getConnectedStripe } from "~/lib/stripe/client";
+import { stripeForConnection } from "~/lib/stripe/connection-client";
+import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 import { latestInvoiceCharge } from "~/lib/stripe/invoice-charge";
-import { decryptToken } from "~/lib/stripe/encryption";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 // The Stripe-side reads of the connected-account webhook processor: the
@@ -69,16 +69,15 @@ export async function resolveExpiringCard(
   }
 }
 
-/** The connected account's Stripe client, or null when the connection has no
- *  token. Decrypt and lookup errors propagate to the caller's catch. */
+/** The connected account's Stripe client, or null when the connection cannot
+ *  be reached. Decrypt and lookup errors propagate to the caller's catch. */
 export async function connectedStripeFor(env: Env, connectionId: string) {
   const [connection] = await getDb(env)
-    .select({ accessToken: stripeConnections.stripeAccessToken })
+    .select(connectionCredentialColumns)
     .from(stripeConnections)
     .where(eq(stripeConnections.id, connectionId))
     .limit(1);
-  if (!connection?.accessToken) return null;
-  return getConnectedStripe(await decryptToken(env, connection.accessToken));
+  return stripeForConnection(env, connection);
 }
 
 /** What the declined charge says about a failure, beyond what the invoice event

@@ -67,6 +67,9 @@ interface Env extends SiteSecrets {
   // Foxhound's Stripe platform secret key. Used for the
   // Connect OAuth token exchange, account retrieve, and webhook constructEvent.
   STRIPE_SECRET_KEY?: string;
+  // The same account's test-mode secret key (sk_test_ or rk_test_). Acts on Stripe App installs in a sandbox or
+  // test mode through the Stripe-Account header. Unset, those installs have no client.
+  STRIPE_TEST_SECRET_KEY?: string;
   // Stripe Connect OAuth client id (ca_...). Public-ish but kept ambient.
   STRIPE_CLIENT_ID?: string;
   // Webhook signing secrets (consumed in Phase 4c; declared here so the sig

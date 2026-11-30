@@ -11,8 +11,7 @@ import {
   INTELLIGENCE_MAX_INVOICES_PER_CUSTOMER,
 } from "~/lib/constants";
 import { monthKey } from "@dustinedwards/site-runtime/time";
-import { decryptToken } from "~/lib/stripe/encryption";
-import { getConnectedStripe } from "~/lib/stripe/client";
+import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { findActiveConnection } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
 import { collectPaginated } from "~/lib/stripe/reads";
@@ -223,7 +222,7 @@ export async function runIntelligenceSyncForAccount(
 ): Promise<AccountSyncResult> {
   const db = getDb(env);
   const connection = await findActiveConnection(db, accountId);
-  if (!connection?.stripeAccessToken) {
+  if (!canReachConnection(connection)) {
     return {
       accountId,
       customersProcessed: 0,
@@ -240,8 +239,7 @@ export async function runIntelligenceSyncForAccount(
     .limit(1);
   const currency = account?.currency ?? "usd";
 
-  const accessToken = await decryptToken(env, connection.stripeAccessToken);
-  const stripe = getConnectedStripe(accessToken);
+  const stripe = await reachConnection(env, connection);
 
   const [priorSnapshotRows, priorContextRows, history] = await Promise.all([
     db

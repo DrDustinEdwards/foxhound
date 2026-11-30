@@ -26,7 +26,11 @@ import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { isWinbackResubscribable } from "~/lib/recovery/winback";
 import { listActiveConnections } from "~/lib/stripe/connections.server";
-import { decryptToken } from "~/lib/stripe/encryption";
+import {
+  type ConnectionCredential,
+  canReachConnection,
+  reachConnection,
+} from "~/lib/stripe/connection-client";
 
 import type { Route } from "./+types/card-update";
 import "~/auth.css";
@@ -54,9 +58,8 @@ type LoaderState =
   | { state: "handled" }
   | { state: "resubscribed" };
 
-export interface ConnectionCandidate {
+export interface ConnectionCandidate extends ConnectionCredential {
   id: string;
-  stripeAccessToken: string | null;
 }
 
 /** Resolve which stripe_connections row a failed payment's card-update flow should use. An account can have more than one active connection (connect-callback.ts inserts a new row with isPrimary:true whenever a DIFFERENT stripeUserId connects), and picking an arbitrary one risked calling Stripe with a customerId that belongs to a DIFFERENT connected account. Prefers the connection the failed payment was recorded against (failed_payments.stripe_connection_id, set at intake, webhooks/batches.ts buildIntakeBatch); falls back to the single active connection only for older rows recorded before that column was populated, and never guesses among multiple. */
@@ -229,7 +232,7 @@ async function resubscribeLoader(
   accountId: string,
 ) {
   const target = await loadResubscribeTarget(env, sequenceId, accountId);
-  if (!target || !target.connection?.stripeAccessToken) {
+  if (!target || !canReachConnection(target.connection)) {
     return data<LoaderState>({ state: "invalid" });
   }
   if (!isWinbackResubscribable(target.status)) {
@@ -254,16 +257,16 @@ async function resubscribeAction(
   }
 
   const target = await loadResubscribeTarget(env, input.sequenceId, input.accountId);
-  const encryptedAccessToken = target?.connection?.stripeAccessToken;
-  if (!target || !encryptedAccessToken || !isWinbackResubscribable(target.status)) {
+  const connection = target?.connection;
+  if (!target || !canReachConnection(connection) || !isWinbackResubscribable(target.status)) {
     return data({ error: "This reactivation link is no longer active." }, { status: 400 });
   }
 
   try {
-    const accessToken = await decryptToken(env, encryptedAccessToken);
+    const stripe = await reachConnection(env, connection);
     const url = new URL(request.url);
     const session = await createResubscribeSession({
-      accessToken,
+      stripe,
       customerId: target.stripeCustomerId,
       subscriptionId: target.stripeSubscriptionId,
       winBackSequenceId: target.sequenceId,
@@ -294,9 +297,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const target = await resolveTarget(env, payload);
-  // Bound here rather than read through the object later: narrowing a property does not survive being copied to another const, and the encrypted token is the only thing this branch needs from the connection.
-  const encryptedAccessToken = target?.connection?.stripeAccessToken;
-  if (!target || !encryptedAccessToken) {
+  // Bound here rather than read through the object later: narrowing a property does not survive being copied to another const.
+  const connection = target?.connection;
+  if (!target || !canReachConnection(connection)) {
     return data<LoaderState>({ state: "invalid" });
   }
   if (target.resolved) {
@@ -307,9 +310,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const sessionId = url.searchParams.get("session_id");
   if (sessionId) {
     try {
-      const accessToken = await decryptToken(env, encryptedAccessToken);
       const result = await finalizeCardUpdateSession({
-        accessToken,
+        stripe: await reachConnection(env, connection),
         sessionId,
         customerId: target.stripeCustomerId,
         linkRef: target.linkRef,
@@ -370,16 +372,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 
   const target = await resolveTarget(env, payload);
-  const encryptedAccessToken = target?.connection?.stripeAccessToken;
-  if (!target || target.resolved || !encryptedAccessToken) {
+  const connection = target?.connection;
+  if (!target || target.resolved || !canReachConnection(connection)) {
     return data({ error: "This payment method link is no longer active." }, { status: 400 });
   }
 
   try {
-    const accessToken = await decryptToken(env, encryptedAccessToken);
     const url = new URL(request.url);
     const session = await createCardUpdateSession({
-      accessToken,
+      stripe: await reachConnection(env, connection),
       customerId: target.stripeCustomerId,
       linkRef: target.linkRef,
       currency: target.currency,

@@ -228,7 +228,7 @@ describe("the click creates exactly one Checkout Session", () => {
     expect(params.cancel_url).toBe(`https://foxhoundapp.test/p/${token}`);
 
     // Every client in the flow uses the merchant's token, never the platform key.
-    expect(harness.connectedTokens).toEqual(["plain:cipher", "plain:cipher"]);
+    expect(harness.connectedTokens).toEqual(["plain:cipher"]);
     expect(harness.platformClientCalls).toBe(0);
   });
 
