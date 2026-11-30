@@ -9,7 +9,7 @@ export default defineConfig({
     environment: "node",
     // A StrykerJS sandbox (stryker.config.mjs) is a full copy of the repo, tests
     // included; an interrupted run leaves it behind.
-    exclude: [...configDefaults.exclude, ".stryker-tmp/**", "stripe-app/**"],
+    exclude: [...configDefaults.exclude, ".stryker-tmp/**"],
     // The OAuth library imports cloudflare:workers, which Node cannot load;
     // inlined, its import goes through vite, where a test's vi.mock reaches it.
     server: { deps: { inline: ["@cloudflare/workers-oauth-provider"] } },
