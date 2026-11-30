@@ -32,3 +32,11 @@ export const linked = { linked: true, livemode: true, accountName: "Acme" };
 /** A Banner's words: its title and description are props, not text content. */
 export const bannerWords = (node: { props: { title?: unknown; description?: unknown } } | null) =>
   node ? `${String(node.props.title ?? "")} ${String(node.props.description ?? "")}` : "";
+
+/**
+ * Lets the view finish a round trip. The SDK's update() waits one setTimeout(0), but React runs effects
+ * on its scheduler's own task, which a busy machine can put after that timer; a few rounds always cover it.
+ */
+export async function settle(update: () => Promise<void>) {
+  for (let round = 0; round < 5; round += 1) await update();
+}

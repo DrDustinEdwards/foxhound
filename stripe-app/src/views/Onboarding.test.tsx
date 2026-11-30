@@ -1,7 +1,7 @@
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Banner, Button, OnboardingView } from "@stripe/ui-extension-sdk/ui";
 
-import { bannerWords, linked, mockBackend, unlinked } from "../test-helpers";
+import { bannerWords, linked, mockBackend, settle, unlinked } from "../test-helpers";
 import Onboarding from "./Onboarding";
 
 jest.mock("@stripe/ui-extension-sdk/signature", () => ({
@@ -12,7 +12,7 @@ jest.mock("@stripe/ui-extension-sdk/signature", () => ({
 async function view(body: unknown, status = 200) {
   mockBackend({ status: [{ status, body }] });
   const { wrapper, update } = render(<Onboarding {...getMockContextProps()} />);
-  await update();
+  await settle(update);
   return wrapper.find(OnboardingView)!;
 }
 
@@ -39,17 +39,17 @@ describe("the onboarding view", () => {
       confirm: [{ body: linked }],
     });
     const { wrapper, update } = render(<Onboarding {...getMockContextProps()} />);
-    await update();
-    await wrapper
+    await settle(update);
+    wrapper
       .findAll(Button)
       .find((b) => b.text.includes("signed in"))!
       .trigger("onPress");
-    await update();
-    await wrapper
+    await settle(update);
+    wrapper
       .findAll(Button)
       .find((b) => b.text.includes("Confirm"))!
       .trigger("onPress");
-    await update();
+    await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "status", "confirm"]);
     expect(wrapper.find(OnboardingView)!.props.completed).toBe(true);
   });
