@@ -29,6 +29,20 @@ export const unlinked = (pendingEmail: string | null = null, livemode = true) =>
 
 export const linked = { linked: true, livemode: true, accountName: "Acme" };
 
+export const summary = {
+  livemode: true,
+  recoveredThisMonth: [
+    { currency: "usd", cents: 125_000 },
+    { currency: "jpy", cents: 5_000 },
+  ],
+  recoveryRatePct: 42,
+  atRisk: [{ currency: "usd", cents: 9_900 }],
+  activeSequenceCount: 1,
+  openDisputeCount: 3,
+  disputesDueSoonCount: 2,
+  disputesDueSoonHours: 48,
+};
+
 /** A Banner's words: its title and description are props, not text content. */
 export const bannerWords = (node: { props: { title?: unknown; description?: unknown } } | null) =>
   node ? `${String(node.props.title ?? "")} ${String(node.props.description ?? "")}` : "";

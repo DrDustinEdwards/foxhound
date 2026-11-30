@@ -165,6 +165,64 @@ describe("/api/stripe-app/*", () => {
     });
   });
 
+  it("gives a linked account the console's headline figures, and refuses an unlinked one", async () => {
+    await seed();
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    const payment = (id: string, amountCents: number, currency: string, status: string) => ({
+      id,
+      accountId: "acc_1",
+      stripeEventId: `evt_${id}`,
+      stripeInvoiceId: `in_${id}`,
+      stripeCustomerId: `cus_${id}`,
+      customerEmail: `${id}@example.com`,
+      amountCents,
+      currency,
+      declineCategory: "soft",
+      status,
+      detectedAt: new Date(),
+      isRenewalNoise: false,
+    });
+    await db
+      .insert(schema.failedPayments)
+      .values([
+        payment("fp_a", 4_200, "usd", "active"),
+        payment("fp_r", 1_000, "eur", "recovered"),
+      ]);
+    await db.insert(schema.recoveredPayments).values({
+      id: "rp_1",
+      accountId: "acc_1",
+      failedPaymentId: "fp_r",
+      recoveredAt: new Date(),
+      amountCents: 1_000,
+      currency: "eur",
+      recoveryMethod: "retry",
+      attributionKind: "foxhound_retry",
+    });
+    const SUMMARY = "/api/stripe-app/summary";
+    const res = await stripeAppReply(post(body, await signed(), SUMMARY), env, SUMMARY);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await res.json()).toEqual({
+      livemode: true,
+      recoveredThisMonth: [{ currency: "eur", cents: 1_000 }],
+      recoveryRatePct: 50,
+      atRisk: [{ currency: "usd", cents: 4_200 }],
+      activeSequenceCount: 1,
+      openDisputeCount: 0,
+      disputesDueSoonCount: 0,
+      disputesDueSoonHours: 48,
+    });
+
+    const test = { ...caller, livemode: false };
+    const unlinked = await stripeAppReply(
+      post({ ...body, livemode: false }, await signed(test), SUMMARY),
+      env,
+      SUMMARY,
+    );
+    expect(unlinked.status).toBe(409);
+    expect(await unlinked.json()).toEqual({ error: "not_linked" });
+  });
+
   it("answers 404 for a path it does not serve and 405 for a GET", async () => {
     const other = "/api/stripe-app/nope";
     expect((await stripeAppReply(post(body, ""), env, other)).status).toBe(404);

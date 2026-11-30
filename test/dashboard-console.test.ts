@@ -270,6 +270,15 @@ describe("getConsoleView tiles", () => {
     expect((await getConsoleView(db, ACCOUNT_ID, NOW, null)).tiles.stripeConnected).toBe(false);
   });
 
+  it("counts every dispute due soon, past the five the attention feed lists", async () => {
+    const db = await seedConsole({
+      disputeDeadlines: [HOUR, 2 * HOUR, 3 * HOUR, 4 * HOUR, 5 * HOUR, 6 * HOUR, 9 * DAY],
+    });
+    const view = await getConsoleView(db, ACCOUNT_ID, NOW, null);
+    expect(view.tiles.disputesDueSoonCount).toBe(6);
+    expect(view.tiles.openDisputeCount).toBe(7);
+  });
+
   it("sums audit leakage across both of its components", async () => {
     const db = await seedConsole({
       audit: { daysAgo: 3, failedCents: 40_000, disputeCents: 2_500 },

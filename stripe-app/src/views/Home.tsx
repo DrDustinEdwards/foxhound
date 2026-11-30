@@ -2,13 +2,15 @@ import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Banner, Box, ContextView, Spinner } from "@stripe/ui-extension-sdk/ui";
 
 import { refusalMessage, LinkPanel } from "../components/LinkPanel";
+import { Summary } from "../components/Summary";
 import { FOXHOUND_ORIGIN } from "../lib/foxhound";
 import { useFoxhound } from "../lib/useFoxhound";
 import BrandIcon from "./brand_icon.svg";
 
 export const BRAND_COLOR = "#f0b429";
 
-/** stripe.dashboard.home.overview: whether this account is linked to Foxhound, and the way to link it. */
+/** stripe.dashboard.home.overview: whether this account is linked to Foxhound, the way to link it, and once linked
+ *  the console's headline figures. */
 const Home = (context: ExtensionContextValue) => {
   const { state, refresh, confirm, confirming, confirmError } = useFoxhound(context);
   return (
@@ -28,6 +30,7 @@ const Home = (context: ExtensionContextValue) => {
           <Box>
             This Stripe account is linked to {state.status.accountName ?? "your Foxhound account"}.
           </Box>
+          <Summary context={context} />
         </Box>
       ) : (
         <LinkPanel
