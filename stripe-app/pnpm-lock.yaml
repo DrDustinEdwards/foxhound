@@ -27,9 +27,6 @@ importers:
       '@types/react':
         specifier: 18.3.32
         version: 18.3.32
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5
       jest:
         specifier: 29.7.0
         version: 29.7.0(@types/node@26.6.11)
