@@ -14,7 +14,7 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
-import { linkUrl } from "./link.server";
+import { confirmLink, linkUrl, pendingClaim, type AppInstall } from "./link.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
@@ -79,16 +79,31 @@ async function verifyStripeAppSignature(
   }
 }
 
-/** POST /api/stripe-app/status: whether this Stripe account, in this mode, is linked to a Foxhound account, and
- *  when it is not, the link that lets the person link it (/stripe-app/link). */
+const installOf = (caller: StripeAppCaller): AppInstall => ({
+  stripeAccountId: caller.stripeAccountId,
+  livemode: caller.livemode,
+});
+
+/** POST /api/stripe-app/status: whether this Stripe account, in this mode, is linked to a Foxhound account. When it
+ *  is not: the link that lets the person ask to link it (/stripe-app/link), and the email of a sign-in that has
+ *  asked and is waiting for this app to confirm. */
 async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
   const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
   if (!resolved) {
-    const install = { stripeAccountId: caller.stripeAccountId, livemode: caller.livemode };
+    const install = installOf(caller);
+    let url: string;
+    try {
+      url = await linkUrl(env, SITE_ORIGIN, install);
+    } catch {
+      // No link key is set, so no link can be made.
+      return reply({ error: "not_configured" }, 503);
+    }
+    const claim = await pendingClaim(env, install);
     return reply({
       linked: false,
       livemode: caller.livemode,
-      linkUrl: await linkUrl(env, SITE_ORIGIN, install),
+      linkUrl: url,
+      pendingEmail: claim?.email ?? null,
     });
   }
   const [account] = await getDb(env)
@@ -96,11 +111,25 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
     .from(accounts)
     .where(eq(accounts.id, resolved.accountId))
     .limit(1);
-  return reply({ linked: true, livemode: caller.livemode, accountName: account?.name ?? null });
+  return reply({
+    linked: true,
+    livemode: caller.livemode,
+    accountName: account?.name ?? null,
+  });
+}
+
+/** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim. Only this signed call
+ *  attaches a Stripe account, so a forwarded link alone never can. */
+async function confirm(env: Env, caller: StripeAppCaller): Promise<Response> {
+  const result = await confirmLink(env, installOf(caller));
+  if (!result) return reply({ error: "no_pending_link" }, 409);
+  if (!result.ok) return reply({ error: "link_refused", reason: result.plan.kind }, 409);
+  return status(env, caller);
 }
 
 const ROUTES: Record<string, (env: Env, caller: StripeAppCaller) => Promise<Response>> = {
   status,
+  confirm,
 };
 
 /** The gateway step's answer for any path under /api/stripe-app/. */

@@ -3,17 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// Linking a Stripe App install: a live install joins the person's active account (owners only), or a new one; a
-// sandbox install always gets its own billing-exempt account with customer emails off; a link token is good only
-// for its purpose and for 30 minutes.
+// Linking a Stripe App install: the link page only records a claim, and only the app's signed confirm attaches it.
+// A live install joins the person's active account (owners only), or a new one; a sandbox install always gets its
+// own billing-exempt account with customer emails off; a link token and a claim are good for 30 minutes.
 
-const harness = vi.hoisted(() => ({ db: null as unknown }));
+const harness = vi.hoisted(() => ({ db: null as unknown, applied: true }));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
 vi.mock("~/lib/money/execute", () => ({
   executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
+    if (!harness.applied) return { applied: false };
     await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
       write.build(harness.db),
     );
@@ -22,11 +23,13 @@ vi.mock("~/lib/money/execute", () => ({
 }));
 vi.mock("~/lib/stripe/connection-client", () => ({
   stripeForConnection: async () => ({
-    accounts: { retrieve: async () => ({ business_profile: { name: "Acme Co" } }) },
+    accounts: {
+      retrieve: async () => ({ business_profile: { name: "Acme Co" } }),
+    },
   }),
 }));
 
-const { linkInstall, linkUrl, planLink, readLinkToken } =
+const { confirmLink, linkUrl, pendingClaim, planLink, readLinkToken, requestLink } =
   await import("~/lib/stripe-app/link.server");
 
 const env = { EMAIL_TOKEN_KEY: "a".repeat(64) } as unknown as Env;
@@ -34,10 +37,22 @@ const live = { stripeAccountId: "acct_live", livemode: true };
 const sandbox = { stripeAccountId: "acct_sandbox", livemode: false };
 let sqlite: Database.Database;
 
+/** The whole link: the person asks on the page, then the app confirms. */
+async function linkInstall(userId: string, active: string | null, install: typeof live) {
+  await requestLink(env, userId, active, install);
+  return confirmLink(env, install);
+}
+
 beforeEach(() => {
   let db;
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
+  harness.applied = true;
+  sqlite
+    .prepare(
+      "INSERT INTO user (id, name, email) VALUES ('u_owner', 'O', 'owner@example.com'), ('u_member', 'M', 'member@example.com'), ('u_new', 'N', 'new@example.com'), ('u_stranger', 'S', 'stranger@example.com')",
+    )
+    .run();
   sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1', 'Mine', 1000)").run();
   sqlite
     .prepare(
@@ -58,38 +73,88 @@ describe("the link token", () => {
   });
 });
 
+describe("the claim", () => {
+  it("attaches nothing until the app confirms, and shows the app whose sign-in asked", async () => {
+    expect(await requestLink(env, "u_owner", "a1", live)).toMatchObject({
+      kind: "join",
+    });
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
+    expect(await pendingClaim(env, live)).toMatchObject({
+      email: "owner@example.com",
+    });
+    expect(await confirmLink(env, live)).toEqual({ ok: true, accountId: "a1" });
+    expect(await pendingClaim(env, live)).toBeNull();
+    expect(await confirmLink(env, live)).toBeNull();
+  });
+
+  it("replaces an earlier claim, and lets a claim go stale after 30 minutes", async () => {
+    await requestLink(env, "u_stranger", null, live);
+    await requestLink(env, "u_owner", "a1", live);
+    expect(await pendingClaim(env, live)).toMatchObject({
+      email: "owner@example.com",
+    });
+    expect(await pendingClaim(env, live, Date.now() + 31 * 60_000)).toBeNull();
+    expect(await confirmLink(env, live, new Date(Date.now() + 31 * 60_000))).toBeNull();
+  });
+
+  it("records no claim the person could not act on", async () => {
+    expect(await requestLink(env, "u_member", "a1", live)).toMatchObject({
+      kind: "not_owner",
+    });
+    expect(await pendingClaim(env, live)).toBeNull();
+  });
+
+  it("reports a write that did not apply as held elsewhere", async () => {
+    await requestLink(env, "u_owner", "a1", live);
+    harness.applied = false;
+    expect(await confirmLink(env, live)).toEqual({
+      ok: false,
+      plan: { kind: "held_elsewhere" },
+    });
+  });
+});
+
 describe("linking", () => {
   it("joins a live install to the owner's active account", async () => {
     expect(await planLink(env, "u_owner", "a1", live)).toMatchObject({
       kind: "join",
       accountId: "a1",
     });
-    expect(await linkInstall(env, "u_owner", "a1", live)).toEqual({ ok: true, accountId: "a1" });
+    expect(await linkInstall("u_owner", "a1", live)).toEqual({
+      ok: true,
+      accountId: "a1",
+    });
     expect(
       sqlite.prepare("SELECT account_id, kind, livemode FROM stripe_connections").all(),
     ).toEqual([{ account_id: "a1", kind: "app", livemode: 1 }]);
-    expect(await planLink(env, "u_owner", "a1", live)).toEqual({ kind: "linked", accountId: "a1" });
+    expect(await planLink(env, "u_owner", "a1", live)).toEqual({
+      kind: "linked",
+      accountId: "a1",
+    });
   });
 
   it("refuses a member who is not an owner, and a stranger once the account is linked", async () => {
-    expect(await linkInstall(env, "u_member", "a1", live)).toMatchObject({
-      ok: false,
-      plan: { kind: "not_owner" },
+    expect(await linkInstall("u_member", "a1", live)).toBeNull();
+    await linkInstall("u_owner", "a1", live);
+    expect(await planLink(env, "u_stranger", null, live)).toEqual({
+      kind: "held_elsewhere",
     });
-    await linkInstall(env, "u_owner", "a1", live);
-    expect(await planLink(env, "u_stranger", null, live)).toEqual({ kind: "held_elsewhere" });
   });
 
   it("gives a sandbox install its own billing-exempt account with emails off, owned by the person", async () => {
-    const result = await linkInstall(env, "u_owner", "a1", sandbox);
-    expect(result.ok).toBe(true);
+    const result = await linkInstall("u_owner", "a1", sandbox);
+    expect(result?.ok).toBe(true);
     const accountId = (result as { accountId: string }).accountId;
     expect(accountId).not.toBe("a1");
     expect(
       sqlite
         .prepare("SELECT name, billing_exempt, live_sends_enabled FROM accounts WHERE id = ?")
         .get(accountId),
-    ).toEqual({ name: "Acme Co (sandbox)", billing_exempt: 1, live_sends_enabled: 0 });
+    ).toEqual({
+      name: "Acme Co (sandbox)",
+      billing_exempt: 1,
+      live_sends_enabled: 0,
+    });
     expect(
       sqlite
         .prepare("SELECT kind, livemode FROM stripe_connections WHERE account_id = ?")
@@ -103,8 +168,8 @@ describe("linking", () => {
   });
 
   it("creates a new account for a live install when the person has none", async () => {
-    const result = await linkInstall(env, "u_new", null, live);
-    expect(result.ok).toBe(true);
+    const result = await linkInstall("u_new", null, live);
+    expect(result?.ok).toBe(true);
     expect(
       sqlite
         .prepare("SELECT name, billing_exempt FROM accounts WHERE id = ?")

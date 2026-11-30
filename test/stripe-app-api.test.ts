@@ -11,24 +11,46 @@ vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
+vi.mock("~/lib/money/execute", () => ({
+  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
+    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
+      write.build(harness.db),
+    );
+    return { applied: true };
+  },
+}));
+vi.mock("~/lib/stripe/connection-client", () => ({
+  stripeForConnection: async () => null,
+}));
 
 const { stripeAppReply, signedPayload } = await import("~/lib/stripe-app/api.server");
+const { requestLink } = await import("~/lib/stripe-app/link.server");
 const schema = await import("~/db/schema");
+const { user } = await import("~/db");
 
 const SECRET = "absec_test_secret";
-const env = { STRIPE_APP_SECRET: SECRET, EMAIL_TOKEN_KEY: "a".repeat(64) } as unknown as Env;
+const env = {
+  STRIPE_APP_SECRET: SECRET,
+  EMAIL_TOKEN_KEY: "a".repeat(64),
+} as unknown as Env;
 const PATH = "/api/stripe-app/status";
 const caller = { userId: "usr_1", stripeAccountId: "acct_m", livemode: true };
 const body = { livemode: true, user_id: "usr_1", account_id: "acct_m" };
 
 async function signed(fields = caller, secret = SECRET): Promise<string> {
-  return Stripe.webhooks.generateTestHeaderStringAsync({ payload: signedPayload(fields), secret });
+  return Stripe.webhooks.generateTestHeaderStringAsync({
+    payload: signedPayload(fields),
+    secret,
+  });
 }
 
-function post(json: unknown, signature: string): Request {
-  return new Request(`https://foxhoundapp.com${PATH}`, {
+function post(json: unknown, signature: string, path = PATH): Request {
+  return new Request(`https://foxhoundapp.com${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "Stripe-Signature": signature },
+    headers: {
+      "Content-Type": "application/json",
+      "Stripe-Signature": signature,
+    },
     body: JSON.stringify(json),
   });
 }
@@ -38,9 +60,12 @@ async function seed() {
   harness.db = db;
   const at = new Date("2026-11-30T00:00:00.000Z");
   await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme", createdAt: at });
-  await db
-    .insert(schema.stripeConnections)
-    .values({ id: "conn_1", accountId: "acc_1", stripeUserId: "acct_m", createdAt: at });
+  await db.insert(schema.stripeConnections).values({
+    id: "conn_1",
+    accountId: "acc_1",
+    stripeUserId: "acct_m",
+    createdAt: at,
+  });
 }
 
 describe("/api/stripe-app/*", () => {
@@ -77,7 +102,11 @@ describe("/api/stripe-app/*", () => {
     await seed();
     const res = await stripeAppReply(post(body, await signed()), env, PATH);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ linked: true, livemode: true, accountName: "Acme" });
+    expect(await res.json()).toEqual({
+      linked: true,
+      livemode: true,
+      accountName: "Acme",
+    });
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(res.headers.get("Set-Cookie")).toBeNull();
@@ -88,9 +117,52 @@ describe("/api/stripe-app/*", () => {
       env,
       PATH,
     );
-    const unlinked = (await testRes.json()) as { linked: boolean; linkUrl: string };
+    const unlinked = (await testRes.json()) as {
+      linked: boolean;
+      linkUrl: string;
+      pendingEmail: string | null;
+    };
     expect(unlinked.linked).toBe(false);
+    expect(unlinked.pendingEmail).toBeNull();
     expect(unlinked.linkUrl.startsWith("https://foxhoundapp.com/stripe-app/link?t=")).toBe(true);
+  });
+
+  it("attaches a waiting claim only on the app's signed confirm, and shows whose sign-in asked", async () => {
+    await seed();
+    const CONFIRM = "/api/stripe-app/confirm";
+    // A Stripe account not yet linked in any mode: the old live-only index still holds acct_m.
+    const test = { ...caller, stripeAccountId: "acct_s", livemode: false };
+    const testBody = { ...body, account_id: "acct_s", livemode: false };
+    const confirm = async () =>
+      stripeAppReply(post(testBody, await signed(test), CONFIRM), env, CONFIRM);
+    expect((await confirm()).status).toBe(409);
+
+    await (harness.db as ReturnType<typeof createInMemoryDb>["db"])
+      .insert(user)
+      .values({ id: "u_1", name: "D", email: "d@example.com" });
+    await requestLink(env, "u_1", null, {
+      stripeAccountId: "acct_s",
+      livemode: false,
+    });
+    const waiting = await stripeAppReply(post(testBody, await signed(test)), env, PATH);
+    expect(await waiting.json()).toMatchObject({
+      linked: false,
+      pendingEmail: "d@example.com",
+    });
+
+    const forged = await stripeAppReply(
+      post(testBody, await signed(caller), CONFIRM),
+      env,
+      CONFIRM,
+    );
+    expect(forged.status).toBe(401);
+    const res = await confirm();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      linked: true,
+      livemode: false,
+      accountName: "Stripe (sandbox)",
+    });
   });
 
   it("answers 404 for a path it does not serve and 405 for a GET", async () => {

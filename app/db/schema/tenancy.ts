@@ -184,3 +184,22 @@ export const apiKeys = sqliteTable(
     uniqueIndex("api_keys_key_hash_uq").on(t.keyHash),
   ],
 );
+
+/** A Stripe App link a signed-in person asked for on /stripe-app/link, waiting for the app itself to confirm it.
+ *  The link page alone never attaches a Stripe account: its link is a URL anyone it was forwarded to could open, so
+ *  the attach happens only when a signed call from that Stripe account confirms this claim in the Dashboard, where
+ *  the merchant sees which Foxhound sign-in asked (app/lib/stripe-app/link.server.ts). One claim per install and
+ *  mode; a newer one replaces it. Not a tenant table: no account holds it until the confirm. */
+export const stripeAppLinkClaims = sqliteTable(
+  "stripe_app_link_claims",
+  {
+    id: id(),
+    stripeUserId: text("stripe_user_id").notNull(),
+    livemode: bool("livemode").notNull(),
+    userId: text("user_id").notNull(),
+    // The person's active Foxhound account when they asked, which a live install joins. Null when they had none.
+    activeAccountId: text("active_account_id"),
+    createdAt: ts("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("stripe_app_link_claims_install_uq").on(t.stripeUserId, t.livemode)],
+);

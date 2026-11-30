@@ -3,21 +3,25 @@ import { Button } from "capsomer/react/button";
 import { Form, redirect, useNavigation } from "react-router";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { AuthCard, AuthFootnote, AuthHeading } from "~/components/auth-card";
 import { getSession } from "~/lib/auth/session";
 import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { noindexMeta } from "~/lib/seo/meta";
-import { linkInstall, planLink, readLinkToken, type LinkPlan } from "~/lib/stripe-app/link.server";
+import { planLink, readLinkToken, requestLink, type LinkPlan } from "~/lib/stripe-app/link.server";
 
 import type { Route } from "./+types/link";
 
 // /stripe-app/link: where Foxhound's Stripe App sends a person to link their Stripe account. The address carries a
 // signed, 30-minute token naming the install (app/lib/stripe-app/link.server.ts). Signed out, the person signs in
-// first and comes back here; signed in, they see what linking will do and confirm it with one button.
+// first and comes back here; signed in, they see what linking will do and ask for it with one button. That only
+// records the ask: the merchant confirms it in the app in Stripe, so a forwarded link cannot attach their account.
 
 export const meta = noindexMeta("Link Stripe - Foxhound");
+// Drawn for one signed-in person, and its URL holds a token: kept out of caches and Web Analytics.
+export const headers = () => PRIVATE_PAGE_HEADERS;
 
-type PageState = { kind: "expired" } | { kind: "done" } | LinkPlan;
+type PageState = { kind: "expired" } | { kind: "requested" } | LinkPlan;
 
 async function signedIn(request: Request, env: Env) {
   const session = await getSession(env, request);
@@ -51,24 +55,26 @@ export async function action({ request, context }: Route.ActionArgs) {
   const install = await readLinkToken(env, token);
   if (!install) return { state: { kind: "expired" } as PageState, token: null };
   const session = await signedIn(request, env);
-  const result = await linkInstall(
+  const plan = await requestLink(
     env,
     session.user.id,
     session.session.activeAccountId ?? null,
     install,
   );
-  return { state: (result.ok ? { kind: "done" } : result.plan) as PageState, token };
+  const asked = plan.kind === "join" || plan.kind === "create";
+  return { state: (asked ? { kind: "requested" } : plan) as PageState, token };
 }
 
 const BACK_TO_STRIPE = "Go back to the Foxhound app in Stripe to finish.";
+const CONFIRM_IN_STRIPE = "Go back to the Foxhound app in Stripe and press Confirm to finish.";
 
 function Body({ state, token }: { state: PageState; token: string | null }) {
   const navigation = useNavigation();
-  const confirm = (label: string) => (
+  const proceed = (
     <Form method="post" className="fh-auth-form">
       <input type="hidden" name="t" value={token ?? ""} />
       <Button type="submit" variant="primary" size="lg" pending={navigation.state !== "idle"}>
-        {label}
+        Continue
       </Button>
     </Form>
   );
@@ -81,14 +87,13 @@ function Body({ state, token }: { state: PageState; token: string | null }) {
           subtitle="Open Foxhound in your Stripe Dashboard again to get a new one."
         />
       );
-    case "done":
+    case "requested":
+      return <AuthHeading title="Almost done" subtitle={CONFIRM_IN_STRIPE} />;
     case "linked":
       return (
         <AuthHeading
           title="Your Stripe account is linked"
-          subtitle={
-            state.kind === "done" ? BACK_TO_STRIPE : `It was already linked. ${BACK_TO_STRIPE}`
-          }
+          subtitle={`It was already linked. ${BACK_TO_STRIPE}`}
         />
       );
     case "held_elsewhere":
@@ -115,9 +120,9 @@ function Body({ state, token }: { state: PageState; token: string | null }) {
         <>
           <AuthHeading
             title="Link this Stripe account"
-            subtitle={`It will be linked to ${state.accountName ?? "your Foxhound account"}.`}
+            subtitle={`It will be linked to ${state.accountName ?? "your Foxhound account"} once you confirm in Stripe.`}
           />
-          {confirm("Link Stripe account")}
+          {proceed}
           <Alert tone="info">
             Foxhound emails your customers only after you turn emails on in Settings.
           </Alert>
@@ -130,15 +135,15 @@ function Body({ state, token }: { state: PageState; token: string | null }) {
             title="Set up a sandbox account"
             subtitle="Your sandbox gets its own Foxhound account. It sends no emails and bills nothing."
           />
-          {confirm("Set up sandbox")}
+          {proceed}
         </>
       ) : (
         <>
           <AuthHeading
             title="Create your Foxhound account"
-            subtitle="We'll create a Foxhound account for this Stripe account and link them."
+            subtitle="We'll create a Foxhound account for this Stripe account and link them once you confirm in Stripe."
           />
-          {confirm("Create and link")}
+          {proceed}
           <Alert tone="info">
             Foxhound emails your customers only after you turn emails on in Settings.
           </Alert>
