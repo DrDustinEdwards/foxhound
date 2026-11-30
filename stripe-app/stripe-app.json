@@ -27,6 +27,10 @@
       {
         "viewport": "onboarding",
         "component": "Onboarding"
+      },
+      {
+        "viewport": "settings",
+        "component": "Settings"
       }
     ],
     "content_security_policy": {
