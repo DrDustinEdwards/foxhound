@@ -16,7 +16,7 @@ const { stripeAppReply, signedPayload } = await import("~/lib/stripe-app/api.ser
 const schema = await import("~/db/schema");
 
 const SECRET = "absec_test_secret";
-const env = { STRIPE_APP_SECRET: SECRET } as unknown as Env;
+const env = { STRIPE_APP_SECRET: SECRET, EMAIL_TOKEN_KEY: "a".repeat(64) } as unknown as Env;
 const PATH = "/api/stripe-app/status";
 const caller = { userId: "usr_1", stripeAccountId: "acct_m", livemode: true };
 const body = { livemode: true, user_id: "usr_1", account_id: "acct_m" };
@@ -88,7 +88,9 @@ describe("/api/stripe-app/*", () => {
       env,
       PATH,
     );
-    expect(await testRes.json()).toEqual({ linked: false, livemode: false });
+    const unlinked = (await testRes.json()) as { linked: boolean; linkUrl: string };
+    expect(unlinked.linked).toBe(false);
+    expect(unlinked.linkUrl.startsWith("https://foxhoundapp.com/stripe-app/link?t=")).toBe(true);
   });
 
   it("answers 404 for a path it does not serve and 405 for a GET", async () => {

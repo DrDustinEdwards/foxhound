@@ -3,6 +3,7 @@ import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { stripeConnections } from "~/db";
 import type { Db } from "~/db";
+import { isConstraintOn } from "~/lib/money/serializer";
 import type { ConnectionCredential } from "~/lib/stripe/connection-client";
 
 // Where a Stripe account is attached, asked once for the whole repo. Server-only code lives in a `*.server.ts` and a route module never reaches the database directly.
@@ -121,4 +122,13 @@ export async function findLiveAttachment(
   return heldAccountIds.includes(accountId)
     ? { status: "held_by_caller", accountId }
     : { status: "held_elsewhere" };
+}
+
+/** A write refused by either live-attachment index (the account-wide one, or the per-mode one that replaces it):
+ *  the Stripe account went live on some Foxhound account between the check and the write. */
+export function isLiveAttachmentConflict(err: unknown): boolean {
+  return (
+    isConstraintOn(err, "stripe_connections.stripe_user_id") ||
+    isConstraintOn(err, "stripe_connections.stripe_user_id, stripe_connections.livemode")
+  );
 }

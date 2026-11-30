@@ -11,7 +11,10 @@ import Stripe from "stripe";
 
 import { accounts, getDb } from "~/db";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { resolveConnection } from "~/lib/webhooks/lookups";
+
+import { linkUrl } from "./link.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
@@ -76,10 +79,18 @@ async function verifyStripeAppSignature(
   }
 }
 
-/** POST /api/stripe-app/status: whether this Stripe account, in this mode, is linked to a Foxhound account. */
+/** POST /api/stripe-app/status: whether this Stripe account, in this mode, is linked to a Foxhound account, and
+ *  when it is not, the link that lets the person link it (/stripe-app/link). */
 async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
   const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
-  if (!resolved) return reply({ linked: false, livemode: caller.livemode });
+  if (!resolved) {
+    const install = { stripeAccountId: caller.stripeAccountId, livemode: caller.livemode };
+    return reply({
+      linked: false,
+      livemode: caller.livemode,
+      linkUrl: await linkUrl(env, SITE_ORIGIN, install),
+    });
+  }
   const [account] = await getDb(env)
     .select({ name: accounts.name })
     .from(accounts)
