@@ -1,31 +1,45 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": [
-    // Read only by the better-auth CLI in the auth:generate script.
-    "app/lib/auth/generate.config.ts",
-    // Built into /site.js by vite.config.ts, not imported.
-    "app/site.ts",
-    // Each island is its own /site.js chunk, started by app/site.ts at run time.
-    "app/islands/*.ts",
-    // Run by npm scripts and CI, not imported.
-    "scripts/*.mjs",
-    // The admin MCP Worker's own entry (mcp/wrangler.jsonc main).
-    "mcp/src/index.ts",
-    // Workers the devkit-conformance CLI boots for check:conformance.
-    "mcp/conformance/*.ts",
-  ],
-  "project": [
-    // CSS is left out: Knip has no CSS plugin, so it can only report stylesheets as unused files.
-    "app/**/*.{ts,tsx}",
-    // The Worker entry and its Durable Objects.
-    "workers/**/*.ts",
-    // The admin MCP Worker and its conformance harness.
-    "mcp/**/*.ts",
-    // Build and check scripts.
-    "scripts/**/*.mjs",
-    // Tests import app code, so they count as its users.
-    "test/**/*.ts",
-  ],
-  // The devkit-conformance CLI loads this package by name at run time, so no import shows it.
-  "ignoreDependencies": ["@modelcontextprotocol/conformance"],
+  "workspaces": {
+    // The Worker, the admin MCP and their scripts and tests.
+    ".": {
+      "entry": [
+        // Read only by the better-auth CLI in the auth:generate script.
+        "app/lib/auth/generate.config.ts",
+        // Built into /site.js by vite.config.ts, not imported.
+        "app/site.ts",
+        // Each island is its own /site.js chunk, started by app/site.ts at run time.
+        "app/islands/*.ts",
+        // Run by npm scripts and CI, not imported.
+        "scripts/*.mjs",
+        // The admin MCP Worker's own entry (mcp/wrangler.jsonc main).
+        "mcp/src/index.ts",
+        // Workers the devkit-conformance CLI boots for check:conformance.
+        "mcp/conformance/*.ts",
+      ],
+      "project": [
+        // CSS is left out: Knip has no CSS plugin, so it can only report stylesheets as unused files.
+        "app/**/*.{ts,tsx}",
+        // The Worker entry and its Durable Objects.
+        "workers/**/*.ts",
+        // The admin MCP Worker and its conformance harness.
+        "mcp/**/*.ts",
+        // Build and check scripts.
+        "scripts/**/*.mjs",
+        // Tests import app code, so they count as its users.
+        "test/**/*.ts",
+      ],
+      // The devkit-conformance CLI loads this package by name at run time, so no import shows it.
+      "ignoreDependencies": ["@modelcontextprotocol/conformance"],
+    },
+    // The Stripe App is its own package (stripe-app/package.json), judged with its own dependencies.
+    "stripe-app": {
+      // Stripe's CLI loads each view that stripe-app.json names, so no import reaches them.
+      "entry": ["src/views/*.tsx"],
+      // The app's own source and tests, which Jest runs and Knip should judge.
+      "project": ["src/**/*.{ts,tsx}"],
+      // Stripe's shared Jest config (@stripe/ui-extension-tools) maps images to this stub, its own dependency.
+      "ignoreUnresolved": ["jest-transform-stub"],
+    },
+  },
 }

@@ -4,6 +4,7 @@
     "workers",
     "mcp",
     "scripts",
+    "stripe-app",
     "test",
     "oxfmt.config.ts",
     "oxlint.config.ts",

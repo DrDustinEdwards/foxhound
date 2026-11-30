@@ -1,5 +1,7 @@
 {
   "include": ["**/*.ts", "**/*.tsx", ".react-router/types/**/*", "worker-configuration.d.ts"],
+  // The Stripe App is its own package, with its own React 18 and tsconfig (stripe-app/package.json).
+  "exclude": ["node_modules", "stripe-app"],
   "compilerOptions": {
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
     "types": ["vite/client"],
