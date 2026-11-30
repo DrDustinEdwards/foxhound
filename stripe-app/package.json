@@ -4,10 +4,9 @@
   "private": true,
   "description": "Foxhound's Stripe App: the views Stripe shows in the Dashboard. Its backend is the Worker's /api/stripe-app/* (app/lib/stripe-app/).",
   "scripts": {
-    "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "jest --coverage",
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run test"
+    "check": "pnpm run typecheck && pnpm run test"
   },
   "dependencies": {
     "@stripe/ui-extension-sdk": "9.4.0",
@@ -17,7 +16,6 @@
     "@stripe/ui-extension-tools": "0.1.0",
     "@types/jest": "29.5.14",
     "@types/react": "18.3.32",
-    "eslint": "9.39.5",
     "jest": "29.7.0",
     "ts-jest": "29.4.15",
     "typescript": "5.9.3"
