@@ -1,8 +1,12 @@
-import { Banner, Box, Button, Inline } from "@stripe/ui-extension-sdk/ui";
+import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
+import { Banner, Box, Button, Inline, Spinner } from "@stripe/ui-extension-sdk/ui";
+import type { ReactNode } from "react";
 
 import type { FoxhoundError, FoxhoundStatus } from "../lib/foxhound";
+import { useFoxhound } from "../lib/useFoxhound";
 
 type Unlinked = Extract<FoxhoundStatus, { linked: false }>;
+type Linked = Extract<FoxhoundStatus, { linked: true }>;
 
 /** What a refusal means to the person, in plain words. */
 export function refusalMessage(error: FoxhoundError): string {
@@ -69,5 +73,29 @@ export function LinkPanel({ status, onConfirm, onRefresh, confirming, confirmErr
         </Box>
       )}
     </Box>
+  );
+}
+
+/** A view's body by link state: a spinner, the refusal, the way to link, or once linked what the view shows. */
+export function LinkGate({
+  context,
+  linked,
+}: {
+  context: ExtensionContextValue;
+  linked: (status: Linked) => ReactNode;
+}) {
+  const { state, refresh, confirm, confirming, confirmError } = useFoxhound(context);
+  if (state.kind === "loading") return <Spinner />;
+  if (state.kind === "failed")
+    return <Banner type="critical" title={refusalMessage(state.error)} />;
+  if (state.status.linked) return linked(state.status);
+  return (
+    <LinkPanel
+      status={state.status}
+      onConfirm={() => void confirm()}
+      onRefresh={() => void refresh()}
+      confirming={confirming}
+      confirmError={confirmError}
+    />
   );
 }
