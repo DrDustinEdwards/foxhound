@@ -298,7 +298,8 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     stepType: row.stepType,
     attemptCount: row.attemptCount,
     declineCategory: row.declineCategory,
-    liveSendsEnabled: row.liveSendsEnabled,
+    // A sandbox install (test-mode connection) never mails a customer, whatever the account switch says.
+    liveSendsEnabled: row.liveSendsEnabled && row.connection?.livemode !== false,
     customerEmail: row.customerEmail,
     customerName: row.customerName,
     amountCents: row.amountCents,

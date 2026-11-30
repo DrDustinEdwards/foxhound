@@ -1,9 +1,9 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
-import { accounts, getDb, emailSends, emailSuppressions } from "~/db";
+import { accounts, getDb, emailSends, emailSuppressions, stripeConnections } from "~/db";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 
 import { redact } from "@dustinedwards/site-runtime/email";
@@ -270,7 +270,25 @@ export class SendGates {
       db
         .select({ id: accounts.id })
         .from(accounts)
-        .where(and(inList(accounts.id, [...accountIds]), eq(accounts.liveSendsEnabled, true))),
+        .where(
+          and(
+            inList(accounts.id, [...accountIds]),
+            eq(accounts.liveSendsEnabled, true),
+            // A Stripe App sandbox install's account never mails anyone, whatever its switch says.
+            notExists(
+              db
+                .select({ id: stripeConnections.id })
+                .from(stripeConnections)
+                .where(
+                  and(
+                    eq(stripeConnections.accountId, accounts.id),
+                    eq(stripeConnections.livemode, false),
+                    isNull(stripeConnections.disconnectedAt),
+                  ),
+                ),
+            ),
+          ),
+        ),
     ]);
     return new SendGates(
       emails,
