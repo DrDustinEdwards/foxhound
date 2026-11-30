@@ -7,6 +7,7 @@ import { BRAND_COLOR } from "../views/Home";
 import BrandIcon from "../views/brand_icon.svg";
 import { Fetched } from "./Fetched";
 import { LinkGate } from "./LinkPanel";
+import { DisputeReview } from "./DisputeReview";
 import { DisputeLine } from "./RecoveryLine";
 
 interface Props<T> {
@@ -50,11 +51,22 @@ export function Lines<T extends { id: string }>({
   );
 }
 
-/** The disputes section, shared by the customer and payment panels. */
-export const Disputes = ({ disputes, locale }: { disputes: PanelDispute[]; locale?: string }) => (
+/** The disputes section, shared by the customer and payment panels: each line, and its response to review. */
+export const Disputes = ({
+  context,
+  disputes,
+}: {
+  context: ExtensionContextValue;
+  disputes: PanelDispute[];
+}) => (
   <Lines
     title="Disputes"
     items={disputes}
-    line={(d) => <DisputeLine key={d.id} dispute={d} locale={locale} />}
+    line={(d) => (
+      <Box key={d.id} css={{ stack: "y", rowGap: "small" }}>
+        <DisputeLine dispute={d} locale={context.userContext.locale} />
+        <DisputeReview context={context} dispute={d} />
+      </Box>
+    )}
   />
 );

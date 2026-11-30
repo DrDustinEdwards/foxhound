@@ -203,3 +203,23 @@ export const stripeAppLinkClaims = sqliteTable(
   },
   (t) => [uniqueIndex("stripe_app_link_claims_install_uq").on(t.stripeUserId, t.livemode)],
 );
+
+/** Which Foxhound sign-in a Stripe Dashboard user is, recorded when that user confirms a link in the app: the
+ *  confirming Stripe user is the person whose Foxhound sign-in asked for it. It is how the app knows the signed caller
+ *  is that person, so it can offer what only they may do (approving a dispute response, for an owner). A Stripe user
+ *  who never confirmed a link has no row and gets only the account's reads. */
+export const stripeAppUsers = sqliteTable(
+  "stripe_app_users",
+  {
+    id: id(),
+    accountId: accountRef(),
+    stripeUserId: text("stripe_user_id").notNull(),
+    stripeAccountId: text("stripe_account_id").notNull(),
+    livemode: bool("livemode").notNull(),
+    userId: text("user_id").notNull(),
+    createdAt: ts("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("stripe_app_users_caller_uq").on(t.stripeUserId, t.stripeAccountId, t.livemode),
+  ],
+);

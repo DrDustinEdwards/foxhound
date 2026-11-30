@@ -18,7 +18,7 @@ const CustomerDetail = (context: ExtensionContextValue) => {
             line={(r) => <RecoveryLine key={r.id} recovery={r} locale={locale} />}
           />
           <Divider />
-          <Disputes disputes={disputes} locale={locale} />
+          <Disputes context={context} disputes={disputes} />
         </Box>
       )}
     </DetailPanel>

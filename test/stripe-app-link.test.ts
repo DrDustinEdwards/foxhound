@@ -29,7 +29,7 @@ vi.mock("~/lib/stripe/connection-client", () => ({
   }),
 }));
 
-const { confirmLink, linkUrl, pendingClaim, planLink, readLinkToken, requestLink } =
+const { confirmLink, linkUrl, owningCaller, pendingClaim, planLink, readLinkToken, requestLink } =
   await import("~/lib/stripe-app/link.server");
 
 const env = { EMAIL_TOKEN_KEY: "a".repeat(64) } as unknown as Env;
@@ -40,7 +40,7 @@ let sqlite: Database.Database;
 /** The whole link: the person asks on the page, then the app confirms. */
 async function linkInstall(userId: string, active: string | null, install: typeof live) {
   await requestLink(env, userId, active, install);
-  return confirmLink(env, install);
+  return confirmLink(env, install, "usr_1");
 }
 
 beforeEach(() => {
@@ -82,9 +82,9 @@ describe("the claim", () => {
     expect(await pendingClaim(env, live)).toMatchObject({
       email: "owner@example.com",
     });
-    expect(await confirmLink(env, live)).toEqual({ ok: true, accountId: "a1" });
+    expect(await confirmLink(env, live, "usr_1")).toEqual({ ok: true, accountId: "a1" });
     expect(await pendingClaim(env, live)).toBeNull();
-    expect(await confirmLink(env, live)).toBeNull();
+    expect(await confirmLink(env, live, "usr_1")).toBeNull();
   });
 
   it("replaces an earlier claim, and lets a claim go stale after 30 minutes", async () => {
@@ -94,7 +94,7 @@ describe("the claim", () => {
       email: "owner@example.com",
     });
     expect(await pendingClaim(env, live, Date.now() + 31 * 60_000)).toBeNull();
-    expect(await confirmLink(env, live, new Date(Date.now() + 31 * 60_000))).toBeNull();
+    expect(await confirmLink(env, live, "usr_1", new Date(Date.now() + 31 * 60_000))).toBeNull();
   });
 
   it("records no claim the person could not act on", async () => {
@@ -107,7 +107,7 @@ describe("the claim", () => {
   it("reports a write that did not apply as held elsewhere", async () => {
     await requestLink(env, "u_owner", "a1", live);
     harness.applied = false;
-    expect(await confirmLink(env, live)).toEqual({
+    expect(await confirmLink(env, live, "usr_1")).toEqual({
       ok: false,
       plan: { kind: "held_elsewhere" },
     });
@@ -175,5 +175,30 @@ describe("linking", () => {
         .prepare("SELECT name, billing_exempt FROM accounts WHERE id = ?")
         .get((result as { accountId: string }).accountId),
     ).toEqual({ name: "Acme Co", billing_exempt: 0 });
+  });
+});
+
+describe("the Stripe user who confirmed", () => {
+  const caller = { ...live, stripeUserId: "usr_1" };
+
+  it("is the claim's sign-in, and may act as owner only while that sign-in owns the account", async () => {
+    expect(await owningCaller(env, "a1", caller)).toBeNull();
+    await linkInstall("u_owner", "a1", live);
+    expect(await owningCaller(env, "a1", caller)).toEqual({
+      userId: "u_owner",
+      email: "owner@example.com",
+    });
+    // Another Stripe user on the same account, or the same user in the other mode, is no one Foxhound knows.
+    expect(await owningCaller(env, "a1", { ...caller, stripeUserId: "usr_2" })).toBeNull();
+    expect(await owningCaller(env, "a1", { ...caller, livemode: false })).toBeNull();
+    sqlite.prepare("UPDATE account_members SET role = 'member' WHERE id = 'm1'").run();
+    expect(await owningCaller(env, "a1", caller)).toBeNull();
+  });
+
+  it("is not recorded when the link is refused", async () => {
+    await requestLink(env, "u_owner", "a1", live);
+    harness.applied = false;
+    await confirmLink(env, live, "usr_1");
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_app_users").get()).toEqual({ n: 0 });
   });
 });

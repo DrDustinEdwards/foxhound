@@ -29,8 +29,8 @@ import {
 } from "~/lib/disputes/evidence-files";
 import { deleteEvidenceFile, uploadEvidenceFile } from "~/lib/disputes/evidence-files.server";
 import { importDisputeFromStripe } from "~/lib/disputes/manual-import.server";
+import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 import {
-  approveAndSubmitDispute,
   getConnectionCredential,
   getDisputeDetail,
   saveDisputeDraft,
@@ -231,61 +231,13 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   }
 
   if (intent === "approve") {
-    // Re-check against a fresh read, never the form's own hidden state: the schema enforces the gate (dispute_approvals is unique per dispute); this check just fails fast with a readable message.
-    if (!canApproveDispute(detail.dispute.state as DisputeState)) {
-      return data(
-        { error: "This dispute has already been submitted.", intent: "approve" as const },
-        { status: 409 },
-      );
-    }
-
-    const connection = detail.dispute.stripeConnectionId
-      ? await getConnectionCredential(db, detail.dispute.stripeConnectionId)
-      : null;
-    if (!connection) {
-      return data(
-        { error: "No connected Stripe account for this dispute.", intent: "approve" as const },
-        { status: 409 },
-      );
-    }
-
-    try {
-      // Ordering (approveAndSubmitDispute, wrapping approveAndSubmit): a durable pending-approval record is written BEFORE the Stripe call, and the `submitted` marker (submitted_at, which billing keys off) only AFTER Stripe accepts. So the record and the submission can never diverge, and billing counts this dispute only if Stripe genuinely took it. The submitted package is what the merchant approved: the currently-saved evidence, not the raw AI draft.
-      const result = await approveAndSubmitDispute(
-        db,
-        env,
-        {
-          disputeId: detail.dispute.id,
-          accountId,
-          stripeDisputeId: detail.dispute.stripeDisputeId,
-          connection,
-          approvedByUserId: auth.userId,
-          approvedByEmail: auth.email,
-          approvedAt: new Date(),
-          standingOptInAt: null,
-        },
-        detail.evidence,
-      );
-      if (result.status === "error") {
-        return data({ error: result.message, intent: "approve" as const }, { status: 400 });
-      }
-      return data({ ok: true, intent: "approve" as const });
-    } catch (err) {
-      // The throw can come before the Stripe call (the pending record, the token) or after it (the confirmation write). In the second case Stripe holds the submission while submitted_at did not land; the pending approval record still exists, so billing safely under-counts until reconciled, never over-bills. The page cannot know which, so it says so. The whole error goes to the log and to Sentry.
-      logEvent(
-        "dispute_submit_failed",
-        { dispute_id: detail.dispute.id, error: err },
-        { level: "error" },
-      );
-      return data(
-        {
-          error:
-            "Something went wrong while submitting. Stripe may or may not have received the evidence, so check this dispute in Stripe before trying again.",
-          intent: "approve" as const,
-        },
-        { status: 500 },
-      );
-    }
+    const result = await submitOwnerApproval(db, env, accountId, detail, {
+      userId: auth.userId,
+      email: auth.email,
+    });
+    return result.ok
+      ? data({ ok: true, intent: "approve" as const })
+      : data({ error: result.error, intent: "approve" as const }, { status: result.status });
   }
 
   return data({ error: "Unknown action.", intent: null }, { status: 400 });

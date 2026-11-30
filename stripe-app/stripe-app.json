@@ -47,7 +47,7 @@
     ],
     "content_security_policy": {
       "connect-src": ["https://foxhoundapp.com/api/stripe-app/"],
-      "purpose": "Foxhound's own backend: whether this account is linked, confirming the link, and what Foxhound knows about the account, an invoice, a customer or a payment"
+      "purpose": "Foxhound's own backend: whether this account is linked, confirming the link, and what Foxhound knows about the account, an invoice, a customer or a payment, and submitting a dispute response the owner approved"
     }
   },
   "sandbox_install_compatible": true,

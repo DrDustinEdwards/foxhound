@@ -30,3 +30,18 @@ export interface PanelDispute {
   evidenceDeadline: string | null;
   path: string;
 }
+
+/** One dispute's saved evidence, for the owner to review and approve inside Stripe: /api/stripe-app/dispute. */
+export interface PanelDisputeReview {
+  dispute: PanelDispute;
+  /** The written response, as it will be submitted. */
+  narrative: string;
+  /** The other evidence fields with a value, labeled as the dispute page labels them. */
+  fields: { label: string; value: string }[];
+  /** The names of the uploaded evidence files. */
+  files: string[];
+  /** Whether the dispute can still be approved: not yet approved, submitted or resolved. */
+  approvable: boolean;
+  /** Whether this Stripe user may approve it: the sign-in they linked as owns the account. */
+  canApprove: boolean;
+}

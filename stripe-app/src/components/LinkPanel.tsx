@@ -19,6 +19,10 @@ export function refusalMessage(error: FoxhoundError): string {
       return error.reason === "held_elsewhere"
         ? "This Stripe account is already linked to another Foxhound account."
         : "Foxhound couldn't link this account. Sign in again, as an owner of the Foxhound account.";
+    case "not_owner":
+      return "Only the account's owner can approve, signed in to Stripe as the user who linked Foxhound.";
+    case "approve_failed":
+      return error.reason ?? "Foxhound couldn't submit this response.";
     default:
       return "Foxhound couldn't be reached. Try again in a moment.";
   }
