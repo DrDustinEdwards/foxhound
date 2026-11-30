@@ -17,8 +17,11 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
-import { confirmLink, linkUrl, pendingClaim, type AppInstall } from "./link.server";
-import { customerPanel, invoicePanel, paymentPanel } from "./objects.server";
+import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
+import { getDisputeDetail } from "~/lib/disputes/queries.server";
+
+import { confirmLink, linkUrl, owningCaller, pendingClaim, type AppInstall } from "./link.server";
+import { customerPanel, disputeReview, invoicePanel, paymentPanel } from "./objects.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
@@ -125,7 +128,7 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
 /** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim. Only this signed call
  *  attaches a Stripe account, so a forwarded link alone never can. */
 async function confirm(env: Env, caller: StripeAppCaller): Promise<Response> {
-  const result = await confirmLink(env, installOf(caller));
+  const result = await confirmLink(env, installOf(caller), caller.userId);
   if (!result) return reply({ error: "no_pending_link" }, 409);
   if (!result.ok) return reply({ error: "link_refused", reason: result.plan.kind }, 409);
   return status(env, caller);
@@ -176,6 +179,54 @@ const panelRoute =
     return reply(await read(getDb(env), accountId, id));
   };
 
+/** Foxhound's own dispute id from the body: like an object id, unsigned and scoped to the caller's account. */
+function disputeIdOf(body: unknown): string | null {
+  const id = (body as { dispute_id?: unknown }).dispute_id;
+  return typeof id === "string" && /^[\w-]{1,64}$/.test(id) ? id : null;
+}
+
+/** The dispute a review or approval names, the caller's linked account, and the owning sign-in the caller linked as
+ *  (null when the caller is not one), or the refusal to send instead. */
+async function disputeCall(env: Env, caller: StripeAppCaller, body: unknown) {
+  const disputeId = disputeIdOf(body);
+  if (!disputeId) return reply({ error: "bad_request" }, 400);
+  const accountId = await linkedAccount(env, caller);
+  if (accountId instanceof Response) return accountId;
+  const owner = await owningCaller(env, accountId, {
+    ...installOf(caller),
+    stripeUserId: caller.userId,
+  });
+  return { disputeId, accountId, owner };
+}
+
+/** POST /api/stripe-app/dispute: one dispute's saved evidence, and whether this caller may approve it. */
+async function dispute(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
+  const call = await disputeCall(env, caller, body);
+  if (call instanceof Response) return call;
+  const review = await disputeReview(
+    getDb(env),
+    call.accountId,
+    call.disputeId,
+    call.owner !== null,
+  );
+  return review ? reply(review) : reply({ error: "not_found" }, 404);
+}
+
+/** POST /api/stripe-app/approve: the owner approves the dispute's saved evidence and Foxhound submits it to Stripe,
+ *  by the same path and rules as the dispute page's Approve and submit. Only a Stripe user who linked the app as the
+ *  account's owner can; anyone else is refused before the dispute is read. */
+async function approve(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
+  const call = await disputeCall(env, caller, body);
+  if (call instanceof Response) return call;
+  if (!call.owner) return reply({ error: "not_owner" }, 403);
+  const db = getDb(env);
+  const detail = await getDisputeDetail(db, call.accountId, call.disputeId);
+  if (!detail) return reply({ error: "not_found" }, 404);
+  const result = await submitOwnerApproval(db, env, call.accountId, detail, call.owner);
+  if (!result.ok) return reply({ error: "approve_failed", reason: result.error }, result.status);
+  return reply(await disputeReview(db, call.accountId, call.disputeId, true));
+}
+
 const ROUTES: Record<
   string,
   (env: Env, caller: StripeAppCaller, body: unknown) => Promise<Response>
@@ -191,6 +242,8 @@ const ROUTES: Record<
   customer: panelRoute("cus_", customerPanel),
   // POST /api/stripe-app/payment: the disputes on this payment.
   payment: panelRoute("pi_", paymentPanel),
+  dispute,
+  approve,
 };
 
 /** The gateway step's answer for any path under /api/stripe-app/. */

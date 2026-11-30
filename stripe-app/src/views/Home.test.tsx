@@ -1,7 +1,15 @@
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
-import { Banner, Button, ContextView } from "@stripe/ui-extension-sdk/ui";
+import { Banner, ContextView } from "@stripe/ui-extension-sdk/ui";
 
-import { bannerWords, linked, mockBackend, settle, summary, unlinked } from "../test-helpers";
+import {
+  bannerWords,
+  button,
+  linked,
+  mockBackend,
+  settle,
+  summary,
+  unlinked,
+} from "../test-helpers";
 import Home from "./Home";
 
 jest.mock("@stripe/ui-extension-sdk/signature", () => ({
@@ -17,9 +25,6 @@ async function shown(replies: Parameters<typeof mockBackend>[0]) {
   await settle(update);
   return { wrapper, update, calls };
 }
-
-const button = (wrapper: Awaited<ReturnType<typeof shown>>["wrapper"], label: string) =>
-  wrapper.findAll(Button).find((node) => node.text.includes(label)) ?? null;
 
 describe("the home view", () => {
   it("says a linked account is linked, naming its Foxhound account when it has a name", async () => {

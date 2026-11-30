@@ -1,5 +1,7 @@
 // Test helpers: a stand-in for Foxhound's backend, answering each /api/stripe-app/* path in turn.
 
+import { Button } from "@stripe/ui-extension-sdk/ui";
+
 export type Reply = { status?: number; body: unknown };
 
 /** Mock fetch with one queue of replies per path; returns the calls made, by path. */
@@ -80,4 +82,21 @@ export const dispute = {
   reason: "product_not_received",
   evidenceDeadline: "2026-11-23T00:00:00.000Z",
   path: "/disputes/d_1",
+};
+
+/** The rendered Button whose text holds the label, or null. */
+export function button<N extends { text: string }>(
+  wrapper: { findAll: (type: typeof Button) => N[] },
+  label: string,
+): N | null {
+  return wrapper.findAll(Button).find((node) => node.text.includes(label)) ?? null;
+}
+
+export const review = {
+  dispute,
+  narrative: "The customer received the order.",
+  fields: [{ label: "Tracking number", value: "1Z999" }],
+  files: ["receipt.pdf"],
+  approvable: true,
+  canApprove: true,
 };

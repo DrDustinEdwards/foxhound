@@ -6,7 +6,11 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // The Stripe App's backend answers only a call Stripe signed for the installing account's user, and says
 // whether that account, in that mode, is linked to a Foxhound account.
 
-const harness = vi.hoisted(() => ({ db: null as unknown }));
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  approvals: [] as { accountId: string; disputeId: string; approver: unknown }[],
+  approval: { ok: true } as { ok: true } | { ok: false; error: string; status: 400 | 409 | 500 },
+}));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
@@ -21,6 +25,19 @@ vi.mock("~/lib/money/execute", () => ({
 }));
 vi.mock("~/lib/stripe/connection-client", () => ({
   stripeForConnection: async () => null,
+}));
+// The submission itself (Stripe, the approval phases) is the dispute page's and is proved by its own tests.
+vi.mock("~/lib/disputes/owner-approval.server", () => ({
+  submitOwnerApproval: async (
+    _db: unknown,
+    _env: Env,
+    accountId: string,
+    detail: { dispute: { id: string } },
+    approver: unknown,
+  ) => {
+    harness.approvals.push({ accountId, disputeId: detail.dispute.id, approver });
+    return harness.approval;
+  },
 }));
 
 const { stripeAppReply, signedPayload } = await import("~/lib/stripe-app/api.server");
@@ -255,5 +272,132 @@ describe("/api/stripe-app/*", () => {
     expect(
       (await stripeAppReply(new Request(`https://foxhoundapp.com${PATH}`), env, PATH)).status,
     ).toBe(405);
+  });
+});
+
+describe("reviewing and approving a dispute in Stripe", () => {
+  const ask = async (path: string, extra: object, fields = caller) => {
+    const url = `/api/stripe-app/${path}`;
+    const json = { ...body, user_id: fields.userId, ...extra };
+    return stripeAppReply(post(json, await signed(fields), url), env, url);
+  };
+
+  async function seedDispute(linkedAs: string | null) {
+    await seed();
+    harness.approvals = [];
+    harness.approval = { ok: true };
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    const at = new Date("2026-11-30T00:00:00.000Z");
+    await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
+    await db.insert(schema.accountMembers).values({
+      id: "m_1",
+      accountId: "acc_1",
+      userId: "u_1",
+      role: "owner",
+      status: "active",
+      createdAt: at,
+    });
+    if (linkedAs) {
+      await db.insert(schema.stripeAppUsers).values({
+        id: "sau_1",
+        accountId: "acc_1",
+        stripeUserId: linkedAs,
+        stripeAccountId: "acct_m",
+        livemode: true,
+        userId: "u_1",
+        createdAt: at,
+      });
+    }
+    await db.insert(schema.disputes).values({
+      id: "d_1",
+      accountId: "acc_1",
+      stripeDisputeId: "dp_1",
+      stripeChargeId: "ch_1",
+      amountCents: 9_900,
+      currency: "usd",
+      reason: "fraudulent",
+      status: "needs_response",
+      state: "pending_review",
+      createdAt: at,
+    });
+    const evidence = (id: string, fieldName: string, fieldValue: string) => ({
+      id,
+      disputeId: "d_1",
+      accountId: "acc_1",
+      fieldName,
+      fieldValue,
+      createdAt: at,
+    });
+    await db
+      .insert(schema.disputeEvidence)
+      .values([
+        evidence("e_1", "uncategorized_text", "The customer received the order."),
+        evidence("e_2", "shipping_tracking_number", "1Z999"),
+        evidence("e_3", "file_upload", "evidence/acc_1/d_1/receipt.pdf"),
+        evidence("e_4", "customer_name", " "),
+      ]);
+  }
+
+  it("shows the saved evidence as it will be submitted, and that the linked owner may approve it", async () => {
+    await seedDispute("usr_1");
+    const res = await ask("dispute", { dispute_id: "d_1" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      dispute: { id: "d_1", stateLabel: "Pending review", path: "/disputes/d_1" },
+      narrative: "The customer received the order.",
+      fields: [{ label: "Tracking number", value: "1Z999" }],
+      files: ["receipt.pdf"],
+      approvable: true,
+      canApprove: true,
+    });
+  });
+
+  it("approves as the owner the Stripe user linked as, then shows the dispute again", async () => {
+    await seedDispute("usr_1");
+    const res = await ask("approve", { dispute_id: "d_1" });
+    expect(res.status).toBe(200);
+    expect(harness.approvals).toEqual([
+      { accountId: "acc_1", disputeId: "d_1", approver: { userId: "u_1", email: "d@example.com" } },
+    ]);
+    harness.approval = { ok: false, error: "Stripe did not accept the submission: x", status: 400 };
+    const refused = await ask("approve", { dispute_id: "d_1" });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: "approve_failed",
+      reason: "Stripe did not accept the submission: x",
+    });
+  });
+
+  it("lets a Stripe user Foxhound does not know as the owner read the dispute but never approve it", async () => {
+    await seedDispute("usr_1");
+    const other = { ...caller, userId: "usr_2" };
+    expect(await (await ask("dispute", { dispute_id: "d_1" }, other)).json()).toMatchObject({
+      approvable: true,
+      canApprove: false,
+    });
+    const res = await ask("approve", { dispute_id: "d_1" }, other);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "not_owner" });
+    expect(harness.approvals).toEqual([]);
+  });
+
+  it("refuses a malformed id, another account's dispute, and an unlinked account", async () => {
+    await seedDispute("usr_1");
+    expect((await ask("dispute", { dispute_id: "../x" })).status).toBe(400);
+    expect((await ask("approve", {})).status).toBe(400);
+    expect((await ask("dispute", { dispute_id: "d_other" })).status).toBe(404);
+    expect((await ask("approve", { dispute_id: "d_other" })).status).toBe(404);
+    const unlinked = { ...caller, livemode: false };
+    const res = await stripeAppReply(
+      post(
+        { ...body, livemode: false, dispute_id: "d_1" },
+        await signed(unlinked),
+        "/api/stripe-app/dispute",
+      ),
+      env,
+      "/api/stripe-app/dispute",
+    );
+    expect(res.status).toBe(409);
+    expect(harness.approvals).toEqual([]);
   });
 });

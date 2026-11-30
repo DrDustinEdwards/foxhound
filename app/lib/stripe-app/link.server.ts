@@ -14,6 +14,7 @@ import {
   accounts,
   getDb,
   stripeAppLinkClaims,
+  stripeAppUsers,
   stripeConnections,
   user,
 } from "~/db";
@@ -23,7 +24,7 @@ import {
   resolveActiveMembershipFrom,
   type Membership,
 } from "~/lib/auth/account";
-import { MEMBER_ROLE } from "~/lib/auth/roles";
+import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
 import { linkKeys } from "~/lib/http/signed-token";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { stripeForConnection } from "~/lib/stripe/connection-client";
@@ -256,16 +257,71 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
   return row ?? null;
 }
 
-/** The app's side, from a verified signed call for this install: attach the fresh claim and clear it. Null when
- *  there is no fresh claim to confirm. */
+/** The app's side, from a verified signed call for this install: attach the fresh claim and clear it. The Stripe user
+ *  who confirmed is recorded as the claim's Foxhound sign-in (stripeAppUsers). Null when there is no fresh claim to
+ *  confirm. */
 export async function confirmLink(
   env: Env,
   install: AppInstall,
+  stripeUserId: string,
   now = new Date(),
 ): Promise<LinkResult | null> {
   const claim = await pendingClaim(env, install, now.getTime());
   if (!claim) return null;
   const result = await linkInstall(env, claim.userId, claim.activeAccountId, install, now);
-  await getDb(env).delete(stripeAppLinkClaims).where(claimFor(install));
+  const db = getDb(env);
+  if (result.ok) {
+    const caller = {
+      accountId: result.accountId,
+      stripeUserId,
+      stripeAccountId: install.stripeAccountId,
+      livemode: install.livemode,
+      userId: claim.userId,
+    };
+    await db
+      .insert(stripeAppUsers)
+      .values({ id: crypto.randomUUID(), ...caller, createdAt: now })
+      .onConflictDoUpdate({
+        target: [
+          stripeAppUsers.stripeUserId,
+          stripeAppUsers.stripeAccountId,
+          stripeAppUsers.livemode,
+        ],
+        set: { accountId: caller.accountId, userId: caller.userId, createdAt: now },
+      });
+  }
+  await db.delete(stripeAppLinkClaims).where(claimFor(install));
   return result;
+}
+
+/** The Foxhound sign-in a signed Stripe caller confirmed a link as, with its email, when it still owns the linked
+ *  account; null otherwise, so a sign-in that lost ownership loses what only an owner may do. */
+export async function owningCaller(
+  env: Env,
+  accountId: string,
+  caller: AppInstall & { stripeUserId: string },
+): Promise<{ userId: string; email: string } | null> {
+  const [row] = await getDb(env)
+    .select({ userId: user.id, email: user.email })
+    .from(stripeAppUsers)
+    .innerJoin(user, eq(user.id, stripeAppUsers.userId))
+    .innerJoin(
+      accountMembers,
+      and(
+        eq(accountMembers.accountId, stripeAppUsers.accountId),
+        eq(accountMembers.userId, stripeAppUsers.userId),
+        eq(accountMembers.role, MEMBER_ROLE.OWNER),
+        eq(accountMembers.status, MEMBER_STATUS.ACTIVE),
+      ),
+    )
+    .where(
+      and(
+        eq(stripeAppUsers.accountId, accountId),
+        eq(stripeAppUsers.stripeUserId, caller.stripeUserId),
+        eq(stripeAppUsers.stripeAccountId, caller.stripeAccountId),
+        eq(stripeAppUsers.livemode, caller.livemode),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }

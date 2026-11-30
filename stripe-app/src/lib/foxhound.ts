@@ -5,7 +5,11 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import fetchStripeSignature from "@stripe/ui-extension-sdk/signature";
 
-import type { PanelDispute, PanelRecovery } from "../../../app/lib/stripe-app/panel-types";
+import type {
+  PanelDispute,
+  PanelDisputeReview,
+  PanelRecovery,
+} from "../../../app/lib/stripe-app/panel-types";
 
 export type { PanelDispute, PanelRecovery };
 
@@ -91,3 +95,11 @@ export const fetchCustomer = (context: ExtensionContextValue) =>
 /** The disputes on this payment, by the payment intent the payment page is open on. */
 export const fetchPayment = (context: ExtensionContextValue) =>
   call<{ disputes: PanelDispute[] }>("payment", context, { object_id: objectId(context) });
+
+/** One dispute's saved evidence, and whether this Stripe user may approve it. */
+export const fetchDispute = (context: ExtensionContextValue, disputeId: string) =>
+  call<PanelDisputeReview>("dispute", context, { dispute_id: disputeId });
+
+/** Approve the dispute's saved evidence and have Foxhound submit it to Stripe; answers the dispute as it now stands. */
+export const approveDispute = (context: ExtensionContextValue, disputeId: string) =>
+  call<PanelDisputeReview>("approve", context, { dispute_id: disputeId });

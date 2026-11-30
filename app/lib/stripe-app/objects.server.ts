@@ -6,12 +6,16 @@ import { inList } from "@dustinedwards/site-runtime/d1";
 import { and, desc, eq, isNull, type SQL } from "drizzle-orm";
 
 import { disputes, failedPayments, recoveredPayments, type Db } from "~/db";
+import { canApproveDispute } from "~/lib/disputes/approval";
+import { NARRATIVE_FIELD, evidenceFieldLabel } from "~/lib/disputes/detail";
+import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
+import { getDisputeDetail } from "~/lib/disputes/queries.server";
 import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import type { DisputeState } from "~/lib/constants";
 
-import type { PanelDispute, PanelRecovery } from "./panel-types";
+import type { PanelDispute, PanelDisputeReview, PanelRecovery } from "./panel-types";
 
 /** How many of a customer's recoveries and disputes a panel lists, newest first. */
 const PANEL_ROWS = 10;
@@ -150,5 +154,31 @@ export async function paymentPanel(
       accountId,
       eq(disputes.stripePaymentIntentId, paymentIntentId),
     ),
+  };
+}
+
+/** One dispute's saved evidence as the owner would approve it; null when the dispute is not this account's. */
+export async function disputeReview(
+  db: Db,
+  accountId: string,
+  disputeId: string,
+  canApprove: boolean,
+): Promise<PanelDisputeReview | null> {
+  const [dispute] = await disputesWhere(db, accountId, eq(disputes.id, disputeId));
+  const detail = dispute ? await getDisputeDetail(db, accountId, disputeId) : null;
+  if (!dispute || !detail) return null;
+  const filled = detail.evidence.filter((e) => e.fieldValue.trim() !== "");
+  const approvable = !detail.approval && canApproveDispute(dispute.state as DisputeState);
+  return {
+    dispute,
+    narrative: filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",
+    fields: filled
+      .filter((e) => e.fieldName !== NARRATIVE_FIELD && e.fieldName !== EVIDENCE_FILE_FIELD)
+      .map((e) => ({ label: evidenceFieldLabel(e.fieldName), value: e.fieldValue })),
+    files: filled
+      .filter((e) => e.fieldName === EVIDENCE_FILE_FIELD)
+      .map((e) => fileNameFromPath(e.fieldValue)),
+    approvable,
+    canApprove: approvable && canApprove,
   };
 }
