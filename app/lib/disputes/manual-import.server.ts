@@ -150,6 +150,7 @@ export async function importDisputeFromStripe(
         stripeConnectionId: connection.id,
         stripeDisputeId: fields.stripeDisputeId,
         stripeChargeId: fields.chargeId,
+        stripePaymentIntentId: fields.paymentIntentId,
         stripeCustomerId:
           linked?.failedPayment.stripeCustomerId ?? stripeContext.context.customerId,
         customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,

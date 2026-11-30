@@ -235,6 +235,9 @@ describe("/api/stripe-app/*", () => {
     expect(await inv.json()).toEqual({ recovery: null });
     const cus = await ask("customer", { object_id: "cus_none" });
     expect(await cus.json()).toEqual({ recoveries: [], disputes: [] });
+    const pay = await ask("payment", { object_id: "pi_none" });
+    expect(await pay.json()).toEqual({ disputes: [] });
+    expect((await ask("payment", { object_id: "ch_1" })).status).toBe(400);
 
     expect((await ask("invoice", { object_id: "cus_x" })).status).toBe(400);
     expect((await ask("customer", {})).status).toBe(400);

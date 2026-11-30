@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { accounts, disputes, failedPayments, recoveredPayments, recoverySteps } from "~/db";
-import { customerPanel, invoicePanel } from "~/lib/stripe-app/objects.server";
+import { customerPanel, invoicePanel, paymentPanel } from "~/lib/stripe-app/objects.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -73,6 +73,7 @@ async function seeded() {
     accountId,
     stripeDisputeId: `dp_${id}`,
     stripeChargeId: `ch_${id}`,
+    stripePaymentIntentId: "pi_a",
     stripeCustomerId: "cus_a",
     amountCents: 9_900,
     currency: "usd",
@@ -134,5 +135,12 @@ describe("the Stripe App's detail panels", () => {
       },
     ]);
     expect(await customerPanel(db, "acc_1", "cus_none")).toEqual({ recoveries: [], disputes: [] });
+  });
+
+  it("finds the disputes on one payment by its payment intent, the account's own only", async () => {
+    const db = await seeded();
+    const { disputes: found } = await paymentPanel(db, "acc_1", "pi_a");
+    expect(found.map((d) => d.id)).toEqual(["d_1"]);
+    expect(await paymentPanel(db, "acc_1", "pi_none")).toEqual({ disputes: [] });
   });
 });
