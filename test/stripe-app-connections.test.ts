@@ -82,7 +82,7 @@ describe("resolveConnection routes by the event's mode", () => {
 });
 
 describe("a sandbox install never mails anyone, whatever the account's switch says", () => {
-  it("SendGates refuses live sends for an account with a test-mode connection", async () => {
+  it("SendGates refuses live sends for a sandbox-only account, but not for one that also has a live connection", async () => {
     const { SendGates } = await import("~/lib/email/dispatch");
     const { db } = createInMemoryDb();
     harness.db = db;
@@ -90,6 +90,7 @@ describe("a sandbox install never mails anyone, whatever the account's switch sa
     await db.insert(schema.accounts).values([
       { id: "acc_live", name: "Live", createdAt: at, liveSendsEnabled: true },
       { id: "acc_sandbox", name: "Sandbox", createdAt: at, liveSendsEnabled: true },
+      { id: "acc_both", name: "Both", createdAt: at, liveSendsEnabled: true },
     ]);
     await db.insert(schema.stripeConnections).values([
       { id: "conn_live", accountId: "acc_live", stripeUserId: "acct_m", createdAt: at },
@@ -101,10 +102,21 @@ describe("a sandbox install never mails anyone, whatever the account's switch sa
         livemode: false,
         createdAt: at,
       },
+      { id: "conn_both_live", accountId: "acc_both", stripeUserId: "acct_b", createdAt: at },
+      {
+        id: "conn_both_sandbox",
+        accountId: "acc_both",
+        stripeUserId: "acct_b_sandbox",
+        kind: "app",
+        livemode: false,
+        createdAt: at,
+      },
     ]);
+    const both = { to: "c@example.com", accountId: "acc_both" };
     const live = { to: "a@example.com", accountId: "acc_live" };
     const sandbox = { to: "b@example.com", accountId: "acc_sandbox" };
-    const gates = await SendGates.read(env, [live, sandbox]);
+    const gates = await SendGates.read(env, [live, sandbox, both]);
+    expect(gates.liveSends(both)).toBe(true);
     expect(gates.liveSends(live)).toBe(true);
     expect(gates.liveSends(sandbox)).toBe(false);
   });
