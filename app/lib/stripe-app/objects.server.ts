@@ -103,11 +103,7 @@ export async function invoicePanel(
   return recovery ?? null;
 }
 
-async function disputesWhere(
-  db: Db,
-  accountId: string,
-  match: SQL,
-): Promise<PanelDispute[]> {
+async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<PanelDispute[]> {
   const rows = await db
     .select({
       id: disputes.id,
