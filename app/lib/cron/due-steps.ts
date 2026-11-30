@@ -1,6 +1,11 @@
 // The recovery tick's reads: processable accounts, due steps, the per-payment step choice, exhausted sequences.
 
-import { primaryConnectionValue, senderNameOrAccountName } from "~/lib/stripe/connections.server";
+import { type ConnectionCredential, canReachConnection } from "~/lib/stripe/connection-client";
+import {
+  connectionCredentialColumns,
+  primaryConnectionValue,
+  senderNameOrAccountName,
+} from "~/lib/stripe/connections.server";
 import { and, asc, eq, isNull, lte, notExists, notLike, or, type SQL } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import { type Db, accounts, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
@@ -119,7 +124,8 @@ export interface DueStepRow {
   customerName: string | null;
   declineCategory: string;
   liveSendsEnabled: boolean;
-  connectionAccessToken: string | null;
+  /** The payment's connection, null when it has none. */
+  connection: ConnectionCredential | null;
   merchantName: string | null;
   brandVoice: string | null;
   merchantIndustry: string | null;
@@ -172,7 +178,7 @@ function selectStepRows(db: Db) {
       customerName: failedPayments.customerName,
       declineCategory: failedPayments.declineCategory,
       liveSendsEnabled: accounts.liveSendsEnabled,
-      connectionAccessToken: stripeConnections.stripeAccessToken,
+      connection: connectionCredentialColumns,
       merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
       brandVoice: stripeConnections.brandVoice,
       merchantIndustry: accounts.merchantIndustry,
@@ -270,7 +276,7 @@ export async function queryPendingRetryStepsForCustomer(
 }
 
 export function toRetryContext(row: DueStepRow): RetryStepContext | null {
-  if (!row.connectionAccessToken) return null; // cannot charge without the connected token
+  if (!canReachConnection(row.connection)) return null; // cannot charge an account it cannot reach
   return {
     stepId: row.stepId,
     failedPaymentId: row.failedPaymentId,
@@ -278,7 +284,7 @@ export function toRetryContext(row: DueStepRow): RetryStepContext | null {
     invoiceId: row.invoiceId,
     amountCents: row.amountCents,
     currency: row.currency,
-    connectionAccessToken: row.connectionAccessToken,
+    connection: row.connection,
     declineCategory: row.declineCategory,
     networkAdviceCode: row.networkAdviceCode ?? null,
   };

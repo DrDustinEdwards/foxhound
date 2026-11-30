@@ -1,11 +1,11 @@
-import { and, isNotNull, isNull, notLike } from "drizzle-orm";
+import { and, isNull, notLike } from "drizzle-orm";
 import { chunked, inList } from "@dustinedwards/site-runtime/d1";
 import type Stripe from "stripe";
 
 import { getDb, stripeConnections, webhookEvents } from "~/db";
 import { DAY_MS, DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
-import { getConnectedStripe } from "~/lib/stripe/client";
-import { decryptToken } from "~/lib/stripe/encryption";
+import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
+import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 
 import { processConnectedWebhook } from "./process";
 
@@ -62,22 +62,18 @@ interface MissedEventSweepResult {
   truncated: boolean;
 }
 
-/** Live connections with a token, demo excluded: the same set the webhook route resolves. */
+/** Live connections it can reach, demo excluded: the same set the webhook route resolves. */
 async function querySweepConnections(env: Env) {
   const rows = await getDb(env)
-    .select({
-      stripeUserId: stripeConnections.stripeUserId,
-      token: stripeConnections.stripeAccessToken,
-    })
+    .select(connectionCredentialColumns)
     .from(stripeConnections)
     .where(
       and(
         isNull(stripeConnections.disconnectedAt),
-        isNotNull(stripeConnections.stripeAccessToken),
         notLike(stripeConnections.accountId, `${DEMO_ACCOUNT_ID_PREFIX}%`),
       ),
     );
-  return rows.flatMap((r) => (r.token ? [{ stripeUserId: r.stripeUserId, token: r.token }] : []));
+  return rows.filter(canReachConnection);
 }
 
 /** The ids in `ids` already claimed in webhook_events. */
@@ -113,7 +109,7 @@ export async function sweepMissedStripeEvents(
     }
     result.accounts += 1;
     try {
-      const stripe = getConnectedStripe(await decryptToken(env, conn.token));
+      const stripe = await reachConnection(env, conn);
       const unclaimed: Stripe.Event[] = [];
       let page: Stripe.Event[] = [];
       let seen = 0;

@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { oauthConnection } from "./helpers/connection";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -346,7 +347,7 @@ describe("bulk trigger: every executor status keeps its own name (267)", () => {
             customerEmail: "customer@example.com",
             declineCategory: "soft",
             liveSendsEnabled: true,
-            connectionAccessToken: null,
+            connection: oauthConnection(null),
             merchantName: "Acme",
             brandVoice: null,
           }) as unknown as DueStepRow,

@@ -3,9 +3,8 @@ import { buildEvidenceFacts, draftDisputeEvidence } from "~/lib/disputes/evidenc
 import { readDisputeProductDescription, readDisputesEnabled } from "~/lib/disputes/queries.server";
 import { disputeIntakeFields, isStripeDisputeId } from "~/lib/disputes/stripe-dispute";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { getConnectedStripe } from "~/lib/stripe/client";
+import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { findActiveConnection } from "~/lib/stripe/connections.server";
-import { decryptToken } from "~/lib/stripe/encryption";
 import { mergeEvidence, readDisputeIntakeContext } from "./context.server";
 import { buildDisputeIntakeBatch } from "~/lib/webhooks/dispute-batches";
 import { resolveDisputedRecovery } from "~/lib/webhooks/lookups";
@@ -84,10 +83,8 @@ export async function importDisputeFromStripe(
   }
 
   const connection = await findActiveConnection(getDb(env), accountId);
-  if (!connection?.stripeAccessToken) return { status: "not_connected" };
-
-  const token = await decryptToken(env, connection.stripeAccessToken);
-  const stripe = getConnectedStripe(token);
+  if (!canReachConnection(connection)) return { status: "not_connected" };
+  const stripe = await reachConnection(env, connection);
 
   let fields;
   try {

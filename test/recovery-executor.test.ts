@@ -1,4 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
+import { oauthConnection } from "./helpers/connection";
 import type Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 
@@ -37,7 +38,7 @@ function retryCtx(overrides: Partial<RetryStepContext> = {}): RetryStepContext {
     invoiceId: "in_1",
     amountCents: 4200,
     currency: "usd",
-    connectionAccessToken: "iv:cipher",
+    connection: oauthConnection("iv:cipher"),
     declineCategory: "soft",
     ...overrides,
   };

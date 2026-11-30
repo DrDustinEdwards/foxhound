@@ -5,8 +5,7 @@ import type { Db, MoneyWriteBatch } from "~/db";
 import { disputes, outcomes } from "~/db";
 import type { DisputeState } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { getConnectedStripe } from "~/lib/stripe/client";
-import { decryptToken } from "~/lib/stripe/encryption";
+import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 import { buildDisputeResolutionUpdate } from "~/lib/webhooks/dispute-batches";
 
 import { canApproveDispute } from "./approval";
@@ -28,7 +27,7 @@ export interface AcceptDisputeInput {
   state: string;
   amountCents: number;
   currency: string;
-  connectionAccessToken: string;
+  connection: ConnectionCredential;
   acceptedAt: Date;
   /** A dispute_approvals row exists for the dispute (read with the state). */
   hasApproval: boolean;
@@ -163,8 +162,7 @@ export async function acceptDispute(
     return { status: "error", message: ACCEPT_APPROVED_MESSAGE };
   }
 
-  const stripe =
-    deps.stripe ?? getConnectedStripe(await decryptToken(env, input.connectionAccessToken));
+  const stripe = deps.stripe ?? (await reachConnection(env, input.connection));
   const closed = await closeDisputeWithClient(
     stripe,
     input.stripeDisputeId,

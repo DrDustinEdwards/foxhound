@@ -3,6 +3,8 @@ import { inList } from "@dustinedwards/site-runtime/d1";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Db } from "~/db";
+import { type ConnectionCredential, canReachConnection } from "~/lib/stripe/connection-client";
+import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 import { countRows } from "~/db/scope";
 import {
   changedRows,
@@ -214,22 +216,22 @@ export async function saveDisputeDraft(
 }
 
 /**
- * The connected Stripe account's access token for a dispute's connection, or
- * null if the connection row does not exist. `connectionId` is never
+ * What reaching a dispute's connection takes, or null if the connection row
+ * does not exist or cannot be reached. `connectionId` is never
  * client-supplied directly: the caller resolves it from an account-scoped
  * dispute row first (see getDisputeDetail), so no additional accountId
  * predicate is added here (that would be a behavior change, not a refactor).
  */
-export async function getConnectionAccessToken(
+export async function getConnectionCredential(
   db: Db,
   connectionId: string,
-): Promise<string | null> {
+): Promise<ConnectionCredential | null> {
   const [connection] = await db
-    .select({ accessToken: stripeConnections.stripeAccessToken })
+    .select(connectionCredentialColumns)
     .from(stripeConnections)
     .where(eq(stripeConnections.id, connectionId))
     .limit(1);
-  return connection?.accessToken ?? null;
+  return canReachConnection(connection) ? connection : null;
 }
 
 /**
@@ -252,7 +254,7 @@ export interface ApproveAndSubmitDisputeInput {
   disputeId: string;
   accountId: string;
   stripeDisputeId: string;
-  connectionAccessToken: string;
+  connection: ConnectionCredential;
   approvedByUserId: string | null;
   approvedByEmail: string;
   approvedAt: Date;
@@ -308,13 +310,13 @@ export async function approveAndSubmitDispute(
     submittedAtStripe: () =>
       disputeSubmittedAtStripe(env, {
         stripeDisputeId: input.stripeDisputeId,
-        connectionAccessToken: input.connectionAccessToken,
+        connection: input.connection,
       }),
     // Phase B.
     submit: async () =>
       submitDisputeEvidence(env, {
         stripeDisputeId: input.stripeDisputeId,
-        connectionAccessToken: input.connectionAccessToken,
+        connection: input.connection,
         evidence: evidencePayload,
         files: await readEvidenceFilesForSubmission(env.EVIDENCE, evidence),
       }),

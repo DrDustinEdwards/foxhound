@@ -1,4 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
+import { oauthConnection } from "./helpers/connection";
 import { describe, expect, it, vi } from "vitest";
 
 import { accounts } from "~/db";
@@ -35,7 +36,7 @@ function row(overrides: Partial<DueStepRow> = {}): DueStepRow {
     customerName: null,
     declineCategory: "soft",
     liveSendsEnabled: true,
-    connectionAccessToken: "iv:cipher",
+    connection: oauthConnection("iv:cipher"),
     merchantName: "Acme",
     brandVoice: null,
     merchantIndustry: null,
@@ -120,7 +121,7 @@ describe("recovery tick: dispatch, isolation, telemetry", () => {
       row({
         stepId: "no_token",
         stepType: "retry_early",
-        connectionAccessToken: null,
+        connection: oauthConnection(null),
         attemptCount: 1,
       }),
     ];

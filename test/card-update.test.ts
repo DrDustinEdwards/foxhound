@@ -1,3 +1,5 @@
+import type Stripe from "stripe";
+import { oauthConnection } from "./helpers/connection";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -33,16 +35,14 @@ const stripe = vi.hoisted(() => ({
   session: {} as Record<string, unknown>,
   updated: [] as string[],
 }));
-vi.mock("~/lib/stripe/client", () => ({
-  getConnectedStripe: () => ({
-    checkout: { sessions: { retrieve: async () => stripe.session } },
-    customers: {
-      update: async (id: string) => {
-        stripe.updated.push(id);
-      },
+const fakeStripe = {
+  checkout: { sessions: { retrieve: async () => stripe.session } },
+  customers: {
+    update: async (id: string) => {
+      stripe.updated.push(id);
     },
-  }),
-}));
+  },
+} as unknown as Stripe;
 
 // 64 hex chars = 32-byte HMAC key.
 const env = { ENCRYPTION_KEY: "a".repeat(64) } as unknown as Env;
@@ -59,8 +59,8 @@ describe("card-update token sign/verify", () => {
 });
 
 describe("resolveConnectionForFailedPayment", () => {
-  const connA: ConnectionCandidate = { id: "conn_a", stripeAccessToken: "enc_a" };
-  const connB: ConnectionCandidate = { id: "conn_b", stripeAccessToken: "enc_b" };
+  const connA: ConnectionCandidate = { id: "conn_a", ...oauthConnection("enc_a") };
+  const connB: ConnectionCandidate = { id: "conn_b", ...oauthConnection("enc_b") };
 
   it("picks the connection tied to the failed payment when the account has more than one active connection", () => {
     expect(resolveConnectionForFailedPayment([connA, connB], "conn_b")).toEqual(connB);
@@ -77,7 +77,7 @@ describe("resolveConnectionForFailedPayment", () => {
 
 describe("finalizeCardUpdateSession: only the session this link made", () => {
   // session_id is a URL parameter: only the setup session this link made may record a billable card_update.
-  const link = { accessToken: "tok", sessionId: "cs_1", customerId: "cus_link", linkRef: "fp_1" };
+  const link = { stripe: fakeStripe, sessionId: "cs_1", customerId: "cus_link", linkRef: "fp_1" };
   const made = {
     mode: "setup",
     status: "complete",

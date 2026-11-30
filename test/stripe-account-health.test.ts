@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { oauthConnection } from "./helpers/connection";
 import { encryptToken } from "~/lib/stripe/encryption";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -151,7 +152,7 @@ describe("the recovery tick holds retry steps while Stripe has charges off", () 
           customerName: null,
           declineCategory: "soft",
           liveSendsEnabled: true,
-          connectionAccessToken: "iv:cipher",
+          connection: oauthConnection("iv:cipher"),
           merchantName: null,
           brandVoice: null,
           merchantIndustry: null,

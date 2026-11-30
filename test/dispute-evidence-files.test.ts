@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { oauthConnection } from "./helpers/connection";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkSecurityHeaders, failures } from "@dustinedwards/site-runtime/check";
 
@@ -515,7 +516,7 @@ function approveInput() {
     disputeId: "dsp_1",
     accountId: A,
     stripeDisputeId: "dp_dsp_1",
-    connectionAccessToken: "enc",
+    connection: oauthConnection("enc"),
     approvedByUserId: "u",
     approvedByEmail: "owner@alpha.test",
     approvedAt: new Date(NOW),

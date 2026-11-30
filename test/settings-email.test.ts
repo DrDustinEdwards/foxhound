@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { oauthConnection } from "./helpers/connection";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRoutesStub } from "react-router";
@@ -215,7 +216,7 @@ describe("sender settings", () => {
       currency: "usd",
       customerEmail: "c@acme.test",
       declineCategory: "soft",
-      connectionAccessToken: "tok",
+      connection: oauthConnection("tok"),
       merchantName: null as string | null,
       brandVoice: null,
     };

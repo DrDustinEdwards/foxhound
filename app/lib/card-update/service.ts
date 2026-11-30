@@ -9,7 +9,6 @@ import {
   createSetupCheckoutSession,
   setupSessionPaymentMethod,
 } from "~/lib/billing/platform-customer";
-import { getConnectedStripe } from "~/lib/stripe/client";
 
 // Card-update payment-method collection (PRICING.md
 // card_update: "payment method updated through a Foxhound link/page"). Mirrors
@@ -39,7 +38,8 @@ async function customerCurrency(stripe: Stripe, customerId: string): Promise<str
  * card data or the merchant's Stripe secret key.
  */
 export async function createCardUpdateSession(input: {
-  accessToken: string;
+  /** The connected account's client (stripeForConnection). */
+  stripe: Stripe;
   customerId: string;
   /** The link's own row (failed payment or alert id), checked on return. */
   linkRef: string;
@@ -50,7 +50,7 @@ export async function createCardUpdateSession(input: {
   successUrl: string;
   cancelUrl: string;
 }): Promise<CardUpdateSession> {
-  const stripe = getConnectedStripe(input.accessToken);
+  const { stripe } = input;
   return createSetupCheckoutSession(stripe, {
     customerId: input.customerId,
     clientReferenceId: input.linkRef,
@@ -75,7 +75,8 @@ export interface FinalizeCardUpdateResult {
  * setup mode, this link's reference, this link's customer.
  */
 export async function finalizeCardUpdateSession(input: {
-  accessToken: string;
+  /** The connected account's client (stripeForConnection). */
+  stripe: Stripe;
   sessionId: string;
   /**
    * The link's customer and reference, as passed to createCardUpdateSession.
@@ -86,7 +87,7 @@ export async function finalizeCardUpdateSession(input: {
   /** Read for its subscription when `subscriptionId` is not known. */
   invoiceId?: string | null;
 }): Promise<FinalizeCardUpdateResult> {
-  const stripe = getConnectedStripe(input.accessToken);
+  const { stripe } = input;
   const session = await stripe.checkout.sessions.retrieve(input.sessionId, {
     expand: ["setup_intent"],
   });
@@ -163,10 +164,11 @@ interface ResubscribePlan {
 
 /** Read the canceled subscription's price back off Stripe. */
 async function loadResubscribePlan(input: {
-  accessToken: string;
+  /** The connected account's client (stripeForConnection). */
+  stripe: Stripe;
   subscriptionId: string;
 }): Promise<ResubscribePlan | null> {
-  const stripe = getConnectedStripe(input.accessToken);
+  const { stripe } = input;
   const subscription = await stripe.subscriptions.retrieve(input.subscriptionId);
   const item = subscription.items?.data?.[0];
   const priceId = typeof item?.price === "object" ? item.price?.id : undefined;
@@ -180,7 +182,8 @@ async function loadResubscribePlan(input: {
  * customer completes the session.
  */
 export async function createResubscribeSession(input: {
-  accessToken: string;
+  /** The connected account's client (stripeForConnection). */
+  stripe: Stripe;
   customerId: string;
   subscriptionId: string;
   winBackSequenceId: string;
@@ -189,11 +192,11 @@ export async function createResubscribeSession(input: {
   cancelUrl: string;
 }): Promise<CardUpdateSession | null> {
   const plan = await loadResubscribePlan({
-    accessToken: input.accessToken,
+    stripe: input.stripe,
     subscriptionId: input.subscriptionId,
   });
   if (!plan) return null;
-  const stripe = getConnectedStripe(input.accessToken);
+  const { stripe } = input;
   const session = await stripe.checkout.sessions.create(
     buildResubscribeSessionParams({
       customerId: input.customerId,

@@ -11,8 +11,15 @@ import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { processEmailJob } from "~/lib/email/dispatch";
 import { recoveryFooterNote } from "~/lib/email/templates";
 import { isDigestEnabled, readAuditSettings } from "~/lib/settings/audit-settings";
-import { activePrimaryConnectionWhere } from "~/lib/stripe/connections.server";
-import { decryptToken } from "~/lib/stripe/encryption";
+import {
+  activePrimaryConnectionWhere,
+  connectionCredentialColumns,
+} from "~/lib/stripe/connections.server";
+import {
+  type ConnectionCredential,
+  canReachConnection,
+  reachConnection,
+} from "~/lib/stripe/connection-client";
 import {
   compareTotals,
   MONTHLY_AUDIT_FROM_NAME,
@@ -59,27 +66,14 @@ async function monthlyAuditCandidates(db: Db): Promise<MonthlyAuditAccountRow[]>
     .where(accountProcessingEligibleCondition());
 }
 
-interface MonthlyAuditConnection {
-  stripeUserId: string;
-  encryptedAccessToken: string;
-}
-
-/** The live primary connection for one account, or null. */
-async function primaryConnection(
-  db: Db,
-  accountId: string,
-): Promise<MonthlyAuditConnection | null> {
+/** The live primary connection for one account, or null when there is none it can reach. */
+async function primaryConnection(db: Db, accountId: string): Promise<ConnectionCredential | null> {
   const [row] = await db
-    .select({
-      stripeUserId: stripeConnections.stripeUserId,
-      encryptedAccessToken: stripeConnections.stripeAccessToken,
-    })
+    .select(connectionCredentialColumns)
     .from(stripeConnections)
     .where(activePrimaryConnectionWhere(accountId))
     .limit(1);
-
-  if (!row?.encryptedAccessToken) return null;
-  return { stripeUserId: row.stripeUserId, encryptedAccessToken: row.encryptedAccessToken };
+  return canReachConnection(row) ? row : null;
 }
 
 /**
@@ -307,10 +301,9 @@ export async function auditAccountForMonth(
       auditAutoRun: account.auditAutoRun,
     });
 
-    const accessToken = await decryptToken(env, connection.encryptedAccessToken);
     const { result: audit, summary } = await runFullAudit(
       env,
-      accessToken,
+      await reachConnection(env, connection),
       connection.stripeUserId,
       lookbackDays,
       now,

@@ -15,8 +15,12 @@ import { recoveryFooterNote } from "~/lib/email/templates";
 import { signUnsubscribeToken } from "~/lib/email/unsubscribe-token";
 import { recordOutcome } from "~/lib/engine/outcomes";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
-import { getConnectedStripe } from "~/lib/stripe/client";
-import { decryptToken } from "~/lib/stripe/encryption";
+import {
+  type ConnectionCredential,
+  canReachConnection,
+  reachConnection,
+} from "~/lib/stripe/connection-client";
+import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 
 import {
   expiringCardAlertContent,
@@ -37,7 +41,7 @@ const EXPIRING_CARD_SEND_LIMIT = 100;
 interface ScanAccount {
   accountId: string;
   connectionId: string;
-  encryptedAccessToken: string;
+  connection: ConnectionCredential;
 }
 
 /**
@@ -50,23 +54,13 @@ async function queryScanAccounts(env: Env): Promise<ScanAccount[]> {
     .select({
       accountId: stripeConnections.accountId,
       connectionId: stripeConnections.id,
-      encryptedAccessToken: stripeConnections.stripeAccessToken,
+      connection: connectionCredentialColumns,
     })
     .from(stripeConnections)
     .innerJoin(accounts, eq(accounts.id, stripeConnections.accountId))
     .where(and(isNull(stripeConnections.disconnectedAt), accountProcessingEligibleCondition()));
 
-  return rows.flatMap((r) =>
-    r.encryptedAccessToken
-      ? [
-          {
-            accountId: r.accountId,
-            connectionId: r.connectionId,
-            encryptedAccessToken: r.encryptedAccessToken,
-          },
-        ]
-      : [],
-  );
+  return rows.filter((r): r is ScanAccount => canReachConnection(r.connection));
 }
 
 export function isInsideLeadWindow(
@@ -159,7 +153,7 @@ export async function scanExpiringCards(env: Env, now: Date): Promise<ScanResult
 
   for (const account of await queryScanAccounts(env)) {
     try {
-      const stripe = getConnectedStripe(await decryptToken(env, account.encryptedAccessToken));
+      const stripe = await reachConnection(env, account.connection);
       let seen = 0;
       for await (const sub of stripe.subscriptions.list({
         status: "active",

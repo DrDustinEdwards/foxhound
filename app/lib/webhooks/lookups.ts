@@ -29,13 +29,15 @@ import { connectedStripeFor } from "./connected-reads";
 /**
  * Map a connected Stripe account id to our account id AND the specific stripe_connections row it
  * resolved through: an account can have more than one active connection, so failed_payments intake
- * records which one a payment actually belongs to, not just which account. LIVE ROWS ONLY. This is
+ * records which one a payment actually belongs to, not just which account. LIVE ROWS ONLY, IN THE
+ * EVENT'S MODE: a test-mode event reaches only a sandbox install, never a live connection. This is
  * the ONE reader that routes money: whichever row it returns decides whose ledger every failed
  * payment, recovered payment, outcome and billing line item for this Stripe account lands on.
  */
 export async function resolveConnection(
   env: Env,
   connectedAccountId: string,
+  livemode: boolean,
 ): Promise<{ accountId: string; connectionId: string } | null> {
   const db = getDb(env);
   const rows = await db
@@ -44,6 +46,7 @@ export async function resolveConnection(
     .where(
       and(
         eq(stripeConnections.stripeUserId, connectedAccountId),
+        eq(stripeConnections.livemode, livemode),
         isNull(stripeConnections.disconnectedAt),
       ),
     )
@@ -58,11 +61,17 @@ export async function resolveConnection(
 export async function hasDisconnectedConnection(
   env: Env,
   connectedAccountId: string,
+  livemode: boolean,
 ): Promise<boolean> {
   const rows = await getDb(env)
     .select({ id: stripeConnections.id })
     .from(stripeConnections)
-    .where(eq(stripeConnections.stripeUserId, connectedAccountId))
+    .where(
+      and(
+        eq(stripeConnections.stripeUserId, connectedAccountId),
+        eq(stripeConnections.livemode, livemode),
+      ),
+    )
     .limit(1);
   return rows.length > 0;
 }
