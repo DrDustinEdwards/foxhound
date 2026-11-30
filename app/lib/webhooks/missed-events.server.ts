@@ -43,6 +43,7 @@ const CLASSIFIED_EVENT_TYPES = [
   "invoice.voided",
   "account.updated",
   "account.application.deauthorized",
+  "apps.install.deleted",
   "radar.early_fraud_warning.created",
   "radar.early_fraud_warning.updated",
   "invoice.upcoming",

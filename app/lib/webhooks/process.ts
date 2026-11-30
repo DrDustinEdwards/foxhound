@@ -5,7 +5,11 @@ import { buildClaimOnlyBatch, claimEventWithoutPayload, type WebhookClaimInput }
 import { classifyStripeEvent } from "./events";
 import type { WebhookContext, WebhookOutcome } from "./handler-context";
 import { handleDisputeResolved, handleStampDispute } from "./dispute-handlers";
-import { handleAccountHealth, handleConnectionDeauthorized } from "./account-handlers";
+import {
+  handleAccountHealth,
+  handleAppUninstalled,
+  handleConnectionDeauthorized,
+} from "./account-handlers";
 import { handleDisputeFunds, handleDisputeUpdated, handleInquiryClosed } from "./dispute-lifecycle";
 import { handleEarlyFraudWarning } from "./fraud-warning-handlers";
 import {
@@ -119,6 +123,7 @@ export async function processConnectedWebhook(
       return await handleRecordSubscriptionChange(ctx, intent);
     if (intent.kind === "account_health") return await handleAccountHealth(ctx, intent);
     if (intent.kind === "connection_deauthorized") return await handleConnectionDeauthorized(ctx);
+    if (intent.kind === "app_uninstalled") return await handleAppUninstalled(ctx);
     if (intent.kind === "early_fraud_warning") return await handleEarlyFraudWarning(ctx, intent);
     if (intent.kind === "card_auto_updated") return await handleCardAutoUpdated(ctx, intent);
     return await handleStampRefund(ctx, intent);

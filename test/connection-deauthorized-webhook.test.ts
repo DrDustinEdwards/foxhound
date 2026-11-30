@@ -94,3 +94,40 @@ describe("account.application.deauthorized", () => {
     ]);
   });
 });
+
+function uninstalled(id: string, account: string) {
+  return {
+    id,
+    type: "apps.install.deleted",
+    account,
+    livemode: true,
+    created: 2000,
+    data: { object: { id: "appinst_1", object: "apps.install", deleted: true } },
+  } as never;
+}
+
+describe("apps.install.deleted", () => {
+  const received = new Date("2026-11-30T00:00:00Z");
+  const disconnectedAt = () =>
+    sqlite.prepare("SELECT disconnected_at AS at FROM stripe_connections WHERE id = 'c1'").get();
+
+  it("disconnects a connection the Stripe App made", async () => {
+    sqlite.prepare("UPDATE stripe_connections SET kind = 'app' WHERE id = 'c1'").run();
+    expect(await processConnectedWebhook(env, uninstalled("evt_u1", "acct_s"), received)).toEqual({
+      status: "applied",
+    });
+    expect(disconnectedAt()).toEqual({ at: received.getTime() });
+    expect(deauthorize).not.toHaveBeenCalled();
+  });
+
+  it("keeps a website OAuth connection on the same account, and claims the event", async () => {
+    expect(await processConnectedWebhook(env, uninstalled("evt_u2", "acct_s"), received)).toEqual({
+      status: "ignored",
+      reason: "app_uninstalled_oauth_kept",
+    });
+    expect(disconnectedAt()).toEqual({ at: null });
+    expect(sqlite.prepare("SELECT stripe_event_id AS id FROM webhook_events").all()).toEqual([
+      { id: "evt_u2" },
+    ]);
+  });
+});

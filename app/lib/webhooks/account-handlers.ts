@@ -92,3 +92,21 @@ export async function handleConnectionDeauthorized(ctx: WebhookContext): Promise
   });
   return applied ? { status: "applied" } : { status: "duplicate" };
 }
+
+/** The Stripe App uninstalled: disconnect the connection only when the app made it; otherwise just claim. */
+export async function handleAppUninstalled(ctx: WebhookContext): Promise<WebhookOutcome> {
+  const [connection] = await getDb(ctx.env)
+    .select({ kind: stripeConnections.kind })
+    .from(stripeConnections)
+    .where(eq(stripeConnections.id, ctx.connectionId))
+    .limit(1);
+  if (connection?.kind === "app") return handleConnectionDeauthorized(ctx);
+  const { applied } = await executeMoneyWrite(ctx.env, {
+    accountId: ctx.accountId,
+    idempotencyKey: ctx.idempotencyKey,
+    build: (db) => buildClaimOnlyBatch(db, ctx.claim),
+  });
+  return applied
+    ? { status: "ignored", reason: "app_uninstalled_oauth_kept" }
+    : { status: "duplicate" };
+}

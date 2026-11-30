@@ -277,6 +277,13 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
     }
     case "account.application.deauthorized":
       return { kind: "connection_deauthorized" };
+    // Stripe App installs (API 2026-09-30 names). An install is linked to a Foxhound account from the app's own
+    // onboarding view, through a signed call, so the install event itself only needs its claim.
+    case "apps.install.created":
+    case "apps.install.updated":
+      return { kind: "ignore", reason: "app_install" };
+    case "apps.install.deleted":
+      return { kind: "app_uninstalled" };
     case "radar.early_fraud_warning.created":
     case "radar.early_fraud_warning.updated": {
       const warning = event.data.object as Stripe.Radar.EarlyFraudWarning;

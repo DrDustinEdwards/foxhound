@@ -180,4 +180,9 @@ export type WebhookIntent =
        *  The grant is already gone at Stripe; nothing calls deauthorize again. */
       kind: "connection_deauthorized";
     }
+  | {
+      /** apps.install.deleted: the merchant uninstalled Foxhound's Stripe App. Only a connection the app made
+       *  (kind "app") is disconnected; a website OAuth grant on the same account stays. */
+      kind: "app_uninstalled";
+    }
   | { kind: "ignore"; reason: string };
