@@ -9,7 +9,12 @@ import { newHealthProblems, type AccountHealth } from "~/lib/stripe/account-heal
 import { sendAccountHealthNotice } from "~/lib/stripe/account-health.server";
 
 import { buildClaimOnlyBatch } from "./batches";
-import type { IntentOf, WebhookContext, WebhookOutcome } from "./handler-context";
+import {
+  claimOnly,
+  type IntentOf,
+  type WebhookContext,
+  type WebhookOutcome,
+} from "./handler-context";
 
 /**
  * Store the account's latest health on its connection and, when the event shows a problem the
@@ -91,4 +96,15 @@ export async function handleConnectionDeauthorized(ctx: WebhookContext): Promise
     build: (db) => buildClaimOnlyBatch(db, claim),
   });
   return applied ? { status: "applied" } : { status: "duplicate" };
+}
+
+/** The Stripe App uninstalled: disconnect the connection only when the app made it; otherwise just claim. */
+export async function handleAppUninstalled(ctx: WebhookContext): Promise<WebhookOutcome> {
+  const [connection] = await getDb(ctx.env)
+    .select({ kind: stripeConnections.kind })
+    .from(stripeConnections)
+    .where(eq(stripeConnections.id, ctx.connectionId))
+    .limit(1);
+  if (connection?.kind === "app") return handleConnectionDeauthorized(ctx);
+  return claimOnly(ctx, "app_uninstalled_oauth_kept");
 }

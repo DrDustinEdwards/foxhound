@@ -76,6 +76,14 @@ const operator: GatewayStep<Env> = async (request, env, _ctx, kit) => {
   return operatorReply(request, env);
 };
 
+/** THE STRIPE APP'S BACKEND (app/lib/stripe-app/api.server.ts): the Dashboard extension's signed calls, answered with
+ * open CORS because the extension's iframe has a null origin. The path is checked before the import. */
+const stripeApp: GatewayStep<Env> = async (request, env, _ctx, kit) => {
+  if (!kit.url.pathname.startsWith("/api/stripe-app/")) return undefined;
+  const { stripeAppReply } = await import("~/lib/stripe-app/api.server");
+  return stripeAppReply(request, env, kit.url.pathname);
+};
+
 /** THE MERCHANT MCP ENDPOINT: JSON-RPC over POST with its own header contract and bearer auth. The path is checked before the import, which keeps the tool modules' graph (the ORM, the billing and intelligence views) off every marketing request. The cache policy (respond) classes /mcp private, which is what pins it no-store. */
 const mcp: GatewayStep<Env> = async (request, env, _ctx, kit) => {
   if (kit.url.pathname !== "/mcp") return undefined;
@@ -108,7 +116,7 @@ const site = defineSite<Env>({
   // robots.txt, ai.txt, site.webmanifest and the IndexNow key file (Prelum's standardFiles, app/lib/seo/files.ts).
   files: siteFiles,
   speculationExclude: SPECULATION_OPTIONS.exclude,
-  steps: [rateLimit, carrel, operator, mcp],
+  steps: [rateLimit, carrel, operator, mcp, stripeApp],
   publicCookies: [THEME_COOKIE],
   preloads: [...FONT_PRELOADS],
   onNotFound: (response, request, env) =>

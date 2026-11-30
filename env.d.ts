@@ -70,6 +70,9 @@ interface Env extends SiteSecrets {
   // The same account's test-mode secret key (sk_test_ or rk_test_). Acts on Stripe App installs in a sandbox or
   // test mode through the Stripe-Account header. Unset, those installs have no client.
   STRIPE_TEST_SECRET_KEY?: string;
+  // The Stripe App's signing secret (absec_, app settings > Signing secret): verifies the Dashboard extension's
+  // calls to /api/stripe-app/*. Unset, those routes answer 503.
+  STRIPE_APP_SECRET?: string;
   // Stripe Connect OAuth client id (ca_...). Public-ish but kept ambient.
   STRIPE_CLIENT_ID?: string;
   // Webhook signing secrets (consumed in Phase 4c; declared here so the sig

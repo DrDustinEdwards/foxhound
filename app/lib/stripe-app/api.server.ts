@@ -1,0 +1,124 @@
+// THE STRIPE APP'S BACKEND: /api/stripe-app/*, called from Foxhound's UI extension inside the Stripe Dashboard.
+// The extension runs in a sandboxed iframe whose origin is null, so every answer allows any origin (Stripe's
+// build-backend guide) and carries no cookie: who is asking is proved by the Stripe-Signature header alone, which
+// Stripe makes for the installing account's signed-in user with the app's signing secret (fetchStripeSignature).
+// The signed payload is { livemode, user_id, account_id } in that order; the extension sends the same fields in its
+// body, so the payload is rebuilt from them here and never from the raw body.
+
+import { readJson } from "@dustinedwards/site-runtime/body";
+import { eq } from "drizzle-orm";
+import Stripe from "stripe";
+
+import { accounts, getDb } from "~/db";
+import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { resolveConnection } from "~/lib/webhooks/lookups";
+
+const STRIPE_APP_PREFIX = "/api/stripe-app/";
+
+/** Stripe's default tolerance for a signature's timestamp, in seconds. */
+const SIGNATURE_TOLERANCE_SECONDS = 300;
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Stripe-Signature, Content-Type",
+  "Access-Control-Max-Age": "600",
+} as const;
+
+function reply(body: unknown, status = 200): Response {
+  return Response.json(body, {
+    status,
+    headers: { ...CORS_HEADERS, "Cache-Control": "private, no-store" },
+  });
+}
+
+/** Who a verified request speaks for: a Stripe user on a Stripe account, in one mode. */
+export interface StripeAppCaller {
+  userId: string;
+  stripeAccountId: string;
+  livemode: boolean;
+}
+
+/** The signed fields of a request body, or null when any is missing or the wrong type. */
+function readSignedFields(body: unknown): StripeAppCaller | null {
+  if (!body || typeof body !== "object") return null;
+  const { livemode, user_id, account_id } = body as Record<string, unknown>;
+  if (typeof livemode !== "boolean") return null;
+  if (typeof user_id !== "string" || !user_id.startsWith("usr_")) return null;
+  if (typeof account_id !== "string" || !account_id.startsWith("acct_")) return null;
+  return { userId: user_id, stripeAccountId: account_id, livemode };
+}
+
+/** The exact string fetchStripeSignature signed: the extension's own fields first, then user_id and account_id. */
+export function signedPayload(caller: StripeAppCaller): string {
+  return JSON.stringify({
+    livemode: caller.livemode,
+    user_id: caller.userId,
+    account_id: caller.stripeAccountId,
+  });
+}
+
+async function verifyStripeAppSignature(
+  caller: StripeAppCaller,
+  signature: string,
+  secret: string,
+): Promise<boolean> {
+  try {
+    return await Stripe.webhooks.signature!.verifyHeaderAsync(
+      signedPayload(caller),
+      signature,
+      secret,
+      SIGNATURE_TOLERANCE_SECONDS,
+      Stripe.createSubtleCryptoProvider(),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** POST /api/stripe-app/status: whether this Stripe account, in this mode, is linked to a Foxhound account. */
+async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
+  const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
+  if (!resolved) return reply({ linked: false, livemode: caller.livemode });
+  const [account] = await getDb(env)
+    .select({ name: accounts.name })
+    .from(accounts)
+    .where(eq(accounts.id, resolved.accountId))
+    .limit(1);
+  return reply({ linked: true, livemode: caller.livemode, accountName: account?.name ?? null });
+}
+
+const ROUTES: Record<string, (env: Env, caller: StripeAppCaller) => Promise<Response>> = {
+  status,
+};
+
+/** The gateway step's answer for any path under /api/stripe-app/. */
+export async function stripeAppReply(
+  request: Request,
+  env: Env,
+  pathname: string,
+): Promise<Response> {
+  if (request.method === "OPTIONS")
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  const handler = ROUTES[pathname.slice(STRIPE_APP_PREFIX.length)];
+  if (!handler) return reply({ error: "not_found" }, 404);
+  if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  // Fail closed until the app's signing secret is set: nothing here answers an unsigned caller.
+  const secret = env.STRIPE_APP_SECRET;
+  if (!secret) return reply({ error: "not_configured" }, 503);
+
+  let body: unknown;
+  try {
+    body = await readJson(request, BODY_MAX_BYTES);
+  } catch (err) {
+    if (err instanceof Response) return reply({ error: "bad_request" }, err.status);
+    return reply({ error: "bad_request" }, 400);
+  }
+  const caller = readSignedFields(body);
+  if (!caller) return reply({ error: "bad_request" }, 400);
+  const signature = request.headers.get("stripe-signature") ?? "";
+  if (!(await verifyStripeAppSignature(caller, signature, secret))) {
+    return reply({ error: "invalid_signature" }, 401);
+  }
+  return handler(env, caller);
+}

@@ -1,0 +1,101 @@
+import Stripe from "stripe";
+import { describe, expect, it, vi } from "vitest";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+
+// The Stripe App's backend answers only a call Stripe signed for the installing account's user, and says
+// whether that account, in that mode, is linked to a Foxhound account.
+
+const harness = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => harness.db,
+}));
+
+const { stripeAppReply, signedPayload } = await import("~/lib/stripe-app/api.server");
+const schema = await import("~/db/schema");
+
+const SECRET = "absec_test_secret";
+const env = { STRIPE_APP_SECRET: SECRET } as unknown as Env;
+const PATH = "/api/stripe-app/status";
+const caller = { userId: "usr_1", stripeAccountId: "acct_m", livemode: true };
+const body = { livemode: true, user_id: "usr_1", account_id: "acct_m" };
+
+async function signed(fields = caller, secret = SECRET): Promise<string> {
+  return Stripe.webhooks.generateTestHeaderStringAsync({ payload: signedPayload(fields), secret });
+}
+
+function post(json: unknown, signature: string): Request {
+  return new Request(`https://foxhoundapp.com${PATH}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Stripe-Signature": signature },
+    body: JSON.stringify(json),
+  });
+}
+
+async function seed() {
+  const { db } = createInMemoryDb();
+  harness.db = db;
+  const at = new Date("2026-11-30T00:00:00.000Z");
+  await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme", createdAt: at });
+  await db
+    .insert(schema.stripeConnections)
+    .values({ id: "conn_1", accountId: "acc_1", stripeUserId: "acct_m", createdAt: at });
+}
+
+describe("/api/stripe-app/*", () => {
+  it("answers the null-origin preflight with open CORS", async () => {
+    const res = await stripeAppReply(
+      new Request(`https://foxhoundapp.com${PATH}`, { method: "OPTIONS" }),
+      env,
+      PATH,
+    );
+    expect(res.status).toBe(204);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Access-Control-Allow-Headers")).toContain("Stripe-Signature");
+  });
+
+  it("refuses everything until the signing secret is set", async () => {
+    const res = await stripeAppReply(post(body, await signed()), {} as Env, PATH);
+    expect(res.status).toBe(503);
+  });
+
+  it("refuses a missing signature, another secret's signature, and fields that differ from the signed ones", async () => {
+    await seed();
+    expect((await stripeAppReply(post(body, ""), env, PATH)).status).toBe(401);
+    expect(
+      (await stripeAppReply(post(body, await signed(caller, "absec_other")), env, PATH)).status,
+    ).toBe(401);
+    const forged = { ...body, account_id: "acct_other" };
+    expect((await stripeAppReply(post(forged, await signed()), env, PATH)).status).toBe(401);
+    expect(
+      (await stripeAppReply(post({ user_id: "usr_1" }, await signed()), env, PATH)).status,
+    ).toBe(400);
+  });
+
+  it("says a linked account is linked, in its mode only, and carries no cookie", async () => {
+    await seed();
+    const res = await stripeAppReply(post(body, await signed()), env, PATH);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ linked: true, livemode: true, accountName: "Acme" });
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(res.headers.get("Set-Cookie")).toBeNull();
+
+    const test = { ...caller, livemode: false };
+    const testRes = await stripeAppReply(
+      post({ ...body, livemode: false }, await signed(test)),
+      env,
+      PATH,
+    );
+    expect(await testRes.json()).toEqual({ linked: false, livemode: false });
+  });
+
+  it("answers 404 for a path it does not serve and 405 for a GET", async () => {
+    const other = "/api/stripe-app/nope";
+    expect((await stripeAppReply(post(body, ""), env, other)).status).toBe(404);
+    expect(
+      (await stripeAppReply(new Request(`https://foxhoundapp.com${PATH}`), env, PATH)).status,
+    ).toBe(405);
+  });
+});
