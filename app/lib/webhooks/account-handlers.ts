@@ -9,7 +9,12 @@ import { newHealthProblems, type AccountHealth } from "~/lib/stripe/account-heal
 import { sendAccountHealthNotice } from "~/lib/stripe/account-health.server";
 
 import { buildClaimOnlyBatch } from "./batches";
-import type { IntentOf, WebhookContext, WebhookOutcome } from "./handler-context";
+import {
+  claimOnly,
+  type IntentOf,
+  type WebhookContext,
+  type WebhookOutcome,
+} from "./handler-context";
 
 /**
  * Store the account's latest health on its connection and, when the event shows a problem the
@@ -101,12 +106,5 @@ export async function handleAppUninstalled(ctx: WebhookContext): Promise<Webhook
     .where(eq(stripeConnections.id, ctx.connectionId))
     .limit(1);
   if (connection?.kind === "app") return handleConnectionDeauthorized(ctx);
-  const { applied } = await executeMoneyWrite(ctx.env, {
-    accountId: ctx.accountId,
-    idempotencyKey: ctx.idempotencyKey,
-    build: (db) => buildClaimOnlyBatch(db, ctx.claim),
-  });
-  return applied
-    ? { status: "ignored", reason: "app_uninstalled_oauth_kept" }
-    : { status: "duplicate" };
+  return claimOnly(ctx, "app_uninstalled_oauth_kept");
 }

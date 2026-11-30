@@ -13,7 +13,7 @@ import { accounts, getDb } from "~/db";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
-export const STRIPE_APP_PREFIX = "/api/stripe-app/";
+const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
 /** Stripe's default tolerance for a signature's timestamp, in seconds. */
 const SIGNATURE_TOLERANCE_SECONDS = 300;
@@ -40,7 +40,7 @@ export interface StripeAppCaller {
 }
 
 /** The signed fields of a request body, or null when any is missing or the wrong type. */
-export function readSignedFields(body: unknown): StripeAppCaller | null {
+function readSignedFields(body: unknown): StripeAppCaller | null {
   if (!body || typeof body !== "object") return null;
   const { livemode, user_id, account_id } = body as Record<string, unknown>;
   if (typeof livemode !== "boolean") return null;
@@ -58,7 +58,7 @@ export function signedPayload(caller: StripeAppCaller): string {
   });
 }
 
-export async function verifyStripeAppSignature(
+async function verifyStripeAppSignature(
   caller: StripeAppCaller,
   signature: string,
   secret: string,
