@@ -1,7 +1,7 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { OnboardingView } from "@stripe/ui-extension-sdk/ui";
 
-import { errorMessage, LinkPanel } from "../components/LinkPanel";
+import { refusalMessage, LinkPanel } from "../components/LinkPanel";
 import { useFoxhound } from "../lib/useFoxhound";
 
 type TaskStatus = "not-started" | "in-progress" | "complete";
@@ -21,7 +21,7 @@ const Onboarding = (context: ExtensionContextValue) => {
       description="Foxhound recovers failed payments and drafts dispute responses for you to approve."
       completed={linked}
       pending={state.kind === "loading"}
-      error={state.kind === "failed" ? errorMessage(state.error) : undefined}
+      error={state.kind === "failed" ? refusalMessage(state.error) : undefined}
       tasks={[
         { title: "Sign in to Foxhound", status: signIn },
         { title: "Confirm the link here", status: confirmStep },

@@ -1,7 +1,7 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Banner, Box, ContextView, Spinner } from "@stripe/ui-extension-sdk/ui";
 
-import { errorMessage, LinkPanel } from "../components/LinkPanel";
+import { refusalMessage, LinkPanel } from "../components/LinkPanel";
 import { FOXHOUND_ORIGIN } from "../lib/foxhound";
 import { useFoxhound } from "../lib/useFoxhound";
 import BrandIcon from "./brand_icon.svg";
@@ -21,7 +21,7 @@ const Home = (context: ExtensionContextValue) => {
       {state.kind === "loading" ? (
         <Spinner />
       ) : state.kind === "failed" ? (
-        <Banner type="critical" title={errorMessage(state.error)} />
+        <Banner type="critical" title={refusalMessage(state.error)} />
       ) : state.status.linked ? (
         <Box css={{ stack: "y", rowGap: "small" }}>
           <Box css={{ font: "heading" }}>Linked</Box>

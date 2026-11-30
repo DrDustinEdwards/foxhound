@@ -5,7 +5,7 @@ import type { FoxhoundError, FoxhoundStatus } from "../lib/foxhound";
 type Unlinked = Extract<FoxhoundStatus, { linked: false }>;
 
 /** What a refusal means to the person, in plain words. */
-export function errorMessage(error: FoxhoundError): string {
+export function refusalMessage(error: FoxhoundError): string {
   switch (error.code) {
     case "not_configured":
       return "Foxhound isn't ready to link accounts yet. Try again later.";
@@ -33,7 +33,7 @@ interface Props {
 export function LinkPanel({ status, onConfirm, onRefresh, confirming, confirmError }: Props) {
   return (
     <Box css={{ stack: "y", rowGap: "medium" }}>
-      {confirmError ? <Banner type="critical" title={errorMessage(confirmError)} /> : null}
+      {confirmError ? <Banner type="critical" title={refusalMessage(confirmError)} /> : null}
       {status.pendingEmail ? (
         <Box css={{ stack: "y", rowGap: "small" }}>
           <Banner
