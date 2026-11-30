@@ -41,14 +41,12 @@
       // Stripe's shared Jest config (@stripe/ui-extension-tools) maps images to this stub, its own dependency.
       "ignoreUnresolved": ["jest-transform-stub"],
       // The root CI's Knip run never installs the app's own packages (pnpm, in stripe-app/), so it cannot see that
-      // Stripe's ESLint and Jest configs use these; the app's own CI job runs them.
-      "ignoreDependencies": ["eslint", "jest", "ts-jest"],
-      // The same: the app's scripts run these from its own install.
-      "ignoreBinaries": ["eslint", "jest"],
+      // Stripe's Jest config uses these; the app's own CI job runs them.
+      "ignoreDependencies": ["jest", "ts-jest"],
+      // The same: the app's test script runs Jest from its own install.
+      "ignoreBinaries": ["jest"],
       // Loading Stripe's Jest config needs the app's own install, which the root CI never does; Jest runs in its job.
       "jest": false,
-      // Loading Stripe's ESLint config needs the same install; ESLint runs in the app's own job.
-      "eslint": false,
     },
   },
 }
