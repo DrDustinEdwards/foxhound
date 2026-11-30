@@ -54,3 +54,30 @@ export const bannerWords = (node: { props: { title?: unknown; description?: unkn
 export async function settle(update: () => Promise<void>) {
   for (let round = 0; round < 5; round += 1) await update();
 }
+
+export const recovery = {
+  id: "fp_1",
+  invoiceId: "in_1",
+  status: "active",
+  statusLabel: "Active",
+  amountCents: 2_500,
+  currency: "usd",
+  detectedAt: "2026-11-20T00:00:00.000Z",
+  stepsSent: 1,
+  stepsTotal: 3,
+  nextStepAt: "2026-11-22T00:00:00.000Z",
+  recoveredCents: null,
+  recoveredAt: null,
+  path: "/recovery/payments/fp_1",
+};
+
+export const dispute = {
+  id: "d_1",
+  state: "pending_review",
+  stateLabel: "Pending review",
+  amountCents: 9_900,
+  currency: "usd",
+  reason: "product_not_received",
+  evidenceDeadline: "2026-11-23T00:00:00.000Z",
+  path: "/disputes/d_1",
+};

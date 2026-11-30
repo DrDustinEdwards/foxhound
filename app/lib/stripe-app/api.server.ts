@@ -18,6 +18,7 @@ import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
 import { confirmLink, linkUrl, pendingClaim, type AppInstall } from "./link.server";
+import { customerPanel, invoicePanel } from "./objects.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
@@ -130,20 +131,21 @@ async function confirm(env: Env, caller: StripeAppCaller): Promise<Response> {
   return status(env, caller);
 }
 
+/** The linked Foxhound account for a read, or the refusal to send instead. */
+async function linkedAccount(env: Env, caller: StripeAppCaller): Promise<string | Response> {
+  const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
+  return resolved ? resolved.accountId : reply({ error: "not_linked" }, 409);
+}
+
 /** POST /api/stripe-app/summary: the linked account's headline figures for the app's home view, the same numbers
  *  the console shows (getRecoveryStats and getConsoleView), money one entry per currency. */
 async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
-  const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
-  if (!resolved) return reply({ error: "not_linked" }, 409);
+  const accountId = await linkedAccount(env, caller);
+  if (accountId instanceof Response) return accountId;
   const db = getDb(env);
   const nowMs = Date.now();
-  const stats = await getRecoveryStats(db, resolved.accountId, nowMs);
-  const { hero, tiles } = await getConsoleView(
-    db,
-    resolved.accountId,
-    nowMs,
-    stats.recoveryRatePct,
-  );
+  const stats = await getRecoveryStats(db, accountId, nowMs);
+  const { hero, tiles } = await getConsoleView(db, accountId, nowMs, stats.recoveryRatePct);
   return reply({
     livemode: caller.livemode,
     recoveredThisMonth: tiles.recoveredThisMonth,
@@ -156,10 +158,40 @@ async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
   });
 }
 
-const ROUTES: Record<string, (env: Env, caller: StripeAppCaller) => Promise<Response>> = {
+/** The Stripe object a detail panel is open on, from the body's object_id: not signed, and needing no signature,
+ *  because every read under it is scoped to the signed caller's own linked account. */
+function objectId(body: unknown, prefix: string): string | null {
+  const id = (body as { object_id?: unknown }).object_id;
+  return typeof id === "string" && id.startsWith(prefix) && id.length <= 255 ? id : null;
+}
+
+/** POST /api/stripe-app/invoice: the invoice's recovery, or null when Foxhound never saw it fail. */
+async function invoice(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
+  const id = objectId(body, "in_");
+  if (!id) return reply({ error: "bad_request" }, 400);
+  const accountId = await linkedAccount(env, caller);
+  if (accountId instanceof Response) return accountId;
+  return reply({ recovery: await invoicePanel(getDb(env), accountId, id) });
+}
+
+/** POST /api/stripe-app/customer: the customer's recoveries and disputes, newest first. */
+async function customer(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
+  const id = objectId(body, "cus_");
+  if (!id) return reply({ error: "bad_request" }, 400);
+  const accountId = await linkedAccount(env, caller);
+  if (accountId instanceof Response) return accountId;
+  return reply(await customerPanel(getDb(env), accountId, id));
+}
+
+const ROUTES: Record<
+  string,
+  (env: Env, caller: StripeAppCaller, body: unknown) => Promise<Response>
+> = {
   status,
   confirm,
   summary,
+  invoice,
+  customer,
 };
 
 /** The gateway step's answer for any path under /api/stripe-app/. */
@@ -190,5 +222,5 @@ export async function stripeAppReply(
   if (!(await verifyStripeAppSignature(caller, signature, secret))) {
     return reply({ error: "invalid_signature" }, 401);
   }
-  return handler(env, caller);
+  return handler(env, caller, body);
 }

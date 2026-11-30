@@ -5,6 +5,10 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import fetchStripeSignature from "@stripe/ui-extension-sdk/signature";
 
+import type { PanelDispute, PanelRecovery } from "../../../app/lib/stripe-app/panel-types";
+
+export type { PanelDispute, PanelRecovery };
+
 export const FOXHOUND_ORIGIN = "https://foxhoundapp.com";
 
 export type FoxhoundStatus =
@@ -37,7 +41,11 @@ export class FoxhoundError extends Error {
   }
 }
 
-async function call<T>(path: string, context: ExtensionContextValue): Promise<T> {
+async function call<T>(
+  path: string,
+  context: ExtensionContextValue,
+  extra: Record<string, string> = {},
+): Promise<T> {
   const livemode = context.environment.mode === "live";
   const signature = await fetchStripeSignature({ livemode });
   const res = await fetch(`${FOXHOUND_ORIGIN}/api/stripe-app/${path}`, {
@@ -47,6 +55,7 @@ async function call<T>(path: string, context: ExtensionContextValue): Promise<T>
       livemode,
       user_id: context.userContext.id,
       account_id: context.userContext.account.id,
+      ...extra,
     }),
   });
   const body = ((await res.json().catch(() => null)) ?? {}) as { error?: string; reason?: string };
@@ -65,3 +74,16 @@ export const confirmLink = (context: ExtensionContextValue) =>
 /** The linked account's headline figures; refused with not_linked when the account is not linked. */
 export const fetchSummary = (context: ExtensionContextValue) =>
   call<FoxhoundSummary>("summary", context);
+
+/** The id of the Stripe object a detail panel is open on. */
+const objectId = (context: ExtensionContextValue) => context.environment.objectContext?.id ?? "";
+
+/** The invoice's recovery, or null when Foxhound never saw it fail. */
+export const fetchInvoice = (context: ExtensionContextValue) =>
+  call<{ recovery: PanelRecovery | null }>("invoice", context, { object_id: objectId(context) });
+
+/** The customer's recoveries and disputes, newest first. */
+export const fetchCustomer = (context: ExtensionContextValue) =>
+  call<{ recoveries: PanelRecovery[]; disputes: PanelDispute[] }>("customer", context, {
+    object_id: objectId(context),
+  });
