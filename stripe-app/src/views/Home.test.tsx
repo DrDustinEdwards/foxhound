@@ -1,7 +1,7 @@
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Banner, Button, ContextView } from "@stripe/ui-extension-sdk/ui";
 
-import { bannerWords, linked, mockBackend, unlinked } from "../test-helpers";
+import { bannerWords, linked, mockBackend, settle, unlinked } from "../test-helpers";
 import Home from "./Home";
 
 jest.mock("@stripe/ui-extension-sdk/signature", () => ({
@@ -14,7 +14,7 @@ const props = getMockContextProps();
 async function shown(replies: Parameters<typeof mockBackend>[0]) {
   const calls = mockBackend(replies);
   const { wrapper, update } = render(<Home {...props} />);
-  await update();
+  await settle(update);
   return { wrapper, update, calls };
 }
 
@@ -38,7 +38,7 @@ describe("the home view", () => {
       target: "_blank",
     });
     button(wrapper, "signed in")!.trigger("onPress");
-    await update();
+    await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "status"]);
     expect(bannerWords(wrapper.find(Banner))).toContain("d@example.com asked to link");
   });
@@ -50,7 +50,7 @@ describe("the home view", () => {
     });
     expect(calls.map((c) => c.path)).toEqual(["status"]);
     button(wrapper, "Confirm")!.trigger("onPress");
-    await update();
+    await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "confirm"]);
     expect(wrapper.find(ContextView)).toContainText("linked to Acme");
   });
@@ -61,7 +61,7 @@ describe("the home view", () => {
       confirm: [{ status: 409, body: { error: "no_pending_link" } }],
     });
     button(wrapper, "Confirm")!.trigger("onPress");
-    await update();
+    await settle(update);
     expect(bannerWords(wrapper.find(Banner))).toContain("That request has expired");
     expect(button(wrapper, "Sign in to Foxhound")).not.toBeNull();
   });
@@ -74,7 +74,7 @@ describe("the home view", () => {
       throw new TypeError("network");
     }) as typeof fetch;
     const { wrapper, update } = render(<Home {...props} />);
-    await update();
+    await settle(update);
     expect(bannerWords(wrapper.find(Banner))).toContain("couldn't be reached");
   });
 
