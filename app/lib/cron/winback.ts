@@ -1,4 +1,5 @@
 import { appOrigin } from "~/lib/app-origin";
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import { primaryConnectionValue, senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { and, eq, isNull, lte, or } from "drizzle-orm";
 
@@ -282,7 +283,7 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
             email: step.customerEmail,
             accountId: step.accountId,
           }),
-          physicalAddress: env.PHYSICAL_ADDRESS ?? "",
+          physicalAddress: BUSINESS_ADDRESS,
           idempotencyKey: `winback-step:${step.stepId}`,
           winBackStepId: step.stepId,
           cronRunId: null,

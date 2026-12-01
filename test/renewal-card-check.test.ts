@@ -50,7 +50,6 @@ const RECEIVED = new Date("2026-11-01T00:00:00Z");
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: "https://foxhoundapp.test",
-  PHYSICAL_ADDRESS: "1 Test Way",
   EMAIL: {
     send: async (m: { subject: string; text?: string }) => {
       harness.sent.push(m);

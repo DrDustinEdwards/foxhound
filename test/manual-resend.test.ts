@@ -31,7 +31,6 @@ const { resendDepsFor } = await import("~/lib/recovery/manual-action-deps.server
 type ManualActionCommit = import("~/lib/recovery/manual-actions.server").ManualActionCommit;
 
 const BASE = "https://foxhound.example.com";
-const ADDRESS = "1 Example Street, Example City, EX 00000";
 const ACCOUNT = "acct_e9";
 const FP = "fp_e9";
 const CUSTOMER = "buyer@example.com";
@@ -44,7 +43,6 @@ const BODY =
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: BASE,
-  PHYSICAL_ADDRESS: ADDRESS,
   EMAIL: {
     send: async (m: SentMessage) => {
       harness.sent.push(m);

@@ -21,6 +21,9 @@ export function siteUrl(env: Env): string {
 
 export const SUPPORT_EMAIL = "support@foxhoundapp.com";
 
+/** The business mailing address: the legal pages and every email footer. */
+export const BUSINESS_ADDRESS = "5900 Balcones Drive #35308, Austin, TX 78731, USA";
+
 // Foxhound operates as Dustin Edwards personally (sole proprietor) until Foxing LLC forms (no date is
 // set), so Texas is the real governing-law state today, not a carried-over guess.
 export const GOVERNING_LAW_JURISDICTION = "Texas";

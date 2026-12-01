@@ -24,7 +24,7 @@ export const accounts = sqliteTable("accounts", {
   slackNotificationsEnabled: bool("slack_notifications_enabled"),
   digestEmail: text("digest_email"),
   billingExempt: bool("billing_exempt").notNull().default(false),
-  /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit send kill switch: otherwise what stops mail leaving is an unset PHYSICAL_ADDRESS secret, which throws a CAN-SPAM compliance error inside buildEmailMessage, a compliance guard doing duty as a switch and a single populated env var away from every eligible account mailing at once. */
+  /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit send kill switch for customer mail. */
   liveSendsEnabled: bool("live_sends_enabled").notNull().default(false),
   processingPaused: bool("processing_paused").notNull().default(false),
   // WHY this account is paused, so the global emergency brake can be released safely. 'brake' means the global brake paused it; null means a human paused it individually, or it is not paused at all. Engage and release are deliberately ASYMMETRIC: engage skips accounts already paused, so the brake never takes ownership of a merchant an operator paused on purpose, and release unpauses ONLY rows carrying this marker, so lifting the brake cannot silently resume a merchant who was paused for their own reason.

@@ -3,6 +3,7 @@
 // triggerDepsFor so tests can drive the dispatcher with fakes.
 
 import { and, eq } from "drizzle-orm";
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import { accounts, type Db, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
 import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { queryStepForManualTrigger, type DueStepRow } from "~/lib/cron/due-steps";
@@ -101,7 +102,7 @@ export function resendDepsFor(env: Env): ResendDeps {
         bodyHtml: input.bodyHtml,
         template: TEMPLATE_LABEL_RESEND,
         unsubscribeToken,
-        physicalAddress: env.PHYSICAL_ADDRESS ?? "",
+        physicalAddress: BUSINESS_ADDRESS,
         footerNote: resendFooterNote(sender.senderName, input.now.getUTCFullYear()),
         idempotencyKey: `resend:${input.recoveryStepId}:${input.now.getTime()}`,
       };

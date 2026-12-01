@@ -1,3 +1,4 @@
+import { BUSINESS_ADDRESS as ADDRESS } from "~/lib/seo/jsonld";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,7 +36,6 @@ type EmailJob = import("~/lib/email/types").EmailJob;
 type EmailCopy = import("~/lib/recovery/email-generation").EmailCopy;
 
 const BASE = "https://foxhoundapp.test";
-const ADDRESS = "1 Test Way, Austin TX";
 const ACCOUNT = "acct_steps";
 const T0 = new Date("2026-07-01T00:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
@@ -44,7 +44,6 @@ const STEPS = ["email_day1", "email_day30"] as const;
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: BASE,
-  PHYSICAL_ADDRESS: ADDRESS,
   EMAIL: {
     send: async (m: SentMessage) => {
       harness.sent.push(m);

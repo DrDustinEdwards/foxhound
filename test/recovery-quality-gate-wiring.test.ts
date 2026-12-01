@@ -14,7 +14,6 @@ import { findBrandVoiceViolations, type EmailCopy } from "~/lib/recovery/email-g
 
 const env = {
   BETTER_AUTH_URL: "https://foxhoundapp.com",
-  PHYSICAL_ADDRESS: "1 Test St, Austin TX",
   ENCRYPTION_KEY: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
 } as unknown as Env;
 

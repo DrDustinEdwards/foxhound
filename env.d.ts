@@ -93,8 +93,6 @@ interface Env extends SiteSecrets {
   // The send binding shape is a Foxhound adapter; the real Email Service call is
   // finalized in Phase 8 when the binding is live.
   EMAIL?: EmailSendBinding;
-  // CAN-SPAM sender postal address (ARCHITECTURE #8: required before any send).
-  PHYSICAL_ADDRESS?: string;
 }
 
 // Foxhound's adapter shape over the Cloudflare Email Service send binding. The

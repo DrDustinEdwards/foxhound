@@ -235,7 +235,6 @@ export function getEnvSanity(env: Env): EnvSanityRow[] {
     ["GOOGLE_CLIENT_ID", "secret"],
     ["GOOGLE_CLIENT_SECRET", "secret"],
     ["TURNSTILE_SECRET_KEY", "secret"],
-    ["PHYSICAL_ADDRESS", "secret"],
     ["SENTRY_DSN", "secret"],
     // Read back by /admin/platform/errors: optional, unset means the page says
     // it cannot read Sentry and names what is missing.

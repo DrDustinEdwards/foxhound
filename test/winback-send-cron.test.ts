@@ -1,3 +1,4 @@
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -50,7 +51,6 @@ const DUE = new Date("2026-11-01T11:00:00Z");
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: "https://foxhoundapp.test",
-  PHYSICAL_ADDRESS: "1 Test Way",
 } as unknown as Env;
 
 let sqlite: Database.Database;
@@ -175,7 +175,7 @@ describe("a send claims the step and records one outcome", () => {
     expect(job.subject).toBe("A quick update since you left");
     expect(job.idempotencyKey).toBe("winback-step:st_1");
     expect(job.unsubscribeToken).toBeTruthy();
-    expect(job.physicalAddress).toBe("1 Test Way");
+    expect(job.physicalAddress).toBe(BUSINESS_ADDRESS);
 
     const url =
       (job.blocks as { type: string; url?: string }[]).find((b) => b.type === "button")?.url ?? "";

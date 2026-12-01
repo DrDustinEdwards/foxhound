@@ -41,7 +41,6 @@ const DAY = 24 * HOUR;
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: BASE,
-  PHYSICAL_ADDRESS: "1 Example Way",
   EMAIL: {
     send: async (m: SentMessage) => {
       harness.sent.push(m);

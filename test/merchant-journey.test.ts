@@ -106,7 +106,6 @@ const writer = inMemoryMoneyWriter(() => sqlite);
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: "https://foxhoundapp.test",
-  PHYSICAL_ADDRESS: "1 Test Way, Austin TX 78701",
   MONEY_WRITER: writer.binding,
   EMAIL: {
     send: async (m: { from: string; to: string; subject: string; html: string }) => {

@@ -109,7 +109,6 @@ function env(overrides: Record<string, unknown> = {}): Env {
     CO_OWNER_EMAILS: SECOND_ADMIN,
     ADMIN_EMAIL_TEST_RECIPIENTS: TEST_INBOX,
     BETTER_AUTH_URL: ORIGIN,
-    PHYSICAL_ADDRESS: "1 Test Street, Austin, TX 78701",
     ENCRYPTION_KEY: "ab".repeat(32),
     EMAIL: {
       send: async (message: SentMessage) => {
@@ -435,23 +434,6 @@ describe("a send goes through the send module, with Reply-To, and is audited", (
     const results = (json.data as { results: { status: string }[] }).results;
     expect(results.map((r) => r.status)).toEqual(["suppressed"]);
     expect(sent).toEqual([]);
-  });
-
-  it("with no postal address set, customer mail fails by name and nothing goes out for it", async () => {
-    const { keys } = await seed();
-    const { json } = await post(
-      keys.admin,
-      "/emails/send",
-      { types: ["recovery_day1", "sign_in_link"], account_id: MERCHANT },
-      { env: env({ PHYSICAL_ADDRESS: undefined }) },
-    );
-    const results = (
-      json.data as { results: { type: string; status: string; error: string | null }[] }
-    ).results;
-    expect(results[0]).toMatchObject({ type: "recovery_day1", status: "failed" });
-    expect(String(results[0].error)).toMatch(/physical address/);
-    expect(results[1]).toMatchObject({ type: "sign_in_link", status: "sent" });
-    expect(sent.map((m) => m.subject)).toEqual(["Your sign-in link for Foxhound"]);
   });
 });
 

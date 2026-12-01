@@ -15,7 +15,6 @@ import type { StepStatePatch } from "~/lib/recovery/step-state";
 const BASE = "https://foxhoundapp.com";
 const env = {
   BETTER_AUTH_URL: BASE,
-  PHYSICAL_ADDRESS: "1 Test St, Austin TX",
   ENCRYPTION_KEY: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
 } as unknown as Env;
 

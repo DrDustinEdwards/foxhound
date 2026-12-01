@@ -27,7 +27,6 @@ const sqlOf = (item: unknown) => (item as { toSQL(): { sql: string; params: unkn
 const env = {
   ENCRYPTION_KEY: "a".repeat(64),
   BETTER_AUTH_URL: "https://foxhound.example",
-  PHYSICAL_ADDRESS: "123 Main St, Springfield",
 } as unknown as Env;
 
 function retryCtx(overrides: Partial<RetryStepContext> = {}): RetryStepContext {
