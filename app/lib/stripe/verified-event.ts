@@ -50,37 +50,44 @@ async function reportBadSignature(
 /**
  * The front of both Stripe webhook endpoints: a POST, a configured signing secret (a missing one
  * fails closed with a 500 so Stripe retries instead of dropping events), a bounded body, and a
- * verified signature.
+ * signature verified against one of the endpoint's secrets. More than one secret means one URL serves
+ * more than one Stripe endpoint, each signing with its own: an unset one is skipped.
  */
 async function verifyStripeRequest(
   request: Request,
   env: Env,
-  secret: string | undefined,
+  secrets: (string | undefined)[],
   endpoint: string,
 ): Promise<Stripe.Event | Response> {
   if (request.method !== "POST") {
     return new Response("method not allowed", { status: 405 });
   }
-  if (!secret) {
+  const configured = secrets.filter((s): s is string => !!s);
+  if (configured.length === 0) {
     return new Response("webhook not configured", { status: 500 });
   }
   const payload = await readText(request, WEBHOOK_BODY_MAX_BYTES);
   const signature = request.headers.get("stripe-signature") ?? "";
-  try {
-    return await constructStripeEvent(env, payload, signature, secret);
-  } catch (err) {
-    await reportBadSignature(env, endpoint, err, signature.length > 0);
-    return new Response("invalid signature", { status: 400 });
+  let failure: unknown;
+  for (const secret of configured) {
+    try {
+      return await constructStripeEvent(env, payload, signature, secret);
+    } catch (err) {
+      failure = err;
+    }
   }
+  await reportBadSignature(env, endpoint, failure, signature.length > 0);
+  return new Response("invalid signature", { status: 400 });
 }
 
 /**
  * A Stripe webhook route's loader and action. A GET never reaches the action, and without a loader
  * it rendered as a 400 "Unexpected Server Error". `secretKey` names the signing secret in the
- * environment; `endpoint` and `errorScope` name the endpoint in Sentry.
+ * environment, and `alsoSecretKey` a second endpoint's secret for the same URL; `endpoint` and `errorScope` name the endpoint in Sentry.
  */
 export function stripeWebhookRoute(options: {
   secretKey: "STRIPE_WEBHOOK_SECRET" | "STRIPE_PLATFORM_WEBHOOK_SECRET";
+  alsoSecretKey?: "STRIPE_TEST_WEBHOOK_SECRET";
   endpoint: string;
   errorScope: string;
   process: (
@@ -104,7 +111,7 @@ export function stripeWebhookRoute(options: {
       const event = await verifyStripeRequest(
         request,
         env,
-        env[options.secretKey],
+        [env[options.secretKey], options.alsoSecretKey && env[options.alsoSecretKey]],
         options.endpoint,
       );
       if (event instanceof Response) return event;

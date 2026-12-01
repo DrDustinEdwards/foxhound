@@ -78,9 +78,14 @@ function nowSec(): number {
 }
 
 /** Drive the real route action; `secret` has no default so `undefined` means "no secret configured". */
-function call(request: Request, secret: string | undefined): Promise<Response> {
+function call(
+  request: Request,
+  secret: string | undefined,
+  testSecret?: string,
+): Promise<Response> {
   const env = {
     STRIPE_WEBHOOK_SECRET: secret,
+    STRIPE_TEST_WEBHOOK_SECRET: testSecret,
     STRIPE_SECRET_KEY: "sk_test_connected",
   } as unknown as Env;
   const context = {
@@ -165,6 +170,43 @@ describe("connected webhook: the signature rung, against a real HMAC", () => {
     const res = await call(stale, WEBHOOK_SECRET);
     expect(res.status).toBe(400);
     expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
+  });
+});
+
+describe("connected webhook: the sandbox endpoint's secret on the same URL", () => {
+  const TEST_SECRET = "whsec_test_sandbox";
+
+  it("accepts an event the sandbox endpoint signed, and still the live endpoint's", async () => {
+    const db = await seed();
+    const sandbox = await call(
+      signedRequest(connectedEvent("evt_sandbox"), TEST_SECRET),
+      WEBHOOK_SECRET,
+      TEST_SECRET,
+    );
+    expect(sandbox.status).toBe(200);
+    const live = await call(signedRequest(connectedEvent("evt_live")), WEBHOOK_SECRET, TEST_SECRET);
+    expect(live.status).toBe(200);
+    expect(await db.select().from(schema.webhookEvents)).toHaveLength(2);
+  });
+
+  it("refuses the sandbox endpoint's signature until its secret is set, and a third secret's always", async () => {
+    const db = await seed();
+    const payload = connectedEvent("evt_sandbox_unset");
+    expect((await call(signedRequest(payload, TEST_SECRET), WEBHOOK_SECRET)).status).toBe(400);
+    expect(
+      (await call(signedRequest(payload, "whsec_other"), WEBHOOK_SECRET, TEST_SECRET)).status,
+    ).toBe(400);
+    expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
+  });
+
+  it("works with only the sandbox endpoint's secret set", async () => {
+    await seed();
+    const res = await call(
+      signedRequest(connectedEvent("evt_only_sandbox"), TEST_SECRET),
+      undefined,
+      TEST_SECRET,
+    );
+    expect(res.status).toBe(200);
   });
 });
 
