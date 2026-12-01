@@ -21,7 +21,7 @@ const shown = async (replies: Parameters<typeof mockBackend>[0]) => (await opene
 describe("the settings view", () => {
   it("names the linked account and opens each Foxhound settings page in a new tab", async () => {
     const wrapper = await shown({ status: [{ body: linked }] });
-    expect(wrapper.find(SettingsView)).toContainText("Linked to Acme");
+    expect(wrapper.find(SettingsView)).toContainText("Linked to the Foxhound account “Acme”");
     const links = wrapper.findAll(Link);
     expect(links.map((l) => l.props.href)).toEqual(
       SETTINGS_PAGES.map((p) => `https://foxhoundapp.com${p.path}`),
@@ -55,6 +55,6 @@ describe("the settings view", () => {
     press("Confirm");
     await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "status", "confirm"]);
-    expect(wrapper.find(SettingsView)).toContainText("Linked to Acme");
+    expect(wrapper.find(SettingsView)).toContainText("Linked to the Foxhound account “Acme”");
   });
 });

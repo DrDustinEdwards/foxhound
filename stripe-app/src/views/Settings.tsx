@@ -22,8 +22,10 @@ const Settings = (context: ExtensionContextValue) => (
       linked={(status) => (
         <Box css={{ stack: "y", rowGap: "medium" }}>
           <Box>
-            Linked to {status.accountName ?? "your Foxhound account"}. Change how Foxhound works in
-            Foxhound itself:
+            {status.accountName
+              ? `Linked to the Foxhound account “${status.accountName}”.`
+              : "Linked to your Foxhound account."}{" "}
+            Change how Foxhound works in Foxhound itself:
           </Box>
           <Box css={{ stack: "y", rowGap: "small" }}>
             {SETTINGS_PAGES.map((page) => (

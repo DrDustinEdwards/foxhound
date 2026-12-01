@@ -23,7 +23,9 @@ const Home = (context: ExtensionContextValue) => (
         <Box css={{ stack: "y", rowGap: "small" }}>
           <Box css={{ font: "heading" }}>Linked</Box>
           <Box>
-            This Stripe account is linked to {status.accountName ?? "your Foxhound account"}.
+            {status.accountName
+              ? `This Stripe account is linked to the Foxhound account “${status.accountName}”.`
+              : "This Stripe account is linked to your Foxhound account."}
           </Box>
           <Summary context={context} />
         </Box>
