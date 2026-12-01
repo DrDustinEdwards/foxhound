@@ -29,7 +29,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     ...marketingMeta({
       title: "Stripe Decline Code Library",
       description:
-        "What every major Stripe decline code means, why it happens, and how it gets recovered. Grouped by soft, network, expired, and fraud classifications.",
+        "What every major Stripe decline code means, why it happens, and how to recover it, grouped by soft, network, expired and fraud.",
       path: DECLINE_CODES_PATH,
       pageType: "CollectionPage",
       siteUrl: loaderData?.siteUrl ?? "",

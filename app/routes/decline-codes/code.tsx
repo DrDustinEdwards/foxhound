@@ -1,7 +1,7 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Pill } from "capsomer/react/status";
 import "capsomer/status.css";
-import { ButtonLink } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 
 import { BADGE_PILL } from "~/lib/recovery/labels";
 import { Faq } from "capsomer/react/faq";
@@ -80,6 +80,11 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
         <section className="fh-mb-7-5">
           <h2 className="fh-code-title fh-title fh-medium fh-text">How to fix it</h2>
           <p className="fh-body fh-relaxed fh-soft">{content.howToFix}</p>
+          {content.guide ? (
+            <p className="fh-body fh-relaxed fh-soft">
+              <Link to={`/blog/${content.guide}`}>Read the full guide to {view.code}</Link>
+            </p>
+          ) : null}
         </section>
 
         <section className={`fh-mb-7-5 ${CARD_MD}`}>
@@ -103,8 +108,8 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
                 See what this looks like on your account
               </p>
               <p className="fh-mb-5-5 fh-small fh-soft">
-                The free audit shows what Stripe already recovered and what is still dying, no
-                signup required.
+                The free audit shows what failed and why, which cards are expiring and where your
+                disputes stand, no signup required.
               </p>
               <ButtonLink to="/audit" variant="primary">
                 Run your free audit

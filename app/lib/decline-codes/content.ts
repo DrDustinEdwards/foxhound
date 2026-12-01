@@ -13,6 +13,8 @@ export interface DeclineCodeContent {
   meaning: string;
   whyItHappens: string;
   howToFix: string;
+  /** Slug of the blog post that covers this code in full; the page links to it. */
+  guide?: string;
   faqs: DeclineFaq[];
 }
 
