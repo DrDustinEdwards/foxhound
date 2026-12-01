@@ -79,6 +79,8 @@ interface Env extends SiteSecrets {
   // helper types cleanly). Connected-account endpoint + platform endpoint.
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PLATFORM_WEBHOOK_SECRET?: string;
+  // The sandbox's Connect endpoint (same URL as STRIPE_WEBHOOK_SECRET's): Stripe App sandbox installs' events.
+  STRIPE_TEST_WEBHOOK_SECRET?: string;
   // The merchant MCP's list-only test key for the daily live check
   // (app/lib/mcp/handler.server.ts, site-runtime probeDoor): it lists the read
   // tools and runs none, and it never resolves to an account. OPTIONAL: unset,
