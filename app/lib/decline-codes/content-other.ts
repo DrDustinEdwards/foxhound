@@ -2,6 +2,7 @@ import type { DeclineCodeContent } from "./content";
 
 export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   card_velocity_exceeded: {
+    guide: "stripe-card-velocity-exceeded",
     meaning:
       "`card_velocity_exceeded` is Stripe's decline code for a card that has hit a balance, credit limit, or transaction amount limit set by the issuer. Per Stripe's own definition, it covers all three: available balance, credit ceiling, and per-transaction amount caps. It is often handled as a soft decline elsewhere, since the limit behind it can reset.\n\nWorth stating plainly: Foxhound's decline classifier doesn't have a named rule specifically for `card_velocity_exceeded`. It isn't one of the codes the classifier singles out for particular handling. Any code the classifier doesn't recognize by name falls through to the unknown category, which fails closed: no automatic retry runs, and recovery goes straight to a card-update email. That's exactly what happens here. This isn't a case of Foxhound doing something bespoke for velocity-related declines specifically. It's the classifier's fallback behavior doing its job on a code it doesn't have special logic for.",
     whyItHappens:

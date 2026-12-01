@@ -19,7 +19,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     ...marketingMeta({
       title: "Compare Foxhound",
       description:
-        "How Foxhound compares to Stripe Smart Retries, Churnkey, Churn Buster, Paddle Retain, Baremetrics Recover and Stunning, with honest pros and cons.",
+        "How Foxhound compares to Stripe Smart Retries, Churnkey, Churn Buster, Paddle Retain, Baremetrics Recover and Stunning.",
       path: "/compare",
       pageType: "CollectionPage",
       siteUrl: loaderData?.siteUrl ?? "",
