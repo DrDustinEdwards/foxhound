@@ -10,7 +10,12 @@ import "capsomer/faq.css";
 import { CARD, CARD_MD } from "~/components/marketing-card";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { DECLINE_CODES_PATH, declineCodePath, getDeclineCodeView } from "~/lib/decline-codes/codes";
+import {
+  DECLINE_CODES_PATH,
+  declineCodePath,
+  getDeclineCodeView,
+  relatedDeclineCodes,
+} from "~/lib/decline-codes/codes";
 import { DECLINE_CONTENT } from "~/lib/decline-codes/content";
 import {
   CATEGORY_STATUS_LABEL,
@@ -33,7 +38,7 @@ export function loader({ params, context }: Route.LoaderArgs) {
     throw new Response("Not found", { status: 404 });
   }
   const content = DECLINE_CONTENT[view.code];
-  return { siteUrl: siteUrl(env), view, content };
+  return { siteUrl: siteUrl(env), view, content, related: relatedDeclineCodes(view) };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -50,7 +55,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
-  const { view, content } = loaderData;
+  const { view, content, related } = loaderData;
 
   return (
     // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
@@ -100,6 +105,19 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
           <h2 className="fh-mb-5 fh-title fh-medium fh-text">Questions</h2>
           <Faq variant="cards" name="decline-code-faq" items={content.faqs} />
         </section>
+
+        {related.length > 0 ? (
+          <section className="fh-mb-7-5">
+            <h2 className="fh-mb-4 fh-title fh-medium fh-text">Related decline codes</h2>
+            <ul className="fh-small fh-relaxed">
+              {related.map((other) => (
+                <li key={other.code}>
+                  <Link to={declineCodePath(other.code)}>{other.displayName}</Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <div className={`${CARD} fh-center`}>
           <div className="cap-panel-body">

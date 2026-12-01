@@ -97,6 +97,13 @@ export function listDeclineCodeViews(): DeclineCodeView[] {
   return DECLINE_CODES.map(toView);
 }
 
+/** The other codes in a code's category, for its page's "Related codes" links. */
+export function relatedDeclineCodes(view: DeclineCodeView, limit = 6): DeclineCodeView[] {
+  return listDeclineCodeViews()
+    .filter((other) => other.category === view.category && other.code !== view.code)
+    .slice(0, limit);
+}
+
 export const DECLINE_CODES_PATH = "/decline-codes";
 
 // A code's page address joins words with hyphens (Google's URL guide); the code keeps its underscores everywhere else.

@@ -1,7 +1,7 @@
 import { marketingMeta } from "~/lib/seo/meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Table } from "capsomer/react/table";
-import { ButtonLink } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { CARD, CARD_MD } from "~/components/marketing-card";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
@@ -115,6 +115,19 @@ export default function ComparePage({ loaderData }: Route.ComponentProps) {
         {competitor.omittedNote ? (
           <p className="fh-mb-7-5 fh-small fh-quiet">{competitor.omittedNote}</p>
         ) : null}
+
+        <section className="fh-mb-7-5">
+          <h2 className="fh-mb-4 fh-title fh-medium fh-text">Other comparisons</h2>
+          <ul className="fh-small fh-relaxed">
+            {Object.values(COMPETITORS)
+              .filter((other) => other.slug !== competitor.slug)
+              .map((other) => (
+                <li key={other.slug}>
+                  <Link to={`/compare/${other.slug}`}>Foxhound vs {other.name}</Link>
+                </li>
+              ))}
+          </ul>
+        </section>
 
         <div className={`${CARD} fh-center`}>
           <div className="cap-panel-body">
