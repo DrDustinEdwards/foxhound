@@ -41,7 +41,7 @@ const signalsExplained = listText(
 );
 
 export const INTELLIGENCE_META_DESCRIPTION =
-  "Customer health scoring, churn prediction, and MRR trend analysis for Stripe merchants. Free.";
+  "Customer health scores, churn prediction and MRR trend analysis for Stripe merchants, free on every Foxhound account.";
 
 export const INTELLIGENCE_HERO = {
   headline: "Know which customers are about to churn.\nBefore they do.",

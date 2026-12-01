@@ -17,7 +17,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return marketingMeta({
     title: "Terms of Service",
     description:
-      "Terms of service for Foxhound, the payment recovery platform for Stripe merchants.",
+      "Foxhound's terms of service: fees, merchant approval of disputes, and the responsibilities of Foxhound and Stripe merchants using the platform.",
     path: "/terms",
     siteUrl: loaderData?.siteUrl ?? "",
   });

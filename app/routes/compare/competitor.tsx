@@ -32,7 +32,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     ...marketingMeta({
       title: `Foxhound vs ${competitor.name}`,
-      description: `How Foxhound compares to ${competitor.name}: pricing model, what each product does, and honest tradeoffs.`,
+      description: `How Foxhound compares to ${competitor.name}: pricing model, what each product does, who each fits best, and honest tradeoffs.`,
       path: `/compare/${competitor.slug}`,
       siteUrl: url,
     }),

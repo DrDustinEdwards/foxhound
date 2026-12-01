@@ -38,7 +38,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     ...marketingMeta({
       title: "Stripe payment recovery and dispute guides",
       description:
-        "Guides on Stripe payment recovery, dispute handling, and subscription intelligence.",
+        "Guides on Stripe failed-payment recovery, dispute handling and subscription intelligence, from the team that builds Foxhound.",
       path: "/blog",
       pageType: "CollectionPage",
       siteUrl: loaderData?.siteUrl ?? "",

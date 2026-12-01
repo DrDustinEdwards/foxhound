@@ -24,7 +24,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     ...marketingMeta({
       title: "User guides: setup, recovery and disputes",
       description:
-        "User guides for Foxhound: platform setup, recovery, disputes, and intelligence.",
+        "User guides for Foxhound: connecting Stripe, recovering failed payments, handling disputes, and reading subscription intelligence.",
       path: "/docs",
       pageType: "CollectionPage",
       siteUrl: loaderData?.siteUrl ?? "",

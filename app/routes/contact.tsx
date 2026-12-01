@@ -15,7 +15,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     ...marketingMeta({
       title: "Contact",
-      description: `Email Foxhound support at ${SUPPORT_EMAIL} for billing, account and recovery questions.`,
+      description: `Email Foxhound support at ${SUPPORT_EMAIL} for billing, account, recovery and dispute questions from Stripe merchants.`,
       path: "/contact",
       siteUrl: loaderData?.siteUrl ?? "",
     }),

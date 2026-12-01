@@ -14,7 +14,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     ...marketingMeta({
       title: "About Foxhound and who builds it",
-      description: "Foxhound is built and run by Dustin Edwards in Texas, on Stripe Connect.",
+      description: "Foxhound is a failed-payment recovery and dispute platform for Stripe merchants, built and run by Dustin Edwards in Texas.",
       path: "/about",
       siteUrl: loaderData?.siteUrl ?? "",
     }),
