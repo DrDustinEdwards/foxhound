@@ -5,7 +5,7 @@ import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 import "capsomer/link.css";
 import { GOVERNING_LAW_JURISDICTION, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
-import { siteUrlLoader } from "~/lib/seo/site-url-loader";
+import { legalLoader } from "~/lib/seo/site-url-loader";
 import { marketingMeta } from "~/lib/seo/meta";
 import { PRIVACY_COLLECTION } from "~/components/legal/privacy-collection";
 import { PRIVACY_HANDLING } from "~/components/legal/privacy-handling";
@@ -24,7 +24,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   });
 }
 
-export const loader = siteUrlLoader;
+export const loader = legalLoader;
 const SECTIONS: LegalSection[] = [
   ...PRIVACY_COLLECTION,
   ...PRIVACY_HANDLING,
@@ -34,7 +34,7 @@ const SECTIONS: LegalSection[] = [
 
 const SUMMARY_TERM = "fh-medium fh-text";
 
-export default function PrivacyPage() {
+export default function PrivacyPage({ loaderData }: Route.ComponentProps) {
   return (
     <LegalBody>
       <LegalDoc
@@ -66,7 +66,7 @@ export default function PrivacyPage() {
               personal information is processed. If you do not agree with our policies and
               practices, please do not use our Services. If you still have any questions or
               concerns, please contact us at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-              .
+              {loaderData.address ? `, or by mail at ${loaderData.address}.` : "."}
             </p>
             <div className="fh-privacy-block">
               <section className={CARD} aria-labelledby="privacy-summary">
