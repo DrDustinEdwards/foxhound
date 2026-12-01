@@ -1,5 +1,5 @@
 import { appOrigin } from "~/lib/app-origin";
-import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
+import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import {
   compareTotals,
   buildMonthlyAuditEmail,

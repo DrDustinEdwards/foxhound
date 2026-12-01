@@ -1,5 +1,5 @@
 import { dayKey } from "@dustinedwards/site-runtime/time";
-import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
+import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { appOrigin } from "~/lib/app-origin";
 import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
 import { and, desc, eq, gte, isNull, isNotNull, notInArray, sql } from "drizzle-orm";
