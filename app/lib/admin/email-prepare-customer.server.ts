@@ -1,4 +1,5 @@
 import { appOrigin } from "~/lib/app-origin";
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import { DAY_MS } from "~/lib/constants";
 import { signUnsubscribeToken } from "~/lib/email/unsubscribe-token";
 import { recoveryFooterNote } from "~/lib/email/templates";
@@ -40,7 +41,7 @@ export async function prepareCustomerEmail(
       email: to,
       accountId: merchant.accountId,
     }),
-    physicalAddress: env.PHYSICAL_ADDRESS ?? "",
+    physicalAddress: BUSINESS_ADDRESS,
     template: `admin_test:${type.type}`,
     idempotencyKey: `admin-test:${crypto.randomUUID()}`,
     cronRunId: null,

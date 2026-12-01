@@ -58,7 +58,6 @@ let db: ReturnType<typeof createInMemoryDb>["db"];
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: "https://foxhoundapp.test",
-  PHYSICAL_ADDRESS: "1 Test Way, Austin TX",
   EMAIL: {
     send: async (m: {
       from: string;

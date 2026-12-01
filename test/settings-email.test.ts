@@ -47,7 +47,6 @@ function makeEnv(over: Record<string, unknown> = {}): Env {
   return {
     ENCRYPTION_KEY: "ab".repeat(32),
     BETTER_AUTH_URL: BASE,
-    PHYSICAL_ADDRESS: "1 Test Way, Austin TX",
     EMAIL: {
       send: async (m: SentMessage) => {
         harness.sent.push(m);

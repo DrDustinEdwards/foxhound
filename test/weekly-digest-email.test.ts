@@ -1,3 +1,4 @@
+import { BUSINESS_ADDRESS as ADDRESS } from "~/lib/seo/jsonld";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,7 +34,6 @@ const route = await import("~/routes/utility/unsubscribe");
 const { verifyUnsubscribeToken } = await import("~/lib/email/unsubscribe-token");
 
 const BASE = "https://foxhoundapp.test";
-const ADDRESS = "1 Test Way, Austin TX";
 const ACCOUNT = "acct_1";
 const OWNER = "owner@acme.test";
 // A Monday at 08:00 UTC, when the cron fires.
@@ -44,7 +44,6 @@ const OTHER = "acct_2";
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: BASE,
-  PHYSICAL_ADDRESS: ADDRESS,
   EMAIL: {
     send: async (m: SentMessage) => {
       harness.sent.push(m);

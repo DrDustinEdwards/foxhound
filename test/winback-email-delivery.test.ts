@@ -1,3 +1,4 @@
+import { BUSINESS_ADDRESS as ADDRESS } from "~/lib/seo/jsonld";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -45,7 +46,6 @@ const { runWinbackSends } = await import("~/lib/cron/winback");
 const { verifyUnsubscribeToken } = await import("~/lib/email/unsubscribe-token");
 
 const BASE = "https://foxhoundapp.test";
-const ADDRESS = "1 Test Way, Austin TX";
 const ACCOUNT = "acct_1";
 const REPLY = "help@teamflow.test";
 const HOUR = 60 * 60 * 1000;
@@ -55,7 +55,6 @@ const YEAR = 2026;
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: BASE,
-  PHYSICAL_ADDRESS: ADDRESS,
   EMAIL: {
     send: async (m: SentMessage) => {
       harness.sent.push(m);

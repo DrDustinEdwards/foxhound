@@ -1,4 +1,5 @@
 import { dayKey } from "@dustinedwards/site-runtime/time";
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import { appOrigin } from "~/lib/app-origin";
 import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
 import { and, desc, eq, gte, isNull, isNotNull, notInArray, sql } from "drizzle-orm";
@@ -320,7 +321,7 @@ export async function runWeeklyDigest(env: Env, now: Date): Promise<DigestRunRes
           // digest is for, so a redelivery within one run cannot double-send.
           idempotencyKey: `weekly-digest:${account.accountId}:${dayKey(windowStart, "UTC")}`,
           audience: "digest",
-          physicalAddress: env.PHYSICAL_ADDRESS ?? "",
+          physicalAddress: BUSINESS_ADDRESS,
           cronRunId: null,
         },
         null,

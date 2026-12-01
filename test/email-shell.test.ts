@@ -1,3 +1,4 @@
+import { BUSINESS_ADDRESS as ADDRESS } from "~/lib/seo/jsonld";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,7 +34,6 @@ const { buildWinbackEmail, winbackSubject } = await import("~/lib/recovery/winba
 const { sendRecoveryNotification } = await import("~/lib/recovery/merchant-notification.server");
 
 const BASE = "https://foxhoundapp.test";
-const ADDRESS = "1 Test Way, Austin TX";
 const ACCOUNT = "acct_1";
 const FP = "fp_1";
 // Capsomer's amber family, light theme, the body text color. Read from
@@ -43,7 +43,6 @@ const BRAND_TEXT = "#211909";
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: BASE,
-  PHYSICAL_ADDRESS: ADDRESS,
   EMAIL: {
     send: async (m: SentMessage) => {
       harness.sent.push(m);

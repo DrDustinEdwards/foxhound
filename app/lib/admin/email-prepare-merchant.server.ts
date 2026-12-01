@@ -1,4 +1,5 @@
 import { appOrigin } from "~/lib/app-origin";
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import {
   compareTotals,
   buildMonthlyAuditEmail,
@@ -102,7 +103,7 @@ export async function prepareMerchantEmail(
           accountId: merchant.accountId,
           list: "digest",
         }),
-        physicalAddress: env.PHYSICAL_ADDRESS ?? "",
+        physicalAddress: BUSINESS_ADDRESS,
         idempotencyKey: `admin-test:${crypto.randomUUID()}`,
         cronRunId: null,
         audience: "digest",

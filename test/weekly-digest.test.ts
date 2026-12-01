@@ -1,3 +1,4 @@
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,7 +42,6 @@ const OUTSIDE = new Date(NOW.getTime() - DIGEST_WINDOW_MS - 60_000);
 const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: "https://foxhoundapp.test",
-  PHYSICAL_ADDRESS: "1 Test Way",
 } as unknown as Env;
 
 let sqlite: Database.Database;
@@ -161,7 +161,7 @@ describe("one digest per account per week", () => {
     expect(job.audience).toBe("digest");
     expect(job.subject).toBe("Your weekly platform report: November 2");
     expect(String(job.unsubscribeToken)).not.toBe("");
-    expect(job.physicalAddress).toBe("1 Test Way");
+    expect(job.physicalAddress).toBe(BUSINESS_ADDRESS);
     // Two failed rows (f1 and seedRecovered's), one recovered: 50%.
     const body = words(job.blocks as { text?: string }[]);
     expect(body).toContain("Recovery rate: 50%");

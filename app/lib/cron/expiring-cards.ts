@@ -1,4 +1,5 @@
 import { appOrigin } from "~/lib/app-origin";
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import {
   activePrimaryConnectionWhere,
   primaryConnectionValue,
@@ -297,7 +298,7 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
             email: alert.customerEmail,
             accountId: alert.accountId,
           }),
-          physicalAddress: env.PHYSICAL_ADDRESS ?? "",
+          physicalAddress: BUSINESS_ADDRESS,
           idempotencyKey: `expiring-card:${alert.id}`,
           cronRunId: null,
         },

@@ -202,7 +202,6 @@ describe("the two writers share one dedupe", () => {
     const sendEnv = {
       ...env,
       BETTER_AUTH_URL: "https://foxhoundapp.test",
-      PHYSICAL_ADDRESS: "1 Test Way",
       EMAIL: { send: async () => ({ id: "m1" }) },
     } as unknown as Env;
 

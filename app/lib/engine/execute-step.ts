@@ -1,4 +1,5 @@
 import { appOrigin } from "~/lib/app-origin";
+import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
 import { and, eq, isNull } from "drizzle-orm";
 import { type Db, getDb, recoverySteps } from "~/db";
 import {
@@ -437,7 +438,7 @@ export async function executeEmailStep(
     });
     const job = buildRecoveryEmailJob(ctx, resolved.copy, {
       unsubscribeToken,
-      physicalAddress: env.PHYSICAL_ADDRESS ?? "",
+      physicalAddress: BUSINESS_ADDRESS,
       honeypotUrl: urls.honeypotUrl,
       openUrl: urls.openUrl,
       usedTemplate,
