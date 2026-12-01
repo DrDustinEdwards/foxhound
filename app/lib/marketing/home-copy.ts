@@ -34,10 +34,10 @@ export const SEQUENCE_DAYS = RECOVERY_SEQUENCE_DAYS;
 const STRIPE_RATE = `${STRIPE_RECOVERY_RATE_PERCENT}%`;
 export const STRIPE_GAP = `${STRIPE_UNRECOVERED_RATE_PERCENT}%`;
 
-export const HOME_TITLE = "Foxhound: Recover failed Stripe payments";
+export const HOME_TITLE = "Foxhound: Recover failed Stripe payments and chargebacks";
 
 /** Dispute evidence is drafted and the merchant signs it; nothing is billed until a recovery has matured. */
-export const HOME_META_DESCRIPTION = `Foxhound recovers failed Stripe payments, builds dispute evidence you sign, and adds customer intelligence. You pay ${RECOVERY_FEE} of what it recovers, after ${MATURITY_DAYS} days.`;
+export const HOME_META_DESCRIPTION = `Foxhound recovers failed Stripe payments and drafts the evidence for your chargebacks. You pay ${RECOVERY_FEE} of what it recovers, after ${MATURITY_DAYS} days.`;
 
 export const HERO_LEAD =
   "Most churn is not people quitting. It is cards that fail. Foxhound gets that revenue back. Stripe takes the payment. Foxhound wins back the ones that fail.";
