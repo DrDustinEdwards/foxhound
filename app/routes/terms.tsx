@@ -4,7 +4,7 @@ import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 import "capsomer/link.css";
 import { GOVERNING_LAW_JURISDICTION, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
-import { siteUrlLoader } from "~/lib/seo/site-url-loader";
+import { legalLoader } from "~/lib/seo/site-url-loader";
 import { marketingMeta } from "~/lib/seo/meta";
 import { TERMS_USE } from "~/components/legal/terms-use";
 import { TERMS_CONTENT } from "~/components/legal/terms-content";
@@ -23,10 +23,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
   });
 }
 
-export const loader = siteUrlLoader;
+export const loader = legalLoader;
 const SECTIONS: LegalSection[] = [...TERMS_USE, ...TERMS_CONTENT, ...TERMS_CLOSING];
 
-export default function TermsPage() {
+export default function TermsPage({ loaderData }: Route.ComponentProps) {
   return (
     <LegalBody>
       <LegalDoc
@@ -52,7 +52,8 @@ export default function TermsPage() {
               </p>
               <p>
                 You can contact us by email at{" "}
-                <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+                <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+                {loaderData.address ? `, or by mail at ${loaderData.address}.` : "."}
               </p>
               <p>
                 These Legal Terms constitute a legally binding agreement made between you, whether

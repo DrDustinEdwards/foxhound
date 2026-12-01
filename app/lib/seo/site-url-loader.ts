@@ -10,3 +10,9 @@ export function siteUrlLoader({ context }: { context: Readonly<RouterContextProv
   const { env } = context.get(cloudflareContext);
   return { siteUrl: siteUrl(env) };
 }
+
+/** The loader of the legal pages: the origin plus the business address (PHYSICAL_ADDRESS), blank when unset. */
+export function legalLoader({ context }: { context: Readonly<RouterContextProvider> }) {
+  const { env } = context.get(cloudflareContext);
+  return { siteUrl: siteUrl(env), address: env.PHYSICAL_ADDRESS?.trim() ?? "" };
+}
