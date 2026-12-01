@@ -4,11 +4,11 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   card_velocity_exceeded: {
     guide: "stripe-card-velocity-exceeded",
     meaning:
-      "`card_velocity_exceeded` is Stripe's decline code for a card that has hit a balance, credit limit, or transaction amount limit set by the issuer. Per Stripe's own definition, it covers all three: available balance, credit ceiling, and per-transaction amount caps. It is often handled as a soft decline elsewhere, since the limit behind it can reset.\n\nWorth stating plainly: Foxhound's decline classifier doesn't have a named rule specifically for `card_velocity_exceeded`. It isn't one of the codes the classifier singles out for particular handling. Any code the classifier doesn't recognize by name falls through to the unknown category, which fails closed: no automatic retry runs, and recovery goes straight to a card-update email. That's exactly what happens here. This isn't a case of Foxhound doing something bespoke for velocity-related declines specifically. It's the classifier's fallback behavior doing its job on a code it doesn't have special logic for.",
+      "`card_velocity_exceeded` is Stripe's decline code for a customer who has exceeded the balance, credit limit, or transaction amount limit available on their card. Stripe's advice is that the customer needs to contact their card issuer for more information.\n\nFoxhound's decline classifier doesn't have a named rule for `card_velocity_exceeded`. A code the classifier doesn't recognize by name falls through to the unknown category, which fails closed: no automatic retry runs, and recovery goes straight to a card-update email.",
     whyItHappens:
-      "The name suggests a count of transactions in a time window, and that reading isn't wrong: velocity limits are exactly the kind of check that catches a card getting charged repeatedly in a short span, whether from one merchant with retry logic or several merchants firing charges close together. Subscription businesses can trigger this in either direction: a merchant's own retry attempts stacking up too quickly, or a customer's card being charged by several different recurring services within the same billing window. A charge amount well beyond a card's typical transaction size can also trip a per-transaction limit even when the account's overall balance would otherwise cover it.",
+      "A renewal is charged on a fixed date, whether or not the card has room that day. A customer near their credit limit, or with several recurring charges landing on the same card at once, can be declined on a renewal even though the card is valid. A single large charge, such as an annual plan, is more likely to exceed a transaction amount limit than a small monthly one.",
     howToFix:
-      "Yes, with the same caveat that applies to any velocity-related decline: retrying too soon, or retrying too many times in a short window, can make the underlying problem worse rather than better, since velocity limits are specifically designed to catch repeated attempts. A retry spaced further apart than usual, giving the velocity window time to reset, is more likely to succeed than a quick second attempt.\n\nSpace retries out generously rather than firing them close together, since a tight retry pattern is the exact behavior a velocity limit is built to catch. Keep retry counts within card network caps (35 attempts per 30 days for Mastercard, 15 for Visa), and don't escalate retry frequency just because the first attempt failed. If repeated spaced-out retries still fail, a direct customer message is a reasonable next step.",
+      "Stripe doesn't list this code as a hard decline, so Smart Retries retries it, up to 8 times within 2 weeks on Stripe's default setting. A retry can work if the customer pays down the balance. It won't work if the charge is bigger than the card allows. If Stripe's retries don't recover it, ask the customer to contact their bank about the limit, or to use a different card, and link them to your payment update page.",
     faqs: [
       {
         question: "Does Foxhound have special handling built for `card_velocity_exceeded`?",
@@ -21,14 +21,14 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           'Per Stripe, it covers a card exceeding its balance, credit limit, or transaction amount limit. It\'s broader than just "too many transactions."',
       },
       {
-        question: "Can retrying too quickly make this decline worse?",
-        answer:
-          "Yes. Rapid retries look like exactly the pattern a velocity limit is designed to catch, so spacing retries further apart works better than firing them back to back.",
-      },
-      {
         question: "Is this decline retryable at all?",
         answer:
-          "In principle, yes: a delayed retry once the velocity window resets is a reasonable approach. In Foxhound's classifier specifically, this code doesn't have a dedicated bucket yet, so it currently fails closed to the unknown category instead of auto-retrying, and goes straight to a card-update email.",
+          "Stripe doesn't list it as a hard decline, so Smart Retries retries it, and a retry can work once the customer pays down the balance. In Foxhound's classifier this code has no dedicated bucket, so it falls to the unknown category: no automatic retry, and recovery goes straight to a card-update email.",
+      },
+      {
+        question: "Who can raise the limit?",
+        answer:
+          "Only the customer's card issuer. Stripe says the customer needs to contact their card issuer for more information.",
       },
       {
         question: "Should I worry that an unclassified code gets less careful treatment?",
