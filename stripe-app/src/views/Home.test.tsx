@@ -29,7 +29,7 @@ async function shown(replies: Parameters<typeof mockBackend>[0]) {
 describe("the home view", () => {
   it("says a linked account is linked, naming its Foxhound account when it has a name", async () => {
     const { wrapper } = await shown({ status: [{ body: linked }], summary: [{ body: summary }] });
-    expect(wrapper.find(ContextView)).toContainText("linked to Acme");
+    expect(wrapper.find(ContextView)).toContainText("linked to the Foxhound account “Acme”");
     const unnamed = await shown({
       status: [{ body: { ...linked, accountName: null } }],
       summary: [{ body: summary }],
@@ -61,7 +61,7 @@ describe("the home view", () => {
     button(wrapper, "Confirm")!.trigger("onPress");
     await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "confirm", "summary"]);
-    expect(wrapper.find(ContextView)).toContainText("linked to Acme");
+    expect(wrapper.find(ContextView)).toContainText("linked to the Foxhound account “Acme”");
   });
 
   it("says why a confirm was refused, and shows the status as it now is", async () => {
@@ -134,7 +134,7 @@ describe("the home view", () => {
     }) as typeof fetch;
     const { wrapper, update } = render(<Home {...props} />);
     await settle(update);
-    expect(wrapper.find(ContextView)).toContainText("linked to Acme");
+    expect(wrapper.find(ContextView)).toContainText("linked to the Foxhound account “Acme”");
     expect(bannerWords(wrapper.find(Banner))).toContain("couldn't be reached");
   });
 
