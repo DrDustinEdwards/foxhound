@@ -1,9 +1,9 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { LegalBody, LegalServiceDescription } from "~/components/legal-page";
 import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 import "capsomer/link.css";
-import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { marketingMeta } from "~/lib/seo/meta";
