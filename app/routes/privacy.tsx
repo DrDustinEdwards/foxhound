@@ -5,7 +5,7 @@ import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 import "capsomer/link.css";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
-import { GOVERNING_LAW_JURISDICTION, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { marketingMeta } from "~/lib/seo/meta";
 import { PRIVACY_COLLECTION } from "~/components/legal/privacy-collection";
@@ -45,10 +45,11 @@ export default function PrivacyPage() {
         intro={
           <>
             <p>
-              This Privacy Notice for Foxhound (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;),
-              based in {GOVERNING_LAW_JURISDICTION}, United States, describes how and why we might
-              access, collect, store, use, and/or share (&quot;process&quot;) your personal
-              information when you use our services (&quot;Services&quot;), including when you:
+              This Privacy Notice for {LEGAL_NAME}, doing business as Foxhound (&quot;we,&quot;
+              &quot;us,&quot; or &quot;our&quot;), a {GOVERNING_LAW_JURISDICTION} limited liability
+              company, describes how and why we might access, collect, store, use, and/or share
+              (&quot;process&quot;) your personal information when you use our services
+              (&quot;Services&quot;), including when you:
             </p>
             <ul>
               <li>

@@ -20,9 +20,9 @@ export function siteUrl(env: Env): string {
 
 export const SUPPORT_EMAIL = "support@foxhoundapp.com";
 
-// Foxhound operates under its own name until Foxing LLC forms (no date is
-// set), so Texas is the real governing-law state today, not a carried-over guess.
+// Foxing LLC (a Texas company) operates Foxhound as its assumed name; Texas is its governing-law state.
 export const GOVERNING_LAW_JURISDICTION = "Texas";
+export const LEGAL_NAME = "Foxing LLC";
 
 export function organizationJsonLd(url: string) {
   return organization({
