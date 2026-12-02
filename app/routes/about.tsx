@@ -1,36 +1,23 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { organizationJsonLd, personJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { organizationJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { marketingMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/about";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 
-// Founder/company bio plus Person JSON-LD for E-E-A-T. Linked from the footer and the header nav.
+// The company page with its Organization JSON-LD. Linked from the footer and the header nav.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  // personJsonLd's worksFor references the Organization node by @id (jsonld.ts); that node must be emitted on this page or the reference dangles. Render both here, as blog/post.tsx does.
   return [
     ...marketingMeta({
-      title: "About Foxhound and who builds it",
-      description: "Foxhound is built and run by Dustin Edwards in Texas, on Stripe Connect.",
+      title: "About Foxhound",
+      description: "Foxhound is run from Texas, on Stripe Connect.",
       path: "/about",
       siteUrl: loaderData?.siteUrl ?? "",
     }),
-    ...(loaderData
-      ? [
-          jsonLd(organizationJsonLd(loaderData.siteUrl)),
-          jsonLd(
-            personJsonLd(loaderData.siteUrl, {
-              name: "Dustin Edwards",
-              jobTitle: "Founder",
-              description:
-                "Founder of Foxhound, a pay-on-lift Stripe recovery, disputes, and intelligence platform.",
-            }),
-          ),
-        ]
-      : []),
+    ...(loaderData ? [jsonLd(organizationJsonLd(loaderData.siteUrl))] : []),
   ];
 }
 
@@ -39,15 +26,15 @@ export const loader = siteUrlLoader;
 export default function AboutPage() {
   return (
     <div>
-      <MarketingPageHeader title="Built by one person, held to Stripe's own numbers" />
+      <MarketingPageHeader title="Held to Stripe's own numbers" />
 
       {/* div, not main: marketing.tsx already renders this page's one main landmark. */}
       <div className="fh-mk-narrow">
         <div className="cap-stack fh-body fh-relaxed fh-soft" data-gap="6">
           <p>
-            Foxhound is built and run by Dustin Edwards. It started as a rebuild of an earlier
-            payment recovery product, this time built around a stricter promise: Foxhound only earns
-            money when it creates money the merchant can verify they would not otherwise have.
+            Foxhound started as a rebuild of an earlier payment recovery product, this time built
+            around a stricter promise: Foxhound only earns money when it creates money the merchant
+            can verify they would not otherwise have.
           </p>
           <p>
             That promise shows up in the product, not just the pricing page. Every billed dollar
