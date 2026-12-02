@@ -32,7 +32,7 @@ import {
   getPreviousPost,
   getSlugRedirect,
 } from "~/lib/blog/queries.server";
-import { blogPostJsonLd, organizationJsonLd, personJsonLd, siteUrl } from "~/lib/seo/jsonld";
+import { blogPostJsonLd, organizationJsonLd, siteUrl } from "~/lib/seo/jsonld";
 import { draftPostContext } from "~/lib/preview-context";
 import { marketingMeta } from "~/lib/seo/meta";
 
@@ -122,8 +122,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
         alt: title,
       };
 
-  // JSON-LD goes through meta, which React Router escapes, because the title, excerpt and FAQ text come from Carrel and JSON.stringify leaves `</script>` as it is. organizationJsonLd (and personJsonLd, when the author is Dustin) render the full node the Article's publisher/author @id references point at: Rich Results parsers combine every JSON-LD block on ONE page into a single graph but do NOT fetch other pages to resolve an @id, so a bare {"@id": ...} reference with no matching node on THIS page would not resolve.
-  const byDustin = post.author.trim().toLowerCase() === "dustin edwards";
+  // JSON-LD goes through meta, which React Router escapes, because the title, excerpt and FAQ text come from Carrel and JSON.stringify leaves `</script>` as it is. organizationJsonLd renders the full node the Article's publisher/author @id references point at: Rich Results parsers combine every JSON-LD block on ONE page into a single graph but do NOT fetch other pages to resolve an @id, so a bare {"@id": ...} reference with no matching node on THIS page would not resolve.
   return [
     ...marketingMeta({
       title,
@@ -138,18 +137,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
       noindex: post.noindex,
     }),
     jsonLd(organizationJsonLd(url)),
-    ...(byDustin
-      ? [
-          jsonLd(
-            personJsonLd(url, {
-              name: "Dustin Edwards",
-              jobTitle: "Founder",
-              description:
-                "Founder of Foxhound, a pay-on-lift Stripe recovery, disputes, and intelligence platform.",
-            }),
-          ),
-        ]
-      : []),
     jsonLd(
       blogPostJsonLd(url, {
         headline: title,
@@ -360,7 +347,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
         </ButtonLink>
       </div>
 
-      {/* organizationJsonLd (and personJsonLd below, when applicable) render
+      {/* organizationJsonLd renders
           the full node the Article's publisher/author @id references point
           at. Rich Results parsers combine every JSON-LD block on ONE page
           into a single graph, but do NOT fetch other pages to resolve an

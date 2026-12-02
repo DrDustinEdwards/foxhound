@@ -2,7 +2,6 @@ import {
   article,
   itemList,
   organization,
-  person,
   softwareApplication,
   thing,
   website,
@@ -21,7 +20,7 @@ export function siteUrl(env: Env): string {
 
 export const SUPPORT_EMAIL = "support@foxhoundapp.com";
 
-// Foxhound operates as Dustin Edwards personally (sole proprietor) until Foxing LLC forms (no date is
+// Foxhound operates under its own name until Foxing LLC forms (no date is
 // set), so Texas is the real governing-law state today, not a carried-over guess.
 export const GOVERNING_LAW_JURISDICTION = "Texas";
 
@@ -87,27 +86,9 @@ export function websiteJsonLd(url: string) {
   });
 }
 
-export function personJsonLd(
-  url: string,
-  opts: { name: string; jobTitle: string; description: string; sameAs?: string[] },
-) {
-  // Prelum drops an empty sameAs: an empty list claims links the page does not have.
-  return person({
-    id: `${url}/about#person`,
-    name: opts.name,
-    jobTitle: opts.jobTitle,
-    description: opts.description,
-    worksFor: { "@id": `${url}/#organization` },
-    sameAs: opts.sameAs,
-  });
-}
-
 // Built for /blog/:slug. @type is BlogPosting (the Article family
 // member Google's Rich Results docs recommend for blog content specifically).
-// author resolves to the existing Person entity (personJsonLd on /about) by
-// @id when the stored author name is Dustin Edwards, so the two structured
-// bylines corroborate each other instead of describing two different
-// authors. A stored author of "Foxhound" (the brand byline used on posts
+// A stored author of "Foxhound" (the brand byline used on posts
 // with no named human author) resolves to the Organization node by @id
 // instead of an inline Person: Foxhound is a company, not a person, and
 // schema.org's `author` property accepts an Organization. Any other author
@@ -128,11 +109,9 @@ export function blogPostJsonLd(
 ) {
   const normalizedAuthor = opts.authorName.trim().toLowerCase();
   const author =
-    normalizedAuthor === "dustin edwards"
-      ? { "@id": `${url}/about#person` }
-      : normalizedAuthor === "foxhound"
-        ? { "@id": `${url}/#organization` }
-        : { "@type": "Person", name: opts.authorName };
+    normalizedAuthor === "foxhound"
+      ? { "@id": `${url}/#organization` }
+      : { "@type": "Person", name: opts.authorName };
   return article({
     type: "BlogPosting",
     url: `${url}${opts.path}`,
