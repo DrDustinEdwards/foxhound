@@ -32,6 +32,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
         : "Every published guide on Stripe payment recovery, dispute handling, and subscription intelligence.",
       path: loaderData?.activeTag ? `/blog/archive?tag=${loaderData.activeTag}` : "/blog/archive",
       pageType: "CollectionPage",
+      noindex: Boolean(loaderData?.activeTag),
       siteUrl: loaderData?.siteUrl ?? "",
     }),
   ];
