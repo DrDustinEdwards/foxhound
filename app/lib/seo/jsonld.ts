@@ -20,7 +20,7 @@ export function siteUrl(env: Env): string {
 
 export const SUPPORT_EMAIL = "support@foxhoundapp.com";
 
-// Foxhound operates as Dustin Edwards personally (sole proprietor) until Foxing LLC forms (no date is
+// Foxhound operates under its own name until Foxing LLC forms (no date is
 // set), so Texas is the real governing-law state today, not a carried-over guess.
 export const GOVERNING_LAW_JURISDICTION = "Texas";
 
