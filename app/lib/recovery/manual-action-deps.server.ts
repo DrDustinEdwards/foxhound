@@ -3,7 +3,7 @@
 // triggerDepsFor so tests can drive the dispatcher with fakes.
 
 import { and, eq } from "drizzle-orm";
-import { BUSINESS_ADDRESS } from "~/lib/seo/jsonld";
+import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { accounts, type Db, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
 import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { queryStepForManualTrigger, type DueStepRow } from "~/lib/cron/due-steps";

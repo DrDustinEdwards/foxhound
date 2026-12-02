@@ -1,4 +1,4 @@
-import { BUSINESS_ADDRESS as ADDRESS } from "~/lib/seo/jsonld";
+import { BUSINESS_ADDRESS as ADDRESS } from "@dustinedwards/site-runtime/business";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
