@@ -40,7 +40,7 @@ export default function TermsPage() {
               <h2>AGREEMENT TO OUR LEGAL TERMS</h2>
               <p>
                 We are Foxhound (&quot;Company,&quot; &quot;we,&quot; &quot;us,&quot;
-                &quot;our&quot;), operated from {GOVERNING_LAW_JURISDICTION}, United States.
+                &quot;our&quot;), based in {GOVERNING_LAW_JURISDICTION}, United States.
               </p>
               <p>
                 We operate the website https://foxhoundapp.com (the &quot;Site&quot;), as well as

@@ -46,8 +46,8 @@ export default function PrivacyPage() {
           <>
             <p>
               This Privacy Notice for Foxhound (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;),
-              operated from {GOVERNING_LAW_JURISDICTION}, United States, describes how and why we
-              might access, collect, store, use, and/or share (&quot;process&quot;) your personal
+              based in {GOVERNING_LAW_JURISDICTION}, United States, describes how and why we might
+              access, collect, store, use, and/or share (&quot;process&quot;) your personal
               information when you use our services (&quot;Services&quot;), including when you:
             </p>
             <ul>

@@ -185,8 +185,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Foxhound is operated from {GOVERNING_LAW_JURISDICTION}, United States. There is no
-          separate legal entity behind it today, and this page will say so until there is.
+          Foxhound operates this site and the service, from {GOVERNING_LAW_JURISDICTION}, United
+          States.
         </p>
         <p>
           Foxhound holds no third-party security certification. Nothing here is an audit,
