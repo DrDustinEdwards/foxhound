@@ -26,7 +26,9 @@ export function useFoxhound(context: ExtensionContextValue) {
   const [checkedEmpty, setCheckedEmpty] = useState(false);
   // The Dashboard may hand a new context object on each render; the calls follow who and where, not the object.
   const latest = useRef(context);
-  latest.current = context;
+  useEffect(() => {
+    latest.current = context;
+  });
   const key = `${context.environment.mode}:${context.userContext.id}:${context.userContext.account.id}`;
 
   const refresh = useCallback(async () => {

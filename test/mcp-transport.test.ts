@@ -194,8 +194,7 @@ describe("the 401 is byte-stable across every failure", () => {
     // THE LEAK THIS CLOSES. A body that varied would tell an attacker which of
     // their guesses was a real key that had been revoked, which is user
     // enumeration wearing different clothes.
-    const { good, revoked, admin, adminWithAccount, demo } = await seed();
-    void good;
+    const { revoked, admin, adminWithAccount, demo } = await seed();
 
     const cases: (string | null)[] = [
       null, // no Authorization header at all
