@@ -10,6 +10,7 @@ import {
   summary,
   unlinked,
 } from "../test-helpers";
+import { WAIT_POLL_LIMIT_MS, WAIT_POLL_MS } from "../lib/useFoxhound";
 import Home from "./Home";
 
 jest.mock("@stripe/ui-extension-sdk/signature", () => ({
@@ -49,6 +50,54 @@ describe("the home view", () => {
     await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "status"]);
     expect(bannerWords(wrapper.find(Banner))).toContain("d@example.com asked to link");
+  });
+
+  it("shows Confirm by itself once a sign-in asks, without a press", async () => {
+    const { wrapper, update, calls } = await shown({
+      status: [{ body: unlinked() }, { body: unlinked() }, { body: unlinked("d@example.com") }],
+    });
+    expect(button(wrapper, "Confirm")).toBeNull();
+    jest.advanceTimersByTime(WAIT_POLL_MS);
+    await settle(update);
+    expect(button(wrapper, "Confirm")).toBeNull();
+    jest.advanceTimersByTime(WAIT_POLL_MS);
+    await settle(update);
+    expect(calls.map((c) => c.path)).toEqual(["status", "status", "status"]);
+    expect(button(wrapper, "Confirm")).not.toBeNull();
+    // Waiting ends once a sign-in has asked.
+    jest.advanceTimersByTime(WAIT_POLL_MS * 3);
+    await settle(update);
+    expect(calls).toHaveLength(3);
+  });
+
+  it("says so when a check finds no sign-in yet", async () => {
+    const { wrapper, update } = await shown({
+      status: [{ body: unlinked() }, { body: unlinked() }],
+    });
+    button(wrapper, "signed in")!.trigger("onPress");
+    await settle(update);
+    expect(wrapper.find(ContextView)).toContainText("hasn't seen your sign-in yet");
+  });
+
+  it("keeps waiting through a failed check, and stops after a while", async () => {
+    const { wrapper, update, calls } = await shown({
+      status: [{ body: unlinked() }, { status: 500, body: {} }],
+    });
+    jest.advanceTimersByTime(WAIT_POLL_MS);
+    await settle(update);
+    expect(button(wrapper, "Sign in to Foxhound")).not.toBeNull();
+    jest.advanceTimersByTime(WAIT_POLL_LIMIT_MS * 2);
+    await settle(update);
+    expect(calls).toHaveLength(1 + WAIT_POLL_LIMIT_MS / WAIT_POLL_MS);
+  });
+
+  it("says when a check can't reach Foxhound", async () => {
+    const { wrapper, update } = await shown({
+      status: [{ body: unlinked() }, { status: 500, body: {} }],
+    });
+    button(wrapper, "signed in")!.trigger("onPress");
+    await settle(update);
+    expect(bannerWords(wrapper.find(Banner))).toContain("couldn't be reached");
   });
 
   it("attaches the waiting request only when the merchant confirms", async () => {

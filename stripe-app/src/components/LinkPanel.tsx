@@ -32,13 +32,25 @@ interface Props {
   status: Unlinked;
   onConfirm: () => void;
   onRefresh: () => void;
+  /** A check the person asked for is under way. */
+  checking: boolean;
+  /** The person's last check found no sign-in yet. */
+  checkedEmpty: boolean;
   confirming: boolean;
   confirmError: FoxhoundError | null;
 }
 
 /** Linking, in the app: sign in on foxhoundapp.com, which only records a request, then confirm it here, after
  *  seeing whose sign-in asked. */
-export function LinkPanel({ status, onConfirm, onRefresh, confirming, confirmError }: Props) {
+export function LinkPanel({
+  status,
+  onConfirm,
+  onRefresh,
+  checking,
+  checkedEmpty,
+  confirming,
+  confirmError,
+}: Props) {
   return (
     <Box css={{ stack: "y", rowGap: "medium" }}>
       {confirmError ? <Banner type="critical" title={refusalMessage(confirmError)} /> : null}
@@ -67,8 +79,15 @@ export function LinkPanel({ status, onConfirm, onRefresh, confirming, confirmErr
             <Button type="primary" href={status.linkUrl} target="_blank">
               Sign in to Foxhound
             </Button>
-            <Button onPress={onRefresh}>{"I've signed in"}</Button>
+            <Button onPress={onRefresh} pending={checking}>
+              {"I've signed in"}
+            </Button>
           </Inline>
+          <Box css={{ color: "secondary" }}>
+            {checkedEmpty
+              ? "Foxhound hasn't seen your sign-in yet. Finish it in the other tab; Confirm will appear here."
+              : "Once you've signed in, Confirm appears here by itself."}
+          </Box>
         </Box>
       )}
       {status.livemode ? null : (
@@ -88,7 +107,8 @@ export function LinkGate({
   context: ExtensionContextValue;
   linked: (status: Linked) => ReactNode;
 }) {
-  const { state, refresh, confirm, confirming, confirmError } = useFoxhound(context);
+  const { state, check, checking, checkedEmpty, confirm, confirming, confirmError } =
+    useFoxhound(context);
   if (state.kind === "loading") return <Spinner />;
   if (state.kind === "failed")
     return <Banner type="critical" title={refusalMessage(state.error)} />;
@@ -97,7 +117,9 @@ export function LinkGate({
     <LinkPanel
       status={state.status}
       onConfirm={() => void confirm()}
-      onRefresh={() => void refresh()}
+      onRefresh={() => void check()}
+      checking={checking}
+      checkedEmpty={checkedEmpty}
       confirming={confirming}
       confirmError={confirmError}
     />

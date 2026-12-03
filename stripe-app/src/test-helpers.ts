@@ -2,6 +2,9 @@
 
 import { Button } from "@stripe/ui-extension-sdk/ui";
 
+// A panel still waiting for a sign-in keeps its interval; it must not keep checking in the next test.
+afterEach(() => jest.clearAllTimers());
+
 export type Reply = { status?: number; body: unknown };
 
 /** Mock fetch with one queue of replies per path; returns the calls made, by path. */
