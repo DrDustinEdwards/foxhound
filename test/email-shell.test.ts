@@ -218,6 +218,22 @@ describe("customer mail carries both parts and the CAN-SPAM footer", () => {
     expectCustomerFooter(m);
   });
 
+  it("win-back names the canceled plan once", () => {
+    const opening = (planName: string | null) =>
+      buildWinbackEmail({
+        stepNumber: 1,
+        customerName: null,
+        planName,
+        senderName: null,
+        resubscribeUrl: `${BASE}/p/t`,
+      })[1];
+    expect(opening("Pro")).toMatchObject({ text: expect.stringContaining("canceled your Pro subscription.") });
+    expect(opening("Team Subscription")).toMatchObject({
+      text: expect.stringContaining("canceled your Team Subscription."),
+    });
+    expect(opening(null)).toMatchObject({ text: expect.stringContaining("canceled your subscription.") });
+  });
+
   it("a link the frame cannot carry is dropped to its words, and the send still goes", async () => {
     // A cached AI body is reused on every retry, so a throw here would fail the step every time.
     await sendJobEmail(env, customerJob(`<p><a href="javascript:alert(1)">Pay</a> today.</p>`));
