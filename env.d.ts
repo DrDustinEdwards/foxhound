@@ -67,8 +67,10 @@ interface Env extends SiteSecrets {
   // Foxhound's Stripe platform secret key. Used for the
   // Connect OAuth token exchange, account retrieve, and webhook constructEvent.
   STRIPE_SECRET_KEY?: string;
-  // The same account's test-mode secret key (sk_test_ or rk_test_). Acts on Stripe App installs in a sandbox or
-  // test mode through the Stripe-Account header. Unset, those installs have no client.
+  // The Stripe App's publishing account (not Foxhound's platform: a Connect platform can't publish an app) acts on
+  // its installs through the Stripe-Account header with its own keys. Live installs use STRIPE_APP_LIVE_SECRET_KEY,
+  // sandbox installs STRIPE_TEST_SECRET_KEY (that account's sandbox key). Unset, those installs have no client.
+  STRIPE_APP_LIVE_SECRET_KEY?: string;
   STRIPE_TEST_SECRET_KEY?: string;
   // The Stripe App's signing secret (absec_, app settings > Signing secret): verifies the Dashboard extension's
   // calls to /api/stripe-app/*. Unset, those routes answer 503.
@@ -79,7 +81,9 @@ interface Env extends SiteSecrets {
   // helper types cleanly). Connected-account endpoint + platform endpoint.
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PLATFORM_WEBHOOK_SECRET?: string;
-  // The sandbox's Connect endpoint (same URL as STRIPE_WEBHOOK_SECRET's): Stripe App sandbox installs' events.
+  // The Stripe App's publishing account's Connect endpoints (same URL as STRIPE_WEBHOOK_SECRET's): its live
+  // installs' events, and its sandbox installs' events.
+  STRIPE_APP_WEBHOOK_SECRET?: string;
   STRIPE_TEST_WEBHOOK_SECRET?: string;
   // The merchant MCP's list-only test key for the daily live check
   // (app/lib/mcp/handler.server.ts, site-runtime probeDoor): it lists the read

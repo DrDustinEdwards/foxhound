@@ -82,10 +82,12 @@ function call(
   request: Request,
   secret: string | undefined,
   testSecret?: string,
+  appSecret?: string,
 ): Promise<Response> {
   const env = {
     STRIPE_WEBHOOK_SECRET: secret,
     STRIPE_TEST_WEBHOOK_SECRET: testSecret,
+    STRIPE_APP_WEBHOOK_SECRET: appSecret,
     STRIPE_SECRET_KEY: "sk_test_connected",
   } as unknown as Env;
   const context = {
@@ -207,6 +209,31 @@ describe("connected webhook: the sandbox endpoint's secret on the same URL", () 
       TEST_SECRET,
     );
     expect(res.status).toBe(200);
+  });
+});
+
+describe("connected webhook: the app publishing account's live endpoint on the same URL", () => {
+  const APP_SECRET = "whsec_app_live";
+
+  it("accepts an event the app's live endpoint signed alongside the other two, and refuses it until set", async () => {
+    const db = await seed();
+    const payload = connectedEvent("evt_app_live");
+    expect((await call(signedRequest(payload, APP_SECRET), WEBHOOK_SECRET)).status).toBe(400);
+    const res = await call(
+      signedRequest(payload, APP_SECRET),
+      WEBHOOK_SECRET,
+      "whsec_t",
+      APP_SECRET,
+    );
+    expect(res.status).toBe(200);
+    const live = await call(
+      signedRequest(connectedEvent("evt_live2")),
+      WEBHOOK_SECRET,
+      "whsec_t",
+      APP_SECRET,
+    );
+    expect(live.status).toBe(200);
+    expect(await db.select().from(schema.webhookEvents)).toHaveLength(2);
   });
 });
 
