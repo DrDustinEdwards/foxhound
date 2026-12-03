@@ -462,6 +462,8 @@ const RUN_NOW: Record<string, { backup?: boolean }> = {
   "cron-health": {},
   "blog-schedules": {},
   "page-dates": {},
+  // Stripe reads and its own tables only; no model call (narrative.ts is a template).
+  intelligence: {},
 };
 
 export const RUN_NOW_JOBS: (CronJob & { backup?: boolean })[] = CRON_JOBS.filter((j) =>
