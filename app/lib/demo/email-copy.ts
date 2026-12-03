@@ -46,9 +46,7 @@ type StepCopyBuilder = (ctx: DemoEmailContext) => DemoEmailCopy;
 
 /** Wraps a step's body paragraphs in the greeting and sign-off every demo email shares. */
 const mail =
-  (
-    build: (c: DemoEmailContext) => { subject: string; body: string },
-  ): StepCopyBuilder =>
+  (build: (c: DemoEmailContext) => { subject: string; body: string }): StepCopyBuilder =>
   (c) => {
     const { subject, body } = build(c);
     return {

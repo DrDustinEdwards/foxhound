@@ -60,28 +60,20 @@ const WINBACK_TEMPLATES: Record<number, WinbackTemplate> = {
 export function planPhrase(planName: string | null): string {
   const name = planName?.trim();
   if (!name) return "your subscription";
-  return /\bsubscription$/i.test(name)
-    ? `your ${name}`
-    : `your ${name} subscription`;
+  return /\bsubscription$/i.test(name) ? `your ${name}` : `your ${name} subscription`;
 }
 
 function templateFor(stepNumber: number): WinbackTemplate {
   return WINBACK_TEMPLATES[stepNumber] ?? WINBACK_TEMPLATES[1];
 }
 
-export function winbackSubject(input: {
-  stepNumber: number;
-  planName: string | null;
-}): string {
+export function winbackSubject(input: { stepNumber: number; planName: string | null }): string {
   return applyWinbackTemplate(templateFor(input.stepNumber).subject, {
     plan: planPhrase(input.planName),
   });
 }
 
-function applyWinbackTemplate(
-  source: string,
-  vars: Record<string, string>,
-): string {
+function applyWinbackTemplate(source: string, vars: Record<string, string>): string {
   return source.replace(/\{\{(\w+)\}\}/g, (whole, key: string) =>
     key in vars ? vars[key] : whole,
   );
@@ -102,12 +94,10 @@ export function buildWinbackEmail(input: WinbackCopyInput): Block[] {
   };
   return [
     { type: "paragraph", text: `Hi ${vars.customer_name},` },
-    ...template.paragraphs.map(
-      (p): Block => ({
-        type: "paragraph",
-        text: applyWinbackTemplate(p, vars),
-      }),
-    ),
+    ...template.paragraphs.map((p): Block => ({
+      type: "paragraph",
+      text: applyWinbackTemplate(p, vars),
+    })),
     { type: "button", label: template.cta, url: input.resubscribeUrl },
     { type: "paragraph", text: template.signOff },
     { type: "paragraph", text: vars.sender_name },
