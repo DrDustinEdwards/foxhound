@@ -30,8 +30,10 @@ vi.mock("~/db", async (importOriginal) => ({
 const { sendJobEmail } = await import("~/lib/email/send");
 const { buildRecoveryEmailJob } = await import("~/lib/engine/execute-step");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
-const { buildWinbackEmail, winbackSubject } = await import("~/lib/recovery/winback-email");
-const { sendRecoveryNotification } = await import("~/lib/recovery/merchant-notification.server");
+const { buildWinbackEmail, winbackSubject } =
+  await import("~/lib/recovery/winback-email");
+const { sendRecoveryNotification } =
+  await import("~/lib/recovery/merchant-notification.server");
 
 const BASE = "https://foxhoundapp.test";
 const ACCOUNT = "acct_1";
@@ -100,8 +102,12 @@ function expectCustomerFooter(m: SentMessage): void {
   expect(m.text).toContain("Unsubscribe");
   expect(m.text).toContain(ADDRESS);
   expect(m.text).toContain(`${BASE}/u/`);
-  expect(m.headers?.["List-Unsubscribe"]).toMatch(/^<https:\/\/foxhoundapp\.test\/u\//);
-  expect(m.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+  expect(m.headers?.["List-Unsubscribe"]).toMatch(
+    /^<https:\/\/foxhoundapp\.test\/u\//,
+  );
+  expect(m.headers?.["List-Unsubscribe-Post"]).toBe(
+    "List-Unsubscribe=One-Click",
+  );
 }
 
 function expectNoCustomerFooter(m: SentMessage): void {
@@ -186,7 +192,13 @@ describe("customer mail carries both parts and the CAN-SPAM footer", () => {
       `<script>alert(1)</script><ul><li>First point</li></ul><p>Thanks,<br />Acme</p>`;
     await sendJobEmail(env, customerJob(body));
     const m = only();
-    expectBothParts(m, ["Hi Jane,", "$12.00", "update your card here", "First point", "Acme"]);
+    expectBothParts(m, [
+      "Hi Jane,",
+      "$12.00",
+      "update your card here",
+      "First point",
+      "Acme",
+    ]);
     expect(m.html).toContain(`href="${CLICK}"`);
     expect(m.html).not.toContain("<script");
     expect(m.text).not.toContain("alert(1)");
@@ -227,16 +239,23 @@ describe("customer mail carries both parts and the CAN-SPAM footer", () => {
         senderName: null,
         resubscribeUrl: `${BASE}/p/t`,
       })[1];
-    expect(opening("Pro")).toMatchObject({ text: expect.stringContaining("canceled your Pro subscription.") });
+    expect(opening("Pro")).toMatchObject({
+      text: expect.stringContaining("canceled your Pro subscription."),
+    });
     expect(opening("Team Subscription")).toMatchObject({
       text: expect.stringContaining("canceled your Team Subscription."),
     });
-    expect(opening(null)).toMatchObject({ text: expect.stringContaining("canceled your subscription.") });
+    expect(opening(null)).toMatchObject({
+      text: expect.stringContaining("canceled your subscription."),
+    });
   });
 
   it("a link the frame cannot carry is dropped to its words, and the send still goes", async () => {
     // A cached AI body is reused on every retry, so a throw here would fail the step every time.
-    await sendJobEmail(env, customerJob(`<p><a href="javascript:alert(1)">Pay</a> today.</p>`));
+    await sendJobEmail(
+      env,
+      customerJob(`<p><a href="javascript:alert(1)">Pay</a> today.</p>`),
+    );
     const m = only();
     expectBothParts(m, ["Pay today."]);
     for (const part of [m.html, m.text ?? ""]) {
@@ -249,10 +268,17 @@ describe("customer mail carries both parts and the CAN-SPAM footer", () => {
 
 describe("merchant notices carry both parts and never the footer", () => {
   it("the recovery notification", async () => {
-    const out = await sendRecoveryNotification(env, { accountId: ACCOUNT, failedPaymentId: FP });
+    const out = await sendRecoveryNotification(env, {
+      accountId: ACCOUNT,
+      failedPaymentId: FP,
+    });
     expect(out.kind).toBe("sent");
     const m = only();
-    expectBothParts(m, ["Payment recovered.", "Jane Buyer just paid", "View payment"]);
+    expectBothParts(m, [
+      "Payment recovered.",
+      "Jane Buyer just paid",
+      "View payment",
+    ]);
     expect(m.html).toContain(`href="${BASE}/recovery/payments/${FP}"`);
     expectNoCustomerFooter(m);
   });
