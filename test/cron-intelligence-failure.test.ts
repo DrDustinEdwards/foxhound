@@ -22,8 +22,7 @@ vi.mock("~/lib/stripe/connection-client", async (orig) => ({
   },
 }));
 vi.mock("~/lib/intelligence/sync.server", async (importOriginal) => {
-  const real =
-    await importOriginal<typeof import("~/lib/intelligence/sync.server")>();
+  const real = await importOriginal<typeof import("~/lib/intelligence/sync.server")>();
   return {
     ...real,
     runIntelligenceSyncForAllAccounts: async (
@@ -32,18 +31,14 @@ vi.mock("~/lib/intelligence/sync.server", async (importOriginal) => {
   };
 });
 vi.mock("~/lib/intelligence/ai-run.server", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("~/lib/intelligence/ai-run.server")
-  >()),
+  ...(await importOriginal<typeof import("~/lib/intelligence/ai-run.server")>()),
   runIntelligenceAiForAllAccounts: async () => runs.ai,
 }));
 
 const { CRON_JOBS } = await import("~/lib/cron/registry");
-const { runIntelligenceSyncForAllAccounts } =
-  await import("~/lib/intelligence/sync.server");
+const { runIntelligenceSyncForAllAccounts } = await import("~/lib/intelligence/sync.server");
 
-const handler = (name: string) =>
-  CRON_JOBS.find((j) => j.name === name)!.handler;
+const handler = (name: string) => CRON_JOBS.find((j) => j.name === name)!.handler;
 
 // runScheduledJobs alerts and records a failed run only when the handler throws, so an account
 // whose sync or AI run failed (a revoked token, a Stripe outage) must not read as a successful run.
@@ -84,9 +79,7 @@ it("the sync disconnects a connection Stripe no longer grants, and fails on othe
   const now = new Date("2026-12-03T03:00:00.000Z");
   const { db } = createInMemoryDb();
   runs.db = db;
-  await db
-    .insert(accounts)
-    .values({ id: "acc_a", name: "A", createdAt: now, currency: "usd" });
+  await db.insert(accounts).values({ id: "acc_a", name: "A", createdAt: now, currency: "usd" });
   await db.insert(stripeConnections).values({
     id: "sc_a",
     accountId: "acc_a",
@@ -97,30 +90,20 @@ it("the sync disconnects a connection Stripe no longer grants, and fails on othe
     createdAt: now,
   });
   const disconnectedAt = async () =>
-    (
-      await db
-        .select()
-        .from(stripeConnections)
-        .where(eq(stripeConnections.id, "sc_a"))
-    )[0].disconnectedAt;
+    (await db.select().from(stripeConnections).where(eq(stripeConnections.id, "sc_a")))[0]
+      .disconnectedAt;
 
   runs.stripeError = Object.assign(new Error("rate limited"), {
     code: "rate_limit",
   });
-  const [failed] = await runIntelligenceSyncForAllAccounts(
-    {} as Env,
-    now.getTime(),
-  );
+  const [failed] = await runIntelligenceSyncForAllAccounts({} as Env, now.getTime());
   expect(failed.error).toBe("rate limited");
   expect(await disconnectedAt()).toBeNull();
 
   runs.stripeError = Object.assign(new Error("no access"), {
     code: "account_invalid",
   });
-  const [skipped] = await runIntelligenceSyncForAllAccounts(
-    {} as Env,
-    now.getTime(),
-  );
+  const [skipped] = await runIntelligenceSyncForAllAccounts({} as Env, now.getTime());
   expect(skipped).toMatchObject({
     accountId: "acc_a",
     error: null,

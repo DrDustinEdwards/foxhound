@@ -11,10 +11,7 @@ import {
   INTELLIGENCE_MAX_INVOICES_PER_CUSTOMER,
 } from "~/lib/constants";
 import { monthKey } from "@dustinedwards/site-runtime/time";
-import {
-  canReachConnection,
-  reachConnection,
-} from "~/lib/stripe/connection-client";
+import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { disconnectConnectionLocal } from "~/lib/admin/merchant-cancel.server";
 import { findActiveConnection } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
@@ -26,11 +23,7 @@ import {
   type InvoicePaymentObservation,
   type RawBillingLineObservation,
 } from "./signals";
-import {
-  buildMrrSnapshotFields,
-  type ChurnReason,
-  type CustomerMrrPoint,
-} from "./mrr";
+import { buildMrrSnapshotFields, type ChurnReason, type CustomerMrrPoint } from "./mrr";
 import {
   discountedItemCents,
   earliestScheduledChange,
@@ -41,16 +34,9 @@ import {
 import { chunked } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { stripeMs } from "~/lib/stripe/time";
-import {
-  cached,
-  resolveDiscounts,
-  type StripeObjectCaches,
-} from "./sync-stripe-cache.server";
+import { cached, resolveDiscounts, type StripeObjectCaches } from "./sync-stripe-cache.server";
 import { narrowSubscriptionForSync, priceInterval } from "./sync-narrow.server";
-import {
-  buildCustomerContextUpsert,
-  fetchFoxhoundHistoryByCustomer,
-} from "./sync-writes.server";
+import { buildCustomerContextUpsert, fetchFoxhoundHistoryByCustomer } from "./sync-writes.server";
 
 // The live Stripe + D1 seam for the deterministic Intelligence engine: one enumeration per account per run
 // feeds both customer_context (per-customer signals) and mrr_snapshots (the free MRR tier), so Stripe is read
@@ -58,11 +44,7 @@ import {
 // tests. These writes are operational, not money (only recovered_payments + outcomes ride the money DO), so
 // plain db.batch()/insert() via getDb.
 
-const ACTIVE_SUBSCRIPTION_STATUSES = new Set([
-  "active",
-  "trialing",
-  "past_due",
-]);
+const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing", "past_due"]);
 
 interface CustomerStripeSnapshot {
   activeSubscriptions: ActiveSubscriptionSnapshot[];
@@ -116,12 +98,7 @@ async function fetchCustomerStripeSnapshot(
         productId: item.productId,
         unitAmountCents: item.unitAmountCents,
         quantity: item.quantity,
-        discounts: await resolveDiscounts(
-          stripe,
-          caches.coupons,
-          item.discounts,
-          sub.currency,
-        ),
+        discounts: await resolveDiscounts(stripe, caches.coupons, item.discounts, sub.currency),
       });
     }
     const periodCents = discountedItemCents(itemTerms, subDiscounts, nowMs);
@@ -137,8 +114,7 @@ async function fetchCustomerStripeSnapshot(
     );
     sub.items.forEach((item, i) => {
       // One unit's cost per billing period after discounts; monthlyEquivalentCents spreads it over interval_count.
-      const unitAmountCents =
-        item.quantity > 0 ? periodCents[i] / item.quantity : 0;
+      const unitAmountCents = item.quantity > 0 ? periodCents[i] / item.quantity : 0;
       if (active) {
         activeSubscriptions.push({
           priceId: item.priceId,
@@ -165,8 +141,7 @@ async function fetchCustomerStripeSnapshot(
     });
     if (sub.churnReason) churnReason = sub.churnReason;
     if (active) {
-      if (sub.schedule)
-        scheduled.push(nextScheduledChange(sub.schedule, nowMs));
+      if (sub.schedule) scheduled.push(nextScheduledChange(sub.schedule, nowMs));
       if (sub.cancelAtMs !== null && sub.cancelAtMs > nowMs)
         scheduled.push({ kind: "cancel", atMs: sub.cancelAtMs });
     }
@@ -189,9 +164,7 @@ async function fetchCustomerStripeSnapshot(
       if (!priceDetails) continue;
       const priceId = asId(priceDetails.price);
       if (!priceId) continue;
-      const price = await cached(caches.prices, priceId, () =>
-        stripe.prices.retrieve(priceId),
-      );
+      const price = await cached(caches.prices, priceId, () => stripe.prices.retrieve(priceId));
       billingHistory.push({
         at: stripeMs(invoice.created),
         priceId,
@@ -286,12 +259,7 @@ export async function runIntelligenceSyncForAccount(
   ]);
   const hasPriorSnapshot = priorSnapshotRows.length > 0;
   const priorByCustomer = hasPriorSnapshot
-    ? new Map(
-        priorContextRows.map((r) => [
-          r.stripeCustomerId,
-          r.mrrContributionCents ?? 0,
-        ]),
-      )
+    ? new Map(priorContextRows.map((r) => [r.stripeCustomerId, r.mrrContributionCents ?? 0]))
     : null;
 
   const now = new Date(nowMs);
@@ -314,12 +282,7 @@ export async function runIntelligenceSyncForAccount(
     }
     if (customer.deleted) continue;
 
-    const snapshot = await fetchCustomerStripeSnapshot(
-      stripe,
-      customer.id,
-      caches,
-      nowMs,
-    );
+    const snapshot = await fetchCustomerStripeSnapshot(stripe, customer.id, caches, nowMs);
     const customerSinceMs = stripeMs(customer.created);
     const fields = buildCustomerContextFields({
       customerSinceMs,
@@ -461,15 +424,7 @@ export async function runIntelligenceSyncForAllAccounts(
       // (docs.stripe.com/error-codes). Nothing is left to revoke, so disconnect it and skip it.
       const revoked = (err as { code?: string }).code === "account_invalid";
       const connection = revoked ? await findActiveConnection(db, id) : null;
-      if (
-        connection &&
-        (await disconnectConnectionLocal(
-          db,
-          id,
-          connection.id,
-          new Date(nowMs),
-        ))
-      ) {
+      if (connection && (await disconnectConnectionLocal(db, id, connection.id, new Date(nowMs)))) {
         results.push({
           accountId: id,
           customersProcessed: 0,
@@ -486,10 +441,7 @@ export async function runIntelligenceSyncForAllAccounts(
         truncated: false,
         error: errorMessage(err),
       });
-      console.error(
-        `intelligence sync failed for account ${id}:`,
-        errorMessage(err),
-      );
+      console.error(`intelligence sync failed for account ${id}:`, errorMessage(err));
     }
   }
   return results;
