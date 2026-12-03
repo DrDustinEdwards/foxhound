@@ -142,18 +142,17 @@ export async function customerPanel(
   return { recoveries, disputes: found };
 }
 
-/** The disputes on one payment, by the payment intent Stripe's payment page names. */
+/** The disputes on one payment, by the id Stripe's payment page names: its payment intent, or its charge when there is none. */
 export async function paymentPanel(
   db: Db,
   accountId: string,
-  paymentIntentId: string,
+  paymentId: string,
 ): Promise<{ disputes: PanelDispute[] }> {
+  const column = paymentId.startsWith("pi_")
+    ? disputes.stripePaymentIntentId
+    : disputes.stripeChargeId;
   return {
-    disputes: await disputesWhere(
-      db,
-      accountId,
-      eq(disputes.stripePaymentIntentId, paymentIntentId),
-    ),
+    disputes: await disputesWhere(db, accountId, eq(column, paymentId)),
   };
 }
 

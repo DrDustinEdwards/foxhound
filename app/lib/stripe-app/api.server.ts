@@ -163,16 +163,21 @@ async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
 
 /** The Stripe object a detail panel is open on, from the body's object_id: not signed, and needing no signature,
  *  because every read under it is scoped to the signed caller's own linked account. */
-function objectId(body: unknown, prefix: string): string | null {
+function objectId(body: unknown, prefixes: readonly string[]): string | null {
   const id = (body as { object_id?: unknown }).object_id;
-  return typeof id === "string" && id.startsWith(prefix) && id.length <= 255 ? id : null;
+  return typeof id === "string" && prefixes.some((p) => id.startsWith(p)) && id.length <= 255
+    ? id
+    : null;
 }
 
 /** A detail panel's route: the object id under its prefix, the caller's linked account, then the panel's read. */
 const panelRoute =
-  (prefix: string, read: (db: Db, accountId: string, objectId: string) => Promise<unknown>) =>
+  (
+    prefixes: readonly string[],
+    read: (db: Db, accountId: string, objectId: string) => Promise<unknown>,
+  ) =>
   async (env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> => {
-    const id = objectId(body, prefix);
+    const id = objectId(body, prefixes);
     if (!id) return reply({ error: "bad_request" }, 400);
     const accountId = await linkedAccount(env, caller);
     if (accountId instanceof Response) return accountId;
@@ -235,13 +240,14 @@ const ROUTES: Record<
   confirm,
   summary,
   // POST /api/stripe-app/invoice: the invoice's recovery, or null when Foxhound never saw it fail.
-  invoice: panelRoute("in_", async (db, accountId, id) => ({
+  invoice: panelRoute(["in_"], async (db, accountId, id) => ({
     recovery: await invoicePanel(db, accountId, id),
   })),
   // POST /api/stripe-app/customer: the customer's recoveries and disputes, newest first.
-  customer: panelRoute("cus_", customerPanel),
-  // POST /api/stripe-app/payment: the disputes on this payment.
-  payment: panelRoute("pi_", paymentPanel),
+  customer: panelRoute(["cus_"], customerPanel),
+  // POST /api/stripe-app/payment: the disputes on this payment. The page is a payment intent's, or a bare charge's
+  // when the payment was made with the Charges API.
+  payment: panelRoute(["pi_", "ch_", "py_"], paymentPanel),
   dispute,
   approve,
 };

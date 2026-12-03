@@ -92,7 +92,7 @@ export const fetchCustomer = (context: ExtensionContextValue) =>
     object_id: objectId(context),
   });
 
-/** The disputes on this payment, by the payment intent the payment page is open on. */
+/** The disputes on this payment, by the payment intent or charge the payment page is open on. */
 export const fetchPayment = (context: ExtensionContextValue) =>
   call<{ disputes: PanelDispute[] }>("payment", context, { object_id: objectId(context) });
 

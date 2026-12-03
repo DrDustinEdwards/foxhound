@@ -143,4 +143,11 @@ describe("the Stripe App's detail panels", () => {
     expect(found.map((d) => d.id)).toEqual(["d_1"]);
     expect(await paymentPanel(db, "acc_1", "pi_none")).toEqual({ disputes: [] });
   });
+
+  it("finds the disputes on a Charges API payment by its charge, the account's own only", async () => {
+    const db = await seeded();
+    const { disputes: found } = await paymentPanel(db, "acc_1", "ch_d_1");
+    expect(found.map((d) => d.id)).toEqual(["d_1"]);
+    expect(await paymentPanel(db, "acc_1", "ch_d_2")).toEqual({ disputes: [] });
+  });
 });
