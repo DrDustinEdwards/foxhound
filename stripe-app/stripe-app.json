@@ -3,7 +3,7 @@
   "id": "com.foxhoundapp.foxhound",
   "version": "0.0.5",
   "name": "Foxhound",
-  "icon": "",
+  "icon": "./icon.png",
   "permissions": [
     {
       "permission": "event_read",
