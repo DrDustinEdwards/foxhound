@@ -173,10 +173,7 @@ export async function disputeReview(
     narrative: filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",
     fields: filled
       .filter((e) => e.fieldName !== NARRATIVE_FIELD && e.fieldName !== EVIDENCE_FILE_FIELD)
-      .map((e) => ({
-        label: evidenceFieldLabel(e.fieldName),
-        value: e.fieldValue,
-      })),
+      .map((e) => ({ label: evidenceFieldLabel(e.fieldName), value: e.fieldValue })),
     files: filled
       .filter((e) => e.fieldName === EVIDENCE_FILE_FIELD)
       .map((e) => fileNameFromPath(e.fieldValue)),

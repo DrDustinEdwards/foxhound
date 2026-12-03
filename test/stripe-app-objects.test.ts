@@ -39,15 +39,13 @@ async function seeded() {
     detectedAt: new Date(AT.getTime() - (o.daysAgo ?? 0) * DAY),
     isRenewalNoise: false,
   });
-  await db.insert(failedPayments).values([
-    payment("fp_old", { invoice: "in_1", status: "recovered", daysAgo: 30 }),
-    payment("fp_new", { invoice: "in_1" }),
-    payment("fp_other", {
-      accountId: "acc_2",
-      invoice: "in_2",
-      customer: "cus_a",
-    }),
-  ]);
+  await db
+    .insert(failedPayments)
+    .values([
+      payment("fp_old", { invoice: "in_1", status: "recovered", daysAgo: 30 }),
+      payment("fp_new", { invoice: "in_1" }),
+      payment("fp_other", { accountId: "acc_2", invoice: "in_2", customer: "cus_a" }),
+    ]);
   await db.insert(recoveredPayments).values({
     id: "rp_1",
     accountId: "acc_1",
@@ -136,19 +134,14 @@ describe("the Stripe App's detail panels", () => {
         path: "/disputes/d_1",
       },
     ]);
-    expect(await customerPanel(db, "acc_1", "cus_none")).toEqual({
-      recoveries: [],
-      disputes: [],
-    });
+    expect(await customerPanel(db, "acc_1", "cus_none")).toEqual({ recoveries: [], disputes: [] });
   });
 
   it("finds the disputes on one payment by its payment intent, the account's own only", async () => {
     const db = await seeded();
     const { disputes: found } = await paymentPanel(db, "acc_1", "pi_a");
     expect(found.map((d) => d.id)).toEqual(["d_1"]);
-    expect(await paymentPanel(db, "acc_1", "pi_none")).toEqual({
-      disputes: [],
-    });
+    expect(await paymentPanel(db, "acc_1", "pi_none")).toEqual({ disputes: [] });
   });
 
   it("finds the disputes on a Charges API payment by its charge, the account's own only", async () => {

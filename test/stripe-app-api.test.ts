@@ -11,11 +11,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  approvals: [] as {
-    accountId: string;
-    disputeId: string;
-    approver: unknown;
-  }[],
+  approvals: [] as { accountId: string; disputeId: string; approver: unknown }[],
   approval: { ok: true } as { ok: true } | { ok: false; error: string; status: 400 | 409 | 500 },
 }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -42,11 +38,7 @@ vi.mock("~/lib/disputes/owner-approval.server", () => ({
     detail: { dispute: { id: string } },
     approver: unknown,
   ) => {
-    harness.approvals.push({
-      accountId,
-      disputeId: detail.dispute.id,
-      approver,
-    });
+    harness.approvals.push({ accountId, disputeId: detail.dispute.id, approver });
     return harness.approval;
   },
 }));
@@ -356,11 +348,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
     const res = await ask("dispute", { dispute_id: "d_1" });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
-      dispute: {
-        id: "d_1",
-        stateLabel: "Pending review",
-        path: "/disputes/d_1",
-      },
+      dispute: { id: "d_1", stateLabel: "Pending review", path: "/disputes/d_1" },
       narrative: "The customer received the order.",
       fields: [{ label: "Tracking number", value: "1Z999" }],
       files: ["receipt.pdf"],
@@ -374,17 +362,9 @@ describe("reviewing and approving a dispute in Stripe", () => {
     const res = await ask("approve", { dispute_id: "d_1" });
     expect(res.status).toBe(200);
     expect(harness.approvals).toEqual([
-      {
-        accountId: "acc_1",
-        disputeId: "d_1",
-        approver: { userId: "u_1", email: "d@example.com" },
-      },
+      { accountId: "acc_1", disputeId: "d_1", approver: { userId: "u_1", email: "d@example.com" } },
     ]);
-    harness.approval = {
-      ok: false,
-      error: "Stripe did not accept the submission: x",
-      status: 400,
-    };
+    harness.approval = { ok: false, error: "Stripe did not accept the submission: x", status: 400 };
     const refused = await ask("approve", { dispute_id: "d_1" });
     expect(refused.status).toBe(400);
     expect(await refused.json()).toEqual({
