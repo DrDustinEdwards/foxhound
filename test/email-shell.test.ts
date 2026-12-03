@@ -30,7 +30,8 @@ vi.mock("~/db", async (importOriginal) => ({
 const { sendJobEmail } = await import("~/lib/email/send");
 const { buildRecoveryEmailJob } = await import("~/lib/engine/execute-step");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
-const { buildWinbackEmail, winbackSubject } = await import("~/lib/recovery/winback-email");
+const { buildWinbackEmail, planPhrase, winbackSubject } =
+  await import("~/lib/recovery/winback-email");
 const { sendRecoveryNotification } = await import("~/lib/recovery/merchant-notification.server");
 
 const BASE = "https://foxhoundapp.test";
@@ -212,7 +213,9 @@ describe("customer mail carries both parts and the CAN-SPAM footer", () => {
       }),
     );
     const m = only();
-    expectBothParts(m, ["Hi Jane,", "Acme"]);
+    expectBothParts(m, ["Hi Jane,", "canceled your Pro subscription.", "Acme"]);
+    expect(planPhrase(null)).toBe("your subscription");
+    expect(planPhrase("Team Subscription")).toBe("your Team Subscription");
     expect(m.html).toContain(`href="${resubscribe}"`);
     expect(m.text).toContain(resubscribe);
     expectCustomerFooter(m);

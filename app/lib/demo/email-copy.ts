@@ -3,6 +3,7 @@
 import type { DeclineCategory } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
+import { planPhrase } from "~/lib/recovery/winback-email";
 
 /**
  * Where the demo's card-update links point. An unknown token renders the hosted
@@ -28,10 +29,6 @@ function greeting(customerName: string | null): string {
   if (!customerName) return "Hello";
   const first = customerName.trim().split(/\s+/)[0];
   return first ? `Hi ${first}` : "Hello";
-}
-
-function planPhrase(planName: string | null): string {
-  return planName ? `your ${planName} subscription` : "your subscription";
 }
 
 function updateLink(label: string): string {

@@ -31,7 +31,7 @@ const WINBACK_TEMPLATES: Record<number, WinbackTemplate> = {
     subject: "We're sorry to see you go. Here's what you're missing.",
     cta: "Reactivate My Account",
     paragraphs: [
-      "We noticed you recently canceled your {{plan_name}} subscription. We're sorry to see you go.",
+      "We noticed you recently canceled {{plan}}. We're sorry to see you go.",
       "If there's anything we could have done better, we'd love to hear from you. And if you ever want to come back, we'll be here.",
     ],
     signOff: "Thanks for being a customer,",
@@ -56,13 +56,20 @@ const WINBACK_TEMPLATES: Record<number, WinbackTemplate> = {
   },
 };
 
+/** "your Pro subscription", or "your subscription" with no name; a product already named "... Subscription" is not doubled. */
+export function planPhrase(planName: string | null): string {
+  const name = planName?.trim();
+  if (!name) return "your subscription";
+  return /\bsubscription$/i.test(name) ? `your ${name}` : `your ${name} subscription`;
+}
+
 function templateFor(stepNumber: number): WinbackTemplate {
   return WINBACK_TEMPLATES[stepNumber] ?? WINBACK_TEMPLATES[1];
 }
 
 export function winbackSubject(input: { stepNumber: number; planName: string | null }): string {
   return applyWinbackTemplate(templateFor(input.stepNumber).subject, {
-    plan_name: input.planName || WINBACK_FALLBACKS.planName,
+    plan: planPhrase(input.planName),
   });
 }
 
@@ -82,7 +89,7 @@ export function buildWinbackEmail(input: WinbackCopyInput): Block[] {
   const template = templateFor(input.stepNumber);
   const vars = {
     customer_name: input.customerName || WINBACK_FALLBACKS.customerName,
-    plan_name: input.planName || WINBACK_FALLBACKS.planName,
+    plan: planPhrase(input.planName),
     sender_name: input.senderName || WINBACK_FALLBACKS.senderName,
   };
   return [
