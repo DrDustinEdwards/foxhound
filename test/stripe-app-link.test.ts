@@ -13,7 +13,10 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
+  executeMoneyWrite: async (
+    _env: Env,
+    write: { build: (db: unknown) => unknown[] },
+  ) => {
     if (!harness.applied) return { applied: false };
     await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
       write.build(harness.db),
@@ -29,8 +32,15 @@ vi.mock("~/lib/stripe/connection-client", () => ({
   }),
 }));
 
-const { confirmLink, linkUrl, owningCaller, pendingClaim, planLink, readLinkToken, requestLink } =
-  await import("~/lib/stripe-app/link.server");
+const {
+  confirmLink,
+  linkUrl,
+  owningCaller,
+  pendingClaim,
+  planLink,
+  readLinkToken,
+  requestLink,
+} = await import("~/lib/stripe-app/link.server");
 
 const env = { EMAIL_TOKEN_KEY: "a".repeat(64) } as unknown as Env;
 const live = { stripeAccountId: "acct_live", livemode: true };
@@ -38,7 +48,11 @@ const sandbox = { stripeAccountId: "acct_sandbox", livemode: false };
 let sqlite: Database.Database;
 
 /** The whole link: the person asks on the page, then the app confirms. */
-async function linkInstall(userId: string, active: string | null, install: typeof live) {
+async function linkInstall(
+  userId: string,
+  active: string | null,
+  install: typeof live,
+) {
   await requestLink(env, userId, active, install);
   return confirmLink(env, install, "usr_1");
 }
@@ -53,7 +67,11 @@ beforeEach(() => {
       "INSERT INTO user (id, name, email) VALUES ('u_owner', 'O', 'owner@example.com'), ('u_member', 'M', 'member@example.com'), ('u_new', 'N', 'new@example.com'), ('u_stranger', 'S', 'stranger@example.com')",
     )
     .run();
-  sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1', 'Mine', 1000)").run();
+  sqlite
+    .prepare(
+      "INSERT INTO accounts (id, name, created_at) VALUES ('a1', 'Mine', 1000)",
+    )
+    .run();
   sqlite
     .prepare(
       "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m1', 'a1', 'u_owner', 'owner', 'active', 1000), ('m2', 'a1', 'u_member', 'member', 'active', 1000)",
@@ -64,10 +82,14 @@ beforeEach(() => {
 describe("the link token", () => {
   it("carries the install, and is refused when stale or tampered", async () => {
     const url = await linkUrl(env, "https://foxhoundapp.com", live);
-    expect(url.startsWith("https://foxhoundapp.com/stripe-app/link?t=")).toBe(true);
+    expect(url.startsWith("https://foxhoundapp.com/stripe-app/link?t=")).toBe(
+      true,
+    );
     const token = decodeURIComponent(url.split("t=")[1]);
     expect(await readLinkToken(env, token)).toEqual(live);
-    expect(await readLinkToken(env, token, Date.now() + 31 * 60_000)).toBeNull();
+    expect(
+      await readLinkToken(env, token, Date.now() + 31 * 60_000),
+    ).toBeNull();
     expect(await readLinkToken(env, `${token}x`)).toBeNull();
     expect(await readLinkToken(env, null)).toBeNull();
   });
@@ -78,11 +100,16 @@ describe("the claim", () => {
     expect(await requestLink(env, "u_owner", "a1", live)).toMatchObject({
       kind: "join",
     });
-    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
+    expect(
+      sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get(),
+    ).toEqual({ n: 0 });
     expect(await pendingClaim(env, live)).toMatchObject({
       email: "owner@example.com",
     });
-    expect(await confirmLink(env, live, "usr_1")).toEqual({ ok: true, accountId: "a1" });
+    expect(await confirmLink(env, live, "usr_1")).toEqual({
+      ok: true,
+      accountId: "a1",
+    });
     expect(await pendingClaim(env, live)).toBeNull();
     expect(await confirmLink(env, live, "usr_1")).toBeNull();
   });
@@ -94,7 +121,9 @@ describe("the claim", () => {
       email: "owner@example.com",
     });
     expect(await pendingClaim(env, live, Date.now() + 31 * 60_000)).toBeNull();
-    expect(await confirmLink(env, live, "usr_1", new Date(Date.now() + 31 * 60_000))).toBeNull();
+    expect(
+      await confirmLink(env, live, "usr_1", new Date(Date.now() + 31 * 60_000)),
+    ).toBeNull();
   });
 
   it("records no claim the person could not act on", async () => {
@@ -125,7 +154,9 @@ describe("linking", () => {
       accountId: "a1",
     });
     expect(
-      sqlite.prepare("SELECT account_id, kind, livemode FROM stripe_connections").all(),
+      sqlite
+        .prepare("SELECT account_id, kind, livemode FROM stripe_connections")
+        .all(),
     ).toEqual([{ account_id: "a1", kind: "app", livemode: 1 }]);
     expect(await planLink(env, "u_owner", "a1", live)).toEqual({
       kind: "linked",
@@ -148,7 +179,9 @@ describe("linking", () => {
     expect(accountId).not.toBe("a1");
     expect(
       sqlite
-        .prepare("SELECT name, billing_exempt, live_sends_enabled FROM accounts WHERE id = ?")
+        .prepare(
+          "SELECT name, billing_exempt, live_sends_enabled FROM accounts WHERE id = ?",
+        )
         .get(accountId),
     ).toEqual({
       name: "Acme Co (sandbox)",
@@ -157,12 +190,16 @@ describe("linking", () => {
     });
     expect(
       sqlite
-        .prepare("SELECT kind, livemode FROM stripe_connections WHERE account_id = ?")
+        .prepare(
+          "SELECT kind, livemode FROM stripe_connections WHERE account_id = ?",
+        )
         .get(accountId),
     ).toEqual({ kind: "app", livemode: 0 });
     expect(
       sqlite
-        .prepare("SELECT user_id, role FROM account_members WHERE account_id = ?")
+        .prepare(
+          "SELECT user_id, role FROM account_members WHERE account_id = ?",
+        )
         .get(accountId),
     ).toEqual({ user_id: "u_owner", role: "owner" });
   });
@@ -189,9 +226,15 @@ describe("the Stripe user who confirmed", () => {
       email: "owner@example.com",
     });
     // Another Stripe user on the same account, or the same user in the other mode, is no one Foxhound knows.
-    expect(await owningCaller(env, "a1", { ...caller, stripeUserId: "usr_2" })).toBeNull();
-    expect(await owningCaller(env, "a1", { ...caller, livemode: false })).toBeNull();
-    sqlite.prepare("UPDATE account_members SET role = 'member' WHERE id = 'm1'").run();
+    expect(
+      await owningCaller(env, "a1", { ...caller, stripeUserId: "usr_2" }),
+    ).toBeNull();
+    expect(
+      await owningCaller(env, "a1", { ...caller, livemode: false }),
+    ).toBeNull();
+    sqlite
+      .prepare("UPDATE account_members SET role = 'member' WHERE id = 'm1'")
+      .run();
     expect(await owningCaller(env, "a1", caller)).toBeNull();
   });
 
@@ -199,6 +242,8 @@ describe("the Stripe user who confirmed", () => {
     await requestLink(env, "u_owner", "a1", live);
     harness.applied = false;
     await confirmLink(env, live, "usr_1");
-    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_app_users").get()).toEqual({ n: 0 });
+    expect(
+      sqlite.prepare("SELECT count(*) AS n FROM stripe_app_users").get(),
+    ).toEqual({ n: 0 });
   });
 });
