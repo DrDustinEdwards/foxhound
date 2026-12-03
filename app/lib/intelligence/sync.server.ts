@@ -12,6 +12,7 @@ import {
 } from "~/lib/constants";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
+import { disconnectConnectionLocal } from "~/lib/admin/merchant-cancel.server";
 import { findActiveConnection } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
 import { collectPaginated } from "~/lib/stripe/reads";
@@ -419,6 +420,20 @@ export async function runIntelligenceSyncForAllAccounts(
     try {
       results.push(await runIntelligenceSyncForAccount(env, id, nowMs));
     } catch (err) {
+      // Stripe answers account_invalid when the connected account is deleted or its grant revoked
+      // (docs.stripe.com/error-codes). Nothing is left to revoke, so disconnect it and skip it.
+      const revoked = (err as { code?: string }).code === "account_invalid";
+      const connection = revoked ? await findActiveConnection(db, id) : null;
+      if (connection && (await disconnectConnectionLocal(db, id, connection.id, new Date(nowMs)))) {
+        results.push({
+          accountId: id,
+          customersProcessed: 0,
+          snapshotWritten: false,
+          truncated: false,
+          error: null,
+        });
+        continue;
+      }
       results.push({
         accountId: id,
         customersProcessed: 0,
