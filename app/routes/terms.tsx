@@ -1,10 +1,10 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { LegalBody, LegalServiceDescription } from "~/components/legal-page";
 import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 import "capsomer/link.css";
-import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
-import { GOVERNING_LAW_JURISDICTION, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { marketingMeta } from "~/lib/seo/meta";
 import { TERMS_USE } from "~/components/legal/terms-use";
@@ -39,8 +39,9 @@ export default function TermsPage() {
             <section>
               <h2>AGREEMENT TO OUR LEGAL TERMS</h2>
               <p>
-                We are Foxhound (&quot;Company,&quot; &quot;we,&quot; &quot;us,&quot;
-                &quot;our&quot;), based in {GOVERNING_LAW_JURISDICTION}, United States.
+                We are {LEGAL_NAME}, doing business as Foxhound (&quot;Company,&quot;
+                &quot;we,&quot; &quot;us,&quot; &quot;our&quot;), a {GOVERNING_LAW_JURISDICTION}{" "}
+                limited liability company.
               </p>
               <p>
                 We operate the website https://foxhoundapp.com (the &quot;Site&quot;), as well as

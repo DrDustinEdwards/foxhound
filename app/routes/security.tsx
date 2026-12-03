@@ -13,7 +13,7 @@ import {
 import { STRIPE_AUDIT_SCOPE, STRIPE_CONNECT_SCOPE } from "~/lib/stripe/constants";
 import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS, SUBPROCESSORS } from "~/lib/marketing/trust-copy";
-import { GOVERNING_LAW_JURISDICTION, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { marketingMeta } from "~/lib/seo/meta";
 
@@ -185,8 +185,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Foxhound operates this site and the service, from {GOVERNING_LAW_JURISDICTION}, United
-          States.
+          Foxhound is operated by {LEGAL_NAME}, a {GOVERNING_LAW_JURISDICTION} limited liability
+          company.
         </p>
         <p>
           Foxhound holds no third-party security certification. Nothing here is an audit,
