@@ -11,7 +11,12 @@ import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  sent: [] as { from: string; to: string; subject: string; html: string }[],
+  sent: [] as {
+    from: { email: string; name: string };
+    to: string;
+    subject: string;
+    html: string;
+  }[],
   stripeCalls: [] as string[],
   stripe: null as unknown,
   bouncing: new Set<string>(),
@@ -108,7 +113,12 @@ const env = {
   BETTER_AUTH_URL: "https://foxhoundapp.test",
   MONEY_WRITER: writer.binding,
   EMAIL: {
-    send: async (m: { from: string; to: string; subject: string; html: string }) => {
+    send: async (m: {
+      from: { email: string; name: string };
+      to: string;
+      subject: string;
+      html: string;
+    }) => {
       if (harness.bouncing.has(m.to)) throw new Error("simulated provider outage");
       harness.sent.push(m);
       return { id: `msg_${harness.sent.length}` };
@@ -397,7 +407,7 @@ describe("a pretend merchant, end to end", () => {
     expect(sim.attempts.get("in_ana")).toHaveLength(2);
     expect(sim.attempts.get("in_ben")).toHaveLength(2);
     // From the merchant's business name, which it never set as a sender name, not "Support".
-    expect(new Set(harness.sent.map((m) => m.from))).toEqual(
+    expect(new Set(harness.sent.map((m) => `${m.from.name} <${m.from.email}>`))).toEqual(
       new Set(["Pretend Co <recovery@send.foxhoundapp.com>"]),
     );
     const firsts = harness.sent.map((m) => ({ to: m.to, subject: m.subject }));

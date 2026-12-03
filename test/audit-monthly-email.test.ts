@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { auditDigestRuns, auditRuns, emailSends, emailSuppressions } from "~/db/schema";
 import { SCOPE_UNREAD } from "~/lib/audit/render";
-import { EMAIL_AUTH_SENDER_ADDRESS, EMAIL_FROM_ADDRESS } from "~/lib/email/constants";
+import { EMAIL_FROM_ADDRESS } from "~/lib/email/constants";
 
 describe("the email's recovery comparison is per currency and never summed across them", () => {
   it("two currencies stay two rows, with their own deltas", () => {
@@ -111,8 +111,7 @@ describe("one monthly mail per opted-in account", () => {
     expect(messages).toHaveLength(1);
     const m = messages[0];
     expect(m.to).toBe("acct_on@merchant.test");
-    expect(m.from).toBe(`Foxhound <${EMAIL_FROM_ADDRESS}>`);
-    expect(m.from).not.toContain(EMAIL_AUTH_SENDER_ADDRESS);
+    expect(m.from).toEqual({ email: EMAIL_FROM_ADDRESS, name: "Foxhound" });
     expect(m.replyTo).toBeUndefined();
     expect(m.headers).toBeUndefined();
     expect(m.text).not.toContain("Unsubscribe");

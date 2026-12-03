@@ -8,7 +8,13 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  sent: [] as { from: string; to: string; subject: string; html: string; headers?: unknown }[],
+  sent: [] as {
+    from: { email: string; name: string };
+    to: string;
+    subject: string;
+    html: string;
+    headers?: unknown;
+  }[],
   subscriptions: [] as unknown[],
 }));
 
@@ -60,7 +66,7 @@ const env = {
   BETTER_AUTH_URL: "https://foxhoundapp.test",
   EMAIL: {
     send: async (m: {
-      from: string;
+      from: { email: string; name: string };
       to: string;
       subject: string;
       html: string;
@@ -341,6 +347,6 @@ describe("the claim and the fallbacks, each reached alone", () => {
     expect(text).toContain("your Card card ending in **** is expiring on 03/2027.");
     // No sender name set: the account's name signs it, never "Support".
     expect(text).toContain("Thanks,\n\nAcme");
-    expect(harness.sent[0].from.startsWith("Acme <")).toBe(true);
+    expect(harness.sent[0].from.name).toBe("Acme");
   });
 });

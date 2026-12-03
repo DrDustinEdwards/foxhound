@@ -7,7 +7,7 @@ import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
 // again, from the payment's own connection. Assertions read the message as it reaches env.EMAIL.send.
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;
@@ -161,7 +161,7 @@ describe("the manual resend", () => {
       )
       .run(ACCOUNT);
     await resend();
-    expect(only().from).toMatch(/^Acme </);
+    expect(only().from.name).toBe("Acme");
     expect(only().replyTo).toBeUndefined();
   });
 });

@@ -9,7 +9,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // read the message as it reaches env.EMAIL.send, through the real cron, dispatch and send module.
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;
@@ -177,7 +177,7 @@ describe("a win-back email at its offset", () => {
     const resubscribe = hrefs.filter((h) => h.startsWith(`${BASE}/p/`));
     expect(resubscribe).toHaveLength(1);
     expect(m.text).toContain(resubscribe[0]);
-    expect(m.from).toMatch(/^Teamflow </);
+    expect(m.from.name).toBe("Teamflow");
     expect(m.replyTo).toBe(REPLY);
     await expectFooter(m, "Teamflow");
   });
@@ -202,7 +202,7 @@ describe("the AI copy path carries the same From, Reply-To and footer", () => {
       "Thanks,",
       "Teamflow",
     ]);
-    expect(m.from).toMatch(/^Teamflow </);
+    expect(m.from.name).toBe("Teamflow");
     expect(m.replyTo).toBe(REPLY);
     await expectFooter(m, "Teamflow");
     const row = sqlite.prepare("SELECT result FROM win_back_steps WHERE id = 'st_1'").get() as {

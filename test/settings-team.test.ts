@@ -8,7 +8,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;
@@ -216,7 +216,7 @@ describe("inviting a teammate", () => {
     expect(m.to).toBe(INVITEE);
     expect(m.html).toContain(url);
     expect(m.text).toContain(url);
-    expect(m.from).toBe(`Foxhound <${EMAIL_FROM_ADDRESS}>`);
+    expect(m.from).toEqual({ email: EMAIL_FROM_ADDRESS, name: "Foxhound" });
     expect(m.replyTo).toBeUndefined();
     expect(
       sqlite
