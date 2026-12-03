@@ -22,8 +22,10 @@ export function canReachConnection(
 
 /**
  * The Stripe client for a connected account, or null when it cannot be reached. An OAuth connection uses its own
- * decrypted token. A Stripe App install uses Foxhound's key in the install's mode with the Stripe-Account header
- * (docs.stripe.com/stripe-apps/build-backend). Decrypt errors propagate. Callers must never log a token.
+ * decrypted token. A Stripe App install uses the key of the account that publishes the app, in the install's mode,
+ * with the Stripe-Account header (docs.stripe.com/stripe-apps/build-backend). The app is published from its own
+ * Stripe account, because a Connect platform can't publish one (docs.stripe.com/stripe-apps/create-app), so these
+ * keys are not Foxhound's platform key. Decrypt errors propagate. Callers must never log a token.
  */
 export async function stripeForConnection(
   env: Env,
@@ -31,7 +33,7 @@ export async function stripeForConnection(
 ): Promise<Stripe | null> {
   if (!canReachConnection(c)) return null;
   if (c.kind === "oauth") return getConnectedStripe(await decryptToken(env, c.stripeAccessToken!));
-  const key = c.livemode ? env.STRIPE_SECRET_KEY : env.STRIPE_TEST_SECRET_KEY;
+  const key = c.livemode ? env.STRIPE_APP_LIVE_SECRET_KEY : env.STRIPE_TEST_SECRET_KEY;
   if (!key) return null;
   return getAccountStripe(key, c.stripeUserId);
 }

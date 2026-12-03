@@ -83,11 +83,11 @@ async function verifyStripeRequest(
 /**
  * A Stripe webhook route's loader and action. A GET never reaches the action, and without a loader
  * it rendered as a 400 "Unexpected Server Error". `secretKey` names the signing secret in the
- * environment, and `alsoSecretKey` a second endpoint's secret for the same URL; `endpoint` and `errorScope` name the endpoint in Sentry.
+ * environment, and `alsoSecretKeys` other endpoints' secrets for the same URL; `endpoint` and `errorScope` name the endpoint in Sentry.
  */
 export function stripeWebhookRoute(options: {
   secretKey: "STRIPE_WEBHOOK_SECRET" | "STRIPE_PLATFORM_WEBHOOK_SECRET";
-  alsoSecretKey?: "STRIPE_TEST_WEBHOOK_SECRET";
+  alsoSecretKeys?: ("STRIPE_TEST_WEBHOOK_SECRET" | "STRIPE_APP_WEBHOOK_SECRET")[];
   endpoint: string;
   errorScope: string;
   process: (
@@ -111,7 +111,7 @@ export function stripeWebhookRoute(options: {
       const event = await verifyStripeRequest(
         request,
         env,
-        [env[options.secretKey], options.alsoSecretKey && env[options.alsoSecretKey]],
+        [env[options.secretKey], ...(options.alsoSecretKeys ?? []).map((key) => env[key])],
         options.endpoint,
       );
       if (event instanceof Response) return event;

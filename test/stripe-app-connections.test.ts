@@ -22,14 +22,15 @@ const { resolveConnection } = await import("~/lib/webhooks/lookups");
 const schema = await import("~/db/schema");
 
 const env = {
-  STRIPE_SECRET_KEY: "sk_live_x",
+  STRIPE_SECRET_KEY: "sk_live_platform",
+  STRIPE_APP_LIVE_SECRET_KEY: "sk_live_x",
   STRIPE_TEST_SECRET_KEY: "sk_test_x",
 } as unknown as Env;
 const app = (livemode: boolean) =>
   ({ kind: "app", stripeUserId: "acct_m", stripeAccessToken: null, livemode }) as const;
 
 describe("stripeForConnection", () => {
-  it("acts on an app install with the key of its mode, through the Stripe-Account header", async () => {
+  it("acts on an app install with the publishing account's key of its mode, never the platform key", async () => {
     expect(await stripeForConnection(env, app(true))).not.toBeNull();
     expect(await stripeForConnection(env, app(false))).not.toBeNull();
     expect(harness.accountClients).toEqual([
@@ -38,12 +39,12 @@ describe("stripeForConnection", () => {
     ]);
   });
 
-  it("has no client for an OAuth connection whose token was cleared, or a sandbox install with no test key", async () => {
+  it("has no client for an OAuth connection whose token was cleared, or an app install with no key for its mode", async () => {
     const oauth = { ...app(true), kind: "oauth" } as const;
     expect(await stripeForConnection(env, oauth)).toBeNull();
-    expect(
-      await stripeForConnection({ STRIPE_SECRET_KEY: "sk_live_x" } as unknown as Env, app(false)),
-    ).toBeNull();
+    const platformOnly = { STRIPE_SECRET_KEY: "sk_live_platform" } as unknown as Env;
+    expect(await stripeForConnection(platformOnly, app(false))).toBeNull();
+    expect(await stripeForConnection(platformOnly, app(true))).toBeNull();
   });
 });
 
