@@ -7,7 +7,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // Threshold and critical-customers alerts: mails read at env.EMAIL.send, firings read from alert_history.
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;

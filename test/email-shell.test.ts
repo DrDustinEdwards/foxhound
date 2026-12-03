@@ -9,7 +9,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // content, and the CAN-SPAM footer on customer mail only.
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;

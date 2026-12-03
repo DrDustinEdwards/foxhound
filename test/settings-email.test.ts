@@ -14,7 +14,7 @@ import { PLATFORM_GUIDE } from "~/lib/marketing/docs-platform";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;
@@ -233,8 +233,17 @@ describe("sender settings", () => {
       return buildEmailMessage(job, BASE).from;
     };
     expect(toEmailContext({ ...row } as never).merchantName).toBe("your subscription");
-    expect(fromHeaderFor(null)).not.toContain("your subscription");
-    expect(fromHeaderFor("Alex from Acme")).toContain("Alex from Acme");
+    expect(fromHeaderFor(null).name).not.toContain("your subscription");
+    expect(fromHeaderFor("Alex from Acme")).toEqual({
+      email: EMAIL_FROM_ADDRESS,
+      name: "Alex from Acme",
+    });
+    // Parentheses in an unquoted display name are an RFC 5322 comment: the binding refused
+    // "E2E Test (exempt) <...>" with "Invalid email user". The name travels as a structured field instead.
+    expect(fromHeaderFor("E2E Test (exempt)")).toEqual({
+      email: EMAIL_FROM_ADDRESS,
+      name: "E2E Test (exempt)",
+    });
   });
 });
 
@@ -250,7 +259,7 @@ describe("send test email", () => {
     expect(harness.sent).toHaveLength(1);
     const m = harness.sent[0];
     expect(m.to).toBe(USER_EMAIL);
-    expect(m.from).toBe(`Alex from Acme <${EMAIL_FROM_ADDRESS}>`);
+    expect(m.from).toEqual({ email: EMAIL_FROM_ADDRESS, name: "Alex from Acme" });
     expect(m.replyTo).toBe("help@acme.test");
     expect(m.subject.startsWith("[PREVIEW] ")).toBe(true);
     const rows = sqlite.prepare("SELECT status FROM email_sends WHERE account_id = ?").all(ACCOUNT);

@@ -7,7 +7,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // Customer mail carries the merchant's Reply-To when one is saved; read as it reaches env.EMAIL.send.
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;

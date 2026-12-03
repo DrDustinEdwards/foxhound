@@ -132,7 +132,7 @@ function fakeQueue() {
 }
 
 interface Sent {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;

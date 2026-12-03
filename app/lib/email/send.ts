@@ -67,7 +67,8 @@ export function buildEmailMessage(job: OutboundEmailJob, baseUrl: string): Email
         : { ...frame, bodyHtml: job.bodyHtml },
   );
   const message: EmailSendMessage = {
-    from: `${fromName} <${EMAIL_FROM_ADDRESS}>`,
+    // Structured, so a name like "Acme (US)" reaches the binding as a name, never parsed as an address.
+    from: { email: EMAIL_FROM_ADDRESS, name: fromName },
     to: job.to,
     subject: rendered.subject,
     html: rendered.html,
@@ -126,7 +127,7 @@ function renderTransactional(message: { to: string; subject: string; bodyHtml: s
 
 function authSenderMessage(to: string, rendered: Rendered, fromName: string): EmailSendMessage {
   return {
-    from: `${fromName} <${EMAIL_AUTH_SENDER_ADDRESS}>`,
+    from: { email: EMAIL_AUTH_SENDER_ADDRESS, name: fromName },
     to,
     subject: rendered.subject,
     html: rendered.html,

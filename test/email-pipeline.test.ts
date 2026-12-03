@@ -60,10 +60,10 @@ describe("buildEmailSendRow (compile against schema)", () => {
 
 describe("sendTransactionalEmail", () => {
   it("sends from the auth domain, never the dunning EMAIL_FROM_ADDRESS", async () => {
-    const sent: { from: string }[] = [];
+    const sent: { from: { email: string } }[] = [];
     const env = {
       EMAIL: {
-        send: async (message: { from: string }) => {
+        send: async (message: { from: { email: string } }) => {
           sent.push({ from: message.from });
         },
       },
@@ -76,7 +76,6 @@ describe("sendTransactionalEmail", () => {
     });
 
     expect(sent).toHaveLength(1);
-    expect(sent[0].from).toContain("noreply@auth.foxhoundapp.com");
-    expect(sent[0].from).not.toContain("recovery@send.foxhoundapp.com");
+    expect(sent[0].from.email).toBe("noreply@auth.foxhoundapp.com");
   });
 });

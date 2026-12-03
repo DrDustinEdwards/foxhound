@@ -86,7 +86,7 @@ const ALL_TYPES = [
 const CUSTOMER_TYPES = ALL_TYPES.slice(0, 12);
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;
@@ -390,11 +390,11 @@ describe("a send goes through the send module, with Reply-To, and is audited", (
     });
     const [dunning, winback, notice] = sent;
     for (const message of [dunning, winback]) {
-      expect(message.from).toMatch(new RegExp(`^${SENDER_NAME} <`));
+      expect(message.from.name).toBe(SENDER_NAME);
       expect(message.replyTo).toBe(REPLY_TO);
       expect(message.headers?.["List-Unsubscribe"]).toMatch(new RegExp(`^<${ORIGIN}/u/`));
     }
-    expect(notice.from).toMatch(/^Foxhound </);
+    expect(notice.from.name).toBe("Foxhound");
     expect(notice.replyTo).toBeUndefined();
   });
 

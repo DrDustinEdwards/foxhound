@@ -10,7 +10,7 @@ import { makeRateLimiterNamespace } from "./helpers/rate-limiter";
 // The sign-in mail's send, its named refusals, the link-confirm POST and the typed code.
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;

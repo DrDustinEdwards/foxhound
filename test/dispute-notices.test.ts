@@ -9,7 +9,13 @@ const harness = vi.hoisted(() => ({
   db: null as unknown,
   sqlite: null as unknown,
   seen: new Set<string>(),
-  sent: [] as { from: string; to: string; subject: string; html: string; text?: string }[],
+  sent: [] as {
+    from: { email: string; name: string };
+    to: string;
+    subject: string;
+    html: string;
+    text?: string;
+  }[],
   creditNotes: 0,
 }));
 
@@ -65,7 +71,13 @@ const env = {
   ENCRYPTION_KEY: "ab".repeat(32),
   BETTER_AUTH_URL: "https://foxhoundapp.test",
   EMAIL: {
-    send: async (m: { from: string; to: string; subject: string; html: string; text?: string }) => {
+    send: async (m: {
+      from: { email: string; name: string };
+      to: string;
+      subject: string;
+      html: string;
+      text?: string;
+    }) => {
       harness.sent.push(m);
       return { id: `msg_${harness.sent.length}` };
     },

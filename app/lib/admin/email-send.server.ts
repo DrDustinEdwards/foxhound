@@ -129,7 +129,7 @@ export function previewAdminEmail(
   return {
     type: type.type,
     audience: type.audience,
-    from: message.from,
+    from: `${message.from.name} <${message.from.email}>`,
     to: message.to,
     reply_to: message.replyTo ?? null,
     subject: message.subject,

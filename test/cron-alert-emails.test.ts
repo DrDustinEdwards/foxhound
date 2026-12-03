@@ -8,7 +8,7 @@ const NOW = new Date("2026-08-16T12:00:00.000Z");
 const BASE = "https://foxhound.example.com";
 
 interface Sent {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;

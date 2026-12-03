@@ -7,7 +7,13 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  sent: [] as { from: string; to: string; subject: string; html: string; headers?: unknown }[],
+  sent: [] as {
+    from: { email: string; name: string };
+    to: string;
+    subject: string;
+    html: string;
+    headers?: unknown;
+  }[],
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -29,7 +35,7 @@ const env = {
   BETTER_AUTH_URL: "https://foxhoundapp.test",
   EMAIL: {
     send: async (m: {
-      from: string;
+      from: { email: string; name: string };
       to: string;
       subject: string;
       html: string;

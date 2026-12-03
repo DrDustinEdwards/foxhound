@@ -103,7 +103,8 @@ interface Env extends SiteSecrets {
 // `text` beside `html` (workerd's EmailReplyMessageBuilder), and every message
 // Foxhound sends carries both, rendered from one Capsomer template.
 interface EmailSendMessage {
-  from: string;
+  /** The Email Service builder's `EmailAddress` (developers.cloudflare.com/email-service/api/send-emails/workers-api/). */
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;

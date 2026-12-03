@@ -8,7 +8,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // what its Unsubscribe does. The schedule, the claim and the numbers are weekly-digest.test.ts's.
 
 interface SentMessage {
-  from: string;
+  from: { email: string; name: string };
   to: string;
   subject: string;
   html: string;
@@ -154,7 +154,7 @@ describe("the digest mail", () => {
     expect(harness.sent).toHaveLength(1);
     const m = harness.sent[0];
     expect(m.to).toBe(OWNER);
-    expect(m.from).toMatch(/^Foxhound </);
+    expect(m.from.name).toBe("Foxhound");
     expect(m.subject).toBe("Your weekly platform report: November 2");
     // No Reply-To, though the merchant saved one.
     expect(m.replyTo).toBeUndefined();
