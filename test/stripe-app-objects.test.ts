@@ -1,17 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  accounts,
-  disputes,
-  failedPayments,
-  recoveredPayments,
-  recoverySteps,
-} from "~/db";
-import {
-  customerPanel,
-  invoicePanel,
-  paymentPanel,
-} from "~/lib/stripe-app/objects.server";
+import { accounts, disputes, failedPayments, recoveredPayments, recoverySteps } from "~/db";
+import { customerPanel, invoicePanel, paymentPanel } from "~/lib/stripe-app/objects.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -49,17 +39,15 @@ async function seeded() {
     detectedAt: new Date(AT.getTime() - (o.daysAgo ?? 0) * DAY),
     isRenewalNoise: false,
   });
-  await db
-    .insert(failedPayments)
-    .values([
-      payment("fp_old", { invoice: "in_1", status: "recovered", daysAgo: 30 }),
-      payment("fp_new", { invoice: "in_1" }),
-      payment("fp_other", {
-        accountId: "acc_2",
-        invoice: "in_2",
-        customer: "cus_a",
-      }),
-    ]);
+  await db.insert(failedPayments).values([
+    payment("fp_old", { invoice: "in_1", status: "recovered", daysAgo: 30 }),
+    payment("fp_new", { invoice: "in_1" }),
+    payment("fp_other", {
+      accountId: "acc_2",
+      invoice: "in_2",
+      customer: "cus_a",
+    }),
+  ]);
   await db.insert(recoveredPayments).values({
     id: "rp_1",
     accountId: "acc_1",
@@ -70,12 +58,7 @@ async function seeded() {
     recoveryMethod: "retry",
     attributionKind: "foxhound_retry",
   });
-  const step = (
-    id: string,
-    n: number,
-    dayOffset: number,
-    executed: boolean,
-  ) => ({
+  const step = (id: string, n: number, dayOffset: number, executed: boolean) => ({
     id,
     accountId: "acc_1",
     failedPaymentId: "fp_new",
@@ -86,11 +69,7 @@ async function seeded() {
   });
   await db
     .insert(recoverySteps)
-    .values([
-      step("s1", 1, 0, true),
-      step("s3", 3, 5, false),
-      step("s2", 2, 2, false),
-    ]);
+    .values([step("s1", 1, 0, true), step("s3", 3, 5, false), step("s2", 2, 2, false)]);
   const dispute = (id: string, accountId: string) => ({
     id,
     accountId,
@@ -106,9 +85,7 @@ async function seeded() {
     evidenceDeadline: new Date(AT.getTime() + 3 * DAY),
     createdAt: AT,
   });
-  await db
-    .insert(disputes)
-    .values([dispute("d_1", "acc_1"), dispute("d_2", "acc_2")]);
+  await db.insert(disputes).values([dispute("d_1", "acc_1"), dispute("d_2", "acc_2")]);
   return db;
 }
 

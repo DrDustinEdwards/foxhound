@@ -8,21 +8,14 @@ import { and, desc, eq, isNull, type SQL } from "drizzle-orm";
 import { disputes, failedPayments, recoveredPayments, type Db } from "~/db";
 import { canApproveDispute } from "~/lib/disputes/approval";
 import { NARRATIVE_FIELD, evidenceFieldLabel } from "~/lib/disputes/detail";
-import {
-  EVIDENCE_FILE_FIELD,
-  fileNameFromPath,
-} from "~/lib/disputes/evidence-files";
+import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail } from "~/lib/disputes/queries.server";
 import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import type { DisputeState } from "~/lib/constants";
 
-import type {
-  PanelDispute,
-  PanelDisputeReview,
-  PanelRecovery,
-} from "./panel-types";
+import type { PanelDispute, PanelDisputeReview, PanelRecovery } from "./panel-types";
 
 /** How many of a customer's recoveries and disputes a panel lists, newest first. */
 const PANEL_ROWS = 10;
@@ -45,13 +38,7 @@ async function recoveriesWhere(
       detectedAt: failedPayments.detectedAt,
     })
     .from(failedPayments)
-    .where(
-      and(
-        eq(failedPayments.accountId, accountId),
-        isNull(failedPayments.deletedAt),
-        match,
-      ),
-    )
+    .where(and(eq(failedPayments.accountId, accountId), isNull(failedPayments.deletedAt), match))
     .orderBy(desc(failedPayments.detectedAt))
     .limit(limit);
   const ids = rows.map((r) => r.id);
@@ -93,9 +80,7 @@ async function recoveriesWhere(
       stepsSent: own.length - waiting.length,
       stepsTotal: own.length,
       nextStepAt:
-        r.status === "active" && waiting.length > 0
-          ? new Date(waiting[0]!).toISOString()
-          : null,
+        r.status === "active" && waiting.length > 0 ? new Date(waiting[0]!).toISOString() : null,
       recoveredCents: paid?.cents ?? null,
       recoveredAt: iso(paid?.at ?? null),
       path: `/recovery/payments/${r.id}`,
@@ -118,11 +103,7 @@ export async function invoicePanel(
   return recovery ?? null;
 }
 
-async function disputesWhere(
-  db: Db,
-  accountId: string,
-  match: SQL,
-): Promise<PanelDispute[]> {
+async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<PanelDispute[]> {
   const rows = await db
     .select({
       id: disputes.id,
@@ -155,12 +136,7 @@ export async function customerPanel(
   customerId: string,
 ): Promise<{ recoveries: PanelRecovery[]; disputes: PanelDispute[] }> {
   const [recoveries, found] = await Promise.all([
-    recoveriesWhere(
-      db,
-      accountId,
-      eq(failedPayments.stripeCustomerId, customerId),
-      PANEL_ROWS,
-    ),
+    recoveriesWhere(db, accountId, eq(failedPayments.stripeCustomerId, customerId), PANEL_ROWS),
     disputesWhere(db, accountId, eq(disputes.stripeCustomerId, customerId)),
   ]);
   return { recoveries, disputes: found };
@@ -187,28 +163,16 @@ export async function disputeReview(
   disputeId: string,
   canApprove: boolean,
 ): Promise<PanelDisputeReview | null> {
-  const [dispute] = await disputesWhere(
-    db,
-    accountId,
-    eq(disputes.id, disputeId),
-  );
-  const detail = dispute
-    ? await getDisputeDetail(db, accountId, disputeId)
-    : null;
+  const [dispute] = await disputesWhere(db, accountId, eq(disputes.id, disputeId));
+  const detail = dispute ? await getDisputeDetail(db, accountId, disputeId) : null;
   if (!dispute || !detail) return null;
   const filled = detail.evidence.filter((e) => e.fieldValue.trim() !== "");
-  const approvable =
-    !detail.approval && canApproveDispute(dispute.state as DisputeState);
+  const approvable = !detail.approval && canApproveDispute(dispute.state as DisputeState);
   return {
     dispute,
-    narrative:
-      filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",
+    narrative: filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",
     fields: filled
-      .filter(
-        (e) =>
-          e.fieldName !== NARRATIVE_FIELD &&
-          e.fieldName !== EVIDENCE_FILE_FIELD,
-      )
+      .filter((e) => e.fieldName !== NARRATIVE_FIELD && e.fieldName !== EVIDENCE_FILE_FIELD)
       .map((e) => ({
         label: evidenceFieldLabel(e.fieldName),
         value: e.fieldValue,

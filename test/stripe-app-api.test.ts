@@ -16,19 +16,14 @@ const harness = vi.hoisted(() => ({
     disputeId: string;
     approver: unknown;
   }[],
-  approval: { ok: true } as
-    | { ok: true }
-    | { ok: false; error: string; status: 400 | 409 | 500 },
+  approval: { ok: true } as { ok: true } | { ok: false; error: string; status: 400 | 409 | 500 },
 }));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
 vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { build: (db: unknown) => unknown[] },
-  ) => {
+  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
     await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
       write.build(harness.db),
     );
@@ -56,8 +51,7 @@ vi.mock("~/lib/disputes/owner-approval.server", () => ({
   },
 }));
 
-const { stripeAppReply, signedPayload } =
-  await import("~/lib/stripe-app/api.server");
+const { stripeAppReply, signedPayload } = await import("~/lib/stripe-app/api.server");
 const { requestLink } = await import("~/lib/stripe-app/link.server");
 const schema = await import("~/db/schema");
 const { user } = await import("~/db");
@@ -93,9 +87,7 @@ async function seed() {
   const { db } = createInMemoryDb();
   harness.db = db;
   const at = new Date("2026-11-30T00:00:00.000Z");
-  await db
-    .insert(schema.accounts)
-    .values({ id: "acc_1", name: "Acme", createdAt: at });
+  await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme", createdAt: at });
   await db.insert(schema.stripeConnections).values({
     id: "conn_1",
     accountId: "acc_1",
@@ -113,17 +105,11 @@ describe("/api/stripe-app/*", () => {
     );
     expect(res.status).toBe(204);
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    expect(res.headers.get("Access-Control-Allow-Headers")).toContain(
-      "Stripe-Signature",
-    );
+    expect(res.headers.get("Access-Control-Allow-Headers")).toContain("Stripe-Signature");
   });
 
   it("refuses everything until the signing secret is set", async () => {
-    const res = await stripeAppReply(
-      post(body, await signed()),
-      {} as Env,
-      PATH,
-    );
+    const res = await stripeAppReply(post(body, await signed()), {} as Env, PATH);
     expect(res.status).toBe(503);
   });
 
@@ -131,26 +117,12 @@ describe("/api/stripe-app/*", () => {
     await seed();
     expect((await stripeAppReply(post(body, ""), env, PATH)).status).toBe(401);
     expect(
-      (
-        await stripeAppReply(
-          post(body, await signed(caller, "absec_other")),
-          env,
-          PATH,
-        )
-      ).status,
+      (await stripeAppReply(post(body, await signed(caller, "absec_other")), env, PATH)).status,
     ).toBe(401);
     const forged = { ...body, account_id: "acct_other" };
+    expect((await stripeAppReply(post(forged, await signed()), env, PATH)).status).toBe(401);
     expect(
-      (await stripeAppReply(post(forged, await signed()), env, PATH)).status,
-    ).toBe(401);
-    expect(
-      (
-        await stripeAppReply(
-          post({ user_id: "usr_1" }, await signed()),
-          env,
-          PATH,
-        )
-      ).status,
+      (await stripeAppReply(post({ user_id: "usr_1" }, await signed()), env, PATH)).status,
     ).toBe(400);
   });
 
@@ -180,9 +152,7 @@ describe("/api/stripe-app/*", () => {
     };
     expect(unlinked.linked).toBe(false);
     expect(unlinked.pendingEmail).toBeNull();
-    expect(
-      unlinked.linkUrl.startsWith("https://foxhoundapp.com/stripe-app/link?t="),
-    ).toBe(true);
+    expect(unlinked.linkUrl.startsWith("https://foxhoundapp.com/stripe-app/link?t=")).toBe(true);
   });
 
   it("attaches a waiting claim only on the app's signed confirm, and shows whose sign-in asked", async () => {
@@ -202,11 +172,7 @@ describe("/api/stripe-app/*", () => {
       stripeAccountId: "acct_s",
       livemode: false,
     });
-    const waiting = await stripeAppReply(
-      post(testBody, await signed(test)),
-      env,
-      PATH,
-    );
+    const waiting = await stripeAppReply(post(testBody, await signed(test)), env, PATH);
     expect(await waiting.json()).toMatchObject({
       linked: false,
       pendingEmail: "d@example.com",
@@ -230,12 +196,7 @@ describe("/api/stripe-app/*", () => {
   it("gives a linked account the console's headline figures, and refuses an unlinked one", async () => {
     await seed();
     const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
-    const payment = (
-      id: string,
-      amountCents: number,
-      currency: string,
-      status: string,
-    ) => ({
+    const payment = (id: string, amountCents: number, currency: string, status: string) => ({
       id,
       accountId: "acc_1",
       stripeEventId: `evt_${id}`,
@@ -266,11 +227,7 @@ describe("/api/stripe-app/*", () => {
       attributionKind: "foxhound_retry",
     });
     const SUMMARY = "/api/stripe-app/summary";
-    const res = await stripeAppReply(
-      post(body, await signed(), SUMMARY),
-      env,
-      SUMMARY,
-    );
+    const res = await stripeAppReply(post(body, await signed(), SUMMARY), env, SUMMARY);
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await res.json()).toEqual({
@@ -314,23 +271,11 @@ describe("/api/stripe-app/*", () => {
 
     expect((await ask("invoice", { object_id: "cus_x" })).status).toBe(400);
     expect((await ask("customer", {})).status).toBe(400);
-    expect(
-      (await ask("customer", { object_id: `cus_${"x".repeat(300)}` })).status,
-    ).toBe(400);
-    const unlinked = await ask(
-      "invoice",
-      { object_id: "in_1" },
-      { ...caller, livemode: false },
-    );
+    expect((await ask("customer", { object_id: `cus_${"x".repeat(300)}` })).status).toBe(400);
+    const unlinked = await ask("invoice", { object_id: "in_1" }, { ...caller, livemode: false });
     expect(unlinked.status).toBe(409);
     expect(
-      (
-        await ask(
-          "customer",
-          { object_id: "cus_1" },
-          { ...caller, livemode: false },
-        )
-      ).status,
+      (await ask("customer", { object_id: "cus_1" }, { ...caller, livemode: false })).status,
     ).toBe(409);
   });
 
@@ -338,13 +283,7 @@ describe("/api/stripe-app/*", () => {
     const other = "/api/stripe-app/nope";
     expect((await stripeAppReply(post(body, ""), env, other)).status).toBe(404);
     expect(
-      (
-        await stripeAppReply(
-          new Request(`https://foxhoundapp.com${PATH}`),
-          env,
-          PATH,
-        )
-      ).status,
+      (await stripeAppReply(new Request(`https://foxhoundapp.com${PATH}`), env, PATH)).status,
     ).toBe(405);
   });
 });
@@ -362,9 +301,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
     harness.approval = { ok: true };
     const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
     const at = new Date("2026-11-30T00:00:00.000Z");
-    await db
-      .insert(user)
-      .values({ id: "u_1", name: "D", email: "d@example.com" });
+    await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
     await db.insert(schema.accountMembers).values({
       id: "m_1",
       accountId: "acc_1",
@@ -407,11 +344,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
     await db
       .insert(schema.disputeEvidence)
       .values([
-        evidence(
-          "e_1",
-          "uncategorized_text",
-          "The customer received the order.",
-        ),
+        evidence("e_1", "uncategorized_text", "The customer received the order."),
         evidence("e_2", "shipping_tracking_number", "1Z999"),
         evidence("e_3", "file_upload", "evidence/acc_1/d_1/receipt.pdf"),
         evidence("e_4", "customer_name", " "),
@@ -463,9 +396,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
   it("lets a Stripe user Foxhound does not know as the owner read the dispute but never approve it", async () => {
     await seedDispute("usr_1");
     const other = { ...caller, userId: "usr_2" };
-    expect(
-      await (await ask("dispute", { dispute_id: "d_1" }, other)).json(),
-    ).toMatchObject({
+    expect(await (await ask("dispute", { dispute_id: "d_1" }, other)).json()).toMatchObject({
       approvable: true,
       canApprove: false,
     });
@@ -513,13 +444,8 @@ describe("the gateway", () => {
   it("would refuse the extension's calls without the worker's exemption for the app's prefix", () => {
     // site-runtime's default block refuses them; workers/app.ts names the prefix in crossSiteExempt.
     expect(refuseCrossSite(crossSite(PATH))?.status).toBe(403);
-    const worker = readFileSync(
-      new URL("../workers/app.ts", import.meta.url),
-      "utf8",
-    );
-    expect(worker).toContain(
-      'crossSiteExempt: ["/api/auth/", "/api/stripe-app/"]',
-    );
+    const worker = readFileSync(new URL("../workers/app.ts", import.meta.url), "utf8");
+    expect(worker).toContain('crossSiteExempt: ["/api/auth/", "/api/stripe-app/"]');
   });
 
   it("answers no unsigned cross-site call on any route under the exempt prefix", async () => {
@@ -536,13 +462,9 @@ describe("the gateway", () => {
     ];
     for (const route of routes) {
       const path = `/api/stripe-app/${route}`;
-      expect((await stripeAppReply(crossSite(path), env, path)).status).toBe(
-        401,
-      );
+      expect((await stripeAppReply(crossSite(path), env, path)).status).toBe(401);
       const other = await signed(caller, "absec_other");
-      expect(
-        (await stripeAppReply(crossSite(path, other), env, path)).status,
-      ).toBe(401);
+      expect((await stripeAppReply(crossSite(path, other), env, path)).status).toBe(401);
     }
     expect(harness.approvals).toEqual([]);
   });

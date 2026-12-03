@@ -20,19 +20,8 @@ import { resolveConnection } from "~/lib/webhooks/lookups";
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 import { getDisputeDetail } from "~/lib/disputes/queries.server";
 
-import {
-  confirmLink,
-  linkUrl,
-  owningCaller,
-  pendingClaim,
-  type AppInstall,
-} from "./link.server";
-import {
-  customerPanel,
-  disputeReview,
-  invoicePanel,
-  paymentPanel,
-} from "./objects.server";
+import { confirmLink, linkUrl, owningCaller, pendingClaim, type AppInstall } from "./link.server";
+import { customerPanel, disputeReview, invoicePanel, paymentPanel } from "./objects.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
@@ -66,8 +55,7 @@ function readSignedFields(body: unknown): StripeAppCaller | null {
   const { livemode, user_id, account_id } = body as Record<string, unknown>;
   if (typeof livemode !== "boolean") return null;
   if (typeof user_id !== "string" || !user_id.startsWith("usr_")) return null;
-  if (typeof account_id !== "string" || !account_id.startsWith("acct_"))
-    return null;
+  if (typeof account_id !== "string" || !account_id.startsWith("acct_")) return null;
   return { userId: user_id, stripeAccountId: account_id, livemode };
 }
 
@@ -107,11 +95,7 @@ const installOf = (caller: StripeAppCaller): AppInstall => ({
  *  is not: the link that lets the person ask to link it (/stripe-app/link), and the email of a sign-in that has
  *  asked and is waiting for this app to confirm. */
 async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
-  const resolved = await resolveConnection(
-    env,
-    caller.stripeAccountId,
-    caller.livemode,
-  );
+  const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
   if (!resolved) {
     const install = installOf(caller);
     let url: string;
@@ -146,21 +130,13 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
 async function confirm(env: Env, caller: StripeAppCaller): Promise<Response> {
   const result = await confirmLink(env, installOf(caller), caller.userId);
   if (!result) return reply({ error: "no_pending_link" }, 409);
-  if (!result.ok)
-    return reply({ error: "link_refused", reason: result.plan.kind }, 409);
+  if (!result.ok) return reply({ error: "link_refused", reason: result.plan.kind }, 409);
   return status(env, caller);
 }
 
 /** The linked Foxhound account for a read, or the refusal to send instead. */
-async function linkedAccount(
-  env: Env,
-  caller: StripeAppCaller,
-): Promise<string | Response> {
-  const resolved = await resolveConnection(
-    env,
-    caller.stripeAccountId,
-    caller.livemode,
-  );
+async function linkedAccount(env: Env, caller: StripeAppCaller): Promise<string | Response> {
+  const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
   return resolved ? resolved.accountId : reply({ error: "not_linked" }, 409);
 }
 
@@ -172,12 +148,7 @@ async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
   const db = getDb(env);
   const nowMs = Date.now();
   const stats = await getRecoveryStats(db, accountId, nowMs);
-  const { hero, tiles } = await getConsoleView(
-    db,
-    accountId,
-    nowMs,
-    stats.recoveryRatePct,
-  );
+  const { hero, tiles } = await getConsoleView(db, accountId, nowMs, stats.recoveryRatePct);
   return reply({
     livemode: caller.livemode,
     recoveredThisMonth: tiles.recoveredThisMonth,
@@ -194,9 +165,7 @@ async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
  *  because every read under it is scoped to the signed caller's own linked account. */
 function objectId(body: unknown, prefixes: readonly string[]): string | null {
   const id = (body as { object_id?: unknown }).object_id;
-  return typeof id === "string" &&
-    prefixes.some((p) => id.startsWith(p)) &&
-    id.length <= 255
+  return typeof id === "string" && prefixes.some((p) => id.startsWith(p)) && id.length <= 255
     ? id
     : null;
 }
@@ -207,11 +176,7 @@ const panelRoute =
     prefixes: readonly string[],
     read: (db: Db, accountId: string, objectId: string) => Promise<unknown>,
   ) =>
-  async (
-    env: Env,
-    caller: StripeAppCaller,
-    body: unknown,
-  ): Promise<Response> => {
+  async (env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> => {
     const id = objectId(body, prefixes);
     if (!id) return reply({ error: "bad_request" }, 400);
     const accountId = await linkedAccount(env, caller);
@@ -240,11 +205,7 @@ async function disputeCall(env: Env, caller: StripeAppCaller, body: unknown) {
 }
 
 /** POST /api/stripe-app/dispute: one dispute's saved evidence, and whether this caller may approve it. */
-async function dispute(
-  env: Env,
-  caller: StripeAppCaller,
-  body: unknown,
-): Promise<Response> {
+async function dispute(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
   const call = await disputeCall(env, caller, body);
   if (call instanceof Response) return call;
   const review = await disputeReview(
@@ -259,29 +220,15 @@ async function dispute(
 /** POST /api/stripe-app/approve: the owner approves the dispute's saved evidence and Foxhound submits it to Stripe,
  *  by the same path and rules as the dispute page's Approve and submit. Only a Stripe user who linked the app as the
  *  account's owner can; anyone else is refused before the dispute is read. */
-async function approve(
-  env: Env,
-  caller: StripeAppCaller,
-  body: unknown,
-): Promise<Response> {
+async function approve(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
   const call = await disputeCall(env, caller, body);
   if (call instanceof Response) return call;
   if (!call.owner) return reply({ error: "not_owner" }, 403);
   const db = getDb(env);
   const detail = await getDisputeDetail(db, call.accountId, call.disputeId);
   if (!detail) return reply({ error: "not_found" }, 404);
-  const result = await submitOwnerApproval(
-    db,
-    env,
-    call.accountId,
-    detail,
-    call.owner,
-  );
-  if (!result.ok)
-    return reply(
-      { error: "approve_failed", reason: result.error },
-      result.status,
-    );
+  const result = await submitOwnerApproval(db, env, call.accountId, detail, call.owner);
+  if (!result.ok) return reply({ error: "approve_failed", reason: result.error }, result.status);
   return reply(await disputeReview(db, call.accountId, call.disputeId, true));
 }
 
@@ -315,8 +262,7 @@ export async function stripeAppReply(
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   const handler = ROUTES[pathname.slice(STRIPE_APP_PREFIX.length)];
   if (!handler) return reply({ error: "not_found" }, 404);
-  if (request.method !== "POST")
-    return reply({ error: "method_not_allowed" }, 405);
+  if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
   // Fail closed until the app's signing secret is set: nothing here answers an unsigned caller.
   const secret = env.STRIPE_APP_SECRET;
   if (!secret) return reply({ error: "not_configured" }, 503);
@@ -325,8 +271,7 @@ export async function stripeAppReply(
   try {
     body = await readJson(request, BODY_MAX_BYTES);
   } catch (err) {
-    if (err instanceof Response)
-      return reply({ error: "bad_request" }, err.status);
+    if (err instanceof Response) return reply({ error: "bad_request" }, err.status);
     return reply({ error: "bad_request" }, 400);
   }
   const caller = readSignedFields(body);

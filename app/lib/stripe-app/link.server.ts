@@ -6,10 +6,7 @@
 // active account, or a new one when they have none. A sandbox install always gets its own new account, billing
 // exempt with customer emails off, so test data never sits beside a live merchant's.
 
-import {
-  readSignedToken,
-  signToken,
-} from "@dustinedwards/site-runtime/signed-token";
+import { readSignedToken, signToken } from "@dustinedwards/site-runtime/signed-token";
 import { and, eq, gt, isNull } from "drizzle-orm";
 
 import {
@@ -51,11 +48,7 @@ interface LinkTokenPayload extends AppInstall {
 }
 
 /** The address the onboarding view opens, carrying the install it was signed for. */
-export async function linkUrl(
-  env: Env,
-  origin: string,
-  install: AppInstall,
-): Promise<string> {
+export async function linkUrl(env: Env, origin: string, install: AppInstall): Promise<string> {
   const payload: LinkTokenPayload = {
     purpose: LINK_PURPOSE,
     ...install,
@@ -74,25 +67,17 @@ export async function readLinkToken(
   if (!token) return null;
   let parsed: Partial<LinkTokenPayload> | null;
   try {
-    parsed = (await readSignedToken(
-      linkKeys(env),
-      token,
-    )) as Partial<LinkTokenPayload> | null;
+    parsed = (await readSignedToken(linkKeys(env), token)) as Partial<LinkTokenPayload> | null;
   } catch {
     // No link key is set: no link can be read.
     return null;
   }
   if (!parsed || parsed.purpose !== LINK_PURPOSE) return null;
-  if (
-    typeof parsed.stripeAccountId !== "string" ||
-    !parsed.stripeAccountId.startsWith("acct_")
-  ) {
+  if (typeof parsed.stripeAccountId !== "string" || !parsed.stripeAccountId.startsWith("acct_")) {
     return null;
   }
-  if (typeof parsed.livemode !== "boolean" || typeof parsed.iat !== "number")
-    return null;
-  if (now - parsed.iat > LINK_MAX_AGE_MS || parsed.iat > now + 60_000)
-    return null;
+  if (typeof parsed.livemode !== "boolean" || typeof parsed.iat !== "number") return null;
+  if (now - parsed.iat > LINK_MAX_AGE_MS || parsed.iat > now + 60_000) return null;
   return { stripeAccountId: parsed.stripeAccountId, livemode: parsed.livemode };
 }
 
@@ -136,10 +121,7 @@ export async function planLink(
       : { kind: "held_elsewhere" };
   }
   if (!install.livemode) return { kind: "create", sandbox: true };
-  const active: Membership | null = resolveActiveMembershipFrom(
-    memberships,
-    activeAccountId,
-  );
+  const active: Membership | null = resolveActiveMembershipFrom(memberships, activeAccountId);
   if (!active) return { kind: "create", sandbox: false };
   if (active.role !== MEMBER_ROLE.OWNER)
     return { kind: "not_owner", accountName: active.accountName };
@@ -151,10 +133,7 @@ export async function planLink(
 }
 
 /** The Stripe account's display name, read in the install's own mode; null when it cannot be read. */
-async function stripeAccountName(
-  env: Env,
-  install: AppInstall,
-): Promise<string | null> {
+async function stripeAccountName(env: Env, install: AppInstall): Promise<string | null> {
   try {
     const stripe = await stripeForConnection(env, {
       kind: "app",
@@ -164,19 +143,13 @@ async function stripeAccountName(
     });
     if (!stripe) return null;
     const account = await stripe.accounts.retrieve(install.stripeAccountId);
-    return (
-      account.business_profile?.name ??
-      account.settings?.dashboard?.display_name ??
-      null
-    );
+    return account.business_profile?.name ?? account.settings?.dashboard?.display_name ?? null;
   } catch {
     return null;
   }
 }
 
-export type LinkResult =
-  | { ok: true; accountId: string }
-  | { ok: false; plan: LinkPlan };
+export type LinkResult = { ok: true; accountId: string } | { ok: false; plan: LinkPlan };
 
 /** Make the link the plan offers. Planned again here, so a claim made earlier cannot act on a stale plan. */
 async function linkInstall(
@@ -188,8 +161,7 @@ async function linkInstall(
 ): Promise<LinkResult> {
   const plan = await planLink(env, userId, activeAccountId, install);
   if (plan.kind === "linked") return { ok: true, accountId: plan.accountId };
-  if (plan.kind !== "join" && plan.kind !== "create")
-    return { ok: false, plan };
+  if (plan.kind !== "join" && plan.kind !== "create") return { ok: false, plan };
 
   const stripeName = await stripeAccountName(env, install);
   const accountId = plan.kind === "join" ? plan.accountId : crypto.randomUUID();
@@ -227,15 +199,12 @@ async function linkInstall(
                 liveSendsEnabled: false,
               }),
               tx.insert(stripeConnections).values(connection),
-              tx
-                .insert(accountMembers)
-                .values(ownerMembership(accountId, userId, now)),
+              tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
             ],
     });
     if (!applied) return { ok: false, plan: { kind: "held_elsewhere" } };
   } catch (err) {
-    if (isLiveAttachmentConflict(err))
-      return { ok: false, plan: { kind: "held_elsewhere" } };
+    if (isLiveAttachmentConflict(err)) return { ok: false, plan: { kind: "held_elsewhere" } };
     throw err;
   }
   return { ok: true, accountId };
@@ -276,11 +245,7 @@ const claimFor = (install: AppInstall) =>
   );
 
 /** The install's fresh claim, with the email of the sign-in that made it, for the app to show before confirming. */
-export async function pendingClaim(
-  env: Env,
-  install: AppInstall,
-  now = Date.now(),
-) {
+export async function pendingClaim(env: Env, install: AppInstall, now = Date.now()) {
   const [row] = await getDb(env)
     .select({
       userId: stripeAppLinkClaims.userId,
@@ -290,10 +255,7 @@ export async function pendingClaim(
     .from(stripeAppLinkClaims)
     .innerJoin(user, eq(user.id, stripeAppLinkClaims.userId))
     .where(
-      and(
-        claimFor(install),
-        gt(stripeAppLinkClaims.createdAt, new Date(now - LINK_MAX_AGE_MS)),
-      ),
+      and(claimFor(install), gt(stripeAppLinkClaims.createdAt, new Date(now - LINK_MAX_AGE_MS))),
     )
     .limit(1);
   return row ?? null;
@@ -310,13 +272,7 @@ export async function confirmLink(
 ): Promise<LinkResult | null> {
   const claim = await pendingClaim(env, install, now.getTime());
   if (!claim) return null;
-  const result = await linkInstall(
-    env,
-    claim.userId,
-    claim.activeAccountId,
-    install,
-    now,
-  );
+  const result = await linkInstall(env, claim.userId, claim.activeAccountId, install, now);
   const db = getDb(env);
   if (result.ok) {
     const caller = {
@@ -335,11 +291,7 @@ export async function confirmLink(
           stripeAppUsers.stripeAccountId,
           stripeAppUsers.livemode,
         ],
-        set: {
-          accountId: caller.accountId,
-          userId: caller.userId,
-          createdAt: now,
-        },
+        set: { accountId: caller.accountId, userId: caller.userId, createdAt: now },
       });
   }
   await db.delete(stripeAppLinkClaims).where(claimFor(install));
