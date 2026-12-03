@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.28",
-    "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@cloudflare/workers-oauth-provider": "1.4.0",
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.1",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v0.19.1",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.52.0",
