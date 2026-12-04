@@ -3,13 +3,12 @@ import { ErrorPage } from "capsomer/react/error-page";
 import { ButtonLink } from "capsomer/react/link";
 import { copyright } from "capsomer/behavior/family-footer";
 
-import { WITHDRAWN_BLOG_HEADING, WITHDRAWN_BLOG_REASON } from "~/lib/blog/withdrawn";
 import { errorDetails } from "~/lib/errors/boundary-message";
 import "~/error-page.css";
 
 import { headerLogo } from "./header-logo";
 
-// The pieces of the root ErrorBoundary that Capsomer's ErrorPage does not draw: Foxhound's wordmark bar and footer, its words and extra ways out (`actions`), and the 410 withdrawal's heading and reason (`gone`). It lives here because root.tsx cannot be imported in the test environment: it pulls app.css, two `?url` font assets and lib/theme.server, which reaches D1.
+// The pieces of the root ErrorBoundary that Capsomer's ErrorPage does not draw: Foxhound's wordmark bar and footer, its words and extra ways out (`actions`), and where a 410 page sends the reader (`gone`). It lives here because root.tsx cannot be imported in the test environment: it pulls app.css, two `?url` font assets and lib/theme.server, which reaches D1.
 
 // The bar carries only the wordmark linking home. It is drawn here rather than by Capsomer's SiteHeader: with no sections, switchers or account, SiteHeader still renders its phone Menu button, a control that does nothing. So the bar takes the header's look by tokens: Foxhound's dark chrome band in both themes, 56px, 24px sides, and the header's wordmark (headerLogo) with the x in the band's amber. It reads no loader data, so ErrorPage can take it as siteHeader.
 export function ErrorBar() {
@@ -49,16 +48,13 @@ export function errorActions() {
   return <ButtonLink href="/recovery/dashboard">Go to dashboard</ButtonLink>;
 }
 
-// 410 is the withdrawal status in this app, and the only thrower is the blog post route. It is a deliberate editorial act, so ErrorPage draws it as its gone page: no alert and no retry, the withdrawal's heading and reason, and one destination, the blog. Not "try again", which offers a retry of a URL that will never answer, and not "go to dashboard", an app link on an anonymous marketing page.
+// 410 is a deleted post's tombstone (site-api's tombstoned() in workers/app.ts). It is a deliberate editorial act, so ErrorPage draws it as its gone page with its own heading: no alert and no retry, and one destination, the blog. Not "try again", which offers a retry of a URL that will never answer, and not "go to dashboard", an app link on an anonymous marketing page.
 const GONE = { href: "/blog", label: "Read the blog" };
 
 // A missed address or a blog post's error, inside the marketing layout: its catch-all route (routes/not-found.tsx) and the blog post route use this as their ErrorBoundary, so the page keeps the site's own header, with the visitor's real signed-in state, and footer. The layout already renders the one main, so ErrorPage is a div. Anything thrown outside the marketing layout still reaches the root boundary's bar.
 export function MarketingError({ error }: { error: unknown }) {
   const status = isRouteErrorResponse(error) ? error.status : null;
-  const words =
-    status === 410
-      ? { title: WITHDRAWN_BLOG_HEADING, text: WITHDRAWN_BLOG_REASON }
-      : errorWords(error, import.meta.env.DEV);
+  const words = status === 410 ? {} : errorWords(error, import.meta.env.DEV);
   return (
     <div className="fh-cap fh-error-page" data-cap-site="foxhound" data-family="amber">
       <ErrorPage

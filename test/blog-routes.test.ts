@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { blogPosts, blogSlugRedirects } from "~/db";
 import type { Db } from "~/db";
 import type { BlogPostSummary } from "~/lib/blog/queries.server";
-import { WITHDRAWN_BLOG_MESSAGE, WITHDRAWN_BLOG_SLUGS } from "~/lib/blog/withdrawn";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -100,17 +99,8 @@ async function thrownFrom(slug: string): Promise<unknown> {
   );
 }
 
-// 410, not 301: a redirect to the blog index would assert a replacement that does not exist.
 describe("/blog/:slug loader", () => {
-  it("answers 410 for both withdrawn posts, and 404 (not 410) for an unknown slug", async () => {
-    // An empty list would make the loop assert nothing.
-    expect(WITHDRAWN_BLOG_SLUGS).toHaveLength(2);
-    for (const slug of WITHDRAWN_BLOG_SLUGS) {
-      const res = (await thrownFrom(slug)) as Response;
-      expect(res, `${slug} did not respond`).toBeInstanceOf(Response);
-      expect(res.status, `${slug} is not 410`).toBe(410);
-      expect(await res.text()).toBe(WITHDRAWN_BLOG_MESSAGE);
-    }
+  it("answers 404 for an unknown slug", async () => {
     expect(((await thrownFrom("a-post-that-never-existed")) as Response).status).toBe(404);
   });
 

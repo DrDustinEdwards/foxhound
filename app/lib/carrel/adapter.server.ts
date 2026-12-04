@@ -26,7 +26,6 @@ import {
   setTrashed,
   updatePostWithVersion,
 } from "~/lib/blog/admin-queries.server";
-import { isWithdrawnBlogSlug } from "~/lib/blog/withdrawn";
 import { isSlug, uniqueSlug } from "@drdustinedwards/site-helpers/slug";
 
 import { serializePostSource, type PostSource } from "./source";
@@ -309,12 +308,6 @@ export function carrelAdapter(
         if (!isSlug(newId)) {
           throw new RefusedError(
             "A post's id is its address, /blog/<id>: lower case letters and digits, joined by single hyphens.",
-          );
-        }
-        // A withdrawn post's address answers 410 before any post does.
-        if (isWithdrawnBlogSlug(newId)) {
-          throw new RefusedError(
-            `/blog/${newId} is kept for an older post, so no post can take it.`,
           );
         }
         const taken = await db
