@@ -7,14 +7,13 @@ import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { getAllPublishedPosts } from "~/lib/blog/queries.server";
 import { loadPageDates } from "~/lib/page-dates.server";
-import { COMPETITOR_ORDER } from "~/lib/compare/competitors";
 import { DECLINE_CODES, DECLINE_CODES_PATH, declineCodePath } from "~/lib/decline-codes/codes";
 import { DOC_GUIDES } from "~/lib/marketing/docs-content";
 import { siteUrl } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/sitemap";
 
-// The ONE /sitemap.xml resource route (no sitemap-index pattern). Sources concatenated into one <urlset>: STATIC_PAGES (every hand-listed route); docEntries (one per DOC_GUIDES slug); one entry per published blog post (D1, lastModified from updated_at ?? published_at); one entry per canonical tag with >=1 published post; declineCodeEntries / compareEntries (one per DECLINE_CODES / COMPETITOR_ORDER slug). A new dynamic-route source maps its existing source of truth into a SitemapEntry[] here, never hand-listing URLs that already exist as data elsewhere.
+// The ONE /sitemap.xml resource route (no sitemap-index pattern). Sources concatenated into one <urlset>: STATIC_PAGES (every hand-listed route); docEntries (one per DOC_GUIDES slug); one entry per published blog post (D1, lastModified from updated_at ?? published_at); one entry per canonical tag with >=1 published post; declineCodeEntries (one per DECLINE_CODES slug). A new dynamic-route source maps its existing source of truth into a SitemapEntry[] here, never hand-listing URLs that already exist as data elsewhere.
 
 // Prelum's entry, with a path where Prelum takes the absolute loc (the origin comes from env at request time).
 type SitemapEntry = Omit<PrelumEntry, "loc"> & { path: string };
@@ -29,7 +28,7 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/product/disputes", changefreq: "monthly", priority: 0.9 },
   { path: "/product/intelligence", changefreq: "monthly", priority: 0.9 },
   { path: "/features", changefreq: "monthly", priority: 0.8 },
-  // /about, /decline-codes, /compare and their children list themselves.
+  // /about, /decline-codes and their children list themselves.
   { path: "/about", changefreq: "monthly", priority: 0.5 },
   { path: "/contact", changefreq: "yearly", priority: 0.4 },
   { path: "/demos", changefreq: "monthly", priority: 0.7 },
@@ -41,12 +40,11 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/accessibility", changefreq: "yearly", priority: 0.3 },
   { path: "/blog", changefreq: "weekly", priority: 0.8 },
   { path: "/blog/archive", changefreq: "weekly", priority: 0.7 },
-  // Decline-codes and compare hubs + their templated per-code/per-competitor pages are added below via DECLINE_CODES/COMPETITOR_ORDER rather than hand-listed here.
+  // The decline-codes hub + its templated per-code pages are added below via DECLINE_CODES rather than hand-listed here.
   { path: DECLINE_CODES_PATH, changefreq: "monthly", priority: 0.8 },
-  { path: "/compare", changefreq: "monthly", priority: 0.7 },
 ];
 
-// /docs/:slug pages, mapped the same way DECLINE_CODES/COMPETITOR_ORDER are
+// /docs/:slug pages, mapped the same way DECLINE_CODES is
 // below (a static list already in the repo, not hand-duplicated here).
 const docEntries: SitemapEntry[] = DOC_GUIDES.map((g) => ({
   path: `/docs/${g.slug}`,
@@ -55,7 +53,6 @@ const docEntries: SitemapEntry[] = DOC_GUIDES.map((g) => ({
 }));
 
 const declineCodeEntriesOf = () => DECLINE_CODES.map((c) => ({ path: declineCodePath(c.code) }));
-const compareEntriesOf = () => COMPETITOR_ORDER.map((slug) => ({ path: `/compare/${slug}` }));
 
 /** The paths no database row dates: the pages written in code. The daily page-dates job dates them by what they say. */
 export function codePagePaths(): string[] {
@@ -63,7 +60,6 @@ export function codePagePaths(): string[] {
     ...STATIC_PAGES.map((p) => p.path),
     ...docEntries.map((p) => p.path),
     ...declineCodeEntriesOf().map((p) => p.path),
-    ...compareEntriesOf().map((p) => p.path),
   ];
 }
 
@@ -112,19 +108,12 @@ export async function loader({ context }: Route.LoaderArgs) {
     priority: 0.6,
   }));
 
-  const compareEntries: SitemapEntry[] = compareEntriesOf().map((entry) => ({
-    ...entry,
-    changefreq: "monthly",
-    priority: 0.6,
-  }));
-
   const entries = [
     ...STATIC_PAGES.map(dated),
     ...docEntries.map(dated),
     ...postEntries,
     ...tagEntries,
     ...declineCodeEntries.map(dated),
-    ...compareEntries.map(dated),
   ];
 
   const xml = sitemapDocument(
