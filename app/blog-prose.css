@@ -20,9 +20,6 @@
   --prose-h2-size: var(--fs-h2);
   --prose-h3-size: var(--fs-h3);
   --prose-flow: 1.25rem;
-  /* Bare lists. */
-  --prose-bullets: none;
-  --prose-numbers: none;
   --prose-item-space: var(--space-2-5);
   --prose-list-indent: 1.5rem;
   --prose-quote-line: var(--accent);

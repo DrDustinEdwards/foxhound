@@ -1,6 +1,5 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { LegalBody, LegalServiceDescription, More } from "~/components/legal-page";
-import { CARD } from "~/components/marketing-card";
 import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 import "capsomer/link.css";
@@ -70,8 +69,8 @@ export default function PrivacyPage() {
               {`, or by mail at ${BUSINESS_ADDRESS}.`}
             </p>
             <div className="fh-privacy-block">
-              <section className={CARD} aria-labelledby="privacy-summary">
-                <div className="cap-panel-body">
+              <section className="fh-privacy-card" aria-labelledby="privacy-summary">
+                <div>
                   <h2 id="privacy-summary" className="fh-privacy-title fh-mono fh-tiny fh-quiet">
                     Summary of key points
                   </h2>

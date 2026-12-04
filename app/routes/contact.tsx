@@ -28,10 +28,9 @@ export const loader = siteUrlLoader;
 export default function ContactPage() {
   return (
     <div>
-      <MarketingPageHeader title="Contact support" />
-
       {/* div, not main: marketing.tsx already renders this page's one main landmark. */}
       <div className="fh-mk-narrow">
+        <MarketingPageHeader title="Contact support" inColumn />
         <div className="cap-stack fh-body fh-relaxed fh-soft" data-gap="6">
           <p>
             Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Responses within 24 hours

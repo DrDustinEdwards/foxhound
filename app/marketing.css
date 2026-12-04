@@ -191,6 +191,13 @@
   .fh-privacy-block {
     margin-block: var(--space-7);
   }
+  /* The summary's frame, drawn here rather than with Capsomer's panel styles, which would weigh the page down for one box. */
+  .fh-privacy-card {
+    border: var(--line-w) solid var(--line);
+    border-radius: var(--radius-m-5);
+    background: var(--surface);
+    padding: var(--space-6);
+  }
   .fh-privacy-title {
     letter-spacing: var(--tracking-widest);
     text-transform: uppercase;

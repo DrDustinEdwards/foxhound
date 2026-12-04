@@ -12,6 +12,7 @@ import "capsomer/empty.css";
 import "capsomer/field.css";
 import "capsomer/filter-bar.css";
 import "capsomer/page-head.css";
+import "capsomer/panel.css";
 import "capsomer/pagination.css";
 import "capsomer/select.css";
 import "capsomer/status.css";

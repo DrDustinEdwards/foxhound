@@ -295,6 +295,10 @@ body {
     padding-top: var(--space-9);
     padding-bottom: var(--space-7-5);
   }
+  .fh-mkhead-in {
+    padding-top: var(--space-9);
+    padding-bottom: var(--space-7-5);
+  }
   .fh-auditsec-grid,
   .fh-recovery-charts,
   .fh-audit-grid-4 {

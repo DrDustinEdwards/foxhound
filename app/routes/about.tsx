@@ -26,10 +26,9 @@ export const loader = siteUrlLoader;
 export default function AboutPage() {
   return (
     <div>
-      <MarketingPageHeader title="Held to Stripe's own numbers" />
-
       {/* div, not main: marketing.tsx already renders this page's one main landmark. */}
       <div className="fh-mk-narrow">
+        <MarketingPageHeader title="Held to Stripe's own numbers" inColumn />
         <div className="cap-stack fh-body fh-relaxed fh-soft" data-gap="6">
           <p>
             Foxhound started as a rebuild of an earlier payment recovery product, this time built
