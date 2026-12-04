@@ -39,38 +39,6 @@
 .fh-legal .cap-legal-intro > h2:first-child {
   margin-block-start: 0;
 }
-/* The intro and sections read as prose: spaced paragraphs, and plain lists with their markers back.
-   Capsomer 0.165.1's legal page carries the same rules; delete these once Foxhound pins it. */
-.fh-legal :is(.cap-legal-intro, .cap-legal-body, .cap-legal-outro) :is(p, ul, ol) {
-  margin-block: 0 var(--space-4);
-}
-.fh-legal :is(.cap-legal-intro, .cap-legal-body, .cap-legal-outro) :is(ul, ol):not([class]) {
-  padding-inline-start: 1.5em;
-}
-.fh-legal :is(.cap-legal-intro, .cap-legal-body, .cap-legal-outro) ul:not([class]) {
-  list-style: disc;
-}
-.fh-legal :is(.cap-legal-intro, .cap-legal-body, .cap-legal-outro) ol:not([class]) {
-  list-style: decimal;
-}
-.fh-legal
-  :is(.cap-legal-intro, .cap-legal-body, .cap-legal-outro)
-  :is(ul, ol):not([class])
-  > li
-  + li {
-  margin-block-start: var(--space-2);
-}
-.fh-legal .cap-legal-contents li {
-  display: flex;
-  gap: 0.35em;
-}
-.fh-legal .cap-legal-contents li::before {
-  content: counter(cap-legal) ".";
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--target);
-}
 .fh-legal .cap-legal-body h3 {
   font-size: 0.9375rem;
   font-weight: var(--weight-medium);
