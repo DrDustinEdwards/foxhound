@@ -39,12 +39,13 @@ export function intelligenceSection({ nightly, Nightly }: FeatureCadence): Featu
       {
         name: "AI recovery email generation",
         description:
-          "Claude writes each email in your brand voice. Dashes and filler phrases are stripped, and a quality check holds back any copy that reveals the schedule.",
+          "Claude writes each email in your brand voice, unless you have written your own. Dashes are stripped, filler is rewritten, and copy that reveals the schedule is replaced with a template.",
         product: "Recovery",
       },
       {
         name: "AI audit summary",
-        description: "A plain-English diagnostic summary at the top of every audit result.",
+        description:
+          "A plain-English diagnostic summary at the top of every audit result, written by AI when it is available.",
         product: "Audit",
       },
       {
@@ -67,7 +68,7 @@ export function intelligenceSection({ nightly, Nightly }: FeatureCadence): Featu
       {
         name: "Renewal noise filtering",
         description:
-          "A first failed payment waits while Stripe's own retries run. Foxhound's sequence starts when Stripe gives up, so Stripe's retry events never start a duplicate sequence.",
+          "For temporary declines, Foxhound waits while Stripe's own retries run and starts its sequence when Stripe stops, so Stripe's retry events never start a duplicate. Expired, fraud, and revoked declines start at once, since retrying cannot fix them.",
         product: "Recovery",
       },
     ],

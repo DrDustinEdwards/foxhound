@@ -17,30 +17,19 @@ export function securitySection(): FeatureSection {
       {
         name: "Tenant isolation",
         description:
-          "D1 has no row-level security, so every query helper takes the account as a required first argument. No query can reach another account's data.",
+          "D1 has no row-level security, so every query helper takes the account as a required first argument. No query for your data can reach another account's.",
         product: "Platform",
       },
       {
         name: "AES-256-GCM encryption",
         description:
-          "All Stripe access tokens encrypted at rest. Decrypted only in memory when used.",
+          "All stored Stripe access tokens encrypted at rest. Decrypted only in memory when used.",
         product: "Platform",
       },
       {
         name: "Stripe webhook verification",
         description:
           "All incoming Stripe webhooks verified with constructEventAsync signature verification. Stripe's default replay window enforced.",
-        product: "Platform",
-      },
-      {
-        name: "Scheduler-only crons",
-        description: "Crons run only from Cloudflare's scheduler. No HTTP route can start one.",
-        product: "Platform",
-      },
-      {
-        name: "PKCE S256 enforced",
-        description:
-          "The admin connector's OAuth flow accepts only S256 code challenges. Plain is refused.",
         product: "Platform",
       },
       {

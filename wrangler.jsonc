@@ -185,10 +185,8 @@
       //
       // No dead_letter_queue: an event that exhausts its retries is dropped.
       //
-      // STILL MISSING AFTER THIS: the Email Sending event subscription, which
-      // Dustin creates in the dashboard. Until it exists this queue has a
-      // consumer and no producer, so the handler is reachable and nothing
-      // reaches it. That is the last half of blocker 6.
+      // Its producer is the Email Sending event subscription on send.foxhoundapp.com
+      // (message.bounced, message.complained), created 2026-12-04.
       {
         "queue": "foxhound-email-events",
         "max_batch_size": 10,

@@ -1,7 +1,7 @@
 import { recoveryRateTone } from "~/lib/dashboard/recovery-rate";
 import { RECOVERY_RANGES } from "~/lib/dashboard/recovery-window";
 import type { FeatureCadence } from "~/lib/marketing/features-cadence";
-import type { FeatureSection, FeatureFacts } from "~/lib/marketing/features-content";
+import type { FeatureSection } from "~/lib/marketing/features-content";
 
 function recoveryRateBands(): { redMax: number; cautionMax: number } {
   let redMax = -1;
@@ -14,10 +14,7 @@ function recoveryRateBands(): { redMax: number; cautionMax: number } {
   return { redMax, cautionMax };
 }
 
-export function visibilitySection(
-  { nightly }: FeatureCadence,
-  facts: FeatureFacts,
-): FeatureSection {
+export function visibilitySection({ nightly }: FeatureCadence): FeatureSection {
   const { redMax, cautionMax } = recoveryRateBands();
   const ranges = RECOVERY_RANGES.join(" / ");
 
@@ -58,11 +55,6 @@ export function visibilitySection(
         name: "Payment detail timeline",
         description:
           "Every step in a payment's sequence: scheduled, sent, pending. Exact timestamps, results, and email preview.",
-        product: "Recovery",
-      },
-      {
-        name: "Email preview in timeline",
-        description: "The rendered email body is visible on every sent email step.",
         product: "Recovery",
       },
       {
@@ -107,7 +99,7 @@ export function visibilitySection(
       },
       {
         name: "MRR movement waterfall",
-        description: "New, expansion, reactivation vs contraction, churn. Month by month.",
+        description: "New, expansion, reactivation vs contraction, churn. Week by week.",
         product: "Intelligence",
       },
       {
@@ -124,22 +116,6 @@ export function visibilitySection(
       {
         name: "Platform status in Help",
         description: "Live cron health (last run and status) visible at /help.",
-        product: "Platform",
-      },
-      {
-        name: "Admin webhook log",
-        description:
-          "Recent webhook deliveries with their status and errors, and 24-hour received and error counts.",
-        product: "Platform",
-      },
-      {
-        name: "Admin audit log",
-        description: "Recent admin actions with actor, action, and metadata.",
-        product: "Platform",
-      },
-      {
-        name: "Cron health table",
-        description: `All ${facts.cronJobCount} crons with last-run status in /admin/platform/crons.`,
         product: "Platform",
       },
     ],

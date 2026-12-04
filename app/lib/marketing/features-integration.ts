@@ -21,37 +21,20 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
         product: "Platform",
       },
       {
-        name: "AES-256-GCM token encryption",
-        description: "All Stripe access tokens encrypted at rest in the stripe_connections table.",
-        product: "Platform",
-      },
-      {
         name: "Stripe webhook processing",
         description:
-          "Handles invoice.payment_failed and succeeded, subscription cancellations, refunds, and charge.dispute events.",
+          "Handles failed and paid invoices, subscription cancellations, refunds, disputes, early fraud warnings, and card updates Stripe makes automatically.",
         product: "Platform",
       },
       {
         name: "Cloudflare Email Service delivery",
         description:
-          "All outbound email sent through Cloudflare Email Service, behind one send module. Bounce and complaint events arrive through a queue.",
+          "All outbound email sent through Cloudflare Email Service, behind one send module. Bounce and spam-complaint events arrive through a queue and go straight onto the suppression list.",
         product: "Platform",
       },
       {
         name: "MCP Merchant connector",
         description: `An MCP endpoint at /mcp with ${facts.merchantMcpToolCount} tools across Recovery, Disputes, Intelligence, and Audit, authorized by an API key scoped to one account.`,
-        product: "Platform",
-      },
-      {
-        name: "MCP Admin connector",
-        description:
-          "Platform-wide admin access from Claude and other AI clients. A separate Worker at admin-mcp.foxhoundapp.com, signed in through Cloudflare Access.",
-        product: "Platform",
-      },
-      {
-        name: "OAuth 2.1 authorization server",
-        description:
-          "The admin connector is its own OAuth 2.1 authorization server. PKCE S256 only.",
         product: "Platform",
       },
       {
@@ -69,17 +52,12 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
       {
         name: "Cloudflare D1",
         description:
-          "The database, reached through Workers bindings. Every query is scoped to one account.",
+          "The database, reached through Workers bindings. Every query for your data is scoped to your account.",
         product: "Platform",
       },
       {
         name: "Cloudflare Workers",
         description: "One Worker serves the site, the app, the crons, and the email queue.",
-        product: "Platform",
-      },
-      {
-        name: "Durable Object rate limiting",
-        description: "Rate limiting on sign-in, the audit, and the MCP endpoint.",
         product: "Platform",
       },
     ],

@@ -13,8 +13,7 @@ import { featureCadence } from "~/lib/marketing/features-cadence";
 // /features content. Each feature is kept where Foxhound ships it and the words are true, rewritten to Foxhound's own fact where
 // it ships the thing differently, and left out where it has not built it. Every number is read from the engine, never typed:
 // cadences from the cron schedule constants, the fee and maturity from the pricing constants, the bands from the functions that
-// color them. Two counts live only on the server (the cron registry and the MCP tool list); the route's loader passes them in
-// as FeatureFacts.
+// color them. One count lives only on the server (the MCP tool list); the route's loader passes it in as FeatureFacts.
 
 const FEATURE_PRODUCTS = ["Platform", "Audit", "Recovery", "Disputes", "Intelligence"] as const;
 type FeatureProduct = (typeof FEATURE_PRODUCTS)[number];
@@ -37,9 +36,8 @@ export interface FeatureSection {
   features: Feature[];
 }
 
-/** Counts that only the server can read (the cron registry and the merchant MCP tool list). */
+/** A count that only the server can read (the merchant MCP tool list). */
 export interface FeatureFacts {
-  cronJobCount: number;
   merchantMcpToolCount: number;
 }
 
@@ -71,10 +69,10 @@ export function featureSections(facts: FeatureFacts): FeatureSection[] {
     automationSection(c),
     intelligenceSection(c),
     emailSection(c),
-    visibilitySection(c, facts),
+    visibilitySection(c),
     controlSection(c),
     integrationSection(facts),
     securitySection(),
-    platformSection(c, facts),
+    platformSection(),
   ];
 }

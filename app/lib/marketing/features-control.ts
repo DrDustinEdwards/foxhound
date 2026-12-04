@@ -66,11 +66,6 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
         product: "Audit",
       },
       {
-        name: "Processing pause",
-        description: "A per-account pause that stops recovery and dispute processing immediately.",
-        product: "Platform",
-      },
-      {
         name: "Alert thresholds",
         description: `Configure metric alerts (${ALERT_METRICS.length} metrics) with custom thresholds, directions, and channels (email or Slack).`,
         product: "Platform",
@@ -81,11 +76,6 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
         description:
           "Sender name and reply-to address per Stripe connection, and a test email to your own address.",
         product: "Platform",
-      },
-      {
-        name: "Brand voice",
-        description: "Per-decline-category tone configuration. Influences AI email generation.",
-        product: "Recovery",
       },
       {
         name: "Merchant context",

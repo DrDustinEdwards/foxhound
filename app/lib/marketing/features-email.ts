@@ -16,7 +16,7 @@ function hoursText(hours: number): string {
 }
 
 export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
-  const [winStep1, winStep2, winStep3] = WIN_BACK_SCHEDULE.map((s) => s.offsetHours);
+  const [, winStep2, winStep3] = WIN_BACK_SCHEDULE.map((s) => s.offsetHours);
   const backoff = listText(SEND_RETRY_BACKOFF_MINUTES.map(minutesText));
 
   return {
@@ -43,12 +43,6 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
         product: "Recovery",
       },
       {
-        name: "Merchant context",
-        description:
-          "Add your industry, customer type, and MRR in Settings. Foxhound uses them in recovery email copy.",
-        product: "Recovery",
-      },
-      {
         name: "Fallback templates",
         description:
           "If AI generation fails, a template email sends instead. Sequences never stall on an AI failure.",
@@ -57,13 +51,13 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       {
         name: "Open and click tracking",
         description:
-          "Every sent email tracks opens and clicks through Foxhound's own tracking routes. Clicks that look like a mail scanner are marked suspect.",
+          "Every recovery email tracks opens and clicks through Foxhound's own tracking routes. Clicks that look like a mail scanner are marked suspect and never billed.",
         product: "Recovery",
       },
       {
         name: "Email suppression",
         description:
-          "The suppression list is checked before every send. Bounced, complained, or unsubscribed addresses never receive a recovery email.",
+          "The suppression list is checked before every send. Addresses that hard-bounced, marked an email as spam, or unsubscribed never receive another recovery email.",
         product: "Recovery",
       },
       {
@@ -73,7 +67,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       },
       {
         name: "Win-back email sequences",
-        description: `Three-step post-cancellation sequence (step 1 at ${hoursText(winStep1)}, or ${hoursText(WINBACK_UNFLAGGED_STEP1_HOURS)} on an account with Intelligence unless the customer is flagged as a win-back priority; step 2 at ${hoursText(winStep2)}, step 3 at ${hoursText(winStep3)}).`,
+        description: `Three emails after a cancellation: the first at ${hoursText(WINBACK_UNFLAGGED_STEP1_HOURS)}, the second at ${hoursText(winStep2)}, the third at ${hoursText(winStep3)}.`,
         product: "Recovery",
       },
       {
@@ -84,7 +78,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       },
       {
         name: "Weekly unified digest",
-        description: `${digestDay} morning email: recovery stats, open disputes, and Intelligence high-risk customers. One email, all products.`,
+        description: `Turn it on in Settings for a ${digestDay} morning email: recovery stats, open disputes, and Intelligence high-risk customers. One email, all products.`,
         product: "Platform",
       },
       {
@@ -102,7 +96,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       {
         name: "Signed unsubscribe tokens",
         description:
-          "Unsubscribe links use signed tokens. Clicking adds the address to the suppression list immediately.",
+          "Unsubscribe links use signed tokens. Confirming, or a mail client's one-click unsubscribe, adds the address to the suppression list immediately.",
         product: "Platform",
       },
     ],
