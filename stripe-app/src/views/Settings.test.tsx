@@ -4,9 +4,9 @@ import { Banner, Button, Link, SettingsView } from "@stripe/ui-extension-sdk/ui"
 import { bannerWords, linked, mockBackend, settle, unlinked } from "../test-helpers";
 import Settings, { SETTINGS_PAGES } from "./Settings";
 
-jest.mock("@stripe/ui-extension-sdk/signature", () => ({
+vi.mock("@stripe/ui-extension-sdk/signature", () => ({
   __esModule: true,
-  default: jest.fn(async () => "t=1,v1=sig"),
+  default: vi.fn(async () => "t=1,v1=sig"),
 }));
 
 async function opened(replies: Parameters<typeof mockBackend>[0]) {

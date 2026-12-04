@@ -4,9 +4,9 @@ import { Banner, FocusView } from "@stripe/ui-extension-sdk/ui";
 import PaymentDetail from "../views/PaymentDetail";
 import { bannerWords, button, dispute, linked, mockBackend, review, settle } from "../test-helpers";
 
-jest.mock("@stripe/ui-extension-sdk/signature", () => ({
+vi.mock("@stripe/ui-extension-sdk/signature", () => ({
   __esModule: true,
-  default: jest.fn(async () => "t=1,v1=sig"),
+  default: vi.fn(async () => "t=1,v1=sig"),
 }));
 
 const props = getMockContextProps({

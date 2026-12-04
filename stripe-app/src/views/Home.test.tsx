@@ -13,9 +13,9 @@ import {
 import { WAIT_POLL_LIMIT_MS, WAIT_POLL_MS } from "../lib/useFoxhound";
 import Home from "./Home";
 
-jest.mock("@stripe/ui-extension-sdk/signature", () => ({
+vi.mock("@stripe/ui-extension-sdk/signature", () => ({
   __esModule: true,
-  default: jest.fn(async () => "t=1,v1=sig"),
+  default: vi.fn(async () => "t=1,v1=sig"),
 }));
 
 const props = getMockContextProps();
@@ -57,15 +57,15 @@ describe("the home view", () => {
       status: [{ body: unlinked() }, { body: unlinked() }, { body: unlinked("d@example.com") }],
     });
     expect(button(wrapper, "Confirm")).toBeNull();
-    jest.advanceTimersByTime(WAIT_POLL_MS);
+    vi.advanceTimersByTime(WAIT_POLL_MS);
     await settle(update);
     expect(button(wrapper, "Confirm")).toBeNull();
-    jest.advanceTimersByTime(WAIT_POLL_MS);
+    vi.advanceTimersByTime(WAIT_POLL_MS);
     await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "status", "status"]);
     expect(button(wrapper, "Confirm")).not.toBeNull();
     // Waiting ends once a sign-in has asked.
-    jest.advanceTimersByTime(WAIT_POLL_MS * 3);
+    vi.advanceTimersByTime(WAIT_POLL_MS * 3);
     await settle(update);
     expect(calls).toHaveLength(3);
   });
@@ -83,10 +83,10 @@ describe("the home view", () => {
     const { wrapper, update, calls } = await shown({
       status: [{ body: unlinked() }, { status: 500, body: {} }],
     });
-    jest.advanceTimersByTime(WAIT_POLL_MS);
+    vi.advanceTimersByTime(WAIT_POLL_MS);
     await settle(update);
     expect(button(wrapper, "Sign in to Foxhound")).not.toBeNull();
-    jest.advanceTimersByTime(WAIT_POLL_LIMIT_MS * 2);
+    vi.advanceTimersByTime(WAIT_POLL_LIMIT_MS * 2);
     await settle(update);
     expect(calls).toHaveLength(1 + WAIT_POLL_LIMIT_MS / WAIT_POLL_MS);
   });
@@ -128,7 +128,7 @@ describe("the home view", () => {
     const notReady = await shown({ status: [{ status: 503, body: { error: "not_configured" } }] });
     expect(bannerWords(notReady.wrapper.find(Banner))).toContain("isn't ready");
 
-    globalThis.fetch = jest.fn(async () => {
+    globalThis.fetch = vi.fn(async () => {
       throw new TypeError("network");
     }) as typeof fetch;
     const { wrapper, update } = render(<Home {...props} />);
@@ -177,7 +177,7 @@ describe("the home view", () => {
   });
 
   it("says so when the figures' call fails on the network", async () => {
-    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).endsWith("/status")) return new Response(JSON.stringify(linked));
       throw new TypeError("network");
     }) as typeof fetch;

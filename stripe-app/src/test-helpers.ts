@@ -2,15 +2,22 @@
 
 import { Button } from "@stripe/ui-extension-sdk/ui";
 
-// A panel still waiting for a sign-in keeps its interval; it must not keep checking in the next test.
-afterEach(() => jest.clearAllTimers());
+// Stripe's SDK types its testing matchers on jest.Matchers; vitest's expect gets them here.
+declare module "vitest" {
+  interface Matchers<R, T> extends jest.Matchers<R, T> {}
+}
+
+// setInterval is fake, so a panel left waiting for a sign-in never outlives its test; the views' round trips
+// use setTimeout and promises, which stay real.
+beforeEach(() => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
+afterEach(() => vi.clearAllTimers());
 
 export type Reply = { status?: number; body: unknown };
 
 /** Mock fetch with one queue of replies per path; returns the calls made, by path. */
 export function mockBackend(replies: Record<string, Reply[]>) {
   const calls: { path: string; body: unknown; signature: string | null }[] = [];
-  globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input).split("/api/stripe-app/")[1];
     const headers = new Headers(init?.headers);
     calls.push({

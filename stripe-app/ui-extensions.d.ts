@@ -1,1 +1,4 @@
-/// <reference types="@stripe/ui-extension-tools" />
+declare module "*.svg" {
+  const value: string;
+  export default value;
+}
