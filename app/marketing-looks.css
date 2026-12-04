@@ -26,10 +26,18 @@
   color: var(--muted);
 }
 .fh-legal .cap-legal-section-title,
-.fh-legal .cap-legal-intro h2 {
+.fh-legal .cap-legal-intro h2:not([class]) {
   font-size: var(--title-4);
   font-weight: var(--weight-medium);
   color: var(--text);
+}
+/* A heading inside the intro (the terms' and the accessibility statement's), spaced like a section's. */
+.fh-legal .cap-legal-intro h2:not([class]) {
+  margin-block: var(--space-7) var(--space-4);
+}
+.fh-legal .cap-legal-intro :first-child > h2:first-child,
+.fh-legal .cap-legal-intro > h2:first-child {
+  margin-block-start: 0;
 }
 .fh-legal .cap-legal-body h3 {
   font-size: 0.9375rem;

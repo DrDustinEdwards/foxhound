@@ -61,13 +61,16 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
     // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
     // the pills, panels, FAQ, button and focus ring read the family.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <MarketingPageHeader
-        trail={[{ label: "Decline codes", href: DECLINE_CODES_PATH }, { label: view.displayName }]}
-        title={view.displayName}
-        subtext={content.meaning}
-      />
-
       <div className="fh-code-wrap">
+        <MarketingPageHeader
+          trail={[
+            { label: "Decline codes", href: DECLINE_CODES_PATH },
+            { label: view.displayName },
+          ]}
+          title={view.displayName}
+          subtext={<CodeText text={content.meaning} />}
+          inColumn
+        />
         <div className="cap-cluster fh-mb-7" data-gap="3">
           <span className="cap-pill fh-mono fh-regular" data-variant="outline" data-tone="muted">
             {view.code}
@@ -79,12 +82,16 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
 
         <section className="fh-mb-7-5">
           <h2 className="fh-code-title fh-title fh-medium fh-text">Why it happens</h2>
-          <p className="fh-body fh-relaxed fh-soft">{content.whyItHappens}</p>
+          <p className="fh-body fh-relaxed fh-soft">
+            <CodeText text={content.whyItHappens} />
+          </p>
         </section>
 
         <section className="fh-mb-7-5">
           <h2 className="fh-code-title fh-title fh-medium fh-text">How to fix it</h2>
-          <p className="fh-body fh-relaxed fh-soft">{content.howToFix}</p>
+          <p className="fh-body fh-relaxed fh-soft">
+            <CodeText text={content.howToFix} />
+          </p>
           {content.guide ? (
             <p className="fh-body fh-relaxed fh-soft">
               <Link to={`/blog/${content.guide}`}>Read the full guide to {view.code}</Link>
@@ -103,7 +110,18 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
 
         <section className="fh-mb-7-5">
           <h2 className="fh-mb-5 fh-title fh-medium fh-text">Questions</h2>
-          <Faq variant="cards" name="decline-code-faq" items={content.faqs} />
+          <Faq
+            variant="cards"
+            name="decline-code-faq"
+            items={content.faqs.map((f) => ({
+              question: f.question.replaceAll("`", ""),
+              answer: (
+                <p>
+                  <CodeText text={f.answer} />
+                </p>
+              ),
+            }))}
+          />
         </section>
 
         {related.length > 0 ? (
@@ -141,3 +159,16 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
 }
 
 export const headers = () => publicPageHeaders();
+
+/** The content's `code` spans (a decline code's name, written in backticks) as code, the rest as text. */
+function CodeText({ text }: { text: string }) {
+  return text.split("`").map((part, i) =>
+    i % 2 ? (
+      <code key={i} className="fh-mono fh-text">
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}

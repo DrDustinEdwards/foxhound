@@ -41,9 +41,8 @@ export default function DocsIndexPage() {
 
   return (
     <>
-      <MarketingPageHeader title="Documentation" />
-
       <div className="fh-mk-article fh-cap" data-cap-site="foxhound" data-family="amber">
+        <MarketingPageHeader title="Documentation" inColumn />
         <div className="cap-stack" data-gap="5">
           {/* Platform: full width, the same card as the product guides below. */}
           <GuideCard guide={platform} />

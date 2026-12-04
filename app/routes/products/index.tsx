@@ -34,9 +34,8 @@ export const loader = siteUrlLoader;
 export default function ProductsIndexPage() {
   return (
     <>
-      <MarketingPageHeader title="Four products" />
-
       <div className="fh-products-wrap fh-cap" data-cap-site="foxhound" data-family="amber">
+        <MarketingPageHeader title="Four products" inColumn />
         <div className="fh-mk-cards-2">
           {PRODUCT_ORDER.map((key) => {
             const p = PRODUCTS[key];
