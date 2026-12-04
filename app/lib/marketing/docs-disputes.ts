@@ -1,3 +1,4 @@
+import { RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
 import { DISPUTE_FEE_PERCENT, DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { EVIDENCE_FILES_LIMITS_LINE } from "~/lib/disputes/evidence-files";
 import { DEADLINE_SOON_DAYS, DEADLINE_URGENT_DAYS } from "~/lib/disputes/labels";
@@ -92,7 +93,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         "The dispute's page also shows the prior charge history, the AVS and CVV results, the Stripe Radar score and the 3D Secure result, for you to weigh before you approve. The Additional notes field at the bottom of the evidence form is for everything else: shipping details, support tickets, correspondence.",
         { kind: "h3", text: "File uploads" },
-        `You can attach files to a dispute as additional evidence: ${EVIDENCE_FILES_LIMITS_LINE} Common attachments: signed contracts, usage logs, email correspondence, screenshots.`,
+        `You can attach files to a dispute as additional evidence: ${EVIDENCE_FILES_LIMITS_LINE} Common attachments: signed contracts, usage logs, email correspondence, screenshots. Foxhound deletes its copy of the files ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes; Stripe keeps the evidence it was sent.`,
       ],
     },
     {

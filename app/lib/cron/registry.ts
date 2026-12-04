@@ -2,6 +2,7 @@ import { exportAuditLog } from "@dustinedwards/site-runtime/audit-log";
 import { pruneNotFound } from "@dustinedwards/site-runtime/not-found";
 
 import { getDb } from "~/db";
+import { sweepClosedDisputeFiles } from "~/lib/disputes/evidence-retention.server";
 import { describeMonthlyAuditRun, enqueueMonthlyAudits } from "~/lib/audit/monthly.server";
 import {
   creditOwedFeeLines,
@@ -376,6 +377,11 @@ const toolCallLogExport: CronHandler = async (env) => {
   };
 };
 
+/** Evidence files of disputes closed past the window: the objects, then their rows (evidence-retention.server.ts). */
+const retentionDisputeFiles: CronHandler = async (env) => ({
+  rowsProcessed: await sweepClosedDisputeFiles(getDb(env), env.EVIDENCE, new Date()),
+});
+
 const retention = cronSteps([
   { name: "engagement-events", handler: sweepEngagementEvents },
   { name: "email-sends", handler: sweepEmailSends },
@@ -386,6 +392,7 @@ const retention = cronSteps([
   { name: "ai-calls", handler: sweepAiCalls },
   { name: "admin-api-calls", handler: sweepAdminApiCalls },
   { name: "auth-events", handler: retentionAuthEvents },
+  { name: "dispute-files", handler: retentionDisputeFiles },
   { name: "tool-call-log", handler: toolCallLogExport },
 ]);
 

@@ -223,6 +223,8 @@ export const RETENTION_AI_CALLS_DAYS = 90;
 export const RETENTION_ADMIN_API_CALLS_DAYS = 90;
 
 export const RETENTION_PAGE_404_DAILY_DAYS = 90;
+/** Evidence files are deleted this many days after their dispute closes (Dustin, 2026-12-03). */
+export const RETENTION_DISPUTE_FILES_DAYS = 90;
 /** Max raw rows swept per table per tick. */
 export const RETENTION_SWEEP_LIMIT = 5_000;
 

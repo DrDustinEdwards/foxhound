@@ -6,6 +6,7 @@ import "capsomer/legal-doc.css";
 import "capsomer/link.css";
 import {
   RETENTION_AI_CALLS_DAYS,
+  RETENTION_DISPUTE_FILES_DAYS,
   RETENTION_EMAIL_SENDS_DAYS,
   RETENTION_ENGAGEMENT_DAYS,
   RETENTION_WEBHOOK_EVENTS_DAYS,
@@ -149,8 +150,9 @@ const SECTIONS: LegalSection[] = [
           Engagement events are kept for {RETENTION_ENGAGEMENT_DAYS} days and email send records for{" "}
           {RETENTION_EMAIL_SENDS_DAYS} days. Webhook events are kept for{" "}
           {RETENTION_WEBHOOK_EVENTS_DAYS} days and AI call logs for {RETENTION_AI_CALLS_DAYS} days.
-          Billing records are kept for as long as the law requires. Scheduled jobs delete data past
-          those windows rather than leaving it to accumulate.
+          Dispute evidence files are deleted {RETENTION_DISPUTE_FILES_DAYS} days after the dispute
+          closes. Billing records are kept for as long as the law requires. Scheduled jobs delete
+          data past those windows rather than leaving it to accumulate.
         </p>
         <p>
           Disconnecting Stripe stops recovery work on that account immediately. Canceling the
