@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildEngagementUrls,
+  executeEmailStep,
+  type EmailStepContext,
+} from "~/lib/engine/execute-step";
+import type { EmailJob } from "~/lib/email/types";
+import type { EmailJobResult } from "~/lib/email/dispatch";
+import type { EmailCopy } from "~/lib/recovery/email-generation";
+import type { StepStatePatch } from "~/lib/recovery/step-state";
+
+// A generation failure falls back to the deterministic template; send failures keep their backoff.
+
+const env = {
+  BETTER_AUTH_URL: "https://foxhoundapp.com",
+  ENCRYPTION_KEY: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+} as unknown as Env;
+
+function ctx(overrides: Partial<EmailStepContext> = {}): EmailStepContext {
+  return {
+    stepId: "step_1",
+    accountId: "acct_1",
+    failedPaymentId: "fp_1",
+    stepType: "email_day1",
+    attemptCount: 0,
+    declineCategory: "soft",
+    liveSendsEnabled: true,
+    customerEmail: "customer@example.com",
+    amountCents: 4900,
+    currency: "usd",
+    merchantName: "Teamflow",
+    senderName: "Teamflow",
+    voiceDescription: null,
+    cached: { customBody: null, cachedSubject: null, cachedBodyHtml: null },
+    ...overrides,
+  };
+}
+
+interface Captured {
+  jobs: EmailJob[];
+  patches: { patch: StepStatePatch; cache?: EmailCopy }[];
+}
+
+/** Drive executeEmailStep with injected seams, capturing what it tried to send
+ *  and persist. `generate` defaults to throwing, which is the outage case. */
+async function run(opts: {
+  generate?: (updateUrl: string) => Promise<EmailCopy>;
+  send?: (job: EmailJob) => Promise<EmailJobResult>;
+  context?: Partial<EmailStepContext>;
+}) {
+  const captured: Captured = { jobs: [], patches: [] };
+  const result = await executeEmailStep(env, ctx(opts.context), {
+    generate: opts.generate
+      ? (_e, updateUrl) => opts.generate!(updateUrl)
+      : () => Promise.reject(new Error("anthropic 503")),
+    send: opts.send
+      ? (_e, job) => {
+          captured.jobs.push(job);
+          return opts.send!(job);
+        }
+      : (_e, job) => {
+          captured.jobs.push(job);
+          return Promise.resolve({ status: "sent" } as EmailJobResult);
+        },
+    persistPatch: async (_e, _id, patch, cache) => {
+      captured.patches.push({ patch, cache });
+    },
+  });
+  return { result, captured };
+}
+
+describe("a generation failure sends the template instead of nothing", () => {
+  it("keeps a merchant custom body when falling back", async () => {
+    const { clickTrackedUpdateUrl } = await buildEngagementUrls(
+      env,
+      ctx(),
+      "https://foxhoundapp.com",
+    );
+    const customBody = `<p>Merchant wrote this. <a href="${clickTrackedUpdateUrl}">Update</a></p>`;
+    const { captured } = await run({
+      context: { cached: { customBody, cachedSubject: null, cachedBodyHtml: null } },
+    });
+    expect(captured.jobs[0].bodyHtml).toContain("Merchant wrote this.");
+  });
+});

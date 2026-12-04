@@ -1,0 +1,28 @@
+/* The 404, 410 and error page (Capsomer's ErrorPage in app/root.tsx; the bar, footer and words in app/components/error-view.tsx) on the amber family, in Foxhound's neutrals. Capsomer's tokens and the amber family go into the lowest layer, capbase, here alone (the site header reads this copy), so Foxhound's own tokens keep winning elsewhere. The page wraps itself in .fh-cap with data-family="amber" (app.css), so only the accents are amber. This file reaches every page, since root.tsx imports the view; nothing here changes a page that draws no .cap-btn, .cap-empty or .fh-error-page. */
+@import "capsomer/tokens.css" layer(capbase);
+@import "capsomer/family-amber.css" layer(capbase);
+@import "capsomer/button.css";
+@import "capsomer/empty.css";
+@import "capsomer/error-page.css";
+
+/* The bar, in the site header's band colors (app.css, .fh-cap
+   .cap-site-header): Foxhound's chrome, its line, and the header's wordmark in
+   chrome text. Its home link is not a Capsomer component, so it keeps
+   the global ring (capsomer/focus.css), in the band's amber, the one the site header's ring uses on
+   the same chrome. */
+.fh-error-page .fh-error-bar {
+  --ring: var(--header-brand);
+  --header-fg: var(--chrome-text);
+  border-bottom-color: var(--chrome-border);
+}
+
+/* A missing page is an expected state, not a fault: the 410 withdrawal's calm look, not Capsomer's failed Empty (a critical-colored title and dashed edge, which read as if the site had broken). A server error keeps the failed look. */
+.fh-error-page .cap-error-page[data-status="404"] .cap-empty {
+  border-color: transparent;
+}
+.fh-error-page .cap-error-page[data-status="404"] .cap-empty-title {
+  color: var(--text);
+}
+.fh-error-page .cap-error-page[data-status="404"] .cap-status-glyph {
+  color: var(--accent-text);
+}

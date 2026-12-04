@@ -1,0 +1,20 @@
+name: dependencies
+
+# OSV-Scanner, daily (devkit dependencies.yml): the run that finds an advisory published after a merge. A pull request is
+# scanned in checks.yml (devkit pr.yml), where only a vulnerability the change adds fails. Exceptions go in
+# osv-scanner.toml at the repository root, each with its reason. No push to main (devkit README, "No second run on main").
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependencies-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dependencies:
+    uses: DrDustinEdwards/devkit/.github/workflows/dependencies.yml@e20c18f6c773858720edbf0bdf1405ac677a334e # v0.70.1

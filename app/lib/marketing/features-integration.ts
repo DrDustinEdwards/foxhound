@@ -1,0 +1,65 @@
+import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
+import type { FeatureSection, FeatureFacts } from "~/lib/marketing/features-content";
+
+export function integrationSection(facts: FeatureFacts): FeatureSection {
+  return {
+    id: "integration",
+    label: "Integration",
+    title: "Integration",
+    intro:
+      "How Foxhound connects to your existing stack. The free audit only reads. Never changes your prices, products, or plans.",
+    features: [
+      {
+        name: "Stripe Connect OAuth",
+        description: `OAuth connection to your Stripe account, read and write, asked for once at /connect. The free audit asks for the same access, because Stripe no longer offers read-only to platforms. It only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+        product: "Platform",
+      },
+      {
+        name: "Multi-account support",
+        description:
+          "One person can belong to several accounts, each with its own Stripe connection. Switch between accounts from the header.",
+        product: "Platform",
+      },
+      {
+        name: "Stripe webhook processing",
+        description:
+          "Handles failed and paid invoices, subscription cancellations, refunds, disputes, early fraud warnings, and card updates Stripe makes automatically.",
+        product: "Platform",
+      },
+      {
+        name: "Cloudflare Email Service delivery",
+        description:
+          "All outbound email sent through Cloudflare Email Service, behind one send module. Bounce and spam-complaint events arrive through a queue and go straight onto the suppression list.",
+        product: "Platform",
+      },
+      {
+        name: "MCP Merchant connector",
+        description: `An MCP endpoint at /mcp with ${facts.merchantMcpToolCount} tools across Recovery, Disputes, Intelligence, and Audit, authorized by an API key scoped to one account.`,
+        product: "Platform",
+      },
+      {
+        name: "API keys",
+        description:
+          "SHA-256 hashed API keys, shown once and revocable. Manage from Settings, API keys.",
+        product: "Platform",
+      },
+      {
+        name: "Anthropic API",
+        description:
+          "Claude Sonnet writes recovery emails and dispute evidence. Claude Haiku writes audit summaries.",
+        product: "Platform",
+      },
+      {
+        name: "Cloudflare D1",
+        description:
+          "The database, reached through Workers bindings. Every query for your data is scoped to your account.",
+        product: "Platform",
+      },
+      {
+        name: "Cloudflare Workers",
+        description: "One Worker serves the site, the app, the crons, and the email queue.",
+        product: "Platform",
+      },
+    ],
+  };
+}

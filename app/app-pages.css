@@ -1,0 +1,374 @@
+/* The merchant app's own parts (console, settings, billing, help, welcome, recovery, disputes, intelligence and audit pages): page columns, rows, setting rows, ledger lines and their spacing. In the site layer (app.css). Loaded by the app shell. */
+@layer site {
+  .fh-welcome {
+    margin-inline: auto;
+    max-width: 640px;
+    padding-inline: var(--space-5);
+    padding-block: var(--space-9);
+  }
+  @media (width >= 48rem) {
+    .fh-welcome {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-help {
+    margin-inline: auto;
+    max-width: 720px;
+    padding-inline: var(--space-5-5);
+    padding-block: var(--space-7-5);
+  }
+  @media (width >= 40rem) {
+    .fh-help {
+      padding-inline: var(--space-7);
+    }
+  }
+  :where(.fh-help-faq > :not(:last-child)) {
+    margin-block: 0 var(--space-6);
+  }
+  .fh-console-charts,
+  .fh-console-tiles,
+  .fh-recpanel-hero,
+  .fh-dispute-fields,
+  .fh-churn-bands {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .fh-team-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .fh-team-member,
+  .fh-intel-table-head,
+  .fh-payment-step {
+    border-bottom-style: solid;
+    border-bottom-width: var(--line-w);
+    border-color: var(--line);
+  }
+  .fh-team-member {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-3);
+    padding-block: var(--space-4);
+  }
+  .fh-team-member:last-child {
+    border-bottom-style: solid;
+    border-bottom-width: 0px;
+  }
+  .fh-team-name {
+    min-width: 0px;
+    overflow-wrap: anywhere;
+  }
+  .fh-team-actions {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+  }
+  .fh-team-invite,
+  .fh-settings-group,
+  .fh-audit-switch,
+  .fh-signin-providers,
+  .fh-recpanel-foot,
+  .fh-auditd-digest,
+  .fh-payment-links-title {
+    border-top-style: solid;
+    border-top-width: var(--line-w);
+    border-color: var(--line);
+  }
+  .fh-team-invite {
+    padding-top: var(--space-5-5);
+  }
+  .fh-setting-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+  @media (width >= 48rem) {
+    .fh-setting-row {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+  .fh-stripe-foot {
+    padding-top: var(--space-3);
+  }
+  .fh-email-sequence {
+    margin-top: var(--space-7-5);
+  }
+  .fh-account-pair {
+    display: flex;
+    gap: var(--space-5);
+  }
+  .fh-account-list {
+    margin-top: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .fh-settings-group {
+    margin-top: var(--space-5-5);
+    padding-top: var(--space-5-5);
+  }
+  .fh-account-end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-4);
+  }
+  @media (width >= 48rem) {
+    .fh-phone-only {
+      display: none;
+    }
+  }
+  .fh-wide-only {
+    display: none;
+  }
+  @media (width >= 48rem) {
+    .fh-wide-only {
+      display: block;
+    }
+  }
+  .fh-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  @media (width >= 40rem) {
+    .fh-hub-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .fh-voice-first {
+    padding-bottom: var(--space-5-5);
+  }
+  .fh-voice-row {
+    border-top: var(--line-w) solid var(--border-sub);
+    padding-block: var(--space-5-5);
+  }
+  .fh-voice-row:last-child {
+    padding-bottom: 0;
+  }
+  .fh-voice-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: calc(infinity * var(--radius-hair));
+  }
+  .fh-voice-dot[data-tone="blue"] {
+    background-color: var(--blue);
+  }
+  .fh-voice-dot[data-tone="brand"] {
+    background-color: var(--accent);
+  }
+  .fh-voice-dot[data-tone="orange"] {
+    background-color: var(--orange);
+  }
+  .fh-voice-dot[data-tone="red"] {
+    background-color: var(--red);
+  }
+  .fh-voice-head {
+    margin-bottom: var(--space-3-5);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .fh-voice-help {
+    margin-top: 1px;
+  }
+  .fh-voice-control {
+    margin-top: var(--space-3-5);
+  }
+  .fh-voice-rows {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .fh-keys-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+  .fh-keys-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+  .fh-toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .fh-dispute-setting {
+    border-block-style: solid;
+    border-block-width: var(--line-w);
+    border-color: var(--line);
+    padding-block: var(--space-5);
+  }
+  .fh-shrink {
+    min-width: 0px;
+  }
+  .fh-audit-switch {
+    display: flex;
+    min-width: 0px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding-top: var(--space-5);
+  }
+  .fh-notify-group {
+    border-block-style: solid;
+    border-block-width: var(--line-w);
+    border-color: var(--line);
+    padding-top: var(--space-5);
+    padding-bottom: var(--space-5-5);
+  }
+  .fh-invoice {
+    margin-inline: auto;
+    max-width: 48rem;
+    padding-inline: var(--space-5);
+    padding-block: var(--space-7);
+  }
+  .fh-box,
+  .fh-billing-box,
+  .fh-customer-factor,
+  .fh-customer-table,
+  .fh-intel-table-wrap,
+  .fh-list-table {
+    border-radius: var(--radius-m-5);
+    border-style: solid;
+    border-width: var(--line-w);
+    border-color: var(--line);
+  }
+  .fh-box {
+    background-color: var(--surface);
+    padding: var(--space-5);
+  }
+  .fh-split {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+  .fh-invoice-actions {
+    margin-top: var(--space-5);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .fh-invoice-list {
+    margin-top: var(--space-4);
+    display: flex;
+    flex-direction: column;
+  }
+  .fh-billing {
+    margin-inline: auto;
+    max-width: 720px;
+    padding-inline: var(--space-5-5);
+    padding-block: var(--space-7);
+  }
+  @media (width >= 40rem) {
+    .fh-billing {
+      padding-inline: var(--space-7);
+    }
+  }
+  @media (width >= 48rem) {
+    .fh-billing {
+      padding-block: var(--space-7-5);
+    }
+  }
+  .fh-ledger {
+    display: flex;
+    flex-direction: column;
+  }
+  .fh-console {
+    gap: 0px;
+    padding-inline: var(--space-5);
+    padding-block: var(--space-7);
+  }
+  @media (width >= 48rem) {
+    .fh-console {
+      padding-inline: var(--space-7);
+      padding-block: var(--space-7-5);
+    }
+  }
+  .fh-console-charts {
+    margin-top: var(--space-5);
+  }
+  @media (width >= 64rem) {
+    .fh-console-charts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .fh-demo-badge {
+    border-radius: var(--radius-s-5);
+    border-style: solid;
+    border-width: var(--line-w);
+    border-color: var(--accent);
+    padding-inline: var(--space-2-5);
+    padding-block: var(--space-1);
+  }
+  .fh-settings-main {
+    min-width: 0px;
+    padding-inline: var(--space-5);
+    padding-block: var(--space-7);
+  }
+  @media (width >= 48rem) {
+    .fh-settings-main {
+      padding-inline: var(--space-7-5);
+      padding-block: var(--space-7-5);
+    }
+  }
+  .fh-settings-column {
+    max-width: 800px;
+  }
+  .fh-ledger-row,
+  .fh-auditd-line,
+  .fh-intel-row,
+  .fh-payment-link,
+  .fh-payment-fact {
+    border-bottom-style: solid;
+    border-bottom-width: var(--line-w);
+    border-color: var(--border-sub);
+  }
+  .fh-ledger-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+  }
+  .fh-ledger-row:last-child {
+    border-style: solid;
+    border-width: 0px;
+  }
+  .fh-inline-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .fh-billing-figure {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .fh-billing-box {
+    margin-bottom: var(--space-5-5);
+    background-color: var(--ground);
+    padding-inline: var(--space-5);
+    padding-block: var(--space-5);
+  }
+  .fh-billing-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+}

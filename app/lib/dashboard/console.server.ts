@@ -1,0 +1,392 @@
+import { and, eq, gte, lte, notInArray, sql } from "drizzle-orm";
+
+import { accounts, auditRuns, customerContext, disputes, recoveredPayments, type Db } from "~/db";
+import { countRows } from "~/db/scope";
+import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
+import { HEALTH_SCORE_AT_RISK_THRESHOLD, HOUR_MS } from "~/lib/constants";
+import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
+import { byCurrencyCode } from "~/lib/money/totals";
+import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
+import {
+  ATTENTION_ROWS_PER_CATEGORY,
+  DISPUTE_ATTENTION_LIMIT,
+  DISPUTE_URGENT_HOURS,
+  cardExpiryDate,
+  type MrrSyncState,
+  deadlinePhrase,
+  expiryPhrase,
+  isCardInAttentionWindow,
+  isSequenceExhausted,
+} from "./console";
+import { listActiveFailedPayments } from "~/lib/recovery/queries.server";
+import {
+  listExpiringCardAlerts,
+  listStepsForFailedPayments,
+} from "~/lib/recovery/step-queries.server";
+import { customerCurrency } from "~/lib/intelligence/recommendations.server";
+import { getConnectionSummary } from "~/lib/recovery/dashboard-queries.server";
+
+// Money is a CurrencyAmount[] everywhere on this view, one entry per currency,
+// built by groupSumByCurrency.
+
+export interface ConsoleHero {
+  protectedThisMonth: CurrencyAmount[];
+  recoveredAllTimeCount: number;
+  atRisk: CurrencyAmount[];
+  activeSequenceCount: number;
+  openDisputeCount: number;
+  recoveryRatePct: number | null;
+}
+
+export interface ConsoleTiles {
+  stripeConnected: boolean;
+  recoveredThisMonth: CurrencyAmount[];
+  recoveryRatePct: number | null;
+  openDisputeCount: number;
+  disputesDueSoonCount: number;
+  /**
+   * Every high-risk customer's MRR, per currency. Empty without Intelligence.
+   */
+  highRiskMrr: CurrencyAmount[];
+  highRiskCustomerCount: number;
+  lastAuditAt: Date | null;
+  /**
+   * The last audit run's failed invoices plus open disputes, per currency in
+   * currency-code order, as the run's own page shows them.
+   */
+  auditLeaking: CurrencyAmount[];
+}
+
+type AttentionTone = "urgent" | "warning" | "subtle";
+
+export interface AttentionRow {
+  key: string;
+  tone: AttentionTone;
+  subject: string;
+  detail: string;
+  emphasis: string | null;
+  /**
+   * Monetary emphasis in cents, formatted by the component so money formatting
+   * stays in one place. Optional.
+   */
+  mrrCents: number | null;
+  mrrCurrency: string | null;
+  href: string | null;
+  ariaLabel: string;
+  product: string;
+}
+
+export interface ConsoleView {
+  hero: ConsoleHero;
+  tiles: ConsoleTiles;
+  /**
+   * Whether the daily sync will write this account an MRR snapshot, so the
+   * empty MRR state promises one only when it will come.
+   */
+  mrrSync: MrrSyncState;
+  attention: AttentionRow[];
+}
+
+function subjectLabel(name: string | null, email: string | null): string {
+  return name || email || "Customer";
+}
+
+/**
+ * The audit tile's leak: the run's failed invoices plus its open disputes,
+ * added within each currency only and shown one per currency. A run stored
+ * before money_by_currency has one figure per scope in its one currency, and
+ * shows that as it always did; one that recorded no currency reads as USD, the
+ * engine's own fallback.
+ */
+function auditLeaking(audit: {
+  failedInvoicesCents: number | null;
+  openDisputesCents: number | null;
+  currency: string | null;
+  moneyByCurrency: {
+    failedInvoices: CurrencyAmount[] | null;
+    openDisputes: CurrencyAmount[] | null;
+  } | null;
+}): CurrencyAmount[] {
+  const currency = audit.currency ?? "usd";
+  const money = audit.moneyByCurrency;
+  const parts = money
+    ? [...(money.failedInvoices ?? []), ...(money.openDisputes ?? [])]
+    : [{ currency, cents: (audit.failedInvoicesCents ?? 0) + (audit.openDisputesCents ?? 0) }];
+  const totals = groupSumByCurrency(parts)
+    .filter((t) => t.cents !== 0)
+    .sort(byCurrencyCode);
+  return totals.length > 0 ? totals : [{ currency, cents: 0 }];
+}
+
+export async function getConsoleView(
+  db: Db,
+  accountId: string,
+  nowMs: number,
+  recoveryRatePct: number | null,
+): Promise<ConsoleView> {
+  // UTC month boundary, so "this month" is stable regardless of server zone and
+  // matches what the billing run considers a month.
+  const startOfMonth = new Date(startOfUtcMonthMs(nowMs));
+  const urgentBefore = new Date(nowMs + DISPUTE_URGENT_HOURS * HOUR_MS);
+  const dueSoon = and(
+    eq(disputes.accountId, accountId),
+    notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
+    sql`${disputes.evidenceDeadline} is not null`,
+    lte(disputes.evidenceDeadline, urgentBefore),
+  );
+
+  const [
+    monthRecovered,
+    recoveredAllTimeCount,
+    activeFailed,
+    openDisputeCount,
+    dueSoonCount,
+    dueSoonDisputes,
+    highRiskCustomers,
+    personalOutreach,
+    expiringCards,
+    lastAudit,
+    connection,
+    accountRow,
+  ] = await Promise.all([
+    db
+      .select({ cents: recoveredPayments.amountCents, currency: recoveredPayments.currency })
+      .from(recoveredPayments)
+      .where(
+        and(
+          eq(recoveredPayments.accountId, accountId),
+          gte(recoveredPayments.recoveredAt, startOfMonth),
+        ),
+      ),
+    countRows(db, recoveredPayments, eq(recoveredPayments.accountId, accountId)),
+    listActiveFailedPayments(db, accountId),
+    countRows(
+      db,
+      disputes,
+      and(
+        eq(disputes.accountId, accountId),
+        notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
+      ),
+    ),
+    countRows(db, disputes, dueSoon),
+    db
+      .select({
+        id: disputes.id,
+        customerName: disputes.customerName,
+        customerEmail: disputes.customerEmail,
+        evidenceDeadline: disputes.evidenceDeadline,
+      })
+      .from(disputes)
+      .where(dueSoon)
+      .orderBy(disputes.evidenceDeadline)
+      .limit(DISPUTE_ATTENTION_LIMIT),
+    db
+      .select({
+        stripeCustomerId: customerContext.stripeCustomerId,
+        customerName: customerContext.customerName,
+        customerEmail: customerContext.customerEmail,
+        mrrContributionCents: customerContext.mrrContributionCents,
+        currency: customerCurrency,
+        healthScore: customerContext.healthScore,
+      })
+      .from(customerContext)
+      .where(
+        and(
+          eq(customerContext.accountId, accountId),
+          sql`${customerContext.healthScore} is not null`,
+          sql`${customerContext.healthScore} < ${HEALTH_SCORE_AT_RISK_THRESHOLD}`,
+        ),
+      )
+      .orderBy(sql`${customerContext.mrrContributionCents} desc`),
+    db
+      .select({
+        stripeCustomerId: customerContext.stripeCustomerId,
+        customerName: customerContext.customerName,
+        customerEmail: customerContext.customerEmail,
+        mrrContributionCents: customerContext.mrrContributionCents,
+        currency: customerCurrency,
+      })
+      .from(customerContext)
+      .where(
+        and(
+          eq(customerContext.accountId, accountId),
+          eq(customerContext.recommendedAction, "personal_outreach"),
+        ),
+      )
+      .orderBy(sql`${customerContext.mrrContributionCents} desc`)
+      .limit(ATTENTION_ROWS_PER_CATEGORY),
+    listExpiringCardAlerts(db, accountId),
+    db
+      .select({
+        runAt: auditRuns.runAt,
+        failedInvoicesCents: auditRuns.failedInvoicesCents,
+        openDisputesCents: auditRuns.openDisputesCents,
+        currency: auditRuns.currency,
+        moneyByCurrency: auditRuns.moneyByCurrency,
+      })
+      .from(auditRuns)
+      .where(eq(auditRuns.accountId, accountId))
+      .orderBy(sql`${auditRuns.runAt} desc`)
+      .limit(1),
+    getConnectionSummary(db, accountId),
+    db
+      .select({ processingPaused: accounts.processingPaused, cancelledAt: accounts.cancelledAt })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .limit(1),
+  ]);
+
+  // Grouped per currency, never a flat reduce: summing amountCents across
+  // currencies produced a total that was the arithmetic sum of USD and EUR
+  // labeled with whichever row sorted first.
+  const protectedThisMonth = groupSumByCurrency(monthRecovered);
+  const atRisk = groupSumByCurrency(
+    activeFailed.map((r) => ({ currency: r.currency, cents: r.amountCents })),
+  );
+  const highRisk = highRiskCustomers;
+  const highRiskMrr = groupSumByCurrency(
+    highRisk.flatMap((c) =>
+      c.mrrContributionCents ? [{ currency: c.currency, cents: c.mrrContributionCents }] : [],
+    ),
+  );
+
+  // Exhausted sequences need each active payment's steps. One batched read for
+  // every active payment rather than a query per row.
+  const activeStepRows = await listStepsForFailedPayments(
+    db,
+    accountId,
+    activeFailed.map((p) => p.id),
+  );
+  const stepsByPayment = new Map<string, typeof activeStepRows>();
+  for (const s of activeStepRows) {
+    const list = stepsByPayment.get(s.failedPaymentId) ?? [];
+    list.push(s);
+    stepsByPayment.set(s.failedPaymentId, list);
+  }
+  const exhausted = activeFailed.filter((p) => isSequenceExhausted(stepsByPayment.get(p.id) ?? []));
+
+  const attention: AttentionRow[] = [];
+
+  for (const d of dueSoonDisputes) {
+    if (!d.evidenceDeadline) continue;
+    const label = subjectLabel(d.customerName, d.customerEmail);
+    attention.push({
+      key: `dispute-${d.id}`,
+      tone: "urgent",
+      subject: label,
+      detail: "dispute due",
+      emphasis: deadlinePhrase(d.evidenceDeadline, nowMs),
+      mrrCents: null,
+      mrrCurrency: null,
+      href: `/disputes/${d.id}`,
+      ariaLabel: `Open dispute for ${label}`,
+      product: "Disputes",
+    });
+  }
+
+  const exhaustedShown = exhausted.slice(0, ATTENTION_ROWS_PER_CATEGORY);
+  for (const p of exhaustedShown) {
+    const label = subjectLabel(p.customerName, p.customerEmail);
+    attention.push({
+      key: `exhausted-${p.id}`,
+      tone: "warning",
+      subject: label,
+      detail: "recovery sequence ended",
+      emphasis: null,
+      mrrCents: null,
+      mrrCurrency: null,
+      href: `/recovery/payments/${p.id}`,
+      ariaLabel: `Open recovery payment for ${label}`,
+      product: "Recovery",
+    });
+  }
+  const exhaustedExtra = exhausted.length - exhaustedShown.length;
+  if (exhaustedExtra > 0) {
+    attention.push({
+      key: "exhausted-more",
+      tone: "warning",
+      subject: `and ${exhaustedExtra} more`,
+      detail: exhaustedExtra === 1 ? "recovery sequence ended" : "recovery sequences ended",
+      emphasis: null,
+      mrrCents: null,
+      mrrCurrency: null,
+      href: "/recovery/payments?status=active",
+      ariaLabel: `View ${exhaustedExtra} more ended recovery sequences`,
+      product: "Recovery",
+    });
+  }
+
+  for (const c of personalOutreach) {
+    const label = subjectLabel(c.customerName, c.customerEmail);
+    attention.push({
+      key: `outreach-${c.stripeCustomerId}`,
+      tone: "warning",
+      subject: label,
+      detail: "reach out personally",
+      emphasis: null,
+      mrrCents: c.mrrContributionCents ?? null,
+      mrrCurrency: c.currency,
+      href: `/intelligence/customers/${c.stripeCustomerId}`,
+      ariaLabel: `Open customer ${label} for outreach`,
+      product: "Recovery + Intelligence",
+    });
+  }
+
+  const expiringSoon = expiringCards
+    .map((c) => ({ ...c, expiresAt: cardExpiryDate(c.expiresMonth, c.expiresYear) }))
+    .filter((c) => isCardInAttentionWindow(c.expiresAt, nowMs))
+    .slice(0, ATTENTION_ROWS_PER_CATEGORY);
+  for (const c of expiringSoon) {
+    const label = subjectLabel(c.customerName, c.customerEmail);
+    attention.push({
+      key: `card-${c.id}`,
+      tone: "subtle",
+      subject: label,
+      detail: "card",
+      emphasis: expiryPhrase(c.expiresAt, nowMs),
+      mrrCents: null,
+      mrrCurrency: null,
+      href: c.stripeCustomerId ? `/intelligence/customers/${c.stripeCustomerId}` : null,
+      ariaLabel: `View expiring card customer ${label}`,
+      product: "Recovery",
+    });
+  }
+
+  const audit = lastAudit[0] ?? null;
+
+  // The same three conditions the daily sync applies before it writes a
+  // snapshot (sync.server.ts: accountProcessingEligible, then a connection).
+  const account = accountRow[0] ?? null;
+  const mrrSync: MrrSyncState = account?.cancelledAt
+    ? "cancelled"
+    : account?.processingPaused
+      ? "paused"
+      : connection === null
+        ? "unconnected"
+        : "eligible";
+
+  return {
+    hero: {
+      protectedThisMonth,
+      recoveredAllTimeCount,
+      atRisk,
+      activeSequenceCount: activeFailed.length,
+      openDisputeCount,
+      recoveryRatePct,
+    },
+    tiles: {
+      stripeConnected: connection !== null,
+      recoveredThisMonth: protectedThisMonth,
+      recoveryRatePct,
+      openDisputeCount,
+      // Counted on its own: the rows below stop at DISPUTE_ATTENTION_LIMIT.
+      disputesDueSoonCount: dueSoonCount,
+      highRiskMrr,
+      highRiskCustomerCount: highRisk.length,
+      lastAuditAt: audit?.runAt ?? null,
+      auditLeaking: audit ? auditLeaking(audit) : [],
+    },
+    attention,
+    mrrSync,
+  };
+}

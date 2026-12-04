@@ -1,0 +1,150 @@
+import { formatDate, relative, toMs } from "capsomer/behavior/time";
+import { isBillableRecoveryRow } from "~/lib/billing/billable-predicates";
+import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
+import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
+import { DAY_MS, type DeclineCategory, RECOVERY_MATURITY_MS } from "~/lib/constants";
+import { recoveryRateBand, recoveryRateTone } from "~/lib/dashboard/recovery-rate";
+import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
+import { roiColumn } from "~/lib/dashboard/recovery-dashboard";
+import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
+import { buildTeamflowBase } from "~/lib/demo/customer-roster";
+import { buildRecoverySeed } from "~/lib/demo/recovery-seed";
+import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { FAILED_PAYMENT_STATUS_LABELS, formatStepType } from "~/lib/recovery/labels";
+import { RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
+import { summarizeSequence } from "~/lib/recovery/sequence-summary";
+import { hourlyPreview } from "./hourly-preview";
+
+import type { PreviewPaymentRow, RecoveryPreview, RoiColumn } from "./recovery-preview";
+import { percent } from "capsomer/behavior/meter";
+
+// The data behind the /product/recovery previews: the demo account's seed, never a merchant's rows. Foxhound builds the Teamflow
+// account its demo runs on (app/lib/demo/, pure builders, no database or Stripe) and reads it the way the merchant dashboard
+// reads its own rows: Recovered (30d) as listRecoveredWithFailureContext (renewal noise left out); Currently at risk as
+// listActiveFailedPayments; Recovery rate as getRecoveryDashboardWindow with recoveryRateBand's word; ROI as the dashboard's roiColumn on
+// Foxhound-attributed recoveries (all time: the billable ones, as the dashboard's RoiWidget; this month: every attributed
+// recovery since the 1st); Payments as the eight most recent failures (listRecentFailedPayments) with their steps. Strings are
+// formatted here, on the server, so the page renders the same text on the server and in the browser.
+
+const PREVIEW_PAYMENT_ROWS = 8;
+
+function money(rows: { amountCents: number; currency: string }[]): string {
+  return formatAmounts(
+    groupSumByCurrency(rows.map((r) => ({ currency: r.currency, cents: r.amountCents }))),
+  );
+}
+
+/** The dashboard's ROI arithmetic (roiColumn), written out. The demo seed refunds nothing. */
+function roiWords(rows: { amountCents: number; currency: string }[]): RoiColumn {
+  const roi = roiColumn(rows.map((r) => ({ ...r, refundedCents: 0 })));
+  return {
+    recovered: formatAmounts(roi.recovered),
+    fee: formatAmounts(roi.fee),
+    kept: formatAmounts(roi.kept),
+  };
+}
+
+function buildRecoveryPreview(now: Date): RecoveryPreview {
+  const nowMs = now.getTime();
+  const seed = buildRecoverySeed(DEMO_ACCOUNT_ID, buildTeamflowBase(now), now);
+
+  const failures = seed.failedPayments
+    .filter((f) => !f.isRenewalNoise && f.deletedAt == null)
+    .map((f) => ({
+      ...f,
+      id: f.id as string,
+      detectedAt: f.detectedAt as Date,
+      status: f.status as string,
+    }))
+    .sort((a, b) => b.detectedAt.getTime() - a.detectedAt.getTime());
+  // listRecoveredWithFailureContext joins on renewal noise only, not on a soft-deleted failure, so the recovered total does the same.
+  const noiseIds = new Set(seed.failedPayments.filter((f) => f.isRenewalNoise).map((f) => f.id));
+  const recoveredIds = new Set(seed.recoveredPayments.map((r) => r.failedPaymentId));
+
+  const cutoff30 = nowMs - 30 * DAY_MS;
+  const recovered30 = seed.recoveredPayments.filter(
+    (r) => !noiseIds.has(r.failedPaymentId) && r.recoveredAt.getTime() >= cutoff30,
+  );
+  const active = failures.filter((f) => f.status === "active");
+  const cohort = failures.filter((f) => f.detectedAt.getTime() >= cutoff30);
+  const ratePct =
+    cohort.length > 0
+      ? percent(cohort.filter((f) => recoveredIds.has(f.id)).length, cohort.length)
+      : null;
+
+  const billable = seed.recoveredPayments.filter((r) => isBillableRecoveryRow(r, nowMs));
+  const firstOfMonth = startOfUtcMonthMs(nowMs);
+  // This month: Foxhound-attributed recoveries since the 1st, matured or not. Asking isBillableRecoveryRow as of each row's own
+  // maturity date keeps the attribution allow-list and the refund, dispute and delete checks while setting the 30-day wait aside:
+  // a recovery made this month cannot have matured, so the dashboard's billable-and-this-month filter is always empty.
+  const thisMonth = seed.recoveredPayments.filter(
+    (r) =>
+      r.recoveredAt.getTime() >= firstOfMonth &&
+      isBillableRecoveryRow(r, r.recoveredAt.getTime() + RECOVERY_MATURITY_MS),
+  );
+
+  const failuresByCustomer = new Map<string, number>();
+  for (const f of failures)
+    failuresByCustomer.set(
+      f.stripeCustomerId,
+      (failuresByCustomer.get(f.stripeCustomerId) ?? 0) + 1,
+    );
+
+  const rows = failures.slice(0, PREVIEW_PAYMENT_ROWS).map((f): PreviewPaymentRow => {
+    const summary = summarizeSequence(
+      seed.recoverySteps
+        .filter((s) => s.failedPaymentId === f.id)
+        .map((s) => ({
+          stepNumber: s.stepNumber ?? null,
+          stepType: s.stepType,
+          scheduledAt: s.scheduledAt,
+          executedAt: s.executedAt ?? null,
+        })),
+    );
+    const category = f.declineCategory as DeclineCategory;
+    return {
+      id: f.id,
+      customer: f.customerName ?? f.customerEmail,
+      email: f.customerName ? f.customerEmail : null,
+      plan: f.planName ?? null,
+      amount: formatMoney(f.amountCents, f.currency ?? "usd"),
+      category,
+      declineCode: f.declineCode ?? null,
+      stepsDone: summary.completedCount,
+      // Real intake writes the category's whole schedule up front; the demo seed writes only the steps a recovered payment reached, so
+      // the total is the schedule's, not the rows'.
+      stepsTotal: RECOVERY_SCHEDULES[category].length,
+      nextStep: summary.nextStep ? formatStepType(summary.nextStep.stepType) : null,
+      status: f.status,
+      statusLabel: FAILED_PAYMENT_STATUS_LABELS[f.status] ?? f.status,
+      failureCount: failuresByCustomer.get(f.stripeCustomerId) ?? 1,
+      detectedAgo: relative(toMs(f.detectedAt), nowMs, "UTC", { granularity: "day" }),
+      detectedDate: formatDate(f.detectedAt, { style: "medium" }) ?? "",
+    };
+  });
+
+  return {
+    asOf: now.toISOString(),
+    dashboard: {
+      recovered30d: money(
+        recovered30.map((r) => ({ amountCents: r.amountCents, currency: r.currency })),
+      ),
+      atRisk: money(
+        active.map((f) => ({ amountCents: f.amountCents, currency: f.currency ?? "usd" })),
+      ),
+      ratePct,
+      rateBand: recoveryRateBand(ratePct),
+      rateTone: ratePct === null ? null : recoveryRateTone(ratePct),
+    },
+    roi: {
+      feePct: RECOVERY_FEE_PERCENT,
+      thisMonth: roiWords(thisMonth),
+      allTime: roiWords(billable),
+    },
+    payments: { totalCount: failures.length, activeCount: active.length, rows },
+  };
+}
+
+// The seed walks ninety days of a 200-customer account, so one preview serves every request in the same hour; relative times
+// ("2d ago") are read at the hour too, which keeps them right to the day.
+export const recoveryPreviewFor = hourlyPreview(buildRecoveryPreview);

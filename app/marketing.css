@@ -1,0 +1,222 @@
+/* The public pages' own parts: bands, columns, cards and their spacing. In the site layer (app.css). Loaded by the marketing layout; the blog post's are in blog-prose.css, the parts the app pages share in app.css. */
+@layer site {
+  /* The opacity fades (the color fades are in app-parts.css). */
+  .fh-mk-heading {
+    margin-bottom: var(--space-4);
+    letter-spacing: var(--tracking-tight);
+  }
+  .fh-mk-measure {
+    margin-bottom: 0px;
+    max-width: 560px;
+  }
+  .fh-mk-chips {
+    --ui: var(--mono);
+  }
+  .fh-mk-chips .cap-chip {
+    min-height: 30px;
+    font-size: var(--fs-small);
+  }
+  .fh-mk-arrow {
+    display: inline-block;
+    transition-duration: var(--dur-quick);
+  }
+  @media (hover: hover) {
+    :is(.fh-hover-group:hover .fh-mk-arrow) {
+      translate: 0.125rem 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .fh-mk-arrow {
+      transition-property: transform, translate, scale, rotate;
+      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+  .fh-mk-article {
+    margin-inline: auto;
+    max-width: 720px;
+    padding-inline: var(--space-6);
+    padding-bottom: var(--space-9);
+  }
+  .fh-mk-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    column-gap: var(--space-6);
+    row-gap: var(--space-2-5);
+  }
+  @media (width >= 40rem) {
+    .fh-mk-grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 40rem) {
+    .fh-mkhead-wrap {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-mk-big-button {
+    padding-inline: var(--space-6);
+    --cap-btn-h: 3rem;
+  }
+  /* 12px: the badge sizes a drawn glyph at 1em. */
+  .fh-mk-quiet-link {
+    line-height: var(--line-box-6);
+  }
+  @media (hover: hover) {
+    .fh-mk-quiet-link:hover {
+      color: var(--text);
+    }
+  }
+  .fh-mk-wrap-text {
+    margin-inline: auto;
+    max-width: 760px;
+  }
+  .fh-mk-wrap {
+    margin-inline: auto;
+    max-width: 1100px;
+  }
+  .fh-mk-lede {
+    margin-inline: auto;
+    max-width: 480px;
+  }
+  .fh-mk-column {
+    display: flex;
+    flex-direction: column;
+  }
+  .fh-section-trail-block .cap-breadcrumb {
+    font-size: var(--fs-tiny-5);
+    color: var(--dim);
+  }
+  .fh-section-trail-block .cap-breadcrumb-page {
+    font-weight: var(--weight-regular);
+    color: var(--dim);
+  }
+  .fh-section-trail-block a {
+    color: var(--dim);
+    text-decoration-line: none;
+  }
+  .fh-section-trail-block a:hover {
+    color: var(--text);
+  }
+  .fh-mk-narrow {
+    margin-inline: auto;
+    max-width: 42rem;
+    padding-inline: var(--space-5);
+    padding-bottom: var(--space-9-5);
+  }
+  @media (width >= 40rem) {
+    .fh-mk-narrow {
+      padding-inline: var(--space-7);
+    }
+  }
+  @media (hover: hover) {
+    :is(.fh-hover-group:hover .fh-archive-text-3) {
+      color: var(--accent-text);
+    }
+  }
+  .fh-mk-cover {
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+  }
+  .fh-mk-band-wrap {
+    margin-inline: auto;
+    max-width: 1100px;
+    padding: var(--space-9) var(--space-5-5);
+  }
+  @media (width >= 40rem) {
+    .fh-mk-band-wrap {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-mk-point {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  .fh-contact-list {
+    list-style-type: disc;
+    padding-left: var(--space-5-5);
+  }
+  :where(.fh-contact-list > :not(:last-child)) {
+    margin-block: 0 var(--space-2);
+  }
+  @media (width >= 40rem) {
+    .fh-mk-cards-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64rem) {
+    .fh-mk-cards-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 40rem) {
+    .fh-mk-cards-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (hover: hover) {
+    :is(.fh-hover-group:hover .fh-home-block-2) {
+      translate: 0.125rem 0;
+    }
+  }
+  .fh-mk-band {
+    border-top: var(--line-w) solid var(--border-sub);
+    padding: var(--space-9-5) var(--space-5-5);
+  }
+  @media (width >= 40rem) {
+    .fh-mk-band {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-mk-band-short {
+    border-top: var(--line-w) solid var(--border-sub);
+    padding: var(--space-9) var(--space-5-5);
+  }
+  @media (width >= 40rem) {
+    .fh-mk-band-short {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-mk-tile-icon {
+    margin-bottom: var(--space-5);
+    display: inline-flex;
+    height: 2.5rem;
+    width: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-m-5);
+    background-color: var(--raised);
+  }
+  .fh-privacy-block {
+    margin-block: var(--space-7);
+  }
+  /* The summary's frame, drawn here rather than with Capsomer's panel styles, which would weigh the page down for one box. */
+  .fh-privacy-card {
+    border: var(--line-w) solid var(--line);
+    border-radius: var(--radius-m-5);
+    background: var(--surface);
+    padding: var(--space-6);
+  }
+  .fh-privacy-title {
+    margin-bottom: var(--space-3);
+    letter-spacing: var(--tracking-widest);
+    text-transform: uppercase;
+  }
+  .fh-card-lg {
+    --gap: var(--space-6);
+    --pad-card: var(--space-6);
+  }
+  .fh-card-md {
+    --gap: var(--space-5-5);
+  }
+  .fh-card-sm {
+    --gap: var(--space-5);
+    --pad-card: var(--space-5);
+  }
+  .fh-cta-button {
+    padding-inline: var(--space-6);
+    --cap-btn-fs: var(--title-6);
+    --cap-btn-h: 3rem;
+  }
+}

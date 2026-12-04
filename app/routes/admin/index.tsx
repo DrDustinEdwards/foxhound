@@ -1,0 +1,211 @@
+import { usePagePending } from "capsomer/react/route-hooks";
+import { Link, routerRenderLink } from "capsomer/react/link";
+import { AttentionList } from "capsomer/react/attention-list";
+import { Empty } from "capsomer/react/empty";
+import { Panel } from "capsomer/react/panel";
+import { Row, RowList } from "capsomer/react/row-list";
+import { StatTile, StatTiles } from "capsomer/react/stat-tile";
+
+import { Time } from "capsomer/react/time";
+import { getDb } from "~/db";
+import { cronRunHref } from "~/lib/admin/crons";
+import { formatBytes } from "capsomer/behavior/format";
+import { D1_ALERT_THRESHOLD, D1_CAP_BYTES } from "~/lib/admin/format";
+import { overviewAttention, overviewAttentionGroups } from "~/lib/admin/overview";
+import { plural } from "@drdustinedwards/site-helpers/text";
+import { getAdminOverview, listRecentAdminActions } from "~/lib/admin/overview.server";
+import { getD1SizeBytes } from "~/lib/admin/operations.server";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import type { AdminHandle } from "~/lib/admin/page";
+import { formatAmounts } from "~/lib/money/totals";
+
+import type { Route } from "./+types/index";
+import { noindexMeta } from "~/lib/seo/meta";
+
+export const handle: AdminHandle = { page: "Overview" };
+
+export const meta = noindexMeta("Overview - Foxhound admin");
+
+export async function loader({ context }: Route.LoaderArgs) {
+  const { env } = context.get(cloudflareContext);
+  const db = getDb(env);
+  // One clock for the whole read: the month's start, the seven-day windows and
+  // the attention rows' relative times all count from it, and the server and
+  // the browser render the same words from it.
+  const now = Date.now();
+
+  const [overview, d1SizeBytes, recentActions] = await Promise.all([
+    getAdminOverview(db, now),
+    getD1SizeBytes(env),
+    listRecentAdminActions(db),
+  ]);
+  return { overview, d1SizeBytes, recentActions, now };
+}
+
+// The overview: the figures first, then the one worst-first list of what needs a person, then the top of the audit log and the crons' health, each with a link to its full page. Plain sentences in normal case, numbers said in words, relative times with the exact time on hover, real icons, no row of buttons repeating the menu.
+export default function AdminOverview({ loaderData }: Route.ComponentProps) {
+  const { overview, d1SizeBytes, recentActions, now } = loaderData;
+  const pending = usePagePending("/admin");
+  const d1Share = d1SizeBytes / D1_CAP_BYTES;
+  const { failedRuns, disabledCount, lastRunAt } = overview.cronHealth;
+  const failed = failedRuns.length;
+  const accountCount = overview.mrrByCurrency.reduce((n, m) => n + m.accountCount, 0);
+  const staleDisputes = overview.staleDisputesCount;
+  const failedSentence =
+    failed === 0
+      ? "No cron runs failed in the last 24 hours."
+      : `${plural(failed, "cron run", "cron runs")} failed in the last 24 hours.`;
+  // While the page's data is read again the last good data stays on screen, each list marked busy with a spinner saying so: the attention list's and each panel's `reading`.
+
+  return (
+    <div className="cap-stack" data-gap="6">
+      <StatTiles label="Platform">
+        <StatTile
+          href="/admin/merchants"
+          renderLink={routerRenderLink}
+          label="MRR under management"
+          figure={formatAmounts(
+            overview.mrrByCurrency.map((m) => ({ cents: m.totalCents, currency: m.currency })),
+          )}
+          detail={
+            overview.mrrByCurrency.length === 0
+              ? "No MRR snapshots yet"
+              : `Across ${plural(accountCount, "account", "accounts")}`
+          }
+        />
+        <StatTile
+          label="Merchants"
+          figure={String(overview.merchantCount)}
+          detail={`${overview.pausedCount} paused. Demo accounts are not counted.`}
+          href="/admin/merchants"
+          renderLink={routerRenderLink}
+        />
+        <StatTile
+          href="/admin/merchants"
+          renderLink={routerRenderLink}
+          label="Recovered this month"
+          figure={formatAmounts(overview.recoveredThisMonth.byCurrency)}
+          detail={`${plural(overview.recoveredThisMonth.paymentCount, "attributed payment", "attributed payments")} since the 1st (UTC)`}
+        />
+        <StatTile
+          href="/admin/merchants"
+          renderLink={routerRenderLink}
+          label="Open disputes"
+          figure={String(overview.openDisputesCount)}
+          detail={
+            staleDisputes === 0
+              ? "None a week old without a response"
+              : `${staleDisputes} a week old with no response`
+          }
+        />
+        <StatTile
+          href="/admin/merchants"
+          renderLink={routerRenderLink}
+          label="Active recoveries"
+          figure={String(overview.activeRecoveriesCount)}
+          detail="Failed payments currently in a sequence"
+        />
+        <StatTile
+          href="/admin/merchants"
+          renderLink={routerRenderLink}
+          label="New connections"
+          figure={String(overview.newConnectionsCount)}
+          detail="Connected in the last 7 days and still connected"
+        />
+        <StatTile
+          href="/admin/merchants"
+          renderLink={routerRenderLink}
+          label="Billing exempt"
+          figure={String(overview.billingExemptCount)}
+          detail="Not invoiced"
+        />
+        <StatTile
+          href="/admin/operations"
+          renderLink={routerRenderLink}
+          label="Database size"
+          figure={formatBytes(d1SizeBytes)}
+          tone={d1Share >= D1_ALERT_THRESHOLD ? "warn" : undefined}
+          word={d1Share >= D1_ALERT_THRESHOLD ? "Over half full" : undefined}
+          detail={`${formatShare(d1Share)} of the 10 GB the database can hold`}
+        />
+      </StatTiles>
+
+      <AttentionList
+        items={overviewAttention(overview, now)}
+        groups={overviewAttentionGroups(overview)}
+        reading={pending}
+        renderLink={routerRenderLink}
+      />
+
+      <Panel
+        title="Recent admin actions"
+        reading={pending}
+        more={<Link to="/admin/platform/audit-log">View audit log</Link>}
+        flush
+      >
+        {recentActions.length === 0 ? (
+          <Empty kind="nothing-yet" title="No admin actions yet." />
+        ) : (
+          <RowList label="Recent admin actions" primary={false}>
+            {recentActions.map((a) => (
+              <Row
+                key={a.id}
+                // The row's one link opens what the action was done to, or the
+                // audit log when the action has no page of its own to open.
+                title={a.action}
+                href={a.target?.href ?? "/admin/platform/audit-log"}
+                renderLink={routerRenderLink}
+                detail={a.target ? `${a.target.label}, by ${a.actorEmail}` : `by ${a.actorEmail}`}
+                meta={<Time at={a.createdAt} empty="never" tip />}
+              />
+            ))}
+          </RowList>
+        )}
+      </Panel>
+
+      <Panel
+        title="Cron health"
+        reading={pending}
+        more={<Link to="/admin/platform/crons">View crons</Link>}
+      >
+        <div className="cap-stack" data-gap="3">
+          <p className={`fh-small ${failed > 0 ? "fh-error" : "fh-success"}`}>
+            {failed === 1 ? (
+              <Link to={cronRunHref(failedRuns[0].id)} className="fh-error">
+                {failedSentence}
+              </Link>
+            ) : (
+              failedSentence
+            )}
+          </p>
+          {failed > 0 ? (
+            <ul className="cap-stack fh-small" data-gap="2">
+              {failedRuns.map((run) => (
+                <li key={run.id}>
+                  <Link to={cronRunHref(run.id)}>{run.cronName}</Link>{" "}
+                  <span className="fh-quiet">
+                    failed <Time at={run.finishedAt} empty="never" tip />
+                    {run.message ? `: ${run.message}` : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="fh-small fh-quiet">
+            Last run <Time at={lastRunAt} empty="never" tip />
+            {disabledCount > 0
+              ? `. ${plural(disabledCount, "cron is", "crons are")} switched off.`
+              : null}
+          </p>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+// "Under 0.01%" rather than a row of zeros while the database is small.
+function formatShare(share: number): string {
+  const pct = share * 100;
+  if (pct > 0 && pct < 0.01) return "Under 0.01%";
+  return `${pct.toFixed(pct < 1 ? 2 : 1)}%`;
+}

@@ -1,0 +1,95 @@
+import { BADGE_PILL } from "~/lib/recovery/labels";
+import { Table } from "capsomer/react/table";
+import { Pill } from "capsomer/react/status";
+import "capsomer/status.css";
+import { formatDate } from "capsomer/behavior/time";
+import { accountScope } from "~/lib/auth/context";
+import { isCardExpired, isCardExpiringSoon } from "~/lib/recovery/expiring-card";
+import { listExpiringCardAlerts } from "~/lib/recovery/step-queries.server";
+
+import type { Route } from "./+types/expiring-cards";
+import { noindexMeta } from "~/lib/seo/meta";
+import "capsomer/table.css";
+
+export const meta = noindexMeta("Expiring cards - Foxhound");
+
+export async function loader({ context }: Route.LoaderArgs) {
+  const { auth, db } = accountScope(context);
+  const alerts = await listExpiringCardAlerts(db, auth.membership.accountId, {
+    includeNoPaymentMethod: true,
+  });
+  return { alerts, nowMs: Date.now() };
+}
+
+export default function ExpiringCards({ loaderData }: Route.ComponentProps) {
+  const { alerts, nowMs } = loaderData;
+  const now = new Date(nowMs);
+
+  return (
+    <div className="fh-list-page">
+      <div>
+        <h1 className="fh-title fh-medium fh-text">Expiring cards</h1>
+      </div>
+
+      {alerts.length === 0 ? (
+        <p className="fh-empty-box fh-body fh-quiet">No expiring cards detected yet.</p>
+      ) : (
+        <Table caption="Expiring cards" captionHidden reflow className="fh-list-table">
+          <thead>
+            <tr>
+              <th scope="col">Customer</th>
+              <th scope="col">Card</th>
+              <th scope="col">Expires</th>
+              <th scope="col">Status</th>
+              <th scope="col">Alert</th>
+            </tr>
+          </thead>
+          <tbody>
+            {alerts.map((alert) => {
+              // A trial with nothing to charge: its month and year are the
+              // trial end, so the row says so rather than naming a card.
+              const noPaymentMethod = alert.reason === "no_payment_method";
+              const expired = isCardExpired(alert.expiresYear, alert.expiresMonth, now);
+              const expiringSoon = isCardExpiringSoon(alert.expiresYear, alert.expiresMonth, now);
+              const month = `${String(alert.expiresMonth).padStart(2, "0")}/${alert.expiresYear}`;
+              return (
+                <tr key={alert.id}>
+                  <td>
+                    <p className="fh-text">{alert.customerName ?? alert.customerEmail}</p>
+                    <p className="fh-tiny fh-quiet">{alert.customerEmail}</p>
+                  </td>
+                  <td data-label="Card" className="fh-quiet">
+                    {noPaymentMethod
+                      ? "No payment method"
+                      : `${alert.cardBrand ?? "Card"} ${alert.cardLast4 ? `•••• ${alert.cardLast4}` : ""}`}
+                  </td>
+                  <td data-label="Expires" className="fh-mono fh-text">
+                    {noPaymentMethod ? `Trial ends ${month}` : month}
+                  </td>
+                  <td data-label="Status">
+                    {noPaymentMethod ? (
+                      <Pill {...BADGE_PILL.neutral}>
+                        {expired ? "Trial ended" : "Trial ending"}
+                      </Pill>
+                    ) : (
+                      <Pill
+                        {...BADGE_PILL[expired ? "failure" : expiringSoon ? "neutral" : "neutral"]}
+                      >
+                        {expired ? "Expired" : expiringSoon ? "Expiring soon" : "Valid"}
+                      </Pill>
+                    )}
+                  </td>
+                  <td data-label="Alert" className="fh-quiet">
+                    {alert.alertSentAt
+                      ? `Sent ${formatDate(alert.alertSentAt, { style: "medium" }) ?? ""}`
+                      : "Not sent yet"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      )}
+    </div>
+  );
+}

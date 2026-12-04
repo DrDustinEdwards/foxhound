@@ -1,0 +1,410 @@
+// Parts of the admin merchants page (routes/admin/merchants/index.tsx split):
+// the merchant list and rows, platform figures, undo posts and the posted result.
+
+import { useCallback, useEffect } from "react";
+import { useFetcherPromise, usePagePending } from "capsomer/react/route-hooks";
+import { Form, useFetcher, useFetchers } from "react-router";
+import { Link, routerRenderLink, ButtonLink } from "capsomer/react/link";
+import { Table } from "capsomer/react/table";
+import { Empty } from "capsomer/react/empty";
+import { useMessage } from "capsomer/react/message";
+import { Panel } from "capsomer/react/panel";
+import { Glyph, Status } from "capsomer/react/status";
+import { TabLink, TabsNav } from "capsomer/react/tabs";
+import { Time } from "capsomer/react/time";
+import {
+  CONNECTION_WORDS,
+  merchantCancelHref,
+  merchantStatus,
+  MERCHANT_VIEWS,
+  merchantsActionFor,
+  MERCHANTS_PATH,
+  merchantLabel,
+  merchantViewPath,
+  toggleMessage,
+  type MerchantView,
+  type ToggleIntent,
+} from "~/lib/admin/merchants";
+import type { AdminMerchantRow } from "~/lib/admin/merchants.server";
+import { plural } from "@drdustinedwards/site-helpers/text";
+import { merchantHref } from "~/lib/admin/page";
+import { formatAmounts } from "~/lib/money/totals";
+import { recoveryRateBand, recoveryRateStatusTone } from "~/lib/dashboard/recovery-rate";
+import type { Route } from "../routes/admin/merchants/+types/index";
+import type { ActionData } from "../routes/admin/merchants/index";
+import "capsomer/link.css";
+import "capsomer/table.css";
+
+const HEADING_ID = "admin-merchants-heading";
+
+type Figures = NonNullable<Route.ComponentProps["loaderData"]["figures"]>;
+
+/** What each list says above its table, and on an empty list: billing_exempt and processing_paused both leave a merchant out of the billing run (app/db/billable.ts, accountBillingEligibleCondition), and only a pause stops processing. A pause defers fees: the first run after it clears bills what matured meanwhile. An exemption forgives them: a fee earned or due while exempt is never billed (billing_exemption_periods). */
+const VIEW_WORDS: Record<MerchantView, { caption: string; empty: string; rule?: string }> = {
+  all: {
+    caption: "Every merchant account, newest first, with its actions",
+    empty: "No merchants yet.",
+  },
+  paused: {
+    caption: "Every paused merchant, newest first, with its actions",
+    empty: "No merchants are paused.",
+    rule: "A paused merchant is neither processed nor billed while paused; fees already earned are billed at the first billing run after it is resumed. Resume takes effect at once and can be undone, except for a merchant the emergency brake paused.",
+  },
+  "billing-exempt": {
+    caption: "Every billing exempt merchant, newest first, with its actions",
+    empty: "No merchants are billing exempt.",
+    rule: "A billing exempt merchant is processed as usual and is not billed while exempt. Fees that come due while exempt are forgiven: they are never billed, even after the exemption ends. Ending an exemption takes effect at once and can be undone.",
+  },
+};
+
+export function MerchantsList({
+  view,
+  merchants,
+  counts,
+  brakePaused,
+  figures,
+  actionData,
+}: {
+  view: MerchantView;
+  merchants: AdminMerchantRow[];
+  counts: Record<MerchantView, number>;
+  brakePaused: number;
+  figures: Figures | null;
+  actionData: ActionData | undefined;
+}) {
+  // A row's change reads the rows again; the table is busy until it has.
+  const rowsReading = useFetchers().some((f) => f.state === "loading");
+  const pending = usePagePending(merchantViewPath(view)) || rowsReading;
+  const action = merchantsActionFor(view);
+  const undoPost = useUndoPost(action);
+  const words = VIEW_WORDS[view];
+
+  return (
+    <div className="cap-stack" data-gap="6">
+      {actionData ? <PostedResult result={actionData} action={action} /> : null}
+
+      {figures ? <PlatformFigures figures={figures} reading={pending} /> : null}
+
+      <TabsNav aria-label="Filter merchants" variant="line" renderLink={routerRenderLink}>
+        {MERCHANT_VIEWS.map((v) => (
+          <TabLink key={v.view} href={v.path} current={v.view === view} count={counts[v.view]}>
+            {v.label}
+          </TabLink>
+        ))}
+      </TabsNav>
+
+      <Panel
+        title="Merchants"
+        headingId={HEADING_ID}
+        reading={pending}
+        meta={
+          view === "paused" && brakePaused > 0 ? (
+            <Link to="/admin/brake">{brakePaused} held by the emergency brake</Link>
+          ) : undefined
+        }
+        footer={
+          merchants.length > 0 && words.rule ? <p className="fh-small">{words.rule}</p> : undefined
+        }
+        flush
+      >
+        {merchants.length === 0 ? (
+          view === "all" ? (
+            <Empty kind="nothing-yet" title={words.empty} />
+          ) : (
+            <Empty
+              kind="no-match"
+              title={words.empty}
+              action={<ButtonLink to={MERCHANTS_PATH}>Show all merchants</ButtonLink>}
+            />
+          )
+        ) : (
+          <Table caption={words.caption} captionHidden labelledBy={HEADING_ID} reflow="wide">
+            <thead>
+              <tr>
+                <th scope="col">Merchant</th>
+                <th scope="col">Status</th>
+                <th scope="col">Stripe</th>
+                <th scope="col">Recovery rate</th>
+                <th scope="col" data-num="">
+                  Recovered
+                </th>
+                <th scope="col" data-num="" data-drop="1">
+                  Active recoveries
+                </th>
+                <th scope="col">Last webhook</th>
+                <th scope="col" data-drop="1">
+                  Joined
+                </th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {merchants.map((m) => (
+                <MerchantRow key={m.id} merchant={m} view={view} undoPost={undoPost} />
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function PlatformFigures({ figures, reading }: { figures: Figures; reading: boolean }) {
+  const mrrAccounts = figures.mrrByCurrency.reduce((n, m) => n + m.accountCount, 0);
+  return (
+    <Panel title="Platform" reading={reading} meta="Demo accounts not counted">
+      <dl className="fh-halves" data-cols="5">
+        <Figure
+          label="Estimated MRR"
+          figure={formatAmounts(
+            figures.mrrByCurrency.map((m) => ({ cents: m.totalCents, currency: m.currency })),
+            { none: "No data" },
+          )}
+          detail={
+            mrrAccounts === 0
+              ? "No MRR snapshots yet"
+              : `Across ${plural(mrrAccounts, "merchant", "merchants")}`
+          }
+        />
+        <Figure
+          label="Connected to Stripe"
+          figure={String(figures.connectedCount)}
+          detail={`${figures.connectedCount} of ${plural(figures.merchantCount, "merchant", "merchants")}`}
+        />
+        <Figure
+          label="Total recovered"
+          figure={formatAmounts(figures.totalRecovered)}
+          detail="All time"
+        />
+        <Figure
+          label="Recovery fees this month"
+          figure={formatAmounts(figures.recoveryFeesThisMonth)}
+          detail="Invoiced since the 1st (UTC)"
+        />
+        <Figure
+          label="Payments in queue"
+          figure={String(figures.paymentsInQueue)}
+          detail="Failed payments in a recovery sequence"
+        />
+      </dl>
+    </Panel>
+  );
+}
+
+function Figure({ label, figure, detail }: { label: string; figure: string; detail: string }) {
+  return (
+    <div className="fh-figure">
+      <dt className="fh-small fh-soft">{label}</dt>
+      <dd className="fh-mono fh-title fh-text cap-num">{figure}</dd>
+      <dd className="fh-small fh-quiet">{detail}</dd>
+    </div>
+  );
+}
+
+type UndoPost = (intent: ToggleIntent, accountId: string, value: boolean) => Promise<void>;
+
+/** Undo posts the other value through one shared fetcher and settles when the
+ *  answer is back, so Capsomer's message can say it was undone, or why not. */
+function useUndoPost(action: string): UndoPost {
+  const post = useFetcherPromise<ActionData>({
+    key: "admin-merchants-undo",
+    busyMessage: "Another Undo is still running. Try again in a moment.",
+  });
+  return useCallback(
+    async (intent, accountId, value) => {
+      const answer = await post({ intent, accountId, value: String(value), undo: "1" }, { action });
+      if (answer?.ok) return;
+      throw new Error(
+        answer && !answer.ok ? answer.error : "The server did not answer. Try again.",
+      );
+    },
+    [post, action],
+  );
+}
+
+function MerchantRow({
+  merchant: m,
+  view,
+  undoPost,
+}: {
+  merchant: AdminMerchantRow;
+  view: MerchantView;
+  undoPost: UndoPost;
+}) {
+  const fetcher = useFetcher<ActionData>();
+  const { say, fail } = useMessage();
+  const busy = fetcher.state !== "idle";
+  const who = merchantLabel(m);
+  const status = merchantStatus(m);
+  const answer = fetcher.data;
+  const action = merchantsActionFor(view);
+
+  useEffect(() => {
+    if (!answer) return;
+    if (!answer.ok) {
+      fail(answer.error);
+      return;
+    }
+    if (answer.intent === "cancel") return;
+    const message = toggleMessage(answer);
+    const { undo } = message;
+    say(
+      message.said,
+      undo && message.undone
+        ? { undo: () => undoPost(undo.intent, undo.accountId, undo.value), undone: message.undone }
+        : {},
+    );
+  }, [answer, say, fail, undoPost]);
+
+  return (
+    <tr>
+      <th scope="row">
+        <Link to={merchantHref(m.id)} className="cap-table-open">
+          {who}
+        </Link>
+        {m.name && m.ownerEmail ? <span className="cap-table-aside">{m.ownerEmail}</span> : null}
+        {m.ownerEmail ? null : <span className="cap-table-aside">No owner on record</span>}
+      </th>
+      <td data-label="Status">
+        <Status tone={status.tone}>{status.word}</Status>
+      </td>
+      <td data-label="Stripe">
+        <Status tone={m.connectionStatus === "connected" ? "ok" : "nodata"}>
+          {CONNECTION_WORDS[m.connectionStatus]}
+        </Status>
+      </td>
+      <td data-label="Recovery rate">
+        {m.recoveryRatePct === null ? (
+          <span className="fh-quiet">{recoveryRateBand(null)}</span>
+        ) : (
+          // The band as words beside the rate: a hover title would sit under
+          // the row's stretched link and never reach a mouse.
+          <Status
+            tone={recoveryRateStatusTone(m.recoveryRatePct)}
+            reason={recoveryRateBand(m.recoveryRatePct)}
+          >
+            {`${m.recoveryRatePct}%`}
+          </Status>
+        )}
+      </td>
+      <td data-num="" data-label="Recovered">
+        {formatAmounts(m.recovered, { none: "None yet" })}
+      </td>
+      <td data-num="" data-drop="1" data-label="Active recoveries">
+        {m.activeRecoveriesCount}
+      </td>
+      <td data-label="Last webhook">
+        <Time at={m.lastWebhookAt} empty="None received" tip />
+      </td>
+      <td data-drop="1" data-label="Joined">
+        <Time at={m.createdAt} empty="Not recorded" tip />
+      </td>
+      {/* In the card layout (data-reflow) the buttons take the card's full width. */}
+      <td data-label="Actions" className="fh-row-actions">
+        <div className="cap-cluster" data-gap="3">
+          {m.stripeUserId ? (
+            <ButtonLink
+              href={`https://dashboard.stripe.com/${encodeURIComponent(m.stripeUserId)}`}
+              away
+              newTab
+              size="sm"
+              variant="quiet"
+            >
+              Stripe
+              <span className="cap-sr-only"> dashboard for {who}</span>
+            </ButtonLink>
+          ) : null}
+          <fetcher.Form method="post" action={action}>
+            <input type="hidden" name="intent" value="billing-exempt" />
+            <input type="hidden" name="accountId" value={m.id} />
+            <input type="hidden" name="value" value={String(!m.billingExempt)} />
+            <button type="submit" className="cap-btn" data-size="sm" disabled={busy}>
+              {m.billingExempt ? "End exemption" : "Set exempt"}
+              <span className="cap-sr-only"> from billing, {who}</span>
+            </button>
+          </fetcher.Form>
+          <fetcher.Form method="post" action={action}>
+            <input type="hidden" name="intent" value="processing-paused" />
+            <input type="hidden" name="accountId" value={m.id} />
+            <input type="hidden" name="value" value={String(!m.processingPaused)} />
+            <button type="submit" className="cap-btn" data-size="sm" disabled={busy}>
+              {m.processingPaused ? "Resume" : "Pause"}
+              <span className="cap-sr-only"> processing for {who}</span>
+            </button>
+          </fetcher.Form>
+          <ViewAsForm accountId={m.id} who={who} />
+          {m.cancelledAt ? null : (
+            <ButtonLink to={merchantCancelHref(m.id, view)} size="sm" variant="danger">
+              Cancel merchant<span className="cap-sr-only"> {who}</span>
+            </ButtonLink>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+/** Foxhound's read-only "View as merchant" (app/lib/admin/impersonation.server.ts). A full document post, because it leaves /admin for the merchant's app. */
+export function ViewAsForm({ accountId, who }: { accountId: string; who: string }) {
+  return (
+    <Form method="post" action="/admin/view-as" reloadDocument>
+      <input type="hidden" name="accountId" value={accountId} />
+      <button type="submit" className="cap-btn" data-size="sm">
+        View as merchant<span className="cap-sr-only"> {who}, read-only</span>
+      </button>
+    </Form>
+  );
+}
+
+/** The answer to a post made without script (a fetcher's answer goes to the
+ *  message region instead), or the cancel's answer, which the confirm page
+ *  posts as a plain form. A Capsomer banner: it keeps the table below it. */
+function PostedResult({ result, action }: { result: ActionData; action: string }) {
+  if (!result.ok) {
+    return (
+      <div className="cap-banner" data-tone="crit" role="alert">
+        <Glyph name="crit" />
+        <p className="cap-banner-text">{result.error}</p>
+      </div>
+    );
+  }
+  if (result.intent === "cancel") {
+    const who = result.name ?? result.accountId;
+    const said = `Canceled ${who}. Its Stripe connections are disconnected and its processing has stopped.`;
+    return result.warning ? (
+      <div className="cap-banner" data-tone="warn" role="status">
+        <Glyph name="warn" />
+        <div className="cap-banner-body">
+          <p className="cap-banner-title">{said}</p>
+          <p className="cap-banner-text">Warning: {result.warning}</p>
+        </div>
+      </div>
+    ) : (
+      <div className="cap-banner" data-tone="ok" role="status">
+        <Glyph name="ok" />
+        <p className="cap-banner-text">{said}</p>
+      </div>
+    );
+  }
+  const message = toggleMessage(result);
+  return (
+    <div className="cap-banner" data-tone="ok" role="status">
+      <Glyph name="ok" />
+      <p className="cap-banner-text">{message.said}</p>
+      {message.undo ? (
+        <div className="cap-banner-actions">
+          <Form method="post" action={action}>
+            <input type="hidden" name="intent" value={message.undo.intent} />
+            <input type="hidden" name="accountId" value={message.undo.accountId} />
+            <input type="hidden" name="value" value={String(message.undo.value)} />
+            <input type="hidden" name="undo" value="1" />
+            <button type="submit" className="cap-btn">
+              Undo
+            </button>
+          </Form>
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,96 @@
+/* The parts only the compare and decline-code pages use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
+@layer site {
+  .fh-rival-wrap {
+    margin-inline: auto;
+    max-width: 56rem;
+    padding-inline: var(--space-5);
+    padding-bottom: var(--space-9);
+  }
+  @media (width >= 40rem) {
+    .fh-rival-wrap {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-rival-block-2 {
+    margin-bottom: var(--space-7-5);
+    border-radius: var(--radius-m-5);
+    border: var(--line-w) solid var(--line);
+  }
+  .fh-rival-th {
+    vertical-align: top;
+  }
+  .fh-rival-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3-5);
+  }
+  .fh-rival-label {
+    margin-top: var(--space-2-5);
+    height: 0.25rem;
+    width: 0.25rem;
+    flex-shrink: 0;
+    border-radius: calc(infinity * var(--radius-hair));
+    background-color: var(--dim);
+  }
+  .fh-rival-text {
+    margin-bottom: var(--space-5);
+  }
+  .fh-mk-page {
+    margin-inline: auto;
+    max-width: 64rem;
+    padding-inline: var(--space-5);
+    padding-bottom: var(--space-9);
+  }
+  @media (width >= 40rem) {
+    .fh-mk-page {
+      padding-inline: var(--space-7);
+    }
+  }
+  @media (width >= 40rem) {
+    .fh-mk-cards-3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64rem) {
+    .fh-mk-cards-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .fh-compare-text {
+    margin-bottom: var(--space-2);
+  }
+  .fh-code-wrap {
+    margin-inline: auto;
+    max-width: 48rem;
+    padding-inline: var(--space-5);
+    padding-bottom: var(--space-9);
+  }
+  @media (width >= 40rem) {
+    .fh-code-wrap {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-code-title {
+    margin-bottom: var(--space-4);
+  }
+  .fh-code-text {
+    margin-bottom: var(--space-3);
+  }
+  .fh-codes-band {
+    border-bottom: var(--line-w) solid var(--border-sub);
+    padding-block: var(--space-7);
+  }
+  .fh-codes-band:last-child {
+    border-style: solid;
+    border-width: 0px;
+  }
+  .fh-codes-row {
+    margin-bottom: var(--space-5);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .fh-codes-block {
+    margin-bottom: var(--space-3);
+  }
+}

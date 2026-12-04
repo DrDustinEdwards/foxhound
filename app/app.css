@@ -1,0 +1,490 @@
+/* Layers, lowest first. capbase holds Capsomer's tokens on the public site and the merchant app
+   (app/site-header.css): the site header and the dashboard shell read them. base holds the element
+   reset (Capsomer's copy of Tailwind's preflight) and Foxhound's base rules over it. cap holds
+   Capsomer's parts (the admin's and the merchant shell's), with its own sublayers. site holds
+   Foxhound's own classes: the type and color roles and each page's parts, above Capsomer's parts. */
+@layer capbase, base, cap, site;
+/* The element reset (Capsomer's copy of Tailwind's preflight), under Foxhound's own base rules. */
+@import "capsomer/reset.css" layer(base);
+@import "capsomer/site-foxhound.css";
+/* Capsomer's utility classes alone (.cap-sr-only and its siblings), without
+   base.css's reset and body rules. They land in cap.utilities, inside the cap
+   layer declared above, so Foxhound's site layer still wins. */
+@import "capsomer/utilities.css";
+/* Capsomer's layout classes (.cap-stack, .cap-cluster, .cap-grid and the rest), every page's and the admin's. */
+@import "capsomer/layout.css";
+/* Capsomer's link system, without the rest of base.css, in Foxhound's look from its Capsomer entry
+   (root.tsx puts data-cap-site on <html>): semibold in amber with no line, a line under the
+   pointer in place of the tint, the visited color once followed. In cap.base, so a site part
+   on a link that is a button or a card wins. The public pages add each kind's cue
+   (capsomer/link.css, in layouts/marketing.tsx). */
+@import "capsomer/links.css";
+/* Capsomer's scroll reveal (the home page, the page headers and the audit run). */
+@import "capsomer/reveal.css";
+/* Capsomer's site footer (the footer's band, hairline, links row and small print). */
+@import "capsomer/site-footer.css";
+/* Capsomer's icons (Foxhound's entry draws them at Lucide's stroke, 2). Before any page's admin-shell.css, so
+   the shell's menu icon sizes win. */
+@import "capsomer/icons.css";
+
+/* Foxhound's faces, DM Sans and DM Mono, are Capsomer's: the same files, font-display: optional,
+   preloaded in app/lib/preloads.ts, and size-matched fallbacks for a cold visit that misses the face.
+   Only these two families' files: fonts.css would carry every family's @font-face rules. */
+@import "capsomer/fonts-dm-sans.css";
+@import "capsomer/fonts-dm-mono.css";
+/* The focus ring for everything that has none of its own: Capsomer's policy (a 2px --ring outline
+   for the keyboard, none for a pointer press) in cap.base, so a Capsomer part keeps its own ring and
+   Foxhound's site parts still win. The forced-colors ring below stays unlayered, so it wins everywhere. */
+@import "capsomer/focus.css";
+
+/* Foxhound's own colors, the ones Capsomer's foxhound site entry does not carry; every other color is a Capsomer token. The chrome (header band, footer, error page bar) is dark in both modes, so its values are set once. --green, --red, --orange and --blue are chart and figure hues; --purple is reserved for Stripe Connect and win-back attribution (DESIGN.md). */
+:root,
+:root[data-theme="dark"] {
+  --chrome: #1a1c18;
+  --chrome-text: #f0ede8;
+  --chrome-text-secondary: #a8a49e;
+  --chrome-border: #2a2b28;
+  /* Amber on the header band (10.38:1 for the label on it, 9.21:1 on --chrome). */
+  --header-brand: #f0b429;
+  --header-brand-fg: #0d0e0c;
+
+  --wordmark: #f5f5f3;
+  --border-sub: #222420;
+  --green: #22c55e;
+  --red: #ef4444;
+  --orange: #f97316;
+  --blue: #6c93ef;
+  --purple: #a78bfa;
+  --purple-bg: #0f091f;
+}
+:root[data-theme="light"] {
+  --wordmark: #181917;
+  --border-sub: #e2e1da;
+  --green: #1a7a4a;
+  --red: #c92020;
+  --orange: #c45c00;
+  --blue: #0d3fb5;
+  --purple: #6d4ed0;
+  --purple-bg: #ece6ff;
+}
+
+/* Reduced motion: each motion is written inside prefers-reduced-motion: no-preference, so a color fade can stay while a slide goes. No global 0.01ms override: it ends some animations in a jump and breaks scroll-driven effects. */
+
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--ui);
+}
+
+/* Forced-colors mode gets border and focus-ring restoration only; never recreate a palette here. Re-add a forced-colors override for the skeleton tokens with the first real skeleton component. */
+@media (forced-colors: active) {
+  *:focus-visible {
+    outline: var(--line-w-bar) solid Highlight;
+  }
+}
+
+/* Capsomer's page class (.cap-page) reads --fs-page for its text; Foxhound's body text is 16px,
+   so a page on that class keeps the size it always had. */
+.fh-cap {
+  --fs-page: 1rem;
+}
+/* Section labels: small, medium weight, tertiary text color. */
+.fh-label {
+  color: var(--muted);
+  font-size: var(--fs-detail);
+  font-weight: var(--fh-label-weight, var(--weight-medium));
+  line-height: var(--leading-compact);
+}
+/* A 32px side margin from 768px up, the width of the header's own padding, so the page starts under the logo. Capsomer's page class defaults to 16px. */
+@media (min-width: 768px) {
+  .fh-cap.cap-page {
+    --page-gutter: var(--space-7);
+  }
+}
+/* The public site's header is the only thing in its wrapper: no box of its
+   own, so the header sticks to the window rather than to a wrapper as tall as
+   itself. */
+.fh-site-header {
+  display: contents;
+}
+
+/* The band: Foxhound's chrome, dark in both modes, with amber on it. The same
+   on the public site, the merchant app and the admin. */
+.fh-cap .cap-site-header,
+.fh-admin .cap-site-header {
+  --header-bg: var(--chrome);
+  --header-fg: var(--chrome-text);
+  --header-fg-muted: var(--chrome-text-secondary);
+  --header-line: var(--chrome-border);
+  --header-accent: var(--header-brand);
+  --header-cta: var(--header-brand);
+  --header-cta-fg: var(--header-brand-fg);
+  --header-avatar: var(--header-brand);
+  --header-avatar-fg: var(--header-brand-fg);
+  --ring: var(--header-brand);
+  --font-ui: var(--ui);
+  /* Nav links are 13px. */
+  --header-fs: var(--fs-detail);
+}
+/* The business tile in the switcher's panel and the phone's sheet: a square
+   with the business's initial, like the one on its button. */
+.fh-account-tile {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: var(--radius-s-5);
+  background: var(--sel);
+  color: var(--text);
+  font-family: var(--mono), monospace;
+  font-size: var(--fs-tiny-5);
+  font-weight: var(--weight-semibold);
+}
+[aria-current] > * > .fh-account-tile,
+[aria-current] > .fh-account-tile {
+  background: var(--header-brand);
+  color: var(--header-brand-fg);
+}
+
+/* The merchant app's page bar: the page's name first, then how fresh its data
+   is (AdminShell's "Updated ..." line), then the demo badge. AdminShell names a
+   page only in its trail below the top level, so the name rides in the bar's
+   status slot and is put first. Each page keeps its own heading. */
+.fh-app .cap-admin-bar-status {
+  order: -1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+.fh-app-page-name {
+  color: var(--text);
+  font-size: var(--title-6);
+  font-weight: var(--weight-semibold);
+}
+
+/* On a phone the section links move into the sheet, so with the links on the
+   right nothing pushes the tools to the right edge any more (capsomer 0.9.0
+   gives the tools a fixed margin after the links). Put them back at the edge,
+   where the design's phone row has them. */
+@media (max-width: 767.98px) {
+  .cap-site-header[data-links="right"] .cap-site-header-tools {
+    margin-inline-start: auto;
+  }
+}
+
+/* The phone's sheet pins the account rows under its list so Sign out is
+   always in view. Foxhound's avatar menu holds a business's nine rows, which
+   would leave the list itself a sliver, so the pinned rows are Settings (its
+   hub reaches every settings page), Help, Admin for an admin and Sign out, as
+   the design's phone sheet shows them; the rest stay in the avatar menu. */
+.fh-cap
+  .cap-site-header-sheet-account
+  li:has(> a[href]:not([href="/settings"], [href="/help"], [href="/admin"])) {
+  display: none;
+}
+
+/* Foxhound's own look on Capsomer's shared parts, set by token. Shared code is behavior, never look, so the static stat tile, the tag badge and the blog's lists wear Foxhound's look: mono figures at the display size, small upper-case mono labels with the icon above, tertiary ink for quiet words, mono upper-case badges with no glyph, and bare lists. */
+:root {
+  --tile-figure-face: var(--mono);
+  --tile-figure-size: var(--title-2-5);
+  --tile-figure-weight: var(--weight-medium);
+  --tile-label-face: var(--mono);
+  --tile-label-size: var(--fs-tiny-5);
+  --tile-label-case: uppercase;
+  --tile-label-tracking: 0.025em;
+  --tile-icon-flow: column;
+  --tile-icon-align: flex-start;
+  --tile-icon-size: var(--title-6);
+  --tile-gap: var(--space-3);
+  --tile-detail-space: var(--space-2);
+  --tile-pad: var(--space-5);
+  --tile-radius: var(--radius-m-5);
+  --tiles-gap: var(--space-4);
+  --tag-face: var(--mono);
+  --tag-size: var(--fs-tiny-5);
+  --tag-weight: var(--weight-regular);
+  --tag-case: uppercase;
+  --tag-tracking: 0.025em;
+  --tag-edge: 100%;
+}
+.cap-tile[data-variant="static"] {
+  --muted: var(--dim);
+  --warn: var(--accent-text);
+}
+/* The marketing previews' cards: a panel's padding and corners, a sans label and a bold title-size figure. */
+.fh-tiles-preview {
+  --tile-label-face: inherit;
+  --tile-label-weight: var(--weight-medium);
+  --tile-label-tracking: var(--tracking-widest);
+  --tile-figure-size: var(--title-4);
+  --tile-figure-weight: var(--weight-bold);
+  --tile-gap: var(--space-2);
+  --tile-pad: var(--gap) var(--pad-card);
+  --tile-radius: var(--radius-l);
+  --tile-shadow: var(--card-shadow);
+}
+.cap-pill[data-variant="tag"] {
+  --muted: var(--dim);
+}
+/* A badge that is a tag for its edge alone keeps the badge's own word. */
+.fh-pill-word {
+  --tag-face: var(--ui);
+  --tag-size: var(--fs-detail);
+  --tag-weight: 600;
+  --tag-case: none;
+  --tag-tracking: normal;
+}
+.cap-pill[data-variant="tag"][data-family="purple"] {
+  --accent-soft: var(--purple-bg);
+  --accent-text: var(--purple);
+}
+
+/* The page fills the main column, so on a short page the footer sits at the
+   bottom of the window, not under the last card. AdminShell's main row already
+   stretches to the window (grid row 1fr, min-height 100dvh). */
+.fh-app .cap-admin-main {
+  display: flex;
+  flex-direction: column;
+}
+.fh-app-page {
+  flex: 1 0 auto;
+}
+
+/* The audit dashboard's save line (Capsomer's save bar with no button, saving as each control changes): left, close under the controls, in small type; the bar's default ends the row on the right and sits further below. */
+.fh-audit-autosave {
+  justify-content: flex-start;
+  margin-block-start: var(--space-3);
+  min-block-size: 1rem;
+}
+.fh-audit-autosave .cap-save-bar-status {
+  font-size: var(--fs-tiny-5);
+}
+
+/* A filter bar inside a Capsomer panel (the payments page): the panel is the frame, so the bar's own bottom margin goes, and its count sits at the end of the row beside Clear. */
+.fh-filter-panel {
+  margin: 0;
+}
+.fh-filter-panel .cap-filter-bar-count {
+  flex-basis: auto;
+}
+/* The payments page's own controls take the bar's whole row, its count and Clear below them. */
+.fh-filter-fill {
+  inline-size: 100%;
+}
+
+/* Foxhound's type and color roles: its type scale (one class per size token), its four text grays, the status text colors and its faces, read by every page. Each page's own parts sit beside it (admin.css for the admin). */
+@layer site {
+  .fh-mk-cards-4,
+  .fh-mk-cards-2,
+  .fh-mk-cards-3 {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  .fh-post-grid,
+  .fh-features-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+  .fh-blog-wrap,
+  .fh-mkhead-wrap {
+    margin-inline: auto;
+    max-width: 1080px;
+    padding-inline: var(--space-5-5);
+    padding-top: var(--space-9);
+    padding-bottom: var(--space-7-5);
+  }
+  .fh-mkhead-in {
+    padding-top: var(--space-9);
+    padding-bottom: var(--space-7-5);
+  }
+  .fh-auditsec-grid,
+  .fh-recovery-charts,
+  .fh-audit-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  .fh-hero {
+    font-size: var(--display-4);
+  }
+  .fh-statement {
+    font-size: var(--title-1);
+  }
+  .fh-page-title {
+    font-size: var(--title-1-5);
+  }
+  .fh-display {
+    font-size: var(--title-2-5);
+  }
+  .fh-section {
+    font-size: var(--title-2-5);
+  }
+  .fh-item-title {
+    font-size: 0.9375rem;
+  }
+  .fh-subsection {
+    font-size: var(--title-3);
+  }
+  .fh-feature-title {
+    font-size: var(--fs-h2);
+  }
+  .fh-title {
+    font-size: var(--title-4);
+  }
+  .fh-card-title {
+    font-size: var(--fs-h3);
+  }
+  .fh-product-sub {
+    font-size: 1.0625rem;
+  }
+  .fh-body {
+    font-size: var(--title-6);
+  }
+  .fh-subhead {
+    font-size: 0.9375rem;
+  }
+  .fh-copy {
+    font-size: var(--fs-body);
+  }
+  .fh-small {
+    font-size: var(--fs-detail);
+  }
+  .fh-caption {
+    font-size: var(--fs-small);
+  }
+  .fh-tiny {
+    font-size: var(--fs-tiny-5);
+  }
+  .fh-source {
+    font-size: var(--fs-tiny);
+  }
+  .fh-text {
+    color: var(--text);
+  }
+  .fh-soft {
+    color: var(--muted);
+  }
+  .fh-quiet {
+    color: var(--dim);
+  }
+  .fh-error {
+    color: var(--crit);
+  }
+  .fh-success {
+    color: var(--ok);
+  }
+  .fh-brand {
+    color: var(--accent-text);
+  }
+  .fh-mono {
+    font-family: var(--mono);
+  }
+  .fh-regular {
+    font-weight: var(--weight-regular);
+  }
+  .fh-medium {
+    font-weight: var(--weight-medium);
+  }
+  .fh-semibold {
+    font-weight: var(--weight-semibold);
+  }
+  .fh-break {
+    word-break: break-all;
+  }
+  .fh-line {
+    display: block;
+  }
+  .fh-nowrap {
+    white-space: nowrap;
+  }
+  .fh-caps {
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
+  .fh-caps-wide {
+    letter-spacing: var(--tracking-sign);
+    text-transform: uppercase;
+  }
+  .fh-relaxed {
+    line-height: var(--leading-relaxed-5);
+  }
+  .fh-center {
+    text-align: center;
+  }
+  .fh-bold {
+    font-weight: var(--weight-bold);
+  }
+  .fh-right {
+    text-align: right;
+  }
+  .fh-left {
+    text-align: left;
+  }
+  .fh-italic {
+    font-style: italic;
+  }
+  .fh-pre-wrap {
+    white-space: pre-wrap;
+  }
+  .fh-pre-line {
+    white-space: pre-line;
+  }
+  .fh-truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fh-green {
+    color: var(--green);
+  }
+  .fh-red {
+    color: var(--red);
+  }
+  /* Caution, named by meaning: the middle band of a red / caution / green scale (near target, watch, deadline soon, MRR at risk). */
+  .fh-caution {
+    color: var(--accent-text);
+  }
+  .fh-blue {
+    color: var(--blue);
+  }
+  .fh-tight {
+    line-height: var(--leading-none);
+  }
+  .fh-caps-fine {
+    letter-spacing: var(--tracking-widest);
+    text-transform: uppercase;
+  }
+  /* Icon sizes and the finer stroke some icons are drawn at. */
+  .fh-icon-40 {
+    --icon-size: var(--display-5);
+  }
+  .fh-icon-12 {
+    --icon-size: var(--fs-small);
+  }
+  .fh-icon-13 {
+    --icon-size: var(--fs-detail);
+  }
+  .fh-icon-14 {
+    --icon-size: var(--fs-body);
+  }
+  .fh-icon-16 {
+    --icon-size: var(--title-6);
+  }
+  .fh-icon-18 {
+    --icon-size: var(--fs-h3);
+  }
+  .fh-icon-fine {
+    --icon-stroke: 1.5;
+  }
+  .fh-icon-175 {
+    --icon-stroke: 1.75;
+  }
+  .fh-icon-180 {
+    --icon-stroke: 1.8;
+  }
+  .fh-icon-heavy {
+    --icon-stroke: 2.5;
+  }
+}

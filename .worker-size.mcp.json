@@ -1,0 +1,1 @@
+{ "raw_kib": 559, "gzip_kib": 160, "args": ["--config", "mcp/wrangler.jsonc"] }

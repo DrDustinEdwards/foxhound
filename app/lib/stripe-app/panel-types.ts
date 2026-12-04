@@ -1,0 +1,58 @@
+// The shapes of the Stripe App's detail panels: what /api/stripe-app/invoice and /customer answer. The app in
+// stripe-app/ imports these types as they are, so the two sides cannot drift; this file imports nothing for that
+// reason.
+
+export interface PanelRecovery {
+  id: string;
+  invoiceId: string;
+  status: string;
+  statusLabel: string;
+  amountCents: number;
+  currency: string;
+  detectedAt: string;
+  /** Steps sent so far, and when the next one is due (null when none is waiting). */
+  stepsSent: number;
+  stepsTotal: number;
+  nextStepAt: string | null;
+  recoveredCents: number | null;
+  recoveredAt: string | null;
+  /** The payment's page in Foxhound. */
+  path: string;
+  /** Every step of the sequence in date order: what it is, when it ran or will run, and how it went. */
+  steps: PanelStep[];
+}
+
+export interface PanelStep {
+  /** "Card retry", "Email" or "Card updated". */
+  label: string;
+  /** When it ran, or when it is scheduled to. */
+  at: string;
+  /** "Scheduled", "Paid", "Declined", "Skipped", "Sent", "Opened", "Clicked", "Not sent" or "Done". */
+  outcome: string;
+}
+
+export interface PanelDispute {
+  id: string;
+  state: string;
+  stateLabel: string;
+  amountCents: number;
+  currency: string;
+  reason: string;
+  evidenceDeadline: string | null;
+  path: string;
+}
+
+/** One dispute's saved evidence, for the owner to review and approve inside Stripe: /api/stripe-app/dispute. */
+export interface PanelDisputeReview {
+  dispute: PanelDispute;
+  /** The written response, as it will be submitted. */
+  narrative: string;
+  /** The other evidence fields with a value, labeled as the dispute page labels them. */
+  fields: { label: string; value: string }[];
+  /** The names of the uploaded evidence files. */
+  files: string[];
+  /** Whether the dispute can still be approved: not yet approved, submitted or resolved. */
+  approvable: boolean;
+  /** Whether this Stripe user may approve it: the sign-in they linked as owns the account. */
+  canApprove: boolean;
+}

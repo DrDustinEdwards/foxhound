@@ -1,0 +1,164 @@
+import { Table } from "capsomer/react/table";
+import { Link } from "capsomer/react/link";
+
+import type { DocBlock, DocInline, DocRich } from "~/lib/marketing/docs-content";
+import { appLinkRel } from "~/lib/marketing/app-links";
+
+import { DocWidget } from "./doc-widgets";
+import { HealthScoreBadge } from "./health-score-badge";
+import "capsomer/step-indicator.css";
+import "capsomer/table.css";
+
+// The docs block vocabulary (Part, H3, P, Note, Tip, Steps, Step, List, Item, Code, Strong, RelLink), shared by every guide page, on Capsomer's parts. The reference table is Capsomer's table (a labeled scroll region, so a wide table is a keyboard stop). Note and Tip are a 2px rule at the left (amber for a tip, the border color for a note) beside 13px secondary text, a plain paragraph so nothing is announced as an interruption. Text: 0.9375rem for body and H3, 0.8125rem for callouts and tables, through the named type tokens in app.css.
+
+function InlineRun({ inline }: { inline: DocInline }) {
+  if (typeof inline === "string") return <>{inline}</>;
+  if ("code" in inline) {
+    return <code className="fh-doc-blocks-code fh-mono fh-small">{inline.code}</code>;
+  }
+  if ("strong" in inline) {
+    return <strong className="fh-medium fh-text">{inline.strong}</strong>;
+  }
+  if ("mono" in inline) {
+    return <span className="fh-mono">{inline.mono}</span>;
+  }
+  // A health score badge inside the thresholds paragraph, banded by the engine's healthScoreBand.
+  if ("badge" in inline) {
+    return <HealthScoreBadge score={inline.badge} />;
+  }
+  // An in-app path routes through Link so the marketing shell is not torn down;
+  // anything else is a plain anchor.
+  return inline.to.startsWith("/") ? (
+    <Link to={inline.to} rel={appLinkRel(inline.to)}>
+      {inline.link}
+    </Link>
+  ) : (
+    <a href={inline.to}>{inline.link}</a>
+  );
+}
+
+/** A run of inline nodes, or a plain string. */
+function Rich({ content }: { content: DocRich }) {
+  if (typeof content === "string") return <>{content}</>;
+  return (
+    <>
+      {content.map((inline, i) => (
+        <InlineRun key={i} inline={inline} />
+      ))}
+    </>
+  );
+}
+
+const P = "fh-mb-5 fh-subhead fh-relaxed fh-soft";
+
+/** A note: a 2px rule down the left, amber for the one that matters (info), the plain border otherwise, read in the flow. */
+function Callout({ tone, word, body }: { tone: "neutral" | "info"; word: string; body: DocRich }) {
+  return (
+    <p
+      className={`fh-doc-note fh-small fh-relaxed fh-soft ${tone === "info" ? "fh-doc-note-info" : ""}`}
+    >
+      <span className="fh-medium fh-text">{word}</span> <Rich content={body} />
+    </p>
+  );
+}
+
+function Block({ block }: { block: DocBlock }) {
+  if (typeof block === "string") {
+    return <p className={P}>{block}</p>;
+  }
+
+  switch (block.kind) {
+    case "p":
+      return (
+        <p className={P}>
+          <Rich content={block.body} />
+        </p>
+      );
+
+    case "h3":
+      return <h3 className="fh-doc-blocks-title fh-item-title fh-medium fh-text">{block.text}</h3>;
+
+    case "note":
+      return <Callout tone="neutral" word="Note." body={block.body} />;
+
+    case "tip":
+      return <Callout tone="info" word="Tip." body={block.body} />;
+
+    case "steps":
+      return (
+        <div className="cap-steps fh-doc-blocks-list" data-variant="ordered">
+          <ol className="cap-steps-list" aria-label="Steps">
+            {block.items.map((item, i) => (
+              <li key={i} className="cap-step fh-subhead fh-relaxed fh-soft">
+                {/* Derived, so a step cannot be inserted without its number following. */}
+                <span className="cap-step-number fh-brand" aria-hidden="true">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span className="cap-step-name">
+                  <Rich content={item} />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      );
+
+    case "list":
+      return (
+        <ul className="fh-doc-blocks-list-2 fh-subhead fh-relaxed fh-soft">
+          {block.items.map((item, i) => (
+            <li key={i}>
+              <Rich content={item} />
+            </li>
+          ))}
+        </ul>
+      );
+
+    // A preview widget: no data and no loader; each one draws a fixed picture
+    // or derives its content from a constant the engine owns.
+    case "widget":
+      return <DocWidget name={block.name} />;
+
+    case "table":
+      return (
+        <Table caption={block.label} captionHidden className="fh-my-6">
+          <thead>
+            <tr>
+              {block.columns.map((column) => (
+                <th key={column} scope="col">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {block.rows.map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) =>
+                  j === 0 ? (
+                    <th key={j} scope="row">
+                      <Rich content={cell} />
+                    </th>
+                  ) : (
+                    <td key={j}>
+                      <Rich content={cell} />
+                    </td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      );
+  }
+}
+
+export function DocBlocks({ blocks }: { blocks: DocBlock[] }) {
+  return (
+    <>
+      {blocks.map((block, i) => (
+        <Block key={i} block={block} />
+      ))}
+    </>
+  );
+}

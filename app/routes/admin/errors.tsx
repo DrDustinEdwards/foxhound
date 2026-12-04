@@ -1,0 +1,240 @@
+import { Table } from "capsomer/react/table";
+import { usePagePending } from "capsomer/react/route-hooks";
+import { AwayLink, Link } from "capsomer/react/link";
+import "capsomer/link.css";
+import { Banner } from "capsomer/react/banner";
+import { Empty } from "capsomer/react/empty";
+import { Panel } from "capsomer/react/panel";
+import { Status, type Tone as StatusTone } from "capsomer/react/status";
+import "capsomer/banner.css";
+import "capsomer/table.css";
+
+import { Time } from "capsomer/react/time";
+import { getDb } from "~/db";
+import { describeAuditRows } from "~/lib/admin/audit-log.server";
+import {
+  listFailedAuditEntries,
+  readSentry,
+  type SentryIssue,
+  type SentryState,
+} from "~/lib/admin/errors.server";
+import { capitalize, formatCount } from "@drdustinedwards/site-helpers/text";
+import { type AdminHandle } from "~/lib/admin/page";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+
+import type { Route } from "./+types/errors";
+import { noindexMeta } from "~/lib/seo/meta";
+import { listText } from "capsomer/behavior/hooks";
+
+export const handle: AdminHandle = { page: "Errors" };
+
+export const meta = noindexMeta("Errors - Foxhound admin");
+
+export async function loader({ context }: Route.LoaderArgs) {
+  const { env } = context.get(cloudflareContext);
+  const db = getDb(env);
+  const [sentry, rows] = await Promise.all([readSentry(env), listFailedAuditEntries(db)]);
+  const failed = await describeAuditRows(db, rows);
+  return { sentry, failed };
+}
+
+const ERRORS_PATH = "/admin/platform/errors";
+const ISSUES_HEADING_ID = "admin-errors-issues-heading";
+const FAILED_HEADING_ID = "admin-errors-failed-heading";
+// A link in a table cell is given a 24 px target (WCAG 2.2, 2.5.8).
+const LINK = "fh-row-link-out";
+
+// Sentry's levels in words, with Capsomer's status glyph and tone.
+const LEVELS: Record<string, { tone: StatusTone; word: string }> = {
+  fatal: { tone: "crit", word: "Fatal" },
+  error: { tone: "crit", word: "Error" },
+  warning: { tone: "warn", word: "Warning" },
+  info: { tone: "info", word: "Info" },
+  debug: { tone: "nodata", word: "Debug" },
+};
+
+function levelOf(level: string): { tone: StatusTone; word: string } {
+  return (
+    LEVELS[level] ?? {
+      tone: "nodata",
+      word: level ? capitalize(level) : "Unknown",
+    }
+  );
+}
+
+// Tables in Capsomer's parts with plain sentence-case words, relative times with the exact time on hover, a pending state and an empty state on every list: the last 50 audit entries naming an error or a failure, with Time, Action, Actor, Target and Detail, and Sentry once Foxhound sends to it and can read it back; until then the page says so plainly. Read only.
+export default function AdminErrors({ loaderData }: Route.ComponentProps) {
+  const { sentry, failed } = loaderData;
+  const pending = usePagePending(ERRORS_PATH);
+
+  return (
+    <div className="cap-stack" data-gap="6">
+      <SentryNotice sentry={sentry} />
+
+      {sentry.state === "ready" || sentry.state === "failed" ? (
+        <Panel
+          title="Unresolved errors"
+          headingId={ISSUES_HEADING_ID}
+          reading={pending}
+          count={sentry.state === "ready" ? sentry.issues.length : undefined}
+          meta="Last 14 days"
+          flush
+        >
+          {sentry.state === "failed" ? (
+            <Empty kind="failed" title="Could not read errors from Sentry.">
+              {sentry.message}
+            </Empty>
+          ) : sentry.issues.length === 0 ? (
+            <Empty kind="all-clear" title="No unresolved errors in the last 14 days." />
+          ) : (
+            <IssuesTable issues={sentry.issues} />
+          )}
+        </Panel>
+      ) : null}
+
+      <Panel
+        title="Failed actions"
+        headingId={FAILED_HEADING_ID}
+        reading={pending}
+        count={failed.length}
+        flush
+      >
+        {failed.length === 0 ? (
+          <Empty kind="nothing-yet" title="No failed actions in the audit log." />
+        ) : (
+          <Table
+            caption="Failed actions from the audit log, newest first."
+            captionHidden
+            labelledBy={FAILED_HEADING_ID}
+            reflow
+          >
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Action</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Target</th>
+                <th scope="col">Detail</th>
+              </tr>
+            </thead>
+            <tbody>
+              {failed.map((e) => (
+                <tr key={e.id}>
+                  <td>
+                    <Time at={e.createdAt} empty="never" tip />
+                  </td>
+                  <td data-label="Action">{e.action}</td>
+                  <td data-label="Actor" className="fh-break">
+                    {e.actor}
+                  </td>
+                  <td data-label="Target" data-wrap="">
+                    {e.target === null ? (
+                      <span className="fh-quiet">None</span>
+                    ) : e.target.href ? (
+                      <Link to={e.target.href} className={LINK}>
+                        {e.target.label}
+                      </Link>
+                    ) : (
+                      <span className="fh-break">{e.target.label}</span>
+                    )}
+                  </td>
+                  <td
+                    data-label="Detail"
+                    data-wrap=""
+                    className={e.detail === null ? "fh-quiet" : "fh-soft"}
+                  >
+                    {e.detail ?? "None"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+/** Why Sentry is not listed, in plain words, when it is not. */
+function SentryNotice({ sentry }: { sentry: SentryState }) {
+  if (sentry.state === "not-connected") {
+    return (
+      <Banner tone="info" title="Error reporting is not connected.">
+        Foxhound sends no errors to Sentry until SENTRY_DSN is set, so there are none to list here.
+      </Banner>
+    );
+  }
+  if (sentry.state === "no-reader") {
+    return (
+      <Banner tone="info" title="Errors are sent to Sentry, but this page cannot read them yet.">
+        Set {listText(sentry.missing)} to list them here.
+      </Banner>
+    );
+  }
+  if (sentry.state === "unreadable-dsn") {
+    return (
+      <Banner tone="info" title="Errors are sent to Sentry, but this page cannot read them.">
+        This page reads only from sentry.io, and SENTRY_DSN points somewhere else.
+      </Banner>
+    );
+  }
+  return null;
+}
+
+function IssuesTable({ issues }: { issues: SentryIssue[] }) {
+  return (
+    <Table
+      caption="Unresolved errors from Sentry, most recent first."
+      captionHidden
+      labelledBy={ISSUES_HEADING_ID}
+      reflow
+    >
+      <thead>
+        <tr>
+          <th scope="col">Error</th>
+          <th scope="col">Level</th>
+          <th scope="col">Events</th>
+          <th scope="col">Users</th>
+          <th scope="col">Last seen</th>
+          <th scope="col">First seen</th>
+        </tr>
+      </thead>
+      <tbody>
+        {issues.map((issue) => {
+          const level = levelOf(issue.level);
+          return (
+            <tr key={issue.id}>
+              <td data-wrap="">
+                {issue.permalink ? (
+                  <AwayLink href={issue.permalink} newTab className={LINK}>
+                    <span className="fh-break">{issue.title}</span>
+                  </AwayLink>
+                ) : (
+                  <span className="fh-break">{issue.title}</span>
+                )}
+                <span className="fh-line fh-mono fh-tiny fh-soft fh-break">
+                  {issue.culprit ? `${issue.shortId}, ${issue.culprit}` : issue.shortId}
+                </span>
+              </td>
+              <td data-label="Level">
+                <Status tone={level.tone}>{level.word}</Status>
+              </td>
+              <td data-label="Events" className="cap-num">
+                {formatCount(issue.count)}
+              </td>
+              <td data-label="Users" className="cap-num">
+                {formatCount(issue.userCount)}
+              </td>
+              <td data-label="Last seen">
+                <Time at={issue.lastSeen} empty="Not known" tip />
+              </td>
+              <td data-label="First seen">
+                <Time at={issue.firstSeen} empty="Not known" tip />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </Table>
+  );
+}

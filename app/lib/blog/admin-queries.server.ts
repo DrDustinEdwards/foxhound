@@ -1,0 +1,229 @@
+import { and, eq, or } from "drizzle-orm";
+
+import { readingMinutes, wordCount } from "@drdustinedwards/site-helpers/text";
+
+import type { Db } from "~/db";
+import { blogPostLinks, blogPostVersions, blogPosts, blogSlugRedirects } from "~/db";
+
+export interface CreatePostInput {
+  title: string;
+  slug: string;
+  excerpt: string;
+  body: string;
+  author: string;
+  tags: string[];
+  featured: boolean;
+  coverImageUrl?: string | null;
+  coverImageAlt?: string | null;
+  ogTitle?: string | null;
+  ogDescription?: string | null;
+  canonicalUrl?: string | null;
+  ogImageUrl?: string | null;
+  ogImageAlt?: string | null;
+  noindex?: boolean;
+  id?: string;
+}
+
+export async function createBlogPost(db: Db, input: CreatePostInput): Promise<string> {
+  const id = input.id ?? crypto.randomUUID();
+  const now = new Date();
+  await db.insert(blogPosts).values({
+    id,
+    slug: input.slug,
+    title: input.title,
+    excerpt: input.excerpt,
+    body: input.body,
+    author: input.author,
+    tags: input.tags,
+    featured: input.featured,
+    readingMinutes: readingMinutes(wordCount(input.body)),
+    published: false,
+    publishedAt: null,
+    coverImageUrl: input.coverImageUrl ?? null,
+    coverImageAlt: input.coverImageAlt ?? null,
+    ogTitle: input.ogTitle ?? null,
+    ogDescription: input.ogDescription ?? null,
+    canonicalUrl: input.canonicalUrl ?? null,
+    ogImageUrl: input.ogImageUrl ?? null,
+    ogImageAlt: input.ogImageAlt ?? null,
+    noindex: input.noindex ?? false,
+    showUpdatedAt: true,
+    showPublishedAt: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return id;
+}
+
+export interface UpdatePostInput {
+  title: string;
+  excerpt: string;
+  body: string;
+  author: string;
+  tags: string[];
+  featured: boolean;
+  coverImageUrl: string | null;
+  coverImageAlt: string | null;
+  ogTitle: string | null;
+  ogDescription: string | null;
+  canonicalUrl: string | null;
+  ogImageUrl: string | null;
+  ogImageAlt: string | null;
+  noindex: boolean;
+  showUpdatedAt: boolean;
+  showPublishedAt: boolean;
+}
+
+/**
+ * Applies the update only while the post still has `expectedUpdatedAt`, then
+ * saves the PRE-edit state as a version snapshot. The guard sits in the UPDATE
+ * itself, so of two saves from the same version the second finds nothing to
+ * update and returns false instead of overwriting the first.
+ */
+export async function updatePostWithVersion(
+  db: Db,
+  postId: string,
+  savedBy: string,
+  expectedUpdatedAt: Date,
+  input: UpdatePostInput,
+): Promise<boolean> {
+  const existingRows = await db.select().from(blogPosts).where(eq(blogPosts.id, postId)).limit(1);
+  const existing = existingRows[0];
+  if (!existing) throw new Error("Post not found");
+
+  // Past the checked value even within one millisecond, so the next save's
+  // guard always sees a change.
+  const now = new Date(Math.max(Date.now(), expectedUpdatedAt.getTime() + 1));
+  const updated = await db
+    .update(blogPosts)
+    .set({
+      title: input.title,
+      excerpt: input.excerpt,
+      body: input.body,
+      author: input.author,
+      tags: input.tags,
+      featured: input.featured,
+      readingMinutes: readingMinutes(wordCount(input.body)),
+      coverImageUrl: input.coverImageUrl,
+      coverImageAlt: input.coverImageAlt,
+      ogTitle: input.ogTitle,
+      ogDescription: input.ogDescription,
+      canonicalUrl: input.canonicalUrl,
+      ogImageUrl: input.ogImageUrl,
+      ogImageAlt: input.ogImageAlt,
+      noindex: input.noindex,
+      showUpdatedAt: input.showUpdatedAt,
+      showPublishedAt: input.showPublishedAt,
+      updatedAt: now,
+    })
+    .where(and(eq(blogPosts.id, postId), eq(blogPosts.updatedAt, expectedUpdatedAt)))
+    .returning({ id: blogPosts.id });
+  if (updated.length === 0) return false;
+
+  await db.insert(blogPostVersions).values({
+    id: crypto.randomUUID(),
+    postId,
+    title: existing.title,
+    body: existing.body,
+    excerpt: existing.excerpt,
+    savedAt: now,
+    savedBy,
+  });
+  return true;
+}
+
+/**
+ * `firstPublishedAt` is the date a first publication records: now by default,
+ * the time it was scheduled for when a schedule publishes it. `publishedAt`,
+ * where given, is the date the post is published under whether or not it was
+ * live before (Carrel's settable publish date: a backdate or a re-date).
+ */
+export async function setPublished(
+  db: Db,
+  postId: string,
+  published: boolean,
+  {
+    firstPublishedAt = new Date(),
+    publishedAt,
+  }: { firstPublishedAt?: Date; publishedAt?: Date } = {},
+): Promise<void> {
+  const rows = await db
+    .select({ publishedAt: blogPosts.publishedAt })
+    .from(blogPosts)
+    .where(eq(blogPosts.id, postId))
+    .limit(1);
+  const current = rows[0];
+  await db
+    .update(blogPosts)
+    .set({
+      published,
+      // First publish stamps publishedAt; unpublishing never clears it (so a
+      // later republish keeps its original publish date, matching how the
+      // public blog's "showPublishedAt" toggle is meant to work).
+      publishedAt:
+        publishedAt ??
+        (published && !current?.publishedAt ? firstPublishedAt : current?.publishedAt),
+      updatedAt: new Date(),
+    })
+    .where(eq(blogPosts.id, postId));
+}
+
+/**
+ * Into the trash (`trashedAt` set) or back out of it. Either way the post is a
+ * draft: a trashed post is off the blog, and a restore never republishes.
+ */
+export async function setTrashed(db: Db, postId: string, trashed: boolean): Promise<void> {
+  const now = new Date();
+  await db
+    .update(blogPosts)
+    .set({ published: false, trashedAt: trashed ? now : null, updatedAt: now })
+    .where(eq(blogPosts.id, postId));
+}
+
+export async function deleteBlogPost(db: Db, postId: string, slug: string): Promise<void> {
+  await db.batch([
+    db
+      .delete(blogPostLinks)
+      .where(or(eq(blogPostLinks.sourceId, postId), eq(blogPostLinks.targetId, postId))),
+    db.delete(blogPostVersions).where(eq(blogPostVersions.postId, postId)),
+    db.delete(blogSlugRedirects).where(eq(blogSlugRedirects.toSlug, slug)),
+    db.delete(blogPosts).where(eq(blogPosts.id, postId)),
+  ]);
+}
+
+export async function renamePost(
+  db: Db,
+  row: typeof blogPosts.$inferSelect,
+  newId: string,
+  { redirect }: { redirect: boolean },
+): Promise<void> {
+  const now = new Date();
+  const moved = [
+    db.insert(blogPosts).values({ ...row, id: newId, slug: `rename:${newId}`, updatedAt: now }),
+    db.update(blogPostVersions).set({ postId: newId }).where(eq(blogPostVersions.postId, row.id)),
+    db.update(blogPostLinks).set({ sourceId: newId }).where(eq(blogPostLinks.sourceId, row.id)),
+    db.update(blogPostLinks).set({ targetId: newId }).where(eq(blogPostLinks.targetId, row.id)),
+    db.delete(blogPosts).where(eq(blogPosts.id, row.id)),
+    db.update(blogPosts).set({ slug: newId }).where(eq(blogPosts.id, newId)),
+    // A post renamed back to an address it had: the post answers it again.
+    db.delete(blogSlugRedirects).where(eq(blogSlugRedirects.fromSlug, newId)),
+  ] as const;
+  if (!redirect) {
+    await db.batch(moved);
+    return;
+  }
+  await db.batch([
+    ...moved,
+    db
+      .update(blogSlugRedirects)
+      .set({ toSlug: newId })
+      .where(eq(blogSlugRedirects.toSlug, row.slug)),
+    db
+      .insert(blogSlugRedirects)
+      .values({ fromSlug: row.slug, toSlug: newId, createdAt: now })
+      .onConflictDoUpdate({
+        target: blogSlugRedirects.fromSlug,
+        set: { toSlug: newId, createdAt: now },
+      }),
+  ]);
+}

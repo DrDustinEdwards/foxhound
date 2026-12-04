@@ -1,0 +1,90 @@
+# Written by site-runtime-headers from the site registry (@dustinedwards/site-runtime/sites, foxhound). Do not edit.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: accelerometer=(), camera=(), cross-origin-isolated=(), display-capture=(), geolocation=(), gyroscope=(), keyboard-map=(), magnetometer=(), microphone=(), midi=(), payment=(), screen-wake-lock=(), sync-xhr=(self), usb=(), web-share=(), xr-spatial-tracking=(), clipboard-read=(), gamepad=(), hid=(), idle-detection=(), interest-cohort=(), serial=(), unload=(), publickey-credentials-get=(self), clipboard-write=(self), autoplay=(self "https://www.youtube-nocookie.com" "https://www.tiktok.com" "https://open.spotify.com" "https://w.soundcloud.com" "https://embed.podcasts.apple.com" "https://music.amazon.com" "https://www.google.com" "https://platform.twitter.com" "https://embed.bsky.app" "https://www.instagram.com"), encrypted-media=(self "https://www.youtube-nocookie.com" "https://www.tiktok.com" "https://open.spotify.com" "https://w.soundcloud.com" "https://embed.podcasts.apple.com" "https://music.amazon.com" "https://www.google.com" "https://platform.twitter.com" "https://embed.bsky.app" "https://www.instagram.com"), fullscreen=(self "https://www.youtube-nocookie.com" "https://www.tiktok.com" "https://open.spotify.com" "https://w.soundcloud.com" "https://embed.podcasts.apple.com" "https://music.amazon.com" "https://www.google.com" "https://platform.twitter.com" "https://embed.bsky.app" "https://www.instagram.com"), picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.tiktok.com" "https://open.spotify.com" "https://w.soundcloud.com" "https://embed.podcasts.apple.com" "https://music.amazon.com" "https://www.google.com" "https://platform.twitter.com" "https://embed.bsky.app" "https://www.instagram.com")
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  X-DNS-Prefetch-Control: off
+  X-Frame-Options: deny
+  X-Permitted-Cross-Domain-Policies: none
+  Cross-Origin-Embedder-Policy-Report-Only: credentialless; report-to="csp-endpoint"
+  Integrity-Policy-Report-Only: blocked-destinations=(script), endpoints=(csp-endpoint)
+  tdm-reservation: 1
+
+/*.html
+  Content-Type: text/html; charset=utf-8
+
+/*.css
+  ! Cross-Origin-Resource-Policy
+  Content-Type: text/css; charset=utf-8
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.js
+  ! Cross-Origin-Resource-Policy
+  Content-Type: text/javascript; charset=utf-8
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.mjs
+  ! Cross-Origin-Resource-Policy
+  Content-Type: text/javascript; charset=utf-8
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.txt
+  Content-Type: text/plain; charset=utf-8
+
+/*.xml
+  Content-Type: application/xml; charset=utf-8
+
+/*.svg
+  ! Cross-Origin-Resource-Policy
+  Content-Type: image/svg+xml; charset=utf-8
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.woff2
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.jpg
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.jpeg
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.webp
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.avif
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.gif
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/*.ico
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/
+  Content-Type: text/html; charset=utf-8
+
+/*/
+  Content-Type: text/html; charset=utf-8
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/islands/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/site-*
+  Cache-Control: public, max-age=31536000, immutable

@@ -1,0 +1,47 @@
+import { standardSiteApi, type ScheduleRun, type SiteApi } from "@dustinedwards/site-api";
+import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
+
+import { getDb } from "~/db";
+import { INDEXNOW_KEY } from "~/lib/seo/indexnow-key";
+
+import { carrelAdapter } from "./adapter.server";
+import type { RenderDocument } from "./post-preview.server";
+import { blogMediaAdapter } from "./media-adapter.server";
+
+// Mounts site-api at /api/carrel/v1, and its preview links at /preview/<token>.
+// The guard order is the package's: prefix, rate limit (on RATE_LIMITER), key, route.
+
+/**
+ * One site-api over the blog, for a Carrel request and for the cron alike:
+ * site-api's standard store (drizzle/migrations/0064_site_api_store.sql) and
+ * hooks. The store makes every write safe to send again under its change id,
+ * keeps the preview links and the webmentions each post sent, and holds a
+ * failed hook for the cron to retry.
+ */
+export function carrelSiteApi(env: Env, renderDocument?: RenderDocument): SiteApi {
+  const db = getDb(env);
+  return standardSiteApi({
+    db: env.DB,
+    // The blog's media library rides beside the posts
+    // (media-adapter.server.ts), and the 404s the shared Worker counts beside
+    // both, for Carrel's report.
+    adapter: {
+      ...carrelAdapter(db, env.DB, { renderDocument }),
+      media: blogMediaAdapter(env, db),
+      insight: { notFound: (options) => notFoundReport(env.DB, options) },
+    },
+    key: env.CARREL_SITE_KEY,
+    limiter: env.RATE_LIMITER,
+    indexNow: { origin: "https://foxhoundapp.com", key: INDEXNOW_KEY },
+    hooks: (standard) => [standard.indexNow, standard.webmention, standard.purge],
+  });
+}
+
+/**
+ * The blog-schedules cron (app/lib/cron/registry.ts): puts every scheduled post
+ * and scheduled update whose time has come live, runs the hooks that failed
+ * earlier again, and empties the trash of posts 30 days in it.
+ */
+export function runBlogSchedules(env: Env, now = new Date()): Promise<ScheduleRun> {
+  return carrelSiteApi(env).runSchedules({ now });
+}

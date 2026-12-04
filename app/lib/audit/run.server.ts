@@ -1,0 +1,112 @@
+import type Stripe from "stripe";
+
+import { pickDeclineCode } from "~/lib/recovery/decline";
+import { latestInvoiceCharge } from "~/lib/stripe/invoice-charge";
+import {
+  readCardUpdaterEvents,
+  readDisputes,
+  readOpenInvoices,
+  readSubscriptions,
+  readUncollectibleInvoices,
+} from "~/lib/stripe/reads";
+
+import { auditWindows, runAudit } from "./engine";
+import { type AuditInputs, type AuditInvoice, type AuditResult, type ReadOutcome } from "./types";
+import { generateAuditSummary, type AuditSummaryOutcome } from "./summary.server";
+
+// The five live reads, the pure engine and the one AI call, joined.
+//
+// `Promise.all` is safe here only because `read()` never rejects: every reader
+// returns a ScopeOutcome, so one Stripe failure yields `{ok:false, reason}` for
+// that read and the engine turns it into a per-scope status.
+
+export interface AuditRunOutcome {
+  result: AuditResult;
+  summary: AuditSummaryOutcome;
+}
+
+/** The five reads for one account, as the engine consumes them. */
+export async function collectAuditInputs(
+  stripe: Stripe,
+  lookbackDays: number,
+  ranAt: Date,
+): Promise<AuditInputs> {
+  // The card updater's window is the shorter of the two (auditWindows), the
+  // same one runAudit computes its denominator over.
+  const { lookbackStartSeconds, cauWindowStartSeconds } = auditWindows(ranAt, lookbackDays);
+
+  const [uncollectibleInvoices, openInvoices, subscriptions, disputes, cardUpdaterEvents] =
+    await Promise.all([
+      readUncollectibleInvoices(stripe, lookbackStartSeconds),
+      readOpenInvoices(stripe),
+      readSubscriptions(stripe),
+      readDisputes(stripe),
+      readCardUpdaterEvents(stripe, cauWindowStartSeconds),
+    ]);
+
+  return {
+    uncollectibleInvoices: await withDeclineCodes(stripe, uncollectibleInvoices),
+    openInvoices: await withDeclineCodes(stripe, openInvoices),
+    subscriptions,
+    disputes,
+    cardUpdaterEvents,
+  };
+}
+
+/**
+ * Invoices read for their decline code, at most this many per list: each costs
+ * two Stripe calls, and the category breakdown is a sample beyond it.
+ */
+const DECLINE_LOOKUP_CAP = 100;
+
+/**
+ * Fill in each invoice's real decline code. On the pinned API version an
+ * invoice carries no `charge` and no `last_payment_error`, so without this
+ * every failed invoice read as "unknown" and the expired-card advice never
+ * fired.
+ */
+async function withDeclineCodes(
+  stripe: Stripe,
+  outcome: ReadOutcome<AuditInvoice>,
+): Promise<ReadOutcome<AuditInvoice>> {
+  if (!outcome.ok) return outcome;
+  const data = await Promise.all(
+    outcome.data.map(async (invoice, index) => {
+      if (index >= DECLINE_LOOKUP_CAP || !invoice.id) return invoice;
+      try {
+        const latest = await latestInvoiceCharge(stripe, invoice.id);
+        if (!latest) return invoice;
+        const { paymentIntent, charge } = latest;
+        const code = pickDeclineCode([
+          paymentIntent.last_payment_error?.decline_code,
+          charge.outcome?.type === "issuer_declined" ? charge.outcome.reason : null,
+          charge.failure_code,
+        ]);
+        return code ? { ...invoice, charge: { failure_code: code } } : invoice;
+      } catch {
+        return invoice;
+      }
+    }),
+  );
+  return { ok: true, data };
+}
+
+/**
+ * One audit, end to end, from a client on the connected account.
+ *
+ * THE CLIENT IS A PARAMETER AND NEVER A LOOKUP. The anonymous flow holds its
+ * token in a five-minute cookie and has no row to read it from, so a signature
+ * that took an account id could not serve it.
+ */
+export async function runFullAudit(
+  env: Env,
+  stripe: Stripe,
+  stripeAccountId: string,
+  lookbackDays: number,
+  ranAt: Date = new Date(),
+): Promise<AuditRunOutcome> {
+  const reads = await collectAuditInputs(stripe, lookbackDays, ranAt);
+  const result = runAudit({ stripeAccountId, lookbackDays, ranAt, reads });
+  const summary = await generateAuditSummary(env, result);
+  return { result, summary };
+}

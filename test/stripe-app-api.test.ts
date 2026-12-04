@@ -1,0 +1,451 @@
+import { readFileSync } from "node:fs";
+
+import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
+import Stripe from "stripe";
+import { describe, expect, it, vi } from "vitest";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+
+// The Stripe App's backend answers only a call Stripe signed for the installing account's user, and says
+// whether that account, in that mode, is linked to a Foxhound account.
+
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  approvals: [] as { accountId: string; disputeId: string; approver: unknown }[],
+  approval: { ok: true } as { ok: true } | { ok: false; error: string; status: 400 | 409 | 500 },
+}));
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => harness.db,
+}));
+vi.mock("~/lib/money/execute", () => ({
+  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
+    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
+      write.build(harness.db),
+    );
+    return { applied: true };
+  },
+}));
+vi.mock("~/lib/stripe/connection-client", () => ({
+  stripeForConnection: async () => null,
+}));
+// The submission itself (Stripe, the approval phases) is the dispute page's and is proved by its own tests.
+vi.mock("~/lib/disputes/owner-approval.server", () => ({
+  submitOwnerApproval: async (
+    _db: unknown,
+    _env: Env,
+    accountId: string,
+    detail: { dispute: { id: string } },
+    approver: unknown,
+  ) => {
+    harness.approvals.push({ accountId, disputeId: detail.dispute.id, approver });
+    return harness.approval;
+  },
+}));
+
+const { stripeAppReply, signedPayload } = await import("~/lib/stripe-app/api.server");
+const { requestLink } = await import("~/lib/stripe-app/link.server");
+const schema = await import("~/db/schema");
+const { user } = await import("~/db");
+
+const SECRET = "absec_test_secret";
+const env = {
+  STRIPE_APP_SECRET: SECRET,
+  EMAIL_TOKEN_KEY: "a".repeat(64),
+} as unknown as Env;
+const PATH = "/api/stripe-app/status";
+const caller = { userId: "usr_1", stripeAccountId: "acct_m", livemode: true };
+const body = { livemode: true, user_id: "usr_1", account_id: "acct_m" };
+
+async function signed(fields = caller, secret = SECRET): Promise<string> {
+  return Stripe.webhooks.generateTestHeaderStringAsync({
+    payload: signedPayload(fields),
+    secret,
+  });
+}
+
+function post(json: unknown, signature: string, path = PATH): Request {
+  return new Request(`https://foxhoundapp.com${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Stripe-Signature": signature,
+    },
+    body: JSON.stringify(json),
+  });
+}
+
+async function seed() {
+  const { db } = createInMemoryDb();
+  harness.db = db;
+  const at = new Date("2026-11-30T00:00:00.000Z");
+  await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme", createdAt: at });
+  await db.insert(schema.stripeConnections).values({
+    id: "conn_1",
+    accountId: "acc_1",
+    stripeUserId: "acct_m",
+    createdAt: at,
+  });
+}
+
+describe("/api/stripe-app/*", () => {
+  it("answers the null-origin preflight with open CORS", async () => {
+    const res = await stripeAppReply(
+      new Request(`https://foxhoundapp.com${PATH}`, { method: "OPTIONS" }),
+      env,
+      PATH,
+    );
+    expect(res.status).toBe(204);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Access-Control-Allow-Headers")).toContain("Stripe-Signature");
+  });
+
+  it("refuses everything until the signing secret is set", async () => {
+    const res = await stripeAppReply(post(body, await signed()), {} as Env, PATH);
+    expect(res.status).toBe(503);
+  });
+
+  it("refuses a missing signature, another secret's signature, and fields that differ from the signed ones", async () => {
+    await seed();
+    expect((await stripeAppReply(post(body, ""), env, PATH)).status).toBe(401);
+    expect(
+      (await stripeAppReply(post(body, await signed(caller, "absec_other")), env, PATH)).status,
+    ).toBe(401);
+    const forged = { ...body, account_id: "acct_other" };
+    expect((await stripeAppReply(post(forged, await signed()), env, PATH)).status).toBe(401);
+    expect(
+      (await stripeAppReply(post({ user_id: "usr_1" }, await signed()), env, PATH)).status,
+    ).toBe(400);
+  });
+
+  it("says a linked account is linked, in its mode only, and carries no cookie", async () => {
+    await seed();
+    const res = await stripeAppReply(post(body, await signed()), env, PATH);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      linked: true,
+      livemode: true,
+      accountName: "Acme",
+    });
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(res.headers.get("Set-Cookie")).toBeNull();
+
+    const test = { ...caller, livemode: false };
+    const testRes = await stripeAppReply(
+      post({ ...body, livemode: false }, await signed(test)),
+      env,
+      PATH,
+    );
+    const unlinked = (await testRes.json()) as {
+      linked: boolean;
+      linkUrl: string;
+      pendingEmail: string | null;
+    };
+    expect(unlinked.linked).toBe(false);
+    expect(unlinked.pendingEmail).toBeNull();
+    expect(unlinked.linkUrl.startsWith("https://foxhoundapp.com/stripe-app/link?t=")).toBe(true);
+  });
+
+  it("attaches a waiting claim only on the app's signed confirm, and shows whose sign-in asked", async () => {
+    await seed();
+    const CONFIRM = "/api/stripe-app/confirm";
+    // A Stripe account not yet linked in any mode: the old live-only index still holds acct_m.
+    const test = { ...caller, stripeAccountId: "acct_s", livemode: false };
+    const testBody = { ...body, account_id: "acct_s", livemode: false };
+    const confirm = async () =>
+      stripeAppReply(post(testBody, await signed(test), CONFIRM), env, CONFIRM);
+    expect((await confirm()).status).toBe(409);
+
+    await (harness.db as ReturnType<typeof createInMemoryDb>["db"])
+      .insert(user)
+      .values({ id: "u_1", name: "D", email: "d@example.com" });
+    await requestLink(env, "u_1", null, {
+      stripeAccountId: "acct_s",
+      livemode: false,
+    });
+    const waiting = await stripeAppReply(post(testBody, await signed(test)), env, PATH);
+    expect(await waiting.json()).toMatchObject({
+      linked: false,
+      pendingEmail: "d@example.com",
+    });
+
+    const forged = await stripeAppReply(
+      post(testBody, await signed(caller), CONFIRM),
+      env,
+      CONFIRM,
+    );
+    expect(forged.status).toBe(401);
+    const res = await confirm();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      linked: true,
+      livemode: false,
+      accountName: "Sandbox",
+    });
+  });
+
+  it("gives a linked account the console's headline figures, and refuses an unlinked one", async () => {
+    await seed();
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    const payment = (id: string, amountCents: number, currency: string, status: string) => ({
+      id,
+      accountId: "acc_1",
+      stripeEventId: `evt_${id}`,
+      stripeInvoiceId: `in_${id}`,
+      stripeCustomerId: `cus_${id}`,
+      customerEmail: `${id}@example.com`,
+      amountCents,
+      currency,
+      declineCategory: "soft",
+      status,
+      detectedAt: new Date(),
+      isRenewalNoise: false,
+    });
+    await db
+      .insert(schema.failedPayments)
+      .values([
+        payment("fp_a", 4_200, "usd", "active"),
+        payment("fp_r", 1_000, "eur", "recovered"),
+      ]);
+    await db.insert(schema.recoveredPayments).values({
+      id: "rp_1",
+      accountId: "acc_1",
+      failedPaymentId: "fp_r",
+      recoveredAt: new Date(),
+      amountCents: 1_000,
+      currency: "eur",
+      recoveryMethod: "retry",
+      attributionKind: "foxhound_retry",
+    });
+    const SUMMARY = "/api/stripe-app/summary";
+    const res = await stripeAppReply(post(body, await signed(), SUMMARY), env, SUMMARY);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await res.json()).toEqual({
+      livemode: true,
+      recoveredThisMonth: [{ currency: "eur", cents: 1_000 }],
+      recoveryRatePct: 50,
+      atRisk: [{ currency: "usd", cents: 4_200 }],
+      activeSequenceCount: 1,
+      openDisputeCount: 0,
+      disputesDueSoonCount: 0,
+      disputesDueSoonHours: 48,
+    });
+
+    const test = { ...caller, livemode: false };
+    const unlinked = await stripeAppReply(
+      post({ ...body, livemode: false }, await signed(test), SUMMARY),
+      env,
+      SUMMARY,
+    );
+    expect(unlinked.status).toBe(409);
+    expect(await unlinked.json()).toEqual({ error: "not_linked" });
+  });
+
+  it("opens an invoice or customer panel only on a well-formed id, for a linked account", async () => {
+    await seed();
+    const ask = async (path: string, extra: object, fields = caller) => {
+      const url = `/api/stripe-app/${path}`;
+      const json = { ...body, livemode: fields.livemode, ...extra };
+      return stripeAppReply(post(json, await signed(fields), url), env, url);
+    };
+    const inv = await ask("invoice", { object_id: "in_none" });
+    expect(inv.status).toBe(200);
+    expect(await inv.json()).toEqual({ recovery: null });
+    const cus = await ask("customer", { object_id: "cus_none" });
+    expect(await cus.json()).toEqual({ recoveries: [], disputes: [] });
+    const pay = await ask("payment", { object_id: "pi_none" });
+    expect(await pay.json()).toEqual({ disputes: [] });
+    const charge = await ask("payment", { object_id: "ch_none" });
+    expect(await charge.json()).toEqual({ disputes: [] });
+    expect((await ask("payment", { object_id: "cus_1" })).status).toBe(400);
+
+    expect((await ask("invoice", { object_id: "cus_x" })).status).toBe(400);
+    expect((await ask("customer", {})).status).toBe(400);
+    expect((await ask("customer", { object_id: `cus_${"x".repeat(300)}` })).status).toBe(400);
+    const unlinked = await ask("invoice", { object_id: "in_1" }, { ...caller, livemode: false });
+    expect(unlinked.status).toBe(409);
+    expect(
+      (await ask("customer", { object_id: "cus_1" }, { ...caller, livemode: false })).status,
+    ).toBe(409);
+  });
+
+  it("answers 404 for a path it does not serve and 405 for a GET", async () => {
+    const other = "/api/stripe-app/nope";
+    expect((await stripeAppReply(post(body, ""), env, other)).status).toBe(404);
+    expect(
+      (await stripeAppReply(new Request(`https://foxhoundapp.com${PATH}`), env, PATH)).status,
+    ).toBe(405);
+  });
+});
+
+describe("reviewing and approving a dispute in Stripe", () => {
+  const ask = async (path: string, extra: object, fields = caller) => {
+    const url = `/api/stripe-app/${path}`;
+    const json = { ...body, user_id: fields.userId, ...extra };
+    return stripeAppReply(post(json, await signed(fields), url), env, url);
+  };
+
+  async function seedDispute(linkedAs: string | null) {
+    await seed();
+    harness.approvals = [];
+    harness.approval = { ok: true };
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    const at = new Date("2026-11-30T00:00:00.000Z");
+    await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
+    await db.insert(schema.accountMembers).values({
+      id: "m_1",
+      accountId: "acc_1",
+      userId: "u_1",
+      role: "owner",
+      status: "active",
+      createdAt: at,
+    });
+    if (linkedAs) {
+      await db.insert(schema.stripeAppUsers).values({
+        id: "sau_1",
+        accountId: "acc_1",
+        stripeUserId: linkedAs,
+        stripeAccountId: "acct_m",
+        livemode: true,
+        userId: "u_1",
+        createdAt: at,
+      });
+    }
+    await db.insert(schema.disputes).values({
+      id: "d_1",
+      accountId: "acc_1",
+      stripeDisputeId: "dp_1",
+      stripeChargeId: "ch_1",
+      amountCents: 9_900,
+      currency: "usd",
+      reason: "fraudulent",
+      status: "needs_response",
+      state: "pending_review",
+      createdAt: at,
+    });
+    const evidence = (id: string, fieldName: string, fieldValue: string) => ({
+      id,
+      disputeId: "d_1",
+      accountId: "acc_1",
+      fieldName,
+      fieldValue,
+      createdAt: at,
+    });
+    await db
+      .insert(schema.disputeEvidence)
+      .values([
+        evidence("e_1", "uncategorized_text", "The customer received the order."),
+        evidence("e_2", "shipping_tracking_number", "1Z999"),
+        evidence("e_3", "file_upload", "evidence/acc_1/d_1/receipt.pdf"),
+        evidence("e_4", "customer_name", " "),
+      ]);
+  }
+
+  it("shows the saved evidence as it will be submitted, and that the linked owner may approve it", async () => {
+    await seedDispute("usr_1");
+    const res = await ask("dispute", { dispute_id: "d_1" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      dispute: { id: "d_1", stateLabel: "Pending review", path: "/disputes/d_1" },
+      narrative: "The customer received the order.",
+      fields: [{ label: "Tracking number", value: "1Z999" }],
+      files: ["receipt.pdf"],
+      approvable: true,
+      canApprove: true,
+    });
+  });
+
+  it("approves as the owner the Stripe user linked as, then shows the dispute again", async () => {
+    await seedDispute("usr_1");
+    const res = await ask("approve", { dispute_id: "d_1" });
+    expect(res.status).toBe(200);
+    expect(harness.approvals).toEqual([
+      { accountId: "acc_1", disputeId: "d_1", approver: { userId: "u_1", email: "d@example.com" } },
+    ]);
+    harness.approval = { ok: false, error: "Stripe did not accept the submission: x", status: 400 };
+    const refused = await ask("approve", { dispute_id: "d_1" });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: "approve_failed",
+      reason: "Stripe did not accept the submission: x",
+    });
+  });
+
+  it("lets a Stripe user Foxhound does not know as the owner read the dispute but never approve it", async () => {
+    await seedDispute("usr_1");
+    const other = { ...caller, userId: "usr_2" };
+    expect(await (await ask("dispute", { dispute_id: "d_1" }, other)).json()).toMatchObject({
+      approvable: true,
+      canApprove: false,
+    });
+    const res = await ask("approve", { dispute_id: "d_1" }, other);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "not_owner" });
+    expect(harness.approvals).toEqual([]);
+  });
+
+  it("refuses a malformed id, another account's dispute, and an unlinked account", async () => {
+    await seedDispute("usr_1");
+    expect((await ask("dispute", { dispute_id: "../x" })).status).toBe(400);
+    expect((await ask("approve", {})).status).toBe(400);
+    expect((await ask("dispute", { dispute_id: "d_other" })).status).toBe(404);
+    expect((await ask("approve", { dispute_id: "d_other" })).status).toBe(404);
+    const unlinked = { ...caller, livemode: false };
+    const res = await stripeAppReply(
+      post(
+        { ...body, livemode: false, dispute_id: "d_1" },
+        await signed(unlinked),
+        "/api/stripe-app/dispute",
+      ),
+      env,
+      "/api/stripe-app/dispute",
+    );
+    expect(res.status).toBe(409);
+    expect(harness.approvals).toEqual([]);
+  });
+});
+
+describe("the gateway", () => {
+  // The Dashboard extension's iframe has a null origin, so the browser marks every call it makes cross-site.
+  const crossSite = (path: string, signature = "") =>
+    new Request(`https://foxhoundapp.com${path}`, {
+      method: "POST",
+      headers: {
+        Origin: "null",
+        "Sec-Fetch-Site": "cross-site",
+        "Content-Type": "application/json",
+        "Stripe-Signature": signature,
+      },
+      body: JSON.stringify(body),
+    });
+
+  it("would refuse the extension's calls without the worker's exemption for the app's prefix", () => {
+    // site-runtime's default block refuses them; workers/app.ts names the prefix in crossSiteExempt.
+    expect(refuseCrossSite(crossSite(PATH))?.status).toBe(403);
+    const worker = readFileSync(new URL("../workers/app.ts", import.meta.url), "utf8");
+    expect(worker).toContain('crossSiteExempt: ["/api/auth/", "/api/stripe-app/"]');
+  });
+
+  it("answers no unsigned cross-site call on any route under the exempt prefix", async () => {
+    await seed();
+    const routes = [
+      "status",
+      "confirm",
+      "summary",
+      "invoice",
+      "customer",
+      "payment",
+      "dispute",
+      "approve",
+    ];
+    for (const route of routes) {
+      const path = `/api/stripe-app/${route}`;
+      expect((await stripeAppReply(crossSite(path), env, path)).status).toBe(401);
+      const other = await signed(caller, "absec_other");
+      expect((await stripeAppReply(crossSite(path, other), env, path)).status).toBe(401);
+    }
+    expect(harness.approvals).toEqual([]);
+  });
+});

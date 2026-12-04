@@ -1,0 +1,268 @@
+/* The blog post body (routes/blog/post.tsx, and Carrel's preview of a post: workers/app.ts adds this
+   route's stylesheet to the preview's). Capsomer's prose blocks land in cap.components, inside the cap
+   layer app.css declares; the rules below are unlayered, so Foxhound's tokens win. */
+@import "capsomer/prose-blocks.css";
+/* Capsomer's reading progress bar, the post's alone, in Foxhound's amber and under the 56px sticky
+   header. */
+@import "capsomer/reading-progress.css";
+
+/* Blog post body: Capsomer's prose blocks (capsomer/prose-blocks.css, imported at the top) on <div class="blog-prose" data-context="prose">, sized by raw CSS declarations rather than the marketing --text-* roles, which stay apart from post prose. Theme colors are Foxhound's own variables, so the prose follows light and dark. */
+.blog-prose {
+  --prose: var(--ui);
+  --fs-prose: 0.9375rem;
+  --leading: var(--leading-airy);
+  --prose-ink: var(--muted);
+  --prose-strong-ink: var(--text);
+  --prose-heading-ink: var(--text);
+  --prose-heading-face: var(--ui), sans-serif;
+  --prose-heading-weight: var(--weight-semibold);
+  --prose-heading-space: var(--space-7);
+  --prose-h2-size: var(--fs-h2);
+  --prose-h3-size: var(--fs-h3);
+  --prose-flow: 1.25rem;
+  --prose-item-space: var(--space-2-5);
+  --prose-list-indent: 1.5rem;
+  --prose-quote-line: var(--accent);
+  --prose-quote-ink: var(--muted);
+  --prose-quote-style: italic;
+  --prose-code-bg: var(--surface);
+  --prose-code-ink: var(--accent-text);
+  --prose-code-radius: var(--radius-s-5);
+  --prose-pre-bg: var(--surface);
+  --prose-pre-pad: var(--space-5-5) var(--space-6);
+  --prose-block-radius: 10px;
+  --prose-image-radius: 10px;
+  --prose-table-rule: var(--line);
+  font-size: var(--fs-prose);
+  line-height: var(--leading);
+}
+/* The hand-drawn diagrams, inlined: Capsomer's diagram parts (.node-*, .ln, .label-* and the tone
+   classes) in Foxhound's flat hairline drawing, outlines at one 1px stroke, a faint tint at most.
+   Set on the figure itself, where Capsomer sets its defaults. */
+.blog-prose .blog-diagram {
+  --diagram-face: var(--ui), sans-serif;
+  --mono: var(--mono), ui-monospace, monospace;
+  --diagram-label-weight: var(--weight-regular);
+  --diagram-ink: var(--text);
+  --diagram-ink-muted: var(--muted);
+  --diagram-arrow: var(--muted);
+  --diagram-rule: var(--line);
+  --diagram-neutral: transparent;
+  --diagram-neutral-line: var(--line-strong);
+  --diagram-accent: color-mix(in srgb, var(--accent) 10%, transparent);
+  --diagram-accent-line: var(--accent);
+  --diagram-success: color-mix(in srgb, var(--green) 10%, transparent);
+  --diagram-success-line: var(--green);
+  --diagram-success-ink: var(--ok);
+  --diagram-warning: color-mix(in srgb, var(--red) 10%, transparent);
+  --diagram-warning-line: var(--red);
+  --diagram-warning-ink: var(--crit);
+  --diagram-info: color-mix(in srgb, var(--blue) 10%, transparent);
+  --diagram-info-line: var(--blue);
+  --diagram-info-ink: var(--blue);
+}
+
+/* Foxhound's heading and nested-list spacing: Capsomer's prose blocks leave these to the site. */
+.blog-prose :where(h2, h3) {
+  line-height: var(--leading-normal);
+}
+.blog-prose :where(h2) {
+  margin-block: var(--space-7) var(--space-4);
+}
+.blog-prose :where(h3) {
+  margin-block: var(--space-6) var(--space-3);
+}
+.blog-prose :where(li > ul, li > ol) {
+  margin-block: 0 var(--space-5-5);
+}
+.blog-prose .heading-anchor {
+  margin-inline-start: var(--space-2-5);
+}
+/* An untoned diagram header is a step bolder than its labels. */
+.blog-prose .blog-diagram .header:not(.accent, .success, .warning, .info, .critical) {
+  font-weight: var(--weight-medium);
+}
+/* Prelum's :::faq block: Foxhound's questions in its own ink, a gap between items. */
+.blog-prose .faq-item {
+  margin-block-end: var(--space-5);
+}
+.blog-prose .faq dt {
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+.blog-prose .faq dd {
+  margin-block-start: var(--space-2);
+}
+/* The rest of Foxhound's post spacing and table look, which Capsomer's prose tokens don't cover. */
+.blog-prose blockquote {
+  margin-block: var(--space-6);
+  padding-inline-start: var(--space-5);
+  border-inline-start-width: var(--line-w-bar);
+}
+.blog-prose :where(code:not(pre code), pre code) {
+  font-size: var(--fs-detail);
+}
+.blog-prose :where(code:not(pre code)) {
+  padding: var(--space-1) var(--space-2-5);
+}
+.blog-prose pre {
+  margin-block: 0 var(--space-6);
+  border: var(--line-w) solid var(--line);
+}
+.blog-prose pre code {
+  line-height: var(--leading-loose);
+}
+.blog-prose img {
+  margin-block: var(--space-6);
+}
+.blog-prose hr {
+  margin-block: var(--space-7);
+}
+.blog-prose table {
+  width: 100%;
+  line-height: var(--leading-normal);
+  margin-block: 0 var(--space-6);
+  font-size: var(--fs-body);
+}
+.blog-prose :where(th, td) {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+}
+.blog-prose th {
+  border-bottom: var(--line-w-thick) solid var(--line);
+  color: var(--text);
+}
+.blog-prose td {
+  border-bottom: var(--line-w) solid var(--border-sub);
+}
+.blog-prose figure {
+  margin-block: var(--space-7);
+}
+.blog-prose > :last-child {
+  margin-block-end: var(--space-5-5);
+}
+
+/* The post page's own parts (its grid, cover and meta rows). */
+@layer site {
+  @media (width >= 64rem) {
+    .fh-post-grid {
+      grid-template-columns: minmax(0, 680px) minmax(0, 1fr);
+    }
+  }
+  .fh-post-block {
+    margin-bottom: var(--space-7);
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-l-5);
+    background-color: var(--ground);
+  }
+  .fh-post-row {
+    margin-bottom: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2-5);
+  }
+  .fh-post-row-2 {
+    margin-bottom: var(--space-5);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
+  }
+  .fh-post-label {
+    opacity: var(--opacity-faint);
+  }
+  .fh-post-text {
+    margin-bottom: var(--space-7);
+    border-bottom-style: solid;
+    border-bottom-width: var(--line-w);
+    border-color: var(--line);
+    padding-bottom: var(--space-7);
+  }
+  .fh-post-row-3,
+  .fh-post-grid-2,
+  .fh-post-wrap {
+    border-top-style: solid;
+    border-top-width: var(--line-w);
+    border-color: var(--line);
+  }
+  .fh-post-row-3 {
+    margin-top: var(--space-8);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-5);
+    padding-top: var(--space-7);
+  }
+  .fh-post-block-2 {
+    height: 2.75rem;
+    width: 2.75rem;
+    flex-shrink: 0;
+    border-radius: 10px;
+  }
+  .fh-post-text-2 {
+    margin-bottom: var(--space-1);
+    letter-spacing: var(--tracking-widest);
+    text-transform: uppercase;
+  }
+  .fh-post-grid-2 {
+    margin-inline: auto;
+    margin-top: var(--space-9);
+    display: grid;
+    max-width: 1100px;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-5);
+    padding-top: var(--space-7);
+  }
+  @media (width >= 40rem) {
+    .fh-post-grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .fh-post-row-4 {
+    margin-bottom: var(--space-2);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    letter-spacing: var(--tracking-widest);
+    text-transform: uppercase;
+  }
+  @media (hover: hover) {
+    :is(.fh-hover-group:hover .fh-post-block-3) {
+      translate: -0.125rem 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .fh-post-block-3 {
+      transition-property: transform, translate, scale, rotate;
+      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      transition-duration: var(--dur-quick);
+    }
+  }
+  .fh-post-block-4 {
+    line-height: var(--leading-snug-5);
+  }
+  @media (width >= 40rem) {
+    .fh-post-link {
+      text-align: right;
+    }
+  }
+  .fh-post-wrap {
+    margin-inline: auto;
+    margin-top: var(--space-9);
+    max-width: 760px;
+    padding-top: var(--space-8);
+  }
+  .fh-post-wrap-2 {
+    margin-inline: auto;
+    margin-bottom: var(--space-6);
+    max-width: 480px;
+  }
+}
+
+.cap-reading-progress {
+  --reading-progress-color: var(--accent);
+  --reading-progress-top: var(--header-h);
+}

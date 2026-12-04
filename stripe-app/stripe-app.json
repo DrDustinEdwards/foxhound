@@ -1,0 +1,88 @@
+{
+  "$schema": "https://stripe.com/stripe-app.schema.json",
+  "id": "com.foxhoundapp.foxhound",
+  "version": "0.0.6",
+  "name": "Foxhound",
+  "icon": "./icon.png",
+  "permissions": [
+    {
+      "permission": "event_read",
+      "purpose": "Learn when the app is installed or removed, and when a payment fails, a dispute opens or a card is updated"
+    },
+    {
+      "permission": "invoice_write",
+      "purpose": "Read failed invoices and retry them on the schedule you set"
+    },
+    {
+      "permission": "customer_write",
+      "purpose": "Show a customer's recovery history and save the new card a customer enters"
+    },
+    {
+      "permission": "subscription_write",
+      "purpose": "Read subscriptions behind failed payments and set the new card as their default"
+    },
+    {
+      "permission": "checkout_session_write",
+      "purpose": "Create the secure page where a customer updates their card"
+    },
+    {
+      "permission": "setup_intent_read",
+      "purpose": "Confirm the card a customer saved on the card update page"
+    },
+    {
+      "permission": "payment_method_read",
+      "purpose": "Know when a card was updated or expires"
+    },
+    {
+      "permission": "payment_intent_read",
+      "purpose": "Match a dispute to its payment"
+    },
+    {
+      "permission": "charge_write",
+      "purpose": "Read the charge behind a dispute or fraud warning, and refund a charge only when you approve it"
+    },
+    {
+      "permission": "dispute_write",
+      "purpose": "Read disputes and submit the evidence you approve"
+    },
+    {
+      "permission": "file_write",
+      "purpose": "Upload the evidence files you approve for a dispute"
+    }
+  ],
+  "ui_extension": {
+    "views": [
+      {
+        "viewport": "stripe.dashboard.home.overview",
+        "component": "Home"
+      },
+      {
+        "viewport": "onboarding",
+        "component": "Onboarding"
+      },
+      {
+        "viewport": "settings",
+        "component": "Settings"
+      },
+      {
+        "viewport": "stripe.dashboard.invoice.detail",
+        "component": "InvoiceDetail"
+      },
+      {
+        "viewport": "stripe.dashboard.customer.detail",
+        "component": "CustomerDetail"
+      },
+      {
+        "viewport": "stripe.dashboard.payment.detail",
+        "component": "PaymentDetail"
+      }
+    ],
+    "content_security_policy": {
+      "connect-src": ["https://foxhoundapp.com/api/stripe-app/"],
+      "purpose": "Foxhound's own backend: whether this account is linked, confirming the link, and what Foxhound knows about the account, an invoice, a customer or a payment, and submitting a dispute response the owner approved"
+    }
+  },
+  "sandbox_install_compatible": true,
+  "stripe_api_access_type": "platform",
+  "distribution_type": "private"
+}

@@ -1,0 +1,30 @@
+{
+  "tools": {
+    "jscpd": "jscpd@5.4.1"
+  },
+  "baseline": {
+    "measured_at": "2e91e16",
+    "knip": {},
+    "jscpd": {
+      "clones": 15,
+      "lines": 141,
+      "percentage": 0.13,
+      "unread": 1
+    },
+    "shared copies": {
+      "clones": 0,
+      "lines": 0
+    },
+    "legacy": {},
+    "size": {},
+    "tests": {
+      "files": 280,
+      "cases": 1483
+    },
+    "comments": {
+      "lines": 12767,
+      "code": 129520,
+      "percentage": 8.97
+    }
+  }
+}

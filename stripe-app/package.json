@@ -1,0 +1,30 @@
+{
+  "name": "com.foxhoundapp.foxhound",
+  "version": "0.0.5",
+  "private": true,
+  "description": "Foxhound's Stripe App: the views Stripe shows in the Dashboard. Its backend is the Worker's /api/stripe-app/* (app/lib/stripe-app/).",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "check": "pnpm run typecheck && pnpm run test"
+  },
+  "dependencies": {
+    "@stripe/ui-extension-sdk": "9.4.0",
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.32",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.34.5",
+  "pnpm": {
+    "overrides": {
+      "@types/react": "18.3.32"
+    }
+  }
+}

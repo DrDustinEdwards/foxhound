@@ -1,0 +1,162 @@
+/* The sign-in pages' own parts (the auth card, /connect, the OAuth consent, the card update and unsubscribe pages): a centered card, 48px inset, 42px fields, the provider list and the "or" rule. In the site layer (app.css). */
+@layer site {
+  .fh-connect-note {
+    margin-bottom: var(--space-6);
+    display: grid;
+    gap: var(--space-5);
+    border-radius: var(--radius-m-5);
+    border-style: solid;
+    border-width: var(--line-w);
+    border-color: var(--line);
+    background-color: var(--ground);
+    padding: var(--space-5);
+  }
+  .fh-connect-page {
+    display: flex;
+    justify-content: center;
+    padding-inline: var(--space-5);
+    padding-block: var(--space-8-5);
+  }
+  .fh-connect-card {
+    width: 100%;
+    max-width: 480px;
+  }
+  .fh-auth-title-sub {
+    margin-bottom: var(--space-3);
+    text-align: center;
+  }
+  .fh-connect-form {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .fh-auth-after {
+    margin-top: var(--space-5);
+    text-align: center;
+  }
+  .fh-connect-fine {
+    margin-top: var(--space-3);
+    text-align: center;
+  }
+  .fh-auth-form {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .fh-invite-actions {
+    display: grid;
+  }
+  .fh-invite-actions .cap-btn {
+    --cap-btn-fs: var(--fs-body);
+    --cap-btn-h: 2.75rem;
+  }
+  .fh-auth-screen-left {
+    display: flex;
+    min-height: 100vh;
+    align-items: center;
+    background-color: var(--ground);
+  }
+  .fh-card-update {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 28rem;
+    padding-inline: var(--space-5);
+    padding-block: var(--space-7);
+  }
+  @media (width >= 48rem) {
+    .fh-card-update {
+      padding-block: var(--space-9);
+    }
+  }
+  .fh-card-update-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .fh-unsubscribe {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+  }
+  .fh-unsubscribe-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    background-color: var(--ground);
+  }
+  .fh-target-link {
+    display: inline-flex;
+    min-height: var(--target);
+    align-items: center;
+  }
+  .fh-auth-screen {
+    display: flex;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--ground);
+  }
+  .fh-auth-card {
+    width: 100%;
+    max-width: 400px;
+    --control: 2.625rem;
+  }
+  .fh-auth-card .cap-btn {
+    font-weight: var(--weight-semibold);
+    --cap-btn-fs: 0.9375rem;
+    --cap-btn-h: 2.9375rem;
+  }
+  .fh-auth-panel {
+    --gap: 0px;
+    --pad-card: 0px;
+  }
+  .fh-auth-inset {
+    padding: var(--space-8);
+  }
+  .fh-auth-lede {
+    margin-bottom: var(--space-7);
+    text-align: center;
+    line-height: var(--leading-relaxed-5);
+  }
+  .fh-auth-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+  .fh-auth-foot {
+    margin-top: var(--space-6);
+    text-align: center;
+  }
+  .fh-auth-providers {
+    margin-bottom: var(--space-4);
+    display: grid;
+    gap: var(--space-4);
+  }
+  .fh-auth-provider {
+    margin-bottom: var(--space-4);
+    display: grid;
+  }
+  .fh-auth-or {
+    margin-top: var(--space-5-5);
+    margin-bottom: var(--space-5-5);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .fh-auth-or-line {
+    height: 1px;
+    flex: 1;
+    background-color: var(--line);
+  }
+  .fh-code-input {
+    letter-spacing: var(--tracking-sign);
+  }
+  .fh-auth-link {
+    display: inline-flex;
+    min-height: 1.5rem;
+    align-items: center;
+  }
+  .fh-auth-title {
+    margin-bottom: var(--space-6);
+    text-align: center;
+  }
+}

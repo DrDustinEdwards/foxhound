@@ -1,0 +1,120 @@
+/* The parts only the free audit's pages (/audit, its connect step and results) use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
+@layer site {
+  .fh-audit-link-2 {
+    transition-property: opacity;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 500ms;
+  }
+  .fh-audit-wrap {
+    margin-inline: auto;
+    max-width: 680px;
+    padding: var(--space-7-5) var(--space-5);
+  }
+  @media (width >= 48rem) {
+    .fh-audit-wrap {
+      padding-inline: var(--space-7);
+      padding-block: var(--space-9-5);
+    }
+  }
+  .fh-audit-title {
+    margin-bottom: var(--space-5-5);
+    font-size: clamp(var(--title-2-5), 5vw, var(--display-4));
+    line-height: var(--leading-crisp);
+    letter-spacing: -1px;
+  }
+  .fh-audit-grid-2 {
+    margin-bottom: var(--space-6);
+    display: grid;
+  }
+  .fh-audit-band {
+    border-radius: var(--radius-xl-5);
+    --gap: var(--space-6);
+    --pad-card: var(--space-6);
+  }
+  @media (width >= 48rem) {
+    .fh-audit-band {
+      --gap: var(--space-7-5);
+      --pad-card: var(--space-7-5);
+    }
+  }
+  .fh-audit-title-2 {
+    margin-bottom: var(--space-5-5);
+    letter-spacing: var(--tracking-widest);
+    text-transform: uppercase;
+  }
+  .fh-audit-item {
+    margin-bottom: var(--space-4);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+  .fh-audit-label-2 {
+    margin-top: var(--space-2-5);
+    height: 0.375rem;
+    width: 0.375rem;
+    flex-shrink: 0;
+    border-radius: calc(infinity * var(--radius-hair));
+    background-color: var(--accent);
+  }
+  .fh-audit-link {
+    border-radius: 10px;
+    --cap-btn-fs: var(--title-6);
+    --cap-btn-h: 3.5rem;
+  }
+  .fh-audit-grid-4 {
+    margin-block: var(--space-7-5);
+  }
+  @media (width >= 48rem) {
+    .fh-audit-grid-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .fh-audit-text-4 {
+    margin-bottom: var(--space-2);
+    color: var(--blue);
+  }
+  .fh-audit-link-2 {
+    display: inline-flex;
+    min-height: 1.5rem;
+    align-items: center;
+    text-decoration-line: none;
+  }
+  @media (hover: hover) {
+    .fh-audit-link-2:hover {
+      opacity: 80%;
+    }
+  }
+  .fh-audit-grid-5 {
+    margin-top: var(--space-7-5);
+    display: grid;
+  }
+  .fh-auditconnect-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-8-5) var(--space-5);
+  }
+  .fh-auditconnect-block {
+    width: 100%;
+    max-width: 480px;
+  }
+  .fh-auditconnect-block-2 {
+    padding: var(--space-7) var(--space-7);
+  }
+  .fh-auditconnect-text {
+    margin-bottom: var(--space-7);
+  }
+  .fh-auditconnect-grid {
+    margin-bottom: var(--space-6);
+    display: grid;
+    gap: var(--space-5);
+    border-radius: var(--radius-m-5);
+    border: var(--line-w) solid var(--line);
+    background-color: var(--ground);
+    padding: var(--space-5);
+  }
+  .fh-results-block {
+    min-width: 0px;
+    padding-block: var(--space-7-5);
+  }
+}

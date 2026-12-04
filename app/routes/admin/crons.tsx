@@ -1,0 +1,256 @@
+import { usePagePending } from "capsomer/react/route-hooks";
+import { Table } from "capsomer/react/table";
+import { data, Form, useNavigation } from "react-router";
+import { Alert } from "capsomer/react/banner";
+import { ButtonLink } from "capsomer/react/link";
+import { ConfirmPage } from "capsomer/react/confirm-dialog";
+import { Empty } from "capsomer/react/empty";
+import { Panel } from "capsomer/react/panel";
+import { Status, type Tone as StatusTone } from "capsomer/react/status";
+import "capsomer/banner.css";
+import "capsomer/button.css";
+import "capsomer/field.css";
+import "capsomer/confirm-dialog.css";
+
+import { Time } from "capsomer/react/time";
+import { getDb } from "~/db";
+import { cronEnableConfirmPhrase, isCronEnableConfirmValid } from "~/lib/admin/brake";
+import { logAdminAction } from "~/lib/admin/audit.server";
+import {
+  isKnownCronName,
+  listCronRows,
+  setCronEnabled,
+  type CronRow,
+} from "~/lib/admin/crons.server";
+import { adminContext } from "~/lib/admin/context";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import {
+  cronAnchor,
+  cronEnableHref,
+  cronRunAnchor,
+  CRONS_PATH,
+  describeCronSchedule,
+  failedRunsWords,
+} from "~/lib/admin/crons";
+import { type AdminHandle } from "~/lib/admin/page";
+
+import type { Route } from "./+types/crons";
+import { noindexMeta } from "~/lib/seo/meta";
+import { readForm } from "@dustinedwards/site-runtime/body";
+import { BODY_MAX_BYTES } from "~/lib/http/body";
+
+export const handle: AdminHandle = { page: "Crons" };
+
+export const meta = noindexMeta("Crons - Foxhound admin");
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const { env } = context.get(cloudflareContext);
+  const db = getDb(env);
+  const crons = await listCronRows(db);
+  // ?enable=<name> opens the confirm page for a cron that is switched off. A
+  // name that is unknown or already on opens nothing, so a stale link lands on
+  // the table rather than on a confirmation of nothing.
+  const asked = new URL(request.url).searchParams.get("enable");
+  const confirmEnable = crons.find((c) => c.name === asked && !c.enabled)?.name ?? null;
+  return { crons, confirmEnable };
+}
+
+export async function action({ context, request }: Route.ActionArgs) {
+  const { env } = context.get(cloudflareContext);
+  const auth = context.get(adminContext);
+  const db = getDb(env);
+
+  const form = await readForm(request, BODY_MAX_BYTES);
+  const cronName = String(form.get("cronName") ?? "");
+  const nextEnabled = String(form.get("nextEnabled") ?? "") === "true";
+  if (!cronName) {
+    return data({ error: "Missing cron name." }, { status: 400 });
+  }
+  // Reject before the write AND before the audit log. setCronEnabled throws on an
+  // unknown name too, but catching it here turns a 500 into a clear 400 and, more
+  // importantly, stops the audit log recording a successful cron.disable for a
+  // cron that does not exist.
+  if (!isKnownCronName(cronName)) {
+    return data({ error: `Unknown cron: ${cronName}` }, { status: 400 });
+  }
+
+  // ENABLE is type-to-confirm; DISABLE stays one click. Stopping a scheduled job is safe and an operator in an incident should not have to type to do it; starting one is the dangerous direction (this page could otherwise restart the card-charging recovery tick with one click while the brake panel, which gates the identical action behind a phrase, kept rendering "Tick DISABLED" from stale loader data). Validated before the write AND before the audit row, so a mistyped confirmation never records an attempt that did not happen.
+  if (nextEnabled && !isCronEnableConfirmValid(cronName, String(form.get("confirm") ?? ""))) {
+    return data(
+      {
+        error: `Type ${cronEnableConfirmPhrase(cronName)} exactly to enable this cron.`,
+      },
+      { status: 400 },
+    );
+  }
+
+  // INTENT before STATE, matching applyBrakeTransition: a failed audit insert must leave a cron's enabled state unchanged, never changed-with-no-record.
+  await logAdminAction(db, {
+    actorEmail: auth.email,
+    action: nextEnabled ? "cron.enable" : "cron.disable",
+    metadata: { cronName },
+  });
+  await setCronEnabled(db, cronName, nextEnabled);
+
+  return data({ ok: true as const, cronName, enabled: nextEnabled });
+}
+
+// A run's status in words, with Capsomer's status glyph (shape, word and color together): success, failed, and "no runs" for a cron that has never run.
+const RUN_STATUS: Record<string, { tone: StatusTone; word: string }> = {
+  ok: { tone: "ok", word: "Succeeded" },
+  failed: { tone: "crit", word: "Failed" },
+  refused: { tone: "crit", word: "Refused" },
+};
+
+const HEADING_ID = "admin-crons-heading";
+
+// One table in Capsomer's parts with plain sentence-case words, relative times with the exact time on hover, a pending state and an empty state: a row per cron with its on or off state, the last run's status, when it last succeeded, the last message and a note for a cron never switched. Disable is one click; Enable opens Capsomer's confirm page and needs the cron's own typed phrase. No Undo after a Disable (undoing it is an Enable, which must be typed) and no "Run now". Everything is a form or a link, so the page works without script.
+export default function AdminCrons({ loaderData, actionData }: Route.ComponentProps) {
+  const { crons, confirmEnable } = loaderData;
+  const navigation = useNavigation();
+  const busy = navigation.state !== "idle";
+  const pending = usePagePending(CRONS_PATH);
+  const error = actionData && "error" in actionData ? actionData.error : null;
+
+  if (confirmEnable) {
+    const phrase = cronEnableConfirmPhrase(confirmEnable);
+    return (
+      <div className="cap-stack" data-gap="6">
+        <ConfirmPage
+          action={cronEnableHref(confirmEnable)}
+          hidden={{ cronName: confirmEnable, nextEnabled: "true" }}
+          title={`Enable ${confirmEnable}?`}
+          lead="It runs again on its schedule from the next tick."
+          body={[
+            "Its switch is recorded in the audit log.",
+            "Disable stays one click if it needs stopping again.",
+          ]}
+          action_label="Enable cron"
+          cancelHref={`${CRONS_PATH}#${cronAnchor(confirmEnable)}`}
+          typeToConfirm={phrase}
+          error={error}
+          headingLevel="h2"
+        />
+      </div>
+    );
+  }
+
+  const done = actionData && "ok" in actionData && actionData.ok ? actionData : null;
+
+  return (
+    <div className="cap-stack" data-gap="6">
+      {error ? <Alert>{error}</Alert> : null}
+      {/* Present and empty until a change, so it is announced when filled. */}
+      <p role="status" className={done ? "fh-small fh-text" : "cap-sr-only"}>
+        {done ? `${done.cronName} ${done.enabled ? "is on." : "is switched off."}` : null}
+      </p>
+
+      <Panel
+        title="Scheduled jobs"
+        headingId={HEADING_ID}
+        reading={pending}
+        count={crons.length}
+        flush
+      >
+        {crons.length === 0 ? (
+          <Empty kind="nothing-yet" title="No scheduled jobs are registered." />
+        ) : (
+          <Table
+            caption="Scheduled jobs, in the order the registry runs them, with each one's last run."
+            captionHidden
+            labelledBy={HEADING_ID}
+            reflow="medium"
+          >
+            <thead>
+              <tr>
+                <th scope="col">Cron</th>
+                <th scope="col">State</th>
+                <th scope="col">Last run</th>
+                <th scope="col">Last succeeded</th>
+                <th scope="col">Last message</th>
+                <th scope="col">Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {crons.map((c) => (
+                <CronTableRow key={c.name} cron={c} busy={busy} />
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function CronTableRow({ cron: c, busy }: { cron: CronRow; busy: boolean }) {
+  const words = describeCronSchedule(c.schedule);
+  const status = c.lastRun
+    ? (RUN_STATUS[c.lastRun.status] ?? { tone: "info" as const, word: c.lastRun.status })
+    : null;
+  return (
+    <tr id={cronAnchor(c.name)}>
+      <th scope="row" className="fh-regular">
+        <span className="fh-line fh-mono fh-text">{c.name}</span>
+        <span className="fh-line fh-soft">
+          {words ?? c.schedule}
+          {words ? <span className="fh-ml-3 fh-mono fh-quiet">{c.schedule}</span> : null}
+        </span>
+      </th>
+      <td data-label="State">
+        <Status tone={c.enabled ? "ok" : "nodata"}>{c.enabled ? "On" : "Switched off"}</Status>
+        {c.configured ? null : <span className="fh-line fh-soft">On by default</span>}
+      </td>
+      <td data-label="Last run">
+        {c.lastRun && status ? (
+          <>
+            <Status tone={status.tone}>{status.word}</Status>
+            <span className="fh-line">
+              <Time at={c.lastRun.finishedAt} empty="never" tip />
+            </span>
+          </>
+        ) : (
+          <Status tone="nodata">No runs yet</Status>
+        )}
+        {c.recentFailures.length > 0 ? (
+          <div className="fh-mt-3">
+            <p className="fh-error">{failedRunsWords(c.recentFailures.length)}</p>
+            <ul className="cap-stack" data-gap="2">
+              {c.recentFailures.map((run) => (
+                <li key={run.id} id={cronRunAnchor(run.id)} className="fh-cron-run fh-text">
+                  Failed <Time at={run.finishedAt} empty="never" tip />
+                  {run.message ? <span className="fh-soft">: {run.message}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </td>
+      <td data-label="Last succeeded">
+        <Time at={c.lastSucceededAt} empty="Never" tip />
+      </td>
+      <td
+        data-label="Last message"
+        data-wrap=""
+        className={c.lastRun?.message ? "fh-text" : "fh-quiet"}
+      >
+        {c.lastRun?.message ?? "None"}
+      </td>
+      <td data-label="Change">
+        {c.enabled ? (
+          <Form method="post" action={CRONS_PATH}>
+            <input type="hidden" name="cronName" value={c.name} />
+            <input type="hidden" name="nextEnabled" value="false" />
+            <button type="submit" className="cap-btn" data-size="sm" disabled={busy}>
+              Disable<span className="cap-sr-only"> {c.name}</span>
+            </button>
+          </Form>
+        ) : (
+          <ButtonLink to={cronEnableHref(c.name)} size="sm">
+            Enable<span className="cap-sr-only"> {c.name}</span>
+          </ButtonLink>
+        )}
+      </td>
+    </tr>
+  );
+}

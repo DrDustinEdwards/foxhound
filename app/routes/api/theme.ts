@@ -1,0 +1,39 @@
+import { getDb } from "~/db";
+import { resolveActiveMembership } from "~/lib/auth/account";
+import { getSession } from "~/lib/auth/session";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { refusePost } from "~/lib/http/account-post";
+import { setAccountTheme } from "~/lib/theme.server";
+import { themeAction } from "capsomer/theme-server";
+
+import type { Route } from "./+types/theme";
+
+// Persist an authenticated merchant's theme to accounts.theme so it follows them across devices. ACTION ONLY: this route exports no loader, because loaders must not mutate. React Router rejects a GET with 400 before the action runs, so the method check below is for the other non-POST verbs (PUT, PATCH, DELETE).
+// Capsomer's themeAction reads the choice (JSON from the header's button, a form field otherwise, at most 1 KB), answers 204 to a fetch and 303 to a form, and writes no cookie: a signed-in merchant's choice lives on the account. The toggle calls this fire-and-forget: the DOM already flipped, so a failed write must not roll back what the merchant is looking at. The next request reconciles from the DB.
+export async function action({ request, context }: Route.ActionArgs) {
+  const refused = refusePost(request, { demo: true });
+  if (refused) return refused;
+
+  const { env } = context.get(cloudflareContext);
+
+  const session = await getSession(env, request);
+  if (!session) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const db = getDb(env);
+  // THE ACTIVE ACCOUNT, not the earliest, and it has to move with the read in lib/theme.server.ts or the pair disagrees: a merchant who had switched would toggle, watch the row they are not looking at change, and see the color snap back on the next request.
+  const membership = await resolveActiveMembership(
+    db,
+    session.user.id,
+    session.session.activeAccountId ?? null,
+  );
+  if (!membership) {
+    return Response.json({ error: "no_account" }, { status: 404 });
+  }
+
+  return themeAction(request, {
+    cookie: false,
+    save: (theme) => setAccountTheme(db, membership.accountId, theme),
+  });
+}

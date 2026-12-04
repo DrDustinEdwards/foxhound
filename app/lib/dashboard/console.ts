@@ -1,0 +1,155 @@
+import { plural } from "@drdustinedwards/site-helpers/text";
+import { formatMoneyShort, fromMajorUnits, toMajorUnits } from "@dustinedwards/site-runtime/money";
+import { DAY_MS, HOUR_MS } from "~/lib/constants";
+
+export const DISPUTE_URGENT_HOURS = 48;
+
+/** How far ahead a card expiry surfaces in the feed. */
+const EXPIRING_CARD_WINDOW_DAYS = 7;
+
+/** Rows shown per attention category before collapsing into "and N more". */
+export const ATTENTION_ROWS_PER_CATEGORY = 3;
+
+/** Disputes-due rows shown. */
+export const DISPUTE_ATTENTION_LIMIT = 5;
+
+/**
+ * Deadline phrase for the attention feed. A past deadline stays surfaced and
+ * reads "overdue" rather than disappearing, because the merchant may still be
+ * able to submit and hiding it would be the worse failure.
+ */
+export function deadlinePhrase(deadline: Date, nowMs: number): string {
+  const ms = deadline.getTime() - nowMs;
+  if (ms < 0) return "overdue";
+  const hours = Math.floor(ms / HOUR_MS);
+  if (hours < 1) return "within the hour";
+  if (hours < 24) return `in ${hours}h`;
+  return "tomorrow";
+}
+
+/** Expiry phrase for an expiring-card row, from the card's final valid day. */
+export function expiryPhrase(expiresAt: Date, nowMs: number): string {
+  const days = Math.ceil((expiresAt.getTime() - nowMs) / DAY_MS);
+  if (days <= 0) return "expires today";
+  if (days === 1) return "expires tomorrow";
+  return `expires in ${days} days`;
+}
+
+/**
+ * Last day of a card's expiry month. A card is valid through the END of that
+ * month, and JS months are 0-indexed, so passing the 1-based month with day 0
+ * lands on the last day of that same month.
+ */
+export function cardExpiryDate(expiresMonth: number, expiresYear: number): Date {
+  return new Date(Date.UTC(expiresYear, expiresMonth, 0));
+}
+
+/** "Last run today" / "yesterday" / "N days ago" for the Audit tile. */
+export function lastRunPhrase(runAt: Date, nowMs: number): string {
+  const days = Math.floor((nowMs - runAt.getTime()) / DAY_MS);
+  if (days <= 0) return "Last run today";
+  if (days === 1) return "Last run yesterday";
+  return `Last run ${days} days ago`;
+}
+
+/**
+ * A failed payment's sequence is "exhausted" when the payment is still active
+ * but has no pending step left (the cron's stepPendingCondition: a step due now or backing off still counts): the sequence ran to the end without
+ * recovering it, so nothing further happens without a human. That is precisely
+ * the thing worth surfacing, and it is invisible from the payment's status
+ * alone.
+ */
+export function isSequenceExhausted(
+  steps: { executedAt: Date | null; result: string | null }[],
+): boolean {
+  return !steps.some((s) => s.executedAt === null && s.result === null);
+}
+
+/** The "N active sequences · N open disputes" subtext, or "All clear". */
+export function atRiskSubtext(activeSequenceCount: number, openDisputeCount: number): string {
+  const parts: string[] = [];
+  if (activeSequenceCount > 0) {
+    parts.push(plural(activeSequenceCount, "active sequence"));
+  }
+  if (openDisputeCount > 0) {
+    parts.push(plural(openDisputeCount, "open dispute"));
+  }
+  return parts.length > 0 ? parts.join(" · ") : "All clear";
+}
+
+/** The all-time recovery count subtext under the protected figure. */
+export function protectedSubtext(recoveredAllTimeCount: number): string {
+  if (recoveredAllTimeCount === 0) return "No recoveries yet";
+  return `${plural(recoveredAllTimeCount, "payment")} recovered all time`;
+}
+
+/**
+ * Whether a card's expiry falls inside the feed's window. A card that expired
+ * weeks ago is history, not an action, so the window has a floor too.
+ */
+export function isCardInAttentionWindow(expiresAt: Date, nowMs: number): boolean {
+  const end = nowMs + EXPIRING_CARD_WINDOW_DAYS * DAY_MS;
+  return expiresAt.getTime() <= end && expiresAt.getTime() >= nowMs - DAY_MS;
+}
+
+/** The latest month's five MRR movements, in the console chart's order. */
+export interface MovementTotals {
+  newMrrCents: number;
+  expansionMrrCents: number;
+  contractionMrrCents: number;
+  churnMrrCents: number;
+  reactivationMrrCents: number;
+}
+
+/**
+ * The movement bars as rows in whole currency units, the values the chart
+ * draws: contraction and churn below zero.
+ */
+export function mrrMovementBars(
+  m: MovementTotals,
+  currency: string,
+): { label: string; units: number }[] {
+  const units = (minor: number) => Math.round(toMajorUnits(minor, currency));
+  return [
+    { label: "New", units: units(m.newMrrCents) },
+    { label: "Expand", units: units(m.expansionMrrCents) },
+    { label: "Contract", units: units(-m.contractionMrrCents) },
+    { label: "Churn", units: units(-m.churnMrrCents) },
+    { label: "Reactivate", units: units(m.reactivationMrrCents) },
+  ];
+}
+
+/**
+ * The movement chart's text equivalent, built from the same whole units the
+ * bars and the data table show, so the three never disagree.
+ */
+export function mrrMovementAlt(m: MovementTotals, currency: string): string {
+  const parts = mrrMovementBars(m, currency).map(
+    (b) => `${b.label} ${formatMoneyShort(fromMajorUnits(b.units, currency), currency)}`,
+  );
+  return `MRR movements in the latest month: ${parts.join(", ")}.`;
+}
+
+/**
+ * Whether the daily intelligence-sync will write this account an MRR snapshot:
+ * it writes nothing without a Stripe connection (runIntelligenceSyncForAccount)
+ * and skips paused and canceled accounts (accountProcessingEligible).
+ */
+export type MrrSyncState = "eligible" | "unconnected" | "paused" | "cancelled";
+
+/**
+ * The empty MRR state's sentence, true for each sync state. Only an eligible
+ * account is promised a snapshot date.
+ */
+export function mrrEmptySentence(state: MrrSyncState, firstSnapshot: string): string {
+  switch (state) {
+    case "eligible":
+      return firstSnapshot;
+    case "unconnected":
+      return "MRR analytics start once Stripe is connected. Foxhound takes the first snapshot right after you connect, then one every day.";
+    case "paused":
+      return "Processing is paused for this account, so Foxhound is not taking MRR snapshots.";
+    case "cancelled":
+      return "This account is canceled, so Foxhound takes no MRR snapshots.";
+  }
+}

@@ -1,0 +1,40 @@
+name: Stripe App
+
+# The Stripe App (stripe-app/): its own package on Stripe's React 18 SDK, with pnpm, which Stripe's CLI expects.
+# Its vitest tests hold 100% coverage. Runs only when the app changes, since Actions minutes are shared and capped
+# (ci.yml, 2026-10-15).
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["stripe-app/**", ".github/workflows/stripe-app.yml"]
+  push:
+    branches: [main]
+    paths: ["stripe-app/**", ".github/workflows/stripe-app.yml"]
+
+concurrency:
+  group: stripe-app-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Stripe App
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: stripe-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: npx --yes pnpm@10.28.0 install --frozen-lockfile
+      - name: Typecheck, lint and test
+        run: npx --yes pnpm@10.28.0 run check

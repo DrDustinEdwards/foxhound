@@ -1,0 +1,64 @@
+import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { Link } from "capsomer/react/link";
+import { jsonLd } from "@drdustinedwards/site-helpers/schema";
+
+import { MarketingPageHeader } from "~/components/marketing-page-header";
+import { organizationJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { siteUrlLoader } from "~/lib/seo/site-url-loader";
+import { marketingMeta } from "~/lib/seo/meta";
+
+import type { Route } from "./+types/contact";
+
+// One page that says where to write and what to put in the message, so a merchant gets an answer without a second round of email. The address is SUPPORT_EMAIL, never retyped.
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [
+    ...marketingMeta({
+      title: "Contact",
+      description: `Email Foxhound support at ${SUPPORT_EMAIL} for billing, account and recovery questions.`,
+      path: "/contact",
+      siteUrl: loaderData?.siteUrl ?? "",
+    }),
+    ...(loaderData ? [jsonLd(organizationJsonLd(loaderData.siteUrl))] : []),
+  ];
+}
+
+export const loader = siteUrlLoader;
+
+export default function ContactPage() {
+  return (
+    <div>
+      {/* div, not main: marketing.tsx already renders this page's one main landmark. */}
+      <div className="fh-mk-narrow">
+        <MarketingPageHeader title="Contact support" inColumn />
+        <div className="cap-stack fh-body fh-relaxed fh-soft" data-gap="6">
+          <p>
+            Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Responses within 24 hours
+            on business days.
+          </p>
+          <div>
+            <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">What to include</h2>
+            <ul className="fh-contact-list">
+              <li>Write from the address you sign in to Foxhound with.</li>
+              <li>
+                For a payment, its Stripe invoice ID (<code className="fh-mono">in_</code>) or
+                payment ID (<code className="fh-mono">pi_</code>).
+              </li>
+              <li>
+                For a dispute, its Stripe dispute ID (<code className="fh-mono">dp_</code>).
+              </li>
+            </ul>
+          </div>
+          <p>
+            Many answers are already in the <Link to="/docs">documentation</Link>, including{" "}
+            <Link to="/docs/recovery">troubleshooting for recovery</Link>. To report a security
+            issue, see <Link to="/security">Security</Link>; for an accessibility problem, see{" "}
+            <Link to="/accessibility">Accessibility</Link>.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const headers = () => publicPageHeaders();

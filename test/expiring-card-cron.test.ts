@@ -1,0 +1,352 @@
+import type Database from "better-sqlite3";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+
+// The expiring-card alert cron: scan, then send. Sends are read from email_sends or the sent message,
+// claims from alert_sent_at, and the outcome from the outcomes table.
+
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  sent: [] as {
+    from: { email: string; name: string };
+    to: string;
+    subject: string;
+    html: string;
+    headers?: unknown;
+  }[],
+  subscriptions: [] as unknown[],
+}));
+
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => harness.db,
+}));
+
+// recordOutcome routes through the money-write DO; run the batch against the harness database instead.
+vi.mock("~/lib/money/execute", () => ({
+  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
+    const batch = write.build(harness.db);
+    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
+    return { applied: true };
+  },
+}));
+
+vi.mock("~/lib/stripe/encryption", () => ({
+  decryptToken: async (_e: unknown, c: string) => `plain:${c}`,
+}));
+
+vi.mock("~/lib/stripe/client", () => ({
+  getConnectedStripe: () => ({
+    subscriptions: {
+      list: () => ({
+        async *[Symbol.asyncIterator]() {
+          for (const s of harness.subscriptions) yield s;
+        },
+      }),
+    },
+  }),
+}));
+
+const {
+  runExpiringCards,
+  scanExpiringCards,
+  sendExpiringCardAlerts,
+  EXPIRING_CARD_SCAN_SOFT_LIMIT,
+} = await import("~/lib/cron/expiring-cards");
+
+const ACCOUNT = "acct_1";
+const NOW = new Date("2026-11-01T00:00:00Z");
+
+let sqlite: Database.Database;
+let db: ReturnType<typeof createInMemoryDb>["db"];
+
+const env = {
+  ENCRYPTION_KEY: "ab".repeat(32),
+  BETTER_AUTH_URL: "https://foxhoundapp.test",
+  EMAIL: {
+    send: async (m: {
+      from: { email: string; name: string };
+      to: string;
+      subject: string;
+      html: string;
+      headers?: unknown;
+    }) => {
+      harness.sent.push(m);
+      return { id: "msg_1" };
+    },
+  },
+} as unknown as Env;
+
+beforeEach(() => {
+  ({ sqlite, db } = createInMemoryDb());
+  harness.db = db;
+  harness.sent = [];
+  harness.subscriptions = [];
+});
+
+function seedAccount(
+  opts: { enabled?: number | null; liveSends?: number; senderName?: string | null } = {},
+): void {
+  sqlite
+    .prepare(
+      "INSERT INTO accounts (id, name, created_at, expiring_card_notifications_enabled, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?)",
+    )
+    .run(
+      ACCOUNT,
+      opts.enabled === undefined ? null : opts.enabled,
+      opts.liveSends === undefined ? 1 : opts.liveSends,
+    );
+  sqlite
+    .prepare(
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, connected_at, created_at) VALUES ('c1', ?, 'acct_s', 1, 'cipher', ?, 1000, 1000)",
+    )
+    .run(ACCOUNT, opts.senderName === undefined ? "Acme Billing" : opts.senderName);
+}
+
+function subscription(
+  expMonth: number,
+  expYear: number,
+  customerId = "cus_1",
+  email: string | null = "buyer@acme.test",
+) {
+  return {
+    id: `sub_${customerId}`,
+    customer: { id: customerId, email, name: "Jane Buyer" },
+    default_payment_method: {
+      card: { exp_month: expMonth, exp_year: expYear, brand: "visa", last4: "4242" },
+    },
+  };
+}
+
+function alertRows() {
+  return sqlite
+    .prepare(
+      "SELECT id, stripe_customer_id AS customer, expires_month AS m, expires_year AS y, alert_sent_at AS sentAt FROM expiring_card_alerts ORDER BY expires_month, stripe_customer_id",
+    )
+    .all() as { id: string; customer: string; m: number; y: number; sentAt: number | null }[];
+}
+
+function sendRows() {
+  return sqlite
+    .prepare("SELECT status, template, error FROM email_sends WHERE account_id = ?")
+    .all(ACCOUNT) as { status: string; template: string | null; error: string | null }[];
+}
+
+function outcomeRows() {
+  return sqlite
+    .prepare(
+      "SELECT event_type AS eventType, outcome, event_data AS eventData FROM outcomes WHERE account_id = ?",
+    )
+    .all(ACCOUNT) as { eventType: string; outcome: string | null; eventData: string | null }[];
+}
+
+describe("the band guard", () => {
+  it("the scan records only the cards inside the band", async () => {
+    seedAccount();
+    harness.subscriptions = [
+      subscription(11, 2026, "cus_in"),
+      subscription(1, 2027, "cus_far"),
+      subscription(10, 2026, "cus_expired"),
+    ];
+
+    const result = await scanExpiringCards(env, NOW);
+
+    expect(result.scanned).toBe(3);
+    expect(result.recorded).toBe(1);
+    expect(alertRows().map((r) => r.customer)).toEqual(["cus_in"]);
+  });
+});
+
+describe("the scan is deduped by the database", () => {
+  it("a second scan records nothing new for the same card-month", async () => {
+    seedAccount();
+    harness.subscriptions = [subscription(11, 2026)];
+
+    const first = await scanExpiringCards(env, NOW);
+    const second = await scanExpiringCards(env, NOW);
+
+    expect(first.recorded).toBe(1);
+    expect(alertRows()).toHaveLength(1);
+    // The upsert conflicts and does nothing; the row count is the assertion.
+    expect(second.recorded).toBe(1);
+    expect(alertRows()).toHaveLength(1);
+  });
+
+  it("a DIFFERENT expiry month for the same customer is a new candidate", async () => {
+    seedAccount();
+    harness.subscriptions = [subscription(11, 2026)];
+    await scanExpiringCards(env, NOW);
+    harness.subscriptions = [subscription(12, 2026)];
+    await scanExpiringCards(env, NOW);
+    expect(alertRows()).toHaveLength(2);
+  });
+
+  it("the scan paginates past the first page", async () => {
+    seedAccount();
+    harness.subscriptions = Array.from({ length: 250 }, (_, i) =>
+      subscription(11, 2026, `cus_${i}`, `b${i}@acme.test`),
+    );
+
+    const result = await scanExpiringCards(env, NOW);
+
+    // A single 100-item page would have seen 100 of these.
+    expect(result.scanned).toBe(250);
+    expect(alertRows()).toHaveLength(250);
+    expect(result.overLimit).toEqual([]);
+  });
+
+  it("crossing the soft ceiling is REPORTED, not hidden", async () => {
+    seedAccount();
+    harness.subscriptions = Array.from({ length: EXPIRING_CARD_SCAN_SOFT_LIMIT + 10 }, (_, i) =>
+      subscription(11, 2026, `cus_${i}`, `b${i}@acme.test`),
+    );
+
+    const result = await scanExpiringCards(env, NOW);
+
+    expect(result.scanned).toBe(EXPIRING_CARD_SCAN_SOFT_LIMIT);
+    expect(result.overLimit).toEqual([ACCOUNT]);
+  });
+});
+
+describe("the send", () => {
+  async function seedCandidate(id = "al_1") {
+    sqlite
+      .prepare(
+        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, customer_name, card_brand, card_last4, expires_month, expires_year, created_at) VALUES (?, ?, 'c1', 'cus_1', 'buyer@acme.test', 'Jane Buyer', 'visa', '4242', 11, 2026, 1000)",
+      )
+      .run(id, ACCOUNT);
+  }
+
+  it("the outcome is recorded on a send", async () => {
+    seedAccount({ enabled: null });
+    await seedCandidate();
+
+    await sendExpiringCardAlerts(env, NOW);
+
+    const outcomes = outcomeRows();
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0].eventType).toBe("expiring_card_alert_sent");
+    expect(outcomes[0].outcome).toBe("sent");
+    expect(String(outcomes[0].eventData)).toContain("2026");
+  });
+});
+
+describe("every refusal, and none of them records an outcome", () => {
+  async function seedCandidate() {
+    sqlite
+      .prepare(
+        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, card_brand, card_last4, expires_month, expires_year, created_at) VALUES ('al_1', ?, 'c1', 'cus_1', 'buyer@acme.test', 'visa', '4242', 11, 2026, 1000)",
+      )
+      .run(ACCOUNT);
+  }
+
+  it("a suppressed address sends nothing and is stamped", async () => {
+    seedAccount({ enabled: null });
+    await seedCandidate();
+    sqlite
+      .prepare(
+        "INSERT INTO email_suppressions (id, email, token, suppressed_at) VALUES ('s1', 'buyer@acme.test', 'tok', 2000)",
+      )
+      .run();
+
+    const result = await sendExpiringCardAlerts(env, NOW);
+
+    expect(result.sent).toBe(0);
+    expect(harness.sent).toHaveLength(0);
+    expect(alertRows()[0].sentAt).not.toBeNull();
+    expect(outcomeRows()).toEqual([]);
+  });
+
+  it("a send failure leaves the candidate unsent so tomorrow retries", async () => {
+    seedAccount({ enabled: null });
+    await seedCandidate();
+    const failing = {
+      ...env,
+      EMAIL: {
+        send: async () => {
+          throw new Error("provider exploded");
+        },
+      },
+    } as unknown as Env;
+
+    const result = await sendExpiringCardAlerts(failing, NOW);
+
+    expect(result.sent).toBe(0);
+    expect(alertRows()[0].sentAt).toBeNull();
+    // The claim row is written before the provider call and stays pending: a refusal cannot be told from a lost acceptance.
+    expect(sendRows()[0].status).toBe("pending");
+    expect(sendRows()[0].error).toBeTruthy();
+    expect(outcomeRows()).toEqual([]);
+  });
+});
+
+describe("the cron is registered and shaped like the others", () => {
+  it("one run does both passes", async () => {
+    seedAccount({ enabled: null });
+    harness.subscriptions = [subscription(11, 2026)];
+
+    const result = await runExpiringCards(env, NOW);
+
+    expect(result.scan.recorded).toBe(1);
+    expect(result.send.sent).toBe(1);
+    expect(harness.sent).toHaveLength(1);
+  });
+});
+
+describe("the claim and the fallbacks, each reached alone", () => {
+  async function seedStamped(sentAt: number | null) {
+    sqlite
+      .prepare(
+        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, card_brand, card_last4, expires_month, expires_year, created_at, alert_sent_at) VALUES ('al_1', ?, 'c1', 'cus_1', 'buyer@acme.test', 'visa', '4242', 11, 2026, 1000, ?)",
+      )
+      .run(ACCOUNT, sentAt);
+  }
+
+  it("the claim is conditional: an already-stamped alert is not re-stamped", async () => {
+    // Reached directly: inside the send pass the query already excludes sent candidates.
+    seedAccount({ enabled: null });
+    await seedStamped(4000);
+
+    const { claimSent } = await import("~/lib/cron/expiring-cards");
+    const took = await claimSent(db, "al_1", NOW);
+
+    expect(took).toBe(false);
+    const row = sqlite
+      .prepare("SELECT alert_sent_at AS s FROM expiring_card_alerts WHERE id = 'al_1'")
+      .get() as { s: number };
+    expect(row.s).toBe(4000);
+  });
+
+  it("an unstamped alert is claimed exactly once", async () => {
+    seedAccount({ enabled: null });
+    await seedStamped(null);
+
+    const { claimSent } = await import("~/lib/cron/expiring-cards");
+    expect(await claimSent(db, "al_1", NOW)).toBe(true);
+    // A second attempt at a later time finds it already taken.
+    expect(await claimSent(db, "al_1", new Date(NOW.getTime() + 1000))).toBe(false);
+  });
+
+  it("fallbacks fill every absent field", async () => {
+    seedAccount({ enabled: null, senderName: null });
+    sqlite
+      .prepare(
+        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, customer_name, card_brand, card_last4, expires_month, expires_year, created_at) VALUES ('al_2', ?, 'c1', 'cus_2', 'buyer@acme.test', NULL, NULL, NULL, 3, 2027, 1000)",
+      )
+      .run(ACCOUNT);
+
+    await sendExpiringCardAlerts(env, new Date("2027-02-15T00:00:00Z"));
+
+    expect(harness.sent[0].subject).toBe(
+      "Action required: Your Card card ending in **** is expiring",
+    );
+    const text = (harness.sent[0] as { text?: string }).text ?? "";
+    expect(harness.sent[0].html).toContain("Hi there,");
+    expect(text).toContain("Hi there,");
+    expect(text).toContain("your Card card ending in **** is expiring on 03/2027.");
+    // No sender name set: the account's name signs it, never "Support".
+    expect(text).toContain("Thanks,\n\nAcme");
+    expect(harness.sent[0].from.name).toBe("Acme");
+  });
+});

@@ -1,0 +1,77 @@
+/* The parts only the docs index and pages use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
+@layer site {
+  .fh-docs-cross {
+    transition-property: opacity;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: var(--dur-quick);
+  }
+  .fh-doc-blocks-code {
+    border-radius: var(--radius-s-5);
+    border: var(--line-w) solid var(--line);
+    background-color: var(--surface);
+    padding: var(--space-1) var(--space-2-5);
+  }
+  .fh-doc-blocks-title {
+    margin-top: var(--space-7);
+    margin-bottom: var(--space-4);
+  }
+  .fh-doc-blocks-list {
+    margin-block: var(--space-5);
+  }
+  .fh-doc-blocks-list-2 {
+    margin-block: var(--space-5);
+    list-style-position: inside;
+    list-style-type: disc;
+  }
+  :where(.fh-doc-blocks-list-2 > :not(:last-child)) {
+    margin-block: 0 var(--space-3);
+  }
+  .fh-docs-block {
+    margin-top: var(--space-8);
+  }
+  .fh-docs-link {
+    border-radius: var(--radius-m-5);
+    --card-lift: 0px;
+    --gap: var(--space-5-5);
+    --pad-card: var(--space-5-5);
+  }
+  .fh-doc-wrap {
+    margin-inline: auto;
+    max-width: 760px;
+    padding: var(--space-9) var(--space-6);
+  }
+  .fh-doc-text {
+    margin-bottom: var(--space-7-5);
+  }
+  .fh-doc-nav {
+    margin-bottom: var(--space-8);
+    border-radius: var(--radius-m-5);
+    --gap: var(--space-5-5);
+    --pad-card: var(--space-5-5);
+  }
+  .fh-doc-item {
+    line-height: var(--line-box-6);
+  }
+  .fh-doc-title {
+    margin-top: var(--space-9);
+    margin-bottom: var(--space-6);
+    scroll-margin-top: var(--space-9-5);
+  }
+  .fh-doc-note {
+    margin-block: var(--space-5);
+    border-left: var(--line-w-thick) solid var(--line);
+    padding-left: var(--space-5);
+  }
+  .fh-doc-note-info {
+    border-color: var(--accent);
+  }
+  .fh-docs-cross {
+    line-height: var(--line-box-6);
+    text-decoration-line: none;
+  }
+  @media (hover: hover) {
+    .fh-docs-cross:hover {
+      opacity: 80%;
+    }
+  }
+}

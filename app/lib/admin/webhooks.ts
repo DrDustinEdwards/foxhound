@@ -1,0 +1,34 @@
+// The admin Webhooks page's filters and links: pure helpers (not a .server
+// module, the page renders them), tested without a database. The filters live
+// in the address (?type=, ?errors=1, ?pending=1, ?page=), so the list works
+// without script, Back and reload keep it, and a filtered page can be linked.
+
+import { parsePage } from "capsomer/behavior/pagination";
+
+export const WEBHOOK_PAGE_SIZE = 50;
+export const WEBHOOKS_PATH = "/admin/platform/webhooks";
+
+// Longer than any Stripe event type; a longer query is cut, never refused.
+const TYPE_MAX = 100;
+
+export interface WebhookFilters {
+  /** A substring of the event type, any case; "" for every type. */
+  type: string;
+  errorsOnly: boolean;
+  pendingOnly: boolean;
+  /** 1-based; the loader keeps it inside the list's pages. */
+  page: number;
+}
+
+export function parseWebhookFilters(params: URLSearchParams): WebhookFilters {
+  return {
+    type: (params.get("type") ?? "").trim().slice(0, TYPE_MAX),
+    errorsOnly: params.get("errors") === "1",
+    pendingOnly: params.get("pending") === "1",
+    page: parsePage(params.get("page")),
+  };
+}
+
+export function isWebhookFiltered(f: WebhookFilters): boolean {
+  return f.type !== "" || f.errorsOnly || f.pendingOnly;
+}

@@ -1,0 +1,169 @@
+/* The admin's design system, loaded only with the admin routes, so no customer or marketing page downloads it. Capsomer sits above Foxhound's base and below its site layer; Foxhound's amber tokens come after the themes, so the accents are amber in both. */
+@import "capsomer/tokens.css";
+@import "capsomer/themes.css" layer(cap.tokens);
+@import "capsomer/family-amber.css" layer(cap.tokens);
+@import "capsomer/base.css";
+@import "capsomer/layout.css";
+@import "capsomer/site-header.css";
+@import "capsomer/admin-shell.css";
+@import "capsomer/dialog.css";
+@import "capsomer/popover.css";
+@import "capsomer/time.css";
+@import "capsomer/theme-switch.css";
+@import "capsomer/stat-tile.css";
+@import "capsomer/status.css";
+@import "capsomer/panel.css";
+@import "capsomer/row-list.css";
+@import "capsomer/attention-list.css";
+@import "capsomer/empty.css";
+@import "capsomer/skeleton.css";
+@import "capsomer/table.css";
+
+/* The admin's look is Capsomer's palette. The pages share Foxhound's type and color roles
+   (app/app.css), which read Capsomer's tokens; the few colors Foxhound keeps of its own (the chart
+   hues and the soft rule) are Capsomer's status tones and line here. */
+.fh-admin {
+  --border-sub: var(--line);
+  --green: var(--ok);
+  --red: var(--crit);
+  --orange: var(--warn);
+  --blue: var(--info);
+
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--ui);
+}
+
+/* The page bar's left side: the page's one heading, then how fresh its data is. AdminShell names the page in its trail only below the top level, so the heading rides in the bar's status slot, first. */
+.fh-admin .cap-admin-bar-status {
+  order: -1;
+}
+.fh-admin-page-name {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-lead);
+  font-weight: var(--weight-semibold);
+}
+
+/* A run linked to from the Overview (/admin/platform/crons#run-...) is marked when it
+   is the target. */
+.fh-admin :target {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: var(--focus-offset);
+}
+/* Land a linked run a third of the way down the screen, with its cron's name
+   and schedule above it in view, not under the top edge. */
+.fh-admin [id^="run-"],
+.fh-admin [id^="cron-"] {
+  scroll-margin-block-start: 30vh;
+}
+
+/* A time in a row is Capsomer's Time with its tip, a focusable trigger, so the exact time shows on hover. Row-list raises the links and buttons in a row's time above the row's stretched link; the trigger is raised the same way or a pointer could never reach it. Cost: one more tab stop per row. */
+.fh-admin .cap-row .cap-row-meta [tabindex] {
+  position: relative;
+  z-index: 1;
+}
+
+/* A time in a row or table cell gets a 24 px target (WCAG 2.2, 2.5.8) without growing the
+   row (the span only: a focusable payload <pre> in a cell keeps its block layout). */
+.fh-admin .cap-row .cap-row-meta [tabindex],
+.fh-admin .cap-table td > span[tabindex] {
+  display: inline-block;
+  min-block-size: 24px;
+  line-height: var(--line-box-6);
+}
+
+/* Capsomer's table writes column names in upper case with wide spacing; the admin sets them back to sentence case. */
+.fh-admin .cap-table thead th {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* The admin pages' own parts: row links with a 24 px target, the filter bar, panel notes, the
+   figure grids and the payload box. In the site layer (app.css). */
+@layer site {
+  .fh-row-link {
+    display: inline-block;
+    min-height: 1.5rem;
+    line-height: var(--line-box-6);
+  }
+  .fh-row-link-out {
+    display: inline-flex;
+    min-height: 1.5rem;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .fh-cron-run {
+    border-radius: var(--radius-s-5);
+  }
+  .fh-panel-note,
+  .fh-filter-frame {
+    border-bottom-style: solid;
+    border-bottom-width: var(--line-w);
+    border-color: var(--line);
+  }
+  .fh-panel-note {
+    padding-inline: var(--space-5);
+    padding-block: var(--space-4);
+  }
+  .fh-panel-foot {
+    border-top-style: solid;
+    border-top-width: var(--line-w);
+    border-color: var(--line);
+    padding-inline: var(--space-5);
+    padding-block: var(--space-4);
+  }
+  .fh-staged-submit {
+    align-self: flex-end;
+  }
+  .fh-filter-frame {
+    padding-inline: var(--space-5);
+    padding-block: var(--space-4);
+  }
+  .fh-filter-search {
+    min-width: 14rem;
+    flex-grow: 1;
+  }
+  @media (width >= 40rem) {
+    .fh-filter-search {
+      width: 20rem;
+      flex-grow: 0;
+    }
+  }
+  .fh-check-row {
+    min-height: 1.5rem;
+  }
+  .fh-payload {
+    max-height: 24rem;
+    overflow: auto;
+    border-radius: var(--radius-m);
+    border-style: solid;
+    border-width: var(--line-w);
+    border-color: var(--line);
+    background-color: var(--sunken);
+    padding: var(--space-4);
+  }
+  .fh-halves {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  @media (width >= 40rem) {
+    .fh-halves {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64rem) {
+    .fh-halves[data-cols="5"] {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+  .fh-figure {
+    display: grid;
+    align-content: flex-start;
+    gap: var(--space-1);
+  }
+  .fh-row-actions {
+    grid-column: 1/-1;
+  }
+}

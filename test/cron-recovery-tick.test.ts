@@ -1,0 +1,286 @@
+import { drizzle } from "drizzle-orm/d1";
+import { oauthConnection } from "./helpers/connection";
+import { describe, expect, it, vi } from "vitest";
+
+import { accounts } from "~/db";
+import * as schema from "~/db/schema";
+import { SUBREQUEST_BUDGET } from "~/lib/admin/brake.server";
+import { RECOVERY_TICK_LIMIT } from "~/lib/constants";
+import { FAILED_STEP_IDS_IN_MESSAGE, runRecoveryTick } from "~/lib/cron/recovery-tick";
+import {
+  accountProcessingEligibleCondition,
+  chooseStepsPerPayment,
+  type DueStepRow,
+} from "~/lib/cron/due-steps";
+
+const db = drizzle({} as never, { schema });
+const sqlOf = (item: unknown) => (item as { toSQL(): { sql: string; params: unknown[] } }).toSQL();
+
+function row(overrides: Partial<DueStepRow> = {}): DueStepRow {
+  return {
+    stepId: "s1",
+    stepType: "email_day1",
+    stepNumber: 1,
+    accountId: "acc_1",
+    failedPaymentId: "fp_1",
+    scheduledAt: new Date("2026-07-01T00:00:00.000Z"),
+    nextRetryAt: null,
+    attemptCount: 0,
+    customBody: null,
+    aiSubject: "S",
+    aiBodyHtml: "<p>B</p>",
+    invoiceId: "in_1",
+    amountCents: 4200,
+    currency: "usd",
+    customerEmail: "c@example.com",
+    customerName: null,
+    declineCategory: "soft",
+    liveSendsEnabled: true,
+    connection: oauthConnection("iv:cipher"),
+    merchantName: "Acme",
+    brandVoice: null,
+    merchantIndustry: null,
+    primaryCustomerType: null,
+    merchantMrrCents: null,
+    brandVoiceSoft: null,
+    brandVoiceExpired: null,
+    brandVoiceNetwork: null,
+    brandVoiceFraud: null,
+    ...overrides,
+  };
+}
+
+/** Permissive guard for tests about dispatch rather than gating (the real default stays fail-closed). */
+const allowAll = async () => ({ tickEnabled: true, accountEligible: true });
+
+describe("recovery tick: processing gate", () => {
+  it("processing gate excludes demo and paused accounts, but not billing_exempt", () => {
+    const sql = sqlOf(db.select().from(accounts).where(accountProcessingEligibleCondition()));
+    const where = sql.sql.split(/\bwhere\b/i)[1] ?? "";
+    expect(where).toMatch(/processing_paused/i);
+    expect(where).toMatch(/not like/i);
+    expect(sql.params).toContain("demo_%");
+    // billing_exempt is a billing gate only: an exempt merchant still gets recovery processing.
+    expect(where).not.toMatch(/billing_exempt/i);
+  });
+});
+
+describe("recovery tick: one step per payment, silent-first", () => {
+  it("uses next_retry_at as the effective due time when a send was rescheduled", () => {
+    const rows = [
+      row({
+        stepId: "resched",
+        failedPaymentId: "fp_C",
+        scheduledAt: new Date("2026-07-01T00:00:00.000Z"),
+        nextRetryAt: new Date("2026-07-05T00:00:00.000Z"),
+      }),
+      row({
+        stepId: "fresh",
+        failedPaymentId: "fp_C",
+        scheduledAt: new Date("2026-07-03T00:00:00.000Z"),
+        nextRetryAt: null,
+        stepNumber: 2,
+      }),
+    ];
+    // fresh's effective time (Jul 3) beats resched's next_retry_at (Jul 5).
+    expect(chooseStepsPerPayment(rows).map((c) => c.stepId)).toEqual(["fresh"]);
+  });
+});
+
+describe("recovery tick: dispatch, isolation, telemetry", () => {
+  it("dispatches by step type, counts recoveries, and isolates a failing step", async () => {
+    const due = [
+      row({ stepId: "retry_ok", failedPaymentId: "fp_1", stepType: "retry_early" }),
+      row({ stepId: "email_boom", failedPaymentId: "fp_2", stepType: "email_day1" }),
+      row({ stepId: "email_ok", failedPaymentId: "fp_3", stepType: "email_day3" }),
+    ];
+    const retried: string[] = [];
+    const emailed: string[] = [];
+    const result = await runRecoveryTick({} as Env, {
+      query: async () => due,
+      checkGuards: allowAll,
+      runRetry: async (_env, ctx) => {
+        retried.push(ctx.stepId);
+        return { recovered: true };
+      },
+      runEmail: async (_env, ctx) => {
+        emailed.push(ctx.stepId);
+        if (ctx.stepId === "email_boom") throw new Error("EMAIL binding down");
+        return {};
+      },
+    });
+    expect(retried).toEqual(["retry_ok"]);
+    expect(emailed).toContain("email_ok");
+    expect(result.rowsProcessed).toBe(2); // 1 retry + 1 successful email
+    expect(result.message).toMatch(/1 retries \(1 recovered\)/);
+    expect(result.message).toMatch(/1 failed/);
+  });
+
+  it("skips a retry step with no connected token instead of charging blind, and records the attempt", async () => {
+    const due = [
+      row({
+        stepId: "no_token",
+        stepType: "retry_early",
+        connection: oauthConnection(null),
+        attemptCount: 1,
+      }),
+    ];
+    let charged = false;
+    const recorded: { stepId: string; attemptCount: number }[] = [];
+    const result = await runRecoveryTick({} as Env, {
+      query: async () => due,
+      checkGuards: allowAll,
+      runRetry: async () => {
+        charged = true;
+        return { recovered: false };
+      },
+      runEmail: async () => ({}),
+      flipExhausted: async () => [],
+      recordMissingToken: async (_env, step) => {
+        recorded.push(step);
+        return null;
+      },
+    });
+    expect(charged).toBe(false);
+    expect(result.rowsProcessed).toBe(0);
+    expect(result.message).toMatch(/1 skipped/);
+    expect(recorded).toEqual([{ stepId: "no_token", attemptCount: 1 }]);
+  });
+});
+
+describe("the brake stops work already in flight, not just the next run", () => {
+  const threeSteps = [
+    row({ stepId: "s1", failedPaymentId: "fp_1", stepType: "retry_early" }),
+    row({ stepId: "s2", failedPaymentId: "fp_2", stepType: "retry_early" }),
+    row({ stepId: "s3", failedPaymentId: "fp_3", stepType: "retry_early" }),
+  ];
+
+  it("stops charging within ONE step when the account is paused mid-run", async () => {
+    const charged: string[] = [];
+    let checks = 0;
+    const result = await runRecoveryTick({} as Env, {
+      query: async () => threeSteps,
+      flipExhausted: async () => [],
+      runRetry: async (_env, ctx) => {
+        charged.push(ctx.stepId);
+        return { recovered: false };
+      },
+      runEmail: async () => ({}),
+      // The operator engages the brake after the first step has run.
+      checkGuards: async () => {
+        checks += 1;
+        return { tickEnabled: true, accountEligible: checks <= 1 };
+      },
+    });
+
+    expect(charged).toEqual(["s1"]);
+    expect(checks).toBe(3); // re-checked per step, not once per run
+    // Audited as skipped, never failed: nothing went wrong, an operator stopped it.
+    expect(result.message).toMatch(/2 skipped \(account paused mid-run\)/);
+    expect(result.message).toMatch(/0 failed/);
+  });
+
+  it("exits cleanly when the tick is disabled mid-run, leaving the rest re-selectable", async () => {
+    const charged: string[] = [];
+    let checks = 0;
+    const result = await runRecoveryTick({} as Env, {
+      query: async () => threeSteps,
+      flipExhausted: async () => [],
+      runRetry: async (_env, ctx) => {
+        charged.push(ctx.stepId);
+        return { recovered: false };
+      },
+      runEmail: async () => ({}),
+      checkGuards: async () => {
+        checks += 1;
+        return { tickEnabled: checks <= 2, accountEligible: true };
+      },
+    });
+
+    expect(charged).toEqual(["s1", "s2"]);
+    expect(result.message).toMatch(/HALTED \(tick disabled mid-run\)/);
+    expect(result.message).toMatch(/0 failed/);
+    expect(result.message).not.toMatch(/skipped \(account paused mid-run\)/);
+  });
+});
+
+describe("RECOVERY_TICK_LIMIT is inside an honest subrequest budget", () => {
+  // Five subrequests a step (guard read, Stripe or AI call, send, state write) plus four fixed per-run costs.
+  it("a full batch fits the budget", () => {
+    expect(RECOVERY_TICK_LIMIT * 5 + 4).toBeLessThan(SUBREQUEST_BUDGET);
+  });
+});
+
+describe("a halted tick does nothing further", () => {
+  it("skips the exhausted sweep when the tick was disabled mid-run", async () => {
+    let swept = 0;
+    const result = await runRecoveryTick({} as Env, {
+      query: async () => [row({ stepId: "s1", stepType: "retry_early" })],
+      runRetry: async () => ({ recovered: false }),
+      runEmail: async () => ({}),
+      flipExhausted: async () => {
+        swept += 1;
+        return [
+          { failedPaymentId: "fp1", accountId: "acc1" },
+          { failedPaymentId: "fp2", accountId: "acc1" },
+          { failedPaymentId: "fp3", accountId: "acc1" },
+        ];
+      },
+      checkGuards: async () => ({ tickEnabled: false, accountEligible: true }),
+    });
+
+    expect(swept).toBe(0);
+    expect(result.message).toMatch(/exhausted-sweep skipped \(halted\)/);
+  });
+});
+
+describe("a failing step is named, not just counted", () => {
+  it("a non-Error throw is still named, and does not itself throw", async () => {
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      logged.push(args.map(String).join(" "));
+    });
+    let result;
+    try {
+      result = await runRecoveryTick({} as Env, {
+        query: async () => [row({ stepId: "s_string_throw" })],
+        checkGuards: allowAll,
+        runRetry: async () => ({ recovered: false }),
+        runEmail: async () => {
+          throw "just a string";
+        },
+        flipExhausted: async () => [],
+        recordMissingToken: async () => null,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(logged.find((l) => l.includes("s_string_throw"))).toContain("just a string");
+
+    expect(result.message).toContain("s_string_throw(string)");
+    expect(result.message).toMatch(/1 failed/);
+  });
+
+  it("past the limit the message says how many more failed", async () => {
+    const many = Array.from({ length: FAILED_STEP_IDS_IN_MESSAGE + 3 }, (_, i) =>
+      row({ stepId: `s_${i}`, failedPaymentId: `fp_${i}` }),
+    );
+    const result = await runRecoveryTick({} as Env, {
+      query: async () => many,
+      checkGuards: allowAll,
+      runRetry: async () => ({ recovered: false }),
+      runEmail: async () => {
+        throw new Error("outage");
+      },
+      flipExhausted: async () => [],
+      recordMissingToken: async () => null,
+    });
+
+    expect(result.message).toContain("s_0");
+    expect(result.message).toContain(`s_${FAILED_STEP_IDS_IN_MESSAGE - 1}`);
+    expect(result.message).not.toContain(`s_${FAILED_STEP_IDS_IN_MESSAGE}(`);
+    expect(result.message).toContain("+3 more");
+    expect(result.message).toMatch(new RegExp(`${FAILED_STEP_IDS_IN_MESSAGE + 3} failed`));
+  });
+});

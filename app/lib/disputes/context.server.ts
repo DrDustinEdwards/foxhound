@@ -1,0 +1,208 @@
+import { eq } from "drizzle-orm";
+import type Stripe from "stripe";
+
+import { getDb, stripeConnections } from "~/db";
+import { stripeForConnection } from "~/lib/stripe/connection-client";
+import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
+
+import { readDisputeSettings } from "./queries.server";
+import {
+  calculateTriage,
+  contextEvidenceFields,
+  type DisputeContext,
+  type DisputeContextColumns,
+  disputeContextColumns,
+  emptyDisputeContext,
+} from "./triage";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
+import { stripeDate } from "~/lib/stripe/time";
+
+function formatBillingAddress(billing: Stripe.Address | null | undefined): string | null {
+  if (!billing) return null;
+  const parts = [
+    billing.line1,
+    billing.line2,
+    billing.city,
+    [billing.state, billing.postal_code].filter(Boolean).join(" "),
+    billing.country,
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
+}
+
+function combineAvs(
+  card: Stripe.Charge.PaymentMethodDetails.Card | null | undefined,
+): string | null {
+  const line1 = card?.checks?.address_line1_check ?? null;
+  const zip = card?.checks?.address_postal_code_check ?? null;
+  if (!line1 && !zip) return null;
+  return `line1:${line1 ?? "n/a"} zip:${zip ?? "n/a"}`;
+}
+
+/** Prior charges read for evidence, and how many are listed in it. */
+const PRIOR_CHARGES_CAP = 500;
+const PRIOR_CHARGES_LISTED = 20;
+
+/** Read the context with a connected-account client. Exported for tests. */
+export async function fetchDisputeContextWith(
+  stripe: Stripe,
+  input: { stripeDisputeId: string; chargeId: string; customerId: string | null },
+): Promise<DisputeContext> {
+  const context = emptyDisputeContext(input.customerId);
+
+  try {
+    const dispute = (await stripe.disputes.retrieve(input.stripeDisputeId)) as Stripe.Dispute & {
+      smart_disputes?: { status?: string | null } | null;
+    };
+    context.smartDisputesStatus = dispute.smart_disputes?.status ?? null;
+  } catch (err) {
+    console.error("dispute context: disputes.retrieve failed", errorMessage(err));
+  }
+
+  let disputedCurrency: string | null = null;
+  try {
+    const charge = await stripe.charges.retrieve(input.chargeId);
+    disputedCurrency = charge.currency;
+    const card = charge.payment_method_details?.card;
+    context.customerName = charge.billing_details?.name ?? null;
+    context.customerEmail = charge.billing_details?.email ?? charge.receipt_email ?? null;
+    context.billingAddress = formatBillingAddress(charge.billing_details?.address);
+    context.customerIp = (charge.metadata?.ip as string | undefined) ?? null;
+    context.avsResult = combineAvs(card);
+    context.cvvResult = card?.checks?.cvc_check ?? null;
+    context.radarRiskScore = charge.outcome?.risk_score ?? null;
+    context.radarRiskLevel = charge.outcome?.risk_level ?? null;
+    context.threeDSecure = card?.three_d_secure?.result ?? null;
+    context.serviceDate = stripeDate(charge.created);
+    context.customerId =
+      input.customerId ??
+      (typeof charge.customer === "string" ? charge.customer : (charge.customer?.id ?? null));
+  } catch (err) {
+    console.error("dispute context: charges.retrieve failed", errorMessage(err));
+    return context;
+  }
+
+  const customerId = context.customerId;
+  if (!customerId) return context;
+
+  // A charge made through Billing often carries no billing details; the customer record has the name and email.
+  if (!context.customerName || !context.customerEmail) {
+    try {
+      const customer = await stripe.customers.retrieve(customerId);
+      if (!customer.deleted) {
+        context.customerName ??= customer.name ?? null;
+        context.customerEmail ??= customer.email ?? null;
+      }
+    } catch (err) {
+      logEvent("dispute_context_customer_read_failed", { error: err }, { level: "warn" });
+    }
+  }
+
+  try {
+    // The customer's whole history up to a cap, not just the latest page: a
+    // long-standing customer is the strongest evidence and the first 20 charges
+    // understated it. The total stays in the disputed charge's currency (CLAUDE.md,
+    // Money writes); the list keeps the newest entries.
+    const historic: Stripe.Charge[] = [];
+    for await (const c of stripe.charges.list({ customer: customerId, limit: 100 })) {
+      if (c.id !== input.chargeId && c.status === "succeeded") historic.push(c);
+      if (historic.length >= PRIOR_CHARGES_CAP) break;
+    }
+    context.priorChargesCount = historic.length;
+    context.priorChargesTotal = historic
+      .filter((c) => !disputedCurrency || c.currency === disputedCurrency)
+      .reduce((sum, c) => sum + c.amount, 0);
+    context.priorChargesJson = historic.slice(0, PRIOR_CHARGES_LISTED).map((c) => ({
+      date: stripeDate(c.created).toISOString(),
+      amount: c.amount,
+      currency: c.currency,
+      status: c.status,
+    }));
+  } catch (err) {
+    console.error("dispute context: charges.list failed", errorMessage(err));
+  }
+
+  try {
+    // Every status: a churned customer's disputed subscription is canceled.
+    const subs = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 5 });
+    const sub = subs.data[0];
+    if (sub) {
+      context.subscriptionJson = {
+        id: sub.id,
+        status: sub.status,
+        start_date: stripeDate(sub.start_date)?.toISOString() ?? null,
+        canceled_at: stripeDate(sub.canceled_at)?.toISOString() ?? null,
+        plan_amount: sub.items.data[0]?.price?.unit_amount ?? null,
+      };
+    }
+  } catch (err) {
+    console.error("dispute context: subscriptions.list failed", errorMessage(err));
+  }
+
+  return context;
+}
+
+/**
+ * The context for a dispute that arrived on `connectionId`, read with that
+ * connection's token. An absent or undecryptable token yields the empty
+ * context.
+ */
+async function fetchDisputeContext(
+  env: Env,
+  connectionId: string,
+  input: { stripeDisputeId: string; chargeId: string; customerId: string | null },
+): Promise<DisputeContext> {
+  try {
+    const [row] = await getDb(env)
+      .select(connectionCredentialColumns)
+      .from(stripeConnections)
+      .where(eq(stripeConnections.id, connectionId))
+      .limit(1);
+    const stripe = await stripeForConnection(env, row);
+    if (!stripe) return emptyDisputeContext(input.customerId);
+    return await fetchDisputeContextWith(stripe, input);
+  } catch (err) {
+    console.error("dispute context: connection read failed", errorMessage(err));
+    return emptyDisputeContext(input.customerId);
+  }
+}
+
+export interface DisputeIntakeContext {
+  context: DisputeContext;
+  columns: DisputeContextColumns;
+  /** Stripe-read evidence fields, ahead of the grounded draft's. */
+  evidence: { fieldName: string; fieldValue: string }[];
+}
+
+export async function readDisputeIntakeContext(
+  env: Env,
+  input: {
+    accountId: string;
+    connectionId: string;
+    stripeDisputeId: string;
+    chargeId: string;
+    customerId: string | null;
+    amountCents: number;
+    reason: string;
+  },
+): Promise<DisputeIntakeContext> {
+  const context = await fetchDisputeContext(env, input.connectionId, input);
+  const shipsPhysical = await readDisputeSettings(getDb(env), input.accountId).then(
+    (s) => s.shipsPhysical,
+    () => false,
+  );
+  const triage = calculateTriage(context, input.amountCents, input.reason, shipsPhysical);
+  return {
+    context,
+    columns: disputeContextColumns(context, triage),
+    evidence: contextEvidenceFields(context),
+  };
+}
+
+/** The Stripe-read fields first, then the draft's, one per field name. */
+export function mergeEvidence(
+  fromStripe: { fieldName: string; fieldValue: string }[],
+  drafted: { fieldName: string; fieldValue: string }[],
+): { fieldName: string; fieldValue: string }[] {
+  const seen = new Set(fromStripe.map((f) => f.fieldName));
+  return [...fromStripe, ...drafted.filter((f) => !seen.has(f.fieldName))];
+}

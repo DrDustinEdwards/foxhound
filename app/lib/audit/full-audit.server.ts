@@ -1,0 +1,42 @@
+import { byAccountActive } from "~/db/scope";
+import type { Db } from "~/db";
+import { recoveredPayments } from "~/db";
+import { BILLABLE_ATTRIBUTION_KINDS } from "~/lib/constants";
+import { groupSumByCurrency } from "~/lib/money/totals";
+
+// The audit's "Foxhound adds" band: this account's own billable recoveries,
+// summed per currency. The monthly audit email reads it.
+
+export interface CurrencyCents {
+  currency: string;
+  cents: number;
+}
+
+/**
+ * "Foxhound adds": the sum of THIS account's own recovered_payments rows
+ * attributed to a Foxhound action (foxhound_retry, email_engaged, card_update),
+ * i.e. everything that is NOT the free stripe_baseline. Reuses the exact
+ * BILLABLE_ATTRIBUTION_KINDS filter the billing run and the dashboard already
+ * use (PRICING.md: "Audit lift and the invoice are the same query"), never a
+ * second hand-rolled predicate.
+ */
+export async function computeFoxhoundAddsCents(
+  db: Db,
+  accountId: string,
+): Promise<CurrencyCents[]> {
+  const rows = await db
+    .select({
+      currency: recoveredPayments.currency,
+      amountCents: recoveredPayments.amountCents,
+      attributionKind: recoveredPayments.attributionKind,
+    })
+    .from(recoveredPayments)
+    .where(byAccountActive(recoveredPayments.accountId, recoveredPayments.deletedAt, accountId));
+
+  const billable = new Set<string>(BILLABLE_ATTRIBUTION_KINDS);
+  return groupSumByCurrency(
+    rows
+      .filter((row) => billable.has(row.attributionKind))
+      .map((row) => ({ currency: row.currency, cents: row.amountCents })),
+  );
+}
