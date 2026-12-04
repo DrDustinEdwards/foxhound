@@ -1,6 +1,6 @@
 {
   "$schema": "https://stripe.com/stripe-app.schema.json",
-  "id": "com.foxhoundapp.foxhound",
+  "id": "foxhound",
   "version": "1.0.0",
   "name": "Foxhound",
   "icon": "./icon.png",
@@ -84,5 +84,5 @@
   },
   "sandbox_install_compatible": true,
   "stripe_api_access_type": "platform",
-  "distribution_type": "private"
+  "distribution_type": "public"
 }
