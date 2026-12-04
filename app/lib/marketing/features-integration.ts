@@ -29,7 +29,7 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
       {
         name: "Cloudflare Email Service delivery",
         description:
-          "All outbound email sent through Cloudflare Email Service, behind one send module.",
+          "All outbound email sent through Cloudflare Email Service, behind one send module. Bounce and spam-complaint events arrive through a queue and go straight onto the suppression list.",
         product: "Platform",
       },
       {

@@ -57,7 +57,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       {
         name: "Email suppression",
         description:
-          "The suppression list is checked before every send. No address on it receives a recovery email.",
+          "The suppression list is checked before every send. Addresses that hard-bounced, marked an email as spam, or unsubscribed never receive another recovery email.",
         product: "Recovery",
       },
       {
