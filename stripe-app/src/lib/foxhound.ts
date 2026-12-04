@@ -9,9 +9,10 @@ import type {
   PanelDispute,
   PanelDisputeReview,
   PanelRecovery,
+  PanelStep,
 } from "../../../app/lib/stripe-app/panel-types";
 
-export type { PanelDispute, PanelRecovery };
+export type { PanelDispute, PanelRecovery, PanelStep };
 
 export const FOXHOUND_ORIGIN = "https://foxhoundapp.com";
 
