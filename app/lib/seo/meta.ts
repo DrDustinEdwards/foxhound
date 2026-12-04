@@ -28,7 +28,6 @@ export const noindexHeader: MiddlewareFunction<Response> = async (_args, next) =
 const SECTIONS = {
   "/blog": "Blog",
   "/docs": "Docs",
-  "/compare": "Compare",
   "/decline-codes": "Decline codes",
   "/products": "Products",
 };

@@ -4,7 +4,7 @@ import { Link } from "capsomer/react/link";
 
 import { Wordmark } from "./wordmark";
 
-// /compare is not in the footer. The three social icons wait for Foxhound handles to exist.
+// The three social icons wait for Foxhound handles to exist.
 export const COLUMNS: { heading: string; links: { to: string; label: string }[] }[] = [
   {
     heading: "Product",
