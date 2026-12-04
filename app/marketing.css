@@ -199,6 +199,7 @@
     padding: var(--space-6);
   }
   .fh-privacy-title {
+    margin-bottom: var(--space-3);
     letter-spacing: var(--tracking-widest);
     text-transform: uppercase;
   }
