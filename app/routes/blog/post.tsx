@@ -8,8 +8,7 @@ import { RelatedLinks } from "capsomer/react/related-links";
 import "capsomer/related-links.css";
 import "~/blog-prose.css";
 
-import { WITHDRAWN_BLOG_MESSAGE, WITHDRAWN_BLOG_SLUGS } from "~/lib/blog/withdrawn";
-import { goneResponse, renameRedirect } from "@dustinedwards/site-runtime/url";
+import { renameRedirect } from "@dustinedwards/site-runtime/url";
 import { Picture } from "capsomer/react/picture";
 import "capsomer/picture.css";
 import { SectionTrail } from "~/components/section-trail";
@@ -47,14 +46,6 @@ import { markup } from "capsomer/behavior/trusted-html";
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const db = getDb(env);
-  // WITHDRAWN POSTS ANSWER 410, NOT 404. The row is unpublished, so the lookup would return null and this route would 404, which says "we have nothing here" and is indistinguishable from a typo; 410 says the page existed and is deliberately gone. Checked before the lookup so the answer does not depend on what the database holds.
-  const gone = goneResponse(
-    request,
-    WITHDRAWN_BLOG_SLUGS.map((slug) => `/blog/${slug}`),
-    { body: WITHDRAWN_BLOG_MESSAGE },
-  );
-  if (gone) throw gone;
-
   // Carrel's preview renders its draft here, in-process (workers/app.ts); no request from outside sets it.
   const post = context.get(draftPostContext) ?? (await getBlogPostBySlug(db, params.slug));
   if (!post) {
@@ -358,7 +349,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
   );
 }
 
-// A withdrawn post's 410, a missing post's 404 or a failed read, inside the marketing layout's
+// A missing post's 404 or a failed read, inside the marketing layout's
 // header and footer rather than the root boundary's bar (components/error-view.tsx).
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <MarketingError error={error} />;
