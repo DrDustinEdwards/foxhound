@@ -3,7 +3,8 @@
 // Env interface in worker-configuration.d.ts. Non-secret config (BETTER_AUTH_URL,
 // GOOGLE_CLIENT_ID) lives in wrangler.jsonc `vars` and is typed by `wrangler types`.
 // The family's own (maintenance, admins, Access, the admin idle key, the operator
-// and Carrel keys, Anthropic, Turnstile) are site-runtime's SiteSecrets.
+// and Carrel keys, Anthropic, Turnstile, and the Stripe App reviewer's sign-in code
+// REVIEW_SIGN_IN_EMAIL, REVIEW_SIGN_IN_CODE, REVIEW_SIGN_IN_UNTIL) are site-runtime's SiteSecrets.
 type SiteSecrets = import("@dustinedwards/site-runtime/worker").SiteSecrets;
 
 interface Env extends SiteSecrets {
