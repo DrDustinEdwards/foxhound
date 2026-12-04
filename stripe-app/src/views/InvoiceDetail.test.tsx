@@ -58,9 +58,10 @@ describe("the invoice panel", () => {
 
     const spent = await shown({
       status: [{ body: linked }],
-      invoice: [{ body: { recovery: { ...recovery, stepsSent: 3, nextStepAt: null } } }],
+      invoice: [{ body: { recovery: { ...recovery, stepsSent: 3, nextStepAt: null, steps: [] } } }],
     });
     expect(spent.view).toContainText("3 steps sent");
+    expect(spent.view).not.toContainText("Steps");
 
     const none = await shown({
       status: [{ body: linked }],
