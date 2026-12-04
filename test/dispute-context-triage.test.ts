@@ -17,8 +17,11 @@ function pages<T>(items: T[]) {
   };
 }
 
-function fakeStripe(overrides: { chargeThrows?: boolean } = {}) {
+function fakeStripe(overrides: { chargeThrows?: boolean; noBillingDetails?: boolean } = {}) {
   return {
+    customers: {
+      retrieve: async () => ({ id: "cus_1", name: "Morgan Patel", email: "morgan@example.com" }),
+    },
     disputes: { retrieve: async () => ({ id: "dp_1", smart_disputes: { status: "available" } }) },
     charges: {
       retrieve: async () => {
@@ -27,18 +30,20 @@ function fakeStripe(overrides: { chargeThrows?: boolean } = {}) {
           id: "ch_disputed",
           created: day("2026-09-01"),
           customer: "cus_1",
-          receipt_email: "payer@example.com",
-          billing_details: {
-            name: "Pat Payer",
-            email: null,
-            address: {
-              line1: "1 Main St",
-              city: "Austin",
-              state: "TX",
-              postal_code: "78701",
-              country: "US",
-            },
-          },
+          receipt_email: overrides.noBillingDetails ? null : "payer@example.com",
+          billing_details: overrides.noBillingDetails
+            ? {}
+            : {
+                name: "Pat Payer",
+                email: null,
+                address: {
+                  line1: "1 Main St",
+                  city: "Austin",
+                  state: "TX",
+                  postal_code: "78701",
+                  country: "US",
+                },
+              },
           metadata: {},
           outcome: { risk_score: 12, risk_level: "normal" },
           payment_method_details: {
@@ -186,5 +191,15 @@ describe("the AVS half of the fraud triage", () => {
     expect(fraud("line1:n/a zip:pass")).toBe(85);
     expect(fraud("line1:fail zip:pass")).toBe(65);
     expect(fraud("line1:pass zip:fail")).toBe(65);
+  });
+
+  it("takes the name and email from the Stripe customer when the charge carries none", async () => {
+    const context = await fetchDisputeContextWith(fakeStripe({ noBillingDetails: true }), {
+      stripeDisputeId: "dp_1",
+      chargeId: "ch_disputed",
+      customerId: null,
+    });
+    expect(context.customerName).toBe("Morgan Patel");
+    expect(context.customerEmail).toBe("morgan@example.com");
   });
 });

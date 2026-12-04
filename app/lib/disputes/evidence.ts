@@ -4,7 +4,10 @@ import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anth
 
 import { askStructured, REWRITE, type AiCallMeter } from "~/lib/ai/client";
 import { PLAIN_WRITING_PROMPT, retryStockPhrasing } from "~/lib/ai/plain-writing";
+import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+
 import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
+import type { DisputeContext } from "~/lib/disputes/triage";
 import { sanitizeCopy } from "~/lib/recovery/email-generation";
 
 // AI dispute-evidence drafting. This is the liability core: evidence must be grounded ONLY in real records, never fabricated.
@@ -25,6 +28,45 @@ export interface EvidenceFacts {
   merchantProductDescription?: string | null;
   serviceDate: Date | null;
   communications: CommunicationRecord[];
+  /** What Stripe itself records about the disputed charge and its customer, read at intake. */
+  stripe?: StripeChargeFacts;
+}
+
+interface StripeChargeFacts {
+  chargeDate: Date | null;
+  /** The customer's other successful charges, and their total in the disputed charge's currency. */
+  priorChargesCount: number;
+  priorChargesTotalCents: number;
+  currency: string;
+  subscription: { status: string; startDate: string | null; canceledAt: string | null } | null;
+  /** Stripe's card checks, as Stripe reported them: "pass", "fail", "unavailable", or null. */
+  cvcCheck: string | null;
+  threeDSecure: string | null;
+}
+
+/** The facts with what Stripe records about the charge added, and the charge date as the service date when no recovery
+ *  gave one. Pure. */
+export function withStripeFacts(
+  facts: EvidenceFacts,
+  context: DisputeContext,
+  currency: string,
+): EvidenceFacts {
+  const sub = context.subscriptionJson;
+  return {
+    ...facts,
+    serviceDate: facts.serviceDate ?? context.serviceDate,
+    stripe: {
+      chargeDate: context.serviceDate,
+      priorChargesCount: context.priorChargesCount,
+      priorChargesTotalCents: context.priorChargesTotal,
+      currency,
+      subscription: sub
+        ? { status: sub.status, startDate: sub.start_date, canceledAt: sub.canceled_at }
+        : null,
+      cvcCheck: context.cvvResult,
+      threeDSecure: context.threeDSecure,
+    },
+  };
 }
 
 export interface FailedPaymentFacts {
@@ -71,7 +113,8 @@ export function hasGroundingFacts(facts: EvidenceFacts): boolean {
     facts.productName != null ||
     facts.merchantProductDescription != null ||
     facts.serviceDate != null ||
-    facts.communications.length > 0
+    facts.communications.length > 0 ||
+    facts.stripe?.chargeDate != null
   );
 }
 
@@ -128,6 +171,24 @@ function buildUserPrompt(facts: EvidenceFacts): string {
   }
   const log = formatCommunicationLog(facts.communications);
   if (log) lines.push(`Customer communication log:\n${log}`);
+  const s = facts.stripe;
+  if (s) {
+    if (s.chargeDate) lines.push(`Disputed charge made: ${dayKey(s.chargeDate, "UTC")}`);
+    lines.push(
+      s.priorChargesCount > 0
+        ? `Earlier successful payments by this customer: ${s.priorChargesCount}, totaling ${formatMoneyShort(s.priorChargesTotalCents, s.currency)}`
+        : "Earlier successful payments by this customer: none",
+    );
+    if (s.subscription) {
+      const parts = [`status ${s.subscription.status}`];
+      if (s.subscription.startDate) parts.push(`started ${s.subscription.startDate.slice(0, 10)}`);
+      if (s.subscription.canceledAt)
+        parts.push(`canceled ${s.subscription.canceledAt.slice(0, 10)}`);
+      lines.push(`Customer subscription: ${parts.join(", ")}`);
+    }
+    if (s.cvcCheck) lines.push(`Card security code check: ${s.cvcCheck}`);
+    if (s.threeDSecure) lines.push(`3D Secure result: ${s.threeDSecure}`);
+  }
   lines.push(
     "Summarize only the facts above in a few sentences for a dispute evidence submission.",
   );

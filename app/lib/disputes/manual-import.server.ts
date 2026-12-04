@@ -1,5 +1,5 @@
 import { getDb } from "~/db";
-import { buildEvidenceFacts, draftDisputeEvidence } from "~/lib/disputes/evidence";
+import { buildEvidenceFacts, draftDisputeEvidence, withStripeFacts } from "~/lib/disputes/evidence";
 import { readDisputeProductDescription, readDisputesEnabled } from "~/lib/disputes/queries.server";
 import { disputeIntakeFields, isStripeDisputeId } from "~/lib/disputes/stripe-dispute";
 import { executeMoneyWrite } from "~/lib/money/execute";
@@ -109,11 +109,6 @@ export async function importDisputeFromStripe(
     connection.id,
     fields.paymentIntentId,
   );
-  const facts = buildEvidenceFacts(
-    linked?.failedPayment ?? null,
-    linked?.steps ?? [],
-    await readDisputeProductDescription(getDb(env), accountId),
-  );
   const stripeContext = await readDisputeIntakeContext(env, {
     accountId,
     connectionId: connection.id,
@@ -123,6 +118,15 @@ export async function importDisputeFromStripe(
     amountCents: fields.amountCents,
     reason: fields.reason,
   });
+  const facts = withStripeFacts(
+    buildEvidenceFacts(
+      linked?.failedPayment ?? null,
+      linked?.steps ?? [],
+      await readDisputeProductDescription(getDb(env), accountId),
+    ),
+    stripeContext.context,
+    fields.currency,
+  );
   const evidence = mergeEvidence(
     stripeContext.evidence,
     await draftDisputeEvidence(env, facts, {

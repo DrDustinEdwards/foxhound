@@ -14,7 +14,7 @@ import {
   disputeContextColumns,
   emptyDisputeContext,
 } from "./triage";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { stripeDate } from "~/lib/stripe/time";
 
 function formatBillingAddress(billing: Stripe.Address | null | undefined): string | null {
@@ -83,6 +83,19 @@ export async function fetchDisputeContextWith(
 
   const customerId = context.customerId;
   if (!customerId) return context;
+
+  // A charge made through Billing often carries no billing details; the customer record has the name and email.
+  if (!context.customerName || !context.customerEmail) {
+    try {
+      const customer = await stripe.customers.retrieve(customerId);
+      if (!customer.deleted) {
+        context.customerName ??= customer.name ?? null;
+        context.customerEmail ??= customer.email ?? null;
+      }
+    } catch (err) {
+      logEvent("dispute_context_customer_read_failed", { error: err }, { level: "warn" });
+    }
+  }
 
   try {
     // The customer's whole history up to a cap, not just the latest page: a

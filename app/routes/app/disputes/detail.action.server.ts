@@ -29,6 +29,7 @@ import {
 } from "~/lib/disputes/evidence-files";
 import { deleteEvidenceFile, uploadEvidenceFile } from "~/lib/disputes/evidence-files.server";
 import { importDisputeFromStripe } from "~/lib/disputes/manual-import.server";
+import { redraftDisputeEvidence, type RedraftResult } from "~/lib/disputes/redraft.server";
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 import {
   getConnectionCredential,
@@ -133,6 +134,35 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
       );
     }
     return data({ ok: true, intent: "save" as const });
+  }
+
+  if (intent === "draft") {
+    if (!canApproveDispute(detail.dispute.state as DisputeState) || detail.approval) {
+      return data(
+        { error: "This dispute's evidence is locked.", intent: "draft" as const },
+        { status: 409 },
+      );
+    }
+    let result: RedraftResult;
+    try {
+      result = await redraftDisputeEvidence(
+        env,
+        accountId,
+        detail.dispute,
+        detail.evidence,
+        new Date(),
+      );
+    } catch (err) {
+      logEvent("dispute_redraft_failed", { error: err }, { level: "error" });
+      return data(
+        { error: "Could not draft a response. Try again.", intent: "draft" as const },
+        { status: 500 },
+      );
+    }
+    const message = DRAFT_MESSAGES[result];
+    return result === "drafted"
+      ? data({ ok: true, intent: "draft" as const })
+      : data({ error: message, intent: "draft" as const }, { status: 409 });
   }
 
   if (intent === "upload_file" || intent === "delete_file") {
@@ -242,6 +272,14 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
 
   return data({ error: "Unknown action.", intent: null }, { status: 400 });
 }
+
+/** What the merchant reads when a draft lands nothing. */
+const DRAFT_MESSAGES: Record<RedraftResult, string> = {
+  drafted: "",
+  nothing_new: "Nothing new to draft: every field Foxhound can fill already has text.",
+  no_connection: "No connected Stripe account for this dispute.",
+  changed: "This dispute changed. Reload to see the current evidence.",
+};
 
 /** Room for the multipart framing around one evidence file. */
 const UPLOAD_BODY_SLACK_BYTES = 64 * 1024;

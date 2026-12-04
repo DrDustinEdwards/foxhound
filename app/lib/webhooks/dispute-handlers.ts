@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { disputes, getDb } from "~/db";
 import { mergeEvidence, readDisputeIntakeContext } from "~/lib/disputes/context.server";
-import { buildEvidenceFacts, draftDisputeEvidence } from "~/lib/disputes/evidence";
+import { buildEvidenceFacts, draftDisputeEvidence, withStripeFacts } from "~/lib/disputes/evidence";
 import { isDisputeResolved } from "~/lib/disputes/labels";
 import { sendDisputeCreatedNotice, sendDisputeOutcomeNotice } from "~/lib/disputes/notices.server";
 import { readDisputeProductDescription, readDisputesEnabled } from "~/lib/disputes/queries.server";
@@ -75,11 +75,6 @@ export async function handleStampDispute(
     connectionId,
     intent.paymentIntentId,
   );
-  const facts = buildEvidenceFacts(
-    linked?.failedPayment ?? null,
-    linked?.steps ?? [],
-    await readDisputeProductDescription(getDb(env), accountId),
-  );
   const stripeContext = await readDisputeIntakeContext(env, {
     accountId,
     connectionId,
@@ -89,6 +84,15 @@ export async function handleStampDispute(
     amountCents: intent.amountCents,
     reason: intent.reason,
   });
+  const facts = withStripeFacts(
+    buildEvidenceFacts(
+      linked?.failedPayment ?? null,
+      linked?.steps ?? [],
+      await readDisputeProductDescription(getDb(env), accountId),
+    ),
+    stripeContext.context,
+    intent.currency,
+  );
   const evidence = mergeEvidence(
     stripeContext.evidence,
     await draftDisputeEvidence(env, facts, {
