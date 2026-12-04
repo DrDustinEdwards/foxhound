@@ -8,7 +8,6 @@ export function automationSection({
   tick,
   billingWhen,
   auditWhen,
-  digestDay,
   nightly,
   Nightly,
   CardsCadence,
@@ -43,12 +42,12 @@ export function automationSection({
       },
       {
         name: `${CardsCadence} expiring card alerts`,
-        description: `${CardsCadence}, finds every card expiring within ${EXPIRING_CARD_DAYS_AHEAD} days and emails the customer a link to Foxhound's card-update page.`,
+        description: `${CardsCadence}, finds cards on active subscriptions expiring within ${EXPIRING_CARD_DAYS_AHEAD} days and emails the customer a link to Foxhound's card-update page.`,
         product: "Recovery",
       },
       {
         name: `${Nightly} intelligence scoring`,
-        description: `Computes health scores and predictions for every customer ${nightly}.`,
+        description: `Computes a health score for every customer ${nightly}, and churn predictions for every paying one.`,
         product: "Intelligence",
       },
       {
@@ -58,34 +57,13 @@ export function automationSection({
       },
       {
         name: `${Monthly} recovery billing`,
-        description: `Invoices ${fee} of matured Foxhound-attributed recoveries (held ${RECOVERY_MATURITY_DAYS} days or more) on ${billingWhen}. Recoveries Stripe would have made anyway are never billed.`,
+        description: `Invoices ${fee} of matured Foxhound-attributed recoveries (held ${RECOVERY_MATURITY_DAYS} days or more) on ${billingWhen}. A recovery is billed only when a Foxhound retry, card update, or email click came first. Recoveries Stripe makes on its own are never billed.`,
         product: "Platform",
       },
       {
         name: `${capitalize(auditCadence)} audit auto-run`,
         description: `Re-runs your Stripe diagnostic on ${auditWhen} and emails you the results. Toggle on in Settings.`,
         product: "Audit",
-      },
-      {
-        name: `${digestDay} unified digest`,
-        description:
-          "Weekly email covering recovery stats, open disputes, and Intelligence high-risk customers.",
-        product: "Platform",
-      },
-      {
-        name: `${Nightly} demo reset`,
-        description: `Rebuilds the demo accounts' data ${nightly}. The demo never touches live Stripe.`,
-        product: "Platform",
-      },
-      {
-        name: "Cron overlap prevention",
-        description: "A Durable Object lock per cron. Overlapping runs are blocked, not queued.",
-        product: "Platform",
-      },
-      {
-        name: "Stale cron alerting",
-        description: `A ${daily} check finds any cron that has not run within its expected window, or has never run, and sends an operator alert.`,
-        product: "Platform",
       },
     ],
   };

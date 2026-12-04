@@ -19,7 +19,7 @@ const { healthScoreBand } = await import("~/lib/intelligence/health-band");
 
 describe("/features derivation", () => {
   it("says no cadence the schedules no longer carry", () => {
-    const text = featureSections({ cronJobCount: 1, merchantMcpToolCount: 1 })
+    const text = featureSections({ merchantMcpToolCount: 1 })
       .flatMap((s) => s.features.flatMap((f) => [f.name, f.description]))
       .join("\n");
     expect(text.length).toBeGreaterThan(1000);
