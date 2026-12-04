@@ -2,6 +2,7 @@
   "name": "com.foxhoundapp.foxhound",
   "version": "0.0.5",
   "private": true,
+  "packageManager": "pnpm@10.28.0",
   "description": "Foxhound's Stripe App: the views Stripe shows in the Dashboard. Its backend is the Worker's /api/stripe-app/* (app/lib/stripe-app/).",
   "scripts": {
     "typecheck": "tsc --noEmit",
