@@ -121,6 +121,12 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
     searchParams.get("confirm") === "accept" ||
     (actionData !== undefined && "intent" in actionData && actionData.intent === "accept");
   const saveFetcher = useFetcher<typeof action>();
+  const draftFetcher = useFetcher<typeof action>();
+  const drafting = draftFetcher.state !== "idle";
+  const draftError =
+    draftFetcher.state === "idle" && draftFetcher.data && "error" in draftFetcher.data
+      ? draftFetcher.data.error
+      : null;
   const saving = saveFetcher.state !== "idle";
   // The save result: the fetcher's in a browser, or the action's after a
   // no-script post.
@@ -288,6 +294,27 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
       <DisputeFindings dispute={dispute} findings={findings} />
 
+      {draftEditable && !narrative.trim() ? (
+        <draftFetcher.Form method="post" className="fh-mb-3">
+          <input type="hidden" name="intent" value="draft" />
+          <div className="cap-cluster" data-gap="4">
+            <button
+              type="submit"
+              className="cap-btn"
+              data-size="sm"
+              aria-disabled={drafting ? true : undefined}
+              onClick={(e) => {
+                if (drafting) e.preventDefault();
+              }}
+            >
+              {drafting ? "Drafting…" : "Draft response"}
+            </button>
+            <span role="status" className="fh-tiny">
+              {draftError ? <Status tone="crit">{draftError}</Status> : null}
+            </span>
+          </div>
+        </draftFetcher.Form>
+      ) : null}
       <saveFetcher.Form
         method="post"
         onChange={(e) => {
@@ -302,44 +329,42 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
           <Panel title="Staged evidence">
             <div className="fh-small">
               {drafted.length === 0 ? (
-                // Foxhound drafts at intake and drafts nothing when no record grounds it (draftDisputeEvidence), so no evidence is "being prepared".
+                // Foxhound drafts at intake from the records it holds; "Draft response" runs it again.
                 <p className="fh-quiet">
                   Foxhound found no records for this charge to draft evidence from.
                 </p>
-              ) : (
-                <>
-                  {structured.length > 0 ? (
-                    <dl className="fh-dispute-evidence">
-                      {structured.map((f) => (
-                        <FieldRow
-                          key={f.id}
-                          label={evidenceFieldLabel(f.fieldName)}
-                          value={f.fieldValue}
-                        />
-                      ))}
-                    </dl>
-                  ) : null}
-                  {!isDemo ? (
-                    <div>
-                      <label
-                        htmlFor="dispute_evidence_narrative"
-                        className="fh-mb-3 fh-line fh-tiny fh-medium fh-quiet fh-caps"
-                      >
-                        Evidence narrative
-                      </label>
-                      <textarea
-                        id="dispute_evidence_narrative"
-                        name={draftEditable ? "narrative" : undefined}
-                        className="cap-input"
-                        defaultValue={narrative}
-                        readOnly={!draftEditable}
-                        rows={10}
-                      />
-                      {draftEditable ? saveControls : null}
-                    </div>
-                  ) : null}
-                </>
-              )}
+              ) : structured.length > 0 ? (
+                <dl className="fh-dispute-evidence">
+                  {structured.map((f) => (
+                    <FieldRow
+                      key={f.id}
+                      label={evidenceFieldLabel(f.fieldName)}
+                      value={f.fieldValue}
+                    />
+                  ))}
+                </dl>
+              ) : null}
+              {!isDemo ? (
+                <div>
+                  <label
+                    htmlFor="dispute_evidence_narrative"
+                    className="fh-mb-3 fh-line fh-tiny fh-medium fh-quiet fh-caps"
+                  >
+                    Evidence narrative
+                  </label>
+                  <textarea
+                    // A new draft from "Draft response" replaces the empty box.
+                    key={narrative}
+                    id="dispute_evidence_narrative"
+                    name={draftEditable ? "narrative" : undefined}
+                    className="cap-input"
+                    defaultValue={narrative}
+                    readOnly={!draftEditable}
+                    rows={10}
+                  />
+                  {draftEditable ? saveControls : null}
+                </div>
+              ) : null}
             </div>
           </Panel>
         </div>

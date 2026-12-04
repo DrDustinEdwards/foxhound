@@ -30,6 +30,9 @@ describe("the invoice panel", () => {
     expect(calls[1]).toMatchObject({ path: "invoice", body: { object_id: "in_1" } });
     expect(view).toContainText("$25.00 failed on Nov 20, 2026: Active");
     expect(view).toContainText("1 step of 3 sent; next on Nov 22, 2026");
+    expect(view).toContainText("Nov 20, 2026Card retryDeclined");
+    expect(view).toContainText("Nov 21, 2026EmailOpened");
+    expect(view).toContainText("Nov 22, 2026Card retryScheduled");
     expect(wrapper.find(Link)!.props.href).toBe("https://foxhoundapp.com/recovery/payments/fp_1");
   });
 
@@ -55,9 +58,10 @@ describe("the invoice panel", () => {
 
     const spent = await shown({
       status: [{ body: linked }],
-      invoice: [{ body: { recovery: { ...recovery, stepsSent: 3, nextStepAt: null } } }],
+      invoice: [{ body: { recovery: { ...recovery, stepsSent: 3, nextStepAt: null, steps: [] } } }],
     });
     expect(spent.view).toContainText("3 steps sent");
+    expect(spent.view).not.toContainText("Steps");
 
     const none = await shown({
       status: [{ body: linked }],

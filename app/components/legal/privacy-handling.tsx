@@ -1,4 +1,5 @@
 import {
+  RETENTION_DISPUTE_FILES_DAYS,
   RETENTION_AI_CALLS_DAYS,
   RETENTION_EMAIL_SENDS_DAYS,
   RETENTION_ENGAGEMENT_DAYS,
@@ -53,6 +54,11 @@ export const PRIVACY_HANDLING: LegalSection[] = [
           <li>
             Stripe webhook event logs are kept for {RETENTION_WEBHOOK_EVENTS_DAYS} days, and records
             of AI calls for {RETENTION_AI_CALLS_DAYS} days.
+          </li>
+          <li>
+            Files you upload as dispute evidence are deleted {RETENTION_DISPUTE_FILES_DAYS} days
+            after the dispute closes, or when you delete your account. Stripe keeps its own copy of
+            the evidence submitted to it.
           </li>
           <li>
             Account information is kept while the account is open. When you delete your account, we

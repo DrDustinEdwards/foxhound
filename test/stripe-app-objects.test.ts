@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { accounts, disputes, failedPayments, recoveredPayments, recoverySteps } from "~/db";
-import { customerPanel, invoicePanel, paymentPanel } from "~/lib/stripe-app/objects.server";
+import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
+import {
+  customerPanel,
+  invoicePanel,
+  panelStep,
+  paymentPanel,
+} from "~/lib/stripe-app/objects.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -104,7 +110,54 @@ describe("the Stripe App's detail panels", () => {
       recoveredCents: null,
       recoveredAt: null,
       path: "/recovery/payments/fp_new",
+      steps: [
+        { label: "Card retry", at: AT.toISOString(), outcome: "Done" },
+        {
+          label: "Card retry",
+          at: new Date(AT.getTime() + 2 * DAY).toISOString(),
+          outcome: "Scheduled",
+        },
+        {
+          label: "Card retry",
+          at: new Date(AT.getTime() + 5 * DAY).toISOString(),
+          outcome: "Scheduled",
+        },
+      ],
     });
+  });
+
+  it("says how each step went, and reads a doubted click as an open", () => {
+    const base = {
+      ...({} as RecoveryStepRow),
+      scheduledAt: AT,
+      executedAt: AT,
+      result: null,
+      openedAt: null,
+      clickedAt: null,
+      clickSuspectReason: null,
+    };
+    const outcome = (o: Partial<RecoveryStepRow>) =>
+      panelStep({ ...base, stepType: "email_day3", ...o });
+    expect(outcome({ executedAt: null }).outcome).toBe("Scheduled");
+    expect(outcome({ stepType: "retry_day2", result: "retry_succeeded" })).toEqual({
+      label: "Card retry",
+      at: AT.toISOString(),
+      outcome: "Paid",
+    });
+    expect(outcome({ stepType: "retry_day2", result: "retry_card_declined" }).outcome).toBe(
+      "Declined",
+    );
+    expect(
+      outcome({ stepType: "retry_day2", result: "retry_skipped_stripe_retrying" }).outcome,
+    ).toBe("Skipped");
+    expect(outcome({ result: "email_failed" }).outcome).toBe("Not sent");
+    expect(outcome({ result: "email_sent" }).outcome).toBe("Sent");
+    expect(outcome({ result: "email_sent", openedAt: AT }).outcome).toBe("Opened");
+    expect(outcome({ result: "email_sent", openedAt: AT, clickedAt: AT }).outcome).toBe("Clicked");
+    expect(
+      outcome({ result: "email_sent", clickedAt: AT, clickSuspectReason: "too_fast" }).outcome,
+    ).toBe("Opened");
+    expect(outcome({ stepType: "card_update", result: "card_updated" }).label).toBe("Card updated");
   });
 
   it("knows nothing of an invoice that never failed, or one another account worked", async () => {

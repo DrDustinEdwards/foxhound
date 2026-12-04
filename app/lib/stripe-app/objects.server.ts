@@ -15,12 +15,40 @@ import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import type { DisputeState } from "~/lib/constants";
 
-import type { PanelDispute, PanelDisputeReview, PanelRecovery } from "./panel-types";
+import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
+
+import type { PanelDispute, PanelDisputeReview, PanelRecovery, PanelStep } from "./panel-types";
 
 /** How many of a customer's recoveries and disputes a panel lists, newest first. */
 const PANEL_ROWS = 10;
 
 const iso = (at: Date | null) => (at ? at.toISOString() : null);
+
+/** A step as the panel lists it: retries and emails by what happened, a pending one as scheduled. A click the
+ *  scanner check doubted reads as an open. */
+export function panelStep(s: RecoveryStepRow): PanelStep {
+  const label = s.stepType.startsWith("retry_")
+    ? "Card retry"
+    : s.stepType === "card_update"
+      ? "Card updated"
+      : "Email";
+  const at = (s.executedAt ?? s.scheduledAt).toISOString();
+  if (s.executedAt === null) return { label, at, outcome: "Scheduled" };
+  const r = s.result ?? "";
+  let outcome = "Done";
+  if (r === "retry_succeeded") outcome = "Paid";
+  else if (r.startsWith("retry_skipped_")) outcome = "Skipped";
+  else if (r.startsWith("retry_")) outcome = "Declined";
+  else if (r === "email_failed") outcome = "Not sent";
+  else if (r.startsWith("email_"))
+    outcome =
+      s.clickedAt && !s.clickSuspectReason
+        ? "Clicked"
+        : s.openedAt || s.clickedAt
+          ? "Opened"
+          : "Sent";
+  return { label, at, outcome };
+}
 
 async function recoveriesWhere(
   db: Db,
@@ -84,6 +112,7 @@ async function recoveriesWhere(
       recoveredCents: paid?.cents ?? null,
       recoveredAt: iso(paid?.at ?? null),
       path: `/recovery/payments/${r.id}`,
+      steps: own.map(panelStep).sort((a, b) => a.at.localeCompare(b.at)),
     };
   });
 }

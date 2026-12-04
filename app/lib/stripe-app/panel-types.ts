@@ -18,6 +18,17 @@ export interface PanelRecovery {
   recoveredAt: string | null;
   /** The payment's page in Foxhound. */
   path: string;
+  /** Every step of the sequence in date order: what it is, when it ran or will run, and how it went. */
+  steps: PanelStep[];
+}
+
+export interface PanelStep {
+  /** "Card retry", "Email" or "Card updated". */
+  label: string;
+  /** When it ran, or when it is scheduled to. */
+  at: string;
+  /** "Scheduled", "Paid", "Declined", "Skipped", "Sent", "Opened", "Clicked", "Not sent" or "Done". */
+  outcome: string;
 }
 
 export interface PanelDispute {

@@ -18,7 +18,9 @@ import {
   user,
   verification,
 } from "~/db";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { logAdminAction } from "~/lib/admin/audit.server";
+import { deleteAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
 import { deauthorizeConnectedAccount } from "~/lib/stripe/connect";
 import {
   type DeauthorizeFailure,
@@ -218,6 +220,8 @@ export interface DeleteAccountDeps {
     userId: string,
     failure: DeauthorizeFailure,
   ) => Promise<void>;
+  /** Removes one deleted account's dispute evidence files from R2; the batch already removed their rows. */
+  deleteEvidenceFiles: (env: Env, accountId: string) => Promise<number>;
 }
 
 const ACCOUNT_DELETION_DEAUTHORIZE_FAILED_ACTION = "user_self_deleted_account_deauthorize_failed";
@@ -258,16 +262,37 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
   const deauthorize = deps.deauthorize ?? deauthorizeConnectedAccount;
   const recordFailure =
     deps.recordDeauthorizeFailure ?? ((e, id, f) => recordDeauthorizeFailure(getDb(e), id, f));
+  const deleteFiles =
+    deps.deleteEvidenceFiles ??
+    ((e, id) => (e.EVIDENCE ? deleteAccountEvidenceFiles(e.EVIDENCE, id) : Promise.resolve(0)));
   const toRevoke = new Map<string, DeletedConnection[]>();
+  const toClear = new Map<string, string[]>();
 
   return {
     beforeDelete: async (deleted: { id: string }) => {
       const local = await deleteLocal(env, deleted.id, new Date());
-      if (local.status === "deleted") toRevoke.set(deleted.id, local.liveConnections);
+      if (local.status === "deleted") {
+        toRevoke.set(deleted.id, local.liveConnections);
+        toClear.set(deleted.id, local.accountIds);
+      }
     },
     afterDelete: async (deleted: { id: string }) => {
       const connections = toRevoke.get(deleted.id) ?? [];
       toRevoke.delete(deleted.id);
+      // The batch removed the evidence rows; the files go too, best effort, so none outlives its account. A failure
+      // is logged (an operator can remove the prefix) and never undoes the deletion.
+      for (const accountId of toClear.get(deleted.id) ?? []) {
+        try {
+          await deleteFiles(env, accountId);
+        } catch (err) {
+          logEvent(
+            "account_evidence_files_delete_failed",
+            { accountId, error: err },
+            { level: "error" },
+          );
+        }
+      }
+      toClear.delete(deleted.id);
       const failures = await revokeDisconnectedGrants(env, connections, new Date(), deauthorize);
       for (const failure of failures) {
         // Nobody is signed in to see this once the account is gone, so the

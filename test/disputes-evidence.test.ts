@@ -4,8 +4,11 @@ import {
   buildEvidenceFacts,
   draftDisputeEvidence,
   hasGroundingFacts,
+  withStripeFacts,
   type EvidenceFacts,
 } from "~/lib/disputes/evidence";
+import { emptyFieldFills } from "~/lib/disputes/redraft.server";
+import { emptyDisputeContext } from "~/lib/disputes/triage";
 
 const METER = { source: "test", accountId: null };
 
@@ -72,6 +75,69 @@ describe("the merchant's product description", () => {
     expect(hasGroundingFacts(facts)).toBe(true);
     expect(await draftDisputeEvidence({} as Env, facts, METER)).toEqual([
       { fieldName: "product_description", fieldValue: "Handmade candles, shipped in the US" },
+    ]);
+  });
+});
+
+describe("what Stripe records about the charge", () => {
+  it("grounds a dispute with no recovery and no product description, using the charge date", async () => {
+    const context = {
+      ...emptyDisputeContext("cus_1"),
+      serviceDate: new Date("2026-09-01T00:00:00.000Z"),
+      priorChargesCount: 3,
+      priorChargesTotal: 15_000,
+    };
+    const facts = withStripeFacts(buildEvidenceFacts(null, []), context, "usd");
+    expect(hasGroundingFacts(facts)).toBe(true);
+    expect(facts.stripe).toMatchObject({ priorChargesCount: 3, priorChargesTotalCents: 15_000 });
+    expect(await draftDisputeEvidence({} as Env, facts, METER)).toEqual([
+      { fieldName: "service_date", fieldValue: "2026-09-01" },
+    ]);
+  });
+
+  it("keeps a recovery's service date over the charge date", () => {
+    const facts = withStripeFacts(
+      buildEvidenceFacts(
+        {
+          planName: null,
+          subscriptionStart: new Date("2026-01-15T00:00:00.000Z"),
+          detectedAt: new Date(),
+        },
+        [],
+      ),
+      { ...emptyDisputeContext(), serviceDate: new Date("2026-09-01T00:00:00.000Z") },
+      "usd",
+    );
+    expect(facts.serviceDate).toEqual(new Date("2026-01-15T00:00:00.000Z"));
+  });
+
+  it("an unreadable charge adds nothing to ground", () => {
+    expect(
+      hasGroundingFacts(
+        withStripeFacts(buildEvidenceFacts(null, []), emptyDisputeContext(), "usd"),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("Draft response fills only empty fields", () => {
+  it("never replaces what the merchant wrote", () => {
+    const drafted = [
+      { fieldName: "uncategorized_text", fieldValue: "Drafted summary." },
+      { fieldName: "service_date", fieldValue: "2026-09-01" },
+      { fieldName: "customer_name", fieldValue: "   " },
+    ];
+    expect(
+      emptyFieldFills(drafted, [
+        { fieldName: "uncategorized_text", fieldValue: "My own words." },
+        { fieldName: "service_date", fieldValue: "" },
+      ]),
+    ).toEqual([{ fieldName: "service_date", fieldValue: "2026-09-01" }]);
+    expect(
+      emptyFieldFills(drafted, [{ fieldName: "uncategorized_text", fieldValue: null }]),
+    ).toEqual([
+      { fieldName: "uncategorized_text", fieldValue: "Drafted summary." },
+      { fieldName: "service_date", fieldValue: "2026-09-01" },
     ]);
   });
 });

@@ -74,6 +74,11 @@ export const recovery = {
   recoveredCents: null,
   recoveredAt: null,
   path: "/recovery/payments/fp_1",
+  steps: [
+    { label: "Card retry", at: "2026-11-20T04:00:00.000Z", outcome: "Declined" },
+    { label: "Email", at: "2026-11-21T00:00:00.000Z", outcome: "Opened" },
+    { label: "Card retry", at: "2026-11-22T00:00:00.000Z", outcome: "Scheduled" },
+  ],
 };
 
 export const dispute = {

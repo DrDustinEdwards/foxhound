@@ -1,6 +1,11 @@
-import { Box, Link } from "@stripe/ui-extension-sdk/ui";
+import { Box, Inline, Link } from "@stripe/ui-extension-sdk/ui";
 
-import { FOXHOUND_ORIGIN, type PanelDispute, type PanelRecovery } from "../lib/foxhound";
+import {
+  FOXHOUND_ORIGIN,
+  type PanelDispute,
+  type PanelRecovery,
+  type PanelStep,
+} from "../lib/foxhound";
 import { formatAmount, formatDate, plural } from "./figures";
 
 /** One recovery: what failed and when, where it stands, and the way to it in Foxhound. */
@@ -27,6 +32,23 @@ export function RecoveryLine({
       <Link href={`${FOXHOUND_ORIGIN}${r.path}`} target="_blank" external>
         Open in Foxhound
       </Link>
+    </Box>
+  );
+}
+
+/** A recovery's sequence, one line per step in date order: when, what, and how it went. */
+export function StepList({ steps, locale }: { steps: PanelStep[]; locale?: string }) {
+  if (steps.length === 0) return null;
+  return (
+    <Box css={{ stack: "y", rowGap: "small" }}>
+      <Box css={{ font: "heading" }}>Steps</Box>
+      {steps.map((s, i) => (
+        <Inline key={`${s.at}-${i}`} css={{ columnGap: "small" }}>
+          <Box css={{ color: "secondary" }}>{formatDate(s.at, locale)}</Box>
+          <Box>{s.label}</Box>
+          <Box css={{ color: "secondary" }}>{s.outcome}</Box>
+        </Inline>
+      ))}
     </Box>
   );
 }

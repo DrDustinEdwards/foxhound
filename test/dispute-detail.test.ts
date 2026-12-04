@@ -22,6 +22,10 @@ const harness = vi.hoisted(() => ({
   db: null as unknown,
   approve: null as null | ((...args: unknown[]) => Promise<unknown>),
   beforeSave: null as null | (() => void),
+  redraft: vi.fn(),
+}));
+vi.mock("~/lib/disputes/redraft.server", () => ({
+  redraftDisputeEvidence: (...args: unknown[]) => harness.redraft(...args),
 }));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
@@ -253,6 +257,7 @@ beforeEach(() => {
   harness.db = db;
   harness.approve = null;
   harness.beforeSave = null;
+  harness.redraft.mockReset();
   runStatement(sqlite, db.insert(accounts).values({ id: A, name: "Alpha" }));
   runStatement(sqlite, db.insert(accounts).values({ id: B, name: "Beta" }));
 });
@@ -414,6 +419,59 @@ describe("the draft cannot change after an approval exists", () => {
     expect(evidenceRows()).toEqual([
       { field_name: "uncategorized_text", field_value: "Approved text." },
     ]);
+  });
+});
+
+describe("drafting a response on the page", () => {
+  it("runs the grounded draft for an open dispute and answers ok", async () => {
+    seedDispute();
+    harness.redraft.mockResolvedValueOnce("drafted");
+    const res = await act({ intent: "draft" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, intent: "draft" });
+    expect(harness.redraft).toHaveBeenCalledWith(
+      expect.anything(),
+      A,
+      expect.objectContaining({ id: "dsp_1" }),
+      [],
+      expect.any(Date),
+    );
+  });
+
+  it("says why when a draft lands nothing, with 409", async () => {
+    seedDispute();
+    harness.redraft.mockResolvedValueOnce("nothing_new");
+    const res = await act({ intent: "draft" });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      intent: "draft",
+      error: expect.stringContaining("Nothing new"),
+    });
+  });
+
+  it("refuses a draft once an approval stands, before any Stripe read", async () => {
+    seedDispute();
+    seedApproval();
+    const res = await act({ intent: "draft" });
+    expect(res.status).toBe(409);
+    expect(harness.redraft).not.toHaveBeenCalled();
+  });
+
+  it("logs and answers 500 when drafting throws", async () => {
+    seedDispute();
+    harness.redraft.mockRejectedValueOnce(new Error("stripe down"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await act({ intent: "draft" });
+      expect(res.status).toBe(500);
+      expect(res.body).toMatchObject({
+        intent: "draft",
+        error: "Could not draft a response. Try again.",
+      });
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

@@ -8,7 +8,7 @@ import {
   seedBoth,
 } from "./helpers/account-deletion";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as schema from "~/db/schema";
 import { user } from "~/db/auth-schema";
 import { accountDeletionHooks } from "~/lib/auth/delete-account.server";
@@ -178,6 +178,28 @@ describe("account deletion: what the person is told and what an admin can retry"
       metadata: { connection_id: "me-conn", stripe_user_id: "acct_me", error: "grant not found" },
     });
     expect(JSON.stringify(rows[0])).not.toContain(OWNER_EMAIL);
+  });
+
+  it("removes each owned account's evidence files once the user is gone, and a failed removal never undoes it", async () => {
+    const { me } = await seedBoth();
+    const cleared: string[] = [];
+    const hooks = accountDeletionHooks({} as Env, {
+      deauthorize: async () => ({ ok: true }),
+      deleteEvidenceFiles: async (_env, accountId) => {
+        cleared.push(accountId);
+        throw new Error("r2 down");
+      },
+    });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await hooks.beforeDelete({ id: me.userId });
+      await db.delete(user).where(eq(user.id, me.userId));
+      await expect(hooks.afterDelete({ id: me.userId })).resolves.toBeUndefined();
+      expect(cleared).toEqual([me.accountId]);
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("the owned-account list names only accounts the person owns", async () => {
