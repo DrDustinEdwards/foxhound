@@ -1,8 +1,8 @@
 name: Stripe App
 
-# The Stripe App (stripe-app/): its own package on Stripe's React 18 SDK, with Stripe's TypeScript, ESLint and Jest
-# configs and pnpm, which Stripe's CLI expects. Its tests hold 100% coverage. Runs only when the app changes, since
-# Actions minutes are shared and capped (ci.yml, 2026-10-15).
+# The Stripe App (stripe-app/): its own package on Stripe's React 18 SDK, with pnpm, which Stripe's CLI expects.
+# Its vitest tests hold 100% coverage. Runs only when the app changes, since Actions minutes are shared and capped
+# (ci.yml, 2026-10-15).
 
 on:
   pull_request:

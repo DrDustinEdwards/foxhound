@@ -3,9 +3,9 @@ import { getMockContextProps } from "@stripe/ui-extension-sdk/testing";
 import { mockBackend, unlinked } from "../test-helpers";
 import { confirmLink, fetchStatus, FoxhoundError } from "./foxhound";
 
-jest.mock("@stripe/ui-extension-sdk/signature", () => ({
+vi.mock("@stripe/ui-extension-sdk/signature", () => ({
   __esModule: true,
-  default: jest.fn(async () => "t=1,v1=sig"),
+  default: vi.fn(async () => "t=1,v1=sig"),
 }));
 
 describe("the backend client", () => {
@@ -37,7 +37,7 @@ describe("the backend client", () => {
   });
 
   it("reports an answer that is not JSON by its status", async () => {
-    globalThis.fetch = jest.fn(
+    globalThis.fetch = vi.fn(
       async () => new Response("Bad gateway", { status: 502 }),
     ) as typeof fetch;
     const error = await fetchStatus(getMockContextProps()).catch((err: unknown) => err);

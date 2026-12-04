@@ -4,9 +4,9 @@ import { ContextView, Link } from "@stripe/ui-extension-sdk/ui";
 import { dispute, linked, mockBackend, settle } from "../test-helpers";
 import PaymentDetail from "./PaymentDetail";
 
-jest.mock("@stripe/ui-extension-sdk/signature", () => ({
+vi.mock("@stripe/ui-extension-sdk/signature", () => ({
   __esModule: true,
-  default: jest.fn(async () => "t=1,v1=sig"),
+  default: vi.fn(async () => "t=1,v1=sig"),
 }));
 
 const props = getMockContextProps({
