@@ -4,7 +4,6 @@ Foxhound, https://foxhoundapp.com: failed-payment recovery and disputes for Stri
 
 ## Rules for this repo
 
-- **Tenants.** The active account lives on the session row and every query helper takes accountId first. Private or cookie-carrying responses are private, no-store; public pages send Vary: Cookie.
 - **Production.** Deploy, release, tag or change a live database only when Dustin tells you to; otherwise a merge deploys. Back up and restore D1 only with d1-dump.
 
 ## Commands
