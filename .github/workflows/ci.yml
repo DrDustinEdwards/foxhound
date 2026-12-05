@@ -164,7 +164,7 @@ jobs:
     # worker-deploy.yml's jobs ask for contents: read and nothing more.
     permissions:
       contents: read
-    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@5a13bb72b403ebb51008bbef0db0d7f4875149e9 # v0.71.0
+    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@5703f76fe8720625004dbf9d12e395f4b46fb412 # v0.72.0
     with:
       worker-name: foxhound
       # site-runtime withAdminIdle's key and audit-log's signing key (0.85), minted once by the deploy and never shown (devkit "generated-secrets").
@@ -196,7 +196,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@5a13bb72b403ebb51008bbef0db0d7f4875149e9 # v0.71.0
+    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@5703f76fe8720625004dbf9d12e395f4b46fb412 # v0.72.0
     with:
       worker-name: foxhound-admin-mcp
       # site-runtime audit-log's signing key (0.85), minted once by the deploy and never shown (devkit "generated-secrets").
