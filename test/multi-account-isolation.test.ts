@@ -6,6 +6,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
 import {
   A,
+  Answered,
   B,
   NOW,
   USER,
@@ -388,9 +389,9 @@ describe("the id-bearing routes refuse the other account's ids", () => {
         // intelligence/customer returns a value rather than throwing when it is
         // not entitled, so a resolved value is only acceptable if it carries no
         // detail at all.
-        // A route that answers its refusal (rather than throwing it) is read by its status.
-        const answered = (result as { status?: unknown } | null)?.status;
-        status = typeof answered === "number" ? answered : JSON.stringify(result);
+        // A route that answers its refusal with a Response (rather than throwing it) is read by
+        // that Response's status; ordinary data that happens to carry a status field is not.
+        status = result instanceof Answered ? result.status : JSON.stringify(result);
       } catch (thrown) {
         status = thrown instanceof Response ? thrown.status : "threw";
       }

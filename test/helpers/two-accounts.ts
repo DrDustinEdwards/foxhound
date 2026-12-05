@@ -43,13 +43,18 @@ export async function call(loader: unknown, context: unknown, path: string): Pro
 
 /** A loader that answers a Response (a CSV, a file) is compared by its status, type and body,
  *  which JSON.stringify of the Response object would drop. */
+/** A Response a loader returned, read into plain fields so renders can be compared. */
+export class Answered {
+  constructor(
+    readonly status: number,
+    readonly type: string | null,
+    readonly body: string,
+  ) {}
+}
+
 async function readable(result: unknown): Promise<unknown> {
   if (!(result instanceof Response)) return result;
-  return {
-    status: result.status,
-    type: result.headers.get("Content-Type"),
-    body: await result.text(),
-  };
+  return new Answered(result.status, result.headers.get("Content-Type"), await result.text());
 }
 
 export function contextFor(
