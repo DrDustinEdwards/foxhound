@@ -154,20 +154,11 @@ npx vitest run test/demo-mode.test.ts test/demo-mutation-guard.test.ts
 Before the commit run `npm run typecheck`, `npm run lint` and `npm run format:check`
 (`npx oxfmt <file>` fixes this file).
 
-## Rules
+## Rules and report
 
-A failed step is a finding about the change: fix the code and rerun the same script;
-never add a sleep, retry or looser selector. Stop the server by PID, never `pkill` by
-name.
+Follow the Rules and the report in [devkit's docs/verify.md](https://github.com/DrDustinEdwards/devkit/blob/main/docs/verify.md). For this repo:
 
-## The report
-
-Put this in the reply and the pull request body:
-
-- First line: verified, partly verified (and what was not), or failed.
-- Each step's ok or FAIL line verbatim, the console errors line, and the end-state
-  screenshot attached.
-- The summary line of each vitest run and check you ran.
-- Not verified: what local cannot show (above). The live check after a merge is the
+- Stop the server by PID, never `pkill` by name.
+- The live check after a merge is the
   `deploy` job in `.github/workflows/ci.yml` (`devkit-verify-deploy` against
   https://foxhoundapp.com, rollback on a refusal).
