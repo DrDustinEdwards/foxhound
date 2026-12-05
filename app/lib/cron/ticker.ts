@@ -1,7 +1,7 @@
 import { ensureTickerArmed } from "@dustinedwards/site-runtime/cron-lock";
 
 import {
-  CRON_SCHEDULE_BLOG,
+  CRON_SCHEDULE_MINUTE,
   CRON_SCHEDULE_RECOVERY_TICK,
   CRON_TICKER_INSTANCE_NAME,
 } from "~/lib/constants";
@@ -18,7 +18,7 @@ import { runScheduledJobs } from "./run";
 // already do for overlapping trigger runs.
 
 /**
- * One tick's jobs: every job on the five-minute schedule, and blog-schedules
+ * One tick's jobs: every job on the five-minute schedule, and site-api-maintenance
  * after them, through runScheduledJobs so each lands in cron_runs. The shared
  * CronTicker (workers/cron-ticker.ts) re-arms the alarm BEFORE calling this and
  * swallows and logs this one's closing throw, which a retried alarm would
@@ -29,7 +29,7 @@ export async function runTickerJobs(env: Env): Promise<void> {
   const { jobsForSchedule } = await import("./registry");
   await runScheduledJobs(env, [
     ...jobsForSchedule(CRON_SCHEDULE_RECOVERY_TICK),
-    ...jobsForSchedule(CRON_SCHEDULE_BLOG),
+    ...jobsForSchedule(CRON_SCHEDULE_MINUTE),
   ]);
 }
 

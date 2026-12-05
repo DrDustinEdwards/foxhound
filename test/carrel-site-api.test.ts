@@ -20,7 +20,7 @@ const BASE = `${ORIGIN}/api/carrel/v1`;
 function setup(limit = () => true) {
   const { db, sqlite } = createInMemoryDb();
   const api = createSiteApi({
-    adapter: carrelAdapter(db, d1Over(sqlite), { renderDocument: renderDraft }),
+    adapter: carrelAdapter(db, { renderDocument: renderDraft }),
     key: KEY,
     limiter: memoryLimiter(() => limit()),
     // site-api's own store, so the conformance suite's replay checks run too.
@@ -170,73 +170,26 @@ describe("content round trip against the real schema", () => {
     expect((await t.call("/media")).status).toBe(501);
   });
 
-  it("a scheduled post goes live on the cron at its time, and a scheduled update leaves the live post served until then", async () => {
+  it("a schedule is refused, since Carrel holds it, and the draft stays off the blog", async () => {
     const t = setup();
-    const json = async (r: Response) =>
-      (await r.json()) as { version: string; status: string; publishAt: string | null };
-    const draft = await json(
+    const draft = (await (
       await t.call("/content/s1/draft", {
         method: "PUT",
         body: JSON.stringify({ source: SOURCE, expectedVersion: null, changeId: "c1" }),
-      }),
-    );
-    const at = "2030-01-01T15:00:00.000Z";
-    const scheduled = await json(
-      await t.call("/content/s1/schedule", {
-        method: "POST",
-        body: JSON.stringify({
-          expectedVersion: draft.version,
-          changeId: "c2",
-          publishAt: "2030-01-01T09:00:00-06:00",
-        }),
-      }),
-    );
-    expect(scheduled.status).toBe("scheduled");
-    expect((await json(await t.call("/content/s1"))).publishAt).toBe(at);
-    const listed = (await (await t.call("/content?status=scheduled")).json()) as {
-      items: Array<{ id: string }>;
-    };
-    expect(listed.items.map((i) => i.id)).toEqual(["s1"]);
-
-    // A minute early: nothing is due, and the post is not on the blog.
-    expect((await t.api.runSchedules({ now: new Date("2030-01-01T14:59:00Z") })).applied).toEqual(
-      [],
-    );
-    expect(await getBlogPostBySlug(t.db, "why-cards-fail")).toBeNull();
-
-    // The cron at its time puts it live, dated the time it was scheduled for.
-    const run = await t.api.runSchedules({ now: new Date("2030-01-01T15:00:30Z") });
-    expect(run.applied.map((a) => [a.id, a.kind])).toEqual([["s1", "publish"]]);
-    const live = await getBlogPostBySlug(t.db, "why-cards-fail");
-    expect(live?.publishedAt?.toISOString()).toBe(at);
-    expect((await t.api.runSchedules({ now: new Date("2030-01-01T15:01:00Z") })).applied).toEqual(
-      [],
-    );
-
-    // An update scheduled on the live post: the live version stays served.
-    const current = await json(await t.call("/content/s1"));
-    expect(current.status).toBe("published");
-    const update = await t.call("/content/s1/schedule", {
+      })
+    ).json()) as { version: string };
+    const refused = await t.call("/content/s1/schedule", {
       method: "POST",
       body: JSON.stringify({
-        expectedVersion: current.version,
-        changeId: "c3",
-        publishAt: "2030-02-01T00:00:00Z",
-        source: SOURCE.replace("Hello", "Goodbye"),
+        expectedVersion: draft.version,
+        changeId: "c2",
+        publishAt: "2030-01-01T09:00:00-06:00",
       }),
     });
-    expect(update.status).toBe(200);
-    expect(await update.json()).toMatchObject({
-      status: "published",
-      scheduledUpdate: { changeId: "c3" },
-    });
-    expect((await getBlogPostBySlug(t.db, "why-cards-fail"))?.body).toContain("Hello");
-
-    await t.api.runSchedules({ now: new Date("2030-02-01T00:00:00Z") });
-    const updated = await getBlogPostBySlug(t.db, "why-cards-fail");
-    expect(updated?.body).toContain("Goodbye");
-    expect(updated?.publishedAt?.toISOString()).toBe(at);
-    expect((await t.call("/content/s1/schedule")).status).toBe(404);
+    // 422 while site-api keeps the schedule route (0.53); 404 once the route is gone.
+    expect([404, 422]).toContain(refused.status);
+    expect(await getBlogPostBySlug(t.db, "why-cards-fail")).toBeNull();
+    expect(await t.api.runMaintenance()).toEqual({ emptied: 0, retried: 0 });
   });
 
   it("a live post renamed keeps its old address as a 301; trashed it leaves the blog and goes for good only from the trash", async () => {

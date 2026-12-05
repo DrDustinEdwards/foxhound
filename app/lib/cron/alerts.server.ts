@@ -14,7 +14,7 @@ import type { Db } from "~/db/client";
 import { cronRunLog, cronRuns } from "~/db/schema";
 import { cronRunId, describeCronSchedule } from "~/lib/admin/crons";
 import {
-  CRON_SCHEDULE_BLOG,
+  CRON_SCHEDULE_MINUTE,
   CRON_SCHEDULE_DAILY,
   CRON_SCHEDULE_EXPIRING_CARDS,
   CRON_SCHEDULE_MONTHLY,
@@ -63,7 +63,7 @@ export const SCHEDULE_PERIOD_MS: Record<string, number> = {
   // Every minute, judged at five: the daily check runs on its own trigger, and
   // a tick skipped on the lock is normal, so a one-minute period would alert on
   // a healthy job.
-  [CRON_SCHEDULE_BLOG]: 5 * 60 * 1000,
+  [CRON_SCHEDULE_MINUTE]: 5 * 60 * 1000,
 };
 
 export interface JobSchedule {

@@ -1,4 +1,4 @@
-import { standardSiteApi, type ScheduleRun, type SiteApi } from "@dustinedwards/site-api";
+import { standardSiteApi, type MaintenanceRun, type SiteApi } from "@dustinedwards/site-api";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 
 import { getDb } from "~/db";
@@ -26,22 +26,22 @@ export function carrelSiteApi(env: Env, renderDocument?: RenderDocument): SiteAp
     // (media-adapter.server.ts), and the 404s the shared Worker counts beside
     // both, for Carrel's report.
     adapter: {
-      ...carrelAdapter(db, env.DB, { renderDocument }),
+      ...carrelAdapter(db, { renderDocument }),
       media: blogMediaAdapter(env, db),
       insight: { notFound: (options) => notFoundReport(env.DB, options) },
     },
     key: env.CARREL_SITE_KEY,
     limiter: env.RATE_LIMITER,
     indexNow: { origin: "https://foxhoundapp.com", key: INDEXNOW_KEY },
-    hooks: (standard) => [standard.indexNow, standard.webmention, standard.purge],
+    hooks: (standard) => [standard.indexNow, standard.webmention],
   });
 }
 
 /**
- * The blog-schedules cron (app/lib/cron/registry.ts): puts every scheduled post
- * and scheduled update whose time has come live, runs the hooks that failed
- * earlier again, and empties the trash of posts 30 days in it.
+ * The site-api-maintenance cron (app/lib/cron/registry.ts): runs the hooks that
+ * failed earlier again and empties the trash of posts 30 days in it. Carrel
+ * holds scheduled posts and sends each at its time, so nothing goes live here.
  */
-export function runBlogSchedules(env: Env, now = new Date()): Promise<ScheduleRun> {
-  return carrelSiteApi(env).runSchedules({ now });
+export function runBlogMaintenance(env: Env): Promise<MaintenanceRun> {
+  return carrelSiteApi(env).runMaintenance();
 }

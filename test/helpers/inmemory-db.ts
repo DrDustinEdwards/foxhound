@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import type { D1Like, D1StatementLike } from "@dustinedwards/site-api/schedules";
+import type { d1SiteApiStore } from "@dustinedwards/site-api/store";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 
@@ -12,6 +12,10 @@ import {
   type CommitRequest,
   type CommitResult,
 } from "~/lib/money/serializer";
+
+/** The D1 binding site-api's store takes, and its prepared statement. */
+type D1Like = Parameters<typeof d1SiteApiStore>[0];
+type D1StatementLike = ReturnType<D1Like["prepare"]>;
 
 // A real in-memory SQLite with the committed drizzle migrations applied verbatim,
 // so cross-tenant regression tests can prove not-billable/no-write behavior
@@ -102,7 +106,7 @@ export function inMemoryMoneyWriter(sqlite: () => Database.Database) {
   return { binding, commits };
 }
 
-/** The part of a D1 binding site-api's stores use (d1ScheduledUpdates, d1MediaStore),
+/** The part of a D1 binding site-api's stores use (d1MediaStore, the site-api store),
  *  over the same in-memory SQLite, so the package's own SQL runs against the migrated
  *  schema. `batch` runs its statements in one transaction, as D1 does. */
 export function d1Over(sqlite: Database.Database): D1Like & {

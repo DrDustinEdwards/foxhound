@@ -194,8 +194,8 @@ export const CRON_SCHEDULE_MONTHLY_AUDIT = "0 9 1 * *";
 export const CRON_SCHEDULE_EXPIRING_CARDS = "0 9 * * *";
 /** Recovery tick: sweeps due recovery_steps every 5 minutes; also bounds how long the brake takes to stop the next run. */
 export const CRON_SCHEDULE_RECOVERY_TICK = "*/5 * * * *";
-/** Scheduled blog publishing (site-api's runSchedules), every minute. */
-export const CRON_SCHEDULE_BLOG = "* * * * *";
+/** The blog's site-api upkeep (failed hooks retried, the trash emptied), every minute. */
+export const CRON_SCHEDULE_MINUTE = "* * * * *";
 /** The ticker is one Durable Object, addressed by this name. */
 export const CRON_TICKER_INSTANCE_NAME = "five-minute-ticker";
 /** Max due steps per tick. A step spends ~4-5 subrequests and Workers allow ~1000. Also the limit for queryExhaustedSequences. */
