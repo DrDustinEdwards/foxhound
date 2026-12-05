@@ -12,6 +12,7 @@ import {
   call,
   callWithParams,
   contextFor as contextOver,
+  evidenceBucket,
   seedAccount,
 } from "./helpers/two-accounts";
 
@@ -70,15 +71,8 @@ let sqlite: Database.Database;
 
 // Evidence files live in R2: the stand-in answers any stored key, so the database row is what
 // decides whether a merchant is served a file.
-const evidenceBucket = {
-  get: async (key: string) => ({
-    body: new Response(`file ${key}`).body,
-    httpMetadata: { contentType: "application/pdf" },
-  }),
-};
-
 const contextFor = (accountId: string, accountName: string) =>
-  contextOver(sqlite, accountId, accountName, { EVIDENCE: evidenceBucket });
+  contextOver(sqlite, accountId, accountName, { EVIDENCE: evidenceBucket(() => sqlite) });
 
 beforeAll(() => {
   vi.useFakeTimers();
@@ -361,6 +355,22 @@ async function renderFromSession(): Promise<{ accountId: string; render: Record<
   }
   return { accountId: membership.accountId, render };
 }
+
+describe("the evidence file route serves the merchant's own stored file", () => {
+  it("answers Alpha's own file, by Alpha's key", async () => {
+    // The bucket holds only stored keys, so this fails if the route built the key itself.
+    await renderAll(A, true);
+    const served = await detailRoutes.evidenceFile.loader({
+      context: contextFor(A, "Alpha Ltd"),
+      request: new Request("https://foxhoundapp.test/detail"),
+      params: { id: "dsp_alph_1", fileId: "evf_alph_1" },
+    } as never);
+    expect((served as Response).status).toBe(200);
+    expect(await (served as Response).text()).toBe(
+      "file evidence/acct_alpha/dsp_alph_1/receipt-alph-1.pdf",
+    );
+  });
+});
 
 describe("the id-bearing routes refuse the other account's ids", () => {
   it("404s on every detail route when the id belongs to the other account", async () => {

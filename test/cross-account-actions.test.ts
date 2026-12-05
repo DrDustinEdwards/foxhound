@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
-import { A, B, NOW, contextFor, seedAccount } from "./helpers/two-accounts";
+import { A, B, NOW, contextFor, evidenceBucket, seedAccount } from "./helpers/two-accounts";
 
 // Every form a merchant can post leaves the other merchant's rows exactly as they were.
 //
@@ -362,23 +362,6 @@ const CASES: Case[] = [
 let sqlite: Database.Database;
 const outbound: string[] = [];
 
-// Evidence files live in R2; the stand-in keeps whatever is put and answers it back.
-function evidenceBucket() {
-  const objects = new Map<string, unknown>();
-  return {
-    put: async (key: string, value: unknown) => void objects.set(key, value),
-    get: async (key: string) =>
-      objects.has(key) || key.startsWith("evidence/")
-        ? {
-            body: new Response(`file ${key}`).body,
-            httpMetadata: { contentType: "application/pdf" },
-          }
-        : null,
-    delete: async (key: string) => void objects.delete(key),
-    head: async () => null,
-  };
-}
-
 function fresh(): void {
   const made = createInMemoryDb();
   sqlite = made.sqlite;
@@ -437,7 +420,7 @@ async function post(c: Case, px: string): Promise<Outcome> {
   // A fresh writer per post: its seen-keys set would otherwise swallow an earlier case's key.
   const ctx = contextFor(sqlite, A, "Alpha Ltd", {
     MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding,
-    EVIDENCE: evidenceBucket(),
+    EVIDENCE: evidenceBucket(() => sqlite),
     BETTER_AUTH_URL: "https://foxhoundapp.test",
   });
   try {

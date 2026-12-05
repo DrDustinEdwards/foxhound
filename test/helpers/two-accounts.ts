@@ -326,3 +326,32 @@ export function seedAccount(
       );
   }
 }
+
+/**
+ * The evidence R2 bucket, holding exactly the files the seeded merchants stored: each
+ * `file_upload` row's key, plus whatever a test puts. Any other key reads back null, as in R2, so
+ * a route that built a key for the wrong merchant, or read one it was not given, finds nothing.
+ * Each object's body names its key, so a served file shows whose it is.
+ */
+export function evidenceBucket(sqlite: () => Database.Database) {
+  const put = new Map<string, true>();
+  const stored = (key: string) =>
+    put.has(key) ||
+    sqlite()
+      .prepare(
+        "SELECT 1 FROM dispute_evidence WHERE field_name = 'file_upload' AND field_value = ?",
+      )
+      .get(key) !== undefined;
+  return {
+    put: async (key: string) => void put.set(key, true),
+    get: async (key: string) =>
+      stored(key)
+        ? {
+            body: new Response(`file ${key}`).body,
+            httpMetadata: { contentType: "application/pdf" },
+          }
+        : null,
+    head: async (key: string) => (stored(key) ? { key } : null),
+    delete: async (key: string) => void put.delete(key),
+  };
+}
