@@ -47,7 +47,7 @@
   //
   // A stored page carries no CSP nonce (its inline scripts are trusted by
   // hash), sets no cookie, and is purged by its "pages" tag on every Carrel
-  // write and applied blog schedule. The purge runs inside the Renderer,
+  // write. The purge runs inside the Renderer,
   // because a purge reaches only its own entrypoint's cache.
   //
   // COST, accepted knowingly: with caching on, every request is billed at the
@@ -279,10 +279,9 @@
     // Cloudflare numbers weekdays 1 = Sunday. Every schedule in the cron
     // registry MUST appear here or the job never fires, and a test guards it.
     // "0 9 * * *" is the expiring-card alert.
-    // "* * * * *" is scheduled blog publishing (site-api v0.10.0): the
-    // blog-schedules job runs runSchedules, so a post Carrel scheduled goes
-    // live within a minute of its time. The five-minute ticker runs it too, in
-    // case this trigger stops firing as "*/5" did (~/lib/cron/ticker.ts).
+    // "* * * * *" is site-api-maintenance: failed hooks retry and old trash
+    // empties. The five-minute ticker runs it too, in case this trigger stops
+    // firing as "*/5" did (~/lib/cron/ticker.ts).
     "crons": ["*/5 * * * *", "0 3 * * *", "0 4 1 * *", "0 8 * * MON", "0 9 1 * *", "0 9 * * *", "* * * * *"]
   }
 }
