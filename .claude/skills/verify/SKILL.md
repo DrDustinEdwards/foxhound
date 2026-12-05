@@ -58,9 +58,7 @@ The signed-in app has one local way in: the demo. `GET /demos/dashboard` (also
 "Teamflow" in the local D1, sets the read-only demo cookie and lands on the real
 screen. Every non-GET is 405 there, so a write flow is proved by its test file.
 
-Write the script in the session's scratchpad. Name each step as a person would say it,
-act through roles and labels, assert what the person should see, collect console and
-page errors, and keep a screenshot of the end state.
+Write the driver as devkit docs/verify.md says.
 
 ```js
 // <scratchpad>/drive.mjs: PW_CHROMIUM=... node drive.mjs http://localhost:5174
@@ -71,26 +69,7 @@ const browser = await chromium.launch(
   process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
 );
 const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
-const errors = [];
-page.on(
-  "console",
-  (m) =>
-    m.type() === "error" &&
-    !/Failed to load resource/.test(m.text()) &&
-    errors.push(m.text().split("\n")[0]),
-);
-page.on("pageerror", (e) => errors.push(String(e)));
-const log = [];
-async function step(name, fn) {
-  try {
-    await fn();
-    log.push(`ok   ${name}`);
-  } catch (e) {
-    log.push(`FAIL ${name}: ${e.message.split("\n")[0]}`);
-    await page.screenshot({ path: "fail.png", fullPage: true });
-    throw e;
-  }
-}
+// errors, log and step(): the helpers in devkit docs/verify.md
 try {
   await step("open the home page and confirm it is Foxhound", async () => {
     const r = await page.goto(origin);
@@ -123,17 +102,11 @@ try {
 }
 ```
 
-Run it from the scratchpad. Drive the whole flow (act, see the result, reload and see it
-hold); repeat the end state at 390 px and in dark mode (`page.setViewportSize`,
-`page.emulateMedia({ colorScheme: "dark" })`) when the change is responsive or themed.
 At 1280 px the sidebar links are hidden, so use the visible card or button. The first
 run after a cold start can reload while Vite optimizes dependencies; run it again.
 
 The dev server logs a React hydration-mismatch warning on the demo dashboard: name it
 as known noise; any other console error is a finding.
-
-If launch fails with "Executable doesn't exist", set
-`PW_CHROMIUM=/opt/pw-browsers/chromium`. Do not run `playwright install`.
 
 ## 3. Run the vitest files that cover the area
 
@@ -158,7 +131,6 @@ Before the commit run `npm run typecheck`, `npm run lint` and `npm run format:ch
 
 Follow the Rules and the report in [devkit's docs/verify.md](https://github.com/DrDustinEdwards/devkit/blob/main/docs/verify.md). For this repo:
 
-- Stop the server by PID, never `pkill` by name.
 - The live check after a merge is the
   `deploy` job in `.github/workflows/ci.yml` (`devkit-verify-deploy` against
   https://foxhoundapp.com, rollback on a refusal).
