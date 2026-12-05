@@ -10,7 +10,7 @@ import { d1Over } from "./inmemory-db";
 // counts are larger, so a query that reads or writes the wrong merchant moves a number.
 
 export const NOW = Date.parse("2026-08-23T12:00:00.000Z");
-export const DAY = 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
 
 export const A = "acct_alpha";
 export const B = "acct_beta";
