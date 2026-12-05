@@ -1,10 +1,21 @@
 import type Database from "better-sqlite3";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
+import {
+  A,
+  Answered,
+  B,
+  NOW,
+  USER,
+  call,
+  callWithParams,
+  contextFor as contextOver,
+  evidenceBucket,
+  seedAccount,
+} from "./helpers/two-accounts";
 
 // Every authenticated surface renders the ACTIVE account and nothing else.
 //
@@ -13,13 +24,6 @@ import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
 // exist at all. Identical renders mean nothing anywhere in the loader's chain saw
 // the second account, which a per-field assertion cannot show. The second account's
 // rows are larger and more numerous, so a leak moves a number.
-
-const NOW = Date.parse("2026-08-23T12:00:00.000Z");
-const DAY = 24 * 60 * 60 * 1000;
-
-const A = "acct_alpha";
-const B = "acct_beta";
-const USER = "user_1";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 const sessionHarness = vi.hoisted(() => ({ session: null as unknown }));
@@ -58,8 +62,18 @@ const intelligenceIndex = await import("~/routes/app/intelligence/index");
 const intelligenceCustomers = await import("~/routes/app/intelligence/customers");
 const intelligenceChurn = await import("~/routes/app/intelligence/churn");
 const intelligenceReports = await import("~/routes/app/intelligence/reports");
+const intelligenceRecommendations = await import("~/routes/app/intelligence/recommendations");
+const auditDashboard = await import("~/routes/app/audit/dashboard");
+const paymentsExport = await import("~/routes/app/recovery/payments/export");
+const settingsDisputes = await import("~/routes/app/settings/disputes");
+const help = await import("~/routes/app/help");
 
 let sqlite: Database.Database;
+
+// Evidence files live in R2: the stand-in answers any stored key, so the database row is what
+// decides whether a merchant is served a file.
+const contextFor = (accountId: string, accountName: string) =>
+  contextOver(sqlite, accountId, accountName, { EVIDENCE: evidenceBucket(() => sqlite) });
 
 beforeAll(() => {
   vi.useFakeTimers();
@@ -71,7 +85,11 @@ afterAll(() => {
 });
 
 /** Every authenticated surface with a loader, by the name it is reported under. */
-const SURFACES: { name: string; run: (ctx: unknown, url: string) => Promise<unknown> }[] = [
+const SURFACES: {
+  name: string;
+  run: (ctx: unknown, url: string) => Promise<unknown>;
+  platformWide?: true;
+}[] = [
   { name: "dashboard", run: (c) => call(dashboard.loader, c, "/dashboard") },
   { name: "recovery/index", run: (c) => call(recoveryIndex.loader, c, "/recovery") },
   { name: "recovery/payments", run: (c) => call(payments.loader, c, "/recovery/payments") },
@@ -111,6 +129,22 @@ const SURFACES: { name: string; run: (ctx: unknown, url: string) => Promise<unkn
     name: "intelligence/reports",
     run: (c) => call(intelligenceReports.loader, c, "/intelligence/reports"),
   },
+  {
+    name: "intelligence/recommendations",
+    run: (c) => call(intelligenceRecommendations.loader, c, "/intelligence/recommendations"),
+  },
+  { name: "audit", run: (c) => call(auditDashboard.loader, c, "/audit") },
+  {
+    name: "recovery/payments/export",
+    run: (c) => call(paymentsExport.loader, c, "/recovery/payments/export"),
+  },
+  {
+    name: "settings/disputes",
+    run: (c) => call(settingsDisputes.loader, c, "/settings/disputes"),
+  },
+  // Platform-wide by design (cron health and the tool count): the differential still proves no
+  // merchant's rows reach it, and the switch test below expects it NOT to move.
+  { name: "help", run: (c) => call(help.loader, c, "/help"), platformWide: true },
 ];
 
 const detailRoutes = {
@@ -118,14 +152,19 @@ const detailRoutes = {
   dispute: await import("~/routes/app/disputes/detail"),
   invoice: await import("~/routes/app/billing/invoice"),
   customer: await import("~/routes/app/intelligence/customer"),
+  auditRun: await import("~/routes/app/audit/run"),
+  evidenceFile: await import("~/routes/app/disputes/file"),
+  welcome: await import("~/routes/app/welcome"),
 };
 
-/** The four id-bearing detail routes, keyed on the ACTING account's own row.
+/** The id-bearing routes, keyed on the ACTING account's own row.
  *  `px` is that account's row-id prefix, which is how each surface asks for its
  *  own data rather than a hardcoded id that would only exist for one of them. */
 const DETAIL_SURFACES: {
   name: string;
   run: (ctx: unknown, px: string) => Promise<unknown>;
+  /** What a foreign id gets: 404, except where the route sends the merchant elsewhere. */
+  refusedWith?: number;
 }[] = [
   {
     name: "recovery/payments/:id",
@@ -143,257 +182,26 @@ const DETAIL_SURFACES: {
     name: "intelligence/customers/:id",
     run: (c, px) => callWithParams(detailRoutes.customer.loader, c, { id: `cus_${px}_1` }),
   },
+  {
+    name: "audit/results/:id",
+    run: (c, px) => callWithParams(detailRoutes.auditRun.loader, c, { id: `aud_${px}_1` }),
+  },
+  {
+    name: "disputes/:id/files/:fileId",
+    run: (c, px) =>
+      callWithParams(detailRoutes.evidenceFile.loader, c, {
+        id: `dsp_${px}_1`,
+        fileId: `evf_${px}_1`,
+      }),
+  },
+  {
+    // A foreign connection sends the merchant back to the console rather than a 404.
+    name: "welcome?connection",
+    run: (c, px) =>
+      callWithParams(detailRoutes.welcome.loader, c, {}, `/welcome?connection=conn_${px}`),
+    refusedWith: 302,
+  },
 ];
-
-async function callWithParams(
-  loader: unknown,
-  context: unknown,
-  params: Record<string, string>,
-): Promise<unknown> {
-  return (loader as (a: unknown) => Promise<unknown>)({
-    context,
-    request: new Request("https://foxhoundapp.test/detail"),
-    params,
-  });
-}
-
-async function call(loader: unknown, context: unknown, path: string): Promise<unknown> {
-  return (loader as (a: unknown) => Promise<unknown>)({
-    context,
-    request: new Request(`https://foxhoundapp.test${path}`),
-    params: {},
-  });
-}
-
-function contextFor(accountId: string, accountName: string): unknown {
-  return {
-    get(key: unknown) {
-      if (key === cloudflareContext) {
-        return {
-          env: { DB: d1Over(sqlite) } as unknown as Env,
-          ctx: { waitUntil() {} } as unknown as ExecutionContext,
-        };
-      }
-      if (key === authContext) {
-        return {
-          userId: USER,
-          userName: USER,
-          email: "owner@alpha.test",
-          membership: { memberId: `m_${accountId}`, accountId, accountName, role: "owner" },
-          memberships: [
-            { memberId: "m_a", accountId: A, accountName: "Alpha Ltd", role: "owner" },
-            { memberId: "m_b", accountId: B, accountName: "Beta Ltd", role: "owner" },
-          ],
-          activeAccountId: accountId,
-          isAdmin: false,
-          isDemo: false,
-          demoSignedIn: false,
-        };
-      }
-      throw new Error("unexpected context key");
-    },
-  };
-}
-
-/** Seed one account's whole footprint. `mag` scales every magnitude and `rows`
- *  every count, so account B is never mistakable for account A. */
-function seed(accountId: string, name: string, mag: number, rows: number): void {
-  const px = accountId.slice(5, 9);
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, theme, notification_email, digest_enabled, slack_notifications_enabled, audit_lookback_days, audit_auto_run, winback_notifications_enabled, expiring_card_notifications_enabled, merchant_industry, primary_customer_type, mrr_estimate_cents, onboarding_completed) VALUES (?, ?, ?, ?, ?, 1, 1, ?, 1, ?, ?, ?, ?, ?, 1)",
-    )
-    .run(
-      accountId,
-      name,
-      1_000,
-      mag === 1 ? "dark" : "light",
-      `alerts+${px}@test.test`,
-      30 * mag,
-      // The two feature toggles differ BY ACCOUNT, so /settings/features is
-      // genuinely exercised by the differential rather than reporting the same
-      // pair of booleans either way.
-      mag === 1 ? 1 : 0,
-      mag === 1 ? 0 : 1,
-      `industry ${px}`,
-      `customers ${px}`,
-      50_000 * mag,
-    );
-
-  sqlite
-    .prepare(
-      "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES (?, ?, ?, 'owner', 'active', 1000)",
-    )
-    .run(`m_${px}`, accountId, USER);
-
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, name, sender_name, brand_voice, connected_at, created_at) VALUES (?, ?, ?, 'enc', 1, ?, ?, ?, ?, ?)",
-    )
-    .run(
-      `conn_${px}`,
-      accountId,
-      `acct_stripe_${px}`,
-      `Conn ${px}`,
-      `Sender ${px}`,
-      `voice of ${px}`,
-      1_000,
-      1_000,
-    );
-
-  for (let i = 1; i <= rows; i++) {
-    const fpId = `fp_${px}_${i}`;
-    sqlite
-      .prepare(
-        "INSERT INTO failed_payments (id, account_id, stripe_connection_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, customer_name, amount_cents, currency, decline_category, status, detected_at, is_renewal_noise) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'usd', 'soft', ?, ?, 0)",
-      )
-      .run(
-        fpId,
-        accountId,
-        `conn_${px}`,
-        `evt_${px}_${i}`,
-        `in_${px}_${i}`,
-        `cus_${px}_${i}`,
-        `payer${i}@${px}.test`,
-        `Payer ${px} ${i}`,
-        1_000 * mag * i,
-        i === 1 ? "recovered" : "active",
-        NOW - 5 * DAY,
-      );
-
-    sqlite
-      .prepare(
-        "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, executed_at, result) VALUES (?, ?, ?, 'email_day1', 1, ?, ?, 'email_sent')",
-      )
-      .run(`${fpId}_s1`, accountId, fpId, NOW - 4 * DAY, NOW - 4 * DAY);
-
-    if (i === 1) {
-      sqlite
-        .prepare(
-          "INSERT INTO recovered_payments (id, account_id, failed_payment_id, recovered_at, amount_cents, currency, recovery_method, attribution_kind, recovered_by_step_id) VALUES (?, ?, ?, ?, ?, 'usd', 'retry', 'foxhound_retry', ?)",
-        )
-        .run(`rp_${px}_${i}`, accountId, fpId, NOW - 40 * DAY, 1_000 * mag * i, `${fpId}_s1`);
-    }
-
-    sqlite
-      .prepare(
-        "INSERT INTO disputes (id, account_id, stripe_dispute_id, stripe_charge_id, stripe_customer_id, customer_name, amount_cents, currency, reason, status, state, evidence_deadline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'usd', 'fraudulent', 'needs_response', 'pending_review', ?, ?)",
-      )
-      .run(
-        `dsp_${px}_${i}`,
-        accountId,
-        `dp_${px}_${i}`,
-        `ch_${px}_${i}`,
-        `cus_${px}_${i}`,
-        `Disputer ${px} ${i}`,
-        5_000 * mag,
-        NOW + 3 * DAY,
-        NOW - DAY,
-      );
-
-    sqlite
-      .prepare(
-        "INSERT INTO customer_context (id, account_id, stripe_customer_id, customer_name, customer_email, health_score, mrr_contribution_cents, currency, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'usd', ?, ?)",
-      )
-      .run(
-        `cc_${px}_${i}`,
-        accountId,
-        `cus_${px}_${i}`,
-        `Payer ${px} ${i}`,
-        `payer${i}@${px}.test`,
-        20 * mag + i,
-        900 * mag * i,
-        NOW - 10 * DAY,
-        NOW - DAY,
-      );
-
-    sqlite
-      .prepare(
-        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, customer_name, expires_month, expires_year, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      )
-      .run(
-        `card_${px}_${i}`,
-        accountId,
-        `conn_${px}`,
-        `cus_card_${px}_${i}`,
-        `card${i}@${px}.test`,
-        `CardHolder ${px} ${i}`,
-        9,
-        2026,
-        NOW - DAY,
-      );
-
-    sqlite
-      .prepare(
-        "INSERT INTO win_back_sequences (id, account_id, stripe_connection_id, stripe_subscription_id, stripe_customer_id, customer_email, customer_name, plan_name, amount_cents, currency, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'usd', 'active', ?)",
-      )
-      .run(
-        `wb_${px}_${i}`,
-        accountId,
-        `conn_${px}`,
-        `sub_stripe_${px}_${i}`,
-        `cus_${px}_${i}`,
-        `payer${i}@${px}.test`,
-        `Payer ${px} ${i}`,
-        `Plan ${px}`,
-        4_000 * mag * i,
-        NOW - 20 * DAY,
-      );
-
-    sqlite
-      .prepare(
-        "INSERT INTO alerts (id, account_id, metric, direction, threshold_value, channel, label, enabled, created_at) VALUES (?, ?, 'recovery_rate', 'below', ?, 'email', ?, 1, ?)",
-      )
-      .run(`al_${px}_${i}`, accountId, 10 * mag + i, `Alert ${px} ${i}`, NOW - DAY);
-
-    sqlite
-      .prepare(
-        "INSERT INTO api_keys (id, account_id, label, key_hash, scope, created_at) VALUES (?, ?, ?, ?, 'mcp_merchant', ?)",
-      )
-      .run(`key_${px}_${i}`, accountId, `Key ${px} ${i}`, `hash_${px}_${i}`, NOW - DAY);
-
-    sqlite
-      .prepare(
-        "INSERT INTO billing_invoices (id, account_id, period_start, period_end, status, total_cents, currency, idempotency_key, created_at) VALUES (?, ?, ?, ?, 'open', ?, 'usd', ?, ?)",
-      )
-      .run(
-        `inv_${px}_${i}`,
-        accountId,
-        NOW - 31 * DAY,
-        NOW - DAY,
-        2_000 * mag * i,
-        `idem_${px}_${i}`,
-        NOW - DAY,
-      );
-
-    sqlite
-      .prepare(
-        "INSERT INTO billing_line_items (id, account_id, invoice_id, type, amount_cents, fee_cents, currency, recovered_payment_id, description, created_at) VALUES (?, ?, ?, 'recovery_fee', ?, ?, 'usd', ?, ?, ?)",
-      )
-      .run(
-        `li_${px}_${i}`,
-        accountId,
-        `inv_${px}_${i}`,
-        1_000 * mag * i,
-        200 * mag * i,
-        i === 1 ? `rp_${px}_${i}` : null,
-        `Recovery fee ${px} ${i}`,
-        NOW - DAY,
-      );
-
-    sqlite
-      .prepare(
-        "INSERT INTO intelligence_reports (id, account_id, report_month, narrative, generated_at) VALUES (?, ?, ?, ?, ?)",
-      )
-      .run(`rep_${px}_${i}`, accountId, `2026-0${i}`, `Narrative for ${px} ${i}`, NOW - DAY);
-
-    sqlite
-      .prepare(
-        "INSERT INTO audit_runs (id, account_id, run_at, lookback_days, failed_invoices_cents, open_disputes_cents, currency, created_at) VALUES (?, ?, ?, 90, ?, ?, 'usd', ?)",
-      )
-      .run(`aud_${px}_${i}`, accountId, NOW - 2 * DAY, 7_000 * mag, 3_000 * mag, NOW - 2 * DAY);
-  }
-}
 
 /** Render every surface as `accountId`. `withOther` decides whether the OTHER
  *  account exists in the database AT ALL, which is the whole experiment: if a
@@ -407,11 +215,11 @@ async function renderAll(accountId: string, withOther: boolean): Promise<Record<
   // The acting account is always seeded identically. The other one is bigger and
   // has more rows, so a leak moves a number rather than coinciding with one.
   if (accountId === A) {
-    seed(A, "Alpha Ltd", 1, 2);
-    if (withOther) seed(B, "Beta Ltd", 7, 3);
+    seedAccount(sqlite, A, "Alpha Ltd", 1, 2);
+    if (withOther) seedAccount(sqlite, B, "Beta Ltd", 7, 3);
   } else {
-    seed(B, "Beta Ltd", 7, 3);
-    if (withOther) seed(A, "Alpha Ltd", 1, 2);
+    seedAccount(sqlite, B, "Beta Ltd", 7, 3);
+    if (withOther) seedAccount(sqlite, A, "Alpha Ltd", 1, 2);
   }
 
   const out: Record<string, string> = {};
@@ -427,6 +235,10 @@ async function renderAll(accountId: string, withOther: boolean): Promise<Record<
 }
 
 const ALL_SURFACE_NAMES = [...SURFACES, ...DETAIL_SURFACES].map((s) => s.name);
+const PER_ACCOUNT_SURFACE_NAMES = [
+  ...SURFACES.filter((s) => !s.platformWide),
+  ...DETAIL_SURFACES,
+].map((s) => s.name);
 
 describe("every surface renders the active account and nothing else", () => {
   const cases = [
@@ -464,8 +276,8 @@ describe("switching accounts moves every surface", () => {
         "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES (?, ?, ?, 0, 0)",
       )
       .run(USER, USER, "owner@alpha.test");
-    seed(A, "Alpha Ltd", 1, 2);
-    seed(B, "Beta Ltd", 7, 3);
+    seedAccount(sqlite, A, "Alpha Ltd", 1, 2);
+    seedAccount(sqlite, B, "Beta Ltd", 7, 3);
     sqlite
       .prepare(
         "INSERT INTO session (id, expires_at, token, updated_at, user_id, active_account_id) VALUES (?, ?, ?, 0, ?, NULL)",
@@ -489,8 +301,8 @@ describe("switching accounts moves every surface", () => {
     const after = await renderFromSession();
     expect(after.accountId).toBe(B);
 
-    // Every surface moved: none still matches what Alpha saw.
-    const unchanged = ALL_SURFACE_NAMES.filter((n) => before.render[n] === after.render[n]);
+    // Every per-account surface moved: none still matches what Alpha saw.
+    const unchanged = PER_ACCOUNT_SURFACE_NAMES.filter((n) => before.render[n] === after.render[n]);
     expect(unchanged).toEqual([]);
 
     await expect(resolveThemeForRequest({} as Env, signedInRequest())).resolves.toBe("light");
@@ -545,6 +357,22 @@ async function renderFromSession(): Promise<{ accountId: string; render: Record<
   return { accountId: membership.accountId, render };
 }
 
+describe("the evidence file route serves the merchant's own stored file", () => {
+  it("answers Alpha's own file, by Alpha's key", async () => {
+    // The bucket holds only stored keys, so this fails if the route built the key itself.
+    await renderAll(A, true);
+    const served = await detailRoutes.evidenceFile.loader({
+      context: contextFor(A, "Alpha Ltd"),
+      request: new Request("https://foxhoundapp.test/detail"),
+      params: { id: "dsp_alph_1", fileId: "evf_alph_1" },
+    } as never);
+    expect((served as Response).status).toBe(200);
+    expect(await (served as Response).text()).toBe(
+      "file evidence/acct_alpha/dsp_alph_1/receipt-alph-1.pdf",
+    );
+  });
+});
+
 describe("the id-bearing routes refuse the other account's ids", () => {
   it("404s on every detail route when the id belongs to the other account", async () => {
     // The differential proves a detail route does not blend; this proves it does
@@ -561,11 +389,13 @@ describe("the id-bearing routes refuse the other account's ids", () => {
         // intelligence/customer returns a value rather than throwing when it is
         // not entitled, so a resolved value is only acceptable if it carries no
         // detail at all.
-        status = JSON.stringify(result);
+        // A route that answers its refusal with a Response (rather than throwing it) is read by
+        // that Response's status; ordinary data that happens to carry a status field is not.
+        status = result instanceof Answered ? result.status : JSON.stringify(result);
       } catch (thrown) {
         status = thrown instanceof Response ? thrown.status : "threw";
       }
-      expect(status, `${surface.name} served a foreign id`).toBe(404);
+      expect(status, `${surface.name} served a foreign id`).toBe(surface.refusedWith ?? 404);
     }
   });
 });
@@ -580,8 +410,8 @@ describe("the app shell, the one surface that must see other accounts", () => {
       const fresh = createInMemoryDb();
       sqlite = fresh.sqlite;
       harness.db = fresh.db;
-      seed(A, "Alpha Ltd", 1, 2);
-      if (withOther) seed(B, "Beta Ltd", 7, 3);
+      seedAccount(sqlite, A, "Alpha Ltd", 1, 2);
+      if (withOther) seedAccount(sqlite, B, "Beta Ltd", 7, 3);
       sessionHarness.session = null;
       const memberships = withOther
         ? [
