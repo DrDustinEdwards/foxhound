@@ -8,7 +8,7 @@ Foxhound, https://foxhoundapp.com: failed-payment recovery and disputes for Stri
 - **Tenants.** The active account lives on the session row and every query helper takes accountId first. Private or cookie-carrying responses are private, no-store; public pages send Vary: Cookie.
 - **Agent tools and demo.** No agent tool submits a dispute, cancels, disconnects, connects, writes an outcome or a bill, or takes an account argument; they mask customer name, phone, IP, billing address and email. The demo refuses every non-GET before any database work and never calls Stripe or Anthropic.
 - **Live tests.** A test against production runs on a billing-exempt account. A migration that recreates a money table is proven against real D1 with row counts before and after. Never delete a Cloudflare resource Dustin has not named.
-- **Launch.** No paying merchant's money moves until an LLC exists. Copy makes no claim, statistic or promise without a real source.
+- **Launch.** No paying merchant's money moves until Dustin turns fees on (Foxing LLC exists; its follow-ups are in Capsid capsid/active-work.md). Copy makes no claim, statistic or promise without a real source.
 - **Production.** Never deploy, tag, release or run production DDL from a session; a merge deploys. Back up and restore D1 only with d1-dump.
 
 ## Commands
