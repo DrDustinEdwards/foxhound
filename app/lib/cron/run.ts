@@ -59,7 +59,7 @@ export function cronSteps(steps: { name: string; handler: CronHandler }[]): Cron
 
 /**
  * cron_run_log's bounds. The Crons page shows each job's last day of failures,
- * and blog-schedules runs every minute, so a job keeps its newest 1,500 runs
+ * and site-api-maintenance runs every minute, so a job keeps its newest 1,500 runs
  * (over a day of minutes) and none older than RETENTION_CRON_LOG_DAYS, which
  * still holds a monthly job's last run. runJobs prunes as it writes, so no
  * retention sweep of its own.

@@ -11,7 +11,7 @@ import {
 } from "~/lib/billing/credit-note";
 import { computeBillingPeriod, describeSweepRun, runMonthlyBilling } from "~/lib/billing/run";
 import {
-  CRON_SCHEDULE_BLOG,
+  CRON_SCHEDULE_MINUTE,
   CRON_SCHEDULE_DAILY,
   CRON_SCHEDULE_EXPIRING_CARDS,
   CRON_SCHEDULE_WEEKLY,
@@ -21,7 +21,7 @@ import {
   RECOVERY_TICK_CRON_NAME,
   RETENTION_PAGE_404_DAILY_DAYS,
 } from "~/lib/constants";
-import { runBlogSchedules } from "~/lib/carrel/handler.server";
+import { runBlogMaintenance } from "~/lib/carrel/handler.server";
 import { DEMO_BUSINESSES, DEMO_RESET_CRON_NAME } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
 import { runIntelligenceAiForAllAccounts } from "~/lib/intelligence/ai-run.server";
@@ -173,21 +173,15 @@ const intelligenceAi: CronHandler = async (env) => {
 };
 
 /**
- * Scheduled blog publishing (site-api's runSchedules): puts live every post and
- * every update to a live post whose scheduled time has come, with the hooks a
- * Carrel publish runs, retries the hooks that failed before, and deletes the
- * posts 30 days in the trash. A schedule that fails is logged by site-api and
- * listed again on the next pass, so the run stays a success and says so.
+ * The blog's site-api upkeep: retries the hooks that failed before and deletes
+ * the posts 30 days in the trash. Carrel holds scheduled posts and sends each at
+ * its time.
  */
-const blogSchedules: CronHandler = async (env) => {
-  const run = await runBlogSchedules(env);
-  const failed = run.failed > 0 ? `, ${run.failed} failed (retried next pass)` : "";
-  const retried = run.retried ? `, ${run.retried} hooks retried` : "";
-  const emptied = run.emptied ? `, ${run.emptied} trashed posts deleted` : "";
-  const more = run.more ? ", more due" : "";
+const siteApiMaintenance: CronHandler = async (env) => {
+  const run = await runBlogMaintenance(env);
   return {
-    rowsProcessed: run.applied.length,
-    message: `${run.applied.length} applied, ${run.skipped} skipped${failed}${retried}${emptied}${more}`,
+    rowsProcessed: run.retried + run.emptied,
+    message: `${run.retried} hooks retried, ${run.emptied} trashed posts deleted`,
   };
 };
 
@@ -435,7 +429,7 @@ export const CRON_JOBS: CronJob[] = [
   },
   { name: "alerts-evaluate", schedule: CRON_SCHEDULE_RECOVERY_TICK, handler: alertsEvaluate },
   { name: "weekly-digest", schedule: CRON_SCHEDULE_WEEKLY, handler: weeklyDigest },
-  { name: "blog-schedules", schedule: CRON_SCHEDULE_BLOG, handler: blogSchedules },
+  { name: "site-api-maintenance", schedule: CRON_SCHEDULE_MINUTE, handler: siteApiMaintenance },
   { name: "cron-health", schedule: CRON_SCHEDULE_DAILY, handler: cronHealth },
   { name: "expiring-cards", schedule: CRON_SCHEDULE_EXPIRING_CARDS, handler: expiringCards },
   { name: "backup", schedule: CRON_SCHEDULE_DAILY, handler: backup },
@@ -467,7 +461,7 @@ const RUN_NOW: Record<string, { backup?: boolean }> = {
   backup: { backup: true },
   retention: {},
   "cron-health": {},
-  "blog-schedules": {},
+  "site-api-maintenance": {},
   "page-dates": {},
   // Stripe reads and its own tables only; no model call (narrative.ts is a template).
   intelligence: {},

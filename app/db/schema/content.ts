@@ -31,7 +31,7 @@ export const blogPosts = sqliteTable(
     featured: bool("featured").notNull().default(false),
     // Precomputed at write time (createBlogPost/updatePostWithVersion) from body's word count, so a list or tag-archive read never needs the full body just to show a reading time.
     readingMinutes: integer("reading_minutes").notNull().default(1),
-    // Carrel's content trash: set when the post goes to the trash, which takes it off the blog; null otherwise. site-api's runSchedules deletes a post 30 days after it was trashed.
+    // Carrel's content trash: set when the post goes to the trash, which takes it off the blog; null otherwise. site-api's runMaintenance deletes a post 30 days after it was trashed.
     trashedAt: ts("trashed_at"),
   },
   (t) => [

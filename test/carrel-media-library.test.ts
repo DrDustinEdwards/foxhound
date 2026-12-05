@@ -165,7 +165,7 @@ function setup() {
   } as unknown as Env;
   const api = createSiteApi({
     adapter: {
-      ...carrelAdapter(db, d1Over(sqlite), { renderDocument: renderDraft }),
+      ...carrelAdapter(db, { renderDocument: renderDraft }),
       media: blogMediaAdapter(env, db),
     },
     key: KEY,

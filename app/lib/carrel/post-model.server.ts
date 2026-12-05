@@ -22,19 +22,14 @@ export type Actor = { name: string };
 const DEFAULT_AUTHOR = "Foxhound";
 
 export type PostRow = typeof blogPosts.$inferSelect;
-export interface Pending {
-  publishAt: string;
-  changeId: string;
-}
 export interface Post {
   row: PostRow;
-  pending: Pending | null;
   version: string;
 }
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
-export async function versionOf(row: PostRow, pending: Pending | null): Promise<string> {
+export async function versionOf(row: PostRow): Promise<string> {
   // A post with search fields set carries their hash, so a source read before
   // Carrel saw them is a conflict, not a save that clears them.
   const search = [
@@ -45,22 +40,20 @@ export async function versionOf(row: PostRow, pending: Pending | null): Promise<
     row.canonicalUrl,
     row.noindex,
   ];
-  const updated =
+  return (
     String(row.updatedAt.getTime()) +
-    (search.some(Boolean) ? `.s${(await contentVersion(search)).slice(0, 8)}` : "");
-  if (!pending) return updated;
-  return `${updated}.${(await contentVersion([pending.publishAt, pending.changeId])).slice(0, 16)}`;
+    (search.some(Boolean) ? `.s${(await contentVersion(search)).slice(0, 8)}` : "")
+  );
 }
 
-export function summary({ row, pending, version }: Post): ContentSummary {
-  const scheduled = !row.published && pending !== null;
+/** Carrel holds a scheduled post or update and sends it at its time, so a post here is a draft or live. */
+export function summary({ row, version }: Post): ContentSummary {
   return {
     id: row.id,
     kind: KIND,
     title: row.title,
-    status: row.published ? "published" : scheduled ? "scheduled" : "draft",
+    status: row.published ? "published" : "draft",
     path: row.publishedAt ? `/blog/${row.slug}` : null,
-    publishAt: scheduled ? pending.publishAt : null,
     publishedAt: iso(row.publishedAt),
     updatedAt: iso(row.updatedAt),
     version,
@@ -69,7 +62,6 @@ export function summary({ row, pending, version }: Post): ContentSummary {
     authors: row.author.trim() ? [row.author] : [],
     excerpt: row.excerpt.slice(0, 5000),
     trashedAt: iso(row.trashedAt),
-    scheduledUpdate: row.published && pending ? { ...pending } : null,
   };
 }
 
