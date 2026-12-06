@@ -22,7 +22,11 @@ import { data, Form, useNavigation } from "react-router";
 import { ViewAsForm } from "~/components/admin-merchants-parts";
 import { getDb } from "~/db";
 import { PAUSE_REASON_BRAKE } from "~/lib/admin/brake";
-import { getMerchantDetail, listAdjustmentCurrencies } from "~/lib/admin/merchants.server";
+import {
+  getMerchantActionTarget,
+  getMerchantDetail,
+  listAdjustmentCurrencies,
+} from "~/lib/admin/merchants.server";
 import { setBillingExempt, setProcessingPaused } from "~/lib/admin/merchant-controls.server";
 import { merchantCancelHref } from "~/lib/admin/merchants";
 import { adminContext } from "~/lib/admin/context";
@@ -70,6 +74,14 @@ export async function action({ context, request, params }: Route.ActionArgs) {
   const auth = context.get(adminContext);
   const db = getDb(env);
   const accountId = params.id;
+
+  // An action runs without its loader, so the loader's 404 does not cover a post to an id that is not an account.
+  if (!(await getMerchantActionTarget(db, accountId))) {
+    return data<ActionResult>(
+      { ok: false, error: "That merchant was not found. Nothing was changed." },
+      { status: 404 },
+    );
+  }
 
   const form = await readForm(request, BODY_MAX_BYTES);
   const intent = String(form.get("intent") ?? "");

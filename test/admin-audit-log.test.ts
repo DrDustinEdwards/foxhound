@@ -168,6 +168,33 @@ describe("an admin change on the merchant page never stands without its audit ro
   });
 });
 
+describe("a post to an id that is not an account", () => {
+  it("is refused with a 404 and writes no audit row", async () => {
+    const made = createInMemoryDb();
+    sqlite = made.sqlite;
+    harness.db = made.db;
+    const c = new RouterContextProvider();
+    c.set(cloudflareContext, {
+      env: { MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding } as unknown as Env,
+      ctx: {} as ExecutionContext,
+    });
+    c.set(adminContext, { email: "admin@example.com" });
+    const body = new FormData();
+    body.append("intent", "toggle-billing-exempt");
+    body.append("nextExempt", "true");
+    const result = (await merchantAction({
+      request: new Request("https://foxhoundapp.com/admin/merchants/nope", {
+        method: "POST",
+        body,
+      }),
+      context: c,
+      params: { id: "nope" },
+    } as never)) as { init: { status: number } };
+    expect(result.init.status).toBe(404);
+    expect(sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log").get()).toEqual({ n: 0 });
+  });
+});
+
 describe("the merchant page cannot cancel without the typed word", () => {
   it("a bare intent=cancel post to the merchant page cancels nothing", async () => {
     const made = createInMemoryDb();

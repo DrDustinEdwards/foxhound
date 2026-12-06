@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { inList, likeStartsWith } from "@dustinedwards/site-runtime/d1";
 
 import {
@@ -241,6 +241,8 @@ export async function listActionableRecommendations(
       .orderBy(
         isNull(customerContext.mrrContributionCents),
         desc(customerContext.mrrContributionCents),
+        // Customers on the same plan tie on MRR, and a tie has no stable order under LIMIT/OFFSET.
+        asc(customerContext.stripeCustomerId),
       )
       .limit(RECOMMENDATIONS_PAGE_SIZE)
       .offset((page - 1) * RECOMMENDATIONS_PAGE_SIZE),

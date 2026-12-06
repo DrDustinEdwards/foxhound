@@ -162,7 +162,7 @@ export function StatCardsPrimary({ w }: { w: RecoveryDashboardWindow }) {
       <StatCard
         primary
         icon={iconTrendingUp}
-        label="Recovered (30d)"
+        label={`Recovered (${w.rangeLabel})`}
         value={formatAmounts(w.recoveredRevenue)}
       />
       <StatCard
