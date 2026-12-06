@@ -3,7 +3,7 @@
 // signed-in account owning the dispute.
 
 import { DISPUTE_EVIDENCE_MAX_SIZE_BYTES, type DisputeState } from "~/lib/constants";
-import { logEvent } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { data, redirect } from "react-router";
 import { SYNC_RESULT_MESSAGES } from "~/components/sync-dispute-link";
@@ -96,8 +96,14 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
         fieldName: SHIPPING_TRACKING_FIELD,
         fieldValue: trimmed(form.get(SHIPPING_TRACKING_FIELD)),
       },
-      { fieldName: SHIPPING_CARRIER_FIELD, fieldValue: carrier(form.get(SHIPPING_CARRIER_FIELD)) },
-      { fieldName: SHIPPING_DATE_FIELD, fieldValue: trimmed(form.get(SHIPPING_DATE_FIELD)) },
+      {
+        fieldName: SHIPPING_CARRIER_FIELD,
+        fieldValue: carrier(form.get(SHIPPING_CARRIER_FIELD)),
+      },
+      {
+        fieldName: SHIPPING_DATE_FIELD,
+        fieldValue: trimmed(form.get(SHIPPING_DATE_FIELD)),
+      },
     ]
       // A field the form did not carry is left as it is.
       .filter(
@@ -119,7 +125,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
       );
     } catch (err) {
       // The whole error goes to the log, never to the page.
-      console.error("dispute draft save failed", err);
+      console.error("dispute draft save failed", scrubText(errorMessage(err)));
       return data({ error: "Could not save.", intent: "save" as const }, { status: 500 });
     }
     // A guarded write that changed nothing (an approval or another session's save got there between this read and the write) is reported, never "Saved.". The result is not ok, so the page keeps the draft unsaved and Approve held.
@@ -139,7 +145,10 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   if (intent === "draft") {
     if (!canApproveDispute(detail.dispute.state as DisputeState) || detail.approval) {
       return data(
-        { error: "This dispute's evidence is locked.", intent: "draft" as const },
+        {
+          error: "This dispute's evidence is locked.",
+          intent: "draft" as const,
+        },
         { status: 409 },
       );
     }
@@ -155,7 +164,10 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
     } catch (err) {
       logEvent("dispute_redraft_failed", { error: err }, { level: "error" });
       return data(
-        { error: "Could not draft a response. Try again.", intent: "draft" as const },
+        {
+          error: "Could not draft a response. Try again.",
+          intent: "draft" as const,
+        },
         { status: 500 },
       );
     }
@@ -201,7 +213,12 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
     } catch (err) {
       console.error("dispute sync failed", err);
       return data(
-        { sync: { ok: false, message: "Could not import the dispute. Please try again." } },
+        {
+          sync: {
+            ok: false,
+            message: "Could not import the dispute. Please try again.",
+          },
+        },
         { status: 500 },
       );
     }
@@ -211,7 +228,10 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
     // Refuse a dispute that is no longer open, close it at Stripe, then write the accepted state and its outcome.
     if (!canApproveDispute(detail.dispute.state as DisputeState)) {
       return data(
-        { error: "This dispute is already closed or submitted.", intent: "accept" as const },
+        {
+          error: "This dispute is already closed or submitted.",
+          intent: "accept" as const,
+        },
         { status: 409 },
       );
     }
@@ -224,7 +244,10 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
       : null;
     if (!connection) {
       return data(
-        { error: "No connected Stripe account for this dispute.", intent: "accept" as const },
+        {
+          error: "No connected Stripe account for this dispute.",
+          intent: "accept" as const,
+        },
         { status: 409 },
       );
     }

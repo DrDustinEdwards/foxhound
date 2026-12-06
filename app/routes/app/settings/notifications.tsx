@@ -24,6 +24,7 @@ import type { Route } from "./+types/notifications";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/notifications: the phone-only back link, the title and its line, one card holding the notification email, the Slack webhook URL, then four toggles (Slack notifications, Weekly digest, Payment recovered notification, Sequence complete notification), and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of the columns the digest, Slack and notice engines are gated on (the weekly digest cron mails NOBODY while `digest_enabled` is NULL-is-OFF and nothing sets it). The win-back and expiring-card toggles are on /settings/email.
 // THE NULL MAP: slack_notifications_enabled ?? false (NULL renders OFF); digest_enabled ?? false (OFF); recovery_notifications_enabled ?? true (ON); sequence_complete_notifications_enabled ?? true (ON). The digest cron selects `digest_enabled = true` and the Slack sender gates on a truthy `slack_notifications_enabled`.
@@ -95,7 +96,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   // THE WEBHOOK RULE AND THE SIX COLUMNS live in apply.server.ts, shared with the MCP `set_notification_settings` tool, so an agent sees the same refusal sentence a person does.
   let result: Awaited<ReturnType<typeof applyNotificationSettings>>;
   let before:
-    | { notificationEmail: string | null; platformStripeCustomerId: string | null }
+    | {
+        notificationEmail: string | null;
+        platformStripeCustomerId: string | null;
+      }
     | undefined;
   try {
     const db = getDb(env);
@@ -118,7 +122,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     });
   } catch (err) {
     // A failed update answers with the SaveBar sentence, not an error page. The whole error is logged, stack included, so a D1 failure can be traced; it carries no form values.
-    console.error("notification settings write failed:", err);
+    console.error("notification settings write failed:", scrubText(errorMessage(err)));
     return data<ActionResult>({ ok: false, failed: true }, { status: 500 });
   }
   if (!result.ok) {

@@ -134,16 +134,12 @@ export interface GrowthTableRow {
  */
 export async function getGrowthTableCounts(db: Db): Promise<GrowthTableRow[]> {
   const tables: Array<[string, string, SQLiteTable]> = [
-    [
-      "Engagement events",
-      `${RETENTION_ENGAGEMENT_DAYS} days, then monthly aggregates`,
-      engagementEvents,
-    ],
+    ["Engagement events", `${RETENTION_ENGAGEMENT_DAYS} days, then deleted`, engagementEvents],
     ["Email sends", `${RETENTION_EMAIL_SENDS_DAYS} days`, emailSends],
     ["Webhook events", `${RETENTION_WEBHOOK_EVENTS_DAYS} days`, webhookEvents],
     [
       "Health score history",
-      `${RETENTION_HEALTH_SCORE_DAYS} days raw, weekly rollups after`,
+      `${RETENTION_HEALTH_SCORE_DAYS} days, then deleted`,
       healthScoreHistory,
     ],
     ["Churn predictions", `${RETENTION_PREDICTIONS_DAYS} days`, predictions],

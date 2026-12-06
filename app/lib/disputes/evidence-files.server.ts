@@ -16,6 +16,7 @@ import {
   type EvidenceFileOutcome,
   type EvidenceFileUpload,
 } from "~/lib/disputes/evidence-files";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // Merchant evidence files on R2, the bucket half.
 //
@@ -153,7 +154,7 @@ export async function uploadEvidenceFile(
     );
     written = changedRows(result);
   } catch (err) {
-    console.error("dispute evidence row insert failed", err);
+    console.error("dispute evidence row insert failed", scrubText(errorMessage(err)));
     await bucket.delete(key).catch(() => {});
     return "upload_failed";
   }
@@ -199,7 +200,12 @@ export async function deleteEvidenceFile(
 }
 
 export type EvidenceFileRead =
-  | { outcome: "ok"; body: ReadableStream | null; contentType: string; name: string }
+  | {
+      outcome: "ok";
+      body: ReadableStream | null;
+      contentType: string;
+      name: string;
+    }
   | { outcome: "uploads_unavailable" }
   | { outcome: "not_found" };
 
@@ -228,7 +234,9 @@ export async function readEvidenceFilesForSubmission(
   const keys = rows.filter((r) => r.fieldName === EVIDENCE_FILE_FIELD).map((r) => r.fieldValue);
   if (keys.length === 0) return [];
   if (!bucket) {
-    console.error("dispute evidence files not sent: no EVIDENCE binding", { files: keys.length });
+    console.error("dispute evidence files not sent: no EVIDENCE binding", {
+      files: keys.length,
+    });
     return [];
   }
   const files: EvidenceFileUpload[] = [];

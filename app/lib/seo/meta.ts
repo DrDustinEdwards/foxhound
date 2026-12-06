@@ -100,3 +100,20 @@ export function marketingMeta({
     noindex,
   });
 }
+
+/**
+ * A canonical URL a page may emit: an absolute https URL with no credentials, else null (the caller falls back to
+ * the page's own URL). A post's `canonicalUrl` is text a writer typed, so it is checked before it reaches a
+ * `<link rel="canonical">` or the share row.
+ */
+export function safeCanonicalUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+  return parsed.href;
+}

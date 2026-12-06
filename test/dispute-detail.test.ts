@@ -347,7 +347,7 @@ describe("saving the draft", () => {
     });
   });
 
-  it("logs the whole error and answers 500 when a save fails", async () => {
+  it("logs the scrubbed error message and answers 500 when a save fails", async () => {
     seedDispute();
     const err = new Error("D1 down");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -359,7 +359,7 @@ describe("saving the draft", () => {
       const res = await act({ intent: "save", narrative: "x" });
       expect(res.status).toBe(500);
       expect(res.body).toMatchObject({ intent: "save", error: "Could not save." });
-      expect(spy).toHaveBeenCalledWith(expect.any(String), err);
+      expect(spy).toHaveBeenCalledWith(expect.any(String), "D1 down");
     } finally {
       (db as unknown as { batch: unknown }).batch = realBatch;
     }

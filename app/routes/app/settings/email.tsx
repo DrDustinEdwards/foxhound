@@ -22,6 +22,7 @@ import type { Route } from "./+types/email";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/email: the phone-only back link, the title and its line, one card holding Sender name, Reply-to email and the Send test email button, and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of `sender_name`; without it every recovery email's From display name fell back to "your subscription".
 // `sender_domain` has no reader and is deliberately not built. `reply_to_email` has its reader: send.ts sets Reply-To on merchant-customer email only when a valid address is saved, and none otherwise, so a reply goes to the From. It has a server-side format check and a 254-character bound (app/lib/settings/reply-to.ts).
@@ -110,8 +111,8 @@ export async function action({ request, context }: Route.ActionArgs) {
         replyToEmail: form.has("replyToEmail") ? form.get("replyToEmail") : undefined,
       });
     } catch (err) {
-      // A failed update answers with the SaveBar sentence, not an error page. The whole error is logged, stack included, so a D1 failure can be traced; it carries no form values.
-      console.error("email settings write failed:", err);
+      // A failed update answers with the SaveBar sentence, not an error page. The error's message is logged through scrubText, which cuts out the bound parameters a Drizzle failure repeats (the reply-to address, the sender name), so the line carries no form values.
+      console.error("email settings write failed:", scrubText(errorMessage(err)));
       return data<ActionResult>({ action: intent, ok: false, failed: true }, { status: 500 });
     }
     if (!result.ok) {
@@ -135,7 +136,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         liveSendsEnabled: form.get("liveSendsEnabled") === "on",
       });
     } catch (err) {
-      console.error("feature settings write failed:", err);
+      console.error("feature settings write failed:", scrubText(errorMessage(err)));
       return data<ActionResult>({ action: intent, ok: false, failed: true }, { status: 500 });
     }
     return data<ActionResult>({ action: intent, ok: true });
@@ -152,7 +153,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       });
     } catch (err) {
       // sendTestEmail returns a named outcome for every refused send; what throws is the read before it.
-      console.error("test email failed:", err);
+      console.error("test email failed:", scrubText(errorMessage(err)));
       return data<ActionResult>({ action: intent, ok: false, status: "failed" }, { status: 500 });
     }
   }

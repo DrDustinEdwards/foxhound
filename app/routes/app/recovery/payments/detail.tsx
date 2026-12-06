@@ -59,6 +59,7 @@ import { RecoveryTimeline } from "~/components/payment-timeline";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 export const meta = noindexMeta("Payment detail - Foxhound");
 
@@ -114,7 +115,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     });
   } catch (err) {
     // The whole error goes to the log, never to the page.
-    console.error("payment detail action failed", err);
+    console.error("payment detail action failed", scrubText(errorMessage(err)));
     const error = isDetailActionIntent(intent)
       ? `${ACTION_LABELS[intent]} failed`
       : intent === "note"
@@ -165,7 +166,9 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       );
     case "resend_failed":
       return data(
-        { error: `Failed to resend${outcome.detail ? `: ${outcome.detail}` : ""}` },
+        {
+          error: `Failed to resend${outcome.detail ? `: ${outcome.detail}` : ""}`,
+        },
         { status: 500 },
       );
     case "resend_logged_failed":

@@ -70,6 +70,7 @@ function buildAuditRunRow(result: AuditResult, context: SaveAuditRunContext) {
       disputesAccepted: value(result.disputes, (d) => d.acceptedWithoutFighting.totals),
       mrr: value(result.health, (d) => d.mrrTotals),
       arr: value(result.health, (d) => d.arrTotals),
+      truncatedReads: result.meta.truncatedReads,
     },
 
     aiSummary: context.summary,

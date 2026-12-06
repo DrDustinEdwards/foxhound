@@ -152,7 +152,13 @@ function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): Fai
     byCategory[key] = inCurrency(byCategoryTotals[key], runCurrency);
   }
   const { totalCents, totals } = counted(failed.length, amounts, runCurrency);
-  return { count: failed.length, totalCents, totals, byCategory, byCategoryTotals };
+  return {
+    count: failed.length,
+    totalCents,
+    totals,
+    byCategory,
+    byCategoryTotals,
+  };
 }
 
 function computeExpiringCards(
@@ -297,7 +303,10 @@ function computeHealth(
 
   const denominator = subscriptions.length > 0 ? subscriptions.length : 1;
   const mrrTotals = totalsOf(mrr);
-  const arrTotals = mrrTotals.map((t) => ({ currency: t.currency, cents: t.cents * 12 }));
+  const arrTotals = mrrTotals.map((t) => ({
+    currency: t.currency,
+    cents: t.cents * 12,
+  }));
   const mrrCents = inCurrency(mrrTotals, runCurrency);
   return {
     mrrCents,
@@ -356,7 +365,10 @@ export function runAudit(input: RunAuditInput): AuditResult {
     : { ok: false, reason: failed.reason };
 
   const expiringCards: ScopeOutcome<ExpiringCardsScope> = reads.subscriptions.ok
-    ? { ok: true, data: computeExpiringCards(reads.subscriptions.data, ranAt, currency) }
+    ? {
+        ok: true,
+        data: computeExpiringCards(reads.subscriptions.data, ranAt, currency),
+      }
     : { ok: false, reason: reads.subscriptions.reason };
 
   const pastDueSubscriptions: ScopeOutcome<PastDueScope> = reads.subscriptions.ok
@@ -397,8 +409,19 @@ export function runAudit(input: RunAuditInput): AuditResult {
     : { ok: false, reason: reads.disputes.reason };
 
   const health: ScopeOutcome<HealthScope> = reads.subscriptions.ok
-    ? { ok: true, data: computeHealth(reads.subscriptions.data, lookbackStartSeconds, currency) }
+    ? {
+        ok: true,
+        data: computeHealth(reads.subscriptions.data, lookbackStartSeconds, currency),
+      }
     : { ok: false, reason: reads.subscriptions.reason };
+
+  const truncatedReads = [
+    reads.uncollectibleInvoices,
+    reads.openInvoices,
+    reads.subscriptions,
+    reads.disputes,
+    reads.cardUpdaterEvents,
+  ].flatMap((read) => (read.ok && read.truncated ? [read.what ?? "a Stripe list"] : []));
 
   return {
     failedInvoices,
@@ -407,6 +430,6 @@ export function runAudit(input: RunAuditInput): AuditResult {
     cardUpdater,
     disputes,
     health,
-    meta: { stripeAccountId, lookbackDays, currency, ranAt },
+    meta: { stripeAccountId, lookbackDays, currency, ranAt, truncatedReads },
   };
 }

@@ -38,6 +38,7 @@ import type { Route } from "./+types/dashboard";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // THE SETTINGS CARD IS NOT A SECOND WRITER. It posts to this page's own action, which writes through applyAuditSettings, the one core /settings/audit and the MCP set_audit_settings tool already share, so there is one write path with two forms on it. It saves as each control changes, with no save button, and says Saving, Saved. or Save failed. beside it. The controls stay enabled during a save, with aria-busy on the group and Capsomer's busy state on the switch, and a change made mid-save is queued. The failure line shows no raw error code.
 // A figure that could not be read on a run says so instead of a zero, in the table and in Since last run, which shows no comparison when either side is unread (compareTotals below).
@@ -98,7 +99,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (!result.ok) throw new Error(`audit settings refused: ${result.error}`);
     return data({ ok: true as const, ...result.state });
   } catch (err) {
-    console.error("audit dashboard settings write failed:", err);
+    console.error("audit dashboard settings write failed:", scrubText(errorMessage(err)));
     return data({ ok: false as const }, { status: 500 });
   }
 }
@@ -146,7 +147,9 @@ function compareTotals(
       currency,
       currentCents,
       previousCents,
-      comparison: compareFigures(currentCents, previousCents, { higherIsBetter }),
+      comparison: compareFigures(currentCents, previousCents, {
+        higherIsBetter,
+      }),
     };
   });
 }

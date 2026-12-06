@@ -12,6 +12,7 @@ import {
   AuditHealthSection,
   AuditRecoverySection,
   AuditSummary,
+  AuditTruncationNote,
 } from "~/components/audit/sections";
 import { AuditDisputesSection, showDisputesSection } from "~/components/audit/disputes-section";
 import type { CtaState } from "~/components/audit/section-parts";
@@ -173,6 +174,7 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
       </div>
 
       <AuditSummary summary={run.summary} />
+      <AuditTruncationNote truncatedReads={run.truncatedReads} />
       <AuditRecoverySection run={run} ctaState={ctaState} />
       {showDisputesSection(run) ? <AuditDisputesSection run={run} ctaState={ctaState} /> : null}
       <AuditHealthSection run={run} />

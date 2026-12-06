@@ -20,7 +20,14 @@ export function sampleAuditResult(now: Date): AuditResult {
       ok: true,
       data: {
         ...counted(12, 118800),
-        byCategory: { soft: 7, network: 1, expired: 3, fraud: 0, revoked: 0, unknown: 1 },
+        byCategory: {
+          soft: 7,
+          network: 1,
+          expired: 3,
+          fraud: 0,
+          revoked: 0,
+          unknown: 1,
+        },
         byCategoryTotals: {
           soft: usd(69300),
           network: usd(9900),
@@ -33,12 +40,22 @@ export function sampleAuditResult(now: Date): AuditResult {
     },
     expiringCards: {
       ok: true,
-      data: { count: 3, mrrAtRiskCents: 29700, mrrAtRiskTotals: usd(29700), expiresByMonth: {} },
+      data: {
+        count: 3,
+        mrrAtRiskCents: 29700,
+        mrrAtRiskTotals: usd(29700),
+        expiresByMonth: {},
+      },
     },
     pastDueSubscriptions: { ok: true, data: counted(2, 19800) },
     cardUpdater: {
       ok: true,
-      data: { eventsInWindow: 4, expiredCardDeclinesInWindow: 1, advisory: null, windowDays: 30 },
+      data: {
+        eventsInWindow: 4,
+        expiredCardDeclinesInWindow: 1,
+        advisory: null,
+        windowDays: 30,
+      },
     },
     disputes: {
       ok: true,
@@ -65,6 +82,7 @@ export function sampleAuditResult(now: Date): AuditResult {
       lookbackDays: 30,
       currency: SAMPLE_CURRENCY,
       ranAt: now,
+      truncatedReads: [],
     },
   };
 }

@@ -47,6 +47,7 @@ import {
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // The three context fields feed the recovery email prompt ("Merchant context: ..." in recovery/email-generation.ts). They are written through applyIntelligenceContext, the one writer the merchant's agent tool shares, and the name through buildAccountProfileUpdate. "Cancel account" keeps billing records, and the record of recovered payments the fees are billed on. Sign out is a button that posts.
 
@@ -93,7 +94,11 @@ async function signInSettings(
     methods.google ? { id: "google" as const, label: "Google" } : null,
     methods.apple ? { id: "apple" as const, label: "Apple" } : null,
   ].filter((p) => p !== null);
-  if (isDemo) return { passkeys: [], providers: offered.map((p) => ({ ...p, accountId: null })) };
+  if (isDemo)
+    return {
+      passkeys: [],
+      providers: offered.map((p) => ({ ...p, accountId: null })),
+    };
   const db = getDb(env);
   const [stored, lastUsed, joined] = await Promise.all([
     db
@@ -119,7 +124,10 @@ async function signInSettings(
       ...p,
       credentialId: credentialOf.get(p.id) ?? "",
     })),
-    providers: offered.map((p) => ({ ...p, accountId: byProvider.get(p.id) ?? null })),
+    providers: offered.map((p) => ({
+      ...p,
+      accountId: byProvider.get(p.id) ?? null,
+    })),
   };
 }
 
@@ -196,7 +204,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         }
       } catch (err) {
         // A failed update answers with the SaveBar line, not an error page. The whole error is logged, stack included; it carries no form values.
-        console.error("account settings write failed:", err);
+        console.error("account settings write failed:", scrubText(errorMessage(err)));
         return data<ActionResult>({ intent, ok: false }, { status: 500 });
       }
       return data<ActionResult>({ intent, ok: true });
@@ -205,7 +213,11 @@ export async function action({ request, context }: Route.ActionArgs) {
       // OWNER ONLY, refused before any read or write. Canceling disconnects every Stripe connection and stops all recovery on the account, so a member never does it (same shape as team.tsx's gate).
       if (auth.membership.role !== MEMBER_ROLE.OWNER) {
         return data<ActionResult>(
-          { intent, ok: false, error: "Only the account owner can cancel the account." },
+          {
+            intent,
+            ok: false,
+            error: "Only the account owner can cancel the account.",
+          },
           { status: 403 },
         );
       }

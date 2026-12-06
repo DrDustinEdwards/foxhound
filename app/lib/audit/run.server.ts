@@ -88,7 +88,7 @@ async function withDeclineCodes(
       }
     }),
   );
-  return { ok: true, data };
+  return { ...outcome, data };
 }
 
 /**
