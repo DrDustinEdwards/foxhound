@@ -388,6 +388,22 @@ describe("reviewing and approving a dispute in Stripe", () => {
 
   it("refuses a malformed id, another account's dispute, and an unlinked account", async () => {
     await seedDispute("usr_1");
+    // A dispute that exists, on a different Foxhound account, so a lookup that dropped the account filter would find it.
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    const at = new Date("2026-11-30T00:00:00.000Z");
+    await db.insert(schema.accounts).values({ id: "acc_2", name: "Other", createdAt: at });
+    await db.insert(schema.disputes).values({
+      id: "d_other",
+      accountId: "acc_2",
+      stripeDisputeId: "dp_other",
+      stripeChargeId: "ch_other",
+      amountCents: 5_000,
+      currency: "usd",
+      reason: "fraudulent",
+      status: "needs_response",
+      state: "pending_review",
+      createdAt: at,
+    });
     expect((await ask("dispute", { dispute_id: "../x" })).status).toBe(400);
     expect((await ask("approve", {})).status).toBe(400);
     expect((await ask("dispute", { dispute_id: "d_other" })).status).toBe(404);

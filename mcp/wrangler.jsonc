@@ -7,7 +7,7 @@
 //
 // CI deploys it after the foxhound Worker on every merge to main (.github/workflows/ci.yml,
 // admin-mcp-deploy). By hand, only if CI is down: npx wrangler deploy --config mcp/wrangler.jsonc
-// test/admin-mcp-worker-mcp7.test.ts fails if a binding is added here.
+// test/admin-mcp-worker.test.ts fails if a Stripe key, a money binding or a D1 binding is added here.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "foxhound-admin-mcp",
@@ -50,7 +50,7 @@
     "ACCESS_TEAM_DOMAIN": "dustinedwards.cloudflareaccess.com"
   }
   // Secrets, set with `npx wrangler secret put <NAME> --config mcp/wrangler.jsonc`:
-  //   FOXHOUND_ADMIN_API_KEY     from scripts/issue-admin-api-key.mjs
+  //   FOXHOUND_ADMIN_API_KEY     issued in /admin Operations (issueAdminApiKey)
   //   ACCESS_SAAS_CLIENT_ID      the Access for SaaS application
   //   ACCESS_SAAS_CLIENT_SECRET  ditto
 }

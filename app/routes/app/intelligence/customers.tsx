@@ -153,8 +153,8 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
         <PageHead title={heading} />
         {result.totalCount > 0 ? (
           <p className="fh-customers-count fh-mono fh-small fh-quiet">
-            {plural(result.totalCount, "customer")} · {formatMoney(result.totalMrrCents, "usd")}/mo
-            total MRR
+            {plural(result.totalCount, "customer")} ·{" "}
+            {formatMoney(result.totalMrrCents, result.currency)}/mo total MRR
           </p>
         ) : null}
       </div>

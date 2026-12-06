@@ -305,6 +305,3 @@ export function DocWidget({ name }: { name: DocWidgetName }) {
   const Component = WIDGETS[name];
   return <Component />;
 }
-
-/** Exported so a plant can assert the bands the picture draws are the bands the
- *  engine computes, rather than trusting two hand-kept lists to agree. */

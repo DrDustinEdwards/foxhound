@@ -71,7 +71,7 @@ function blogCardHtml(title: string, description: string, host: string): string 
   </div>`;
 }
 
-// The renderer needs the raw font bytes passed in explicitly (it cannot read a CSS @font-face), and no local-filesystem or ASSETS-binding fetch is available at this call site, so the font is imported with Vite's `?inline` suffix (a base64 data: URL baked into the bundle) and decoded to bytes here.
+// The renderer needs the raw font bytes passed in explicitly (it cannot read a CSS @font-face), and no local-filesystem or ASSETS-binding fetch is available at this call site, so the fonts are .bin Worker data modules, imported above and passed to the renderer as they are.
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const url = new URL(request.url);

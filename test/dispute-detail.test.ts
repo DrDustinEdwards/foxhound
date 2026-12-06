@@ -195,29 +195,25 @@ function render(
   loaderData: LoaderData,
   opts: { actionData?: unknown; isDemo?: boolean } = {},
 ): string {
-  try {
-    const Stub = createRoutesStub([
-      {
-        id: "app-shell",
-        path: "/",
-        Component: () => createElement(Outlet),
-        children: [
-          {
-            path: "disputes/:id",
-            Component: () => createElement(Page, { loaderData, actionData: opts.actionData }),
-          },
-        ],
-      },
-    ] as never);
-    return renderToStaticMarkup(
-      createElement(Stub, {
-        initialEntries: ["/disputes/dsp_1"],
-        hydrationData: { loaderData: { "app-shell": { isDemo: Boolean(opts.isDemo) } } },
-      } as never),
-    );
-  } catch (err) {
-    return `render failed: ${err instanceof Error ? err.message : String(err)}`;
-  }
+  const Stub = createRoutesStub([
+    {
+      id: "app-shell",
+      path: "/",
+      Component: () => createElement(Outlet),
+      children: [
+        {
+          path: "disputes/:id",
+          Component: () => createElement(Page, { loaderData, actionData: opts.actionData }),
+        },
+      ],
+    },
+  ] as never);
+  return renderToStaticMarkup(
+    createElement(Stub, {
+      initialEntries: ["/disputes/dsp_1"],
+      hydrationData: { loaderData: { "app-shell": { isDemo: Boolean(opts.isDemo) } } },
+    } as never),
+  );
 }
 
 function text(html: string): string {
@@ -291,6 +287,29 @@ describe("what Foxhound found", () => {
     expect(t).not.toContain("Fraud decline");
     expect(t).not.toContain("Dispute history");
     expect(t).not.toContain("Recovery context");
+  });
+
+  it("shows the same sections for the active account's own rows, so the check above can fail", async () => {
+    seedDispute();
+    seedFailedPayment({
+      id: "fp_a",
+      declineCategory: "fraud",
+      declineCode: "stolen_card",
+    });
+    runStatement(
+      sqlite,
+      db.insert(customerContext).values({
+        id: "cc_a",
+        accountId: A,
+        stripeCustomerId: "cus_1",
+        disputeSignals: { disputeCount: 9, wonCount: 5, lostCount: 4 },
+        createdAt: new Date(NOW - 50 * DAY),
+        updatedAt: new Date(NOW - DAY),
+      }),
+    );
+    const t = text(render(await load()));
+    expect(t).toContain("Fraud decline");
+    expect(t).toContain("Dispute history");
   });
 });
 

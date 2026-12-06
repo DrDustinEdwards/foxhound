@@ -76,9 +76,27 @@ function postTo(url: string, fields: Record<string, string>) {
   return new Request(url, { method: "POST", body });
 }
 
+/** D1 runs a batch as one transaction; the shared shim does not, so a test that needs that makes it so. */
+function makeBatchTransactional(made: ReturnType<typeof createInMemoryDb>) {
+  (made.db as unknown as { batch: (s: unknown[]) => Promise<unknown[]> }).batch = async (stmts) => {
+    made.sqlite.exec("BEGIN");
+    try {
+      const results: unknown[] = [];
+      for (const stmt of stmts) results.push(await (stmt as Promise<unknown>));
+      made.sqlite.exec("COMMIT");
+      return results;
+    } catch (err) {
+      made.sqlite.exec("ROLLBACK");
+      throw err;
+    }
+  };
+}
+
 describe("the cron toggles write the audit row with the change", () => {
   it("/admin/crons: a failed audit insert leaves the cron's enabled state untouched", async () => {
-    const { db, sqlite } = createInMemoryDb();
+    const made = createInMemoryDb();
+    makeBatchTransactional(made);
+    const { db, sqlite } = made;
     harness.db = db;
     sqlite.exec("drop table admin_audit_log");
 
@@ -127,21 +145,7 @@ describe("an admin change on the merchant page never stands without its audit ro
   beforeEach(() => {
     const made = createInMemoryDb();
     sqlite = made.sqlite;
-    // D1 runs a batch as one transaction; the shared shim does not, so this one does.
-    (made.db as unknown as { batch: (s: unknown[]) => Promise<unknown[]> }).batch = async (
-      stmts,
-    ) => {
-      sqlite.exec("BEGIN");
-      try {
-        const results: unknown[] = [];
-        for (const stmt of stmts) results.push(await (stmt as Promise<unknown>));
-        sqlite.exec("COMMIT");
-        return results;
-      } catch (err) {
-        sqlite.exec("ROLLBACK");
-        throw err;
-      }
-    };
+    makeBatchTransactional(made);
     harness.db = made.db;
     sqlite
       .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'Acme', 1000)")
@@ -168,6 +172,33 @@ describe("an admin change on the merchant page never stands without its audit ro
   });
 });
 
+describe("a post to an id that is not an account", () => {
+  it("is refused with a 404 and writes no audit row", async () => {
+    const made = createInMemoryDb();
+    sqlite = made.sqlite;
+    harness.db = made.db;
+    const c = new RouterContextProvider();
+    c.set(cloudflareContext, {
+      env: { MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding } as unknown as Env,
+      ctx: {} as ExecutionContext,
+    });
+    c.set(adminContext, { email: "admin@example.com" });
+    const body = new FormData();
+    body.append("intent", "toggle-billing-exempt");
+    body.append("nextExempt", "true");
+    const result = (await merchantAction({
+      request: new Request("https://foxhoundapp.com/admin/merchants/nope", {
+        method: "POST",
+        body,
+      }),
+      context: c,
+      params: { id: "nope" },
+    } as never)) as { init: { status: number } };
+    expect(result.init.status).toBe(404);
+    expect(sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log").get()).toEqual({ n: 0 });
+  });
+});
+
 describe("the merchant page cannot cancel without the typed word", () => {
   it("a bare intent=cancel post to the merchant page cancels nothing", async () => {
     const made = createInMemoryDb();
@@ -176,7 +207,19 @@ describe("the merchant page cannot cancel without the typed word", () => {
     sqlite
       .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'Acme', 1000)")
       .run();
-    await postMerchant({ intent: "cancel" });
-    expect(accountRow()).toEqual({ exempt: 0, paused: 0, canceled: null });
+    // The merchants list owns the cancel; the detail page's action has no such intent.
+    const posts: Record<string, string>[] = [
+      { intent: "cancel", accountId: "acc_1" },
+      { intent: "cancel", accountId: "acc_1", confirm: "nope" },
+    ];
+    for (const fields of posts) {
+      const result = (await postMerchant(fields, merchantsAction)) as {
+        data: { ok: boolean; error?: string };
+      };
+      expect(result.data.ok).toBe(false);
+      expect(result.data.error).toMatch(/to cancel this merchant/);
+      expect(accountRow()).toEqual({ exempt: 0, paused: 0, canceled: null });
+      expect(sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log").get()).toEqual({ n: 0 });
+    }
   });
 });

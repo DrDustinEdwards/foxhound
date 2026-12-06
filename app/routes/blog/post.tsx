@@ -337,14 +337,6 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
           <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
         </ButtonLink>
       </div>
-
-      {/* organizationJsonLd renders
-          the full node the Article's publisher/author @id references point
-          at. Rich Results parsers combine every JSON-LD block on ONE page
-          into a single graph, but do NOT fetch other pages to resolve an
-          @id, so a bare {"@id": ...} reference with no matching node on
-          THIS page would not actually resolve; home.tsx is the only other
-          place organizationJsonLd renders. */}
     </div>
   );
 }

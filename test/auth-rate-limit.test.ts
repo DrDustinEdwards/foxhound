@@ -179,12 +179,15 @@ describe("the shared auth bucket: every signed-out POST that tests a passkey or 
   });
 });
 
-describe("a counter that fails lets the request through, by design", () => {
-  it("signs up when the binding is missing altogether", async () => {
+describe("a counter that is unavailable refuses the request (ON_UNAVAILABLE is refuse)", () => {
+  it("refuses a signup when the binding is missing altogether, and never reaches Better Auth", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const r = await run(signup, signupForm(), makeEnv(undefined));
-    expect(r.status).toBe(200);
-    expect(harness.calls.handler).toBe(1);
+    // Deleted, not passed as undefined: makeEnv's default parameter would swap a working limiter back in.
+    const env = makeEnv();
+    delete (env as { AUTH_RATE_LIMITER?: unknown }).AUTH_RATE_LIMITER;
+    const r = await run(signup, signupForm(), env);
+    expect(r.status).toBe(429);
+    expect(harness.calls.handler).toBe(0);
     log.mockRestore();
   });
 });

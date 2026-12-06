@@ -166,6 +166,7 @@ export async function collectDigestNumbers(
       .where(
         and(
           eq(recoveredPayments.accountId, accountId),
+          isNull(recoveredPayments.deletedAt),
           gte(recoveredPayments.recoveredAt, windowStart),
         ),
       ),

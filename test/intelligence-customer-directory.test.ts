@@ -8,6 +8,7 @@ import {
   hasDisputeHistorySignal,
   planTierPill,
 } from "~/lib/intelligence/customer-directory";
+import { buildDisputeSignals } from "~/lib/intelligence/signals";
 import { listCustomerDirectory, listCustomerTiers } from "~/lib/intelligence/directory.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -34,10 +35,10 @@ describe("signal helpers", () => {
     expect(hasActiveRecoverySignal("not an object")).toBe(false);
 
     expect(hasDisputeHistorySignal({ wonCount: 1 })).toBe(true);
-    expect(hasDisputeHistorySignal({ openDisputesCount: 1 })).toBe(true);
-    expect(hasDisputeHistorySignal({ lostCount: 0, wonCount: 0, openDisputesCount: 0 })).toBe(
-      false,
-    );
+    // The shape the live sync writes: a customer with one still-open dispute has a history.
+    expect(hasDisputeHistorySignal(buildDisputeSignals([{ state: "needs_response" }]))).toBe(true);
+    expect(hasDisputeHistorySignal(buildDisputeSignals([]))).toBe(false);
+    expect(hasDisputeHistorySignal({ lostCount: 0, wonCount: 0, disputeCount: 0 })).toBe(false);
     expect(hasDisputeHistorySignal({})).toBe(false);
     expect(hasDisputeHistorySignal(null)).toBe(false);
   });

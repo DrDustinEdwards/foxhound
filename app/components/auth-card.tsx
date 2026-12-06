@@ -109,7 +109,6 @@ export function AuthFootnote({ children }: { children: ReactNode }) {
   return <p className="fh-auth-foot fh-small fh-quiet">{children}</p>;
 }
 
-/** Which ways in a page offers: the loader's signInMethods(env, { social: true }). */
 /** The one-button confirm page: a plain form posting to this URL, token and all, and the browser follows the redirect. */
 export function ConfirmForm({ limited, label }: { limited: boolean; label: string }) {
   return (
@@ -122,6 +121,7 @@ export function ConfirmForm({ limited, label }: { limited: boolean; label: strin
   );
 }
 
+/** Which ways in a page offers: the loader's signInMethods(env, { social: true }). */
 export type SignInMethods = { google: boolean; apple: boolean; turnstileSiteKey: string | null };
 
 /**

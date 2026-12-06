@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, notInArray, sql } from "drizzle-orm";
 
 import { accounts, auditRuns, customerContext, disputes, recoveredPayments, type Db } from "~/db";
 import { countRows } from "~/db/scope";
@@ -155,10 +155,15 @@ export async function getConsoleView(
       .where(
         and(
           eq(recoveredPayments.accountId, accountId),
+          isNull(recoveredPayments.deletedAt),
           gte(recoveredPayments.recoveredAt, startOfMonth),
         ),
       ),
-    countRows(db, recoveredPayments, eq(recoveredPayments.accountId, accountId)),
+    countRows(
+      db,
+      recoveredPayments,
+      and(eq(recoveredPayments.accountId, accountId), isNull(recoveredPayments.deletedAt)),
+    ),
     listActiveFailedPayments(db, accountId),
     countRows(
       db,

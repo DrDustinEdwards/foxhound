@@ -99,6 +99,25 @@ describe("the Stripe deauthorize retry", () => {
     expect(failure.error).toMatch(/not queued for retry/);
   });
 
+  it("another account cannot disconnect a live connection, and nothing is revoked", async () => {
+    const calls: string[] = [];
+    await expect(
+      disconnectConnection(
+        ENV,
+        "acct_b",
+        { id: "sc_a", stripeUserId: "acct_1Sample" },
+        {
+          deauthorize: async (_env: Env, stripeUserId: string) => {
+            calls.push(stripeUserId);
+            return { ok: true };
+          },
+        },
+      ),
+    ).rejects.toThrow();
+    expect(calls).toEqual([]);
+    expect((await db.select().from(stripeConnections))[0].disconnectedAt).toBeNull();
+  });
+
   it("a connection already disconnected, or another account's, is refused before any revoke", async () => {
     const calls: string[] = [];
     const deauthorize = async (_env: Env, stripeUserId: string) => {

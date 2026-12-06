@@ -112,11 +112,29 @@ describe("who is eligible", () => {
     expect(await queryDigestAccounts(db)).toEqual([]);
   });
 
+  it.each([null, 0])("an account whose digest_enabled is %s is skipped", async (value) => {
+    sqlite.prepare("UPDATE accounts SET digest_enabled = ? WHERE id = ?").run(value, ACCOUNT);
+    expect(await queryDigestAccounts(db)).toEqual([]);
+  });
+
   it("an account whose only connection is disconnected is skipped", async () => {
     sqlite
       .prepare("UPDATE stripe_connections SET disconnected_at = 2000 WHERE account_id = ?")
       .run(ACCOUNT);
     expect(await queryDigestAccounts(db)).toEqual([]);
+  });
+});
+
+describe("a soft-deleted recovery", () => {
+  it("is not counted in the digest's recovered revenue", async () => {
+    seedRecovered("r_kept", INSIDE, 4000);
+    seedRecovered("r_gone", INSIDE, 9000);
+    sqlite.prepare("UPDATE recovered_payments SET deleted_at = ? WHERE id = 'r_gone'").run(1000);
+
+    const n = await collectDigestNumbers(db, ACCOUNT, new Date(NOW.getTime() - DIGEST_WINDOW_MS));
+
+    expect(n.totalRecovered).toBe(1);
+    expect(n.recoveredRevenue).toEqual([{ currency: "usd", cents: 4000 }]);
   });
 });
 

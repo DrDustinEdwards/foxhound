@@ -15,7 +15,6 @@ import "capsomer/confirm-dialog.css";
 import { Time } from "capsomer/react/time";
 import { getDb } from "~/db";
 import { cronEnableConfirmPhrase, isCronEnableConfirmValid } from "~/lib/admin/brake";
-import { logAdminAction } from "~/lib/admin/audit.server";
 import {
   isKnownCronName,
   listCronRows,
@@ -84,13 +83,12 @@ export async function action({ context, request }: Route.ActionArgs) {
     );
   }
 
-  // INTENT before STATE, matching applyBrakeTransition: a failed audit insert must leave a cron's enabled state unchanged, never changed-with-no-record.
-  await logAdminAction(db, {
+  // The change and its audit row commit in one batch: a failed audit write leaves the cron as it was.
+  await setCronEnabled(db, cronName, nextEnabled, {
     actorEmail: auth.email,
     action: nextEnabled ? "cron.enable" : "cron.disable",
     metadata: { cronName },
   });
-  await setCronEnabled(db, cronName, nextEnabled);
 
   return data({ ok: true as const, cronName, enabled: nextEnabled });
 }

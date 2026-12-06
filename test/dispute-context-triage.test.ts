@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { fetchDisputeContextWith } from "~/lib/disputes/context.server";
 import { createdNotice } from "~/lib/disputes/notices";
-import { calculateTriage, contextEvidenceFields, emptyDisputeContext } from "~/lib/disputes/triage";
+import {
+  calculateTriage,
+  contextEvidenceFields,
+  emptyDisputeContext,
+  humanCardCheck,
+} from "~/lib/disputes/triage";
 
 // Intake reads the charge, prior charges and subscription from a fake connected-account client and triages.
 
@@ -201,5 +206,17 @@ describe("the AVS half of the fraud triage", () => {
     });
     expect(context.customerName).toBe("Morgan Patel");
     expect(context.customerEmail).toBe("morgan@example.com");
+  });
+});
+
+describe("humanCardCheck", () => {
+  it("words the AVS pair as production stores it, not as machine text", () => {
+    expect(humanCardCheck("line1:pass zip:fail")).toBe("Address Pass, ZIP Fail");
+    expect(humanCardCheck("line1:n/a zip:pass")).toBe("Address Not checked, ZIP Pass");
+  });
+
+  it("still words a bare check, the CVV", () => {
+    expect(humanCardCheck("pass")).toBe("Pass");
+    expect(humanCardCheck(null)).toBe("Unavailable");
   });
 });

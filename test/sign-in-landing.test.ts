@@ -72,4 +72,13 @@ describe("the emailed sign-in link's landing", () => {
       .run();
     expect(await landing("/console")).toBe("/console");
   });
+
+  it("sends an account whose only connection was disconnected back to /connect", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, connected_at, disconnected_at, created_at) VALUES ('c_1', 'acct_1', 'acct_stripe_1', 'enc', 1000, 2000, 1000)",
+      )
+      .run();
+    expect(await landing("/console")).toBe("/connect");
+  });
 });

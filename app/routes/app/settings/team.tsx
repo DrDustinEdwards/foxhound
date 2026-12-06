@@ -116,7 +116,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return refuse("Only the account owner can invite teammates.", 403);
   }
 
-  // REFUSALS, in order and before anything is written: the IP rate limit (429), a malformed address (400), and a pending or active membership (409). The limit is the shared limiter at the RATE_LIMIT_SIGNUP numbers on `invite:{ip}`, failing open like every other caller, and is spent on every invite attempt.
+  // REFUSALS, in order and before anything is written: the IP rate limit (429), a malformed address (400), and a pending or active membership (409). The limit is the shared limiter at the RATE_LIMIT_INVITE numbers (5 per hour) on `invite:{ip}`, failing open like every other caller, and is spent on every invite attempt.
   if (!(await isIpWithinRateLimit(env, request, "invite", RATE_LIMIT_INVITE))) {
     return refuse("Too many requests. Try again later.", 429);
   }

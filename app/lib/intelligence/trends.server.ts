@@ -5,7 +5,7 @@ import { customerContext, healthScoreHistory, mrrSnapshots, predictions, type Db
 import { DAY_MS, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { sampleEveryNth } from "./dashboard";
 import { healthScoreBand, WATCH_CEILING, type HealthScoreBand } from "./health-band";
-import { healthBandCondition } from "./directory.server";
+import { accountMoneyCurrency, healthBandCondition } from "./directory.server";
 
 /** The last 90 days of DAILY snapshots (`intelligence-sync` runs daily). The series is every row; the NRR card
  *  samples it and the movement card sums it by week (dashboard.ts). */
@@ -141,6 +141,8 @@ interface ChurnRatePoint {
 }
 
 export interface ChurnView {
+  /** What every MRR figure here is in: the account's currency. */
+  currency: string;
   bands: ChurnBand[];
   /** The sum across the three bands: the percentage denominator, excluding unscored customers so the shares sum to 100%. */
   scoredMrrCents: number;
@@ -199,7 +201,8 @@ async function getChurnBands(db: Db, accountId: string): Promise<ChurnBand[]> {
 export async function getChurnView(db: Db, accountId: string, nowMs: number): Promise<ChurnView> {
   const chartCutoff = new Date(nowMs - CHURN_CHART_DAYS * DAY_MS);
 
-  const [bands, outcomes, topHighRisk, snapshots] = await Promise.all([
+  const [currency, bands, outcomes, topHighRisk, snapshots] = await Promise.all([
+    accountMoneyCurrency(db, accountId),
     getChurnBands(db, accountId),
     getPredictionOutcomes(db, accountId),
     db
@@ -233,6 +236,7 @@ export async function getChurnView(db: Db, accountId: string, nowMs: number): Pr
   ]);
 
   return {
+    currency,
     bands,
     outcomes,
     scoredMrrCents: bands.reduce((sum, b) => sum + b.mrrCents, 0),

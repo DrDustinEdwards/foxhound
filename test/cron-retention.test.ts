@@ -237,6 +237,31 @@ const SWEEPERS: Record<string, SweeperCase> = {
   },
 };
 
+describe("sweepEmailSends and the events that point at a send", () => {
+  it("leaves a due send alone while a younger event still references it, and takes it once that is gone", async () => {
+    const { db } = createInMemoryDb();
+    harness.db = db;
+    const send = { id: "es_due", status: "sent", createdAt: AGED };
+    await insertMany(db, emailSends, [send]);
+    // An open that arrived after the send, so it is not yet old enough to sweep.
+    await insertMany(db, engagementEvents, [
+      {
+        id: "ee_young",
+        eventType: "open",
+        idempotencyKey: "k_young",
+        emailSendId: "es_due",
+        occurredAt: FRESH,
+        createdAt: FRESH,
+      },
+    ]);
+
+    // One referenced row must not fail the batch (the foreign key has no ON DELETE).
+    expect((await retention.sweepEmailSends({} as Env)).rowsProcessed).toBe(0);
+    await db.delete(engagementEvents);
+    expect((await retention.sweepEmailSends({} as Env)).rowsProcessed).toBe(1);
+  });
+});
+
 describe("retention sweeps", () => {
   it("every exported sweep* is exercised here, and nothing here is a phantom", () => {
     const exported = Object.keys(retention)

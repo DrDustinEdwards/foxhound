@@ -214,7 +214,7 @@ export function EarlyFraudWarnings({
                               }}
                             >
                               Dismiss
-                              <span className="sr-only"> the warning for {label}</span>
+                              <span className="cap-sr-only"> the warning for {label}</span>
                             </button>
                           </Form>
                         </div>
