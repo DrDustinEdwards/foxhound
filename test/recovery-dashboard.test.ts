@@ -40,21 +40,24 @@ describe("dashboard arithmetic", () => {
     ).toBeNull();
   });
 
-  it("ROI fees per recovery, summed per currency", () => {
+  it("ROI fees each recovery on what the merchant kept, summed per currency", () => {
+    // 1,003 twice: the fee per recovery is 201 + 201 = 402, where a fee on the 2,006 total would be 401. The third
+    // was refunded 250 of 1,000, so it counts for 750 and its fee is 150, not the 200 a fee on 1,000 would be.
     const col = roiColumn([
-      { amountCents: 1_001, refundedCents: 0, currency: "usd" },
-      { amountCents: 1_001, refundedCents: 0, currency: "usd" },
+      { amountCents: 1_003, refundedCents: 0, currency: "usd" },
+      { amountCents: 1_003, refundedCents: 0, currency: "usd" },
+      { amountCents: 1_000, refundedCents: 250, currency: "usd" },
       { amountCents: 500, refundedCents: 0, currency: "eur" },
     ]);
     expect(col.recovered).toEqual([
-      { currency: "usd", cents: 2_002 },
+      { currency: "usd", cents: 2_756 },
       { currency: "eur", cents: 500 },
     ]);
     expect(col.fee).toEqual([
-      { currency: "usd", cents: 400 },
+      { currency: "usd", cents: 552 },
       { currency: "eur", cents: 100 },
     ]);
-    expect(col.kept[0]).toEqual({ currency: "usd", cents: 1_602 });
+    expect(col.kept[0]).toEqual({ currency: "usd", cents: 2_204 });
   });
 
   it("daily recovered rows are zero-filled and never mix currencies", () => {
@@ -68,6 +71,8 @@ describe("dashboard arithmetic", () => {
     );
     expect(currencies).toEqual(["USD", "EUR"]);
     expect(rows).toHaveLength(14);
+    // Every other day is a zero row for each currency.
+    expect(rows.slice(0, -2).every((r) => r.amount === 0)).toBe(true);
     expect(rows.at(-2)).toEqual({ Day: day(0), currency: "USD", amount: 10 });
     expect(rows.at(-1)).toEqual({ Day: day(0), currency: "EUR", amount: 20 });
   });
