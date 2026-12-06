@@ -1,7 +1,7 @@
 // /admin/platform/crons data layer: cron_config enable/disable, with each job's last run from cron_runs and cron_run_log (site-runtime's, written by runJobs).
 // Not money-adjacent, but audit-logged: it is an operator action that changes production behavior.
 
-import { and, desc, eq, gte, inArray, max, ne } from "drizzle-orm";
+import { and, desc, gte, inArray, max, ne } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { buildAdminAuditLogInsert, type LogAdminActionInput } from "~/lib/admin/audit.server";
