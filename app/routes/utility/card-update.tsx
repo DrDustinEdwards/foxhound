@@ -35,7 +35,7 @@ import {
 import type { Route } from "./+types/card-update";
 import "~/auth.css";
 
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };
 
 // Per-recipient, token-bearing, and it resolves to a specific failed payment and a Stripe Checkout session, so it is never cacheable by a shared intermediary (see the same note on unsubscribe.tsx).
 export const headers = () => PRIVATE_PAGE_HEADERS;

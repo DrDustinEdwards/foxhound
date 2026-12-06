@@ -38,7 +38,7 @@ import type { Route } from "./+types/admin-shell";
 import type { loader as rootLoader } from "~/root";
 
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };
 
 // The ONE gate for /admin. Cloudflare Access signs the person in before a request reaches the Worker; this re-verifies Access's JWT and the ADMIN_EMAIL and CO_OWNER_EMAILS roster (site-runtime accessAdmin), so a request that got round Access, or an Access setup that is wrong, never reaches an admin loader or action. Anything else gets a 404, so /admin's existence is not disclosed. No Better Auth session, account or demo cookie is involved.
 // Drawn for one reader and kept out of Web Analytics (site-runtime PRIVATE_PAGE_HEADERS); the children inherit it.

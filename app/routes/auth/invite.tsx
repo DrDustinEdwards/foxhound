@@ -15,7 +15,7 @@ import type { Route } from "./+types/invite";
 // /invite/:token: one 400px card, centered: "You've been invited", "Join <account> on Foxhound" and one "Accept invite" button, or, on any refusal, "Invite invalid" and the reason. The button is offered whoever is looking: signed in as the invited address, the invite is accepted and the session moves to the account; signed in as somebody else, refused; signed out, the token goes into a short HttpOnly cookie and the visitor goes to sign up with next= pointing back here, and the loader accepts the invite when the visitor comes back signed in carrying the cookie, so no second click is needed.
 
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };
 
 export function meta() {
   return [{ title: "Team invite - Foxhound" }];

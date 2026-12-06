@@ -25,9 +25,10 @@ import {
 } from "./components/error-view";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { useNonce } from "@dustinedwards/site-runtime/nonce";
+import { AGENT_SEARCH_META, BEACON_SCRIPT } from "./lib/web-analytics";
 import { PRELOADS } from "./lib/preloads";
 import { DEFAULT_THEME } from "./lib/theme";
-import { usePageHydrates } from "./lib/page-hydrates";
+import { usePageHydrates, usePrivatePage } from "./lib/page-hydrates";
 import { resolveThemeForRequest } from "./lib/theme.server";
 
 export function meta({ error }: Route.MetaArgs) {
@@ -72,6 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const nonce = useNonce();
 
   const hydrates = usePageHydrates();
+  const privatePage = usePrivatePage();
   const { pathname } = useLocation();
 
   // data-family="amber" and data-cap-site="foxhound" put Capsomer's Foxhound entry (the amber accents
@@ -102,6 +104,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="alternate" type="application/rss+xml" href="/feed.rss" />
         <Meta />
         <Links />
+        {/* Every page leaves with no-transform (workers/app.ts), so Cloudflare adds neither of these and a public page
+            writes them itself: the Search for Agents lines and the Web Analytics beacon. A private page has neither. */}
+        {privatePage ? null : AGENT_SEARCH_META.map((line) => <meta key={line.name} {...line} />)}
+        {privatePage ? null : <script {...BEACON_SCRIPT} nonce={nonce} suppressHydrationWarning />}
       </head>
       <body className="fh-root-block-2">
         <LinkPrefetch exclude={NO_PREFETCH}>{children}</LinkPrefetch>
