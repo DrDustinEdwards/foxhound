@@ -1,11 +1,7 @@
 {
   "enforce": true,
   "budget_bytes": 170000,
-  "signed_in": [
-    "layouts/admin-shell",
-    "routes/admin/",
-    "routes/auth/passkey-offer"
-  ],
+  "signed_in": ["layouts/admin-shell", "routes/admin/", "routes/auth/passkey-offer"],
   "routes": {
     "app-shell": {
       "budget_bytes": 199700,
