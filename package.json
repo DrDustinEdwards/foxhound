@@ -33,7 +33,7 @@
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.3",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v0.19.1",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.54.0",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.192.0",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.193.0",
     "@modelcontextprotocol/server": "2.4.0",
     "better-auth": "1.7.28",
     "capsomer": "github:DrDustinEdwards/capsomer#v0.165.1",
@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.70.2",
-    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.74.1",
+    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.74.2",
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@react-router/dev": "8.5.3",
     "@types/better-sqlite3": "9.6.0",

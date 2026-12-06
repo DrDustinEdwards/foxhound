@@ -32,6 +32,7 @@ import {
   getSlugRedirect,
 } from "~/lib/blog/queries.server";
 import { blogPostJsonLd, organizationJsonLd, siteUrl } from "~/lib/seo/jsonld";
+import { memoRender } from "~/lib/blog/render-memo.server";
 import { draftPostContext } from "~/lib/preview-context";
 import { marketingMeta, safeCanonicalUrl } from "~/lib/seo/meta";
 
@@ -44,7 +45,7 @@ import { markup } from "capsomer/behavior/trusted-html";
 
 // Structure: cover image, tag chips, byline row, title/excerpt, share row, inline (mobile) + sidebar (desktop) TOC, rendered body, further-reading links (blog_post_links), author box, prev/next nav, closing audit CTA. The author avatar is /favicon.svg, the same Foxhound organization mark organizationJsonLd uses for its `logo`, not a Person image (every post's author column is "Foxhound").
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
+  const { env, ctx } = context.get(cloudflareContext);
   const db = getDb(env);
   // Carrel's preview renders its draft here, in-process (workers/app.ts); no request from outside sets it.
   const post = context.get(draftPostContext) ?? (await getBlogPostBySlug(db, params.slug));
@@ -60,7 +61,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const [{ html, toc, version }, cover, share, previous, next, related] = await Promise.all([
-    renderPostBody(db, post.body),
+    // A Carrel preview renders its draft as it is; a published post reads the render another data center stored.
+    context.get(draftPostContext)
+      ? renderPostBody(db, post.body)
+      : memoRender(db, ctx, `blog/${post.slug}`, post.body, env.CF_VERSION_METADATA?.id ?? "", () =>
+          renderPostBody(db, post.body),
+        ),
     coverPicture(db, post, "content"),
     // The share image Carrel set (site-api's image and imageAlt search fields), read the way the cover is.
     coverPicture(

@@ -45,7 +45,7 @@ const line = (over: Partial<Line>): Line => ({
   ...over,
 });
 
-describe("billing_line_items shape (migration 0100, real sqlite)", () => {
+describe("billing_line_items shape (migration 0101, real sqlite)", () => {
   it("accepts a well-formed line of every type", async () => {
     const db = await seeded();
     await db.insert(schema.billingLineItems).values([
