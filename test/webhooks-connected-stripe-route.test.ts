@@ -56,9 +56,14 @@ const { cloudflareContext } = await import("@dustinedwards/site-runtime/context"
 const schema = await import("~/db/schema");
 
 /** `payout.paid` is a type the processor does not handle, so it takes the claim-only branch. */
-function connectedEvent(eventId: string, account: string | null = STRIPE_USER_ID) {
+function connectedEvent(
+  eventId: string,
+  account: string | null = STRIPE_USER_ID,
+  livemode?: boolean,
+) {
   return JSON.stringify({
     id: eventId,
+    ...(livemode === undefined ? {} : { livemode }),
     type: "payout.paid",
     account,
     created: Math.floor(RECEIVED_AT.getTime() / 1000),
@@ -181,7 +186,7 @@ describe("connected webhook: the sandbox endpoint's secret on the same URL", () 
   it("accepts an event the sandbox endpoint signed, and still the live endpoint's", async () => {
     const db = await seed();
     const sandbox = await call(
-      signedRequest(connectedEvent("evt_sandbox"), TEST_SECRET),
+      signedRequest(connectedEvent("evt_sandbox", STRIPE_USER_ID, false), TEST_SECRET),
       WEBHOOK_SECRET,
       TEST_SECRET,
     );
@@ -201,10 +206,24 @@ describe("connected webhook: the sandbox endpoint's secret on the same URL", () 
     expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
   });
 
+  it.each([undefined, true])(
+    "refuses a sandbox-signed event that says livemode %s, so that secret cannot reach the live ledger",
+    async (livemode) => {
+      const db = await seed();
+      const res = await call(
+        signedRequest(connectedEvent("evt_forged", STRIPE_USER_ID, livemode), TEST_SECRET),
+        WEBHOOK_SECRET,
+        TEST_SECRET,
+      );
+      expect(res.status).toBe(400);
+      expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
+    },
+  );
+
   it("works with only the sandbox endpoint's secret set", async () => {
     await seed();
     const res = await call(
-      signedRequest(connectedEvent("evt_only_sandbox"), TEST_SECRET),
+      signedRequest(connectedEvent("evt_only_sandbox", STRIPE_USER_ID, false), TEST_SECRET),
       undefined,
       TEST_SECRET,
     );

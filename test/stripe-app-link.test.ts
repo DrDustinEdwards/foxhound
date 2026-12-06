@@ -7,14 +7,23 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // A live install joins the person's active account (owners only), or a new one; a sandbox install always gets its
 // own billing-exempt account with customer emails off; a link token and a claim are good for 30 minutes.
 
-const harness = vi.hoisted(() => ({ db: null as unknown, applied: true }));
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  applied: true,
+  // The keys the money Durable Object has stored for good: a key it has seen is a replay, applied false.
+  keys: new Set<string>(),
+}));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
 vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
-    if (!harness.applied) return { applied: false };
+  executeMoneyWrite: async (
+    _env: Env,
+    write: { idempotencyKey: string; build: (db: unknown) => unknown[] },
+  ) => {
+    if (!harness.applied || harness.keys.has(write.idempotencyKey)) return { applied: false };
+    harness.keys.add(write.idempotencyKey);
     await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
       write.build(harness.db),
     );
@@ -48,6 +57,7 @@ beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
   harness.applied = true;
+  harness.keys.clear();
   sqlite
     .prepare(
       "INSERT INTO user (id, name, email) VALUES ('u_owner', 'O', 'owner@example.com'), ('u_member', 'M', 'member@example.com'), ('u_new', 'N', 'new@example.com'), ('u_stranger', 'S', 'stranger@example.com')",
@@ -104,13 +114,33 @@ describe("the claim", () => {
     expect(await pendingClaim(env, live)).toBeNull();
   });
 
-  it("reports a write that did not apply as held elsewhere", async () => {
+  it("reports another account's live attachment as held elsewhere, and keeps the claim to retry", async () => {
     await requestLink(env, "u_owner", "a1", live);
-    harness.applied = false;
+    // Another account attaches the Stripe account after the claim was made.
+    sqlite
+      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)")
+      .run();
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_other', 'a2', 'acct_live', 'app', 1, 1, 1000, 1000)",
+      )
+      .run();
     expect(await confirmLink(env, live, "usr_1")).toEqual({
       ok: false,
       plan: { kind: "held_elsewhere" },
     });
+    expect(await pendingClaim(env, live)).not.toBeNull();
+  });
+
+  it("joins again after a disconnect: the second claim is a new write, not a replay of the first", async () => {
+    expect(await linkInstall("u_owner", "a1", live)).toEqual({ ok: true, accountId: "a1" });
+    sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 2000").run();
+    expect(await linkInstall("u_owner", "a1", live)).toEqual({ ok: true, accountId: "a1" });
+    expect(
+      sqlite
+        .prepare("SELECT count(*) AS n FROM stripe_connections WHERE disconnected_at IS NULL")
+        .get(),
+    ).toEqual({ n: 1 });
   });
 });
 
@@ -197,7 +227,15 @@ describe("the Stripe user who confirmed", () => {
 
   it("is not recorded when the link is refused", async () => {
     await requestLink(env, "u_owner", "a1", live);
-    harness.applied = false;
+    // Another account attaches the Stripe account after the claim was made.
+    sqlite
+      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)")
+      .run();
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_other', 'a2', 'acct_live', 'app', 1, 1, 1000, 1000)",
+      )
+      .run();
     await confirmLink(env, live, "usr_1");
     expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_app_users").get()).toEqual({ n: 0 });
   });
