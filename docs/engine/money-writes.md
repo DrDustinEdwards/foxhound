@@ -61,8 +61,8 @@ can safely retry.
 - Every money write goes through `executeMoneyWrite`. Never write outcomes or
   billing directly against `db`. Webhook claims and new Stripe connections go
   through it too, with these deliberate exceptions, all plain writes:
-  - Claims for events with no account to bill (`claimUnknownAccount` in
-    `app/lib/webhooks/process.ts`, `claimUnroutableEvent` in
+  - Claims for events with no account to bill (`claimEventWithoutPayload` in
+    `app/lib/webhooks/batches.ts`, called from `app/lib/webhooks/process.ts` and
     `app/lib/billing/platform-webhook.ts`) insert `webhook_events` directly,
     with `account_id` null and no payload, idempotent on the unique index.
   - Disconnect and cancel (`cancelMerchant` and the disconnect batch in

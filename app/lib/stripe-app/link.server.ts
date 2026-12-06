@@ -157,6 +157,7 @@ async function linkInstall(
   userId: string,
   activeAccountId: string | null,
   install: AppInstall,
+  claimId: string,
   now = new Date(),
 ): Promise<LinkResult> {
   const plan = await planLink(env, userId, activeAccountId, install);
@@ -185,7 +186,9 @@ async function linkInstall(
   try {
     const { applied } = await executeMoneyWrite(env, {
       accountId,
-      idempotencyKey: `stripe-app-link:${install.stripeAccountId}:${install.livemode}:${userId}`,
+      // One key per claim, not per person: the key is kept for good on the account's Durable Object, so a key that
+      // repeated across claims would turn a join after a disconnect into a replay that attaches nothing.
+      idempotencyKey: `stripe-app-link:${install.stripeAccountId}:${install.livemode}:${userId}:${claimId}`,
       build: (tx) =>
         plan.kind === "join"
           ? [tx.insert(stripeConnections).values(connection)]
@@ -202,7 +205,9 @@ async function linkInstall(
               tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
             ],
     });
-    if (!applied) return { ok: false, plan: { kind: "held_elsewhere" } };
+    // Not applied means this very claim's write already ran (the key is the claim's): it is attached, not held elsewhere.
+    // Another account holding the Stripe account is the unique index's conflict, caught below.
+    if (!applied) return { ok: true, accountId };
   } catch (err) {
     if (isLiveAttachmentConflict(err)) return { ok: false, plan: { kind: "held_elsewhere" } };
     throw err;
@@ -233,7 +238,8 @@ export async function requestLink(
     .values(claim)
     .onConflictDoUpdate({
       target: [stripeAppLinkClaims.stripeUserId, stripeAppLinkClaims.livemode],
-      set: { userId, activeAccountId, createdAt: now },
+      // A new id per request: it is the claim's nonce in the money write's idempotency key.
+      set: { id: crypto.randomUUID(), userId, activeAccountId, createdAt: now },
     });
   return plan;
 }
@@ -248,6 +254,7 @@ const claimFor = (install: AppInstall) =>
 export async function pendingClaim(env: Env, install: AppInstall, now = Date.now()) {
   const [row] = await getDb(env)
     .select({
+      id: stripeAppLinkClaims.id,
       userId: stripeAppLinkClaims.userId,
       activeAccountId: stripeAppLinkClaims.activeAccountId,
       email: user.email,
@@ -272,7 +279,14 @@ export async function confirmLink(
 ): Promise<LinkResult | null> {
   const claim = await pendingClaim(env, install, now.getTime());
   if (!claim) return null;
-  const result = await linkInstall(env, claim.userId, claim.activeAccountId, install, now);
+  const result = await linkInstall(
+    env,
+    claim.userId,
+    claim.activeAccountId,
+    install,
+    claim.id,
+    now,
+  );
   const db = getDb(env);
   if (result.ok) {
     const caller = {
@@ -294,7 +308,8 @@ export async function confirmLink(
         set: { accountId: caller.accountId, userId: caller.userId, createdAt: now },
       });
   }
-  await db.delete(stripeAppLinkClaims).where(claimFor(install));
+  // The claim goes only once it attached: a refusal leaves it to be retried or to expire.
+  if (result.ok) await db.delete(stripeAppLinkClaims).where(claimFor(install));
   return result;
 }
 

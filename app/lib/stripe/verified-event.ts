@@ -56,25 +56,42 @@ async function reportBadSignature(
 async function verifyStripeRequest(
   request: Request,
   env: Env,
-  secrets: (string | undefined)[],
+  secrets: { secret: string | undefined; sandboxOnly: boolean }[],
   endpoint: string,
 ): Promise<Stripe.Event | Response> {
   if (request.method !== "POST") {
     return new Response("method not allowed", { status: 405 });
   }
-  const configured = secrets.filter((s): s is string => !!s);
+  const configured = secrets.filter((s) => !!s.secret) as {
+    secret: string;
+    sandboxOnly: boolean;
+  }[];
   if (configured.length === 0) {
     return new Response("webhook not configured", { status: 500 });
   }
   const payload = await readText(request, WEBHOOK_BODY_MAX_BYTES);
   const signature = request.headers.get("stripe-signature") ?? "";
   let failure: unknown;
-  for (const secret of configured) {
+  for (const { secret, sandboxOnly } of configured) {
+    let event: Stripe.Event;
     try {
-      return await constructStripeEvent(env, payload, signature, secret);
+      event = await constructStripeEvent(env, payload, signature, secret);
     } catch (err) {
       failure = err;
+      continue;
     }
+    // The mode follows the secret that signed the event, never the body: the sandbox endpoint's secret
+    // may only produce a sandbox event, so whoever holds it cannot sign a body with livemode true (or
+    // none, which the processor reads as live) and reach the live ledger.
+    if (sandboxOnly && event.livemode !== false) {
+      logEvent(
+        "stripe_webhook_mode_mismatch",
+        { endpoint, event_id: event.id, livemode: event.livemode ?? null },
+        { level: "error" },
+      );
+      return new Response("invalid signature", { status: 400 });
+    }
+    return event;
   }
   await reportBadSignature(env, endpoint, failure, signature.length > 0);
   return new Response("invalid signature", { status: 400 });
@@ -111,7 +128,13 @@ export function stripeWebhookRoute(options: {
       const event = await verifyStripeRequest(
         request,
         env,
-        [env[options.secretKey], ...(options.alsoSecretKeys ?? []).map((key) => env[key])],
+        [
+          { secret: env[options.secretKey], sandboxOnly: false },
+          ...(options.alsoSecretKeys ?? []).map((key) => ({
+            secret: env[key],
+            sandboxOnly: key === "STRIPE_TEST_WEBHOOK_SECRET",
+          })),
+        ],
         options.endpoint,
       );
       if (event instanceof Response) return event;
