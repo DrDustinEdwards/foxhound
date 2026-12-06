@@ -65,7 +65,7 @@ describe("recovery tick: processing gate", () => {
   });
 });
 
-describe("recovery tick: one step per payment, silent-first", () => {
+describe("recovery tick: one step per payment, earliest due", () => {
   it("uses next_retry_at as the effective due time when a send was rescheduled", () => {
     const rows = [
       row({
@@ -84,6 +84,18 @@ describe("recovery tick: one step per payment, silent-first", () => {
     ];
     // fresh's effective time (Jul 3) beats resched's next_retry_at (Jul 5).
     expect(chooseStepsPerPayment(rows).map((c) => c.stepId)).toEqual(["fresh"]);
+  });
+
+  it("breaks a tie on the due time by the lower step number, whatever order the rows arrive in", () => {
+    const at = new Date("2026-07-01T00:00:00.000Z");
+    const rows = [
+      row({ stepId: "later_step", failedPaymentId: "fp_T", scheduledAt: at, stepNumber: 3 }),
+      row({ stepId: "earlier_step", failedPaymentId: "fp_T", scheduledAt: at, stepNumber: 2 }),
+    ];
+    expect(chooseStepsPerPayment(rows).map((c) => c.stepId)).toEqual(["earlier_step"]);
+    expect(chooseStepsPerPayment([...rows].reverse()).map((c) => c.stepId)).toEqual([
+      "earlier_step",
+    ]);
   });
 });
 

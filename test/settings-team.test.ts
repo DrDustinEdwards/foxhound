@@ -228,10 +228,15 @@ describe("inviting a teammate", () => {
   });
 
   it("a non-owner, an empty address, or a removal sends nothing", async () => {
-    await post({ email: INVITEE }, "member");
-    await post({ email: "" });
+    const asMember = await post({ email: INVITEE }, "member");
+    expect(asMember.status).toBe(403);
+    expect(asMember.body.inviteUrl).toBeNull();
+    const empty = await post({ email: "" });
+    expect(empty.status).toBe(400);
+    expect(empty.body.inviteUrl).toBeNull();
     await post({ _action: "remove", memberId: "nobody" });
     expect(harness.sent).toHaveLength(0);
+    expect(pendingCount()).toBe(0);
   });
 
   it("a team name is words, never markup", async () => {

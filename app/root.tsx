@@ -24,9 +24,8 @@ import {
   errorWords,
 } from "./components/error-view";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { cloudflareBeaconPinned, searchForAgentsMeta } from "@dustinedwards/site-runtime/csp";
 import { useNonce } from "@dustinedwards/site-runtime/nonce";
-import { SITE_ORIGIN, WEB_ANALYTICS_BEACON, WEB_ANALYTICS_TOKEN } from "./lib/seo/jsonld";
+import { AGENT_SEARCH_META, BEACON_SCRIPT } from "./lib/web-analytics";
 import { PRELOADS } from "./lib/preloads";
 import { DEFAULT_THEME } from "./lib/theme";
 import { usePageHydrates, usePrivatePage } from "./lib/page-hydrates";
@@ -107,17 +106,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
         {/* Every page leaves with no-transform (workers/app.ts), so Cloudflare adds neither of these and a public page
             writes them itself: the Search for Agents lines and the Web Analytics beacon. A private page has neither. */}
-        {privatePage
-          ? null
-          : searchForAgentsMeta(SITE_ORIGIN).map((line) => <meta key={line.name} {...line} />)}
-        {privatePage ? null : (
-          <script
-            {...cloudflareBeaconPinned(WEB_ANALYTICS_TOKEN)}
-            data-cf-beacon={WEB_ANALYTICS_BEACON}
-            nonce={nonce}
-            suppressHydrationWarning
-          />
-        )}
+        {privatePage ? null : AGENT_SEARCH_META.map((line) => <meta key={line.name} {...line} />)}
+        {privatePage ? null : <script {...BEACON_SCRIPT} nonce={nonce} suppressHydrationWarning />}
       </head>
       <body className="fh-root-block-2">
         <LinkPrefetch exclude={NO_PREFETCH}>{children}</LinkPrefetch>

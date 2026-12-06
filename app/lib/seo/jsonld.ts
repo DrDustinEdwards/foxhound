@@ -13,17 +13,6 @@ import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 /** The production origin, for code that has no Env to ask (and siteUrl's
  *  fallback). Anything that can read Env uses siteUrl(env). */
 export const SITE_ORIGIN = "https://foxhoundapp.com";
-/** The Cloudflare Web Analytics site token for foxhoundapp.com: public, it is in every public page's beacon tag. */
-export const WEB_ANALYTICS_TOKEN = "d8d191afd3c34bfbbcb1a808bfab85bf";
-// The beacon's settings, the ones Cloudflare's own injection wrote. `r: 1` sends each report to this site's own
-// /cdn-cgi/rum: cloudflareinsights.com answers 404 for a zone whose beacon Cloudflare manages (measured 2026-12-06),
-// so without it nothing is counted. Until site-runtime's cloudflareBeaconPinned writes them itself (its next release).
-export const WEB_ANALYTICS_BEACON = JSON.stringify({
-  version: "2024.11.0",
-  token: WEB_ANALYTICS_TOKEN,
-  r: 1,
-  spa: 2,
-});
 
 export function siteUrl(env: Env): string {
   return env.BETTER_AUTH_URL || SITE_ORIGIN;

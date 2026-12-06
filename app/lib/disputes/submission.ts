@@ -77,7 +77,8 @@ async function uploadEvidenceFilesToStripe(
       const slot = STRIPE_FILE_SLOTS[file.slot ?? i];
       if (slot) slots[slot] = created.id;
     } catch (error) {
-      console.error("dispute evidence file upload to Stripe failed", { name: file.name }, error);
+      // The file name is the merchant's own and can carry a customer's name, so the log carries its position only.
+      console.error("dispute evidence file upload to Stripe failed", { index: i }, error);
     }
   }
   return slots;
