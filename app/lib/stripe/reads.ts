@@ -36,7 +36,7 @@ export const AUDIT_READ_ROW_CAP = 2_000;
  * Like collectPaginated, but stops at `cap` rows. `truncated` is true only when the list had a row past
  * the cap, so a list of exactly `cap` rows is complete.
  */
-export async function collectCapped<T, R>(
+async function collectCapped<T, R>(
   list: AsyncIterable<T>,
   narrow: (item: T) => R,
   cap: number = AUDIT_READ_ROW_CAP,
