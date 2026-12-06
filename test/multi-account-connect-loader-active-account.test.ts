@@ -121,4 +121,24 @@ describe("/connect loader names the active account", () => {
 
     expect(result.hasConnection).toBe(false);
   });
+
+  it("reports a connection held by the MARKED account, and one held by both", async () => {
+    const connect = (id: string, accountId: string, stripeUserId: string) =>
+      sqlite
+        .prepare(
+          "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, connected_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .run(id, accountId, stripeUserId, "enc", 1_000, 1_000);
+    const load = async () =>
+      (await connectLoader({
+        request: signedInRequest(),
+        context: fakeContext,
+        params: {},
+      } as unknown as Parameters<typeof connectLoader>[0])) as { hasConnection: boolean };
+
+    connect("conn_marked", MARKED, "acct_stripe_marked");
+    expect((await load()).hasConnection).toBe(true);
+    connect("conn_earliest", EARLIEST, "acct_stripe_earliest");
+    expect((await load()).hasConnection).toBe(true);
+  });
 });

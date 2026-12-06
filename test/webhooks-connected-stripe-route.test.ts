@@ -313,6 +313,22 @@ describe("connected webhook: a valid event", () => {
     expect(await db.select().from(schema.webhookEvents)).toHaveLength(1);
   });
 
+  it("claims an event for a Stripe account no connection holds against no account, and ignores it", async () => {
+    const db = await seed({ connected: false });
+    const res = await call(signedRequest(connectedEvent("evt_unknown_account")), WEBHOOK_SECRET);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ received: true, outcome: "ignored" });
+    const rows = await db.select().from(schema.webhookEvents);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].stripeEventId).toBe("evt_unknown_account");
+    expect(rows[0].accountId).toBeNull();
+    // The same event again is ignored the same way and claims nothing new.
+    const again = await call(signedRequest(connectedEvent("evt_unknown_account")), WEBHOOK_SECRET);
+    expect(await again.json()).toEqual({ received: true, outcome: "ignored" });
+    expect(await db.select().from(schema.webhookEvents)).toHaveLength(1);
+  });
+
   it("ignores an event carrying no connected account, without claiming", async () => {
     const db = await seed();
     const res = await call(signedRequest(connectedEvent("evt_no_account", null)), WEBHOOK_SECRET);
