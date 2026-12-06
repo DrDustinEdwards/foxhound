@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// These tests exercise charging itself, so the hard-rule-12 switch is on here.
+// These tests exercise charging itself, so the platform charges switch (PLATFORM_CHARGES_ENABLED, app/lib/billing/charges-switch.ts) is on here.
 vi.mock("~/lib/billing/charges-switch", () => ({ PLATFORM_CHARGES_ENABLED: true }));
 
 // A billable account with no platform customer gets one (with the billing email) and an invoice against it.
