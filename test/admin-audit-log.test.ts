@@ -76,9 +76,27 @@ function postTo(url: string, fields: Record<string, string>) {
   return new Request(url, { method: "POST", body });
 }
 
+/** D1 runs a batch as one transaction; the shared shim does not, so a test that needs that makes it so. */
+function makeBatchTransactional(made: ReturnType<typeof createInMemoryDb>) {
+  (made.db as unknown as { batch: (s: unknown[]) => Promise<unknown[]> }).batch = async (stmts) => {
+    made.sqlite.exec("BEGIN");
+    try {
+      const results: unknown[] = [];
+      for (const stmt of stmts) results.push(await (stmt as Promise<unknown>));
+      made.sqlite.exec("COMMIT");
+      return results;
+    } catch (err) {
+      made.sqlite.exec("ROLLBACK");
+      throw err;
+    }
+  };
+}
+
 describe("the cron toggles write the audit row with the change", () => {
   it("/admin/crons: a failed audit insert leaves the cron's enabled state untouched", async () => {
-    const { db, sqlite } = createInMemoryDb();
+    const made = createInMemoryDb();
+    makeBatchTransactional(made);
+    const { db, sqlite } = made;
     harness.db = db;
     sqlite.exec("drop table admin_audit_log");
 
@@ -127,21 +145,7 @@ describe("an admin change on the merchant page never stands without its audit ro
   beforeEach(() => {
     const made = createInMemoryDb();
     sqlite = made.sqlite;
-    // D1 runs a batch as one transaction; the shared shim does not, so this one does.
-    (made.db as unknown as { batch: (s: unknown[]) => Promise<unknown[]> }).batch = async (
-      stmts,
-    ) => {
-      sqlite.exec("BEGIN");
-      try {
-        const results: unknown[] = [];
-        for (const stmt of stmts) results.push(await (stmt as Promise<unknown>));
-        sqlite.exec("COMMIT");
-        return results;
-      } catch (err) {
-        sqlite.exec("ROLLBACK");
-        throw err;
-      }
-    };
+    makeBatchTransactional(made);
     harness.db = made.db;
     sqlite
       .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'Acme', 1000)")

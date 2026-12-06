@@ -4,6 +4,7 @@
 import { and, desc, eq, gte, inArray, max, ne } from "drizzle-orm";
 
 import type { Db } from "~/db";
+import { buildAdminAuditLogInsert, type LogAdminActionInput } from "~/lib/admin/audit.server";
 import { CRON_JOBS } from "~/lib/cron/registry";
 import { cronConfig, cronRunLog, cronRuns } from "~/db";
 import { cronRunId } from "~/lib/admin/crons";
@@ -107,22 +108,28 @@ export function isKnownCronName(cronName: string): boolean {
   return CRON_JOBS.some((job) => job.name === cronName);
 }
 
-/** Upsert by hand: cron_config's primary key is the name itself, so select-then-insert-or-update reads clearer for a low-frequency admin action. Not a money write: plain db call, no DO. */
-export async function setCronEnabled(db: Db, cronName: string, enabled: boolean): Promise<void> {
+/**
+ * Turns one cron on or off in a single upsert, so two admins creating the first row cannot collide, and commits the
+ * admin's audit row in the same batch when there is one: a change never stands without its record, and a record
+ * never stands for a change that did not happen. Not a money write: plain db call, no DO.
+ */
+export async function setCronEnabled(
+  db: Db,
+  cronName: string,
+  enabled: boolean,
+  audit?: LogAdminActionInput,
+): Promise<void> {
   if (!isKnownCronName(cronName)) {
     throw new Error(`unknown cron name: ${cronName}`);
   }
-  const existing = await db
-    .select()
-    .from(cronConfig)
-    .where(eq(cronConfig.cronName, cronName))
-    .limit(1);
-  if (existing.length > 0) {
-    await db
-      .update(cronConfig)
-      .set({ enabled, updatedAt: new Date() })
-      .where(eq(cronConfig.cronName, cronName));
-  } else {
-    await db.insert(cronConfig).values({ cronName, enabled, updatedAt: new Date() });
+  const now = new Date();
+  const upsert = db
+    .insert(cronConfig)
+    .values({ cronName, enabled, updatedAt: now })
+    .onConflictDoUpdate({ target: cronConfig.cronName, set: { enabled, updatedAt: now } });
+  if (!audit) {
+    await upsert;
+    return;
   }
+  await db.batch([upsert, buildAdminAuditLogInsert(db, audit).statement]);
 }

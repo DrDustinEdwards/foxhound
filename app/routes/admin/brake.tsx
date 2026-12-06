@@ -13,7 +13,6 @@ import { Time } from "capsomer/react/time";
 import { ConfirmPhraseField } from "~/components/admin-confirm-phrase";
 import { BADGE_PILL } from "~/lib/recovery/labels";
 import { getDb } from "~/db";
-import { logAdminAction } from "~/lib/admin/audit.server";
 import {
   BRAKE_CONFIRM_PHRASES,
   engageResultMessage,
@@ -110,13 +109,12 @@ export async function action({ context, request }: Route.ActionArgs) {
   }
 
   const nextEnabled = intent === "tick-enable";
-  // INTENT before STATE, as applyBrakeTransition does: if the audit insert fails, nothing has changed and there is nothing to have recorded. The other way round, a failed insert would leave the tick's enabled state flipped with no record that anyone flipped it.
-  await logAdminAction(db, {
+  // The change and its audit row commit in one batch: a failed audit write leaves the tick as it was.
+  await setCronEnabled(db, RECOVERY_TICK_CRON_NAME, nextEnabled, {
     actorEmail: auth.email,
     action: nextEnabled ? "cron.enable" : "cron.disable",
     metadata: { cronName: RECOVERY_TICK_CRON_NAME, via: "brake-panel" },
   });
-  await setCronEnabled(db, RECOVERY_TICK_CRON_NAME, nextEnabled);
   return data<AdminActionResult>({
     ok: true,
     message: nextEnabled
