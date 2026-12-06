@@ -50,7 +50,7 @@ describe("memoRender", () => {
     expect(render).toHaveBeenCalledTimes(3);
   });
 
-  it("does not read a row older than a week", async () => {
+  it("does not read a row older than an hour", async () => {
     const { db } = createInMemoryDb();
     const { ctx, settle } = context();
     const render = vi.fn(async () => "x");

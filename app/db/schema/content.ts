@@ -90,7 +90,7 @@ export const blogPostVersions = sqliteTable(
 
 // Prelum's HTML for a blog post a cache miss would render again. The page is stored at the edge, but each data center keeps its
 // own copy, so a post nobody has read there yet renders its Markdown again. The key is Prelum's RENDER_VERSION, the scope and a
-// hash of the post's Markdown, so an edit or an upgrade never finds a stale row; a row older than a week is not read (a linked
+// hash of the post's Markdown, so an edit or an upgrade never finds a stale row; a row older than an hour is not read (a linked
 // post's title or a picture's size may have changed) and app/lib/blog/render-memo.server.ts prunes the old ones.
 export const renderMemo = sqliteTable(
   "render_memo",
