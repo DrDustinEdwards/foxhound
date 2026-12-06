@@ -368,7 +368,7 @@ describe("the callback refuses before it exchanges, and every exit clears the st
     expect(exchanged).toBe(false);
   });
 
-  it.each([CONNECT_ACTION, ADD_ACCOUNT_ACTION])(
+  it.each([CONNECT_ACTION, ADD_ACCOUNT_ACTION] as const)(
     "the audit callback refuses a %s state even when its cookie matches, and exchanges nothing",
     async (action) => {
       let exchanged = false;

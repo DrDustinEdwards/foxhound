@@ -204,10 +204,11 @@ describe("the merchant page cannot cancel without the typed word", () => {
       .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'Acme', 1000)")
       .run();
     // The merchants list owns the cancel; the detail page's action has no such intent.
-    for (const fields of [
+    const posts: Record<string, string>[] = [
       { intent: "cancel", accountId: "acc_1" },
       { intent: "cancel", accountId: "acc_1", confirm: "nope" },
-    ]) {
+    ];
+    for (const fields of posts) {
       const result = (await postMerchant(fields, merchantsAction)) as {
         data: { ok: boolean; error?: string };
       };
