@@ -31,8 +31,9 @@ export function hasActiveRecoverySignal(recoverySignals: unknown): boolean {
   return typeof activeRecoveryId === "string" && activeRecoveryId.length > 0;
 }
 
+/** The keys the live sync writes (buildDisputeSignals in signals.ts). */
 interface DisputeSignalsShape {
-  openDisputesCount?: number;
+  disputeCount?: number;
   wonCount?: number;
   lostCount?: number;
 }
@@ -40,7 +41,7 @@ interface DisputeSignalsShape {
 export function hasDisputeHistorySignal(disputeSignals: unknown): boolean {
   if (!disputeSignals || typeof disputeSignals !== "object") return false;
   const s = disputeSignals as DisputeSignalsShape;
-  return (s.openDisputesCount ?? 0) > 0 || (s.wonCount ?? 0) > 0 || (s.lostCount ?? 0) > 0;
+  return (s.disputeCount ?? 0) > 0 || (s.wonCount ?? 0) > 0 || (s.lostCount ?? 0) > 0;
 }
 
 export type PlanPillTone = "info" | "nodata";

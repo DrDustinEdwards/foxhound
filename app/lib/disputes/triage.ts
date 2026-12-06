@@ -177,15 +177,22 @@ export function disputeContextColumns(context: DisputeContext, triage: TriageRes
 
 export type DisputeContextColumns = ReturnType<typeof disputeContextColumns>;
 
+const CARD_CHECK_WORDS: Record<string, string> = {
+  pass: "Pass",
+  fail: "Fail",
+  unavailable: "Unavailable",
+  unchecked: "Not checked",
+  "n/a": "Not checked",
+};
+
+/** A bare check ("pass", the CVV) or the stored AVS pair ("line1:pass zip:fail"), in words. */
 export function humanCardCheck(raw: string | null): string {
   if (!raw) return "Unavailable";
-  const map: Record<string, string> = {
-    pass: "Pass",
-    fail: "Fail",
-    unavailable: "Unavailable",
-    unchecked: "Not checked",
-  };
-  return map[raw] ?? raw;
+  const pair = /^line1:(\S+) zip:(\S+)$/.exec(raw);
+  if (pair) {
+    return `Address ${CARD_CHECK_WORDS[pair[1]] ?? pair[1]}, ZIP ${CARD_CHECK_WORDS[pair[2]] ?? pair[2]}`;
+  }
+  return CARD_CHECK_WORDS[raw] ?? raw;
 }
 
 export function humanSmartDisputes(raw: string | null): string {
