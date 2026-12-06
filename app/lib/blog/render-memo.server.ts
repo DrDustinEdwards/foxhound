@@ -1,18 +1,20 @@
 // A render stored for the next cache miss. A public page is stored at the edge, but each data center keeps its own copy, so a
 // page nobody has read there yet renders again, and rendering a post's Markdown is most of what a miss costs. The first render is
-// stored in D1 and every later miss reads it. The key holds Prelum's RENDER_VERSION and a hash of the source, so an edit or an
-// upgrade reads nothing stale; the one-hour age limit bounds what a renamed linked post, a picture's new size, a change to this
-// site's own diagrams or media rules, or a write's edge purge (which does not reach this table) could leave behind.
+// stored in D1 and every later miss reads it.
+//
+// It is exactly as fresh as the edge copy: the Renderer's purge (workers/app.ts) calls markRenderMemoPurged, so any write that
+// drops the stored pages (a post edit, a media library change, a rename) drops these renders too. The key holds Prelum's
+// RENDER_VERSION, the Worker's deployed version (this site's diagram and media rules) and a hash of the post's Markdown.
 import { RENDER_VERSION } from "@drdustinedwards/site-helpers/render/nomath";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { renderMemo } from "~/db";
 
-/** A stored render older than this is not read. */
-export const RENDER_MEMO_MAX_AGE_MS = 60 * 60 * 1000;
-/** Rows older than this are deleted. */
+import { RENDER_MEMO_PURGE_KEY } from "./render-memo-purge.server";
+
+/** Rows older than this are deleted. This only keeps the table small: a row's freshness is the purge mark, not its age. */
 export const RENDER_MEMO_PRUNE_AFTER_MS = 24 * 60 * 60 * 1000;
 /** One write in this many also prunes old rows. */
 const PRUNE_ONE_IN = 200;
@@ -28,47 +30,43 @@ function failed(step: "read" | "write", error: unknown): void {
 
 /**
  * `render()`'s result for `source`, from the stored copy when there is one. The result is stored as JSON, so it holds only
- * what JSON keeps. A store that fails to read or write costs only the saved time: the page still renders.
+ * what JSON keeps. A store that fails to read or write costs only the saved time: the page still renders. A row is stamped
+ * with when its render began, so a render that started before a write and finished after the purge is never read.
  * @param scope names what is rendered, so two kinds of text with the same words do not share a row
+ * @param version the deployed Worker's version id (`env.CF_VERSION_METADATA.id`): a deploy may change this site's render code
  */
 export async function memoRender<T>(
   db: Db,
   ctx: Pick<ExecutionContext, "waitUntil">,
   scope: string,
   source: string,
+  version: string,
   render: () => Promise<T>,
-  now: number = Date.now(),
+  started: number = Date.now(),
 ): Promise<T> {
-  const key = `${RENDER_VERSION}:${scope}:${await sha256Hex(source)}`;
+  const key = `${RENDER_VERSION}:${version}:${scope}:${await sha256Hex(source)}`;
+  const kind = scope.split("/")[0];
   try {
     const [row] = await db
       .select({ value: renderMemo.value })
       .from(renderMemo)
       .where(
-        and(
-          eq(renderMemo.key, key),
-          gt(renderMemo.createdAt, new Date(now - RENDER_MEMO_MAX_AGE_MS)),
-        ),
+        sql`${renderMemo.key} = ${key} AND ${renderMemo.createdAt} >= COALESCE((SELECT created_at FROM render_memo WHERE key = ${RENDER_MEMO_PURGE_KEY}), 0)`,
       )
       .limit(1);
     if (row) {
-      logEvent("render_memo", { scope: scope.split("/")[0], hit: true });
+      logEvent("render_memo", { scope: kind, hit: true });
       return JSON.parse(row.value) as T;
     }
   } catch (error) {
     failed("read", error);
   }
-  const started = Date.now();
   const result = await render();
-  logEvent("render_memo", {
-    scope: scope.split("/")[0],
-    hit: false,
-    renderMs: Date.now() - started,
-  });
+  logEvent("render_memo", { scope: kind, hit: false, renderMs: Date.now() - started });
   ctx.waitUntil(
     (async () => {
       try {
-        const createdAt = new Date(now);
+        const createdAt = new Date(started);
         const value = JSON.stringify(result);
         await db
           .insert(renderMemo)
@@ -77,7 +75,9 @@ export async function memoRender<T>(
         if (Math.random() * PRUNE_ONE_IN < 1) {
           await db
             .delete(renderMemo)
-            .where(lt(renderMemo.createdAt, new Date(now - RENDER_MEMO_PRUNE_AFTER_MS)));
+            .where(
+              sql`${renderMemo.key} != ${RENDER_MEMO_PURGE_KEY} AND ${renderMemo.createdAt} < ${Date.now() - RENDER_MEMO_PRUNE_AFTER_MS}`,
+            );
         }
       } catch (error) {
         failed("write", error);

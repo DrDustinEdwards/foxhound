@@ -64,7 +64,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     // A Carrel preview renders its draft as it is; a published post reads the render another data center stored.
     context.get(draftPostContext)
       ? renderPostBody(db, post.body)
-      : memoRender(db, ctx, `blog/${post.slug}`, post.body, () => renderPostBody(db, post.body)),
+      : memoRender(db, ctx, `blog/${post.slug}`, post.body, env.CF_VERSION_METADATA?.id ?? "", () =>
+          renderPostBody(db, post.body),
+        ),
     coverPicture(db, post, "content"),
     // The share image Carrel set (site-api's image and imageAlt search fields), read the way the cover is.
     coverPicture(
