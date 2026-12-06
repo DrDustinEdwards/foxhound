@@ -34,8 +34,8 @@ import {
 } from "./schema";
 
 // The single source of truth for the billable sets (PRICING.md, SCHEMA.md spine #3); no other module reimplements these predicates.
-// A recovery bills only when ALL hold: attributed to a Foxhound action (attribution_kind is in BILLABLE_ATTRIBUTION_KINDS, the allow-list app/lib/recovery/attribution.ts's isBillableAttribution uses; an allow-list so a new kind fails closed); matured >= RECOVERY_MATURITY_DAYS (recovered_at <= asOf - maturity); not refunded, not disputed, not soft-deleted; not already billed (no billing_line_item references it); the account is billing-eligible (not exempt, not paused, not a demo account); and no billing exemption forgave it (exemptionForgaveRecovery below).
-// A won dispute bills only when Foxhound drafted AND submitted the evidence (PRICING.md rev 3): a dispute_approvals row (the merchant's sign-off) AND disputes.submitted_at set (written only after Stripe accepted the submission; app/lib/disputes/approval.ts buildSubmissionConfirmationBatch). A merchant-fought or auto-resolved win has neither and yields ZERO fee, even though its state is resolved_won. Also: resolved_won by asOf, not previously billed, the account billing-eligible, and no exemption forgave it (exemptionForgaveDispute below).
+// A recovery bills only when ALL hold: attributed to a Foxhound action (attribution_kind is in BILLABLE_ATTRIBUTION_KINDS, the allow-list app/lib/recovery/attribution.ts's isBillableAttribution uses; an allow-list so a new kind fails closed); matured >= RECOVERY_MATURITY_DAYS (recovered_at <= asOf - maturity); not refunded, not disputed, not soft-deleted; not already billed (no billing_line_item references it); the account is billing-eligible (not exempt, not paused, not a demo account); and no billing exemption forgave it (exemptionDidNotForgiveRecovery below).
+// A won dispute bills only when Foxhound drafted AND submitted the evidence (PRICING.md rev 3): a dispute_approvals row (the merchant's sign-off) AND disputes.submitted_at set (written only after Stripe accepted the submission; app/lib/disputes/approval.ts buildSubmissionConfirmationBatch). A merchant-fought or auto-resolved win has neither and yields ZERO fee, even though its state is resolved_won. Also: resolved_won by asOf, not previously billed, the account billing-eligible, and no exemption forgave it (exemptionDidNotForgiveDispute below).
 // AN EXEMPTION FORGIVES. A fee is forgiven when an exempt stretch (billing_exemption_periods, [started_at, ended_at)) covered the moment it was earned, or any moment it was due and unbilled: from maturity (a recovery) or resolution (a dispute) up to asOf. Only stretches that had started by asOf count, so a run never forgives on an exemption set after it.
 
 /** Account-level billing gate (PRICING.md: billing_exempt / processing_paused honored in the billable query itself; demo accounts never bill). Applied via an inner join on accounts in every billable query below. */
@@ -57,8 +57,8 @@ function stretchOfRowNotEndedBy(rowAccountId: AnyColumn, from: AnyColumn | SQL):
   ) as SQL;
 }
 
-/** A recovery is forgiven when an exempt stretch covered its recovery moment, or any moment from maturity to asOf. */
-export function exemptionForgaveRecovery(asOfMs: number): SQL {
+/** TRUE when no fee was forgiven for the recovery, the condition a billable recovery must meet. A recovery is forgiven when an exempt stretch covered its recovery moment, or any moment from maturity to asOf; the predicate is the NOT EXISTS of that, so it is not a test for "forgiven". */
+export function exemptionDidNotForgiveRecovery(asOfMs: number): SQL {
   const maturedAt = sql`${recoveredPayments.recoveredAt} + ${RECOVERY_MATURITY_MS}`;
   return notExists(
     qb
@@ -79,8 +79,8 @@ export function exemptionForgaveRecovery(asOfMs: number): SQL {
   );
 }
 
-/** A dispute win is forgiven when an exempt stretch covered any moment from resolution to asOf. */
-function exemptionForgaveDispute(asOfMs: number): SQL {
+/** TRUE when no fee was forgiven for the dispute win, the condition a billable dispute must meet. A win is forgiven when an exempt stretch covered any moment from resolution to asOf; the predicate is the NOT EXISTS of that, so it is not a test for "forgiven". */
+function exemptionDidNotForgiveDispute(asOfMs: number): SQL {
   return notExists(
     qb
       .select({ one: sql`1` })
@@ -94,7 +94,7 @@ function exemptionForgaveDispute(asOfMs: number): SQL {
   );
 }
 
-/** Row-level billable conditions for recoveries, minus the not-already-billed join and exemptionForgaveRecovery. The exemption clause is only valid for unbilled fees (a later exemption would match billed rows), so readers of what to bill next add it. */
+/** Row-level billable conditions for recoveries, minus the not-already-billed join and exemptionDidNotForgiveRecovery. The exemption clause is only valid for unbilled fees (a later exemption would match billed rows), so readers of what to bill next add it. */
 export function billableRecoveryRowConditions(accountId: string, asOfMs: number): SQL {
   const maturityCutoff = new Date(asOfMs - RECOVERY_MATURITY_MS);
   return and(
@@ -117,7 +117,7 @@ export function getBillableRecoveries(db: Db, accountId: string, asOfMs: number)
     .where(
       and(
         billableRecoveryRowConditions(accountId, asOfMs),
-        exemptionForgaveRecovery(asOfMs),
+        exemptionDidNotForgiveRecovery(asOfMs),
         accountBillingEligibleCondition(),
         isNull(billingLineItems.id),
       ),
@@ -130,7 +130,7 @@ function wonFoxhoundDisputeConditions(asOfMs: number): SQL {
     eq(disputes.state, "resolved_won"),
     isNotNull(disputes.submittedAt),
     lte(disputes.resolvedAt, new Date(asOfMs)),
-    exemptionForgaveDispute(asOfMs),
+    exemptionDidNotForgiveDispute(asOfMs),
   ) as SQL;
 }
 
@@ -237,7 +237,7 @@ export function buildGuardedRecoveryLineInsert(db: Db, input: GuardedRecoveryLin
           eq(recoveredPayments.id, input.recoveredPaymentId),
           eq(recoveredPayments.refundedCents, input.refundedCents),
           billableRecoveryRowConditions(input.accountId, input.asOfMs),
-          exemptionForgaveRecovery(input.asOfMs),
+          exemptionDidNotForgiveRecovery(input.asOfMs),
           // The account gate every read applies: a pause or exemption landing after the read stops the line.
           exists(
             qb

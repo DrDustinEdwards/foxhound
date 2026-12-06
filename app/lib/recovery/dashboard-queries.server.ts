@@ -21,7 +21,7 @@ import { inList, likeStartsWith } from "@dustinedwards/site-runtime/d1";
 import { byAccountActive } from "~/db/scope";
 import { stepPendingCondition } from "~/lib/cron/due-steps";
 import { activePrimaryConnectionWhere } from "~/lib/stripe/connections.server";
-import { billableRecoveryRowConditions, exemptionForgaveRecovery } from "~/db/billable";
+import { billableRecoveryRowConditions, exemptionDidNotForgiveRecovery } from "~/db/billable";
 import {
   type Db,
   accounts,
@@ -332,7 +332,7 @@ export async function listBillableRecoveredForRoi(
     billableRecoveryRowConditions(accountId, nowMs),
     // A row already invoiced stays, whatever exemption came later; one not yet
     // invoiced stays only while no billing exemption has forgiven its fee
-    // (app/db/billable.ts, exemptionForgaveRecovery), since it will never be billed.
+    // (app/db/billable.ts, exemptionDidNotForgiveRecovery), since it will never be billed.
     or(
       exists(
         db
@@ -340,7 +340,7 @@ export async function listBillableRecoveredForRoi(
           .from(billingLineItems)
           .where(eq(billingLineItems.recoveredPaymentId, recoveredPayments.id)),
       ),
-      exemptionForgaveRecovery(nowMs),
+      exemptionDidNotForgiveRecovery(nowMs),
     ) as SQL,
   ];
   if (windowStartMs !== null)
