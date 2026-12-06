@@ -149,13 +149,9 @@ export const stripeConnections = sqliteTable(
   },
   (t) => [
     index("stripe_connections_account_idx").on(t.accountId),
-    // ONE LIVE FOXHOUND ACCOUNT PER STRIPE ACCOUNT. Money routing depends on this: `resolveConnection` maps an incoming connected webhook to an account by `stripe_user_id` and the event's mode, so every failed payment, recovered payment, outcome and billing line item for a Stripe account follows whichever row that lookup returns. That is sound only if the live mapping is one-to-one; otherwise two users holding Stripe access to one account could attach it to two Foxhound accounts and the webhook layer would honor the wrong one forever.
-    // SCOPED TO LIVE ROWS: disconnect stamps `disconnected_at` and leaves the row, so a uniqueness rule over the whole table would make the first disconnect a permanent ban on connecting that Stripe account again. Under this WHERE clause a disconnected row is invisible to the constraint and reconnect stays legal.
-    uniqueIndex("stripe_connections_live_stripe_account_uq")
-      .on(t.stripeUserId)
-      .where(sql`${t.disconnectedAt} is null`),
-    // PER MODE: the index above goes in a later contract migration, before the first sandbox install. A test-mode install of a Stripe account is a separate sandbox connection, and its events (livemode
-    // false) route only to it, so it never shares a ledger with the account's live connection.
+    // ONE LIVE FOXHOUND ACCOUNT PER STRIPE ACCOUNT AND MODE. Money routing depends on this: `resolveConnection` maps an incoming connected webhook to an account by `stripe_user_id` and the event's mode, so every failed payment, recovered payment, outcome and billing line item for a Stripe account follows whichever row that lookup returns. That is sound only if the mapping is one-to-one per mode; otherwise two users holding Stripe access to one account could attach it to two Foxhound accounts and the webhook layer would honor the wrong one forever.
+    // SCOPED TO CONNECTED ROWS: disconnect stamps `disconnected_at` and leaves the row, so a uniqueness rule over the whole table would make the first disconnect a permanent ban on connecting that Stripe account again. Under this WHERE clause a disconnected row is invisible to the constraint and reconnect stays legal.
+    // PER MODE: a test-mode install of a Stripe account is a separate sandbox connection, and its events (livemode false) route only to it, so it never shares a ledger with the account's live connection. The earlier index on `stripe_user_id` alone (0020) is dropped by 0099.
     uniqueIndex("stripe_connections_live_stripe_account_mode_uq")
       .on(t.stripeUserId, t.livemode)
       .where(sql`${t.disconnectedAt} is null`),

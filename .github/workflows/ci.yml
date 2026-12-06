@@ -126,8 +126,9 @@ jobs:
         if: steps.tested.outputs.same != 'true'
         run: npm run check:bloat
 
-      # A gate (area 7, D5): a route over .route-weight.json's budget_bytes, or
-      # grown past its baseline, fails the run.
+      # A gate (area 7, D5; two levels, devkit 0.73): a public route over its
+      # .route-weight.json budget fails the run. A signed_in route over budget,
+      # and growth past the baseline, only warn.
       - name: Page weight
         if: steps.tested.outputs.same != 'true'
         run: npm run check:page-weight
