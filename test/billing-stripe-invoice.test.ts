@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// These tests exercise charging itself, so the hard-rule-12 switch is on here.
+// These tests exercise charging itself, so the platform charges switch (PLATFORM_CHARGES_ENABLED, app/lib/billing/charges-switch.ts) is on here.
 vi.mock("~/lib/billing/charges-switch", () => ({ PLATFORM_CHARGES_ENABLED: true }));
 
 // The Stripe client is mocked: these tests assert the call shape (order, params, idempotency keys).

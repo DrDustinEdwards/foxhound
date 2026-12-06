@@ -5,7 +5,7 @@ import { FEE_INVOICE_MAX_RETRY_ATTEMPTS } from "~/lib/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// These tests exercise charging itself, so the hard-rule-12 switch is on here.
+// These tests exercise charging itself, so the platform charges switch (PLATFORM_CHARGES_ENABLED, app/lib/billing/charges-switch.ts) is on here.
 vi.mock("~/lib/billing/charges-switch", () => ({ PLATFORM_CHARGES_ENABLED: true }));
 
 // Stranded invoices: the ledger commits, then the charge fails, so the sweep must retry without double-charging
