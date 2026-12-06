@@ -25,6 +25,18 @@ vi.mock("~/lib/money/execute", () => ({
   },
 }));
 
+// The one function every customer email goes through. Recording its calls is what makes "never sends" checkable.
+vi.mock("~/lib/email/dispatch", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/email/dispatch")>()),
+  processEmailJob: async (
+    ...args: Parameters<(typeof import("~/lib/email/dispatch"))["processEmailJob"]>
+  ) => {
+    harness.sent.push(args);
+    const { processEmailJob } = await importOriginal<typeof import("~/lib/email/dispatch")>();
+    return processEmailJob(...args);
+  },
+}));
+
 vi.mock("~/lib/stripe/encryption", () => ({
   decryptToken: async (_e: unknown, c: string) => `plain:${c}`,
 }));
@@ -208,6 +220,8 @@ describe("the two writers share one dedupe", () => {
     const result = await sendExpiringCardAlerts(sendEnv, RECEIVED);
 
     expect(result.sent).toBe(1);
+    // The recorder sees real sends, so the webhook test's zero above means something.
+    expect(harness.sent).toHaveLength(1);
     expect(alertRows()[0].sentAt).not.toBeNull();
   });
 });

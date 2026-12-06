@@ -1,8 +1,7 @@
 # Data layer (Drizzle + D1)
 
 The Foxhound data layer: Drizzle schema, D1 migrations and query helpers. Design is
-governed by `SCHEMA.md` in Capsid (namespace `foxhound`); how each legacy Recova
-column was carried or dropped is in `docs/schema/legacy-map.md`.
+governed by `SCHEMA.md` in Capsid (namespace `foxhound`).
 
 ## Layout
 
@@ -69,7 +68,7 @@ recreate included) with the command to run it by hand.
 
 Migration `0001` (post-review hardening) adds the win_back_steps account index
 and `currency` columns to `accounts` and `customer_context`; it is purely
-additive (see legacy-map.md).
+additive.
 
 Verified on apply: all tables/indexes present; CHECK constraints reject bad values
 (`engagement_events_type_ck`); the billing line-item unique keys reject a second

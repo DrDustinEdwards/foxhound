@@ -92,8 +92,7 @@ A user can hold many accounts: one active `account_members` row per account
 1. `getSession(env, request)` -> the Better Auth user (or null -> `/login`).
 2. `resolveActiveMembershipFrom` (`app/lib/auth/account.ts`) picks the account:
    the session row's `active_account_id` marker if the user still holds it, else
-   the earliest account with a remembered last-visited page, else the earliest
-   membership.
+   the earliest membership.
 3. No membership -> redirect to `/connect`, where the account is created.
 4. `createAccountForUser` writes the `accounts` row + the owner `account_members`
    row through the money-write Durable Object, partitioned by user, so a
