@@ -1,3 +1,4 @@
+import { churnRateLabel } from "~/lib/dashboard/churn-rate";
 import { ChartPanel } from "capsomer/react/chart-frame";
 import { Empty } from "capsomer/react/empty";
 import { PageHead } from "capsomer/react/page-head";
@@ -133,8 +134,8 @@ export default function Console({ loaderData }: Route.ComponentProps) {
 
             <Panel title="Churn rate" level={3}>
               <p className="fh-mono fh-title cap-num fh-text">
-                {((latest.voluntaryChurnRateBps ?? 0) / 100).toFixed(1)}% voluntary,{" "}
-                {((latest.involuntaryChurnRateBps ?? 0) / 100).toFixed(1)}% involuntary
+                {churnRateLabel(latest.voluntaryChurnRateBps)} voluntary,{" "}
+                {churnRateLabel(latest.involuntaryChurnRateBps)} involuntary
               </p>
             </Panel>
 
