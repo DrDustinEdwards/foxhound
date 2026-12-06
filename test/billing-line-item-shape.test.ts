@@ -5,7 +5,7 @@ import * as schema from "~/db/schema";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// Migration 0100: triggers, because SQLite cannot add a CHECK to an existing table without a rebuild and
+// Migration 0101: triggers, because SQLite cannot add a CHECK to an existing table without a rebuild and
 // the expand-only policy forbids one. They state what the schema comments on billing_line_items promise.
 
 const at = new Date("2026-07-01T00:00:00.000Z");
