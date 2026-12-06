@@ -122,6 +122,8 @@ async function seed(extraPayments = 0) {
       currency: "usd",
       mrrContributionCents: 5000,
       healthScore: 12,
+      // Actionable, so the recommendations view has a row to leak a name from.
+      recommendedAction: "personal_outreach",
       createdAt: NOW,
       updatedAt: NOW,
     });
@@ -564,6 +566,9 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
       view: "recommendations",
     });
     expect(recs.isError, recs.text).toBe(false);
+    // Not an empty list: an empty one would pass the absence checks below whatever the tool returned.
+    expect(recs.data.recommendations).toHaveLength(1);
+    expect(recs.text).toContain(`cus_${MINE}`);
     expect(recs.text).not.toContain("Zebulon");
     expect(recs.text).not.toContain(THEIR_NAME);
   });

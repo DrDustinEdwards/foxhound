@@ -203,7 +203,18 @@ describe("the merchant page cannot cancel without the typed word", () => {
     sqlite
       .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'Acme', 1000)")
       .run();
-    await postMerchant({ intent: "cancel" });
-    expect(accountRow()).toEqual({ exempt: 0, paused: 0, canceled: null });
+    // The merchants list owns the cancel; the detail page's action has no such intent.
+    for (const fields of [
+      { intent: "cancel", accountId: "acc_1" },
+      { intent: "cancel", accountId: "acc_1", confirm: "nope" },
+    ]) {
+      const result = (await postMerchant(fields, merchantsAction)) as {
+        data: { ok: boolean; error?: string };
+      };
+      expect(result.data.ok).toBe(false);
+      expect(result.data.error).toMatch(/to cancel this merchant/);
+      expect(accountRow()).toEqual({ exempt: 0, paused: 0, canceled: null });
+      expect(sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log").get()).toEqual({ n: 0 });
+    }
   });
 });
