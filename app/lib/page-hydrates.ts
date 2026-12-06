@@ -18,3 +18,13 @@ export function usePageHydrates(): boolean {
     matches.some((match) => (match.handle as { hydrate?: boolean } | undefined)?.hydrate === true)
   );
 }
+
+/**
+ * Whether this page is drawn for one reader (`handle = { privatePage: true }`, beside each PRIVATE_PAGE_HEADERS): such a
+ * page carries no Web Analytics beacon and no Search for Agents lines.
+ */
+export function usePrivatePage(): boolean {
+  return useMatches().some(
+    (match) => (match.handle as { privatePage?: boolean } | undefined)?.privatePage === true,
+  );
+}

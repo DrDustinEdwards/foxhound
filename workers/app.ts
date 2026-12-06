@@ -109,6 +109,9 @@ const site = defineSite<Env>({
   serverBuild,
   mode: import.meta.env.MODE,
   withSecurityHeaders,
+  // Every HTML page leaves with no-transform, so the edge edits none and each keeps its ETag; a public page writes the
+  // Web Analytics beacon and the Search for Agents lines itself (app/root.tsx).
+  untransformedPages: true,
   // Foxhound is not part of the Dustin Edwards network: security.txt lists its own contact, as the Security page does.
   securityContact: SUPPORT_EMAIL,
   // One hop to the canonical address: https, the bare host, no trailing slash.
