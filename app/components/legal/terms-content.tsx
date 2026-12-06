@@ -8,10 +8,9 @@ export const TERMS_CONTENT: LegalSection[] = [
     body: (
       <>
         <p>
-          The Services do not let users submit or post content. We may provide you with the
-          opportunity to create, submit, post, display, transmit, perform, publish, distribute, or
-          broadcast content and materials to us or on the Services. Any Contributions you transmit
-          may be treated in accordance with the Services&apos; Privacy Policy.
+          The Services do not let users submit or post content. A file you upload, such as evidence
+          for a dispute, is your own file and is not posted or shown to anyone else through the
+          Services. It is handled in accordance with the Services&apos; Privacy Policy.
         </p>
       </>
     ),
