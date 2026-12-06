@@ -16,10 +16,14 @@ vi.mock("~/db", async (importOriginal) => ({
 const mocks = vi.hoisted(() => ({
   listCustomerTiers: vi.fn(),
   listCustomerDirectory: vi.fn(),
+  customersWithActiveRecovery: vi.fn(),
 }));
 
 vi.mock("~/lib/intelligence/directory.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/intelligence/directory.server")>()),
+  customersWithActiveRecovery: mocks.customersWithActiveRecovery.mockImplementation(
+    async () => new Set(["cus_sample_2"]),
+  ),
   listCustomerTiers: mocks.listCustomerTiers.mockImplementation(async () => ["growth"]),
   listCustomerDirectory: mocks.listCustomerDirectory.mockImplementation(async () => ({
     customers: [
@@ -182,5 +186,8 @@ describe("customers loader", () => {
     expect(data.result.customers[0].stripeCustomerId).toBe("cus_sample_1");
     expect(data.result.customers[0]).not.toHaveProperty("customerEmail");
     expect(JSON.stringify(data)).not.toContain("owner@example.com");
+    // The badge comes from the live lookup, scoped to the account, not from the signals blob.
+    expect(mocks.customersWithActiveRecovery.mock.calls[0][1]).toBe("acct_sample");
+    expect(data.result.customers.map((c) => c.hasActiveRecovery)).toEqual([false, true]);
   });
 });

@@ -25,11 +25,11 @@ import { DEMO_BUSINESSES } from "~/lib/demo/constants";
 import {
   capitalizeTier,
   formatRelativeLastSeen,
-  hasActiveRecoverySignal,
   hasDisputeHistorySignal,
   planTierPill,
   scheduledChangeLabel,
 } from "~/lib/intelligence/customer-directory";
+import { customersWithActiveRecovery } from "~/lib/intelligence/directory.server";
 import { healthScoreClassName } from "~/lib/intelligence/health-band";
 import {
   listCustomerDirectory,
@@ -75,6 +75,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     listCustomerDirectory(db, accountId, { search, tier, healthBand, sort, page }),
     listCustomerTiers(db, accountId),
   ]);
+  const recovering = await customersWithActiveRecovery(
+    db,
+    accountId,
+    result.customers.map((c) => c.stripeCustomerId),
+  );
 
   return {
     // Only what the page shows reaches the browser: no email, and the two
@@ -91,7 +96,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
         currency: c.currency,
         healthScore: c.healthScore,
         lastSeenAt: c.lastSeenAt,
-        hasActiveRecovery: hasActiveRecoverySignal(c.recoverySignals),
+        hasActiveRecovery: recovering.has(c.stripeCustomerId),
         hasDisputeHistory: hasDisputeHistorySignal(c.disputeSignals),
         chip: chipLabelFor(c.recommendedAction),
         scheduled: scheduledChangeLabel(

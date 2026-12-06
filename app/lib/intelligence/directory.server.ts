@@ -1,10 +1,10 @@
 // The Intelligence customer directory: the paged, filtered customer list and the tier options its filter offers.
 
 import { likeContains } from "@dustinedwards/site-runtime/d1";
-import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
-import { accounts, customerContext, type Db } from "~/db";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { accounts, customerContext, failedPayments, type Db } from "~/db";
 import { customerCurrency } from "./recommendations.server";
-import { HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
+import { FAILED_PAYMENT_STATUS_ACTIVE, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { WATCH_CEILING, type HealthScoreBand } from "./health-band";
 
 // Every scored customer, not just the at-risk few. Every filter and the sort live in SQL, never a client-side filter.
@@ -156,4 +156,27 @@ export async function listCustomerTiers(db: Db, accountId: string): Promise<stri
     .map((r) => r.tier)
     .filter((t): t is string => typeof t === "string" && t.length > 0)
     .sort();
+}
+
+/**
+ * Which of these customers have a recovery in progress now: an active failed payment. Read live from failed_payments, the same rule the customer page uses, because the customer_context sync writes no in-progress signal.
+ */
+export async function customersWithActiveRecovery(
+  db: Db,
+  accountId: string,
+  stripeCustomerIds: string[],
+): Promise<Set<string>> {
+  if (stripeCustomerIds.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ stripeCustomerId: failedPayments.stripeCustomerId })
+    .from(failedPayments)
+    .where(
+      and(
+        eq(failedPayments.accountId, accountId),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+        isNull(failedPayments.deletedAt),
+        inArray(failedPayments.stripeCustomerId, stripeCustomerIds),
+      ),
+    );
+  return new Set(rows.map((r) => r.stripeCustomerId));
 }

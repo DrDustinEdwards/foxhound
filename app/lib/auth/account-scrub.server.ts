@@ -2,7 +2,7 @@
 // (delete-account.server.ts split): what is deleted, what is anonymized, and
 // the evidence a billed fee or recovery keeps.
 
-import { and, eq, exists, inArray, isNotNull, not, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import {
@@ -251,7 +251,18 @@ export function buildAccountScrubStatements(
       .where(eq(failedPayments.accountId, accountId)),
 
     db.delete(expiringCardAlerts).where(eq(expiringCardAlerts.accountId, accountId)),
-    db.delete(emailSuppressions).where(eq(emailSuppressions.accountId, accountId)),
+    // An opt-out, bounce or complaint is kept as a bare suppression (address and time), cut loose from the account: the address stays suppressed platform-wide, so deleting a merchant never makes a customer mailable again. Rows that suppress nothing (suppressed_at null) go.
+    db
+      .update(emailSuppressions)
+      .set({ accountId: null, token: "" })
+      .where(
+        and(eq(emailSuppressions.accountId, accountId), isNotNull(emailSuppressions.suppressedAt)),
+      ),
+    db
+      .delete(emailSuppressions)
+      .where(
+        and(eq(emailSuppressions.accountId, accountId), isNull(emailSuppressions.suppressedAt)),
+      ),
 
     // by Foxhound, approved: app/db/billable.ts's predicate without the run
     // date), is kept with its approval. Drafts, open and lost disputes are not.
