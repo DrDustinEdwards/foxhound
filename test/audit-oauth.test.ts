@@ -3,7 +3,12 @@ import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { encryptToken } from "~/lib/stripe/encryption";
-import { AUDIT_ACTION, buildConnectState } from "~/lib/stripe/connect-state";
+import {
+  ADD_ACCOUNT_ACTION,
+  AUDIT_ACTION,
+  CONNECT_ACTION,
+  buildConnectState,
+} from "~/lib/stripe/connect-state";
 import { readAuditGrantCookie } from "~/lib/stripe/state-cookie";
 import {
   AUDIT_OAUTH_STATE_COOKIE,
@@ -363,7 +368,22 @@ describe("the callback refuses before it exchanges, and every exit clears the st
     expect(exchanged).toBe(false);
   });
 
-  it("/connect/callback refuses the audit's state, and the audit refuses its", async () => {
+  it.each([CONNECT_ACTION, ADD_ACCOUNT_ACTION])(
+    "the audit callback refuses a %s state even when its cookie matches, and exchanges nothing",
+    async (action) => {
+      let exchanged = false;
+      exchangeSpy.impl = async () => {
+        exchanged = true;
+        throw new Error("must not be reached");
+      };
+      const state = buildConnectState(action);
+      const response = await call({ code: "ac_123", state }, { [AUDIT_OAUTH_STATE_COOKIE]: state });
+      expect(response.headers.get("Location")).toBe("/audit/connect?error=invalid_state");
+      expect(exchanged).toBe(false);
+    },
+  );
+
+  it("/connect/callback refuses the audit's state", async () => {
     const state = buildConnectState(AUDIT_ACTION);
     const response = (await connectCallback.loader({
       request: new Request(`${ORIGIN}/connect/callback?code=ac_1&state=${state}`, {

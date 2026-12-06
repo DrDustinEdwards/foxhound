@@ -109,7 +109,8 @@ async function api(
 ) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (opts.key) headers.Authorization = `Bearer ${opts.key}`;
-  if (opts.actor) headers["Foxhound-Acting-Admin"] = opts.actor;
+  if (opts.actor !== null && opts.actor !== undefined)
+    headers["Foxhound-Acting-Admin"] = opts.actor;
   const res = (await handleAdminApiRequest(
     new Request(`${ORIGIN}/api/admin/v1${path}`, {
       method: opts.method ?? "GET",

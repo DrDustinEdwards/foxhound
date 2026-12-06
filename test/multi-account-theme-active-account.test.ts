@@ -40,7 +40,8 @@ beforeEach(() => {
       "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES (?, ?, ?, 0, 0)",
     )
     .run(USER, USER, "owner@acme.test");
-  seedAccount(EARLIEST, "Earliest Ltd", 1_000, "dark");
+  // A theme the request does not post, so a write to this row shows.
+  seedAccount(EARLIEST, "Earliest Ltd", 1_000, "system");
   seedAccount(MARKED, "Marked Ltd", 2_000, "light");
   seedMembership("m_1", EARLIEST, 1_000);
   seedMembership("m_2", MARKED, 2_000);
@@ -110,6 +111,6 @@ describe("the theme write targets the active account", () => {
 
     expect(response.status).toBe(204);
     expect(themeOf(MARKED)).toBe("dark");
-    expect(themeOf(EARLIEST)).toBe("dark");
+    expect(themeOf(EARLIEST)).toBe("system");
   });
 });
