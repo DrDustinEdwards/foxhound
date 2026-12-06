@@ -87,3 +87,17 @@ export const blogPostVersions = sqliteTable(
   },
   (t) => [index("blog_post_versions_post_idx").on(t.postId)],
 );
+
+// Prelum's HTML for a blog post a cache miss would render again. The page is stored at the edge, but each data center keeps its own
+// copy, so a post nobody has read there yet renders its Markdown again. A key is "<generation>:<Prelum version>:<deployed Worker
+// version>:<scope>:<hash of the post's Markdown>"; the "~gen" row's `value` is the generation, which every purge of the stored
+// pages raises, so a row is as fresh as the edge copy (app/lib/blog/render-memo-purge.server.ts explains the rest).
+export const renderMemo = sqliteTable(
+  "render_memo",
+  {
+    key: text("key").primaryKey(),
+    value: text("value").notNull(),
+    createdAt: ts("created_at").notNull(),
+  },
+  (t) => [index("render_memo_created_at_idx").on(t.createdAt)],
+);
