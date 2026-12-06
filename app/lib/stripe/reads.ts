@@ -25,6 +25,30 @@ export async function collectPaginated<T, R>(
   return rows;
 }
 
+/**
+ * The most rows one audit list keeps. Every audit list stops here: a merchant with more rows than this
+ * gets a result that says the read was cut short (`truncated`), never one that claims every row was seen.
+ * 2,000 rows is 20 pages a list, which keeps one audit well inside a Worker's subrequest and memory budget.
+ */
+export const AUDIT_READ_ROW_CAP = 2_000;
+
+/**
+ * Like collectPaginated, but stops at `cap` rows. `truncated` is true only when the list had a row past
+ * the cap, so a list of exactly `cap` rows is complete.
+ */
+export async function collectCapped<T, R>(
+  list: AsyncIterable<T>,
+  narrow: (item: T) => R,
+  cap: number = AUDIT_READ_ROW_CAP,
+): Promise<{ rows: R[]; truncated: boolean }> {
+  const rows: R[] = [];
+  for await (const item of list) {
+    if (rows.length >= cap) return { rows, truncated: true };
+    rows.push(narrow(item));
+  }
+  return { rows, truncated: false };
+}
+
 /** The reason string a caller sees when a read throws. Never the raw error
  *  object, which can carry request context, and never a wide dash. */
 function reasonFor(what: string, err: unknown): string {
@@ -32,16 +56,18 @@ function reasonFor(what: string, err: unknown): string {
   return `Could not read ${what} from Stripe: ${detail}`;
 }
 
-/** One audit read, walked to the end, narrowed row by row, its count logged. */
+/** One audit read, walked to the row cap, narrowed row by row, its count logged. */
 async function read<T, R>(
   what: string,
   list: () => AsyncIterable<T>,
   narrow: (item: T) => R,
 ): Promise<ReadOutcome<R>> {
   try {
-    const rows = await collectPaginated(list(), narrow);
-    console.info(`audit stripe read ${what}: ${rows.length} rows`);
-    return { ok: true, data: rows };
+    const { rows, truncated } = await collectCapped(list(), narrow);
+    console.info(
+      `audit stripe read ${what}: ${rows.length} rows${truncated ? " (truncated)" : ""}`,
+    );
+    return truncated ? { ok: true, data: rows, truncated: true, what } : { ok: true, data: rows };
   } catch (err) {
     return { ok: false, reason: reasonFor(what, err) };
   }

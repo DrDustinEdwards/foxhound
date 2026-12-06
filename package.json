@@ -84,5 +84,8 @@
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
     }
+  },
+  "engines": {
+    "node": "26.13.1"
   }
 }

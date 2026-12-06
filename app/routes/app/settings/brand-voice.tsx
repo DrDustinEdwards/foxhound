@@ -33,6 +33,7 @@ import type { Route } from "./+types/brand-voice";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/brand-voice: the phone-only back link, the title and its line, one card that opens with its own line and holds the four categories (dot, label and help, then the preset picker, then the custom box when Custom is chosen), then the right-aligned "Save changes" with "Saved" or "Failed to save. Please try again." beside it.
 // FOUR FIELDS AND NO GENERAL ONE: the action never names `general`, and applyBrandVoice leaves an absent key as it is, so `brand_voice` is left alone on this save. DECLINE_CATEGORIES also has `revoked` and `unknown`, which have no column (the resolver's default arm sends them to the general voice), so no field is rendered for them.
@@ -83,7 +84,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       ),
     });
   } catch (err) {
-    console.error("brand voice write failed:", err);
+    console.error("brand voice write failed:", scrubText(errorMessage(err)));
     return data<ActionResult>({ ok: false }, { status: 500 });
   }
   if (!result.ok) {

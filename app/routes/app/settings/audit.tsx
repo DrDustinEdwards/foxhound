@@ -17,6 +17,7 @@ import type { Route } from "./+types/audit";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/audit: the phone-only Settings link, the head, one card with the lookback period and then the monthly digest, and the save bar. The settings layout gives the page its 800px column and padding. No Foxhound class sits on a Capsomer element.
 // THE LOOKBACK HAS A READER: the monthly audit cron reads the stored value through readAuditSettings and audits that window (app/lib/audit/monthly.server.ts), and so does the signed-in results page; test/audit-monthly.test.ts proves the window follows the setting.
@@ -42,7 +43,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await readForm(request, BODY_MAX_BYTES);
 
   // This action and the MCP `set_audit_settings` tool validate and write through one implementation (apply.server.ts). Clamping is SERVER-SIDE inside it.
-  // A FAILED WRITE THROWS rather than returning ok: false (the D1 batch either lands or throws), so it is caught here. The whole error is logged, and the page shows the failure line.
+  // A FAILED WRITE THROWS rather than returning ok: false (the D1 batch either lands or throws), so it is caught here. The error's message is logged through scrubText (a Drizzle failure repeats its bound parameters), and the page shows the failure line.
   try {
     const result = await applyAuditSettings(db, membership.accountId, {
       lookbackDays: form.get("audit_lookback_days"),
@@ -51,7 +52,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (!result.ok) return data({ ok: false as const }, { status: 400 });
     return data({ ok: true as const, ...result.state });
   } catch (err) {
-    console.error("audit settings write failed:", err);
+    console.error("audit settings write failed:", scrubText(errorMessage(err)));
     return data({ ok: false as const }, { status: 500 });
   }
 }
@@ -79,7 +80,10 @@ export default function AuditSettings({ loaderData, actionData }: Route.Componen
                   name="audit_lookback_days"
                   value={lookbackDays}
                   onChange={setLookbackDays}
-                  options={LOOKBACK_OPTIONS.map((n) => ({ value: String(n), label: `${n} days` }))}
+                  options={LOOKBACK_OPTIONS.map((n) => ({
+                    value: String(n),
+                    label: `${n} days`,
+                  }))}
                 />
               </div>
 

@@ -33,7 +33,7 @@ import {
 } from "~/lib/blog/queries.server";
 import { blogPostJsonLd, organizationJsonLd, siteUrl } from "~/lib/seo/jsonld";
 import { draftPostContext } from "~/lib/preview-context";
-import { marketingMeta } from "~/lib/seo/meta";
+import { marketingMeta, safeCanonicalUrl } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/post";
 import { DAY_MS } from "~/lib/constants";
@@ -65,7 +65,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     // The share image Carrel set (site-api's image and imageAlt search fields), read the way the cover is.
     coverPicture(
       db,
-      { coverImageUrl: post.ogImageUrl, coverImageAlt: post.ogImageAlt, title: post.title },
+      {
+        coverImageUrl: post.ogImageUrl,
+        coverImageAlt: post.ogImageAlt,
+        title: post.title,
+      },
       "content",
     ),
     post.publishedAt ? getPreviousPost(db, post.publishedAt, post.id) : Promise.resolve(null),
@@ -99,7 +103,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   const { post, cover, share, siteUrl: url } = loaderData;
   const title = post.ogTitle ?? post.title;
   const description = post.ogDescription ?? post.excerpt;
-  const canonical = post.canonicalUrl ?? `${url}/blog/${post.slug}`;
+  const canonical = safeCanonicalUrl(post.canonicalUrl) ?? `${url}/blog/${post.slug}`;
   // The share image Carrel set, else the cover, each at its real size (a
   // library file's stored one), else the generated 1200x630 card.
   const card = share ?? cover;
@@ -151,7 +155,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
   const { siteUrl: url, post, cover, html, version, toc, previous, next, related } = loaderData;
 
-  const canonical = post.canonicalUrl ?? `${url}/blog/${post.slug}`;
+  const canonical = safeCanonicalUrl(post.canonicalUrl) ?? `${url}/blog/${post.slug}`;
 
   const showUpdated =
     post.showUpdatedAt &&
@@ -254,7 +258,10 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
       <RelatedLinks
         kind="internal"
         title="Further reading"
-        items={related.map((r) => ({ href: `/blog/${r.slug}`, title: r.title }))}
+        items={related.map((r) => ({
+          href: `/blog/${r.slug}`,
+          title: r.title,
+        }))}
       />
 
       <div className="fh-post-row-3">

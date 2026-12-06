@@ -16,6 +16,8 @@ export interface AuditMoneyByCurrency {
   disputesAccepted: CurrencyTotals | null;
   mrr: CurrencyTotals | null;
   arr: CurrencyTotals | null;
+  /** Stripe lists the run cut short at the row cap. Absent on an older run, which read every row. */
+  truncatedReads?: string[];
 }
 
 export const auditRuns = sqliteTable(

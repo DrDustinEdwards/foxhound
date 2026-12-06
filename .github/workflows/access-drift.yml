@@ -19,7 +19,7 @@ jobs:
     with:
       app: foxhound-login
       admins-url: https://foxhoundapp.com/admin/access-drift
-      site-runtime-ref: v0.59.0
+      site-runtime-ref: v0.191.0
     secrets:
       ACCESS_READ_TOKEN: ${{ secrets.ACCESS_READ_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

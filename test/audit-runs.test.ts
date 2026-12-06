@@ -278,7 +278,7 @@ describe("the history page's settings", () => {
     expect(stored(ACCOUNT_B)).toEqual({ d: null, a: null });
   });
 
-  it("a failed write returns 500 with ok false and logs the whole error", async () => {
+  it("a failed write returns 500 with ok false and logs the scrubbed error message", async () => {
     const boom = new Error("D1 is down");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const realDb = harness.db;
@@ -292,7 +292,7 @@ describe("the history page's settings", () => {
       const res = await callAction(ACCOUNT_A, { audit_lookback_days: "60" });
       expect(res.init?.status).toBe(500);
       expect(res.data).toEqual({ ok: false });
-      expect(spy).toHaveBeenCalledWith(expect.any(String), boom);
+      expect(spy).toHaveBeenCalledWith(expect.any(String), "D1 is down");
     } finally {
       harness.db = realDb;
       spy.mockRestore();

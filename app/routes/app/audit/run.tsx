@@ -11,6 +11,7 @@ import {
   AuditHealthSection,
   AuditRecoverySection,
   AuditSummary,
+  AuditTruncationNote,
 } from "~/components/audit/sections";
 import { AuditDisputesSection, showDisputesSection } from "~/components/audit/disputes-section";
 import { readSavedRunLiveFigures } from "~/lib/audit/live-figures.server";
@@ -48,7 +49,11 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   } catch (err) {
     console.error(`audit run ${params.id}: live figures could not be read`, err);
   }
-  return { run: toStoredAuditRun(row), url: `${siteUrl(env)}/audit/results/${row.id}`, ...live };
+  return {
+    run: toStoredAuditRun(row),
+    url: `${siteUrl(env)}/audit/results/${row.id}`,
+    ...live,
+  };
 }
 
 /** Each section fades in as it scrolls into view, Capsomer's reveal (capsomer/reveal.css, CSS only), so the page reads whole without scripts. */
@@ -70,6 +75,7 @@ export default function AuditRunPage({ loaderData }: Route.ComponentProps) {
 
   const sections: ReactNode[] = [
     run.summary ? <AuditSummary key="summary" summary={run.summary} /> : null,
+    <AuditTruncationNote key="truncated" truncatedReads={run.truncatedReads} />,
     <AuditRecoverySection
       key="recovery"
       run={run}

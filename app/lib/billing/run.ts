@@ -25,6 +25,7 @@ import {
   createPlatformInvoice,
   buildInvoiceStripeRefUpdate,
   chargeableLines,
+  stripeErrorSummary,
   type PlatformInvoiceLineInput,
 } from "./stripe-invoice";
 
@@ -61,7 +62,11 @@ export function computeBillingPeriod(nowMs: number): BillingPeriod {
   const startY = m === 0 ? y - 1 : y;
   const startM = m === 0 ? 11 : m - 1;
   const periodStart = new Date(Date.UTC(startY, startM, 1));
-  return { periodStart, periodEnd: new Date(Date.UTC(y, m, 1)), periodKey: monthKey(periodStart) };
+  return {
+    periodStart,
+    periodEnd: new Date(Date.UTC(y, m, 1)),
+    periodKey: monthKey(periodStart),
+  };
 }
 
 /**
@@ -164,7 +169,10 @@ export async function runAccountBilling(
   const createdAt = new Date(nowMs);
 
   const [account] = await db
-    .select({ platformStripeCustomerId: accounts.platformStripeCustomerId, name: accounts.name })
+    .select({
+      platformStripeCustomerId: accounts.platformStripeCustomerId,
+      name: accounts.name,
+    })
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .limit(1);
@@ -183,20 +191,34 @@ export async function runAccountBilling(
   for (const currency of currencies) {
     const cr: BillableRecoveryLite[] = recoveries
       .filter((r) => r.currency === currency)
-      .map((r) => ({ id: r.id, amountCents: r.amountCents, refundedCents: r.refundedCents }));
+      .map((r) => ({
+        id: r.id,
+        amountCents: r.amountCents,
+        refundedCents: r.refundedCents,
+      }));
     // The billable query already leaves out an unpriced win; this filter is the
     // same rule restated where the fee is read, so a null can never become a
     // computed number on an invoice.
     const cd: BillableDisputeLite[] = disputes.flatMap((d) =>
       d.currency === currency && d.resolvedFeeCents != null
-        ? [{ id: d.id, amountCents: d.amountCents, resolvedFeeCents: d.resolvedFeeCents }]
+        ? [
+            {
+              id: d.id,
+              amountCents: d.amountCents,
+              resolvedFeeCents: d.resolvedFeeCents,
+            },
+          ]
         : [],
     );
     if (cr.length === 0 && cd.length === 0) continue;
 
     const invoiceId = crypto.randomUUID();
     const idempotencyKey = `billing:${accountId}:${currency}:${period.periodKey}`;
-    let summary = { totalCents: 0, lineItemCount: 0, lines: [] as PlatformInvoiceLineInput[] };
+    let summary = {
+      totalCents: 0,
+      lineItemCount: 0,
+      lines: [] as PlatformInvoiceLineInput[],
+    };
     const { applied } = await executeMoneyWrite(env, {
       accountId,
       idempotencyKey,
@@ -307,7 +329,7 @@ export async function runAccountBilling(
         // or rolls back the invoice, it stays 'draft' for retry.
         console.error(
           `platform charge failed for account ${accountId} invoice ${invoiceId}:`,
-          errorMessage(err),
+          stripeErrorSummary(err),
         );
       }
     }
@@ -345,7 +367,9 @@ export async function runMonthlyBilling(
 
   let sweep: SweepRunSummary;
   try {
-    const swept = await runChargeRetrySweep(env, nowMs, { deps: opts.sweepDeps });
+    const swept = await runChargeRetrySweep(env, nowMs, {
+      deps: opts.sweepDeps,
+    });
     sweep = {
       status: "completed",
       tally: swept.reduce<Record<string, number>>((acc, r) => {

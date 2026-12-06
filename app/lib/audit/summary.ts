@@ -39,6 +39,13 @@ export const AUDIT_SUMMARY_STRUCTURE = [
   "One forward-looking risk or opportunity.",
 ] as const;
 
+/** Tells the model which lists were cut at the row cap, so the summary never claims a complete count. */
+function truncationNote(result: AuditResult): string {
+  const lists = result.meta.truncatedReads;
+  if (lists.length === 0) return "";
+  return ` These Stripe lists were cut short at the row limit, so say the figures drawn from them are a lower bound and not a complete count: ${lists.join(", ")}.`;
+}
+
 export function buildAuditSummaryPrompt(result: AuditResult): string {
   const money = amountsIn(result.meta.currency);
   const failed = line(
@@ -81,7 +88,7 @@ export function buildAuditSummaryPrompt(result: AuditResult): string {
       `${d.eventsInWindow} updates fired across ${d.expiredCardDeclinesInWindow} expired-card declines. Advisory: ${d.advisory ?? "none"}.`,
   );
 
-  return `You are writing a 3-sentence audit summary for a SaaS merchant. Do not use bullet points. Reference specific dollar amounts from the data below. Where a line says it could not be read, say that scope is unavailable rather than reporting a number for it.
+  return `You are writing a 3-sentence audit summary for a SaaS merchant. Do not use bullet points. Reference specific dollar amounts from the data below. Where a line says it could not be read, say that scope is unavailable rather than reporting a number for it.${truncationNote(result)}
 
 ${PLAIN_WRITING_PROMPT}
 

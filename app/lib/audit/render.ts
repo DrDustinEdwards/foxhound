@@ -13,6 +13,8 @@ export interface AuditRunView {
   lookbackDays: number;
   currency: string;
   summary: string | null;
+  /** Stripe lists cut short at the row cap: the figures drawn from them are a lower bound. */
+  truncatedReads: string[];
   failedInvoices: {
     count: number;
     totals: MoneyTotals;
@@ -69,10 +71,15 @@ export function toAuditRunView(result: AuditResult, summary: string | null): Aud
     lookbackDays: result.meta.lookbackDays,
     currency: result.meta.currency,
     summary,
+    truncatedReads: result.meta.truncatedReads,
     failedInvoices:
       failed === null
         ? null
-        : { count: failed.count, totals: failed.totals, byCategory: failed.byCategoryTotals },
+        : {
+            count: failed.count,
+            totals: failed.totals,
+            byCategory: failed.byCategoryTotals,
+          },
     expiringCards:
       expiring === null
         ? null
@@ -158,6 +165,7 @@ export function toStoredAuditRun(row: AuditRunRow): StoredAuditRun {
     lookbackDays: row.lookbackDays,
     currency,
     summary: row.aiSummary,
+    truncatedReads: money?.truncatedReads ?? [],
 
     failedInvoices:
       row.failedInvoicesCount === null
@@ -215,7 +223,10 @@ export function toStoredAuditRun(row: AuditRunRow): StoredAuditRun {
               count: row.disputesAcceptedCount ?? 0,
               totals: storedTotals(money?.disputesAccepted, row.disputesAcceptedCents, currency),
             },
-            historical: { won: row.disputesWon ?? 0, lost: row.disputesLost ?? 0 },
+            historical: {
+              won: row.disputesWon ?? 0,
+              lost: row.disputesLost ?? 0,
+            },
           },
 
     health:

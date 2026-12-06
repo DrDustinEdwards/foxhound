@@ -47,6 +47,17 @@ export function AuditSummary({ summary }: { summary: string | null }) {
   );
 }
 
+/** A line under the summary when a Stripe list was cut at the row cap, so the figures are never read as complete. Renders nothing otherwise. */
+export function AuditTruncationNote({ truncatedReads }: { truncatedReads: string[] }) {
+  if (truncatedReads.length === 0) return null;
+  return (
+    <p className="fh-tiny fh-soft fh-mb-5-5">
+      This account has more {truncatedReads.join(" and ")} than one audit reads, so these figures
+      are a lower bound, not a complete count.
+    </p>
+  );
+}
+
 /** The four breakdown rows, then the two categories Foxhound's classifier adds, each with its own row so the rows sum to the total. Typed on DeclineCategory, so a seventh category cannot be left out. */
 const BREAKDOWN_ROWS: Record<DeclineCategory, string> = {
   soft: "Soft declines",

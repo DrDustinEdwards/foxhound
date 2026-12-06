@@ -55,4 +55,31 @@ describe("audit settings", () => {
       autoRun: true,
     });
   });
+
+  it("logs a failed write without the bound parameters a Drizzle failure repeats", async () => {
+    const failure = new Error(
+      "Failed query: update accounts set audit_lookback_days = ? params: 180,owner@acme.test",
+    );
+    harness.db = new Proxy(
+      {},
+      {
+        get: () => () => {
+          throw failure;
+        },
+      },
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = (await post({
+      audit_lookback_days: "180",
+      audit_auto_run: "true",
+    })) as {
+      init?: { status?: number };
+    };
+
+    expect(res.init?.status ?? 500).toBe(500);
+    expect(logged).toHaveBeenCalled();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("owner@acme.test");
+    logged.mockRestore();
+  });
 });

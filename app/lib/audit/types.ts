@@ -10,7 +10,9 @@ import type { CurrencyAmount } from "~/lib/money/totals";
 export type ScopeOutcome<T> = { ok: true; data: T } | { ok: false; reason: string };
 
 /** A read that phase (b) performs, in the shape this module consumes. */
-export type ReadOutcome<T> = ScopeOutcome<T[]>;
+export type ReadOutcome<T> =
+  | { ok: true; data: T[]; truncated?: true; what?: string }
+  | { ok: false; reason: string };
 
 // THE ROWS THE ENGINE READS, AND NOTHING ELSE. reads.ts narrows each Stripe row
 // to these as it pages, and a full Stripe object is assignable to each, so a
@@ -46,12 +48,17 @@ export interface AuditSubscription {
       quantity?: number | null;
       price: {
         unit_amount: number | null;
-        recurring: { interval: Stripe.Price.Recurring.Interval; interval_count: number } | null;
+        recurring: {
+          interval: Stripe.Price.Recurring.Interval;
+          interval_count: number;
+        } | null;
       };
     }[];
   };
   canceled_at: number | null;
-  cancellation_details: { reason: Stripe.Subscription.CancellationDetails.Reason | null } | null;
+  cancellation_details: {
+    reason: Stripe.Subscription.CancellationDetails.Reason | null;
+  } | null;
 }
 
 /** A dispute as the engine reads it. */
@@ -142,5 +149,7 @@ export interface AuditResult {
     lookbackDays: number;
     currency: string;
     ranAt: Date;
+    /** Names of the Stripe lists cut short at the row cap. Empty when every list was read to its end. */
+    truncatedReads: string[];
   };
 }

@@ -183,7 +183,7 @@ describe("the action row", () => {
 });
 
 describe("the action result", () => {
-  it("logs the whole error and answers 500 when the dispatcher throws", async () => {
+  it("logs the scrubbed error message and answers 500 when the dispatcher throws", async () => {
     seedPayment();
     const boom = new Error("d1 went away");
     harness.dispatch = async () => {
@@ -200,7 +200,7 @@ describe("the action result", () => {
     } as never)) as { data: { error?: string }; init: { status: number } };
     expect(res.init.status).toBe(500);
     expect(res.data.error).toBe("Email resent failed");
-    expect(spy).toHaveBeenCalledWith(expect.any(String), boom);
+    expect(spy).toHaveBeenCalledWith(expect.any(String), "d1 went away");
   });
 });
 
