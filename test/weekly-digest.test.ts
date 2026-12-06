@@ -112,6 +112,11 @@ describe("who is eligible", () => {
     expect(await queryDigestAccounts(db)).toEqual([]);
   });
 
+  it.each([null, 0])("an account whose digest_enabled is %s is skipped", async (value) => {
+    sqlite.prepare("UPDATE accounts SET digest_enabled = ? WHERE id = ?").run(value, ACCOUNT);
+    expect(await queryDigestAccounts(db)).toEqual([]);
+  });
+
   it("an account whose only connection is disconnected is skipped", async () => {
     sqlite
       .prepare("UPDATE stripe_connections SET disconnected_at = 2000 WHERE account_id = ?")

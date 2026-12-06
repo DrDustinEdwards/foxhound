@@ -121,4 +121,10 @@ describe("countStepsForFailedPayments", () => {
     expect(counts.get("fp_a")).toEqual({ executed: 2, total: 3 });
     expect(counts.get("fp_b")).toBeUndefined();
   });
+
+  it("never counts another account's steps, even for an id that is asked for", async () => {
+    const counts = await countStepsForFailedPayments(seed(), "acc_1", ["fp_a", "fp_x"]);
+    expect(counts.get("fp_x")).toBeUndefined();
+    expect(counts.get("fp_a")).toEqual({ executed: 2, total: 3 });
+  });
 });
