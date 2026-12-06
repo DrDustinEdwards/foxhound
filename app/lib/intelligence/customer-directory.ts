@@ -20,17 +20,6 @@ export function capitalizeTier(tier: string | null): string {
   return tier ? capitalize(tier) : "-";
 }
 
-interface RecoverySignalsShape {
-  activeRecoveryId?: string | null;
-}
-
-/** True when the JSON blob (demo seeder or live sync) indicates a recovery is in progress. */
-export function hasActiveRecoverySignal(recoverySignals: unknown): boolean {
-  if (!recoverySignals || typeof recoverySignals !== "object") return false;
-  const activeRecoveryId = (recoverySignals as RecoverySignalsShape).activeRecoveryId;
-  return typeof activeRecoveryId === "string" && activeRecoveryId.length > 0;
-}
-
 /** The keys the live sync writes (buildDisputeSignals in signals.ts). */
 interface DisputeSignalsShape {
   disputeCount?: number;

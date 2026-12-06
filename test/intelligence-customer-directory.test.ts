@@ -4,13 +4,17 @@ import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
 import {
   formatRelativeLastSeen,
-  hasActiveRecoverySignal,
   hasDisputeHistorySignal,
   planTierPill,
 } from "~/lib/intelligence/customer-directory";
 import { buildDisputeSignals } from "~/lib/intelligence/signals";
-import { listCustomerDirectory, listCustomerTiers } from "~/lib/intelligence/directory.server";
+import {
+  customersWithActiveRecovery,
+  listCustomerDirectory,
+  listCustomerTiers,
+} from "~/lib/intelligence/directory.server";
 
+import { accounts, failedPayments } from "~/db";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const now = new Date("2026-07-21T00:00:00.000Z");
@@ -28,12 +32,7 @@ describe("formatRelativeLastSeen", () => {
 });
 
 describe("signal helpers", () => {
-  it("reads the active-recovery and dispute-history signals defensively", () => {
-    expect(hasActiveRecoverySignal({ activeRecoveryId: "dfp_1" })).toBe(true);
-    expect(hasActiveRecoverySignal({ activeRecoveryId: null })).toBe(false);
-    expect(hasActiveRecoverySignal(null)).toBe(false);
-    expect(hasActiveRecoverySignal("not an object")).toBe(false);
-
+  it("reads the dispute-history signal defensively", () => {
     expect(hasDisputeHistorySignal({ wonCount: 1 })).toBe(true);
     // The shape the live sync writes: a customer with one still-open dispute has a history.
     expect(hasDisputeHistorySignal(buildDisputeSignals([{ state: "needs_response" }]))).toBe(true);
@@ -140,5 +139,40 @@ describe("listCustomerDirectory against the seeded demo account", () => {
     // documented split) + 2 net-new dispute-only customers whose disputed
     // amount put them at the Scale tier (intelligence-seed.ts).
     expect(result.totalCount).toBe(42);
+  });
+});
+
+describe("customersWithActiveRecovery", () => {
+  it("names only this account's customers with an undeleted active failed payment", async () => {
+    const { db } = createInMemoryDb();
+    for (const id of ["acct_a", "acct_b"]) {
+      await db.insert(accounts).values({ id, name: id, createdAt: now });
+    }
+    let n = 0;
+    const fail = (accountId: string, customer: string, status: string, deleted = false) => {
+      n += 1;
+      return db.insert(failedPayments).values({
+        id: `fp_${n}`,
+        accountId,
+        stripeEventId: `evt_${n}`,
+        stripeInvoiceId: `in_${n}`,
+        stripeCustomerId: customer,
+        customerEmail: "c@example.com",
+        amountCents: 1_000,
+        currency: "usd",
+        declineCategory: "soft",
+        status,
+        detectedAt: now,
+        deletedAt: deleted ? now : null,
+      });
+    };
+    await fail("acct_a", "cus_active", "active");
+    await fail("acct_a", "cus_done", "recovered");
+    await fail("acct_a", "cus_deleted", "active", true);
+    await fail("acct_b", "cus_other", "active");
+
+    const ids = ["cus_active", "cus_done", "cus_deleted", "cus_other", "cus_none"];
+    expect([...(await customersWithActiveRecovery(db, "acct_a", ids))]).toEqual(["cus_active"]);
+    expect((await customersWithActiveRecovery(db, "acct_a", [])).size).toBe(0);
   });
 });
