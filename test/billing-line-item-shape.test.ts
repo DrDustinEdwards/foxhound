@@ -66,6 +66,14 @@ describe("billing_line_items shape (migration 0100, real sqlite)", () => {
         adminAuditLogId: "audit_1",
       }),
     ]);
+    const rows = await db.select().from(schema.billingLineItems);
+    expect(rows.map((r) => r.type).sort()).toEqual([
+      "adjustment",
+      "credit",
+      "dispute_fee",
+      "recovery_fee",
+      "subscription",
+    ]);
   });
 
   const bad: [string, Partial<Line>][] = [
