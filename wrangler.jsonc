@@ -259,7 +259,7 @@
 
   // The CSP report sink's limit (site-runtime ./worker): 60 reports a minute per caller address, the network's one
   // setting; over it, or with no binding, a report is dropped (still 204). The namespace id is Foxhound's own
-  // (dei 7716, Foxing 7717, Carrel 7703).
+  // (dei 7201, Foxing 7717, Carrel 7703).
   "ratelimits": [
     {
       "name": "CSP_REPORT_RATE_LIMIT",
