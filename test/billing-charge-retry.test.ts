@@ -502,6 +502,29 @@ describe("the brake stops the sweep already in flight", () => {
         platformStripeCustomerId: `cus_platform_${n}`,
         billingExempt: false,
       });
+      await db.insert(schema.failedPayments).values({
+        id: `fp_${n}`,
+        accountId: `acc_${n}`,
+        stripeEventId: `evt_${n}`,
+        stripeInvoiceId: `in_merchant_${n}`,
+        stripeCustomerId: `cus_${n}`,
+        customerEmail: "payer@example.com",
+        amountCents: 10_000,
+        currency: "usd",
+        declineCategory: "soft",
+        status: "recovered",
+        detectedAt: PERIOD_START,
+      });
+      await db.insert(schema.recoveredPayments).values({
+        id: `rec_${n}`,
+        accountId: `acc_${n}`,
+        failedPaymentId: `fp_${n}`,
+        recoveredAt: PERIOD_START,
+        amountCents: 10_000,
+        currency: "usd",
+        recoveryMethod: "foxhound_retry",
+        attributionKind: "foxhound_retry",
+      });
       await db.insert(schema.billingInvoices).values({
         id: `inv_${n}`,
         accountId: `acc_${n}`,
@@ -520,6 +543,7 @@ describe("the brake stops the sweep already in flight", () => {
         type: "recovery_fee",
         currency: "usd",
         amountCents: 2_000,
+        recoveredPaymentId: `rec_${n}`,
         description: "fee",
         createdAt: CREATED_AT,
       });

@@ -97,6 +97,7 @@
     "0096_disputes_payment_intent.sql": "ea2628503d1f07bfffc53639352cc3f29f250bcb29c16092dcbe140b03e7d134",
     "0097_stripe_app_users.sql": "c6b422efa19ee30126ef308584908b365843b256a16dc293c9b48d07fabb0198",
     "0098_drop_scheduled_updates.sql": "d4a492e3e9dfddf63d35b05912c5fd63f31e69c657ec375303daf7baacb93683",
-    "0099_drop_stripe_connections_live_uq.sql": "20b347cfd94b315d81c407bbecd500c4208b90d927c14d7fd60f85f888a079fa"
+    "0099_drop_stripe_connections_live_uq.sql": "20b347cfd94b315d81c407bbecd500c4208b90d927c14d7fd60f85f888a079fa",
+    "0100_billing_line_item_shape.sql": "a81ebdabd9281bddeaed727ca1c211e50a1042f45a7542369bb52876dbaf174b"
   }
 }

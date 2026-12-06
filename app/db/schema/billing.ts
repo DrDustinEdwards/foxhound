@@ -44,10 +44,10 @@ export const billingLineItems = sqliteTable(
     // recovery_fee | dispute_fee | subscription | adjustment | credit (PRICING.md)
     type: text("type").notNull(),
     currency: text("currency").notNull(),
-    // signed for adjustment; otherwise the billed amount in cents
+    // signed for adjustment (either way) and credit (never positive); otherwise the billed amount in cents, never negative. Enforced by the billing_line_items_shape triggers (migration 0100), which drizzle cannot express.
     amountCents: integer("amount_cents").notNull(),
     feeCents: integer("fee_cents"),
-    // evidence FKs: exactly one set for recovery_fee / dispute_fee
+    // evidence FKs: exactly one set for recovery_fee / dispute_fee (migration 0100 triggers); a credit carries its fee's
     recoveredPaymentId: text("recovered_payment_id").references(() => recoveredPayments.id),
     disputeId: text("dispute_id").references(() => disputes.id),
     // adjustment requires an admin_audit_log entry; DB-enforced below
