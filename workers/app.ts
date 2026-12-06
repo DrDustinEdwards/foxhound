@@ -15,7 +15,7 @@ import type { ServerBuild } from "react-router";
 import { markdownCopies } from "@drdustinedwards/site-helpers/markdown-copy";
 import { setPageRenderer } from "@drdustinedwards/site-helpers/lastmod";
 import { getDb } from "~/db";
-import { markRenderMemoPurged } from "~/lib/blog/render-memo-purge.server";
+import { purgeRenderMemo } from "~/lib/blog/render-memo-purge.server";
 import { draftPostContext } from "~/lib/preview-context";
 import { siteFiles } from "~/lib/seo/files";
 import { SITE_ORIGIN, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
@@ -170,20 +170,28 @@ setPageRenderer(async (path, env) => {
  */
 export class Renderer extends siteRenderer(WorkerEntrypoint<Env>, site) {
   /**
-   * Every purge of the stored pages also drops the stored renders, so one is never fresher than a page: the pages are purged
-   * after any accepted write, a schedule change or a media library change. A render stored from before this mark is not read.
-   * A mark that cannot be written is logged as an error and the purge answers false, as a purge that failed does.
+   * Every purge of the stored pages also drops the stored renders (purgeRenderMemo raises their generation), so one is never
+   * fresher than a page: the pages are purged after any accepted write, a schedule change or a media library change. A
+   * generation that cannot be raised is tried twice, then logged as an error (Sentry reports it); the edge purge still runs
+   * and the purge answers false.
    */
   override async purgePages(why: string, tags?: string[]): Promise<boolean | null> {
-    let marked = true;
-    try {
-      await markRenderMemoPurged(getDb(this.env), Date.now());
-    } catch (error) {
-      marked = false;
-      logEvent("render-memo-purge-failed", { why, error: errorMessage(error) }, { level: "error" });
+    let raised = false;
+    for (let attempt = 0; attempt < 2 && !raised; attempt++) {
+      try {
+        await purgeRenderMemo(getDb(this.env), Date.now());
+        raised = true;
+      } catch (error) {
+        if (attempt === 1)
+          logEvent(
+            "render-memo-purge-failed",
+            { why, error: errorMessage(error) },
+            { level: "error" },
+          );
+      }
     }
     const purged = await super.purgePages(why, tags);
-    return marked ? purged : false;
+    return raised ? purged : false;
   }
 }
 

@@ -1,13 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { renderMemo, type Db } from "~/db";
-import { markRenderMemoPurged } from "~/lib/blog/render-memo-purge.server";
-import { RENDER_MEMO_PRUNE_AFTER_MS, memoRender } from "~/lib/blog/render-memo.server";
+import {
+  RENDER_MEMO_FRESH_MS,
+  RENDER_MEMO_GENERATION_KEY,
+  purgeRenderMemo,
+} from "~/lib/blog/render-memo-purge.server";
+import { memoRender } from "~/lib/blog/render-memo.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The render a cache miss stores and the next miss reads: as fresh as the edge copy (a purge drops it, even a render that began
-// before the purge), keyed by the deployed version, and a store that fails still rendering.
+// before the purge), keyed by the deployed version, expiring with the edge copy's fresh day, and a store that fails still rendering.
 
 /** An execution context that keeps what was handed to waitUntil, to settle before the next read. */
 function context() {
@@ -19,6 +23,8 @@ function context() {
 }
 
 const NOW = Date.UTC(2026, 11, 6, 12);
+const keysOf = async (db: Db) =>
+  (await db.select({ key: renderMemo.key }).from(renderMemo)).map((r) => r.key).sort();
 
 describe("memoRender", () => {
   it("renders on a miss, stores the result, and reads it back on the next", async () => {
@@ -49,14 +55,14 @@ describe("memoRender", () => {
     expect(render).toHaveBeenCalledTimes(4);
   });
 
-  it("stops reading a render once the pages are purged, however old or new it is", async () => {
+  it("stops reading a render once the pages are purged, and reads the one made after", async () => {
     const { db } = createInMemoryDb();
     const { ctx, settle } = context();
     const render = vi.fn(async () => "x");
 
     await memoRender(db, ctx, "blog/a", "Hello", "d1", render, NOW);
     await settle();
-    await markRenderMemoPurged(db, NOW + 500);
+    await purgeRenderMemo(db, NOW + 500);
     await memoRender(db, ctx, "blog/a", "Hello", "d1", render, NOW + 1000);
     await settle();
     await memoRender(db, ctx, "blog/a", "Hello", "d1", render, NOW + 2000);
@@ -68,41 +74,46 @@ describe("memoRender", () => {
   it("refuses a render that began before the purge and finished after it", async () => {
     const { db } = createInMemoryDb();
     const { ctx, settle } = context();
-    const render = vi.fn(async () => "x");
+    // The render reads the generation, then a write purges while it renders, then its row is written.
+    const render = vi.fn(async () => {
+      await purgeRenderMemo(db, NOW + 100);
+      return "stale";
+    });
 
-    // Began at NOW, before the write; the purge came at NOW + 100 and the render's row was written after it.
     await memoRender(db, ctx, "blog/a", "Hello", "d1", render, NOW);
-    await markRenderMemoPurged(db, NOW + 100);
     await settle();
-    await memoRender(db, ctx, "blog/a", "Hello", "d1", render, NOW + 200);
+    const fresh = vi.fn(async () => "fresh");
+    const html = await memoRender(db, ctx, "blog/a", "Hello", "d1", fresh, NOW + 200);
 
-    expect(render).toHaveBeenCalledTimes(2);
+    expect(html).toBe("fresh");
+    expect(fresh).toHaveBeenCalledTimes(1);
   });
 
-  it("prunes rows older than a day when a write prunes, and never the purge mark", async () => {
+  it("deletes the rows of an earlier generation on a purge and keeps the counter", async () => {
     const { db } = createInMemoryDb();
     const { ctx, settle } = context();
-    await markRenderMemoPurged(db, NOW - 3 * RENDER_MEMO_PRUNE_AFTER_MS);
-    await db.insert(renderMemo).values({ key: "old", value: "1", createdAt: new Date(NOW) });
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    vi.spyOn(Date, "now").mockReturnValue(NOW + RENDER_MEMO_PRUNE_AFTER_MS + 1);
+    await memoRender(db, ctx, "blog/a", "Hello", "d1", async () => "x", NOW);
+    await settle();
+    await purgeRenderMemo(db, NOW + 1);
+    expect(await keysOf(db)).toEqual([RENDER_MEMO_GENERATION_KEY]);
+    await purgeRenderMemo(db, NOW + 2);
+    const [row] = await db.select().from(renderMemo);
+    expect(row?.value).toBe("2");
+  });
 
-    await memoRender(
-      db,
-      ctx,
-      "blog/a",
-      "Hello",
-      "d1",
-      async () => "x",
-      NOW + RENDER_MEMO_PRUNE_AFTER_MS,
-    );
+  it("does not read a row older than the edge copy's fresh day, and renders it again", async () => {
+    const { db } = createInMemoryDb();
+    const { ctx, settle } = context();
+    const render = vi.fn(async () => "x");
+    await memoRender(db, ctx, "blog/a", "Hello", "d1", render, NOW);
+    await settle();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+
+    await memoRender(db, ctx, "blog/a", "Hello", "d1", render, NOW + RENDER_MEMO_FRESH_MS + 1);
     await settle();
     vi.restoreAllMocks();
 
-    const keys = (await db.select({ key: renderMemo.key }).from(renderMemo)).map((r) => r.key);
-    expect(keys).not.toContain("old");
-    expect(keys).toContain("~purged");
-    expect(keys).toHaveLength(2);
+    expect(render).toHaveBeenCalledTimes(2);
   });
 
   it("still renders when the store cannot be read or written", async () => {
@@ -111,7 +122,7 @@ describe("memoRender", () => {
     const down = () => {
       throw new Error("D1 is down");
     };
-    const broken = { select: down, insert: down } as unknown as Db;
+    const broken = { all: down, insert: down, run: down } as unknown as Db;
 
     const html = await memoRender(
       broken,
