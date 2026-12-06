@@ -666,6 +666,13 @@
       "when": 1796496919380,
       "tag": "0098_drop_scheduled_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "6",
+      "when": 1796542215124,
+      "tag": "0099_drop_stripe_connections_live_uq",
+      "breakpoints": true
     }
   ]
 }
