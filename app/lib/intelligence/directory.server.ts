@@ -2,7 +2,7 @@
 
 import { likeContains } from "@dustinedwards/site-runtime/d1";
 import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
-import { customerContext, type Db } from "~/db";
+import { accounts, customerContext, type Db } from "~/db";
 import { customerCurrency } from "./recommendations.server";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { WATCH_CEILING, type HealthScoreBand } from "./health-band";
@@ -35,10 +35,25 @@ interface CustomerDirectoryRow {
   scheduledChangeAt: Date | null;
 }
 
+/**
+ * The currency a total over customer_context is in. The sync reports every customer's MRR in the account's
+ * currency (signals.ts), so a sum across customers is one currency: the account's, then USD. Never a literal.
+ */
+export async function accountMoneyCurrency(db: Db, accountId: string): Promise<string> {
+  const [row] = await db
+    .select({ currency: accounts.currency })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .limit(1);
+  return row?.currency ?? "usd";
+}
+
 export interface CustomerDirectoryResult {
   customers: CustomerDirectoryRow[];
   totalCount: number;
   totalMrrCents: number;
+  /** What `totalMrrCents` is in. */
+  currency: string;
   page: number;
   totalPages: number;
 }
@@ -125,6 +140,7 @@ export async function listCustomerDirectory(
     })),
     totalCount: Number(totalCount),
     totalMrrCents: Number(totalMrrCents),
+    currency: await accountMoneyCurrency(db, accountId),
     page,
     totalPages,
   };

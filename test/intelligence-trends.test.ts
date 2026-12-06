@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
@@ -97,6 +98,15 @@ describe("getChurnView bands", () => {
   });
 });
 
+describe("getChurnView currency", () => {
+  it("is the account's currency, falling back to usd", async () => {
+    const db = await setup({ scored: [{ score: 20, mrrCents: 5000 }] });
+    expect((await getChurnView(db, ACCOUNT_ID, NOW)).currency).toBe("usd");
+    await db.update(accounts).set({ currency: "eur" }).where(eq(accounts.id, ACCOUNT_ID));
+    expect((await getChurnView(db, ACCOUNT_ID, NOW)).currency).toBe("eur");
+  });
+});
+
 describe("getChurnView prediction outcomes", () => {
   it("counts graded predictions by the band of their score, and leaves pending ones out", async () => {
     const db = await setup({ scored: [{ score: 20, mrrCents: 5000 }] });
@@ -188,6 +198,7 @@ describe("the churn page", () => {
       loaderData: { entitled: true; view: ChurnView };
     }) => ReactElement;
     const view: ChurnView = {
+      currency: "usd",
       bands: [],
       scoredMrrCents: 0,
       scoredCustomerCount: 0,
@@ -206,11 +217,32 @@ describe("the churn page", () => {
     expect(html).not.toContain("data-enarratio");
   });
 
+  it("shows the account's own currency, not a dollar sign", () => {
+    const Page = IntelligenceChurn as unknown as (props: {
+      loaderData: { view: ChurnView };
+    }) => ReactElement;
+    const view: ChurnView = {
+      currency: "eur",
+      bands: [{ band: "at_risk", customerCount: 1, mrrCents: 5000 }],
+      scoredMrrCents: 5000,
+      scoredCustomerCount: 1,
+      topHighRisk: [],
+      ratePoints: [],
+      outcomes: [],
+    };
+    const html = renderToStaticMarkup(
+      createElement(MemoryRouter, null, createElement(Page, { loaderData: { view } })),
+    );
+    expect(html).toContain("€50");
+    expect(html).not.toContain("$50");
+  });
+
   it("shows each band's churn rate once its predictions are graded", () => {
     const Page = IntelligenceChurn as unknown as (props: {
       loaderData: { view: ChurnView };
     }) => ReactElement;
     const view: ChurnView = {
+      currency: "usd",
       bands: [{ band: "at_risk", customerCount: 1, mrrCents: 5000 }],
       scoredMrrCents: 5000,
       scoredCustomerCount: 1,

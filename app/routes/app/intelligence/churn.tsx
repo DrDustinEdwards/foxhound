@@ -55,7 +55,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) {
   const { view } = loaderData;
-  const currency = "usd";
+  const { currency } = view;
 
   const byBand = new Map(view.bands.map((b) => [b.band, b]));
   const outcomeByBand = new Map(view.outcomes.map((o) => [o.band, o]));
