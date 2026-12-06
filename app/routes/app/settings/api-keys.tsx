@@ -310,7 +310,7 @@ export default function ApiKeySettings({ loaderData, actionData }: Route.Compone
                           <input type="hidden" name="keyId" value={k.id} />
                           <Button type="submit" size="xs" pending={revoking === k.id}>
                             Revoke key
-                            <span className="sr-only"> {k.label}</span>
+                            <span className="cap-sr-only"> {k.label}</span>
                           </Button>
                         </DemoForm>
                       ) : null}
