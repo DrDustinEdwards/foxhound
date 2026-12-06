@@ -74,11 +74,11 @@ describe("billing_line_items shape (migration 0100, real sqlite)", () => {
     ["a dispute fee with no dispute", { type: "dispute_fee", recoveredPaymentId: null }],
     ["a dispute fee that also names a recovery", { type: "dispute_fee", disputeId: "d_1" }],
     ["a negative recovery fee", { amountCents: -1 }],
-    ["a negative subscription", { type: "subscription", recoveredPaymentId: null, amountCents: -1 }],
     [
-      "a positive credit",
-      { type: "credit", amountCents: 1, creditsLineItemId: "li_fee" },
+      "a negative subscription",
+      { type: "subscription", recoveredPaymentId: null, amountCents: -1 },
     ],
+    ["a positive credit", { type: "credit", amountCents: 1, creditsLineItemId: "li_fee" }],
     ["a negative refunded_cents", { refundedCents: -1 }],
     [
       "refunded_cents on a dispute fee",
