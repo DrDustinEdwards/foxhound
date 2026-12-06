@@ -125,6 +125,19 @@ describe("who is eligible", () => {
   });
 });
 
+describe("a soft-deleted recovery", () => {
+  it("is not counted in the digest's recovered revenue", async () => {
+    seedRecovered("r_kept", INSIDE, 4000);
+    seedRecovered("r_gone", INSIDE, 9000);
+    sqlite.prepare("UPDATE recovered_payments SET deleted_at = ? WHERE id = 'r_gone'").run(1000);
+
+    const n = await collectDigestNumbers(db, ACCOUNT, new Date(NOW.getTime() - DIGEST_WINDOW_MS));
+
+    expect(n.totalRecovered).toBe(1);
+    expect(n.recoveredRevenue).toEqual([{ currency: "usd", cents: 4000 }]);
+  });
+});
+
 describe("the numbers come from the week", () => {
   it("counts and sums only what is inside the rolling window", async () => {
     seedFailed("f_in", INSIDE, 10000);

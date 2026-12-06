@@ -1,5 +1,5 @@
 import type { BatchItem } from "drizzle-orm/batch";
-import { inArray, lt, sql } from "drizzle-orm";
+import { and, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
@@ -52,8 +52,10 @@ async function deleteOlderThan(
   idColumn: SQLiteColumn,
   tsColumn: SQLiteColumn,
   cutoff: Date,
+  /** A further condition a row must meet to go, such as having nothing that still points at it. */
+  also?: SQL,
 ): Promise<number> {
-  const predicate = lt(tsColumn, cutoff);
+  const predicate = also ? and(lt(tsColumn, cutoff), also) : lt(tsColumn, cutoff);
   const rows = await db
     .select({ id: idColumn })
     .from(table)
@@ -77,6 +79,7 @@ function sweepOlderThan(
   idColumn: SQLiteColumn,
   tsColumn: SQLiteColumn,
   days: number,
+  also?: SQL,
 ): (env: Env) => Promise<CronJobResult> {
   return async (env) => ({
     rowsProcessed: await deleteOlderThan(
@@ -85,6 +88,7 @@ function sweepOlderThan(
       idColumn,
       tsColumn,
       cutoffFor(days, Date.now()),
+      also,
     ),
   });
 }
@@ -95,11 +99,15 @@ export const sweepEngagementEvents = sweepOlderThan(
   engagementEvents.occurredAt,
   RETENTION_ENGAGEMENT_DAYS,
 );
+// An open or click arrives after the send, so an event can be younger than the send it points at when the send
+// comes due. The foreign key has no ON DELETE, so one such row would fail the whole batch every night. A send
+// goes once nothing points at it; its events leave on their own schedule just before.
 export const sweepEmailSends = sweepOlderThan(
   emailSends,
   emailSends.id,
   emailSends.createdAt,
   RETENTION_EMAIL_SENDS_DAYS,
+  sql`NOT EXISTS (SELECT 1 FROM ${engagementEvents} WHERE ${engagementEvents.emailSendId} = ${emailSends.id})`,
 );
 export const sweepAdminApiCalls = sweepOlderThan(
   adminApiCalls,
