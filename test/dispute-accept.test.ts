@@ -236,6 +236,10 @@ describe("an unknown Stripe result is never reported as a refusal", () => {
     await acceptDispute(env, input(), { stripe: second.stripe });
     expect(first.keys).toEqual(["dispute-accept:d1"]);
     expect(second.keys).toEqual(["dispute-accept:d1"]);
+    // The database write uses a key of the same dispute, so the real money-write guard sees one
+    // write twice; this file's stand-in only records it, it does not prove the guard itself.
+    expect([...harness.seen].some((k) => k.includes("d1"))).toBe(true);
+    expect(harness.seen.size).toBe(1);
   });
 });
 

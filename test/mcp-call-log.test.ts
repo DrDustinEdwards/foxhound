@@ -172,6 +172,15 @@ describe("what the log never keeps", () => {
 describe("a call that cannot be logged is not run", () => {
   it("when the started row cannot be written the request is refused and the setting is untouched", async () => {
     const { sqlite, token } = await seed();
+    const flags = () =>
+      sqlite
+        .prepare(
+          "SELECT winback_notifications_enabled AS w, expiring_card_notifications_enabled AS e FROM accounts WHERE id = ?",
+        )
+        .get(MINE) as { w: number; e: number };
+    const before = flags();
+    // Both start unset (on by default); a write that slipped through would set them to 0 and fail below.
+    expect(before).toEqual({ w: null, e: null });
     const broken = {
       ...env(),
       TOOL_CALL_LOG: {
@@ -198,10 +207,7 @@ describe("a call that cannot be logged is not run", () => {
     )) as Response;
     expect(res.status).toBe(503);
     expect(logRows(sqlite)).toEqual([]);
-    const account = sqlite
-      .prepare("SELECT winback_notifications_enabled AS w FROM accounts WHERE id = ?")
-      .get(MINE) as { w: number };
-    expect(account.w).not.toBe(0);
+    expect(flags()).toEqual(before);
   });
 });
 
