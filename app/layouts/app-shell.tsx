@@ -97,7 +97,7 @@ const sameOriginWrites: Route.MiddlewareFunction = ({ request }, next) => {
 };
 
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };
 
 // Drawn for one reader and kept out of Web Analytics (site-runtime PRIVATE_PAGE_HEADERS); the children inherit it.
 export const headers = () => PRIVATE_PAGE_HEADERS;

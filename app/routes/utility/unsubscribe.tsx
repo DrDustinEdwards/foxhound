@@ -26,7 +26,7 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 import "~/auth.css";
 
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };
 
 export function meta() {
   return [{ title: "Unsubscribe - Foxhound" }];

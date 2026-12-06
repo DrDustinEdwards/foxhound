@@ -20,6 +20,8 @@ import type { Route } from "./+types/link";
 export const meta = noindexMeta("Link Stripe - Foxhound");
 // Drawn for one signed-in person, and its URL holds a token: kept out of caches and Web Analytics.
 export const headers = () => PRIVATE_PAGE_HEADERS;
+// root.tsx reads this to leave the Web Analytics beacon and the Search for Agents lines off the page.
+export const handle = { privatePage: true };
 
 type PageState = { kind: "expired" } | { kind: "requested" } | LinkPlan;
 
