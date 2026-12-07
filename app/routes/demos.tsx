@@ -62,7 +62,11 @@ export default function DemosPage() {
         subtext="A seeded account of 200 customers. Nothing you do can change it."
       />
 
-      <div className="fh-demos-wrap fh-cap" data-cap-site="foxhound" data-family="amber">
+      <div
+        className="fh-mk-body fh-mk-body-wide fh-cap"
+        data-cap-site="foxhound"
+        data-family="amber"
+      >
         <div className="fh-mk-cards-4" data-density="comfortable">
           {PRODUCT_ENTRIES.map((entry) => (
             <div key={entry.href} className="fh-demos-grid cap-reveal">
