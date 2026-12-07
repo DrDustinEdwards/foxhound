@@ -2,7 +2,7 @@ import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { slugify } from "@drdustinedwards/site-helpers/slug";
 
 import { DocBlocks } from "~/components/docs/doc-blocks";
-import { SectionTrail } from "~/components/section-trail";
+import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { getDocGuide } from "~/lib/marketing/docs-content";
 import { siteUrl, techArticleJsonLd } from "~/lib/seo/jsonld";
@@ -60,37 +60,39 @@ export default function DocGuidePage({ loaderData }: Route.ComponentProps) {
   const sectionIds = guide.sections.map((section) => slugify(section.heading));
 
   return (
-    <div className="fh-doc-wrap fh-cap" data-cap-site="foxhound" data-family="amber">
-      <SectionTrail items={[{ label: "Docs", href: "/docs" }, { label: guide.title }]} />
-
-      <h1 className="fh-doc-text fh-mk-heading fh-page-title fh-medium fh-text">{guide.heading}</h1>
-
-      {guide.sections.length > 1 ? (
-        <nav aria-label="Contents" className="fh-doc-nav cap-panel">
-          <div className="cap-panel-body">
-            <div>
-              <ol className="fh-mk-grid-2">
-                {guide.sections.map((section, i) => (
-                  <li key={section.heading} className="fh-doc-item fh-small">
-                    <a href={`#${sectionIds[i]}`}>
-                      Part {i + 1}. {section.heading}
-                    </a>
-                  </li>
-                ))}
-              </ol>
+    <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
+      <MarketingPageHeader
+        title={guide.heading}
+        trail={[{ label: "Docs", href: "/docs" }, { label: guide.title }]}
+      />
+      <div className="fh-mk-body">
+        {guide.sections.length > 1 ? (
+          <nav aria-label="Contents" className="fh-doc-nav cap-panel">
+            <div className="cap-panel-body">
+              <div>
+                <ol className="fh-mk-grid-2">
+                  {guide.sections.map((section, i) => (
+                    <li key={section.heading} className="fh-doc-item fh-small">
+                      <a href={`#${sectionIds[i]}`}>
+                        Part {i + 1}. {section.heading}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
-          </div>
-        </nav>
-      ) : null}
+          </nav>
+        ) : null}
 
-      {guide.sections.map((section, i) => (
-        <section key={section.heading}>
-          <h2 id={sectionIds[i]} className="fh-doc-title fh-title fh-medium fh-text">
-            {section.heading}
-          </h2>
-          <DocBlocks blocks={section.body} />
-        </section>
-      ))}
+        {guide.sections.map((section, i) => (
+          <section key={section.heading}>
+            <h2 id={sectionIds[i]} className="fh-doc-title fh-title fh-medium fh-text">
+              {section.heading}
+            </h2>
+            <DocBlocks blocks={section.body} />
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

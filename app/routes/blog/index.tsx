@@ -4,7 +4,7 @@ import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { Link, ButtonLink } from "capsomer/react/link";
 
-import { BlogHeaderIntro } from "~/components/blog/blog-header-intro";
+import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { Picture } from "capsomer/react/picture";
 import "capsomer/picture.css";
 import { BlogPostCard } from "~/components/blog/blog-post-card";
@@ -88,14 +88,14 @@ export default function BlogIndexPage({ loaderData }: Route.ComponentProps) {
     // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as the site
     // header, /products and /docs); the focus ring reads the family's ring.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <div className="fh-blog-wrap">
-        <div className="cap-stack fh-blog-block-2" data-gap="5">
-          <BlogHeaderIntro />
+      <MarketingPageHeader
+        title="Blog"
+        aside={
           <Link to="/blog/archive" className="fh-blog-link fh-hover-group fh-mono fh-copy fh-quiet">
             All articles <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
           </Link>
-        </div>
-      </div>
+        }
+      />
 
       {featured ? <BlogHero post={featured} cover={cover} /> : null}
 

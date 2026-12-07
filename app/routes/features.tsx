@@ -96,7 +96,7 @@ export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
       <style>{FEATURE_FILTER_CSS}</style>
       <MarketingPageHeader title="Features" />
 
-      <div className="fh-features-wrap">
+      <div className="fh-mk-body fh-mk-body-wide">
         <div
           data-feature-filter={filter}
           // On a page that does not hydrate, the feature-filter island (islands/feature-filter.ts) moves it.

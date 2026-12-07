@@ -31,11 +31,23 @@
       transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
   }
-  .fh-mk-article {
+  /* The body under a MarketingPageHeader: the same 1080px container and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
+  .fh-mk-body {
     margin-inline: auto;
-    max-width: 720px;
-    padding-inline: var(--space-6);
+    max-width: 1080px;
+    padding-inline: var(--space-5-5);
     padding-bottom: var(--space-9);
+  }
+  .fh-mk-body > * {
+    max-width: 720px;
+  }
+  .fh-mk-body-wide > * {
+    max-width: none;
+  }
+  @media (width >= 40rem) {
+    .fh-mk-body {
+      padding-inline: var(--space-7);
+    }
   }
   .fh-mk-grid-2 {
     display: grid;
@@ -96,17 +108,6 @@
   }
   .fh-section-trail-block a:hover {
     color: var(--text);
-  }
-  .fh-mk-narrow {
-    margin-inline: auto;
-    max-width: 42rem;
-    padding-inline: var(--space-5);
-    padding-bottom: var(--space-9-5);
-  }
-  @media (width >= 40rem) {
-    .fh-mk-narrow {
-      padding-inline: var(--space-7);
-    }
   }
   @media (hover: hover) {
     :is(.fh-hover-group:hover .fh-archive-text-3) {

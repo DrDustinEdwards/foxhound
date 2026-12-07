@@ -1,16 +1,5 @@
 /* The parts only the decline-code pages use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-mk-page {
-    margin-inline: auto;
-    max-width: 64rem;
-    padding-inline: var(--space-5);
-    padding-bottom: var(--space-9);
-  }
-  @media (width >= 40rem) {
-    .fh-mk-page {
-      padding-inline: var(--space-7);
-    }
-  }
   @media (width >= 40rem) {
     .fh-mk-cards-3 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -19,17 +8,6 @@
   @media (width >= 64rem) {
     .fh-mk-cards-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  .fh-code-wrap {
-    margin-inline: auto;
-    max-width: 48rem;
-    padding-inline: var(--space-5);
-    padding-bottom: var(--space-9);
-  }
-  @media (width >= 40rem) {
-    .fh-code-wrap {
-      padding-inline: var(--space-7);
     }
   }
   .fh-code-title {

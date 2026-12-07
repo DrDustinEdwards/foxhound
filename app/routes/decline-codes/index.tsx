@@ -52,7 +52,11 @@ export default function DeclineCodesIndex() {
 
       {/* Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
           the cards' accent edge and the focus ring read the family. */}
-      <div className="fh-mk-page fh-cap" data-cap-site="foxhound" data-family="amber">
+      <div
+        className="fh-mk-body fh-mk-body-wide fh-cap"
+        data-cap-site="foxhound"
+        data-family="amber"
+      >
         {byCategory.map((group) => (
           <section key={group.category} className="fh-codes-band">
             <div className="fh-codes-row">
