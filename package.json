@@ -28,14 +28,14 @@
     "check:all": "npm run typecheck && npm run lint && npm run test && npm run check-tokens && npm run check:console && npm run check:migrations && npm run check:test-assertions && npm run check-gates"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.28",
+    "@better-auth/passkey": "1.7.29",
     "@cloudflare/workers-oauth-provider": "1.4.0",
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.4",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v0.19.1",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.54.0",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.193.0",
     "@modelcontextprotocol/server": "2.4.0",
-    "better-auth": "1.7.28",
+    "better-auth": "1.7.29",
     "capsomer": "github:DrDustinEdwards/capsomer#v0.167.0",
     "drizzle-orm": "0.45.4",
     "enarratio": "0.17.3",
