@@ -2,7 +2,7 @@ import { marketingMeta } from "~/lib/seo/meta";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { CtaBand } from "capsomer/react/cta-band";
-import { Hero } from "capsomer/react/hero";
+import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { Link } from "capsomer/react/link";
 import { PriceCard, PriceGrid } from "capsomer/react/price-card";
 import "capsomer/cta-band.css";
@@ -59,7 +59,7 @@ export default function PricingPage() {
   return (
     // Capsomer's amber family with Foxhound's neutrals.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <Hero className="fh-page-hero" title="Pricing" />
+      <MarketingPageHeader title="Pricing" />
 
       <section className="fh-pricing-band speakable-pricing-cards">
         <div className="fh-pricing-wrap">

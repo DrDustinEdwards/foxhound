@@ -103,11 +103,11 @@
   }
   .fh-demos-wrap {
     margin-inline: auto;
-    max-width: 1200px;
-    padding-inline: var(--space-5);
+    max-width: 1080px;
+    padding-inline: var(--space-5-5);
     padding-bottom: var(--space-9);
   }
-  @media (width >= 48rem) {
+  @media (width >= 40rem) {
     .fh-demos-wrap {
       padding-inline: var(--space-7);
     }
@@ -118,17 +118,6 @@
   .fh-demos-text {
     margin-top: var(--space-3);
     margin-bottom: var(--space-6);
-  }
-  .fh-products-wrap {
-    margin-inline: auto;
-    max-width: 720px;
-    padding-inline: var(--space-5-5);
-    padding-bottom: var(--space-9);
-  }
-  @media (width >= 40rem) {
-    .fh-products-wrap {
-      padding-inline: var(--space-7);
-    }
   }
   .fh-mk-card {
     border-radius: var(--radius-m-5);

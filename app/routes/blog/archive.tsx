@@ -14,7 +14,7 @@ import { siteUrl } from "~/lib/seo/jsonld";
 import { marketingMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/archive";
-import { SectionTrail } from "~/components/section-trail";
+import { MarketingPageHeader } from "~/components/marketing-page-header";
 import "capsomer/chips.css";
 import "~/blog-index.css";
 
@@ -57,63 +57,65 @@ export default function BlogArchivePage({ loaderData }: Route.ComponentProps) {
   const activeLabel = activeTag ? labelForTag(activeTag) : "All articles";
 
   return (
-    <div className="fh-mk-wide">
-      <SectionTrail items={[{ label: "Blog", href: "/blog" }, { label: activeLabel }]} />
-
-      <h1 className="fh-archive-title fh-bold fh-text">{activeLabel}</h1>
-      <p className="fh-archive-text fh-mono fh-soft">{plural(posts.length, "article")}</p>
-
-      <nav
-        aria-label="Filter articles by tag"
-        className="fh-archive-nav fh-cap"
-        data-cap-site="foxhound"
-        data-family="amber"
-      >
-        <ul className="fh-mk-chips cap-chips" data-variant="solid">
-          <li>
-            <Link
-              to="/blog/archive"
-              className="cap-chip"
-              aria-current={activeTag ? undefined : "true"}
-            >
-              All
-            </Link>
-          </li>
-          {visibleTags.map((t) => (
-            <li key={t}>
+    <div>
+      <MarketingPageHeader
+        title={activeLabel}
+        subtext={plural(posts.length, "article")}
+        trail={[{ label: "Blog", href: "/blog" }, { label: activeLabel }]}
+      />
+      <div className="fh-mk-body">
+        <nav
+          aria-label="Filter articles by tag"
+          className="fh-archive-nav fh-cap"
+          data-cap-site="foxhound"
+          data-family="amber"
+        >
+          <ul className="fh-mk-chips cap-chips" data-variant="solid">
+            <li>
               <Link
-                to={`/blog/archive?tag=${t}`}
+                to="/blog/archive"
                 className="cap-chip"
-                aria-current={activeTag === t ? "true" : undefined}
+                aria-current={activeTag ? undefined : "true"}
               >
-                {labelForTag(t)}
+                All
               </Link>
             </li>
-          ))}
-        </ul>
-      </nav>
+            {visibleTags.map((t) => (
+              <li key={t}>
+                <Link
+                  to={`/blog/archive?tag=${t}`}
+                  className="cap-chip"
+                  aria-current={activeTag === t ? "true" : undefined}
+                >
+                  {labelForTag(t)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
-      {posts.length === 0 ? (
-        <p className="fh-archive-text-2 fh-soft">No articles found.</p>
-      ) : (
-        <div className="fh-archive-col">
-          {posts.map((post) => (
-            <Link
-              key={post.slug}
-              to={`/blog/${post.slug}`}
-              className="fh-archive-link fh-hover-group"
-            >
-              <div className="cap-grow">
-                <p className="fh-archive-text-3 fh-semibold fh-text">{post.title}</p>
-                <p className="fh-archive-text-4 fh-soft">{post.excerpt}</p>
-              </div>
-              <span className="fh-mk-mark fh-mono fh-tiny fh-quiet">
-                {post.readingTimeMinutes} min
-              </span>
-            </Link>
-          ))}
-        </div>
-      )}
+        {posts.length === 0 ? (
+          <p className="fh-archive-text-2 fh-soft">No articles found.</p>
+        ) : (
+          <div className="fh-archive-col">
+            {posts.map((post) => (
+              <Link
+                key={post.slug}
+                to={`/blog/${post.slug}`}
+                className="fh-archive-link fh-hover-group"
+              >
+                <div className="cap-grow">
+                  <p className="fh-archive-text-3 fh-semibold fh-text">{post.title}</p>
+                  <p className="fh-archive-text-4 fh-soft">{post.excerpt}</p>
+                </div>
+                <span className="fh-mk-mark fh-mono fh-tiny fh-quiet">
+                  {post.readingTimeMinutes} min
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

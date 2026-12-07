@@ -15,9 +15,9 @@ function render(): string {
   return renderToStaticMarkup(createElement(RouterProvider, { router }));
 }
 
-/** The docs column (fh-mk-article) and everything inside it. */
+/** The docs column (fh-mk-body) and everything inside it. */
 function column(html: string): string {
-  const col = html.indexOf("fh-mk-article");
+  const col = html.indexOf("fh-mk-body");
   expect(col, "the docs column is on the page").toBeGreaterThan(-1);
   const body = html.slice(html.lastIndexOf("<div", col));
   return body;

@@ -6,7 +6,6 @@
     transition-duration: var(--dur-quick);
   }
   .fh-pricing-band {
-    padding-inline: var(--space-5-5);
     padding-bottom: var(--space-8);
     /* Capsomer's price cards at p-6, 40px price at medium weight and 12px price label. */
     --pad-card: var(--space-6);
@@ -14,14 +13,15 @@
     --cap-price-weight: var(--weight-medium);
     --cap-price-label-size: var(--fs-small);
   }
-  @media (width >= 40rem) {
-    .fh-pricing-band {
-      padding-inline: var(--space-7);
-    }
-  }
   .fh-pricing-wrap {
     margin-inline: auto;
-    max-width: 1200px;
+    max-width: 1080px;
+    padding-inline: var(--space-5-5);
+  }
+  @media (width >= 40rem) {
+    .fh-pricing-wrap {
+      padding-inline: var(--space-7);
+    }
   }
   .fh-pricing-link {
     margin-top: var(--space-5-5);

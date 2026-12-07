@@ -35,14 +35,6 @@
     --gap: var(--space-5-5);
     --pad-card: var(--space-5-5);
   }
-  .fh-doc-wrap {
-    margin-inline: auto;
-    max-width: 760px;
-    padding: var(--space-9) var(--space-6);
-  }
-  .fh-doc-text {
-    margin-bottom: var(--space-7-5);
-  }
   .fh-doc-nav {
     margin-bottom: var(--space-8);
     border-radius: var(--radius-m-5);

@@ -15,7 +15,7 @@ import "~/site-header.css";
 /** The frame the legal pages' Capsomer LegalDoc sits in: a 720px column in Capsomer's amber family with Foxhound's own neutrals (.fh-legal rules in marketing.css set the text sizes; .fh-cap is the pairing the site header uses). One main landmark stays the layout's. */
 export function LegalBody({ children }: { children: ReactNode }) {
   return (
-    <div className="fh-mk-article fh-legal fh-cap" data-cap-site="foxhound" data-family="amber">
+    <div className="fh-mk-body fh-legal fh-cap" data-cap-site="foxhound" data-family="amber">
       {children}
     </div>
   );

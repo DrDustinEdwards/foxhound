@@ -61,16 +61,12 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
     // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
     // the pills, panels, FAQ, button and focus ring read the family.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <div className="fh-code-wrap">
-        <MarketingPageHeader
-          trail={[
-            { label: "Decline codes", href: DECLINE_CODES_PATH },
-            { label: view.displayName },
-          ]}
-          title={view.displayName}
-          subtext={<CodeText text={content.meaning} />}
-          inColumn
-        />
+      <MarketingPageHeader
+        trail={[{ label: "Decline codes", href: DECLINE_CODES_PATH }, { label: view.displayName }]}
+        title={view.displayName}
+        subtext={<CodeText text={content.meaning} />}
+      />
+      <div className="fh-mk-body">
         <div className="cap-cluster fh-mb-7" data-gap="3">
           <span className="cap-pill fh-mono fh-regular" data-variant="outline" data-tone="muted">
             {view.code}
