@@ -4,7 +4,8 @@ import { serializePostSource } from "~/lib/carrel/source";
 
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
 
-// IndexNow: publishing a blog post POSTs its one URL to api.indexnow.org without waiting or failing the save.
+// IndexNow: publishing a blog post POSTs its one URL to an IndexNow engine without waiting or failing the save. Prelum picks the
+// engines (it has changed them twice), so the test accepts any engine's /indexnow endpoint.
 
 const harness = vi.hoisted(() => ({ db: null as unknown, d1: null as unknown }));
 
@@ -18,7 +19,7 @@ const { carrelSiteApi } = await import("~/lib/carrel/handler.server");
 
 const ORIGIN = "https://foxhoundapp.com";
 const SITE_KEY = "k".repeat(40);
-const ENDPOINT = "https://api.indexnow.org/indexnow";
+const ENGINE_ENDPOINT = /^https:\/\/[^/]+\/indexnow$/;
 
 type Captured = {
   url: string;
@@ -37,7 +38,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       // The webmention hook's read of the post's page is not IndexNow's.
-      if (String(input) !== ENDPOINT) return new Response(null, { status: 404 });
+      if (!ENGINE_ENDPOINT.test(String(input))) return new Response(null, { status: 404 });
       captured.push({ url: String(input), body: JSON.parse(String(init?.body ?? "{}")) });
       return fetchImpl();
     }),
@@ -113,7 +114,7 @@ function freshDb() {
 }
 
 function expectFoxhoundSubmission(c: Captured, slug: string) {
-  expect(c.url).toBe(ENDPOINT);
+  expect(c.url).toMatch(ENGINE_ENDPOINT);
   expect(c.body).toEqual({
     host: "foxhoundapp.com",
     key: INDEXNOW_KEY,
