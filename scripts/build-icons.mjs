@@ -48,3 +48,12 @@ execFileSync(
   ],
   { stdio: "inherit" },
 );
+
+// The Stripe App's logo (stripe-app.json "icon" and the listing): Stripe wants a full-bleed square, at least 300 px,
+// with no rounded corners or transparent edges, and rounds it itself. The same tile as favicon.svg, drawn to the edge.
+const listing = svg.replace(' rx="6"', "");
+const { Resvg } = await import("@resvg/resvg-js");
+writeFileSync(
+  new URL("../stripe-app/icon.png", import.meta.url),
+  new Resvg(listing, { fitTo: { mode: "width", value: 512 } }).render().asPng(),
+);

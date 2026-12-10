@@ -87,6 +87,78 @@ async function claimedEventIds(env: Env, ids: string[]): Promise<Set<string>> {
   return new Set(rows.map((r) => r.id));
 }
 
+type SweepConnection = Awaited<ReturnType<typeof querySweepConnections>>[number];
+
+interface ConnectionReplay {
+  listed: number;
+  replayed: number;
+  applied: number;
+  failed: number;
+  overLimit: boolean;
+  truncated: boolean;
+}
+
+/** One connection's unclaimed events since `since`, replayed oldest first, at most `limit` of them. Throws when the
+ *  connection cannot be read; the callers count that and say nothing more, because the error can carry token detail. */
+async function replayConnectionEvents(
+  env: Env,
+  conn: SweepConnection,
+  since: number,
+  limit: number,
+): Promise<ConnectionReplay> {
+  const out: ConnectionReplay = {
+    listed: 0,
+    replayed: 0,
+    applied: 0,
+    failed: 0,
+    overLimit: false,
+    truncated: false,
+  };
+  const stripe = await reachConnection(env, conn);
+  const unclaimed: Stripe.Event[] = [];
+  let page: Stripe.Event[] = [];
+  const flush = async () => {
+    const claimed = await claimedEventIds(
+      env,
+      page.map((e) => e.id),
+    );
+    for (const e of page) if (!claimed.has(e.id)) unclaimed.push(e);
+    page = [];
+  };
+  // Stripe takes at most 20 types per listing.
+  for (const types of chunked(CLASSIFIED_EVENT_TYPES, STRIPE_EVENT_TYPES_PER_LIST)) {
+    // Only what the processor acts on, so noise events cannot fill the per-account cap first.
+    for await (const event of stripe.events.list({ created: { gte: since }, types, limit: 100 })) {
+      if (out.listed >= MISSED_EVENT_LIST_LIMIT_PER_ACCOUNT) {
+        out.overLimit = true;
+        break;
+      }
+      out.listed += 1;
+      page.push(event);
+      if (page.length === 100) await flush();
+    }
+    await flush();
+  }
+
+  // Each listing is newest first; replay in the order they happened. The account is set because an event read with
+  // the merchant's own token need not carry it, and processConnectedWebhook routes on it.
+  for (const event of unclaimed.sort((x, y) => x.created - y.created)) {
+    if (out.replayed >= limit) {
+      out.truncated = true;
+      break;
+    }
+    out.replayed += 1;
+    const outcome = await processConnectedWebhook(
+      env,
+      { ...event, account: conn.stripeUserId },
+      new Date(),
+    );
+    if (outcome.status === "applied") out.applied += 1;
+    if (outcome.status === "error") out.failed += 1;
+  }
+  return out;
+}
+
 export async function sweepMissedStripeEvents(
   env: Env,
   now: Date,
@@ -110,61 +182,51 @@ export async function sweepMissedStripeEvents(
     }
     result.accounts += 1;
     try {
-      const stripe = await reachConnection(env, conn);
-      const unclaimed: Stripe.Event[] = [];
-      let page: Stripe.Event[] = [];
-      let seen = 0;
-      const flush = async () => {
-        const claimed = await claimedEventIds(
-          env,
-          page.map((e) => e.id),
-        );
-        for (const e of page) if (!claimed.has(e.id)) unclaimed.push(e);
-        page = [];
-      };
-      // Stripe takes at most 20 types per listing.
-      for (const types of chunked(CLASSIFIED_EVENT_TYPES, STRIPE_EVENT_TYPES_PER_LIST)) {
-        // Only what the processor acts on, so noise events cannot fill the per-account cap first.
-        for await (const event of stripe.events.list({
-          created: { gte: since },
-          types,
-          limit: 100,
-        })) {
-          if (seen >= MISSED_EVENT_LIST_LIMIT_PER_ACCOUNT) {
-            result.overLimit += 1;
-            break;
-          }
-          seen += 1;
-          page.push(event);
-          if (page.length === 100) await flush();
-        }
-        await flush();
-      }
-      result.listed += seen;
-
-      // Each listing is newest first; replay in the order they happened. The
-      // account is set because an event read with the merchant's own token
-      // need not carry it, and processConnectedWebhook routes on it.
-      for (const event of unclaimed.sort((x, y) => x.created - y.created)) {
-        if (result.replayed >= MISSED_EVENT_PROCESS_LIMIT) {
-          result.truncated = true;
-          break;
-        }
-        result.replayed += 1;
-        const outcome = await processConnectedWebhook(
-          env,
-          { ...event, account: conn.stripeUserId },
-          new Date(),
-        );
-        if (outcome.status === "applied") result.applied += 1;
-        if (outcome.status === "error") result.failed += 1;
-      }
+      const r = await replayConnectionEvents(
+        env,
+        conn,
+        since,
+        MISSED_EVENT_PROCESS_LIMIT - result.replayed,
+      );
+      result.listed += r.listed;
+      result.replayed += r.replayed;
+      result.applied += r.applied;
+      result.failed += r.failed;
+      if (r.overLimit) result.overLimit += 1;
+      if (r.truncated) result.truncated = true;
     } catch {
       // Counts only: an error here can carry Stripe or token detail.
       result.accountErrors += 1;
     }
   }
   return result;
+}
+
+/** How far back a newly linked account is read. Stripe keeps events for 30 days (docs.stripe.com/api/events). */
+const BACKFILL_LOOKBACK_DAYS = 30;
+
+/**
+ * A just-linked Stripe account's recent history, read once: the failed payments and disputes of the last 30 days,
+ * as the events Stripe recorded for them, replayed through the same processor live events use. Without it an
+ * install shows nothing until the next payment fails, because events before the install never reach Foxhound.
+ * Never throws: a failed read leaves the account as it was, and the daily sweep covers its last four days.
+ */
+export async function backfillConnection(
+  env: Env,
+  stripeUserId: string,
+  livemode: boolean,
+  now: Date,
+): Promise<void> {
+  try {
+    const conn = (await querySweepConnections(env)).find(
+      (c) => c.stripeUserId === stripeUserId && c.livemode === livemode,
+    );
+    if (!conn) return;
+    const since = Math.floor((now.getTime() - BACKFILL_LOOKBACK_DAYS * DAY_MS) / 1000);
+    await replayConnectionEvents(env, conn, since, MISSED_EVENT_PROCESS_LIMIT);
+  } catch {
+    // Nothing to report: the sweep is the safety net, and an error here can carry token detail.
+  }
 }
 
 export function describeMissedEventSweep(r: MissedEventSweepResult): string {

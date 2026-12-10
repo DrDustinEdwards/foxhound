@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
   db: null as unknown,
   approvals: [] as { accountId: string; disputeId: string; approver: unknown }[],
   approval: { ok: true } as { ok: true } | { ok: false; error: string; status: 400 | 409 | 500 },
+  backfills: [] as { stripeUserId: string; livemode: boolean }[],
 }));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
@@ -29,6 +30,12 @@ vi.mock("~/lib/money/execute", () => ({
 vi.mock("~/lib/stripe/connection-client", () => ({
   stripeForConnection: async () => null,
 }));
+// The history read is the sweep's and is proved by webhook-missed-events.test.ts; here only that confirm asks for it.
+vi.mock("~/lib/webhooks/missed-events.server", () => ({
+  backfillConnection: async (_env: Env, stripeUserId: string, livemode: boolean) => {
+    harness.backfills.push({ stripeUserId, livemode });
+  },
+}));
 // The submission itself (Stripe, the approval phases) is the dispute page's and is proved by its own tests.
 vi.mock("~/lib/disputes/owner-approval.server", () => ({
   submitOwnerApproval: async (
@@ -43,7 +50,9 @@ vi.mock("~/lib/disputes/owner-approval.server", () => ({
   },
 }));
 
-const { stripeAppReply, signedPayload } = await import("~/lib/stripe-app/api.server");
+const { stripeAppReply: reply, signedPayload } = await import("~/lib/stripe-app/api.server");
+const stripeAppReply = (request: Request, env: Env, pathname: string) =>
+  reply(request, env, pathname, (work) => void work);
 const { requestLink } = await import("~/lib/stripe-app/link.server");
 const schema = await import("~/db/schema");
 const { user } = await import("~/db");
@@ -176,8 +185,11 @@ describe("/api/stripe-app/*", () => {
       CONFIRM,
     );
     expect(forged.status).toBe(401);
+    expect(harness.backfills).toEqual([]);
     const res = await confirm();
     expect(res.status).toBe(200);
+    // The history of the linked account is read after the answer, once.
+    expect(harness.backfills).toEqual([{ stripeUserId: "acct_s", livemode: false }]);
     expect(await res.json()).toEqual({
       linked: true,
       livemode: false,
