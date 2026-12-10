@@ -33,7 +33,7 @@
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.71.1",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v0.20.0",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.55.0",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.196.0",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.196.1",
     "@modelcontextprotocol/server": "2.4.0",
     "better-auth": "1.7.29",
     "capsomer": "github:DrDustinEdwards/capsomer#v0.171.1",
