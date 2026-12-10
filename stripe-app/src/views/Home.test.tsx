@@ -4,6 +4,7 @@ import { Banner, ContextView } from "@stripe/ui-extension-sdk/ui";
 import {
   bannerWords,
   button,
+  link,
   linked,
   mockBackend,
   settle,
@@ -42,8 +43,8 @@ describe("the home view", () => {
     const { wrapper, update, calls } = await shown({
       status: [{ body: unlinked() }, { body: unlinked("d@example.com") }],
     });
-    expect(button(wrapper, "Sign in to Foxhound")).toHaveProps({
-      href: "https://foxhoundapp.com/stripe-app/link?t=tok",
+    expect(link(wrapper, "Sign in to Foxhound")).toHaveProps({
+      href: "https://foxhoundapp.com/connect",
       target: "_blank",
     });
     button(wrapper, "signed in")!.trigger("onPress");
@@ -85,7 +86,7 @@ describe("the home view", () => {
     });
     vi.advanceTimersByTime(WAIT_POLL_MS);
     await settle(update);
-    expect(button(wrapper, "Sign in to Foxhound")).not.toBeNull();
+    expect(link(wrapper, "Sign in to Foxhound")).not.toBeNull();
     vi.advanceTimersByTime(WAIT_POLL_LIMIT_MS * 2);
     await settle(update);
     expect(calls).toHaveLength(1 + WAIT_POLL_LIMIT_MS / WAIT_POLL_MS);
@@ -121,7 +122,7 @@ describe("the home view", () => {
     button(wrapper, "Confirm")!.trigger("onPress");
     await settle(update);
     expect(bannerWords(wrapper.find(Banner))).toContain("That request has expired");
-    expect(button(wrapper, "Sign in to Foxhound")).not.toBeNull();
+    expect(link(wrapper, "Sign in to Foxhound")).not.toBeNull();
   });
 
   it("says when Foxhound is not ready, and when it cannot be reached", async () => {

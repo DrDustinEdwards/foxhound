@@ -81,10 +81,10 @@ const operator: GatewayStep<Env> = async (request, env, _ctx, kit) => {
 
 /** THE STRIPE APP'S BACKEND (app/lib/stripe-app/api.server.ts): the Dashboard extension's signed calls, answered with
  * open CORS because the extension's iframe has a null origin. The path is checked before the import. */
-const stripeApp: GatewayStep<Env> = async (request, env, _ctx, kit) => {
+const stripeApp: GatewayStep<Env> = async (request, env, ctx, kit) => {
   if (!kit.url.pathname.startsWith("/api/stripe-app/")) return undefined;
   const { stripeAppReply } = await import("~/lib/stripe-app/api.server");
-  return stripeAppReply(request, env, kit.url.pathname);
+  return stripeAppReply(request, env, kit.url.pathname, (work) => ctx.waitUntil(work));
 };
 
 /** THE MERCHANT MCP ENDPOINT: JSON-RPC over POST with its own header contract and bearer auth. The path is checked before the import, which keeps the tool modules' graph (the ORM, the billing and intelligence views) off every marketing request. The cache policy (respond) classes /mcp private, which is what pins it no-store. */

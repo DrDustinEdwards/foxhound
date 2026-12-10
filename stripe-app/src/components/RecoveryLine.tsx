@@ -19,14 +19,14 @@ export function RecoveryLine({
   const amount = formatAmount({ currency: r.currency, cents: r.amountCents }, locale);
   const where =
     r.recoveredCents !== null && r.recoveredAt
-      ? `Recovered ${formatAmount({ currency: r.currency, cents: r.recoveredCents }, locale)} on ${formatDate(r.recoveredAt, locale)}`
+      ? `Recovered ${formatAmount({ currency: r.currency, cents: r.recoveredCents }, locale)} on ${formatDate(r.recoveredAt)}`
       : r.nextStepAt
-        ? `${plural(r.stepsSent, "step", "steps")} of ${r.stepsTotal} sent; next on ${formatDate(r.nextStepAt, locale)}`
+        ? `${plural(r.stepsSent, "step", "steps")} of ${r.stepsTotal} sent; next on ${formatDate(r.nextStepAt)}`
         : `${plural(r.stepsSent, "step", "steps")} sent`;
   return (
     <Box css={{ stack: "y", rowGap: "xxsmall" }}>
       <Box css={{ font: "bodyEmphasized" }}>
-        {amount} failed on {formatDate(r.detectedAt, locale)}: {r.statusLabel}
+        {amount} failed on {formatDate(r.detectedAt)}: {r.statusLabel}
       </Box>
       <Box css={{ color: "secondary" }}>{where}</Box>
       <Link href={`${FOXHOUND_ORIGIN}${r.path}`} target="_blank" external>
@@ -37,14 +37,14 @@ export function RecoveryLine({
 }
 
 /** A recovery's sequence, one line per step in date order: when, what, and how it went. */
-export function StepList({ steps, locale }: { steps: PanelStep[]; locale?: string }) {
+export function StepList({ steps }: { steps: PanelStep[] }) {
   if (steps.length === 0) return null;
   return (
     <Box css={{ stack: "y", rowGap: "small" }}>
       <Box css={{ font: "heading" }}>Steps</Box>
       {steps.map((s, i) => (
         <Inline key={`${s.at}-${i}`} css={{ columnGap: "small" }}>
-          <Box css={{ color: "secondary" }}>{formatDate(s.at, locale)}</Box>
+          <Box css={{ color: "secondary" }}>{formatDate(s.at)}</Box>
           <Box>{s.label}</Box>
           <Box css={{ color: "secondary" }}>{s.outcome}</Box>
         </Inline>
@@ -62,9 +62,7 @@ export function DisputeLine({ dispute: d, locale }: { dispute: PanelDispute; loc
         {amount} disputed ({d.reason.replaceAll("_", " ")}): {d.stateLabel}
       </Box>
       {d.evidenceDeadline ? (
-        <Box css={{ color: "secondary" }}>
-          Evidence due {formatDate(d.evidenceDeadline, locale)}
-        </Box>
+        <Box css={{ color: "secondary" }}>Evidence due {formatDate(d.evidenceDeadline)}</Box>
       ) : null}
       <Link href={`${FOXHOUND_ORIGIN}${d.path}`} target="_blank" external>
         Open in Foxhound

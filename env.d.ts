@@ -68,10 +68,13 @@ interface Env extends SiteSecrets {
   // Foxhound's Stripe platform secret key. Used for the
   // Connect OAuth token exchange, account retrieve, and webhook constructEvent.
   STRIPE_SECRET_KEY?: string;
-  // The Stripe App's publishing account (not Foxhound's platform: a Connect platform can't publish an app) acts on
-  // its installs through the Stripe-Account header with its own keys. Live installs use STRIPE_APP_LIVE_SECRET_KEY,
-  // sandbox installs STRIPE_TEST_SECRET_KEY (that account's sandbox key). Unset, those installs have no client.
+  // The Stripe App's publishing account (not Foxhound's platform: a Connect platform can't publish an app). Its keys
+  // exchange and refresh each install's OAuth tokens: STRIPE_APP_LIVE_SECRET_KEY for live installs,
+  // STRIPE_TEST_SECRET_KEY (that account's sandbox key) for sandbox ones. Each key needs Write on Connect OAuth.
   STRIPE_APP_LIVE_SECRET_KEY?: string;
+  // The app's live-mode public install link from its Settings tab in the Stripe Apps dashboard (client_id and
+  // redirect_uri included, no state). The Connect Stripe button sends people there (app/lib/stripe-app/install.ts).
+  STRIPE_APP_INSTALL_URL?: string;
   STRIPE_TEST_SECRET_KEY?: string;
   // The Stripe App's signing secret (absec_, app settings > Signing secret): verifies the Dashboard extension's
   // calls to /api/stripe-app/*. Unset, those routes answer 503.

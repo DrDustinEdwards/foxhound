@@ -1,12 +1,11 @@
-// LINKING A STRIPE APP INSTALL TO A FOXHOUND ACCOUNT, in two halves. The app's onboarding view asks the backend (a
-// signed call) for a link; the link opens /stripe-app/link on foxhoundapp.com, where the person signs in and asks to
-// link, which records a claim (requestLink). Nothing is attached yet: the link is a URL, and whoever it was forwarded
-// to could open it. The attach happens when the app, back in the Dashboard, confirms the claim with a signed call
-// from that Stripe account, after showing whose sign-in asked (confirmLink). A live install joins the person's
-// active account, or a new one when they have none. A sandbox install always gets its own new account, billing
-// exempt with customer emails off, so test data never sits beside a live merchant's.
+// LINKING A STRIPE APP INSTALL TO A FOXHOUND ACCOUNT, in two halves. The person starts on foxhoundapp.com, signed in
+// as an owner (/connect), approves the app on Stripe, and Stripe sends the browser to /stripe-app/installed with a
+// code; that exchange is the first half (requestLink): it records a claim holding the install's tokens. Nothing is
+// attached yet. The attach happens when the app, back in the Dashboard, confirms the claim with a signed call from
+// that Stripe account, after showing whose sign-in asked (confirmLink). A live install joins the person's active
+// account, or a new one when they have none. A sandbox install always gets its own new account, billing exempt with
+// customer emails off, so test data never sits beside a live merchant's.
 
-import { readSignedToken, signToken } from "@dustinedwards/site-runtime/signed-token";
 import { and, eq, gt, isNull } from "drizzle-orm";
 
 import {
@@ -25,60 +24,18 @@ import {
   type Membership,
 } from "~/lib/auth/account";
 import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
-import { linkKeys } from "~/lib/http/signed-token";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { stripeForConnection } from "~/lib/stripe/connection-client";
+import { getConnectedStripe } from "~/lib/stripe/client";
+import { openTokens } from "./tokens.server";
 import { isLiveAttachmentConflict } from "~/lib/stripe/connections.server";
 
-const LINK_PURPOSE = "stripe-app-link";
-/** A link, and the claim it records, are good for 30 minutes: long enough to sign up, short enough that a forwarded
- *  one goes stale. */
-const LINK_MAX_AGE_MS = 30 * 60_000;
-
-const LINK_PATH = "/stripe-app/link";
+/** A claim is good for 30 minutes: long enough to open the app and confirm, short enough that a forgotten one goes
+ *  stale. */
+const CLAIM_MAX_AGE_MS = 30 * 60_000;
 
 export interface AppInstall {
   stripeAccountId: string;
   livemode: boolean;
-}
-
-interface LinkTokenPayload extends AppInstall {
-  purpose: typeof LINK_PURPOSE;
-  iat: number;
-}
-
-/** The address the onboarding view opens, carrying the install it was signed for. */
-export async function linkUrl(env: Env, origin: string, install: AppInstall): Promise<string> {
-  const payload: LinkTokenPayload = {
-    purpose: LINK_PURPOSE,
-    ...install,
-    iat: Date.now(),
-  };
-  const token = await signToken(linkKeys(env), payload);
-  return `${origin}${LINK_PATH}?t=${encodeURIComponent(token)}`;
-}
-
-/** The install a link names, or null when it is forged, for another purpose, or stale. */
-export async function readLinkToken(
-  env: Env,
-  token: string | null,
-  now = Date.now(),
-): Promise<AppInstall | null> {
-  if (!token) return null;
-  let parsed: Partial<LinkTokenPayload> | null;
-  try {
-    parsed = (await readSignedToken(linkKeys(env), token)) as Partial<LinkTokenPayload> | null;
-  } catch {
-    // No link key is set: no link can be read.
-    return null;
-  }
-  if (!parsed || parsed.purpose !== LINK_PURPOSE) return null;
-  if (typeof parsed.stripeAccountId !== "string" || !parsed.stripeAccountId.startsWith("acct_")) {
-    return null;
-  }
-  if (typeof parsed.livemode !== "boolean" || typeof parsed.iat !== "number") return null;
-  if (now - parsed.iat > LINK_MAX_AGE_MS || parsed.iat > now + 60_000) return null;
-  return { stripeAccountId: parsed.stripeAccountId, livemode: parsed.livemode };
 }
 
 /** What the link page offers this person for this install. */
@@ -132,16 +89,14 @@ export async function planLink(
   };
 }
 
-/** The Stripe account's display name, read in the install's own mode; null when it cannot be read. */
-async function stripeAccountName(env: Env, install: AppInstall): Promise<string | null> {
+/** The Stripe account's display name, read with the install's own token; null when it cannot be read. */
+async function stripeAccountName(
+  env: Env,
+  install: AppInstall,
+  sealedToken: string,
+): Promise<string | null> {
   try {
-    const stripe = await stripeForConnection(env, {
-      kind: "app",
-      stripeUserId: install.stripeAccountId,
-      stripeAccessToken: null,
-      livemode: install.livemode,
-    });
-    if (!stripe) return null;
+    const stripe = getConnectedStripe((await openTokens(env, sealedToken)).access);
     const account = await stripe.accounts.retrieve(install.stripeAccountId);
     return account.business_profile?.name ?? account.settings?.dashboard?.display_name ?? null;
   } catch {
@@ -157,20 +112,21 @@ async function linkInstall(
   userId: string,
   activeAccountId: string | null,
   install: AppInstall,
-  claimId: string,
+  claim: { id: string; stripeToken: string },
   now = new Date(),
 ): Promise<LinkResult> {
   const plan = await planLink(env, userId, activeAccountId, install);
   if (plan.kind === "linked") return { ok: true, accountId: plan.accountId };
   if (plan.kind !== "join" && plan.kind !== "create") return { ok: false, plan };
 
-  const stripeName = await stripeAccountName(env, install);
+  const stripeName = await stripeAccountName(env, install, claim.stripeToken);
   const accountId = plan.kind === "join" ? plan.accountId : crypto.randomUUID();
   const connection = {
     id: crypto.randomUUID(),
     accountId,
     stripeUserId: install.stripeAccountId,
     kind: "app" as const,
+    stripeAccessToken: claim.stripeToken,
     livemode: install.livemode,
     name: stripeName,
     isPrimary: true,
@@ -188,7 +144,7 @@ async function linkInstall(
       accountId,
       // One key per claim, not per person: the key is kept for good on the account's Durable Object, so a key that
       // repeated across claims would turn a join after a disconnect into a replay that attaches nothing.
-      idempotencyKey: `stripe-app-link:${install.stripeAccountId}:${install.livemode}:${userId}:${claimId}`,
+      idempotencyKey: `stripe-app-link:${install.stripeAccountId}:${install.livemode}:${userId}:${claim.id}`,
       build: (tx) =>
         plan.kind === "join"
           ? [tx.insert(stripeConnections).values(connection)]
@@ -215,13 +171,14 @@ async function linkInstall(
   return { ok: true, accountId };
 }
 
-/** The person's side: record that they asked to link this install, replacing any earlier claim for it. Returns the
- *  plan, so the page can say what confirming in Stripe will do, or why it cannot. */
+/** The person's side: record that they approved this install, with its sealed tokens, replacing any earlier claim for
+ *  it. Returns the plan, so the page can say what confirming in Stripe will do, or why it cannot. */
 export async function requestLink(
   env: Env,
   userId: string,
   activeAccountId: string | null,
   install: AppInstall,
+  stripeToken: string,
   now = new Date(),
 ): Promise<LinkPlan> {
   const plan = await planLink(env, userId, activeAccountId, install);
@@ -231,6 +188,7 @@ export async function requestLink(
     livemode: install.livemode,
     userId,
     activeAccountId,
+    stripeToken,
     createdAt: now,
   };
   await getDb(env)
@@ -239,7 +197,7 @@ export async function requestLink(
     .onConflictDoUpdate({
       target: [stripeAppLinkClaims.stripeUserId, stripeAppLinkClaims.livemode],
       // A new id per request: it is the claim's nonce in the money write's idempotency key.
-      set: { id: crypto.randomUUID(), userId, activeAccountId, createdAt: now },
+      set: { id: crypto.randomUUID(), userId, activeAccountId, stripeToken, createdAt: now },
     });
   return plan;
 }
@@ -257,12 +215,13 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
       id: stripeAppLinkClaims.id,
       userId: stripeAppLinkClaims.userId,
       activeAccountId: stripeAppLinkClaims.activeAccountId,
+      stripeToken: stripeAppLinkClaims.stripeToken,
       email: user.email,
     })
     .from(stripeAppLinkClaims)
     .innerJoin(user, eq(user.id, stripeAppLinkClaims.userId))
     .where(
-      and(claimFor(install), gt(stripeAppLinkClaims.createdAt, new Date(now - LINK_MAX_AGE_MS))),
+      and(claimFor(install), gt(stripeAppLinkClaims.createdAt, new Date(now - CLAIM_MAX_AGE_MS))),
     )
     .limit(1);
   return row ?? null;
@@ -279,14 +238,7 @@ export async function confirmLink(
 ): Promise<LinkResult | null> {
   const claim = await pendingClaim(env, install, now.getTime());
   if (!claim) return null;
-  const result = await linkInstall(
-    env,
-    claim.userId,
-    claim.activeAccountId,
-    install,
-    claim.id,
-    now,
-  );
+  const result = await linkInstall(env, claim.userId, claim.activeAccountId, install, claim, now);
   const db = getDb(env);
   if (result.ok) {
     const caller = {

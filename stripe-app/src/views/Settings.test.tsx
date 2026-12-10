@@ -33,8 +33,7 @@ describe("the settings view", () => {
 
   it("offers the link when not linked, and says why when Foxhound cannot answer", async () => {
     const wrapper = await shown({ status: [{ body: unlinked() }] });
-    expect(wrapper.findAll(Button).some((b) => b.text.includes("Sign in to Foxhound"))).toBe(true);
-    expect(wrapper.findAll(Link)).toHaveLength(0);
+    expect(wrapper.findAll(Link).map((l) => l.text)).toEqual(["Sign in to Foxhound"]);
 
     const failed = await shown({ status: [{ status: 503, body: { error: "not_configured" } }] });
     expect(bannerWords(failed.find(Banner))).toContain("isn't ready");

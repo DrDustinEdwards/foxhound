@@ -1,0 +1,207 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+
+// A Stripe App install is reached with the tokens its OAuth grant gave: an hour-long access token, refreshed with a
+// refresh token that every refresh rolls. The pair is stored sealed in one column, and a refresh is written only
+// where the row still holds what the caller read.
+
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  // What Stripe answers, per key: a token, or an error.
+  answers: {} as Record<string, unknown[]>,
+  calls: [] as { key: string; params: Record<string, string> }[],
+}));
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => harness.db,
+}));
+vi.mock("~/lib/stripe/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/stripe/client")>()),
+  getKeyStripe: (key: string) => ({
+    oauth: {
+      token: async (params: Record<string, string>) => {
+        harness.calls.push({ key, params });
+        const next = harness.answers[key]?.shift();
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    },
+  }),
+}));
+
+const { exchangeAppCode, currentAccessToken, openTokens, sealTokens } =
+  await import("~/lib/stripe-app/tokens.server");
+const { stripeForConnection } = await import("~/lib/stripe/connection-client");
+const schema = await import("~/db/schema");
+
+const env = {
+  ENCRYPTION_KEY: "b".repeat(64),
+  ENCRYPTION_KEY_ID: "k1",
+  STRIPE_APP_LIVE_SECRET_KEY: "sk_live_pub",
+  STRIPE_TEST_SECRET_KEY: "sk_test_pub",
+} as unknown as Env;
+const NOW = 1_800_000_000_000;
+const granted = (over: Record<string, unknown> = {}) => ({
+  access_token: "at_1",
+  refresh_token: "rt_1",
+  stripe_user_id: "acct_m",
+  livemode: true,
+  ...over,
+});
+
+beforeEach(() => {
+  harness.answers = {};
+  harness.calls = [];
+});
+
+describe("exchanging the install code", () => {
+  it("takes the live key's answer, and a code made in a sandbox from the sandbox key", async () => {
+    harness.answers["sk_live_pub"] = [granted()];
+    expect(await exchangeAppCode(env, "ac_1", NOW)).toEqual({
+      stripeUserId: "acct_m",
+      livemode: true,
+      tokens: { access: "at_1", refresh: "rt_1", expiresAt: NOW + 3_600_000 },
+    });
+
+    harness.answers["sk_live_pub"] = [new Error("not a live code")];
+    harness.answers["sk_test_pub"] = [granted({ livemode: false, stripe_user_id: "acct_s" })];
+    const sandbox = await exchangeAppCode(env, "ac_2", NOW);
+    expect(sandbox).toMatchObject({ stripeUserId: "acct_s", livemode: false });
+    expect(harness.calls.map((c) => c.key)).toEqual(["sk_live_pub", "sk_live_pub", "sk_test_pub"]);
+  });
+
+  it("refuses a code no key accepts, a grant without its parts, and a mode with no key", async () => {
+    harness.answers["sk_live_pub"] = [new Error("x")];
+    harness.answers["sk_test_pub"] = [new Error("y")];
+    await expect(exchangeAppCode(env, "ac_3")).rejects.toThrow("neither key");
+
+    harness.answers["sk_live_pub"] = [granted({ stripe_user_id: undefined })];
+    await expect(exchangeAppCode(env, "ac_4")).rejects.toThrow("stripe_user_id");
+    harness.answers["sk_live_pub"] = [granted({ refresh_token: undefined })];
+    await expect(exchangeAppCode(env, "ac_5")).rejects.toThrow("missing a token");
+
+    const noKeys = {
+      ...env,
+      STRIPE_APP_LIVE_SECRET_KEY: undefined,
+      STRIPE_TEST_SECRET_KEY: undefined,
+    };
+    await expect(exchangeAppCode(noKeys as unknown as Env, "ac_6")).rejects.toThrow("neither key");
+  });
+
+  it("reads a sandbox grant without a livemode flag as a sandbox one", async () => {
+    harness.answers["sk_live_pub"] = [granted({ livemode: undefined })];
+    expect((await exchangeAppCode(env, "ac_7")).livemode).toBe(false);
+  });
+});
+
+describe("sealed tokens", () => {
+  it("round-trips, and refuses a value that is not a token set", async () => {
+    const tokens = { access: "a", refresh: "r", expiresAt: 5 };
+    expect(await openTokens(env, await sealTokens(env, tokens))).toEqual(tokens);
+    const { encryptToken } = await import("~/lib/stripe/encryption");
+    await expect(openTokens(env, await encryptToken(env, '{"access":"a"}'))).rejects.toThrow(
+      "malformed",
+    );
+  });
+});
+
+describe("the access token to act with", () => {
+  async function connect(expiresAt: number) {
+    const mem = createInMemoryDb();
+    harness.db = mem.db;
+    const sealed = await sealTokens(env, { access: "at_old", refresh: "rt_old", expiresAt });
+    const at = new Date("2026-12-01T00:00:00.000Z");
+    await mem.db.insert(schema.accounts).values({ id: "acc_1", name: "A", createdAt: at });
+    await mem.db.insert(schema.stripeConnections).values({
+      id: "conn_1",
+      accountId: "acc_1",
+      stripeUserId: "acct_m",
+      kind: "app",
+      stripeAccessToken: sealed,
+      livemode: true,
+      createdAt: at,
+    });
+    return { mem, sealed };
+  }
+  const stored = async (mem: ReturnType<typeof createInMemoryDb>) =>
+    (
+      mem.sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get() as {
+        t: string;
+      }
+    ).t;
+
+  it("uses a fresh token as it is, and refreshes one about to lapse, keeping the new pair", async () => {
+    const fresh = await connect(NOW + 10 * 60_000);
+    const cred = { stripeUserId: "acct_m", livemode: true, stripeAccessToken: fresh.sealed };
+    expect(await currentAccessToken(env, cred, NOW)).toBe("at_old");
+    expect(harness.calls).toEqual([]);
+
+    const lapsing = await connect(NOW + 30_000);
+    harness.answers["sk_live_pub"] = [granted({ access_token: "at_new", refresh_token: "rt_new" })];
+    const next = await currentAccessToken(
+      env,
+      { stripeUserId: "acct_m", livemode: true, stripeAccessToken: lapsing.sealed },
+      NOW,
+    );
+    expect(next).toBe("at_new");
+    expect(harness.calls[0]).toEqual({
+      key: "sk_live_pub",
+      params: { grant_type: "refresh_token", refresh_token: "rt_old" },
+    });
+    expect(await openTokens(env, await stored(lapsing.mem))).toEqual({
+      access: "at_new",
+      refresh: "rt_new",
+      expiresAt: NOW + 3_600_000,
+    });
+  });
+
+  it("takes the winner's tokens when another call refreshed first, and fails when none did", async () => {
+    const { mem, sealed } = await connect(NOW - 1);
+    const cred = { stripeUserId: "acct_m", livemode: true, stripeAccessToken: sealed };
+    // The other call's refresh already rolled the stored pair; this call's refresh token is dead.
+    const winner = await sealTokens(env, {
+      access: "at_won",
+      refresh: "rt_won",
+      expiresAt: NOW + 3_000_000,
+    });
+    mem.sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = ?").run(winner);
+    harness.answers["sk_live_pub"] = [new Error("refresh token already used")];
+    expect(await currentAccessToken(env, cred, NOW)).toBe("at_won");
+
+    // Nothing rolled it and the refresh failed: the caller learns it cannot act.
+    mem.sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = ?").run(sealed);
+    harness.answers["sk_live_pub"] = [new Error("revoked")];
+    await expect(currentAccessToken(env, cred, NOW)).rejects.toThrow("refresh failed");
+
+    // A stored pair that is itself expired is no help either.
+    mem.sqlite
+      .prepare("UPDATE stripe_connections SET stripe_access_token = ?")
+      .run(await sealTokens(env, { access: "a", refresh: "r", expiresAt: NOW - 5 }));
+    harness.answers["sk_live_pub"] = [new Error("revoked")];
+    await expect(currentAccessToken(env, cred, NOW)).rejects.toThrow("refresh failed");
+
+    // A sandbox install with no sandbox key cannot refresh.
+    const noKey = { ...env, STRIPE_TEST_SECRET_KEY: undefined } as unknown as Env;
+    await expect(currentAccessToken(noKey, { ...cred, livemode: false }, NOW)).rejects.toThrow(
+      "refresh failed",
+    );
+
+    // A connection that was disconnected has nothing to refresh or read back.
+    mem.sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 1").run();
+    await expect(currentAccessToken(env, cred, NOW)).rejects.toThrow("refresh failed");
+  });
+
+  it("gives a client for an app install by its token, and none once the token is cleared", async () => {
+    const { sealed } = await connect(Date.now() + 10 * 60_000);
+    const app = {
+      kind: "app",
+      stripeUserId: "acct_m",
+      livemode: true,
+      stripeAccessToken: sealed,
+    } as const;
+    expect(await stripeForConnection(env, app)).not.toBeNull();
+    expect(await stripeForConnection(env, { ...app, stripeAccessToken: null })).toBeNull();
+    expect(await stripeForConnection(env, null)).toBeNull();
+  });
+});

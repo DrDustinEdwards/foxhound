@@ -12,7 +12,7 @@ const InvoiceDetail = (context: ExtensionContextValue) => (
       recovery ? (
         <Box css={{ stack: "y", rowGap: "large" }}>
           <RecoveryLine recovery={recovery} locale={context.userContext.locale} />
-          <StepList steps={recovery.steps} locale={context.userContext.locale} />
+          <StepList steps={recovery.steps} />
         </Box>
       ) : (
         <Box>Foxhound hasn&apos;t seen a payment on this invoice fail.</Box>

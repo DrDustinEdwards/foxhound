@@ -15,12 +15,13 @@ import { getConsoleView } from "~/lib/dashboard/console.server";
 import { getRecoveryStats } from "~/lib/dashboard/stats.server";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
+import { backfillConnection } from "~/lib/webhooks/missed-events.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 import { getDisputeDetail } from "~/lib/disputes/queries.server";
 
-import { confirmLink, linkUrl, owningCaller, pendingClaim, type AppInstall } from "./link.server";
+import { confirmLink, owningCaller, pendingClaim, type AppInstall } from "./link.server";
 import { customerPanel, disputeReview, invoicePanel, paymentPanel } from "./objects.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
@@ -91,25 +92,21 @@ const installOf = (caller: StripeAppCaller): AppInstall => ({
   livemode: caller.livemode,
 });
 
+/** Where a person starts linking: Foxhound's connect page, which signs them in and sends them to approve the app on
+ *  Stripe. */
+const CONNECT_URL = `${SITE_ORIGIN}/connect`;
+
 /** POST /api/stripe-app/status: whether this Stripe account, in this mode, is linked to a Foxhound account. When it
- *  is not: the link that lets the person ask to link it (/stripe-app/link), and the email of a sign-in that has
- *  asked and is waiting for this app to confirm. */
+ *  is not: where to start linking (/connect), and the email of a sign-in that has approved the app and is waiting
+ *  for this app to confirm. */
 async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
   const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
   if (!resolved) {
-    const install = installOf(caller);
-    let url: string;
-    try {
-      url = await linkUrl(env, SITE_ORIGIN, install);
-    } catch {
-      // No link key is set, so no link can be made.
-      return reply({ error: "not_configured" }, 503);
-    }
-    const claim = await pendingClaim(env, install);
+    const claim = await pendingClaim(env, installOf(caller));
     return reply({
       linked: false,
       livemode: caller.livemode,
-      linkUrl: url,
+      linkUrl: CONNECT_URL,
       pendingEmail: claim?.email ?? null,
     });
   }
@@ -125,12 +122,17 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
   });
 }
 
+/** Runs work after the answer has gone out (the request's waitUntil). */
+export type Defer = (work: Promise<unknown>) => void;
+
 /** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim. Only this signed call
- *  attaches a Stripe account, so a forwarded link alone never can. */
-async function confirm(env: Env, caller: StripeAppCaller): Promise<Response> {
+ *  attaches a Stripe account, so a forwarded link alone never can. Once attached, the account's last 30 days of
+ *  failed payments and disputes are read in the background, so the app's panels have them on the first look. */
+async function confirm(env: Env, caller: StripeAppCaller, _body: unknown, defer: Defer) {
   const result = await confirmLink(env, installOf(caller), caller.userId);
   if (!result) return reply({ error: "no_pending_link" }, 409);
   if (!result.ok) return reply({ error: "link_refused", reason: result.plan.kind }, 409);
+  defer(backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date()));
   return status(env, caller);
 }
 
@@ -234,7 +236,7 @@ async function approve(env: Env, caller: StripeAppCaller, body: unknown): Promis
 
 const ROUTES: Record<
   string,
-  (env: Env, caller: StripeAppCaller, body: unknown) => Promise<Response>
+  (env: Env, caller: StripeAppCaller, body: unknown, defer: Defer) => Promise<Response>
 > = {
   status,
   confirm,
@@ -257,6 +259,7 @@ export async function stripeAppReply(
   request: Request,
   env: Env,
   pathname: string,
+  defer: Defer,
 ): Promise<Response> {
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -280,5 +283,5 @@ export async function stripeAppReply(
   if (!(await verifyStripeAppSignature(caller, signature, secret))) {
     return reply({ error: "invalid_signature" }, 401);
   }
-  return handler(env, caller, body);
+  return handler(env, caller, body, defer);
 }

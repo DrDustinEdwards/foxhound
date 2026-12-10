@@ -34,7 +34,8 @@ vi.mock("~/lib/stripe/client", () => ({
 }));
 
 const { executeMoneyWrite } = await import("~/lib/money/execute");
-const { sweepMissedStripeEvents } = await import("~/lib/webhooks/missed-events.server");
+const { backfillConnection, sweepMissedStripeEvents } =
+  await import("~/lib/webhooks/missed-events.server");
 
 const STRIPE_X = "acct_stripe_x";
 const ACCOUNT_A = "acct_a";
@@ -129,5 +130,27 @@ describe("missed-event sweep", () => {
     const second = await sweepMissedStripeEvents({} as Env, NOW);
     expect(second).toMatchObject({ listed: 3, replayed: 0 });
     expect(claims()).toHaveLength(3);
+  });
+
+  it("reads a newly linked account's last 30 days once, and says nothing when it cannot", async () => {
+    harness.events = [event("evt_before_link", 100)];
+
+    await backfillConnection({} as Env, STRIPE_X, true, NOW);
+    expect(harness.listArgs[0]).toMatchObject({
+      created: { gte: Math.floor(NOW.getTime() / 1000) - 30 * 86_400 },
+    });
+    expect(claims().map((c) => c.id)).toContain("evt_before_link");
+
+    // A repeat replays nothing; an unknown account, or a mode the connection is not in, reads nothing.
+    const listed = harness.listArgs.length;
+    await backfillConnection({} as Env, STRIPE_X, true, NOW);
+    expect(claims().filter((c) => c.id === "evt_before_link")).toHaveLength(1);
+    await backfillConnection({} as Env, "acct_unknown", true, NOW);
+    await backfillConnection({} as Env, STRIPE_X, false, NOW);
+    expect(harness.listArgs.length).toBe(listed * 2);
+
+    // A connection that cannot be read is swallowed.
+    sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = NULL").run();
+    await expect(backfillConnection({} as Env, STRIPE_X, true, NOW)).resolves.toBeUndefined();
   });
 });

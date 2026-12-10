@@ -2,21 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// A Stripe App install has no token: Foxhound's own key in the install's mode reaches it, and its events route by mode.
+// A connection with no token cannot be reached, and a Stripe App install's events route by mode.
 
-const harness = vi.hoisted(() => ({ db: null as unknown, accountClients: [] as string[][] }));
+const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
-vi.mock("~/lib/stripe/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/lib/stripe/client")>()),
-  getAccountStripe: (key: string, account: string) => {
-    harness.accountClients.push([key, account]);
-    return {};
-  },
-}));
-
 const { stripeForConnection } = await import("~/lib/stripe/connection-client");
 const { resolveConnection } = await import("~/lib/webhooks/lookups");
 const schema = await import("~/db/schema");
@@ -30,21 +22,10 @@ const app = (livemode: boolean) =>
   ({ kind: "app", stripeUserId: "acct_m", stripeAccessToken: null, livemode }) as const;
 
 describe("stripeForConnection", () => {
-  it("acts on an app install with the publishing account's key of its mode, never the platform key", async () => {
-    expect(await stripeForConnection(env, app(true))).not.toBeNull();
-    expect(await stripeForConnection(env, app(false))).not.toBeNull();
-    expect(harness.accountClients).toEqual([
-      ["sk_live_x", "acct_m"],
-      ["sk_test_x", "acct_m"],
-    ]);
-  });
-
-  it("has no client for an OAuth connection whose token was cleared, or an app install with no key for its mode", async () => {
-    const oauth = { ...app(true), kind: "oauth" } as const;
-    expect(await stripeForConnection(env, oauth)).toBeNull();
-    const platformOnly = { STRIPE_SECRET_KEY: "sk_live_platform" } as unknown as Env;
-    expect(await stripeForConnection(platformOnly, app(false))).toBeNull();
-    expect(await stripeForConnection(platformOnly, app(true))).toBeNull();
+  it("has no client for a connection whose token was cleared, whichever way it was attached", async () => {
+    expect(await stripeForConnection(env, { ...app(true), kind: "oauth" })).toBeNull();
+    expect(await stripeForConnection(env, app(true))).toBeNull();
+    expect(await stripeForConnection(env, app(false))).toBeNull();
   });
 });
 

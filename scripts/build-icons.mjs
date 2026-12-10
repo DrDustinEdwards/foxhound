@@ -48,3 +48,14 @@ execFileSync(
   ],
   { stdio: "inherit" },
 );
+
+// The Stripe App's logo (stripe-app.json "icon" and the listing): Stripe wants a full-bleed square, at least 300 px,
+// with no rounded corners or transparent edges, and rounds it itself. The same tile as favicon.svg, drawn to the edge.
+const listing = svg.replace(' rx="6"', "");
+// Named in a variable: the package is installed by hand (--no-save, see the top of this file), so it is not a dependency Knip should list.
+const resvgPackage = "@resvg/resvg-js";
+const { Resvg } = await import(resvgPackage);
+writeFileSync(
+  new URL("../stripe-app/icon.png", import.meta.url),
+  new Resvg(listing, { fitTo: { mode: "width", value: 512 } }).render().asPng(),
+);
