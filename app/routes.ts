@@ -43,6 +43,8 @@ export default [
     route("connect", "./routes/auth/connect.tsx"),
     route("connect/callback", "./routes/auth/connect-callback.ts"),
     route("connect/additional", "./routes/auth/connect-additional.ts"),
+    // Where Stripe sends the browser after a person approves the Stripe App (app/routes/stripe-app/installed.ts).
+    route("stripe-app/installed", "./routes/stripe-app/installed.ts"),
     route("invite/:token", "./routes/auth/invite.tsx"),
 
     // Google or Apple start (POST /auth/google, /auth/apple): builds the
@@ -64,8 +66,6 @@ export default [
     route("sign-in/confirm", "./routes/auth/sign-in-confirm.tsx"),
     // Both email-change links' page (send-auth-email.ts).
     route("email/confirm", "./routes/auth/email-confirm.tsx"),
-    // The Stripe App's link page: a signed link from the app's onboarding view (app/lib/stripe-app/link.server.ts).
-    route("stripe-app/link", "./routes/stripe-app/link.tsx"),
   ]),
 
   // The console is /console and each product's overview is /<product>/dashboard.

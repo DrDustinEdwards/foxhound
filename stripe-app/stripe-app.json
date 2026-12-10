@@ -83,6 +83,7 @@
     }
   },
   "sandbox_install_compatible": true,
-  "stripe_api_access_type": "platform",
+  "stripe_api_access_type": "oauth",
+  "allowed_redirect_uris": ["https://foxhoundapp.com/stripe-app/installed"],
   "distribution_type": "public"
 }

@@ -153,7 +153,7 @@ describe("/api/stripe-app/*", () => {
     };
     expect(unlinked.linked).toBe(false);
     expect(unlinked.pendingEmail).toBeNull();
-    expect(unlinked.linkUrl.startsWith("https://foxhoundapp.com/stripe-app/link?t=")).toBe(true);
+    expect(unlinked.linkUrl).toBe("https://foxhoundapp.com/connect");
   });
 
   it("attaches a waiting claim only on the app's signed confirm, and shows whose sign-in asked", async () => {
@@ -169,10 +169,13 @@ describe("/api/stripe-app/*", () => {
     await (harness.db as ReturnType<typeof createInMemoryDb>["db"])
       .insert(user)
       .values({ id: "u_1", name: "D", email: "d@example.com" });
-    await requestLink(env, "u_1", null, {
-      stripeAccountId: "acct_s",
-      livemode: false,
-    });
+    await requestLink(
+      env,
+      "u_1",
+      null,
+      { stripeAccountId: "acct_s", livemode: false },
+      "sealed-tokens",
+    );
     const waiting = await stripeAppReply(post(testBody, await signed(test)), env, PATH);
     expect(await waiting.json()).toMatchObject({
       linked: false,

@@ -40,8 +40,8 @@ interface Props {
   confirmError: FoxhoundError | null;
 }
 
-/** Linking, in the app: sign in on foxhoundapp.com, which only records a request, then confirm it here, after
- *  seeing whose sign-in asked. */
+/** Linking, in the app: sign in on foxhoundapp.com and approve the app in Stripe, which only records a request, then
+ *  confirm it here, after seeing whose sign-in asked. */
 export function LinkPanel({
   status,
   onConfirm,

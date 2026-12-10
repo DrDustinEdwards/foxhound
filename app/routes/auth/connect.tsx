@@ -23,7 +23,7 @@ import {
   resolveMembership,
 } from "~/lib/auth";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { buildConnectAuthorizeUrl } from "~/lib/stripe/connect";
+import { buildAppInstallUrl } from "~/lib/stripe-app/install";
 import { buildConnectState, CONNECT_ACTION } from "~/lib/stripe/connect-state";
 import { activeConnectionWhere } from "~/lib/stripe/connections.server";
 import { setOAuthStateCookie } from "~/lib/stripe/state-cookie";
@@ -71,7 +71,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     hasConnection,
     // Only an owner may attach a Stripe account; a member is told so instead of being offered a button the action and the callback would refuse.
     isOwner: membership?.role === MEMBER_ROLE.OWNER,
-    stripeEnabled: Boolean(env.STRIPE_CLIENT_ID),
+    stripeEnabled: Boolean(env.STRIPE_APP_INSTALL_URL),
+    // Approved on Stripe and waiting for the merchant to confirm in the app (app/routes/stripe-app/installed.ts).
+    installed: new URL(request.url).searchParams.get("installed") === "1",
     error: new URL(request.url).searchParams.get("error"),
   };
 }
@@ -96,10 +98,12 @@ export async function action({ request, context }: Route.ActionArgs) {
     return redirect("/connect");
   }
 
-  // Account exists: start the Stripe Connect OAuth flow with a CSRF state cookie.
-  if (!env.STRIPE_CLIENT_ID) {
+  // Account exists: send the person to approve Foxhound's Stripe App, with a CSRF state cookie.
+  const state = buildConnectState(CONNECT_ACTION, session.user.id);
+  const installUrl = buildAppInstallUrl(env, state);
+  if (!installUrl) {
     return data(
-      { error: "Stripe Connect is not configured in this environment yet." },
+      { error: "The Stripe App is not configured in this environment yet." },
       { status: 400 },
     );
   }
@@ -112,9 +116,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (active?.role !== MEMBER_ROLE.OWNER) {
     return data({ error: OWNER_REQUIRED_MESSAGE }, { status: 403 });
   }
-  // MARKED "connect": an unmarked state is how an add-account control falls through to the upsert branch, so both flows say what they are and the callback refuses anything that says neither.
-  const state = buildConnectState(CONNECT_ACTION, session.user.id);
-  return redirect(buildConnectAuthorizeUrl(env, state), {
+  // MARKED "connect": the callback refuses a state that says anything else.
+  return redirect(installUrl, {
     headers: { "Set-Cookie": setOAuthStateCookie(state) },
   });
 }
@@ -168,7 +171,8 @@ const OWNER_REQUIRED_MESSAGE =
 // Error words for every code Foxhound's callback sends here. stripe_account_already_connected is Foxhound's own refusal (one live Foxhound account per Stripe account); "Please try again" would be untrue there, since trying again is refused again, and the sentence names no account, so it tells nobody whose ledger holds it.
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   denied: "You canceled the Stripe connection. Try again when ready.",
-  invalid_state: "Security check failed. Please try again.",
+  invalid_state:
+    "Security check failed. Start from this page: choose Connect Stripe, then approve Foxhound on Stripe.",
   no_code: "Stripe did not return an authorization code. Please try again.",
   token_exchange_failed: "Stripe could not complete the connection. Please try again.",
   stripe_account_already_connected:
@@ -255,6 +259,21 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
     );
   }
 
+  // Approved on Stripe: the last step is in the app, where the merchant sees whose sign-in asked.
+  if (loaderData.installed) {
+    return (
+      <ConnectFrame>
+        <ConnectHeading
+          title="One more step in Stripe"
+          subtitle="Open Foxhound in your Stripe Dashboard and press Confirm. Foxhound links your account once you do."
+        />
+        <p className="fh-auth-after fh-small">
+          <a href="https://dashboard.stripe.com/apps/foxhound">Open Foxhound in Stripe</a>
+        </p>
+      </ConnectFrame>
+    );
+  }
+
   // Account exists, Stripe not yet connected.
   return (
     <ConnectFrame>
@@ -278,7 +297,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
         </Form>
       ) : (
         <p className="fh-center fh-small fh-quiet">
-          Stripe Connect is not configured in this environment yet.
+          The Stripe App is not configured in this environment yet.
         </p>
       )}
       <p className="fh-auth-after fh-tiny fh-quiet">

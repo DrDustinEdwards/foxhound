@@ -33,12 +33,12 @@ export function getConnectedStripe(accessToken: string): Stripe {
   });
 }
 
-/** A client acting on another account with one of Foxhound's own keys, through the Stripe-Account header. */
-export function getAccountStripe(key: string, stripeAccount: string): Stripe {
+/** A client for one of Foxhound's own keys with no account header: the Stripe App's OAuth token calls are made as the
+ *  app's publishing account (docs.stripe.com/stripe-apps/api-authentication/oauth). */
+export function getKeyStripe(key: string): Stripe {
   return new Stripe(key, {
     apiVersion: STRIPE_API_VERSION,
     httpClient: Stripe.createFetchHttpClient(),
-    stripeAccount,
     ...NETWORK,
   });
 }

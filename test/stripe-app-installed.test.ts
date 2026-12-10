@@ -1,0 +1,193 @@
+import type Database from "better-sqlite3";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+
+// /stripe-app/installed finishes an install only for the signed-in owner who started it, in the browser that started
+// it: it exchanges the code for the install's tokens and records the ask to link, and attaches nothing.
+
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  session: null as unknown,
+  grant: null as unknown,
+  exchanges: [] as string[],
+  failExchange: false,
+}));
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => harness.db,
+}));
+vi.mock("~/lib/auth/session", () => ({ getSession: async () => harness.session }));
+vi.mock("~/lib/stripe-app/tokens.server", () => ({
+  exchangeAppCode: async (_env: unknown, code: string) => {
+    harness.exchanges.push(code);
+    if (harness.failExchange) throw new Error("code refused");
+    return harness.grant;
+  },
+  sealTokens: async () => "sealed-new",
+  openTokens: async () => ({ access: "at", refresh: "rt", expiresAt: 0 }),
+}));
+vi.mock("~/lib/stripe/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/stripe/client")>()),
+  getConnectedStripe: () => ({ accounts: { retrieve: async () => ({}) } }),
+}));
+
+const { loader } = await import("~/routes/stripe-app/installed");
+const { buildConnectState, ADD_ACCOUNT_ACTION, CONNECT_ACTION } =
+  await import("~/lib/stripe/connect-state");
+const { STRIPE_OAUTH_STATE_COOKIE } = await import("~/lib/stripe/constants");
+
+let sqlite: Database.Database;
+
+function signIn(userId: string, activeAccountId: string | null) {
+  harness.session = {
+    user: { id: userId, name: userId, email: `${userId}@test.test` },
+    session: { id: `s_${userId}`, activeAccountId },
+  };
+}
+
+beforeEach(() => {
+  let db;
+  ({ sqlite, db } = createInMemoryDb());
+  harness.db = db;
+  harness.session = null;
+  harness.exchanges = [];
+  harness.failExchange = false;
+  harness.grant = {
+    stripeUserId: "acct_x",
+    livemode: true,
+    tokens: { access: "at", refresh: "rt", expiresAt: 1 },
+  };
+  sqlite
+    .prepare(
+      "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES ('u_owner','O','o@t.test',0,0), ('u_member','M','m@t.test',0,0), ('u_none','N','n@t.test',0,0)",
+    )
+    .run();
+  sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1','Acme',1000)").run();
+  sqlite
+    .prepare(
+      "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m1','a1','u_owner','owner','active',1000), ('m2','a1','u_member','member','active',1000)",
+    )
+    .run();
+});
+
+const context = {
+  get(key: unknown) {
+    if (key === cloudflareContext) return { env: {} as Env, ctx: {} };
+    throw new Error("unexpected context key");
+  },
+} as unknown as Parameters<typeof loader>[0]["context"];
+
+async function installed(
+  opts: {
+    action?: string;
+    state?: string;
+    cookie?: string;
+    code?: string | null;
+    error?: string;
+  } = {},
+): Promise<Response> {
+  const uid = (harness.session as { user: { id: string } } | null)?.user.id ?? null;
+  const minted = buildConnectState((opts.action ?? CONNECT_ACTION) as never, uid);
+  const url = new URL("https://foxhoundapp.test/stripe-app/installed");
+  if (opts.code !== null) url.searchParams.set("code", opts.code ?? "ac_1");
+  url.searchParams.set("state", opts.state ?? minted);
+  if (opts.error) url.searchParams.set("error", opts.error);
+  const headers = new Headers({
+    cookie: `${STRIPE_OAUTH_STATE_COOKIE}=${encodeURIComponent(opts.cookie ?? minted)}`,
+  });
+  try {
+    return (await loader({
+      context,
+      request: new Request(url, { headers }),
+      params: {},
+    } as never)) as unknown as Response;
+  } catch (thrown) {
+    return thrown as Response;
+  }
+}
+
+const where = (r: Response) => r.headers.get("location");
+const claims = () =>
+  sqlite
+    .prepare(
+      "SELECT stripe_user_id AS u, stripe_token AS t, user_id AS p FROM stripe_app_link_claims",
+    )
+    .all();
+
+describe("finishing a Stripe App install", () => {
+  it("records the owner's ask with the install's sealed tokens, and attaches nothing", async () => {
+    signIn("u_owner", "a1");
+    const res = await installed();
+    expect(where(res)).toBe("/connect?installed=1");
+    expect(harness.exchanges).toEqual(["ac_1"]);
+    expect(claims()).toEqual([{ u: "acct_x", t: "sealed-new", p: "u_owner" }]);
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
+  });
+
+  it("exchanges nothing for a state that is not this person's, this browser's, or the connect flow's", async () => {
+    signIn("u_owner", "a1");
+    for (const res of [
+      await installed({ cookie: "forged" }),
+      await installed({ action: ADD_ACCOUNT_ACTION }),
+      await installed({ state: "{}" }),
+    ]) {
+      expect(where(res)).toBe("/connect?error=invalid_state");
+    }
+    // Started by one person, finished by another in the same browser.
+    const started = buildConnectState(CONNECT_ACTION, "u_owner");
+    signIn("u_member", "a1");
+    expect(where(await installed({ state: started, cookie: started }))).toBe(
+      "/connect?error=invalid_state",
+    );
+    expect(harness.exchanges).toEqual([]);
+    expect(claims()).toEqual([]);
+  });
+
+  it("sends Stripe's refusal, a missing code, a stranger, a member and a person with no account back to /connect", async () => {
+    signIn("u_owner", "a1");
+    expect(where(await installed({ error: "access_denied" }))).toBe("/connect?error=denied");
+    expect(where(await installed({ code: null }))).toBe("/connect?error=no_code");
+    signIn("u_member", "a1");
+    expect(where(await installed())).toBe("/connect?error=owner_required");
+    signIn("u_none", null);
+    expect(where(await installed())).toBe("/connect?error=no_code");
+    // Signed out partway: the sign-in page, with nothing exchanged.
+    const minted = buildConnectState(CONNECT_ACTION, "u_owner");
+    harness.session = null;
+    expect(where(await installed({ state: minted, cookie: minted }))).toBe("/login");
+    expect(harness.exchanges).toEqual([]);
+  });
+
+  it("reports a code Stripe refused, and another account's install, without recording a claim", async () => {
+    signIn("u_owner", "a1");
+    harness.failExchange = true;
+    expect(where(await installed())).toBe("/connect?error=token_exchange_failed");
+    harness.failExchange = false;
+
+    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2','Other',1000)").run();
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c2','a2','acct_x','app',1,1,1000,1000,'old')",
+      )
+      .run();
+    expect(where(await installed())).toBe("/connect?error=stripe_account_already_connected");
+    expect(claims()).toEqual([]);
+  });
+
+  it("renews the tokens of an account already linked to this one, and goes to the console", async () => {
+    signIn("u_owner", "a1");
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c1','a1','acct_x','app',1,1,1000,1000,'old')",
+      )
+      .run();
+    expect(where(await installed())).toBe("/console");
+    expect(sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get()).toEqual(
+      { t: "sealed-new" },
+    );
+    expect(claims()).toEqual([]);
+  });
+});

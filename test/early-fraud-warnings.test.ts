@@ -63,6 +63,8 @@ vi.mock("~/lib/money/execute", () => ({
 }));
 
 vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
+// A Stripe App install's token set is sealed and refreshed by tokens.server.ts, which stripe-app-tokens.test.ts covers.
+vi.mock("~/lib/stripe-app/tokens.server", () => ({ currentAccessToken: async () => "at_sandbox" }));
 
 vi.mock("~/lib/stripe/client", () => {
   const fake = () => ({
@@ -303,7 +305,7 @@ describe("a Stripe App sandbox install's test-mode event", () => {
       .run();
     sqlite
       .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, kind, livemode, connected_at, created_at) VALUES ('c_sb', 'acct_sb', 'acct_sandbox', 1, 'app', 0, 1000, 1000)",
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, kind, livemode, connected_at, created_at, stripe_access_token) VALUES ('c_sb', 'acct_sb', 'acct_sandbox', 1, 'app', 0, 1000, 1000, 'sealed')",
       )
       .run();
     const event = {
@@ -311,8 +313,7 @@ describe("a Stripe App sandbox install's test-mode event", () => {
       account: "acct_sandbox",
       livemode: false,
     } as never;
-    const sandboxEnv = { ...env, STRIPE_TEST_SECRET_KEY: "sk_test_platform" } as Env;
-    const outcome = await processConnectedWebhook(sandboxEnv, event, RECEIVED);
+    const outcome = await processConnectedWebhook(env, event, RECEIVED);
     expect(outcome.status).not.toBe("ignored");
     expect(sqlite.prepare("SELECT account_id FROM early_fraud_warnings").all()).toEqual([
       { account_id: "acct_sb" },
@@ -323,7 +324,7 @@ describe("a Stripe App sandbox install's test-mode event", () => {
       ...(warningEvent("created", "evt_sb_live") as object),
       account: "acct_sandbox",
     } as never;
-    expect(await processConnectedWebhook(sandboxEnv, live, RECEIVED)).toMatchObject({
+    expect(await processConnectedWebhook(env, live, RECEIVED)).toMatchObject({
       status: "ignored",
     });
   });

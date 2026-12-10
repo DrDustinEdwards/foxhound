@@ -35,7 +35,7 @@ export function mockBackend(replies: Record<string, Reply[]>) {
 export const unlinked = (pendingEmail: string | null = null, livemode = true) => ({
   linked: false,
   livemode,
-  linkUrl: "https://foxhoundapp.com/stripe-app/link?t=tok",
+  linkUrl: "https://foxhoundapp.com/connect",
   pendingEmail,
 });
 

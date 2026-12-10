@@ -57,6 +57,7 @@ const NO_PREFETCH = [
   "/e",
   "/invite/:token",
   "/connect/callback",
+  "/stripe-app/installed",
   "/connect/additional",
   "/audit/callback",
   "/admin/view-as",

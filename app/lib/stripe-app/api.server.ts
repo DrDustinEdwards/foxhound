@@ -21,7 +21,7 @@ import { resolveConnection } from "~/lib/webhooks/lookups";
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 import { getDisputeDetail } from "~/lib/disputes/queries.server";
 
-import { confirmLink, linkUrl, owningCaller, pendingClaim, type AppInstall } from "./link.server";
+import { confirmLink, owningCaller, pendingClaim, type AppInstall } from "./link.server";
 import { customerPanel, disputeReview, invoicePanel, paymentPanel } from "./objects.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
@@ -92,25 +92,21 @@ const installOf = (caller: StripeAppCaller): AppInstall => ({
   livemode: caller.livemode,
 });
 
+/** Where a person starts linking: Foxhound's connect page, which signs them in and sends them to approve the app on
+ *  Stripe. */
+const CONNECT_URL = `${SITE_ORIGIN}/connect`;
+
 /** POST /api/stripe-app/status: whether this Stripe account, in this mode, is linked to a Foxhound account. When it
- *  is not: the link that lets the person ask to link it (/stripe-app/link), and the email of a sign-in that has
- *  asked and is waiting for this app to confirm. */
+ *  is not: where to start linking (/connect), and the email of a sign-in that has approved the app and is waiting
+ *  for this app to confirm. */
 async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
   const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
   if (!resolved) {
-    const install = installOf(caller);
-    let url: string;
-    try {
-      url = await linkUrl(env, SITE_ORIGIN, install);
-    } catch {
-      // No link key is set, so no link can be made.
-      return reply({ error: "not_configured" }, 503);
-    }
-    const claim = await pendingClaim(env, install);
+    const claim = await pendingClaim(env, installOf(caller));
     return reply({
       linked: false,
       livemode: caller.livemode,
-      linkUrl: url,
+      linkUrl: CONNECT_URL,
       pendingEmail: claim?.email ?? null,
     });
   }

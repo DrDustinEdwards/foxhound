@@ -1,0 +1,113 @@
+import type Database from "better-sqlite3";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+
+// The Connect Stripe button sends an account owner to Foxhound's Stripe App install link, carrying a state that is
+// also in an HttpOnly cookie, and shows the loader's flags for the page around it.
+
+const harness = vi.hoisted(() => ({ db: null as unknown, session: null as unknown }));
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => harness.db,
+}));
+vi.mock("~/lib/auth/session", () => ({ getSession: async () => harness.session }));
+
+const { action, loader } = await import("~/routes/auth/connect");
+const { buildAppInstallUrl } = await import("~/lib/stripe-app/install");
+const { parseConnectState, CONNECT_ACTION } = await import("~/lib/stripe/connect-state");
+
+const INSTALL =
+  "https://marketplace.stripe.com/oauth/v2/authorize?client_id=ca_app&redirect_uri=https%3A%2F%2Ffoxhoundapp.com%2Fstripe-app%2Finstalled";
+let sqlite: Database.Database;
+
+function signIn(userId: string) {
+  harness.session = {
+    user: { id: userId, name: userId, email: `${userId}@t.test` },
+    session: { id: `s_${userId}`, activeAccountId: "a1" },
+  };
+}
+
+beforeEach(() => {
+  let db;
+  ({ sqlite, db } = createInMemoryDb());
+  harness.db = db;
+  sqlite
+    .prepare(
+      "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES ('u_owner','O','o@t.test',0,0), ('u_member','M','m@t.test',0,0)",
+    )
+    .run();
+  sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1','Acme',1000)").run();
+  sqlite
+    .prepare(
+      "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m1','a1','u_owner','owner','active',1000), ('m2','a1','u_member','member','active',1000)",
+    )
+    .run();
+});
+
+const context = (env: Partial<Env>) =>
+  ({
+    get(key: unknown) {
+      if (key === cloudflareContext) return { env, ctx: {} };
+      throw new Error("unexpected context key");
+    },
+  }) as never;
+const call = async (fn: typeof action | typeof loader, env: Partial<Env>, query = "") => {
+  try {
+    return await fn({
+      request: new Request(`https://foxhoundapp.test/connect${query}`, { method: "POST" }),
+      context: context(env),
+      params: {},
+    } as never);
+  } catch (thrown) {
+    return thrown;
+  }
+};
+
+describe("the install link", () => {
+  it("adds the state to the dashboard's link, and is absent when none is set", () => {
+    const url = new URL(buildAppInstallUrl({ STRIPE_APP_INSTALL_URL: INSTALL } as Env, "s1")!);
+    expect(url.searchParams.get("client_id")).toBe("ca_app");
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      "https://foxhoundapp.com/stripe-app/installed",
+    );
+    expect(url.searchParams.get("state")).toBe("s1");
+    expect(buildAppInstallUrl({} as Env, "s1")).toBeNull();
+  });
+});
+
+describe("Connect Stripe", () => {
+  it("sends an owner to the install link with a state held in a cookie", async () => {
+    signIn("u_owner");
+    const res = (await call(action, { STRIPE_APP_INSTALL_URL: INSTALL })) as Response;
+    const target = new URL(res.headers.get("location")!);
+    expect(target.origin + target.pathname).toBe(
+      "https://marketplace.stripe.com/oauth/v2/authorize",
+    );
+    const state = target.searchParams.get("state")!;
+    expect(parseConnectState(state)).toMatchObject({ action: CONNECT_ACTION, userId: "u_owner" });
+    expect(res.headers.get("set-cookie")).toContain(encodeURIComponent(state));
+  });
+
+  it("refuses a member, and says so when no install link is configured", async () => {
+    signIn("u_member");
+    const refused = (await call(action, { STRIPE_APP_INSTALL_URL: INSTALL })) as {
+      init: { status: number };
+    };
+    expect(refused.init.status).toBe(403);
+    signIn("u_owner");
+    const unset = (await call(action, {})) as { init: { status: number } };
+    expect(unset.init.status).toBe(400);
+  });
+
+  it("tells the page whether the link is set and whether an install is waiting on the app's confirm", async () => {
+    signIn("u_owner");
+    expect(await call(loader, { STRIPE_APP_INSTALL_URL: INSTALL }, "?installed=1")).toMatchObject({
+      stripeEnabled: true,
+      installed: true,
+    });
+    expect(await call(loader, {})).toMatchObject({ stripeEnabled: false, installed: false });
+  });
+});

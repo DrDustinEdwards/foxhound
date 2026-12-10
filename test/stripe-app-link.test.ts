@@ -30,25 +30,30 @@ vi.mock("~/lib/money/execute", () => ({
     return { applied: true };
   },
 }));
-vi.mock("~/lib/stripe/connection-client", () => ({
-  stripeForConnection: async () => ({
+vi.mock("~/lib/stripe/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/stripe/client")>()),
+  getConnectedStripe: () => ({
     accounts: {
       retrieve: async () => ({ business_profile: { name: "Acme Co" } }),
     },
   }),
 }));
+vi.mock("~/lib/stripe-app/tokens.server", () => ({
+  openTokens: async () => ({ access: "at", refresh: "rt", expiresAt: 0 }),
+}));
 
-const { confirmLink, linkUrl, owningCaller, pendingClaim, planLink, readLinkToken, requestLink } =
+const { confirmLink, owningCaller, pendingClaim, planLink, requestLink } =
   await import("~/lib/stripe-app/link.server");
 
-const env = { EMAIL_TOKEN_KEY: "a".repeat(64) } as unknown as Env;
+const env = {} as unknown as Env;
+const SEALED = "sealed-tokens";
 const live = { stripeAccountId: "acct_live", livemode: true };
 const sandbox = { stripeAccountId: "acct_sandbox", livemode: false };
 let sqlite: Database.Database;
 
 /** The whole link: the person asks on the page, then the app confirms. */
 async function linkInstall(userId: string, active: string | null, install: typeof live) {
-  await requestLink(env, userId, active, install);
+  await requestLink(env, userId, active, install, SEALED);
   return confirmLink(env, install, "usr_1");
 }
 
@@ -71,21 +76,9 @@ beforeEach(() => {
     .run();
 });
 
-describe("the link token", () => {
-  it("carries the install, and is refused when stale or tampered", async () => {
-    const url = await linkUrl(env, "https://foxhoundapp.com", live);
-    expect(url.startsWith("https://foxhoundapp.com/stripe-app/link?t=")).toBe(true);
-    const token = decodeURIComponent(url.split("t=")[1]);
-    expect(await readLinkToken(env, token)).toEqual(live);
-    expect(await readLinkToken(env, token, Date.now() + 31 * 60_000)).toBeNull();
-    expect(await readLinkToken(env, `${token}x`)).toBeNull();
-    expect(await readLinkToken(env, null)).toBeNull();
-  });
-});
-
 describe("the claim", () => {
   it("attaches nothing until the app confirms, and shows the app whose sign-in asked", async () => {
-    expect(await requestLink(env, "u_owner", "a1", live)).toMatchObject({
+    expect(await requestLink(env, "u_owner", "a1", live, SEALED)).toMatchObject({
       kind: "join",
     });
     expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
@@ -93,13 +86,17 @@ describe("the claim", () => {
       email: "owner@example.com",
     });
     expect(await confirmLink(env, live, "usr_1")).toEqual({ ok: true, accountId: "a1" });
+    // The connection carries the install's sealed tokens, moved from the claim.
+    expect(
+      sqlite.prepare("SELECT kind, stripe_access_token AS token FROM stripe_connections").get(),
+    ).toEqual({ kind: "app", token: SEALED });
     expect(await pendingClaim(env, live)).toBeNull();
     expect(await confirmLink(env, live, "usr_1")).toBeNull();
   });
 
   it("replaces an earlier claim, and lets a claim go stale after 30 minutes", async () => {
-    await requestLink(env, "u_stranger", null, live);
-    await requestLink(env, "u_owner", "a1", live);
+    await requestLink(env, "u_stranger", null, live, SEALED);
+    await requestLink(env, "u_owner", "a1", live, SEALED);
     expect(await pendingClaim(env, live)).toMatchObject({
       email: "owner@example.com",
     });
@@ -108,14 +105,14 @@ describe("the claim", () => {
   });
 
   it("records no claim the person could not act on", async () => {
-    expect(await requestLink(env, "u_member", "a1", live)).toMatchObject({
+    expect(await requestLink(env, "u_member", "a1", live, SEALED)).toMatchObject({
       kind: "not_owner",
     });
     expect(await pendingClaim(env, live)).toBeNull();
   });
 
   it("reports another account's live attachment as held elsewhere, and keeps the claim to retry", async () => {
-    await requestLink(env, "u_owner", "a1", live);
+    await requestLink(env, "u_owner", "a1", live, SEALED);
     // Another account attaches the Stripe account after the claim was made.
     sqlite
       .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)")
@@ -226,7 +223,7 @@ describe("the Stripe user who confirmed", () => {
   });
 
   it("is not recorded when the link is refused", async () => {
-    await requestLink(env, "u_owner", "a1", live);
+    await requestLink(env, "u_owner", "a1", live, SEALED);
     // Another account attaches the Stripe account after the claim was made.
     sqlite
       .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)")

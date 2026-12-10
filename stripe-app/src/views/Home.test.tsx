@@ -43,7 +43,7 @@ describe("the home view", () => {
       status: [{ body: unlinked() }, { body: unlinked("d@example.com") }],
     });
     expect(button(wrapper, "Sign in to Foxhound")).toHaveProps({
-      href: "https://foxhoundapp.com/stripe-app/link?t=tok",
+      href: "https://foxhoundapp.com/connect",
       target: "_blank",
     });
     button(wrapper, "signed in")!.trigger("onPress");

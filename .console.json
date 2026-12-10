@@ -1,7 +1,7 @@
 {
   "baseline": {
-    "measured_at": "baee4fe",
-    "calls": 130,
+    "measured_at": "c575243",
+    "calls": 131,
     "files": {
       "app/lib/admin-api/handler.server.ts": 2,
       "app/lib/admin/brake.server.ts": 1,
@@ -72,6 +72,7 @@
       "app/routes/auth/connect-callback.ts": 4,
       "app/routes/home.tsx": 1,
       "app/routes/marketing/generate-email-sample.ts": 2,
+      "app/routes/stripe-app/installed.ts": 1,
       "app/routes/utility/engagement-click.ts": 1,
       "app/routes/utility/engagement-open.ts": 1,
       "mcp/src/server.ts": 1

@@ -111,8 +111,8 @@ export const stripeConnections = sqliteTable(
     stripePublishableKey: text("stripe_publishable_key"),
     stripeScope: text("stripe_scope"),
     // How Foxhound reaches this Stripe account. "oauth": the website's Connect OAuth, whose encrypted token above is
-    // the key. "app": a Stripe App install, which has no token; Foxhound's own key acts on the account through the
-    // Stripe-Account header (app/lib/stripe/client.ts stripeForConnection).
+    // the key. "app": a Stripe App install through the app's OAuth, whose token above is sealed JSON holding the
+    // access token, the refresh token and when the access token expires (app/lib/stripe-app/tokens.server.ts).
     kind: text("kind", { enum: ["oauth", "app"] })
       .notNull()
       .default("oauth"),
@@ -195,6 +195,9 @@ export const stripeAppLinkClaims = sqliteTable(
     userId: text("user_id").notNull(),
     // The person's active Foxhound account when they asked, which a live install joins. Null when they had none.
     activeAccountId: text("active_account_id"),
+    // The install's OAuth tokens, sealed (app/lib/stripe-app/tokens.server.ts), exchanged when the person approved the
+    // app in Stripe. They move to the connection when the app confirms the claim, and go with the claim if it expires.
+    stripeToken: text("stripe_token").notNull(),
     createdAt: ts("created_at").notNull(),
   },
   (t) => [uniqueIndex("stripe_app_link_claims_install_uq").on(t.stripeUserId, t.livemode)],
