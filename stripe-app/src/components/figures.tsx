@@ -16,9 +16,10 @@ export function formatAmounts(amounts: Amount[], locale?: string): string {
   return amounts.length === 0 ? "None" : amounts.map((a) => formatAmount(a, locale)).join(", ");
 }
 
-/** A date the backend sent (ISO 8601), as the Dashboard user reads dates. */
-export const formatDate = (iso: string, locale?: string) =>
-  new Date(iso).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
+/** A date the backend sent (ISO 8601), in the form Stripe's review requirements set: a 3-letter month with no period,
+ *  and a comma between the day and the year ("Jan 3, 2021"). The locale is fixed, not the viewer's, so that holds. */
+export const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 

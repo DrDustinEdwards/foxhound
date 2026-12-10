@@ -1,5 +1,5 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
-import { Banner, Box, Button, Inline, Spinner } from "@stripe/ui-extension-sdk/ui";
+import { Banner, Box, Button, Inline, Link, Spinner } from "@stripe/ui-extension-sdk/ui";
 import type { ReactNode } from "react";
 
 import type { FoxhoundError, FoxhoundStatus } from "../lib/foxhound";
@@ -64,9 +64,9 @@ export function LinkPanel({
             <Button type="primary" onPress={onConfirm} pending={confirming}>
               Confirm
             </Button>
-            <Button href={status.linkUrl} target="_blank">
+            <Link href={status.linkUrl} target="_blank" external>
               Not me, start over
-            </Button>
+            </Link>
           </Inline>
         </Box>
       ) : (
@@ -76,9 +76,9 @@ export function LinkPanel({
             here to confirm.
           </Box>
           <Inline css={{ columnGap: "small" }}>
-            <Button type="primary" href={status.linkUrl} target="_blank">
+            <Link href={status.linkUrl} target="_blank" external>
               Sign in to Foxhound
-            </Button>
+            </Link>
             <Button onPress={onRefresh} pending={checking}>
               {"I've signed in"}
             </Button>

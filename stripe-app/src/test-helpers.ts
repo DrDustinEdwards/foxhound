@@ -1,6 +1,6 @@
 // Test helpers: a stand-in for Foxhound's backend, answering each /api/stripe-app/* path in turn.
 
-import { Button } from "@stripe/ui-extension-sdk/ui";
+import { Button, Link } from "@stripe/ui-extension-sdk/ui";
 
 // Stripe's SDK types its testing matchers on jest.Matchers; vitest's expect gets them here.
 declare module "vitest" {
@@ -100,6 +100,14 @@ export const dispute = {
 };
 
 /** The rendered Button whose text holds the label, or null. */
+/** The link whose text includes `label`, or null: a link out of the Dashboard is a Link, so it carries Stripe's external-link icon. */
+export function link<N extends { text: string }>(
+  wrapper: { findAll: (type: typeof Link) => N[] },
+  label: string,
+): N | null {
+  return wrapper.findAll(Link).find((node) => node.text.includes(label)) ?? null;
+}
+
 export function button<N extends { text: string }>(
   wrapper: { findAll: (type: typeof Button) => N[] },
   label: string,
