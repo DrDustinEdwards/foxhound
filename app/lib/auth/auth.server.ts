@@ -97,16 +97,20 @@ async function buildAuth(env: Env) {
 // widened default.
 export type Auth = Awaited<ReturnType<typeof buildAuth>>;
 
-// One instance per env object, the promise kept: Workers reuse the same `env`
+// One instance per env object, kept once built: Workers reuse the same `env`
 // across a request, and Apple's client secret is signed with WebCrypto on each
 // build. This memoizes within an isolate without leaking between environments.
-const cache = new WeakMap<Env, Promise<Auth>>();
+// Only a finished instance is kept, never a build in flight: Workers does not let
+// a promise settle in a request other than the one that made it, so a second
+// request waiting on a first request's build fails when that request ends first
+// ("This promise was created by a request that has since ended"). Requests that
+// meet a cold isolate each build their own.
+const cache = new WeakMap<Env, Auth>();
 
-export function getBetterAuth(env: Env): Promise<Auth> {
-  let auth = cache.get(env);
-  if (!auth) {
-    auth = buildAuth(env);
-    cache.set(env, auth);
-  }
+export async function getBetterAuth(env: Env): Promise<Auth> {
+  const existing = cache.get(env);
+  if (existing) return existing;
+  const auth = await buildAuth(env);
+  cache.set(env, auth);
   return auth;
 }

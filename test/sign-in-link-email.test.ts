@@ -336,3 +336,16 @@ describe("the code in the same mail signs in the tab that asked", () => {
     expect(logged()).not.toContain(codeIn(sent[0]));
   });
 });
+
+// Workers refuses a promise handed from one request to another when the first request ends before it settles, so a
+// sign-in setup still being built is never shared: each caller that finds no finished one builds its own.
+describe("the sign-in setup cache", () => {
+  it("does not hand a build in flight to another caller, and keeps a finished one", async () => {
+    const env = makeEnv();
+    const first = getBetterAuth(env);
+    const second = getBetterAuth(env);
+    expect(first).not.toBe(second);
+    await Promise.all([first, second]);
+    expect(await getBetterAuth(env)).toBe(await getBetterAuth(env));
+  });
+});
