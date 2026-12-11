@@ -1,0 +1,1 @@
+ALTER TABLE `accounts` ADD `one_time_emails_enabled` integer DEFAULT true NOT NULL;

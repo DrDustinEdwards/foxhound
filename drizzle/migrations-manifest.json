@@ -101,6 +101,7 @@
     "0100_render_memo.sql": "52051396fd9b94fe7c5edd7aca58945a5a03c85ed5919833922350feedf0fdbe",
     "0101_billing_line_item_shape.sql": "a81ebdabd9281bddeaed727ca1c211e50a1042f45a7542369bb52876dbaf174b",
     "0102_stripe_app_claim_token.sql": "2707afc91224d629d88623db8487c4ffb7fa950ebfda55f19a742b4642113230",
-    "0103_payment_kind.sql": "9f4eb0f3833d918e41ea5808f191b55e793a8274ba84655f3efd4b4bf656c01a"
+    "0103_payment_kind.sql": "9f4eb0f3833d918e41ea5808f191b55e793a8274ba84655f3efd4b4bf656c01a",
+    "0104_one_time_emails_switch.sql": "a1ad7d3b727ee293fc55b124aaa0b14834ed5722c30bf5762824c621a66e7e90"
   }
 }
