@@ -49,54 +49,27 @@ export function AuthHeading({ title, subtitle }: { title: string; subtitle?: Rea
   );
 }
 
-/** A labeled input, Capsomer's field through its HTML contract. The React Field prints a "Required" marker beside a required control's label, which these pages do not want, so the contract is used directly, as /connect does. `aside` sits at the label row's end. */
-function AuthField({
+/** The email input, Capsomer's field through its HTML contract: the React Field prints a "Required" marker beside a required control's label, which these pages do not want. */
+function EmailField({
   id,
-  label,
-  hint,
-  aside,
-  name,
-  type,
-  autoComplete,
-  placeholder,
   errorId,
 }: {
   id: string;
-  label: string;
-  hint?: string;
-  aside?: ReactNode;
-  name: string;
-  type: "email";
-  autoComplete: string;
-  placeholder?: string;
   /** The id of the alert showing the form's error, when there is one: the input is then marked invalid and described by it. */
   errorId?: string;
 }) {
-  const labelEl = (
-    <label className="cap-field-label fh-regular fh-quiet" htmlFor={id}>
-      <span className="fh-small">
-        {label}
-        {hint ? <span className="fh-quiet"> {hint}</span> : null}
-      </span>
-    </label>
-  );
   return (
     <div className="cap-field">
-      {aside ? (
-        <div className="fh-auth-label-row">
-          {labelEl}
-          {aside}
-        </div>
-      ) : (
-        labelEl
-      )}
+      <label className="cap-field-label fh-regular fh-quiet" htmlFor={id}>
+        <span className="fh-small">Email</span>
+      </label>
       <input
         id={id}
         className="cap-input"
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
+        name="email"
+        type="email"
+        // oxlint-disable-next-line jsx-a11y/autocomplete-valid -- "webauthn" is a valid HTML token (passkey autofill) the rule does not know yet
+        autoComplete="username webauthn"
         required
         aria-invalid={errorId ? true : undefined}
         aria-describedby={errorId}
@@ -290,14 +263,7 @@ export function SignInLinkForm({
     <Form method="post">
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <div className="fh-mb-5">
-        <AuthField
-          id={`${idPrefix}-email`}
-          errorId={errorId}
-          label="Email"
-          name="email"
-          type="email"
-          autoComplete="username webauthn"
-        />
+        <EmailField id={`${idPrefix}-email`} errorId={errorId} />
       </div>
       {turnstileSiteKey ? <div ref={widget} className="fh-mb-5" /> : null}
       {error ? (
