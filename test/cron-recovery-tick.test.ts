@@ -45,6 +45,7 @@ function row(overrides: Partial<DueStepRow> = {}): DueStepRow {
     merchantIndustry: null,
     primaryCustomerType: null,
     merchantMrrCents: null,
+    merchantCurrency: null,
     brandVoiceSoft: null,
     brandVoiceExpired: null,
     brandVoiceNetwork: null,

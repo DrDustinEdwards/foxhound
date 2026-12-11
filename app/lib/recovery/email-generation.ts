@@ -9,6 +9,8 @@ import {
   retryStockPhrasing,
 } from "~/lib/ai/plain-writing";
 import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
+import { accountCurrencyOf } from "~/lib/money/totals";
+import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 import { HAND_PAID_COPY, ONE_TIME_COPY } from "./email-template";
 import { strayContent, voiceSampleLines } from "./voice-samples";
@@ -238,6 +240,8 @@ export interface MerchantBrandVoice {
   industry?: string | null;
   customerType?: string | null;
   mrrCents?: number | null;
+  /** The account's currency, which `mrrCents` is in (its minor unit). */
+  mrrCurrency?: string | null;
   /** The four per-category voices, from `stripe_connections`. */
   voiceSoft?: string | null;
   voiceExpired?: string | null;
@@ -256,7 +260,11 @@ function merchantContextLine(merchant: MerchantBrandVoice): string | null {
   const parts: string[] = [];
   if (merchant.industry) parts.push(`${merchant.industry} business`);
   if (merchant.customerType) parts.push(`serving ${merchant.customerType} customers`);
-  if (merchant.mrrCents) parts.push(`with ~$${Math.round(merchant.mrrCents / 100)}/month MRR`);
+  if (merchant.mrrCents) {
+    parts.push(
+      `with ~${formatMoneyShort(merchant.mrrCents, accountCurrencyOf(merchant.mrrCurrency))}/month MRR`,
+    );
+  }
   return parts.length > 0 ? `Merchant context: ${parts.join(" ")}` : null;
 }
 

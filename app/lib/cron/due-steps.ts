@@ -16,6 +16,7 @@ import {
   RECOVERY_TICK_LIMIT,
 } from "~/lib/constants";
 import type { EmailStepContext } from "~/lib/engine/execute-step";
+import { accountCurrencyOf } from "~/lib/money/totals";
 import type { RetryStepContext } from "~/lib/engine/retry-step";
 import { HAND_PAID_COPY, ONE_TIME_COPY } from "~/lib/recovery/email-template";
 import { isOneTimePayment, KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
@@ -141,6 +142,8 @@ export interface DueStepRow {
   merchantIndustry: string | null;
   primaryCustomerType: string | null;
   merchantMrrCents: number | null;
+  /** accounts.currency, which merchantMrrCents is in. */
+  merchantCurrency: string | null;
   brandVoiceSoft: string | null;
   brandVoiceExpired: string | null;
   brandVoiceNetwork: string | null;
@@ -197,6 +200,7 @@ function selectStepRows(db: Db) {
       merchantIndustry: accounts.merchantIndustry,
       primaryCustomerType: accounts.primaryCustomerType,
       merchantMrrCents: accounts.merchantMrrSelfReported,
+      merchantCurrency: accounts.currency,
       brandVoiceSoft: stripeConnections.brandVoiceSoft,
       brandVoiceExpired: stripeConnections.brandVoiceExpired,
       brandVoiceNetwork: stripeConnections.brandVoiceNetwork,
@@ -333,6 +337,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     merchantIndustry: row.merchantIndustry,
     primaryCustomerType: row.primaryCustomerType,
     merchantMrrCents: row.merchantMrrCents,
+    merchantMrrCurrency: accountCurrencyOf(row.merchantCurrency),
     brandVoiceSoft: row.brandVoiceSoft,
     brandVoiceExpired: row.brandVoiceExpired,
     brandVoiceNetwork: row.brandVoiceNetwork,

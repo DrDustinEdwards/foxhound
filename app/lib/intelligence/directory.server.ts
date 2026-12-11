@@ -12,6 +12,7 @@ import {
   recoverySteps,
   type Db,
 } from "~/db";
+import { accountCurrencyOf } from "~/lib/money/totals";
 import { customerCurrency } from "./recommendations.server";
 import { FAILED_PAYMENT_STATUS_ACTIVE, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { WATCH_CEILING, type HealthScoreBand } from "./health-band";
@@ -54,7 +55,7 @@ export async function accountMoneyCurrency(db: Db, accountId: string): Promise<s
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .limit(1);
-  return row?.currency ?? "usd";
+  return accountCurrencyOf(row?.currency);
 }
 
 export interface CustomerDirectoryResult {

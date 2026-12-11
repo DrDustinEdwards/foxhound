@@ -63,6 +63,8 @@ export interface EmailStepContext {
   merchantIndustry?: string | null;
   primaryCustomerType?: string | null;
   merchantMrrCents?: number | null;
+  /** The account's currency, which merchantMrrCents is in. */
+  merchantMrrCurrency?: string | null;
   /** Per-category voices; `declineCategory` selects among them. */
   brandVoiceSoft?: string | null;
   brandVoiceExpired?: string | null;
@@ -220,6 +222,7 @@ export function buildGenerateEmailInput(
       industry: ctx.merchantIndustry,
       customerType: ctx.primaryCustomerType,
       mrrCents: ctx.merchantMrrCents,
+      mrrCurrency: ctx.merchantMrrCurrency,
       voiceSoft: ctx.brandVoiceSoft,
       voiceExpired: ctx.brandVoiceExpired,
       voiceNetwork: ctx.brandVoiceNetwork,

@@ -1,6 +1,7 @@
 import { ALERT_METRICS, ALERT_DIRECTIONS } from "~/lib/constants";
 import type { AlertDirection, AlertMetric } from "~/lib/constants";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import { currencySign } from "~/lib/money/totals";
 
 // The alert metric vocabulary, in a CLIENT-SAFE module because the create form renders it. Nothing here
 // touches the database.
@@ -90,20 +91,9 @@ export function alertConditionLabel(
   return `${alertMetricLabel(metric)} ${alertShortCondition(direction, metric, value, currency)}`;
 }
 
-/** The threshold box's sign for a cents metric: the account currency's own ("$", "¥", "€"). */
+/** The threshold box's sign for a cents metric: the account currency's own. */
 export function alertThresholdPrefix(metric: string, currency: string): string | null {
-  if (!isCentsMetric(metric)) return null;
-  const code = currency.toUpperCase();
-  try {
-    const parts = new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: code,
-    }).formatToParts(0);
-    return parts.find((part) => part.type === "currency")?.value ?? code;
-  } catch {
-    // A code Intl refuses reads as itself, as formatMoney prints it.
-    return code;
-  }
+  return isCentsMetric(metric) ? currencySign(currency) : null;
 }
 
 export function alertThresholdSuffix(metric: string): string | null {

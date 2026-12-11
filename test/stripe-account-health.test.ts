@@ -161,6 +161,7 @@ describe("the recovery tick holds retry steps while Stripe has charges off", () 
           merchantIndustry: null,
           primaryCustomerType: null,
           merchantMrrCents: null,
+          merchantCurrency: null,
           brandVoiceSoft: null,
           brandVoiceExpired: null,
           brandVoiceNetwork: null,

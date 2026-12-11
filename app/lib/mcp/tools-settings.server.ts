@@ -342,7 +342,7 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
           merchant_mrr_self_reported: {
             type: ["number", "string"],
             description:
-              "US dollars, not cents. foxhound_get_settings reports it in cents as merchantMrrSelfReportedCents, so divide by 100 before sending it back. Empty clears it.",
+              "Whole units of the account's currency (dollars, yen), not its minor unit. foxhound_get_settings reports it in the minor unit as merchantMrrSelfReportedCents (cents for dollars; yen have none), so convert it before sending it back. Empty clears it.",
           },
         },
         required: [],

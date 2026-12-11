@@ -7,6 +7,7 @@ import { parseMoneyInput } from "@dustinedwards/site-runtime/money";
 import { sealSlackWebhook } from "~/lib/notify/slack-webhook-secret.server";
 
 import { normalizeLookback } from "./audit-settings";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { getMerchantContext } from "./queries.server";
 import {
   buildFeatureSettingsUpdate,
@@ -319,7 +320,7 @@ export async function applyIntelligenceContext(
         : typeof input.merchantMrrSelfReported === "string"
           ? input.merchantMrrSelfReported
           : "";
-    const cents = parseMoneyInput(raw, "usd");
+    const cents = parseMoneyInput(raw, await accountMoneyCurrency(db, accountId));
     // Blank clears. Non-blank that would not parse is the refusal, which is why
     // the two cases are separated rather than both reading as null.
     if (cents === null && raw.trim().length > 0) return { ok: false, error: MRR_ERROR };
