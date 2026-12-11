@@ -1,7 +1,7 @@
 {
   "$schema": "https://stripe.com/stripe-app.schema.json",
   "id": "foxhound",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "name": "Foxhound",
   "icon": "./icon.png",
   "permissions": [
@@ -34,8 +34,8 @@
       "purpose": "Know when a card was updated or expires"
     },
     {
-      "permission": "payment_intent_read",
-      "purpose": "See a failed one-time payment and whether it was paid later, and match a dispute to its payment"
+      "permission": "payment_intent_write",
+      "purpose": "See a failed one-time payment and whether it was paid later, match a dispute to its payment, and let the customer finish that payment on a secure payment page"
     },
     {
       "permission": "payment_links_read",

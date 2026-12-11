@@ -177,6 +177,9 @@ export async function oneTimeLoader(
     if (view === "paid" || view === "processing" || view === "resolved") return { state: view };
     if (view === "canceled") return { state: "canceled", merchantName };
     if (!publishableKey) return unavailable("no_publishable_key");
+    // Seen live 2026-12-11: an install whose key may only read PaymentIntents (payment_intent_read) got an open
+    // PaymentIntent back with no client_secret. The manifest asks for payment_intent_write from 1.2.3 on; that it
+    // returns the secret is still to be proven on an install of that version. Foxhound itself writes nothing.
     if (!intent.client_secret) return unavailable("no_client_secret");
     return {
       state: "pay",
