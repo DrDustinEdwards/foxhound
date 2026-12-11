@@ -38,3 +38,11 @@ export const RATE_LIMIT_OAUTH_TOKEN = { max: 30, windowMs: 60 * 1000 } as const;
 export const RATE_LIMIT_OAUTH_REGISTER = { max: 5, windowMs: 60 * 60 * 1000 } as const;
 export const RATE_LIMIT_OAUTH_REGISTER_DAILY = { max: 30, windowMs: 24 * 60 * 60 * 1000 } as const;
 export const RATE_LIMIT_OAUTH_REVOKE = { max: 30, windowMs: 60 * 1000 } as const;
+
+/**
+ * Pay on a failed one-time payment's page (/p/:token, kind payment): 10 an hour per failed payment, closed when the
+ * limiter cannot answer. A customer retrying a declined card stays well under it; a link used to test cards does not.
+ */
+export const RATE_LIMIT_PAY_ATTEMPT = { max: 10, windowMs: 60 * 60 * 1000 } as const;
+/** And 25 a day per failed payment, so the hourly window cannot be spent again and again for as long as the link lives. */
+export const RATE_LIMIT_PAY_ATTEMPT_DAILY = { max: 25, windowMs: 24 * 60 * 60 * 1000 } as const;

@@ -5,6 +5,8 @@ import {
   escapedReport,
 } from "@dustinedwards/site-runtime/trusted-types";
 
+import type { PayElementsOptions } from "~/lib/card-update/one-time.server";
+
 import { STRIPE_API_VERSION } from "./constants";
 
 // Stripe.js and the Payment Element, for the one page that uses them (/p/:token for a failed one-time payment).
@@ -68,16 +70,19 @@ interface TrustedTypesFactory {
   createPolicy(name: string, rules: Record<string, unknown>): unknown;
 }
 
-/** The part of Stripe.js this page calls. */
+/** The part of Stripe.js this page calls: the Payment Element in deferred mode, finished on the server with a
+ *  ConfirmationToken (docs.stripe.com/payments/finalize-payments-on-the-server). */
 export interface StripeJs {
-  elements(options: { clientSecret: string }): StripeElements;
-  confirmPayment(options: {
+  elements(options: { mode: "payment" } & PayElementsOptions): StripeElements;
+  createConfirmationToken(options: {
     elements: StripeElements;
-    confirmParams: { return_url: string };
-  }): Promise<{ error?: { message?: string } }>;
+    params: { return_url: string };
+  }): Promise<{ error?: { message?: string }; confirmationToken?: { id: string } }>;
 }
 export interface StripeElements {
   create(type: "payment", options?: { layout?: "accordion" | "tabs" }): StripePaymentElement;
+  /** Checks what the customer entered and collects what the payment method needs; call before making the token. */
+  submit(): Promise<{ error?: { message?: string } }>;
 }
 export interface StripePaymentElement {
   mount(target: HTMLElement): void;
