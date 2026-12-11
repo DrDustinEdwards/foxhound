@@ -76,7 +76,7 @@ body {
   font-family: var(--ui);
 }
 
-/* Forced-colors mode gets border and focus-ring restoration only; never recreate a palette here. Re-add a forced-colors override for the skeleton tokens with the first real skeleton component. */
+/* Forced-colors mode gets focus-ring restoration only; never recreate a palette here. */
 @media (forced-colors: active) {
   *:focus-visible {
     outline: var(--line-w-bar) solid Highlight;
@@ -162,10 +162,9 @@ body {
   font-weight: var(--weight-semibold);
 }
 
-/* On a phone the section links move into the sheet, so with the links on the
-   right nothing pushes the tools to the right edge any more (capsomer 0.9.0
-   gives the tools a fixed margin after the links). Put them back at the edge,
-   where the design's phone row has them. */
+/* On a phone the section links move into the sheet, so nothing pushes the
+   tools to the right edge (Capsomer gives them a fixed margin after the
+   links). Put them back at the edge. */
 @media (max-width: 767.98px) {
   .cap-site-header[data-links="right"] .cap-site-header-tools {
     margin-inline-start: auto;
@@ -230,7 +229,7 @@ body {
 .fh-pill-word {
   --tag-face: var(--ui);
   --tag-size: var(--fs-detail);
-  --tag-weight: 600;
+  --tag-weight: var(--weight-semibold);
   --tag-case: none;
   --tag-tracking: normal;
 }
@@ -272,7 +271,7 @@ body {
   inline-size: 100%;
 }
 
-/* Foxhound's type and color roles: its type scale (one class per size token), its four text grays, the status text colors and its faces, read by every page. Each page's own parts sit beside it (admin.css for the admin). */
+/* The shared grids, then Foxhound's type and color roles: its type scale, text grays, status colors, faces and icon sizes, read by every page. Each page's own parts sit in its own sheet. */
 @layer site {
   .fh-mk-cards-4,
   .fh-mk-cards-2,

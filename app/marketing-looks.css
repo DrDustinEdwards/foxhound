@@ -55,13 +55,13 @@
   font-size: var(--fs-detail);
 }
 
-/* Capsomer's hero at Foxhound's two heroes (home and product spokes), sized through the hero's tokens, with a staggered fade-up on the text's children (the keyframes are the ones above). */
+/* Capsomer's hero at Foxhound's two heroes (home and product spokes), sized through the hero's tokens, with a staggered fade-up on the text's children (the keyframes are below). */
 .fh-home-hero,
 .fh-product-hero {
   margin: 0;
 }
 .fh-home-hero {
-  --hero-title: 2.75rem;
+  --hero-title: var(--display-4);
   --hero-lead-size: var(--title-6);
   --hero-gap: var(--space-8);
 }
@@ -104,7 +104,7 @@
 }
 
 .fh-product-hero {
-  --hero-title: 2.5rem;
+  --hero-title: var(--display-5);
   --hero-lead-size: 1.0625rem;
   border-bottom: var(--line-w) solid var(--line);
   padding: var(--space-9-5) var(--space-5-5);
@@ -210,11 +210,6 @@
 .fh-closing-band .cap-cta-band-actions {
   margin: 0;
 }
-.fh-closing-band .cap-cta-band-note {
-  margin: 0;
-  font-size: inherit;
-  color: inherit;
-}
 .fh-closing-home .cap-cta-band-title {
   font-size: var(--title-2-5);
   font-weight: var(--weight-semibold);
@@ -248,9 +243,4 @@
 .fh-closing-product .cap-cta-band-text {
   margin-bottom: var(--space-7);
   line-height: var(--leading-relaxed-5);
-}
-.fh-closing-product .cap-cta-band-note {
-  margin-block-start: var(--space-4);
-  font-size: var(--fs-small);
-  color: var(--dim);
 }

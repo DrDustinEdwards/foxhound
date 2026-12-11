@@ -1,13 +1,8 @@
 /* The parts only the pricing page uses. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-pricing-link {
-    transition-property: opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: var(--dur-quick);
-  }
   .fh-pricing-band {
     padding-bottom: var(--space-8);
-    /* Capsomer's price cards at p-6, 40px price at medium weight and 12px price label. */
+    /* Capsomer's price cards: a 40px price at medium weight and a 12px price label. */
     --pad-card: var(--space-6);
     --cap-price-size: var(--display-5);
     --cap-price-weight: var(--weight-medium);
@@ -24,6 +19,9 @@
     }
   }
   .fh-pricing-link {
+    transition-property: opacity;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: var(--dur-quick);
     margin-top: var(--space-5-5);
     line-height: var(--line-box-6);
     text-decoration-line: none;

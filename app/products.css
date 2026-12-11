@@ -18,15 +18,13 @@
     gap: var(--space-5);
     padding: var(--space-4) var(--space-5-5);
   }
-  .fh-dispprev-block {
-    --tiles-columns: repeat(2, minmax(0, 1fr));
-  }
   .fh-intelprev-col {
     display: flex;
     flex-direction: column;
     gap: var(--space-5-5);
     padding: var(--space-5-5);
   }
+  .fh-dispprev-block,
   .fh-intelprev-block {
     --tiles-columns: repeat(2, minmax(0, 1fr));
   }
@@ -51,7 +49,6 @@
   .fh-product-band {
     border-bottom: var(--line-w) solid var(--line);
     padding: var(--space-9-5) var(--space-5-5);
-    /* 96px between feature blocks. */
     --cap-features-gap: var(--space-10);
   }
   @media (width >= 40rem) {
@@ -80,7 +77,7 @@
     border-bottom: var(--line-w) solid var(--line);
     background-color: var(--surface);
     padding: var(--space-9) var(--space-5-5);
-    /* The price card: the page ground on the surface band, p-8, a 48px price in the text color at medium weight, green checks. */
+    /* The price card: the page ground on the surface band, a 48px price in the text color at medium weight, green checks. */
     --pad-card: var(--space-7);
     --cap-price-size: var(--display-3);
     --cap-price-weight: var(--weight-medium);

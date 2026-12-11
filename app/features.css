@@ -24,7 +24,7 @@
   }
   .fh-features-band {
     scroll-margin-top: var(--space-9-5);
-    /* Feature cards: p-4, two to a row. */
+    /* Feature cards two to a row. */
     --pad-card: var(--space-5);
     --cap-feature-card-min: 22rem;
   }

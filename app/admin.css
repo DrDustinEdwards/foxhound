@@ -101,8 +101,6 @@
     border-bottom-style: solid;
     border-bottom-width: var(--line-w);
     border-color: var(--line);
-  }
-  .fh-panel-note {
     padding-inline: var(--space-5);
     padding-block: var(--space-4);
   }
@@ -115,10 +113,6 @@
   }
   .fh-staged-submit {
     align-self: flex-end;
-  }
-  .fh-filter-frame {
-    padding-inline: var(--space-5);
-    padding-block: var(--space-4);
   }
   .fh-filter-search {
     min-width: 14rem;

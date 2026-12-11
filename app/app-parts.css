@@ -88,11 +88,6 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     transition-duration: var(--dur-quick);
   }
-  .fh-wordmark-label {
-    transition-property: opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 500ms;
-  }
   .fh-mk-doc-cards,
   .fh-doc-widgets-grid,
   .fh-recprev-grid,
@@ -135,7 +130,8 @@
     gap: var(--space-5);
     padding-block: var(--space-3);
   }
-  .fh-auditsec-block-4 {
+  .fh-auditsec-block-4,
+  .fh-auditsec-block-8 {
     margin-top: var(--space-4);
     margin-bottom: var(--space-5);
     margin-left: var(--space-5-5);
@@ -146,11 +142,6 @@
   }
   .fh-auditsec-block-7 {
     margin-top: var(--space-2);
-    margin-left: var(--space-5-5);
-  }
-  .fh-auditsec-block-8 {
-    margin-top: var(--space-4);
-    margin-bottom: var(--space-5);
     margin-left: var(--space-5-5);
   }
   :where(.fh-auditsec-block-8 > :not(:last-child)) {
@@ -383,6 +374,9 @@
     padding: var(--space-2-5) var(--space-4);
   }
   .fh-wordmark-label {
+    transition-property: opacity;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 500ms;
     translate: 0 -1px;
     letter-spacing: -0.5px;
   }
@@ -397,12 +391,6 @@
     flex-direction: column;
     background-color: var(--ground);
   }
-  .fh-auth-block {
-    flex: 1;
-  }
-  .fh-marketing-block {
-    flex: 1;
-  }
   .fh-root-block {
     height: 100%;
     -webkit-font-smoothing: antialiased;
@@ -411,6 +399,8 @@
   .fh-root-block-2 {
     min-height: 100%;
   }
+  .fh-auth-block,
+  .fh-marketing-block,
   .fh-root-block-3 {
     flex: 1;
   }
