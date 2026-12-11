@@ -181,6 +181,7 @@ export async function readDisputeIntakeContext(
     chargeId: string;
     customerId: string | null;
     amountCents: number;
+    currency: string;
     reason: string;
   },
 ): Promise<DisputeIntakeContext> {
@@ -189,7 +190,7 @@ export async function readDisputeIntakeContext(
     (s) => s.shipsPhysical,
     () => false,
   );
-  const triage = calculateTriage(context, input.amountCents, input.reason, shipsPhysical);
+  const triage = calculateTriage(context, input, shipsPhysical);
   return {
     context,
     columns: disputeContextColumns(context, triage),

@@ -84,6 +84,7 @@ export async function handleStampDispute(
     chargeId: intent.chargeId,
     customerId: linked?.failedPayment.stripeCustomerId ?? null,
     amountCents: intent.amountCents,
+    currency: intent.currency,
     reason: intent.reason,
   });
   const facts = withStripeFacts(

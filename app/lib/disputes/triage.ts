@@ -1,3 +1,5 @@
+import { formatMoney } from "@dustinedwards/site-runtime/money";
+
 export interface PriorCharge {
   date: string;
   amount: number;
@@ -63,10 +65,12 @@ export interface TriageResult {
   reasoning: string;
 }
 
+// Below this many minor units of the dispute's own currency, fighting costs more than it recovers.
+const SMALL_DISPUTE_MINOR_UNITS = 5000;
+
 export function calculateTriage(
   context: DisputeContext,
-  disputeAmountCents: number,
-  reason: string,
+  { amountCents, currency, reason }: { amountCents: number; currency: string; reason: string },
   shipsPhysical: boolean,
 ): TriageResult {
   // "line1:<check> zip:<check>" (combineAvs): every check Stripe ran must have passed, none failed.
@@ -119,11 +123,11 @@ export function calculateTriage(
     };
   }
 
-  if (disputeAmountCents < 5000) {
+  if (amountCents < SMALL_DISPUTE_MINOR_UNITS) {
     return {
       recommendation: "accept",
       confidence: 60,
-      reasoning: "Dispute amount under $50. Time cost of fighting exceeds expected recovery.",
+      reasoning: `Dispute amount under ${formatMoney(SMALL_DISPUTE_MINOR_UNITS, currency)}. Time cost of fighting exceeds expected recovery.`,
     };
   }
 

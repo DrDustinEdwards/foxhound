@@ -101,6 +101,7 @@ export async function importDisputeFromStripe(
     chargeId: fields.chargeId,
     customerId: linked?.failedPayment.stripeCustomerId ?? null,
     amountCents: fields.amountCents,
+    currency: fields.currency,
     reason: fields.reason,
   });
   const facts = withStripeFacts(
