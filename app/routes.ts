@@ -221,7 +221,7 @@ export default [
   // Demo business switch: action-only; sets which demo business the visitor sees and writes nothing else.
   route("api/demo/switch-account", "./routes/api/demo-switch-account.ts"),
 
-  // The OAuth provider's three endpoints. Action-only resource routes; the work is in app/lib/oauth/provider.server.ts.
+  // The OAuth provider's three endpoints. Action-only resource routes; the work is in app/lib/oauth/provider.server.ts (registration) and token.server.ts (token exchange, revocation).
   route("api/oauth/token", "./routes/api/oauth-token.ts"),
   route("api/oauth/register", "./routes/api/oauth-register.ts"),
   route("api/oauth/revoke", "./routes/api/oauth-revoke.ts"),
