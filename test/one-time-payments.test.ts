@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -300,6 +301,23 @@ describe("the customer pays", () => {
     expect(recovery.amountCents).toBe(2000);
     expect(recovery.attributionKind).toBe("stripe_baseline");
     expect(recovery.stripeFeeCents).toBe(59);
+  });
+
+  it("after clicking a Foxhound email: recovered and attributed to that email, which is what carries the fee", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    const [email] = await steps(db);
+    // The customer clicked the first email a minute before paying.
+    await db
+      .update(schema.recoverySteps)
+      .set({ clickedAt: new Date(NOW.getTime() + 540_000) })
+      .where(eq(schema.recoverySteps.id, email.id));
+    pis.pi_1.status = "succeeded";
+    expect(await paidLater("pi_1")).toEqual({ status: "applied" });
+    const [recovery] = await recoveries(db);
+    expect(recovery.attributionKind).toBe("email_engaged");
+    expect(recovery.amountCents).toBe(2000);
   });
 
   it("another way, as the same Stripe customer for the same amount: recovered, and the paying payment remembered", async () => {
