@@ -1,22 +1,19 @@
 import { classifyDecline, isRetryable } from "~/lib/recovery/decline";
 import type { DeclineCategory } from "~/lib/constants";
 
-// The seeded code list for the /decline-codes library: 32 researched codes plus
-// card_error (in decline.ts's NETWORK_CODES; its copy is hand-written in content.ts).
+// The code list for the /decline-codes library. Each code's category comes from classifyDecline, never from this list.
 export interface DeclineCodeMeta {
   code: string;
   displayName: string;
 }
 
 export const DECLINE_CODES: DeclineCodeMeta[] = [
-  // SOFT_CODES
   { code: "insufficient_funds", displayName: "Insufficient Funds" },
   { code: "do_not_honor", displayName: "Do Not Honor" },
   { code: "generic_decline", displayName: "Generic Decline" },
   { code: "card_declined", displayName: "Card Declined" },
   { code: "transaction_not_allowed", displayName: "Transaction Not Allowed" },
   { code: "withdrawal_count_limit_exceeded", displayName: "Withdrawal Count Limit Exceeded" },
-  // NETWORK_CODES
   { code: "processing_error", displayName: "Processing Error" },
   { code: "card_error", displayName: "Card Error" },
   { code: "issuer_not_available", displayName: "Issuer Not Available" },
@@ -24,11 +21,9 @@ export const DECLINE_CODES: DeclineCodeMeta[] = [
   { code: "service_unavailable", displayName: "Service Unavailable" },
   { code: "card_not_supported", displayName: "Card Not Supported" },
   { code: "reenter_transaction", displayName: "Reenter Transaction" },
-  // EXPIRED_CODES
   { code: "expired_card", displayName: "Expired Card" },
   { code: "invalid_expiry_month", displayName: "Invalid Expiry Month" },
   { code: "invalid_expiry_year", displayName: "Invalid Expiry Year" },
-  // FRAUD_CODES
   { code: "fraudulent", displayName: "Fraudulent" },
   { code: "lost_card", displayName: "Lost Card" },
   { code: "stolen_card", displayName: "Stolen Card" },
@@ -37,7 +32,6 @@ export const DECLINE_CODES: DeclineCodeMeta[] = [
   { code: "security_violation", displayName: "Security Violation" },
   { code: "revocation_of_authorization", displayName: "Revocation of Authorization" },
   { code: "do_not_try_again", displayName: "Do Not Try Again" },
-  // Not in any decline.ts set; rides the "unknown" fail-closed default
   { code: "card_velocity_exceeded", displayName: "Card Velocity Exceeded" },
   { code: "incorrect_cvc", displayName: "Incorrect CVC" },
   { code: "invalid_cvc", displayName: "Invalid CVC" },
@@ -52,36 +46,7 @@ export const DECLINE_CODES: DeclineCodeMeta[] = [
 export interface DeclineCodeView extends DeclineCodeMeta {
   category: DeclineCategory;
   retryable: boolean;
-  /** True for the two named codes with no dedicated bucket in decline.ts. */
-  ridesSafeDefault: boolean;
 }
-
-const CLASSIFIED_CODES = new Set([
-  "insufficient_funds",
-  "do_not_honor",
-  "generic_decline",
-  "card_declined",
-  "transaction_not_allowed",
-  "withdrawal_count_limit_exceeded",
-  "processing_error",
-  "card_error",
-  "issuer_not_available",
-  "try_again_later",
-  "service_unavailable",
-  "card_not_supported",
-  "reenter_transaction",
-  "expired_card",
-  "invalid_expiry_month",
-  "invalid_expiry_year",
-  "fraudulent",
-  "lost_card",
-  "stolen_card",
-  "pickup_card",
-  "restricted_card",
-  "security_violation",
-  "revocation_of_authorization",
-  "do_not_try_again",
-]);
 
 function toView(meta: DeclineCodeMeta): DeclineCodeView {
   const category = classifyDecline(meta.code);
@@ -89,7 +54,6 @@ function toView(meta: DeclineCodeMeta): DeclineCodeView {
     ...meta,
     category,
     retryable: isRetryable(category),
-    ridesSafeDefault: !CLASSIFIED_CODES.has(meta.code),
   };
 }
 

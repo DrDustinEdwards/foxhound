@@ -72,11 +72,6 @@ export function boltScripted(now: Date): DemoCustomer[] {
           { daysAgo: 7, healthScore: 42, reason: "inactivity" },
           { daysAgo: 2, healthScore: 30, reason: "critical_churn_risk" },
         ],
-        healthFactors: {
-          primaryConcern: "upgrade_churn_risk",
-          supportingSignals: ["recent_upgrade_no_engagement", "extended_inactivity"],
-          recommendedAction: "churn_save_outreach",
-        },
         engagementOverride: {
           emailOpened30d: 0,
           emailClicked30d: 0,
@@ -134,11 +129,6 @@ export function boltScripted(now: Date): DemoCustomer[] {
           { daysAgo: 20, healthScore: 92, reason: "stable_excellent" },
           { daysAgo: 2, healthScore: 93, reason: "reference_customer" },
         ],
-        healthFactors: {
-          primaryConcern: null,
-          supportingSignals: ["power_user", "high_engagement", "sustained_usage"],
-          recommendedAction: "reference_customer",
-        },
         engagementOverride: {
           emailOpened30d: 2,
           emailClicked30d: 1,
@@ -172,15 +162,6 @@ export function boltScripted(now: Date): DemoCustomer[] {
           { daysAgo: 7, healthScore: 89, reason: "pro_upgrade_signal" },
           { daysAgo: 1, healthScore: 90, reason: "pro_upgrade_signal" },
         ],
-        healthFactors: {
-          primaryConcern: null,
-          supportingSignals: [
-            "high_engagement_on_free_tier",
-            "sustained_usage",
-            "mature_hobby_tenure",
-          ],
-          recommendedAction: "pro_upgrade_outreach",
-        },
       },
     },
   ];

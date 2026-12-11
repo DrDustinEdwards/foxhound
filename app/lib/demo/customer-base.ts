@@ -20,7 +20,7 @@ interface DemoScriptedFpEvent {
   isRenewalNoise?: boolean;
 }
 
-interface DemoHealthPoint {
+export interface TrajectoryPoint {
   daysAgo: number;
   healthScore: number;
   reason: string;
@@ -40,8 +40,7 @@ export interface DemoEngagementOverride {
 interface DemoScripted {
   slug: string;
   failedPaymentEvents: DemoScriptedFpEvent[];
-  healthTrajectory: DemoHealthPoint[];
-  healthFactors?: Record<string, unknown>;
+  healthTrajectory: TrajectoryPoint[];
   engagementOverride?: DemoEngagementOverride;
 }
 

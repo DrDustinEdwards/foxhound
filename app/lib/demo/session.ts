@@ -19,10 +19,7 @@ import {
 const DEMO_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 8;
 
 export function hasDemoCookie(request: Request): boolean {
-  const header = request.headers.get("cookie") ?? "";
-  return header
-    .split(";")
-    .some((c) => c.trim() === `${DEMO_SESSION_COOKIE}=${DEMO_SESSION_COOKIE_VALUE}`);
+  return readCookie(request, bare(DEMO_SESSION_COOKIE)) === DEMO_SESSION_COOKIE_VALUE;
 }
 
 export function setDemoCookieHeader(): string {

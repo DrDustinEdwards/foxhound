@@ -1,7 +1,6 @@
 import type { FailedPaymentInsert, RecoveredPaymentInsert } from "./recovery-seed";
-import { seededInt, type DemoEngagementOverride } from "./customer-base";
+import { seededInt, type DemoEngagementOverride, type TrajectoryPoint } from "./customer-base";
 import { DAY_MS } from "~/lib/constants";
-import type { TrajectoryPoint } from "./intelligence-seed";
 
 // Recovery + engagement signals (from the recovery seed's own output, so this
 // never re-derives a competing view of the same rows)

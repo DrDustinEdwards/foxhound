@@ -2,7 +2,13 @@ import type { alertHistory, alerts, customerContext, healthScoreHistory, mrrSnap
 import type { HealthFactor } from "~/lib/intelligence/risk";
 import type { DisputeInsert } from "./disputes-seed";
 import type { FailedPaymentInsert, RecoveredPaymentInsert } from "./recovery-seed";
-import { monthlyMrrCents, planNameFor, seededInt, type DemoCustomer } from "./customer-base";
+import {
+  monthlyMrrCents,
+  planNameFor,
+  seededInt,
+  type DemoCustomer,
+  type TrajectoryPoint,
+} from "./customer-base";
 import { DAY_MS } from "~/lib/constants";
 import {
   aggregateRecovery,
@@ -32,12 +38,6 @@ export interface IntelligenceSeedResult {
   mrrSnapshots: MrrSnapshotInsert[];
   alerts: AlertInsert[];
   alertHistory: AlertHistoryInsert[];
-}
-
-export interface TrajectoryPoint {
-  daysAgo: number;
-  healthScore: number;
-  reason: string;
 }
 
 function deriveHealthFactors(trajectory: TrajectoryPoint[]): HealthFactor[] {
@@ -85,13 +85,8 @@ export function buildIntelligenceSeed(inputs: IntelligenceSeedInputs): Intellige
 
   for (const c of customers) {
     const recovery = aggregateRecovery(c.stripeCustomerId, failedPayments, recoveredPayments);
-    const trajectory: TrajectoryPoint[] = c.scripted
-      ? c.scripted.healthTrajectory.map((p) => ({
-          daysAgo: p.daysAgo,
-          healthScore: p.healthScore,
-          reason: p.reason,
-        }))
-      : heuristicTrajectory(recovery, c.stripeCustomerId);
+    const trajectory: TrajectoryPoint[] =
+      c.scripted?.healthTrajectory ?? heuristicTrajectory(recovery, c.stripeCustomerId);
     const healthScore = trajectory[trajectory.length - 1]?.healthScore ?? 70;
     const healthFactors = deriveHealthFactors(trajectory);
     const engagementSignals = engagementSignalsFor(
