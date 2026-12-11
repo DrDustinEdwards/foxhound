@@ -31,7 +31,6 @@ const HEADING_ID = "admin-audit-log-heading";
 // A link in a table cell is given a 24 px target (WCAG 2.2, 2.5.8).
 const LINK = "fh-row-link";
 
-// One table in Capsomer's parts with plain sentence-case words, relative times with the exact time on hover, a pending state and an empty state. Columns: Time, Actor, Action, Target and Detail, readable action labels and the count of entries shown. Targets stay links to their pages. Read only.
 export default function AdminAuditLog({ loaderData }: Route.ComponentProps) {
   const { entries } = loaderData;
   const pending = usePagePending(AUDIT_LOG_PATH);

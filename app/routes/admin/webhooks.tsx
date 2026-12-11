@@ -57,7 +57,6 @@ const COLUMNS = 5;
 // A link in a table cell is given a 24 px target (WCAG 2.2, 2.5.8).
 const LINK = "fh-row-link";
 
-// One page name (the shell's "Webhooks"), the figures first, then one table in Capsomer's parts with plain sentence-case words, relative times with the exact time on hover, a pending state and an empty state: the event-type filter, the errors-only toggle, the account column, the payload opened in place and 50 events a page. Filters and pages are links in the address, read by the loader, so the list works without script. Read only.
 export default function AdminWebhooks({ loaderData }: Route.ComponentProps) {
   const { summary, list, filters } = loaderData;
   const pending = usePagePending(WEBHOOKS_PATH);

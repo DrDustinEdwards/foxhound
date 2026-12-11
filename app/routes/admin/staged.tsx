@@ -29,10 +29,9 @@ import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
-// /admin/staged: the changes the Foxhound Admin API was
-// asked for that start or change money, waiting for a person. Confirming one
-// applies it under the SIGNED-IN admin, through the same helper the matching
-// screen uses, and asks for the same typed phrase where that screen does.
+// /admin/staged: the changes the Foxhound Admin API was asked for that start or
+// change money, waiting for a person. Confirming one applies it under the
+// signed-in admin (app/lib/admin/staged.server.ts).
 
 export const handle: AdminHandle = { page: "Staged changes" };
 

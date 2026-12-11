@@ -72,7 +72,7 @@ export interface AdminKeyActionResult {
   rawKey?: string;
 }
 
-/** Issue and revoke the Admin API key, the admin area's alone. The admin layout's middleware has already checked Access and the roster; each write commits with its audit row. */
+/** Issue and revoke the Admin API key, the admin area's alone. Each write commits with its audit row. */
 export async function action({ context, request }: Route.ActionArgs) {
   const form = await readForm(request, BODY_MAX_BYTES);
   const intent = String(form.get("intent") ?? "");
@@ -116,7 +116,6 @@ const GROWTH_HEADING_ID = "admin-operations-growth-heading";
 const MIGRATIONS_HEADING_ID = "admin-operations-migrations-heading";
 const SETTINGS_HEADING_ID = "admin-operations-settings-heading";
 
-// One page name (the shell's "Operations"), Capsomer panels and tables with plain sentence-case words, relative times with the exact time on hover, a pending state and an empty state on every list: queue depth and cron-lock health (from Foxhound's own recovery queue and CronLock Durable Objects), then database size, table growth, migrations and settings, then the MCP servers. The global pause is the Brake page and is not repeated. Read only.
 export default function AdminOperations({ loaderData, actionData }: Route.ComponentProps) {
   const { queue, locks, sizeBytes, migrations, growthTables, envSanity, mcp } = loaderData;
   const pending = usePagePending(OPERATIONS_PATH);
@@ -329,7 +328,6 @@ export default function AdminOperations({ loaderData, actionData }: Route.Compon
         </Table>
       </Panel>
 
-      {/* Once /admin/mcps, folded in here (Dustin, 2026-10-29). */}
       <h2 className="fh-mt-5 fh-semibold fh-text">MCP servers</h2>
       <AdminMcpPanels data={mcp} reading={pending} keyAction={actionData} />
     </div>

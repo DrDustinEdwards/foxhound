@@ -62,7 +62,7 @@ function levelOf(level: string): { tone: StatusTone; word: string } {
   );
 }
 
-// Tables in Capsomer's parts with plain sentence-case words, relative times with the exact time on hover, a pending state and an empty state on every list: the last 50 audit entries naming an error or a failure, with Time, Action, Actor, Target and Detail, and Sentry once Foxhound sends to it and can read it back; until then the page says so plainly. Read only.
+// Sentry's unresolved issues once Foxhound can read them back (until then the page says why not), and the audit entries naming an error or a failure.
 export default function AdminErrors({ loaderData }: Route.ComponentProps) {
   const { sentry, failed } = loaderData;
   const pending = usePagePending(ERRORS_PATH);
