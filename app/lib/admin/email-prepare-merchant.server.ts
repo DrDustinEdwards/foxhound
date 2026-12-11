@@ -130,7 +130,7 @@ export async function prepareMerchantEmail(
       actualValue: 125000,
       channel: "email",
     };
-    return merchantJob(thresholdAlertContent(firing, baseUrl, now));
+    return merchantJob(thresholdAlertContent(firing, SAMPLE_CURRENCY, baseUrl, now));
   }
   if (type.type === "alert_critical_customers") {
     return merchantJob(criticalCustomersContent(2, baseUrl, now));

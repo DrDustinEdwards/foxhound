@@ -51,6 +51,7 @@ import {
   evaluateAlerts,
   type AlertConfig,
 } from "./alerts";
+import { accountMoneyCurrency } from "./directory.server";
 import { accountProcessingEligible } from "./sync.server";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
@@ -59,7 +60,7 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 /** The alert metrics on Foxhound's tables. Where Foxhound already has a definition it is used: the recovery rate is
  *  the dashboard's (getRecoveryStats), "open" for a dispute is a state not yet resolved, and the high-risk band
- *  is a health score of 33 or less. Amounts are summed per currency, never across currencies. */
+ *  is a health score of 33 or less. Amounts are in the account's currency, the one its money thresholds are in. */
 async function computeAlertMetrics(
   db: Db,
   accountId: string,
@@ -73,73 +74,87 @@ async function computeAlertMetrics(
     lte(customerContext.healthScore, CRITICAL_HEALTH_SCORE_MAX),
   );
 
-  const [stats, active, emails, openDisputes, dueSoon, highRiskRow, auditRows] = await Promise.all([
-    getRecoveryStats(db, accountId, nowMs),
-    db
-      .select({ n: count(), cents: sql<number>`coalesce(sum(${failedPayments.amountCents}), 0)` })
-      .from(failedPayments)
-      .where(
-        and(
-          eq(failedPayments.accountId, accountId),
-          isNull(failedPayments.deletedAt),
-          eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+  const [currency, stats, active, emails, openDisputes, dueSoon, highRiskRow, auditRows] =
+    await Promise.all([
+      accountMoneyCurrency(db, accountId),
+      getRecoveryStats(db, accountId, nowMs),
+      db
+        .select({
+          n: count(),
+          cents: sql<number>`coalesce(sum(${failedPayments.amountCents}), 0)`,
+          currency: failedPayments.currency,
+        })
+        .from(failedPayments)
+        .where(
+          and(
+            eq(failedPayments.accountId, accountId),
+            isNull(failedPayments.deletedAt),
+            eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+          ),
+        )
+        .groupBy(failedPayments.currency),
+      db
+        .select({ n: count() })
+        .from(recoverySteps)
+        .where(
+          and(
+            eq(recoverySteps.accountId, accountId),
+            isNull(recoverySteps.deletedAt),
+            likeStartsWith(recoverySteps.stepType, "email_"),
+            likeStartsWith(recoverySteps.result, "email_sent"),
+            gte(recoverySteps.executedAt, sevenDaysAgo),
+          ),
         ),
-      )
-      .groupBy(failedPayments.currency),
-    db
-      .select({ n: count() })
-      .from(recoverySteps)
-      .where(
-        and(
-          eq(recoverySteps.accountId, accountId),
-          isNull(recoverySteps.deletedAt),
-          likeStartsWith(recoverySteps.stepType, "email_"),
-          likeStartsWith(recoverySteps.result, "email_sent"),
-          gte(recoverySteps.executedAt, sevenDaysAgo),
-        ),
-      ),
-    db
-      .select({ n: count(), cents: sql<number>`coalesce(sum(${disputes.amountCents}), 0)` })
-      .from(disputes)
-      .where(openDispute)
-      .groupBy(disputes.currency),
-    db.select({ n: count() }).from(disputes).where(disputesDueSoonWhere(accountId, nowMs)),
-    db
-      .select({
-        n: count(),
-        cents: sql<number>`coalesce(sum(${customerContext.mrrContributionCents}), 0)`,
-      })
-      .from(customerContext)
-      .where(highRisk)
-      .groupBy(customerContext.currency),
-    db
-      .select({
-        failed: auditRuns.failedInvoicesCents,
-        disputed: auditRuns.openDisputesCents,
-        currency: auditRuns.currency,
-        money: auditRuns.moneyByCurrency,
-      })
-      .from(auditRuns)
-      .where(eq(auditRuns.accountId, accountId))
-      .orderBy(desc(auditRuns.runAt))
-      .limit(2),
-  ]);
+      db
+        .select({
+          n: count(),
+          cents: sql<number>`coalesce(sum(${disputes.amountCents}), 0)`,
+          currency: disputes.currency,
+        })
+        .from(disputes)
+        .where(openDispute)
+        .groupBy(disputes.currency),
+      db.select({ n: count() }).from(disputes).where(disputesDueSoonWhere(accountId, nowMs)),
+      db
+        .select({
+          n: count(),
+          cents: sql<number>`coalesce(sum(${customerContext.mrrContributionCents}), 0)`,
+          currency: customerContext.currency,
+        })
+        .from(customerContext)
+        .where(highRisk)
+        .groupBy(customerContext.currency),
+      db
+        .select({
+          failed: auditRuns.failedInvoicesCents,
+          disputed: auditRuns.openDisputesCents,
+          currency: auditRuns.currency,
+          money: auditRuns.moneyByCurrency,
+        })
+        .from(auditRuns)
+        .where(eq(auditRuns.accountId, accountId))
+        .orderBy(desc(auditRuns.runAt))
+        .limit(2),
+    ]);
 
-  // Counts add across currencies; amounts never do. A threshold is one number, so an amount alert
-  // fires when any one currency's largest total crosses it.
+  // Counts add across currencies; amounts never do. A money threshold is in the account's currency, so an
+  // amount alert reads that currency's total only.
   const totalCount = (rows: { n: number }[]) => rows.reduce((sum, r) => sum + r.n, 0);
-  const largestCents = (rows: { cents: number }[]) =>
-    Math.max(0, ...rows.map((r) => Number(r.cents)));
+  // A customer_context row with no currency of its own is in the account's (customerCurrency).
+  const accountCents = (rows: { cents: number; currency: string | null }[]) =>
+    rows
+      .filter((r) => (r.currency ?? currency).toLowerCase() === currency.toLowerCase())
+      .reduce((sum, r) => sum + Number(r.cents), 0);
   return {
     recovery_rate_pct: stats.recoveryRatePct ?? 0,
-    mrr_at_risk_cents: largestCents(active),
+    mrr_at_risk_cents: accountCents(active),
     active_sequences: totalCount(active),
     emails_sent_7d: emails[0]?.n ?? 0,
     open_disputes_count: totalCount(openDisputes),
     disputes_due_48h: dueSoon[0]?.n ?? 0,
-    dispute_amount_at_stake_cents: largestCents(openDisputes),
+    dispute_amount_at_stake_cents: accountCents(openDisputes),
     high_risk_customers_count: totalCount(highRiskRow),
-    intelligence_mrr_at_risk_cents: largestCents(highRiskRow),
+    intelligence_mrr_at_risk_cents: accountCents(highRiskRow),
     ...auditLeakMetrics(auditRows),
   };
 }
@@ -215,9 +230,12 @@ export async function evaluateAndRecordAlerts(
   const firings = evaluateAlerts(configs, metrics, now.getTime());
   if (firings.length === 0) return 0;
 
-  const target = await loadAlertTarget(env, db, accountId);
+  const [target, currency] = await Promise.all([
+    loadAlertTarget(env, db, accountId),
+    accountMoneyCurrency(db, accountId),
+  ]);
   for (const f of firings) {
-    const outcome = await notifyThresholdAlert(env, target, f, now);
+    const outcome = await notifyThresholdAlert(env, target, f, currency, now);
     await db.batch([
       buildAlertHistoryInsert(db, f, now, outcome.sent),
       buildAlertLastTriggeredUpdate(db, f.alertId, now),

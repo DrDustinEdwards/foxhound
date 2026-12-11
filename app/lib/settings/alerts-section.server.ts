@@ -4,6 +4,7 @@ import { data, redirect } from "react-router";
 
 import type { Db } from "~/db";
 import { loadAlertTarget } from "~/lib/intelligence/alert-notify.server";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { getAlertsView } from "~/lib/intelligence/views.server";
 import { applyAlertConfig, applyAlertCreate } from "~/lib/settings/apply-alerts.server";
 
@@ -16,15 +17,18 @@ export const ALERT_INTENTS = ["create", "toggle", "delete"] as const;
 const RECENT_TRIGGERS = 20;
 
 export async function loadAlertsSection(env: Env, db: Db, accountId: string) {
-  const [view, target] = await Promise.all([
+  const [view, target, currency] = await Promise.all([
     getAlertsView(db, accountId),
     loadAlertTarget(env, db, accountId),
+    accountMoneyCurrency(db, accountId),
   ]);
   return {
     alerts: view.alerts,
     history: view.history.slice(0, RECENT_TRIGGERS),
     notificationEmail: target.notificationEmail,
     hasSlack: !!target.slackWebhookUrl,
+    /** What every money threshold and value is in. */
+    currency,
   };
 }
 

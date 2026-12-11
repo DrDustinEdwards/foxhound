@@ -51,12 +51,12 @@ export function alertMetricLabel(metric: string): string {
 }
 
 /**
- * Threshold as the merchant reads it: currency for cents metrics, "25%" for the recovery rate, a
- * bare number otherwise.
+ * Threshold as the merchant reads it: the account's currency for cents metrics (stored in its minor
+ * unit), "25%" for the recovery rate, a bare number otherwise.
  */
-export function formatThresholdValue(metric: string, value: number): string {
+export function formatThresholdValue(metric: string, value: number, currency: string): string {
   if (isCentsMetric(metric)) {
-    return formatMoneyShort(value, "usd");
+    return formatMoneyShort(value, currency);
   }
   if (metric === PERCENT_METRIC) return `${value}%`;
   return String(value);
@@ -65,8 +65,13 @@ export function formatThresholdValue(metric: string, value: number): string {
 /** Mapped rather than echoed, so no stored value reaches the page. */
 const CONDITION_WORD: Record<AlertDirection, string> = { above: "above", below: "below" };
 
-export function alertShortCondition(direction: string, metric: string, value: number): string {
-  return `${conditionWord(direction)} ${formatThresholdValue(metric, value)}`;
+export function alertShortCondition(
+  direction: string,
+  metric: string,
+  value: number,
+  currency: string,
+): string {
+  return `${conditionWord(direction)} ${formatThresholdValue(metric, value, currency)}`;
 }
 
 /** The word for a stored direction. The action only stores "above" or
@@ -76,12 +81,29 @@ function conditionWord(direction: string): string {
   return isAlertDirection(direction) ? CONDITION_WORD[direction] : "crosses";
 }
 
-export function alertConditionLabel(metric: string, direction: string, value: number): string {
-  return `${alertMetricLabel(metric)} ${alertShortCondition(direction, metric, value)}`;
+export function alertConditionLabel(
+  metric: string,
+  direction: string,
+  value: number,
+  currency: string,
+): string {
+  return `${alertMetricLabel(metric)} ${alertShortCondition(direction, metric, value, currency)}`;
 }
 
-export function alertThresholdPrefix(metric: string): string | null {
-  return isCentsMetric(metric) ? "$" : null;
+/** The threshold box's sign for a cents metric: the account currency's own ("$", "¥", "€"). */
+export function alertThresholdPrefix(metric: string, currency: string): string | null {
+  if (!isCentsMetric(metric)) return null;
+  const code = currency.toUpperCase();
+  try {
+    const parts = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+    }).formatToParts(0);
+    return parts.find((part) => part.type === "currency")?.value ?? code;
+  } catch {
+    // A code Intl refuses reads as itself, as formatMoney prints it.
+    return code;
+  }
 }
 
 export function alertThresholdSuffix(metric: string): string | null {

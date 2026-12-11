@@ -2,6 +2,7 @@ import { parseMoneyInput } from "@dustinedwards/site-runtime/money";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { alerts } from "~/db";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 
 import { isAlertDirection, isAlertMetric, isCentsMetric } from "./alert-metrics";
 import {
@@ -60,7 +61,11 @@ export async function applyAlertCreate(
   if (!raw || !Number.isFinite(parsed) || parsed < 0) {
     return { ok: false, error: ALERT_THRESHOLD_ERROR };
   }
-  const thresholdValue = isCentsMetric(metric) ? parseMoneyInput(raw, "usd") : parsed;
+  // A money threshold is typed in the account's currency and stored in its minor unit, the unit the
+  // evaluator's amounts are in (no cents for JPY).
+  const thresholdValue = isCentsMetric(metric)
+    ? parseMoneyInput(raw, await accountMoneyCurrency(db, accountId))
+    : parsed;
   if (thresholdValue === null) return { ok: false, error: ALERT_THRESHOLD_ERROR };
   const label = asLabel(input.label, "the label");
   if (!label.ok) return label;
