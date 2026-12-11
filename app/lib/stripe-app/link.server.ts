@@ -3,10 +3,10 @@
 // code; that exchange is the first half (requestLink): it records a claim holding the install's tokens. Nothing is
 // attached yet. The attach happens when the app, back in the Dashboard, confirms the claim with a signed call from
 // that Stripe account, after showing whose sign-in asked (confirmLink). A live install joins the person's active
-// account, or a new one when they have none. An install in test mode or a sandbox always gets its own new account, billing exempt with
+// account, which they must own. An install in test mode or a sandbox gets its own new account, billing exempt with
 // customer emails off, so test data never sits beside a live merchant's.
 
-import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull } from "drizzle-orm";
 
 import {
   accountMembers,
@@ -28,6 +28,7 @@ import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { openTokens } from "./tokens.server";
 import { isLiveAttachmentConflict } from "~/lib/stripe/connections.server";
+import { resolveConnection } from "~/lib/webhooks/lookups";
 
 /** A claim is good for 30 minutes: long enough to open the app and confirm, short enough that a forgotten one goes
  *  stale. */
@@ -38,29 +39,14 @@ export interface AppInstall {
   livemode: boolean;
 }
 
-/** What the link page offers this person for this install. */
-export type LinkPlan =
+/** What confirming this install would do for this person: `create` is a test install's own new account, and
+ *  `not_owner` a live install by someone who does not own their active account, or has none. */
+type LinkPlan =
   | { kind: "linked"; accountId: string }
   | { kind: "held_elsewhere" }
   | { kind: "not_owner"; accountName: string | null }
   | { kind: "join"; accountId: string; accountName: string | null }
-  | { kind: "create"; test: boolean };
-
-/** The Stripe account's mode-matched connection, if one is active. */
-async function activeConnection(env: Env, install: AppInstall) {
-  const [row] = await getDb(env)
-    .select({ accountId: stripeConnections.accountId })
-    .from(stripeConnections)
-    .where(
-      and(
-        eq(stripeConnections.stripeUserId, install.stripeAccountId),
-        eq(stripeConnections.livemode, install.livemode),
-        isNull(stripeConnections.disconnectedAt),
-      ),
-    )
-    .limit(1);
-  return row ?? null;
-}
+  | { kind: "create" };
 
 /** The test account this person owns that this Stripe account's test install was last attached to, if any: an
  *  uninstall and reinstall comes back to it and its history, rather than to a new empty account each time. */
@@ -103,15 +89,16 @@ async function earlierConnectionId(env: Env, accountId: string, install: AppInst
   return row?.id ?? null;
 }
 
+/** `memberships` is the person's own list when the caller has already read it. */
 export async function planLink(
   env: Env,
   userId: string,
   activeAccountId: string | null,
   install: AppInstall,
+  memberships?: Membership[],
 ): Promise<LinkPlan> {
-  const db = getDb(env);
-  const memberships = await listMemberships(db, userId);
-  const existing = await activeConnection(env, install);
+  memberships ??= await listMemberships(getDb(env), userId);
+  const existing = await resolveConnection(env, install.stripeAccountId, install.livemode);
   if (existing) {
     // Held elsewhere is reported without naming the account, which would leak another merchant's tenancy.
     return memberships.some((m) => m.accountId === existing.accountId)
@@ -122,12 +109,11 @@ export async function planLink(
     const earlier = await earlierTestAccount(env, install, memberships);
     return earlier
       ? { kind: "join", accountId: earlier.accountId, accountName: earlier.accountName }
-      : { kind: "create", test: true };
+      : { kind: "create" };
   }
-  const active: Membership | null = resolveActiveMembershipFrom(memberships, activeAccountId);
-  if (!active) return { kind: "create", test: false };
-  if (active.role !== MEMBER_ROLE.OWNER)
-    return { kind: "not_owner", accountName: active.accountName };
+  const active = resolveActiveMembershipFrom(memberships, activeAccountId);
+  if (active?.role !== MEMBER_ROLE.OWNER)
+    return { kind: "not_owner", accountName: active?.accountName ?? null };
   return {
     kind: "join",
     accountId: active.accountId,
@@ -135,7 +121,7 @@ export async function planLink(
   };
 }
 
-export type LinkResult = { ok: true; accountId: string } | { ok: false; plan: LinkPlan };
+type LinkResult = { ok: true; accountId: string } | { ok: false; plan: LinkPlan };
 
 /** Make the link the plan offers. Planned again here, so a claim made earlier cannot act on a stale plan. */
 async function linkInstall(
@@ -145,7 +131,7 @@ async function linkInstall(
   install: AppInstall,
   claim: { id: string; stripeToken: string; sessionId: string | null },
   stripeName: string | null,
-  now = new Date(),
+  now: Date,
 ): Promise<LinkResult> {
   const plan = await planLink(env, userId, activeAccountId, install);
   if (plan.kind === "linked") return { ok: true, accountId: plan.accountId };
@@ -171,12 +157,6 @@ async function linkInstall(
     connectedAt: now,
     createdAt: now,
   };
-  const name =
-    plan.kind === "create" && plan.test
-      ? stripeName
-        ? `${stripeName} (test)`
-        : "Test account"
-      : stripeName;
   try {
     const { applied } = await executeMoneyWrite(env, {
       accountId,
@@ -203,10 +183,11 @@ async function linkInstall(
             : [
                 tx.insert(accounts).values({
                   id: accountId,
-                  name: name ?? "Stripe account",
+                  name: stripeName ? `${stripeName} (test)` : "Test account",
                   createdAt: now,
-                  // A test account bills nothing and mails no one.
-                  billingExempt: install.livemode ? false : true,
+                  // Only a test install makes an account (planLink), and a test account bills nothing and mails
+                  // no one.
+                  billingExempt: true,
                   liveSendsEnabled: false,
                 }),
                 tx.insert(stripeConnections).values(connection),
@@ -240,9 +221,9 @@ export async function requestLink(
   install: AppInstall,
   stripeToken: string,
   sessionId: string | null = null,
-  now = new Date(),
+  memberships?: Membership[],
 ): Promise<LinkPlan> {
-  const plan = await planLink(env, userId, activeAccountId, install);
+  const plan = await planLink(env, userId, activeAccountId, install, memberships);
   if (plan.kind !== "join" && plan.kind !== "create") return plan;
   const claim = {
     stripeUserId: install.stripeAccountId,
@@ -251,7 +232,7 @@ export async function requestLink(
     activeAccountId,
     sessionId,
     stripeToken,
-    createdAt: now,
+    createdAt: new Date(),
   };
   await getDb(env)
     .insert(stripeAppLinkClaims)
@@ -330,9 +311,9 @@ export async function confirmLink(
         ],
         set: { accountId: caller.accountId, userId: caller.userId, createdAt: now },
       });
+    // The claim goes only once it attached: a refusal leaves it to be retried or to expire.
+    await db.delete(stripeAppLinkClaims).where(claimFor(install));
   }
-  // The claim goes only once it attached: a refusal leaves it to be retried or to expire.
-  if (result.ok) await db.delete(stripeAppLinkClaims).where(claimFor(install));
   return result;
 }
 

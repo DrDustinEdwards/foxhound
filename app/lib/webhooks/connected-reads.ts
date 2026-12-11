@@ -80,6 +80,13 @@ export async function connectedStripeFor(env: Env, connectionId: string) {
   return stripeForConnection(env, connection);
 }
 
+/** The same client for a read that must not go on without it: throws when the connection cannot be reached. */
+export async function requireConnectedStripe(env: Env, connectionId: string): Promise<Stripe> {
+  const stripe = await connectedStripeFor(env, connectionId);
+  if (!stripe) throw new Error("no stored access token for connection");
+  return stripe;
+}
+
 /** What the declined charge says about a failure, beyond what the invoice event
  *  carries. Every field is nullable: Stripe fills them per network and card. */
 export interface DeclineFacts {

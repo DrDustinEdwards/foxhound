@@ -37,7 +37,6 @@ export type WebhookIntent =
        *  is the handler's question, because the event does not say. */
       kind: "one_time_failed";
       paymentIntentId: string;
-      customerId: string | null;
       /** The email the event itself carries (the receipt address, or the declined payment method's billing
        *  email), null when it carries none. */
       customerEmail: string | null;

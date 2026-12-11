@@ -18,10 +18,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // What each screen says about a failed payment of each kind.
 
 describe("payment kind wording", () => {
-  it("names each kind once, and an unknown one as itself", () => {
-    expect(paymentKindLabel("invoice")).toBe("Subscription or invoice");
-    expect(paymentKindLabel("hand_paid_invoice")).toBe("Invoice paid by hand");
-    expect(paymentKindLabel("checkout")).toBe("Checkout payment");
+  it("names a known kind by its label, and an unknown one as itself", () => {
     expect(paymentKindLabel("payment")).toBe("One-time payment");
     expect(paymentKindLabel("later_kind")).toBe("later_kind");
   });

@@ -45,7 +45,7 @@ function reply(body: unknown, status = 200): Response {
 }
 
 /** Who a verified request speaks for: a Stripe user on a Stripe account, in one mode. */
-export interface StripeAppCaller {
+interface StripeAppCaller {
   userId: string;
   stripeAccountId: string;
   livemode: boolean;
@@ -135,7 +135,7 @@ function accountName(body: unknown): string | null {
 const BACKFILL_WAIT_MS = 20_000;
 
 /** Runs work after the answer has gone out (the request's waitUntil). */
-export type Defer = (work: Promise<unknown>) => void;
+type Defer = (work: Promise<unknown>) => void;
 
 /** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim. Only this signed call
  *  attaches a Stripe account, so a forwarded link alone never can. Once attached, the account's last 30 days of
@@ -151,7 +151,7 @@ async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: 
   // disputes rather than zeros; a long history stops holding the answer after BACKFILL_WAIT_MS and finishes behind it.
   const history = backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date());
   defer(history);
-  // backfillConnection never throws, so neither does the wait: the link stands whatever the read did.
+  // The wait gives up at its time limit and the answer goes out: the link stands whatever the read did.
   await withTimeout(history, BACKFILL_WAIT_MS).catch(() => {});
   return status(env, caller);
 }

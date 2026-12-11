@@ -40,7 +40,7 @@ export async function findOneTimeByPaymentIntent(
   return rows[0] ?? null;
 }
 
-export interface OneTimeCandidate {
+interface OneTimeCandidate {
   id: string;
   stripeCustomerId: string;
   customerEmail: string;

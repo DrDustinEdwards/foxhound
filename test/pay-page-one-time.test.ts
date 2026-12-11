@@ -10,7 +10,7 @@ import { withSecurityHeaders } from "~/lib/http/content-security-policy";
 import { KIND_CHECKOUT, KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import { isStripeJsScriptUrl, STRIPE_JS_URL } from "~/lib/stripe/stripe-js";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import CardUpdate, { loader as pageLoader } from "~/routes/utility/card-update";
+import CardUpdate, { loader as pageLoader, meta } from "~/routes/utility/card-update";
 
 // /p/:token for a failed one-time payment: what the PaymentIntent's status makes the page show, where the loader
 // gets the publishable key, that the client secret and the retrieved states reach only this page, and the page's
@@ -139,9 +139,9 @@ describe("what a PaymentIntent's status makes the page show", () => {
 });
 
 describe("the loader for a one-time payment kind: payment", () => {
-  it("gives the page the client secret and the connected account's publishable key, and keeps the secret out of the redirect", async () => {
+  it("gives the page the client secret and the connected account's publishable key", async () => {
     await seed();
-    expect(await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never)).toEqual({
+    expect(await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never)).toEqual({
       state: "pay",
       amountCents: 4200,
       currency: "usd",
@@ -167,20 +167,44 @@ describe("the loader for a one-time payment kind: payment", () => {
     }
   });
 
+  const load = (query: string) =>
+    pageLoader({
+      request: get(query),
+      params: { token: "tok" },
+      context: { get: (key: unknown) => (key === cloudflareContext ? { env, ctx: {} } : null) },
+    } as never) as Promise<{ data: unknown }>;
+
+  it("thanks a customer who comes back after the webhook recorded the payment", async () => {
+    for (const kind of [KIND_PAYMENT, KIND_CHECKOUT]) {
+      world.target = target(kind, { resolved: true, recovered: true });
+      expect((await load("?returned=1")).data).toEqual({ state: "paid" });
+      // A later visit to the same link is not a return from paying.
+      expect((await load("")).data).toEqual({ state: "resolved" });
+    }
+    expect(world.stripeCalls).toEqual([]);
+  });
+
+  it("still says resolved on the way back when the row ended without a payment, or is not a one-time payment", async () => {
+    world.target = target(KIND_PAYMENT, { resolved: true, recovered: false });
+    expect((await load("?returned=1")).data).toEqual({ state: "resolved" });
+    world.target = target("invoice", { resolved: true, recovered: true });
+    expect((await load("?returned=1")).data).toEqual({ state: "resolved" });
+  });
+
   it("says the payment was declined on the way back, and shows the paid and processing states from the live status", async () => {
     await seed();
     const t = target(KIND_PAYMENT) as never;
-    expect(await oneTimeLoader(env, get("?returned=1"), "tok", t)).toMatchObject({
+    expect(await oneTimeLoader(env, get("?returned=1"), t)).toMatchObject({
       state: "pay",
       declined: true,
     });
     world.intent = { status: "succeeded", client_secret: "pi_1_secret_x" };
-    expect(await oneTimeLoader(env, get("?returned=1"), "tok", t)).toEqual({ state: "paid" });
-    expect(await oneTimeLoader(env, get(), "tok", t)).toEqual({ state: "resolved" });
+    expect(await oneTimeLoader(env, get("?returned=1"), t)).toEqual({ state: "paid" });
+    expect(await oneTimeLoader(env, get(), t)).toEqual({ state: "resolved" });
     world.intent = { status: "processing", client_secret: "pi_1_secret_x" };
-    expect(await oneTimeLoader(env, get("?returned=1"), "tok", t)).toEqual({ state: "processing" });
+    expect(await oneTimeLoader(env, get("?returned=1"), t)).toEqual({ state: "processing" });
     world.intent = { status: "canceled", client_secret: "pi_1_secret_x" };
-    expect(await oneTimeLoader(env, get(), "tok", t)).toEqual({
+    expect(await oneTimeLoader(env, get(), t)).toEqual({
       state: "canceled",
       merchantName: "Teamflow",
     });
@@ -196,7 +220,7 @@ describe("the loader for a one-time payment kind: payment", () => {
         )
         .run();
     };
-    const answer = await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never);
+    const answer = await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never);
     expect(world.refreshed).toEqual([
       { stripeUserId: "acct_m", livemode: true, stripeAccessToken: "sealed_1" },
     ]);
@@ -206,7 +230,7 @@ describe("the loader for a one-time payment kind: payment", () => {
 
   it("says to contact the merchant when no publishable key can be had, or the PaymentIntent has no secret", async () => {
     await seed({ publishableKey: null });
-    const none = await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never);
+    const none = await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never);
     expect(none).toEqual({ state: "unavailable", merchantName: "Teamflow" });
     expect(world.refreshed).toHaveLength(1);
 
@@ -214,14 +238,14 @@ describe("the loader for a one-time payment kind: payment", () => {
     await seed({ publishableKey: null, kind: "oauth" });
     world.refreshed = [];
     const oauth = target(KIND_PAYMENT, { connection: { ...connection, kind: "oauth" } });
-    expect(await oneTimeLoader(env, get(), "tok", oauth as never)).toMatchObject({
+    expect(await oneTimeLoader(env, get(), oauth as never)).toMatchObject({
       state: "unavailable",
     });
     expect(world.refreshed).toEqual([]);
 
     await seed();
     world.intent = { status: "requires_payment_method", client_secret: null };
-    expect(await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never)).toMatchObject({
+    expect(await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never)).toMatchObject({
       state: "unavailable",
     });
   });
@@ -234,13 +258,13 @@ describe("the log line for a page that cannot take the payment", () => {
   it("names which thing was missing, with the payment's kind", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await seed({ publishableKey: null });
-    await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never);
+    await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never);
     await seed();
     world.intent = { status: "requires_payment_method", client_secret: null };
-    await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never);
-    await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT, { invoiceId: "" }) as never);
+    await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never);
+    await oneTimeLoader(env, get(), target(KIND_PAYMENT, { invoiceId: "" }) as never);
     world.sessions = [{ status: "expired", url: null, cancel_url: null }];
-    await oneTimeLoader(env, get(), "tok", target(KIND_CHECKOUT) as never);
+    await oneTimeLoader(env, get(), target(KIND_CHECKOUT) as never);
     expect(reasons(warn)).toEqual([
       {
         event: "pay_page_unavailable",
@@ -267,7 +291,7 @@ describe("the log line for a page that cannot take the payment", () => {
       code: "more_permissions_required",
       message: "The key rk_live_x does not have access to pi_1",
     };
-    const answer = await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never);
+    const answer = await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never);
     expect(answer).toEqual({ state: "unavailable", merchantName: "Teamflow" });
     expect(reasons(warn)).toEqual([
       {
@@ -280,12 +304,12 @@ describe("the log line for a page that cannot take the payment", () => {
   });
 });
 
-describe("the loader and action for kind: checkout", () => {
+describe("the loader for kind: checkout", () => {
   it("offers the button while a way back exists, resolved once it is paid, and the merchant's name when none is left", async () => {
     await seed();
     const t = target(KIND_CHECKOUT) as never;
     world.sessions = [{ status: "open", url: "https://checkout.stripe.com/c/pay/cs_1" }];
-    expect(await oneTimeLoader(env, get(), "tok", t)).toEqual({
+    expect(await oneTimeLoader(env, get(), t)).toEqual({
       state: "finish",
       amountCents: 4200,
       currency: "usd",
@@ -295,9 +319,9 @@ describe("the loader and action for kind: checkout", () => {
     expect(world.refreshed).toEqual([]);
 
     world.sessions = [{ status: "complete", url: null }];
-    expect(await oneTimeLoader(env, get(), "tok", t)).toEqual({ state: "resolved" });
+    expect(await oneTimeLoader(env, get(), t)).toEqual({ state: "resolved" });
     world.sessions = [{ status: "expired", url: null, cancel_url: null }];
-    expect(await oneTimeLoader(env, get(), "tok", t)).toEqual({
+    expect(await oneTimeLoader(env, get(), t)).toEqual({
       state: "unavailable",
       merchantName: "Teamflow",
     });
@@ -307,13 +331,13 @@ describe("the loader and action for kind: checkout", () => {
     await seed();
     const t = target(KIND_CHECKOUT) as never;
     world.sessions = [{ status: "open", url: "https://checkout.stripe.com/c/pay/cs_1" }];
-    const thrown = await oneTimeLoader(env, get("?go=1"), "tok", t).catch((r: Response) => r);
+    const thrown = await oneTimeLoader(env, get("?go=1"), t).catch((r: Response) => r);
     expect((thrown as Response).status).toBe(302);
     expect((thrown as Response).headers.get("Location")).toBe(
       "https://checkout.stripe.com/c/pay/cs_1",
     );
     world.sessions = [{ status: "expired", url: null, cancel_url: null }];
-    expect(await oneTimeLoader(env, get("?go=1"), "tok", t)).toEqual({
+    expect(await oneTimeLoader(env, get("?go=1"), t)).toEqual({
       state: "unavailable",
       merchantName: "Teamflow",
     });
@@ -322,7 +346,7 @@ describe("the loader and action for kind: checkout", () => {
   it("says so when the pressed button cannot reach Stripe, and opens nothing on a demo account", async () => {
     await seed();
     world.sessions = null as never;
-    expect(await oneTimeLoader(env, get("?go=1"), "tok", target(KIND_CHECKOUT) as never)).toEqual({
+    expect(await oneTimeLoader(env, get("?go=1"), target(KIND_CHECKOUT) as never)).toEqual({
       state: "finish",
       amountCents: 4200,
       currency: "usd",
@@ -334,7 +358,6 @@ describe("the loader and action for kind: checkout", () => {
     const demo = await oneTimeLoader(
       env,
       get("?go=1"),
-      "tok",
       target(KIND_CHECKOUT, { accountId: "demo_x" }) as never,
     );
     expect(demo).toMatchObject({ state: "finish", openFailed: true });
@@ -415,6 +438,54 @@ describe("the page for a one-time payment", () => {
     expect(gone).toContain("contact Teamflow");
     expect(render({ state: "unavailable", merchantName: null })).toContain("contact the merchant");
     expect(render({ state: "resolved" })).toContain("This payment has already been resolved");
+  });
+});
+
+describe("the tab's title", () => {
+  const titleOf = (loaderData: Props["loaderData"] | undefined) =>
+    (meta({ loaderData } as never) as { title: string }[])[0].title;
+  const FINISH = {
+    state: "finish",
+    amountCents: 4200,
+    currency: "usd",
+    merchantName: null,
+  } as const;
+
+  it("names what the page asks for or says", () => {
+    expect(titleOf(FINISH)).toBe("Finish your payment - Foxhound");
+    expect(titleOf(PAY)).toBe("Finish your payment - Foxhound");
+    expect(titleOf({ state: "paid" })).toBe("Payment received - Foxhound");
+    expect(titleOf({ state: "ready", payInvoice: true })).toBe("Pay your invoice - Foxhound");
+    expect(titleOf({ state: "resubscribe", planName: null })).toBe(
+      "Reactivate your subscription - Foxhound",
+    );
+    expect(titleOf({ state: "ready" })).toBe("Update payment method - Foxhound");
+    expect(titleOf({ state: "setup_failed" })).toBe("Update payment method - Foxhound");
+    // No loader data: the loader threw.
+    expect(titleOf(undefined)).toBe("Update payment method - Foxhound");
+  });
+
+  it("is the page's own heading in every state that does not ask for a card", () => {
+    const states: Props["loaderData"][] = [
+      { state: "invalid" },
+      { state: "resolved" },
+      { state: "done" },
+      { state: "handled" },
+      { state: "resubscribed" },
+      { state: "resubscribe", planName: "Pro" },
+      { state: "ready", payInvoice: true },
+      FINISH,
+      PAY,
+      { state: "paid" },
+      { state: "processing" },
+      { state: "canceled", merchantName: null },
+      { state: "unavailable", merchantName: null },
+    ];
+    for (const loaded of states) {
+      const heading = titleOf(loaded).replace(/ - Foxhound$/, "");
+      const html = render(loaded).replaceAll("&#x27;", "'");
+      expect(html, loaded.state).toContain(`>${heading}</h1>`);
+    }
   });
 });
 

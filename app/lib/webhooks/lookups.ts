@@ -2,7 +2,7 @@
 // connection resolution, failed-payment and win-back finds, and the Stripe
 // reads that map a payment intent back to our rows. None of them writes money.
 
-import { and, desc, eq, gte, inArray, isNull, notInArray, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, notInArray, type SQL } from "drizzle-orm";
 import {
   customerContext,
   disputes,
@@ -24,7 +24,8 @@ import {
   WINBACK_REACTIVATABLE_STATUSES,
 } from "~/lib/recovery/winback-reactivation.server";
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
-import { connectedStripeFor } from "./connected-reads";
+import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
+import { connectedStripeFor, requireConnectedStripe } from "./connected-reads";
 import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 import { findOneTimeByPaymentIntent } from "./one-time-lookups";
 
@@ -45,13 +46,7 @@ export async function resolveConnection(
   const rows = await db
     .select({ accountId: stripeConnections.accountId, connectionId: stripeConnections.id })
     .from(stripeConnections)
-    .where(
-      and(
-        eq(stripeConnections.stripeUserId, connectedAccountId),
-        eq(stripeConnections.livemode, livemode),
-        isNull(stripeConnections.disconnectedAt),
-      ),
-    )
+    .where(activeStripeAccountWhere(connectedAccountId, livemode))
     .limit(1);
   return rows[0] ?? null;
 }
@@ -246,8 +241,7 @@ async function resolveInvoiceIdForPaymentIntent(
   connectionId: string,
   paymentIntentId: string,
 ): Promise<string | null> {
-  const stripe = await connectedStripeFor(env, connectionId);
-  if (!stripe) throw new Error("no stored access token for connection");
+  const stripe = await requireConnectedStripe(env, connectionId);
   const results = await stripe.invoicePayments.list({
     payment: { type: "payment_intent", payment_intent: paymentIntentId },
     limit: 1,
@@ -425,7 +419,6 @@ export async function resolveRecoveryAttribution(
   return { attribution, recoveredByStepId, recoveryMethod };
 }
 
-/** Process one verified connected-account event. */
 /**
  * The invoice-side reactivation attempt. Best effort throughout: a Stripe failure here must not
  * fail the webhook, on which a real recovery and its fee may depend.

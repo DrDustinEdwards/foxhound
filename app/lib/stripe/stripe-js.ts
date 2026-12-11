@@ -43,9 +43,9 @@ export function isStripeJsScriptUrl(url: string): boolean {
  * refuses them. Call it before startPage(), which keeps a default policy already there. Escaped markup is reported
  * as site-runtime's own policy reports it. Does nothing where the browser has no Trusted Types.
  */
-export function installStripeTrustedTypes(): boolean {
+export function installStripeTrustedTypes(): void {
   const factory = (globalThis as { trustedTypes?: TrustedTypesFactory }).trustedTypes;
-  if (!factory || factory.defaultPolicy) return false;
+  if (!factory || factory.defaultPolicy) return;
   const sent = new Set<string>();
   const report = (sink: string) => {
     const caller = callerScript(new Error().stack);
@@ -60,7 +60,6 @@ export function installStripeTrustedTypes(): boolean {
     ...rules,
     createScriptURL: (url: string) => (isStripeJsScriptUrl(url) ? url : rules.createScriptURL(url)),
   });
-  return true;
 }
 
 /** The part of the browser's Trusted Types this file uses. */

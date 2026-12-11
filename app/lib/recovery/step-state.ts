@@ -22,7 +22,7 @@ export interface StepStatePatch {
 
 /** How a transient failure is bounded: how many attempts before the step goes
  *  terminal, and what result it lands on when it does. */
-export interface TransientFailurePolicy {
+interface TransientFailurePolicy {
   maxAttempts: number;
   terminalResult: string;
 }
@@ -182,17 +182,13 @@ export function readRetryDecline(err: unknown): RetryDeclineReading | null {
   };
 }
 
-export function isRetrySucceeded(result: RetryResult): boolean {
-  return result === "retry_succeeded";
-}
-
 // Foxhound has to apply the same two gates in two places: the route component, to decide which
 // buttons render, and the server dispatcher, to refuse a hand-crafted POST that the button would
 // not have offered.
 
 /** The step-row fields the two selectors read. Structural rather than the schema
  *  row type, so a loader row, a demo row and a test fixture all satisfy it. */
-export interface ManualActionStepRow {
+interface ManualActionStepRow {
   executedAt: Date | null;
   result: string | null;
   stepType: string;
@@ -200,11 +196,7 @@ export interface ManualActionStepRow {
   aiBodyHtml: string | null;
 }
 
-/**
- * Read from PaymentDetailClient.tsx 7f54aa45: const pendingSteps = steps.filter(s => !s.executed_at
- * && !s.result) const nextStep = pendingSteps[0] || null Note this deliberately does NOT filter by
- * due time.
- */
+/** The first step not yet run. Deliberately not filtered by due time. */
 export function nextPendingStep<T extends ManualActionStepRow>(steps: readonly T[]): T | null {
   return steps.find((s) => s.executedAt === null && s.result === null) ?? null;
 }

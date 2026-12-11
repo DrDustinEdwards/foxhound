@@ -7,8 +7,9 @@ import { recoverySteps } from "~/db";
 // hosted /p/:token page once a customer completes a payment-method update
 // against the connected account. findAttributionSignals
 // (app/lib/recovery/attribution.ts) reads this same shape (stepType
-// "card_update", result "card_updated") when webhooks/process.ts resolves
-// attribution on invoice.payment_succeeded. Operational write, not money
+// "card_update", result "card_updated") when resolveRecoveryAttribution
+// (app/lib/webhooks/lookups.ts, called from recovery-handlers.ts) resolves
+// attribution on a recovery. Operational write, not money
 // (recording that an update happened does not itself gate billing), so a plain
 // insert, mirroring the engagement click-stamp precedent.
 

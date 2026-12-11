@@ -84,6 +84,13 @@ function post(json: unknown, signature: string, path = PATH): Request {
   });
 }
 
+/** A signed call to one route, as `fields`' Stripe user in its mode. */
+async function ask(path: string, extra: object, fields = caller) {
+  const url = `/api/stripe-app/${path}`;
+  const json = { ...body, livemode: fields.livemode, user_id: fields.userId, ...extra };
+  return stripeAppReply(post(json, await signed(fields), url), env, url);
+}
+
 async function seed() {
   const { db } = createInMemoryDb();
   harness.db = db;
@@ -160,7 +167,7 @@ describe("/api/stripe-app/*", () => {
   it("attaches a waiting claim only on the app's signed confirm, and shows whose sign-in asked", async () => {
     await seed();
     const CONFIRM = "/api/stripe-app/confirm";
-    // A Stripe account not yet linked in any mode: the old live-only index still holds acct_m.
+    // A Stripe account not yet linked in any mode.
     const test = { ...caller, stripeAccountId: "acct_s", livemode: false };
     // account_name is the unsigned detail the app adds on confirm.
     const testBody = { ...body, account_id: "acct_s", livemode: false, account_name: " Acme Co " };
@@ -193,7 +200,7 @@ describe("/api/stripe-app/*", () => {
     expect(harness.backfills).toEqual([]);
     const res = await confirm();
     expect(res.status).toBe(200);
-    // The history of the linked account is read after the answer, once.
+    // The history of the linked account is read once, before the answer.
     expect(harness.backfills).toEqual([{ stripeUserId: "acct_s", livemode: false }]);
     expect(await res.json()).toEqual({
       linked: true,
@@ -263,11 +270,6 @@ describe("/api/stripe-app/*", () => {
 
   it("opens an invoice or customer panel only on a well-formed id, for a linked account", async () => {
     await seed();
-    const ask = async (path: string, extra: object, fields = caller) => {
-      const url = `/api/stripe-app/${path}`;
-      const json = { ...body, livemode: fields.livemode, ...extra };
-      return stripeAppReply(post(json, await signed(fields), url), env, url);
-    };
     const inv = await ask("invoice", { object_id: "in_none" });
     expect(inv.status).toBe(200);
     expect(await inv.json()).toEqual({ recovery: null });
@@ -299,12 +301,6 @@ describe("/api/stripe-app/*", () => {
 });
 
 describe("reviewing and approving a dispute in Stripe", () => {
-  const ask = async (path: string, extra: object, fields = caller) => {
-    const url = `/api/stripe-app/${path}`;
-    const json = { ...body, user_id: fields.userId, ...extra };
-    return stripeAppReply(post(json, await signed(fields), url), env, url);
-  };
-
   async function seedDispute(linkedAs: string | null) {
     await seed();
     harness.approvals = [];

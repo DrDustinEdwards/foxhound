@@ -14,7 +14,7 @@ import { KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
-import { buildIntakeBatch, buildInvoluntaryStopBatch } from "./batches";
+import { buildIntakeBatch } from "./batches";
 import {
   claimOnly,
   type IntentOf,
@@ -27,7 +27,7 @@ import {
   pickSamePurchase,
 } from "./one-time-lookups";
 import { readOneTimeFailure, readOneTimePayment } from "./one-time-reads";
-import { bestDecline, intakeIdentity, recordRecovery } from "./recovery-handlers";
+import { bestDecline, intakeIdentity, recordRecovery, stopRecovery } from "./recovery-handlers";
 
 /** How old a one-time failure can be when Foxhound first sees it and still be emailed about. */
 const ONE_TIME_FRESH_MS = 7 * DAY_MS;
@@ -158,21 +158,10 @@ export async function handleOneTimeCanceled(
   ctx: WebhookContext,
   intent: IntentOf<"one_time_canceled">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, claim, idempotencyKey } = ctx;
+  const { env, accountId } = ctx;
   const own = await findOneTimeByPaymentIntent(env, accountId, intent.paymentIntentId);
   if (!own || own.kind !== KIND_PAYMENT || own.status !== FAILED_PAYMENT_STATUS_ACTIVE) {
     return notOurs(ctx, own ? "nothing_to_stop" : "no_failed_payment");
   }
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
-      buildInvoluntaryStopBatch(db, {
-        claim,
-        accountId,
-        failedPaymentIds: [own.id],
-        now: receivedAt,
-      }),
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  return stopRecovery(ctx, [own.id]);
 }

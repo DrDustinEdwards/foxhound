@@ -2,20 +2,20 @@
 // on Stripe; Stripe sends the browser back to /stripe-app/installed with a one-time code (good for five minutes),
 // which is exchanged here for an access token (good for one hour) and a refresh token (good for a year, and rolled
 // by every refresh: the old one stops working). Both calls are made as the app's publishing account, with that
-// account's secret key for the place the app was installed. Stripe has three such places and a key for each
-// (docs.stripe.com/stripe-apps/api-authentication/oauth, "Exchange the authorization code"): live mode takes the
-// account's live key, a merchant's test mode takes the account's test-mode key, and a merchant's sandbox takes the
-// key of the app's managed sandbox.
+// account's secret key for the place the app was installed. Stripe has three such places and a key for each (the
+// same page, "Exchange the authorization code"): live mode takes the account's live key, a merchant's test mode
+// takes the account's test-mode key, and a merchant's sandbox takes the key of the app's managed sandbox.
 //
 // A connection keeps the three values as one sealed JSON string in stripe_connections.stripe_access_token, so a
 // refresh is one compare-and-set write and key rotation re-seals it like any other token. Never log a token.
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import { getDb, stripeConnections } from "~/db";
 import { INSTALL_PLACES, isInstallPlace, type InstallPlace } from "./install";
 import { getKeyStripe } from "~/lib/stripe/client";
+import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
 import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
 /** What one install holds. `expiresAt` is epoch milliseconds. `key` is the publishing key that exchanged the code,
@@ -32,7 +32,7 @@ export interface AppTokens {
 
 /** Refresh this long before the access token expires, so a call never starts with one that is about to lapse. */
 const REFRESH_MARGIN_MS = 60_000;
-/** Stripe's access tokens last an hour; used only when a response does not say. */
+/** Stripe's access tokens last an hour. */
 const ACCESS_LIFETIME_MS = 3_600_000;
 
 /** One of the publishing account's secret keys, or null when it is not configured. */
@@ -87,7 +87,7 @@ function tokensFrom(
   };
 }
 
-export interface AppInstallGrant {
+interface AppInstallGrant {
   stripeUserId: string;
   livemode: boolean;
   tokens: AppTokens;
@@ -138,18 +138,13 @@ async function refreshTokens(env: Env, livemode: boolean, held: AppTokens, now: 
 
 /** What an app connection's client needs: its Stripe account and mode (one live connection each), and the sealed
  *  value it was read with. */
-export interface AppCredential {
+interface AppCredential {
   stripeUserId: string;
   livemode: boolean;
   stripeAccessToken: string;
 }
 
-const live = (c: AppCredential) =>
-  and(
-    eq(stripeConnections.stripeUserId, c.stripeUserId),
-    eq(stripeConnections.livemode, c.livemode),
-    isNull(stripeConnections.disconnectedAt),
-  );
+const live = (c: AppCredential) => activeStripeAccountWhere(c.stripeUserId, c.livemode);
 
 /**
  * Refresh the held set and write the new one, only where the row still holds the sealed value the caller read: a

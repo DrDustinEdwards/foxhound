@@ -4,7 +4,6 @@ import {
   afterTransientFailure,
   classifyRetryError,
   classifyRetryStatus,
-  isRetrySucceeded,
   type RetryResult,
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
@@ -43,7 +42,7 @@ export function decideRetryStep(attempt: RetryAttempt, now: Date): RetryStepDeci
   const retryResult: RetryResult = attempt.threw
     ? classifyRetryError(attempt.error)
     : classifyRetryStatus(attempt.invoiceStatus);
-  const recovered = isRetrySucceeded(retryResult);
+  const recovered = retryResult === "retry_succeeded";
   return {
     retryResult,
     patch: { executedAt: now, result: retryResult, retryResult },

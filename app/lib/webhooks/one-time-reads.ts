@@ -8,8 +8,8 @@ import { paysAnInvoice } from "~/lib/stripe/reads";
 
 import {
   chargeFeeOf,
-  connectedStripeFor,
   declineFactsOf,
+  requireConnectedStripe,
   type DeclineFacts,
 } from "./connected-reads";
 
@@ -17,18 +17,12 @@ import {
 // PaymentIntent has an invoice behind it is not in the event, and taking in an invoice's payment as a one-time one
 // would run two recoveries for one debt. A throw leaves the event unclaimed, and Stripe delivers it again.
 
-async function stripeFor(env: Env, connectionId: string): Promise<Stripe> {
-  const stripe = await connectedStripeFor(env, connectionId);
-  if (!stripe) throw new Error("no stored access token for connection");
-  return stripe;
-}
-
 function expandedCharge(paymentIntent: Stripe.PaymentIntent): Stripe.Charge | null {
   const charge = paymentIntent.latest_charge;
   return charge && typeof charge !== "string" ? charge : null;
 }
 
-export type OneTimeFailure =
+type OneTimeFailure =
   | { skip: "invoice_payment" | "payment_closed" }
   | {
       skip: null;
@@ -50,7 +44,7 @@ export async function readOneTimeFailure(
   connectionId: string,
   intent: { paymentIntentId: string; customerEmail: string | null; customerName: string | null },
 ): Promise<OneTimeFailure> {
-  const stripe = await stripeFor(env, connectionId);
+  const stripe = await requireConnectedStripe(env, connectionId);
   if (await paysAnInvoice(stripe, intent.paymentIntentId)) return { skip: "invoice_payment" };
   const paymentIntent = await stripe.paymentIntents.retrieve(intent.paymentIntentId, {
     expand: ["latest_charge"],
@@ -88,7 +82,7 @@ export async function readOneTimeFailure(
   };
 }
 
-export interface OneTimePayment {
+interface OneTimePayment {
   /** The payment pays an invoice, so it is not a one-time payment at all. */
   paysInvoice: boolean;
   /** The payer's email from the paying charge's billing details, null when it has none. */
@@ -102,7 +96,7 @@ export async function readOneTimePayment(
   connectionId: string,
   paymentIntentId: string,
 ): Promise<OneTimePayment> {
-  const stripe = await stripeFor(env, connectionId);
+  const stripe = await requireConnectedStripe(env, connectionId);
   if (await paysAnInvoice(stripe, paymentIntentId)) {
     return { paysInvoice: true, email: null, chargeFee: null };
   }
