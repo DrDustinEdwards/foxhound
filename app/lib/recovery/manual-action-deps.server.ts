@@ -102,7 +102,7 @@ export function resendDepsFor(env: Env): ResendDeps {
         footerNote: resendFooterNote(sender.senderName, input.now.getUTCFullYear()),
         idempotencyKey: `resend:${input.recoveryStepId}:${input.now.getTime()}`,
       };
-      return processEmailJob(env, job, null);
+      return processEmailJob(env, job);
     },
   };
 }

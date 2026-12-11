@@ -288,7 +288,6 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
           winBackStepId: step.stepId,
           cronRunId: null,
         },
-        null,
         gates,
       );
 

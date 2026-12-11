@@ -158,24 +158,20 @@ export async function sendMerchantNotice(
       new Date(),
     );
 
-    const result = await processEmailJob(
-      env,
-      {
-        accountId: ctx.accountId,
-        to: data.notificationEmail,
-        ...content,
-        template: spec.template,
-        // Platform-to-merchant mail. See EmailAudience.
-        audience: "merchant",
-        unsubscribeToken: "",
-        physicalAddress: "",
-        // Stable per payment, not per delivery: the caller only reaches this when the money write
-        // applied, and that already collapses replays.
-        idempotencyKey: `${spec.idempotencyPrefix}:${ctx.failedPaymentId}`,
-        cronRunId: null,
-      },
-      null,
-    );
+    const result = await processEmailJob(env, {
+      accountId: ctx.accountId,
+      to: data.notificationEmail,
+      ...content,
+      template: spec.template,
+      // Platform-to-merchant mail. See EmailAudience.
+      audience: "merchant",
+      unsubscribeToken: "",
+      physicalAddress: "",
+      // Stable per payment, not per delivery: the caller only reaches this when the money write
+      // applied, and that already collapses replays.
+      idempotencyKey: `${spec.idempotencyPrefix}:${ctx.failedPaymentId}`,
+      cronRunId: null,
+    });
     return { kind: "sent", result };
   } catch (err) {
     const message = errorMessage(err);

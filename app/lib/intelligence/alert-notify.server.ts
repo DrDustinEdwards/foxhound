@@ -178,21 +178,17 @@ async function sendAlertMail(
     idempotencyKey: string;
   },
 ): Promise<EmailJobResult> {
-  return processEmailJob(
-    env,
-    {
-      accountId: input.accountId,
-      to: input.to,
-      ...input.content,
-      template: input.template,
-      audience: "merchant",
-      unsubscribeToken: "",
-      physicalAddress: "",
-      idempotencyKey: input.idempotencyKey,
-      cronRunId: null,
-    },
-    null,
-  );
+  return processEmailJob(env, {
+    accountId: input.accountId,
+    to: input.to,
+    ...input.content,
+    template: input.template,
+    audience: "merchant",
+    unsubscribeToken: "",
+    physicalAddress: "",
+    idempotencyKey: input.idempotencyKey,
+    cronRunId: null,
+  });
 }
 
 /** Notify one threshold alert firing on its channel: email when the channel is email and the account has a

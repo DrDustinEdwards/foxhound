@@ -301,36 +301,32 @@ export async function runWeeklyDigest(env: Env, now: Date): Promise<DigestRunRes
       const numbers = await collectDigestNumbers(db, account.accountId, windowStart);
       const disputesActive = numbers.openDisputeCount > 0;
 
-      const outcome = await processEmailJob(
-        env,
-        {
+      const outcome = await processEmailJob(env, {
+        accountId: account.accountId,
+        to: account.notificationEmail,
+        ...digestContent({
+          ...numbers,
+          senderName: account.senderName,
+          disputesActive,
+          highRiskCustomers: numbers.highRisk,
+          personalOutreachCount: numbers.personalOutreachCount,
+          now,
+          baseUrl,
+        }),
+        template: DIGEST_TEMPLATE,
+        unsubscribeToken: await signUnsubscribeToken(env, {
+          email: account.notificationEmail,
           accountId: account.accountId,
-          to: account.notificationEmail,
-          ...digestContent({
-            ...numbers,
-            senderName: account.senderName,
-            disputesActive,
-            highRiskCustomers: numbers.highRisk,
-            personalOutreachCount: numbers.personalOutreachCount,
-            now,
-            baseUrl,
-          }),
-          template: DIGEST_TEMPLATE,
-          unsubscribeToken: await signUnsubscribeToken(env, {
-            email: account.notificationEmail,
-            accountId: account.accountId,
-            list: "digest",
-          }),
-          // The claim's carrier is the email_sends row this produces, keyed on
-          // (account, template, window). The key here identifies the WEEK the
-          // digest is for, so a redelivery within one run cannot double-send.
-          idempotencyKey: `weekly-digest:${account.accountId}:${dayKey(windowStart, "UTC")}`,
-          audience: "digest",
-          physicalAddress: BUSINESS_ADDRESS,
-          cronRunId: null,
-        },
-        null,
-      );
+          list: "digest",
+        }),
+        // The claim's carrier is the email_sends row this produces, keyed on
+        // (account, template, window). The key here identifies the WEEK the
+        // digest is for, so a redelivery within one run cannot double-send.
+        idempotencyKey: `weekly-digest:${account.accountId}:${dayKey(windowStart, "UTC")}`,
+        audience: "digest",
+        physicalAddress: BUSINESS_ADDRESS,
+        cronRunId: null,
+      });
 
       record(account.accountId, outcome.status);
     } catch (err) {

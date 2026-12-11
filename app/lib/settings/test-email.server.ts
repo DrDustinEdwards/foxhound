@@ -104,6 +104,6 @@ export async function sendTestEmail(
     idempotencyKey: `settings-test:${accountId}:${crypto.randomUUID()}`,
   });
 
-  const result = await processEmailJob(env, job, null);
+  const result = await processEmailJob(env, job);
   return { result, sentTo: recipientEmail };
 }

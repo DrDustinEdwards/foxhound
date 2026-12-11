@@ -123,25 +123,21 @@ export async function send(
   idempotencyKey: string,
   cronRunId: string | null,
 ): Promise<DisputeNoticeOutcome> {
-  const result = await processEmailJob(
-    env,
-    {
-      accountId,
-      to,
-      fromName: DISPUTE_NOTICE_FROM_NAME,
-      subject: content.subject,
-      template,
-      // Platform-to-merchant mail: no unsubscribe, no postal footer (see EmailAudience).
-      audience: "merchant",
-      unsubscribeToken: "",
-      physicalAddress: "",
-      idempotencyKey,
-      cronRunId,
-      notice: content.notice,
-      footerNote: content.footerNote,
-    },
-    null,
-  );
+  const result = await processEmailJob(env, {
+    accountId,
+    to,
+    fromName: DISPUTE_NOTICE_FROM_NAME,
+    subject: content.subject,
+    template,
+    // Platform-to-merchant mail: no unsubscribe, no postal footer (see EmailAudience).
+    audience: "merchant",
+    unsubscribeToken: "",
+    physicalAddress: "",
+    idempotencyKey,
+    cronRunId,
+    notice: content.notice,
+    footerNote: content.footerNote,
+  });
   return { kind: "sent", result };
 }
 

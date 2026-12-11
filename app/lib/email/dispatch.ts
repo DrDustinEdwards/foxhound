@@ -46,7 +46,6 @@ export function buildEmailSendRow(
     providerMessageId: string | null;
     error: string | null;
     recipientHash: string;
-    queueMessageId: string | null;
     now: Date;
     /** Set only on the claim row. Blocked rows leave it null so switching the merchant on does not find
      *  a claim and skip the send forever. */
@@ -58,7 +57,6 @@ export function buildEmailSendRow(
     accountId: input.job.accountId,
     recoveryStepId: input.job.recoveryStepId ?? null,
     winBackStepId: input.job.winBackStepId ?? null,
-    queueMessageId: input.queueMessageId,
     template: input.job.template,
     recipientHash: input.recipientHash,
     status: input.status,
@@ -77,7 +75,6 @@ export function buildEmailSendRow(
 export async function processEmailJob(
   env: Env,
   job: OutboundEmailJob,
-  queueMessageId: string | null,
   gates?: SendGates,
 ): Promise<EmailJobResult> {
   const db = getDb(env);
@@ -92,7 +89,6 @@ export async function processEmailJob(
       providerMessageId: null,
       error: null,
       recipientHash,
-      queueMessageId,
       now,
     });
     return { status: "suppressed", providerMessageId: null, error: null, retryable: false };
@@ -109,7 +105,6 @@ export async function processEmailJob(
         providerMessageId: null,
         error: LIVE_SENDS_DISABLED_ERROR,
         recipientHash,
-        queueMessageId,
         now,
       });
     }
@@ -125,7 +120,7 @@ export async function processEmailJob(
   // The unique index is the guard, not a read: two workers racing
   // on one key cannot both proceed. A denied claim is `duplicate`, non-retryable and treated as ok;
   // reporting it as a failure would retry with a fresh key and send the very email the claim prevents.
-  const claimed = await claimSend(db, { job, recipientHash, queueMessageId, now });
+  const claimed = await claimSend(db, { job, recipientHash, now });
   if (!claimed) {
     return { status: "duplicate", providerMessageId: null, error: null, retryable: false };
   }
@@ -162,7 +157,6 @@ async function claimSend(
   input: {
     job: OutboundEmailJob;
     recipientHash: string;
-    queueMessageId: string | null;
     now: Date;
   },
 ): Promise<boolean> {
@@ -177,7 +171,6 @@ async function claimSend(
       providerMessageId: null,
       error: null,
       recipientHash: input.recipientHash,
-      queueMessageId: input.queueMessageId,
       now: input.now,
       idempotencyKey: input.job.idempotencyKey,
     });

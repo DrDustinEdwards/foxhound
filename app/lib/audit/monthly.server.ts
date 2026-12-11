@@ -317,27 +317,23 @@ export async function auditAccountForMonth(
       baseUrl: appOrigin(env),
       comparisons,
     });
-    const sent = await processEmailJob(
-      env,
-      {
-        accountId,
-        to: account.notificationEmail,
-        fromName: MONTHLY_AUDIT_FROM_NAME,
-        subject: email.subject,
-        blocks: email.blocks,
-        footerNote: recoveryFooterNote(MONTHLY_AUDIT_FROM_NAME, now.getUTCFullYear()),
-        template: MONTHLY_AUDIT_TEMPLATE,
-        // Platform-to-merchant mail. See EmailAudience.
-        audience: "merchant",
-        liveSendGate: "skip",
-        unsubscribeToken: "",
-        physicalAddress: "",
-        // One logical send per account per month, as the month claim is.
-        idempotencyKey: `monthly-audit:${accountId}:${periodMonth}`,
-        cronRunId,
-      },
-      null,
-    );
+    const sent = await processEmailJob(env, {
+      accountId,
+      to: account.notificationEmail,
+      fromName: MONTHLY_AUDIT_FROM_NAME,
+      subject: email.subject,
+      blocks: email.blocks,
+      footerNote: recoveryFooterNote(MONTHLY_AUDIT_FROM_NAME, now.getUTCFullYear()),
+      template: MONTHLY_AUDIT_TEMPLATE,
+      // Platform-to-merchant mail. See EmailAudience.
+      audience: "merchant",
+      liveSendGate: "skip",
+      unsubscribeToken: "",
+      physicalAddress: "",
+      // One logical send per account per month, as the month claim is.
+      idempotencyKey: `monthly-audit:${accountId}:${periodMonth}`,
+      cronRunId,
+    });
     // A provider failure is a failure: the claim is marked failed below and the
     // queue retries, and processEmailJob lets that retry retake its own claim.
     if (sent.status === "failed" || sent.status === "pending") {

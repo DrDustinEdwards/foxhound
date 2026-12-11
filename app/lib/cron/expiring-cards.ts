@@ -267,38 +267,34 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
         expiringCardAlertId: alert.id,
         accountId: alert.accountId,
       });
-      const outcome = await processEmailJob(
-        env,
-        {
+      const outcome = await processEmailJob(env, {
+        accountId: alert.accountId,
+        to: alert.customerEmail,
+        fromName: alert.senderName,
+        replyTo: alert.replyToEmail,
+        ...expiringCardAlertContent({
+          reason: alert.reason,
+          customerName: alert.customerName,
+          cardBrand: alert.cardBrand,
+          cardLast4: alert.cardLast4,
+          expiresMonth: alert.expiresMonth,
+          expiresYear: alert.expiresYear,
+          senderName: alert.senderName,
+          updateUrl: `${appOrigin(env)}/p/${token}`,
+        }),
+        footerNote: recoveryFooterNote(alert.senderName, now.getUTCFullYear()),
+        template: EXPIRING_CARD_TEMPLATE,
+        // CUSTOMER audience: the CAN-SPAM footer, the unsubscribe headers and
+        // the suppression gate all apply, because this is commercial mail
+        // sent on the merchant's behalf.
+        unsubscribeToken: await signUnsubscribeToken(env, {
+          email: alert.customerEmail,
           accountId: alert.accountId,
-          to: alert.customerEmail,
-          fromName: alert.senderName,
-          replyTo: alert.replyToEmail,
-          ...expiringCardAlertContent({
-            reason: alert.reason,
-            customerName: alert.customerName,
-            cardBrand: alert.cardBrand,
-            cardLast4: alert.cardLast4,
-            expiresMonth: alert.expiresMonth,
-            expiresYear: alert.expiresYear,
-            senderName: alert.senderName,
-            updateUrl: `${appOrigin(env)}/p/${token}`,
-          }),
-          footerNote: recoveryFooterNote(alert.senderName, now.getUTCFullYear()),
-          template: EXPIRING_CARD_TEMPLATE,
-          // CUSTOMER audience: the CAN-SPAM footer, the unsubscribe headers and
-          // the suppression gate all apply, because this is commercial mail
-          // sent on the merchant's behalf.
-          unsubscribeToken: await signUnsubscribeToken(env, {
-            email: alert.customerEmail,
-            accountId: alert.accountId,
-          }),
-          physicalAddress: BUSINESS_ADDRESS,
-          idempotencyKey: `expiring-card:${alert.id}`,
-          cronRunId: null,
-        },
-        null,
-      );
+        }),
+        physicalAddress: BUSINESS_ADDRESS,
+        idempotencyKey: `expiring-card:${alert.id}`,
+        cronRunId: null,
+      });
 
       if (outcome.status === "suppressed" || outcome.status === "blocked") {
         await stampSent(db, alert.id, now);

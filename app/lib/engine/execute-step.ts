@@ -194,7 +194,7 @@ export interface EmailStepDeps {
 }
 
 function defaultSend(env: Env, job: EmailJob): Promise<EmailJobResult> {
-  return processEmailJob(env, job, null);
+  return processEmailJob(env, job);
 }
 
 async function defaultPersistEmailPatch(

@@ -47,7 +47,6 @@ describe("buildEmailSendRow (compile against schema)", () => {
       providerMessageId: "prov_1",
       error: null,
       recipientHash: "deadbeef",
-      queueMessageId: "q_1",
       now,
     });
     const sql = stmt.toSQL();

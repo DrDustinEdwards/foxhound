@@ -79,7 +79,7 @@ export async function sendTeamInviteEmail(
 ): Promise<EmailJobResult> {
   const job = buildTeamInviteJob(input);
   try {
-    return await processEmailJob(env, job, null);
+    return await processEmailJob(env, job);
   } catch (err) {
     return {
       status: "failed",
