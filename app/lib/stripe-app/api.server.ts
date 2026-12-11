@@ -139,7 +139,15 @@ async function confirm(env: Env, caller: StripeAppCaller, _body: unknown, defer:
   // disputes rather than zeros; a long history stops holding the answer after BACKFILL_WAIT_MS and finishes behind it.
   const history = backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date());
   defer(history);
-  await Promise.race([history, new Promise((done) => setTimeout(done, BACKFILL_WAIT_MS))]);
+  // backfillConnection never throws, so neither does the wait: the link stands whatever the read did.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    history,
+    new Promise((done) => {
+      timer = setTimeout(done, BACKFILL_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
   return status(env, caller);
 }
 
