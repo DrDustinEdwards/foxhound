@@ -14,7 +14,7 @@ import {
   listCustomerTiers,
 } from "~/lib/intelligence/directory.server";
 
-import { accounts, failedPayments } from "~/db";
+import { accounts, customerContext, failedPayments } from "~/db";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const now = new Date("2026-07-21T00:00:00.000Z");
@@ -174,5 +174,56 @@ describe("customersWithActiveRecovery", () => {
     const ids = ["cus_active", "cus_done", "cus_deleted", "cus_other", "cus_none"];
     expect([...(await customersWithActiveRecovery(db, "acct_a", ids))]).toEqual(["cus_active"]);
     expect((await customersWithActiveRecovery(db, "acct_a", [])).size).toBe(0);
+  });
+});
+
+describe("listCustomerDirectory last seen", () => {
+  it("is the customer's latest event on this account, never the sync's run time", async () => {
+    const { db } = createInMemoryDb();
+    const DAY = 86_400_000;
+    const sync = new Date(now.getTime() - 3_600_000);
+    for (const id of ["acct_a", "acct_b"]) {
+      await db.insert(accounts).values({ id, name: id, createdAt: now });
+    }
+    for (const id of ["cus_busy", "cus_quiet"]) {
+      await db.insert(customerContext).values({
+        id: `ctx_${id}`,
+        accountId: "acct_a",
+        stripeCustomerId: id,
+        customerEmail: `${id}@example.com`,
+        lastSeenAt: sync,
+        createdAt: sync,
+        updatedAt: sync,
+      });
+    }
+    const failed = (id: string, accountId: string, daysAgo: number) =>
+      db.insert(failedPayments).values({
+        id,
+        accountId,
+        stripeEventId: `evt_${id}`,
+        stripeInvoiceId: `in_${id}`,
+        stripeCustomerId: "cus_busy",
+        customerEmail: "c@example.com",
+        amountCents: 1_000,
+        currency: "usd",
+        declineCategory: "soft",
+        status: "failed_unrecovered",
+        detectedAt: new Date(now.getTime() - daysAgo * DAY),
+      });
+    await failed("fp_old", "acct_a", 20);
+    await failed("fp_recent", "acct_a", 9);
+    // The same Stripe id on another account is another customer.
+    await failed("fp_other", "acct_b", 1);
+
+    const { customers } = await listCustomerDirectory(db, "acct_a", {
+      search: null,
+      tier: null,
+      healthBand: null,
+      sort: "health_asc",
+      page: 1,
+    });
+    const seen = Object.fromEntries(customers.map((c) => [c.stripeCustomerId, c.lastSeenAt]));
+    expect(seen.cus_busy).toEqual(new Date(now.getTime() - 9 * DAY));
+    expect(seen.cus_quiet).toBeNull();
   });
 });
