@@ -339,6 +339,26 @@ describe("the customer pays", () => {
     expect(await recoveries(db)).toHaveLength(0);
   });
 
+  it("the same amount from the same customer more than two weeks on is a new purchase, not this one paid", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", customer: "cus_1" };
+    harness.customers.cus_1 = { email: "known@example.com", name: null };
+    await failed("pi_1", { customer: "cus_1" });
+    const DAY_S = 86_400;
+    const paidAfter = (id: string, days: number) =>
+      processConnectedWebhook(
+        {} as Env,
+        piEvent("succeeded", id, { customer: "cus_1" }, NOW_S + days * DAY_S),
+        new Date(NOW.getTime() + days * DAY_S * 1000),
+      );
+    pis.pi_2 = { status: "succeeded", customer: "cus_1" };
+    expect(await paidAfter("pi_2", 15)).toEqual({ status: "ignored", reason: "no_failed_payment" });
+    expect(await recoveries(db)).toHaveLength(0);
+    pis.pi_3 = { status: "succeeded", customer: "cus_1" };
+    expect(await paidAfter("pi_3", 13)).toEqual({ status: "applied" });
+    expect((await payments(db))[0].processorPaymentId).toBe("pi_3");
+  });
+
   it("an invoice payment of the same amount by the same customer settles nothing", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method", customer: "cus_1" };

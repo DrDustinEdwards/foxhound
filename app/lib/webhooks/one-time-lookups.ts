@@ -9,8 +9,10 @@ import { KIND_CHECKOUT, KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 const ONE_TIME_KINDS = [KIND_CHECKOUT, KIND_PAYMENT];
 
 /** How long after a one-time payment failed a payment of the same amount by the same customer still counts as that
- *  payment being made. Past it, it is a new purchase. */
-const SAME_PURCHASE_WINDOW_MS = 45 * DAY_MS;
+ *  payment being made: the week the three emails run, and one more for a customer acting on the last. Past it, an
+ *  equal amount from the same customer is read as a new purchase, so a regular buyer's next order is never taken
+ *  for the failed one being paid. The PaymentIntent that failed still recovers its own row at any time. */
+const SAME_PURCHASE_WINDOW_MS = 14 * DAY_MS;
 
 /**
  * The failed one-time payment a PaymentIntent belongs to, in any status: the PaymentIntent that failed
