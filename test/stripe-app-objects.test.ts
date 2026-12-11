@@ -166,7 +166,10 @@ describe("the Stripe App's detail panels", () => {
     );
     expect(
       outcome({ stepType: "retry_day2", result: "retry_skipped_stripe_retrying" }).outcome,
-    ).toBe("Skipped");
+    ).toBe("Skipped: Stripe is still retrying");
+    expect(outcome({ stepType: "retry_day2", result: "retry_no_connection" }).outcome).toBe(
+      "Not retried: Stripe is not connected",
+    );
     expect(outcome({ result: "email_failed" }).outcome).toBe("Not sent");
     // A test account's emails are off: the step ran and mailed no one.
     expect(outcome({ result: "email_skipped_sends_off" }).outcome).toBe("Not sent");

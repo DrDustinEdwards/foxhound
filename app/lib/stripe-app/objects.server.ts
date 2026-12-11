@@ -21,6 +21,7 @@ import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.ser
 import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
 import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
+import { stepResultWords } from "~/lib/recovery/payment-detail";
 import { paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import { stepTookEffect, NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
@@ -148,7 +149,9 @@ export function panelStep(s: RecoveryStepRow, open: boolean): PanelStep {
   }
   let outcome = "Done";
   if (r === "retry_succeeded") outcome = "Paid";
-  else if (r.startsWith("retry_skipped_")) outcome = "Skipped";
+  // A retry that made no charge says why, in the payment page's words.
+  else if (r.startsWith("retry_skipped_") || r === "retry_no_connection")
+    outcome = stepResultWords(r, true);
   else if (r.startsWith("retry_")) outcome = "Declined";
   else if (NO_EFFECT_RESULTS.includes(r)) outcome = label === "Email" ? "Not sent" : "Skipped";
   else if (r.startsWith("email_"))

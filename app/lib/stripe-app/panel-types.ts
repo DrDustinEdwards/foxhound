@@ -72,7 +72,7 @@ export interface PanelStep {
   /** When it ran, or when it is scheduled to. */
   at: string;
   /** "Scheduled", "Not needed", "Canceled", "Paid", "Declined", "Skipped", "Sent", "Opened", "Clicked", "Not sent"
-   *  or "Done". */
+   *  or "Done"; a retry that made no charge carries the payment page's words for why (stepResultWords). */
   outcome: string;
 }
 
