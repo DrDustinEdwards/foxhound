@@ -230,7 +230,8 @@
     padding-top: var(--space-5);
     padding-bottom: var(--space-5-5);
   }
-  .fh-invoice {
+  .fh-invoice,
+  .fh-reports {
     margin-inline: auto;
     max-width: 48rem;
     padding-inline: var(--space-5);
@@ -289,13 +290,17 @@
     display: flex;
     flex-direction: column;
   }
-  .fh-console {
+  .fh-console,
+  .fh-disputes,
+  .fh-intel-page-tall {
     gap: 0px;
     padding-inline: var(--space-5);
     padding-block: var(--space-7);
   }
   @media (width >= 48rem) {
-    .fh-console {
+    .fh-console,
+    .fh-disputes,
+    .fh-intel-page-tall {
       padding-inline: var(--space-7);
       padding-block: var(--space-7-5);
     }

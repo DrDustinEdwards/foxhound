@@ -1,18 +1,13 @@
 /* The merchant app's intelligence, customers and reports pages. In the site layer (app.css), after app-audit-disputes.css. Loaded by the app shell. */
 @layer site {
-  .fh-intel-page,
-  .fh-intel-page-tall {
+  .fh-intel-page {
     gap: 0px;
     padding-inline: var(--space-5);
     padding-block: var(--space-7);
   }
   @media (width >= 48rem) {
-    .fh-intel-page,
-    .fh-intel-page-tall {
+    .fh-intel-page {
       padding-inline: var(--space-7);
-    }
-    .fh-intel-page-tall {
-      padding-block: var(--space-7-5);
     }
   }
   .fh-churn-bands {
@@ -203,12 +198,6 @@
   }
   .fh-intel-month-label {
     min-width: 120px;
-  }
-  .fh-reports {
-    margin-inline: auto;
-    max-width: 48rem;
-    padding-inline: var(--space-5);
-    padding-block: var(--space-7);
   }
   .fh-empty-box {
     margin-top: var(--space-6);

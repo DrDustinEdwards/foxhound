@@ -131,17 +131,6 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
-  .fh-disputes {
-    gap: 0px;
-    padding-inline: var(--space-5);
-    padding-block: var(--space-7);
-  }
-  @media (width >= 48rem) {
-    .fh-disputes {
-      padding-inline: var(--space-7);
-      padding-block: var(--space-7-5);
-    }
-  }
   .fh-disputes-tiles {
     margin-bottom: var(--space-7);
     --tiles-columns: repeat(2, minmax(0, 1fr));
