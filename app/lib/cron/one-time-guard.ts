@@ -105,7 +105,9 @@ export async function holdOneTimeEmail(env: Env, row: DueStepRow, now: Date): Pr
   } else if (verdict.is === "canceled") {
     await executeMoneyWrite(env, {
       accountId,
-      idempotencyKey: `one-time-canceled:${failedPaymentId}`,
+      // Keyed by the step, not the payment: the stop is asked for once per step it holds, so a key kept from an
+      // earlier stop of this payment can never turn this one into a replay that leaves the step pending.
+      idempotencyKey: `one-time-canceled:${failedPaymentId}:${row.stepId}`,
       build: (b) => buildStopRecoveryBatch(b, { accountId, failedPaymentId, now }),
     });
   } else if (verdict.is === "closed") {
