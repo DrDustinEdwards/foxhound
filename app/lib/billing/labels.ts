@@ -1,9 +1,7 @@
 import type { BillingLineItemType } from "~/lib/constants";
 import type { Tone } from "~/lib/recovery/labels";
 
-// Human-readable labels + status tone for the billing evidence ledger (Phase 5
-// slice 5d). Pure, mirrors app/lib/recovery/labels.ts and
-// app/lib/disputes/labels.ts.
+// Human-readable labels and status tone for the billing evidence ledger. Pure.
 
 export const BILLING_LINE_ITEM_TYPE_LABELS: Record<BillingLineItemType, string> = {
   recovery_fee: "Recovery fee",
@@ -20,10 +18,7 @@ export const BILLING_INVOICE_STATUS_LABELS: Record<string, string> = {
   payment_failed: "Payment failed",
   uncollectible: "Uncollectible",
   void: "Void",
-  // Written by the charge-dispatch retry sweep when it stops chasing an invoice
-  // (app/lib/billing/fee-retry.ts). Every consumer renders LABELS[status] ??
-  // status, so without an entry a merchant saw the raw string "gave_up" on
-  // /billing.
+  // Written by the charge retry sweep when it stops chasing an invoice.
   gave_up: "Not collected",
 };
 

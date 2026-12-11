@@ -10,12 +10,10 @@ import { feeForCurrency, recoveryFeeCents, unrefundedCents } from "./fees";
 import { createCreditNote, creditNoteIdempotencyKey } from "./stripe-invoice";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// Rev 2 replaced credit notes with maturity-window billing and was RIGHT about
-// refunds: a recovery is not billed until it is 30 to 60 days settled, and the
-// billable predicate excludes anything stamped refunded or disputed at run
-// time, so the ordinary refund never reaches an invoice at all. That is why the
-// "refund before the invoice" case below credits NOTHING and is a control
-// rather than a gap.
+
+// Credit notes for fees already charged. A recovery is billed only once it matures, and the billable
+// predicate excludes anything refunded or disputed, so a refund before the invoice credits nothing:
+// it never reached one.
 
 /** A fee line that has been charged and can still be credited. */
 export interface CreditableFeeLine {
@@ -94,24 +92,7 @@ const FEE_LINE_FIELDS = {
   recoveryDisputedAt: recoveredPayments.disputedAt,
 };
 
-type FeeLineRow = {
-  lineItemId: string;
-  invoiceId: string;
-  accountId: string;
-  type: string;
-  currency: string;
-  amountCents: number;
-  lineRefundedCents: number;
-  stripeInvoiceId: string | null;
-  recoveredPaymentId: string | null;
-  disputeId: string | null;
-  creditLineItemId: string | null;
-  creditAmountCents: number | null;
-  recoveryAmountCents: number | null;
-  recoveryRefundedCents: number | null;
-  recoveryRefundedAt: Date | null;
-  recoveryDisputedAt: Date | null;
-};
+type FeeLineRow = Awaited<ReturnType<typeof feeLineQuery>>[number];
 
 /** A fee line read with FEE_LINE_FIELDS, with what it is owed worked out. */
 function toCreditable(row: FeeLineRow): CreditableFeeLine {

@@ -1,16 +1,12 @@
-import { and, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 
 import { getDb, recoveredPayments } from "~/db";
 
-/**
- * Every live recovery under one failed payment that carries `stamp`. The
- * dispute stamp is per failed payment; the fee lines hang off the recoveries
- * under it.
- */
-async function stampedRecoveryIdsFor(
+/** Every live recovery under one failed payment matching `condition`; the fee lines hang off these. */
+async function liveRecoveryIdsFor(
   env: Env,
   failedPaymentId: string,
-  stamp: typeof recoveredPayments.disputedAt,
+  condition: SQL | undefined,
 ): Promise<string[]> {
   const rows = await getDb(env)
     .select({ id: recoveredPayments.id })
@@ -18,7 +14,7 @@ async function stampedRecoveryIdsFor(
     .where(
       and(
         eq(recoveredPayments.failedPaymentId, failedPaymentId),
-        isNotNull(stamp),
+        condition,
         isNull(recoveredPayments.deletedAt),
       ),
     );
@@ -27,22 +23,12 @@ async function stampedRecoveryIdsFor(
 
 /** Every recovery stamped disputed for one failed payment. */
 export const disputedRecoveryIdsFor = (env: Env, failedPaymentId: string) =>
-  stampedRecoveryIdsFor(env, failedPaymentId, recoveredPayments.disputedAt);
+  liveRecoveryIdsFor(env, failedPaymentId, isNotNull(recoveredPayments.disputedAt));
 
-/**
- * Every live recovery under one failed payment with any refund, full or
- * partial.
- */
-export async function refundedRecoveryIdsFor(env: Env, failedPaymentId: string): Promise<string[]> {
-  const rows = await getDb(env)
-    .select({ id: recoveredPayments.id })
-    .from(recoveredPayments)
-    .where(
-      and(
-        eq(recoveredPayments.failedPaymentId, failedPaymentId),
-        or(isNotNull(recoveredPayments.refundedAt), gt(recoveredPayments.refundedCents, 0)),
-        isNull(recoveredPayments.deletedAt),
-      ),
-    );
-  return rows.map((r) => r.id);
-}
+/** Every live recovery under one failed payment with any refund, full or partial. */
+export const refundedRecoveryIdsFor = (env: Env, failedPaymentId: string) =>
+  liveRecoveryIdsFor(
+    env,
+    failedPaymentId,
+    or(isNotNull(recoveredPayments.refundedAt), gt(recoveredPayments.refundedCents, 0)),
+  );

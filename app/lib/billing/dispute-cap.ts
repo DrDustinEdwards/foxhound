@@ -4,10 +4,9 @@ import { fromMajorUnits } from "@dustinedwards/site-runtime/money";
 import { getStripe } from "~/lib/stripe/client";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// THE SDK DOES NOT TYPE THIS ENDPOINT. stripe@23.0.1 ships no `fxQuotes`
-// resource, so the call goes through `stripe.rawRequest`, which still carries
-// the SDK's auth, retries and idempotency. Adding a dependency to reach a typed
-// wrapper is not worth it on a money repo.
+
+// stripe@23.0.1 ships no `fxQuotes` resource, so the call goes through `stripe.rawRequest`, which still
+// carries the SDK's auth, retries and idempotency.
 
 export interface ResolvedDisputeCap {
   /** The cap to apply, in the DISPUTE's minor units. */
@@ -21,11 +20,8 @@ export interface ResolvedDisputeCap {
   quotedAt: Date | null;
 }
 
-export class DisputeCapQuoteError extends Error {
-  constructor(
-    readonly currency: string,
-    cause: unknown,
-  ) {
+class DisputeCapQuoteError extends Error {
+  constructor(currency: string, cause: unknown) {
     super(`fx quote for usd->${currency} failed: ${errorMessage(cause)}`);
     this.name = "DisputeCapQuoteError";
   }
@@ -41,9 +37,8 @@ interface FxQuoteResponse {
  *
  * A quote that cannot be fetched throws, the caller does not snapshot a fee,
  * and the dispute stays unresolved for billing with the error recorded. It
- * NEVER falls back to the flat 50,000, because that fallback is the defect
- * being removed and a silent one would be worse than the loud one it replaced:
- * the merchant would be invoiced a number nobody chose.
+ * never falls back to the USD figure: the merchant would be invoiced a number
+ * nobody chose.
  */
 export async function resolveDisputeCap(
   env: Env,

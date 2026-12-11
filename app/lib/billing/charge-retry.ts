@@ -1,16 +1,15 @@
 import { and, eq } from "drizzle-orm";
 
 import { accounts, getDb } from "~/db";
-import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { accountBillingEligibleCondition } from "~/db/billable";
 import { settleEmailedInvoice, writeAttempt } from "./charge-attempt";
 import { PLATFORM_CHARGES_ENABLED } from "./charges-switch";
 import { decideFeeRetryAction, billingStatusForSettledStripeStatus } from "./fee-retry";
 import {
-  buildPlatformCustomerUpdate,
   ensurePlatformCustomer,
   lookupPlatformBillingEmail,
+  storePlatformCustomer,
 } from "./platform-customer";
 import { loadLines, queryStrandedInvoices, type StrandedInvoice } from "./stranded-invoices";
 import {
@@ -22,20 +21,13 @@ import {
 } from "./stripe-invoice";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// The charge-dispatch retry sweep: the thing that makes a committed
-// billing_invoices row whose charge never landed recoverable instead of
-// permanently stranded. It runs at the START of runMonthlyBilling, before the
-// new period is billed, so a merchant's outstanding fee is settled before
-// another one is raised on top of it.
-//
-// The stranding it fixes has two modes, both recorded in review-findings.md:
-//   1. createPlatformInvoice threw. Our ledger row committed, Stripe has
-//      nothing, and the invoice-level idempotency key means the next monthly
-//      run cannot re-bill the period: the key collides and the whole batch
-//      rolls back. Nothing ever retried, so the fee was simply never collected.
-//   2. createPlatformInvoice SUCCEEDED and the follow-up ref-update write
-//      failed. Stripe charged the merchant; our row still says draft with no
-//      stripe_invoice_id. Money moved with no local evidence linking it.
+// The charge retry sweep: it makes a committed billing_invoices row whose charge never landed
+// recoverable. It runs at the start of runMonthlyBilling, so an outstanding fee is settled before
+// another is raised on top of it. A row is stranded in one of two modes:
+//   1. createPlatformInvoice threw: our ledger row committed, Stripe has nothing, and the invoice's
+//      idempotency key stops the next run re-billing the period.
+//   2. createPlatformInvoice succeeded and the follow-up ref write failed: Stripe charged, and our row
+//      still says draft with no stripe_invoice_id.
 
 type SweepOutcome = "charged" | "adopted" | "retried" | "gave_up" | "skipped" | "failed";
 
@@ -50,14 +42,7 @@ interface ChargeGuard {
   billingEligible: boolean;
 }
 
-/**
- * Re-read the billing gate for ONE account, fresh.
- *
- * That is the same select-then-loop shape the recovery tick had before its
- * mid-run guard: an operator who engaged the emergency brake mid-sweep stopped
- * nothing already selected, while retryInvoiceCharge kept reaching Stripe and
- * charging the merchant's saved payment method for Foxhound's fee.
- */
+/** Re-read the billing gate for one account, fresh, so a brake engaged mid-sweep stops the next charge. */
 async function checkChargeGuard(env: Env, accountId: string): Promise<ChargeGuard> {
   const db = getDb(env);
   const rows = await db
@@ -93,29 +78,22 @@ export interface ChargeRetryDeps {
   pay: typeof payPlatformInvoice;
   /** Re-read the billing gate. Default: the real per-account read. */
   checkGuard: (env: Env, accountId: string) => Promise<ChargeGuard>;
-  /**
-   * Make a platform customer for an account with none. Default: the real one.
-   */
+  /** Make a platform customer for an account with none. Default: the real one. */
   ensureCustomer: (env: Env, accountId: string) => Promise<string>;
 }
 
-/**
- * Create an account's platform customer at Stripe. Does not persist: the caller
- * stores the id through the SAME money write the billing setup action and the
- * billing run use (same builder, same key).
- */
+/** Create an account's platform customer at Stripe. Does not persist: the caller stores it. */
 async function makePlatformCustomer(env: Env, accountId: string): Promise<string> {
   const [row] = await getDb(env)
     .select({ name: accounts.name })
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .limit(1);
-  const customerId = await ensurePlatformCustomer(env, {
+  return ensurePlatformCustomer(env, {
     existingCustomerId: null,
     accountId,
     accountName: row?.name ?? null,
   });
-  return customerId;
 }
 
 /**
@@ -168,15 +146,7 @@ export async function retryInvoiceCharge(
     const ensureCustomer = deps.ensureCustomer ?? makePlatformCustomer;
     try {
       const customerId = await ensureCustomer(env, invoice.accountId);
-      await executeMoneyWrite(env, {
-        accountId: invoice.accountId,
-        idempotencyKey: `platform-customer:${invoice.accountId}`,
-        build: (db) =>
-          buildPlatformCustomerUpdate(db, {
-            accountId: invoice.accountId,
-            platformStripeCustomerId: customerId,
-          }),
-      });
+      await storePlatformCustomer(env, invoice.accountId, customerId);
       platformCustomerId = customerId;
     } catch (err) {
       console.error(
@@ -221,10 +191,9 @@ export async function retryInvoiceCharge(
     try {
       created = await create(env, {
         platformCustomerId,
-        // Passed explicitly, and asserted by a plant. Stripe bills a
-        // multi-currency customer in a second currency only when `currency` is
-        // set on the invoice AND on every invoice item, and this is the value
-        // that reaches both.
+        // Stripe bills a multi-currency customer in a second currency only when
+        // `currency` is set on the invoice and on every invoice item; this is the
+        // value that reaches both.
         currency: invoice.currency,
         lines,
         billingInvoiceId: invoice.id,
@@ -232,8 +201,7 @@ export async function retryInvoiceCharge(
         billingEmail: () => lookupPlatformBillingEmail(env, invoice.accountId),
       });
     } catch (err) {
-      // COUNT THE ATTEMPT EVEN THOUGH THE STRIPE CALL FAILED, as the pay path does: otherwise
-      // charge_attempt_count never moves and the attempt cap is unreachable on this branch.
+      // Counted although the Stripe call failed, as the pay path does, so the attempt cap is reachable.
       await writeAttempt(env, invoice, {
         status: "payment_failed",
         stripeInvoiceId: null,
@@ -269,9 +237,7 @@ export async function retryInvoiceCharge(
     }
   }
 
-  // AN EMAILED INVOICE IS NEVER CHARGED BY THE SWEEP. Writes go through
-  // writeAttempt, the sweep's one money write, with the attempt count
-  // unchanged.
+  // An emailed invoice is never charged by the sweep; its writes keep the attempt count unchanged.
   if (existing.collection_method === "send_invoice") {
     return settleEmailedInvoice(env, invoice, existing, liveStatus, finalize, blockedByGuard, now);
   }
@@ -305,8 +271,6 @@ export async function retryInvoiceCharge(
   const stripeInvoiceId = existing.id as string;
 
   // The second money-moving path: payPlatformInvoice collects on an existing Stripe invoice.
-  if (liveStatus === "draft") {
-  }
   const blockedBeforePay = await blockedByGuard();
   if (blockedBeforePay) return blockedBeforePay;
 
@@ -356,11 +320,8 @@ export async function runChargeRetrySweep(
   const checkGuard = opts.deps?.checkGuard ?? checkChargeGuard;
   const results: SweepResult[] = [];
   for (const invoice of stranded) {
-    // OUTSIDE the per-invoice try/catch, on purpose, exactly like the recovery
-    // tick's guard. If we cannot read whether the brake is engaged we do not
-    // know whether it is safe to charge, and on a sweep that collects from a
-    // merchant's saved card the safe answer to "I cannot tell" is to stop the
-    // whole sweep.
+    // Outside the per-invoice try/catch on purpose: if the brake cannot be read,
+    // the safe answer on a sweep that charges saved cards is to stop the sweep.
     const guard = await checkGuard(env, invoice.accountId);
     if (!guard.billingEligible) {
       // Skipped, never failed: nothing went wrong and nothing was written, so

@@ -61,7 +61,7 @@ vi.mock("~/lib/money/execute", () => ({
 
 vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test" }));
 
-const { resolveDisputeCap, DisputeCapQuoteError } = await import("~/lib/billing/dispute-cap");
+const { resolveDisputeCap } = await import("~/lib/billing/dispute-cap");
 const { buildDisputeResolutionBatch } = await import("~/lib/webhooks/dispute-batches");
 const schema = await import("~/db/schema");
 
@@ -202,20 +202,16 @@ describe("fail closed when the quote cannot be had", () => {
     expect(row.resolvedFeeCents).not.toBe(DISPUTE_FEE_CAP_CENTS);
   });
 
-  it("a quote that carries no usable rate fails the same way", async () => {
-    harness.omitRate = true;
+  it.each([
+    ["no rate", () => (harness.omitRate = true)],
+    ["a zero rate", () => (harness.rates.gbp = 0)],
+    ["a negative rate", () => (harness.rates.gbp = -1)],
+  ])("a quote with %s fails the same way", async (_case, arrange) => {
+    arrange();
     const db = await seed("gbp", 1_000_000);
     const row = await resolveWon(db, "gbp", 1_000_000);
 
     expect(row.resolvedFeeCents).toBeNull();
     expect(row.resolvedFeeError).toContain("no usable exchange rate");
-  });
-
-  it("a zero or negative rate is not a rate", async () => {
-    harness.rates.gbp = 0;
-    await seed("gbp", 1_000_000);
-    await expect(resolveDisputeCap({} as Env, "gbp", RESOLVED_AT)).rejects.toBeInstanceOf(
-      DisputeCapQuoteError,
-    );
   });
 });

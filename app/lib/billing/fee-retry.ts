@@ -4,12 +4,9 @@ import {
   FEE_INVOICE_MAX_RETRY_ATTEMPTS,
 } from "~/lib/constants";
 
-// Why Foxhound needs it at all. runAccountBilling commits the billing_invoices
-// row and its line items as one atomic batch, THEN attempts the Stripe charge
-// as a separate follow-up. A failure in that second half leaves a committed
-// ledger row whose money never moved, and the invoice-level idempotency key
-// means the next monthly run cannot simply re-bill the period: the key
-// collides, the batch rolls back, and the invoice is stranded permanently.
+// The retry decision for a fee invoice whose charge never landed. runAccountBilling commits the ledger
+// first and charges after, and the invoice's idempotency key stops the next run re-billing the period,
+// so only this retry collects it.
 
 type FeeRetryAction = "pay" | "sync_paid" | "give_up";
 

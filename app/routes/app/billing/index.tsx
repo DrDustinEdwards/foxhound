@@ -18,15 +18,14 @@ import { MEMBER_ROLE } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { buildDisputeFeeRows, buildRecoveryHistory } from "~/lib/billing/page.server";
 import {
-  buildPlatformCustomerUpdate,
   createBillingSetupSession,
   ensurePlatformCustomer,
   finalizeBillingSetupSession,
   getDefaultCard,
+  storePlatformCustomer,
 } from "~/lib/billing/platform-customer";
 import { getBillingPreview } from "~/lib/billing/preview.server";
 import { getBillingLedger, listBillingInvoices } from "~/lib/billing/queries.server";
-import { executeMoneyWrite } from "~/lib/money/execute";
 
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -110,14 +109,7 @@ export async function action({ context, request }: Route.ActionArgs) {
       accountName: accountRow?.name ?? null,
     });
 
-    if (!existingCustomerId) {
-      await executeMoneyWrite(env, {
-        accountId,
-        idempotencyKey: `platform-customer:${accountId}`,
-        build: (bdb) =>
-          buildPlatformCustomerUpdate(bdb, { accountId, platformStripeCustomerId: customerId }),
-      });
-    }
+    if (!existingCustomerId) await storePlatformCustomer(env, accountId, customerId);
 
     if (!env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is not set");
     const session = await createBillingSetupSession(env, {

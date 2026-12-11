@@ -17,9 +17,9 @@ import {
   type BillableRecoveryLite,
 } from "./invoice-batch";
 import {
-  buildPlatformCustomerUpdate,
   ensurePlatformCustomer,
   lookupPlatformBillingEmail,
+  storePlatformCustomer,
 } from "./platform-customer";
 import {
   createPlatformInvoice,
@@ -31,7 +31,8 @@ import {
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { monthKey } from "@dustinedwards/site-runtime/time";
-// The monthly billing run (PRICING.md billing mechanics + SCHEMA.md billing).
+
+// The monthly billing run (PRICING.md billing mechanics).
 // One invoice per account per currency, its line items FK-linked to their
 // evidence (recovered payment / dispute), committed as ONE atomic money-write
 // batch through the per-account Durable Object.
@@ -70,13 +71,9 @@ export function computeBillingPeriod(nowMs: number): BillingPeriod {
 }
 
 /**
- * The one guard deciding whether the billing run may even attempt a platform
- * charge: a platform customer id must be stored AND there must be at least one
- * Stripe-chargeable line (createPlatformInvoice itself also throws on either
- * missing precondition; this lets the caller skip the attempt, and the network
- * call, entirely rather than throw-and-catch the common no-customer-yet case).
- * Pure, so "never charge without a stored platform customer id" is directly
- * unit-tested without needing a live Stripe call.
+ * Whether the billing run may attempt a platform charge: a stored platform
+ * customer id and at least one Stripe-chargeable line. createPlatformInvoice
+ * also throws on either; this skips the network call for the common case. Pure.
  */
 export function shouldAttemptPlatformCharge(
   platformCustomerId: string | null,
@@ -131,10 +128,9 @@ export interface MonthlyBillingResult {
 }
 
 /**
- * The sweep clause of the cron_run_log message. Pure, so the wording an
- * operator actually reads is asserted in a test rather than eyeballed after a
- * deploy. ABORTED is shouted because it is the one value that means a silence
- * is not evidence of nothing to do.
+ * The sweep clause of the cron_run_log message. Pure. ABORTED is shouted
+ * because it is the one value that means a silence is not evidence of nothing
+ * to do.
  */
 export function describeSweepRun(sweep: SweepRunSummary): string {
   if (sweep.status === "aborted") {
@@ -150,14 +146,11 @@ export function describeSweepRun(sweep: SweepRunSummary): string {
  * disputes, groups by currency, and commits one atomic invoice per currency.
  * Returns per-currency results (applied=false means an idempotent no-op).
  *
- * Finalize/charge step (5d): once an invoice is newly applied, the run attempts
- * a platform Stripe charge ONLY when the account has a stored platform Stripe
- * customer id (shouldAttemptPlatformCharge; createPlatformInvoice's own throw
- * is a second, redundant guard). The charge attempt is a separate try/catch so
- * a Stripe-side failure never rolls back or reruns the already-committed
- * ledger; it is a distinct follow-up write (buildInvoiceStripeRefUpdate), not
- * part of the ledger's atomic batch, since it depends on an external network
- * call the DO batch cannot make.
+ * Once an invoice is newly applied, the run attempts a platform Stripe charge
+ * only when the account has a platform customer (shouldAttemptPlatformCharge).
+ * The charge is a separate try/catch and a separate follow-up write
+ * (buildInvoiceStripeRefUpdate), so a Stripe failure never rolls back or reruns
+ * the committed ledger.
  */
 export async function runAccountBilling(
   env: Env,
@@ -245,13 +238,8 @@ export async function runAccountBilling(
       },
     });
 
-    // THE STRIPE CALL BILLS WHAT COMMITTED, NOT WHAT WAS PLANNED.
-    //
-    // Now that a line can be withdrawn by its own guard as it writes, handing
-    // that list to Stripe would move the defect rather than close it: the
-    // ledger would be right and the merchant's invoice would still carry the
-    // refunded recovery's fee. So the committed rows are re-read and they are
-    // what Stripe is told about.
+    // Stripe bills what committed, not what was planned: a guarded line can
+    // withdraw itself as it writes, so the committed rows are re-read.
     if (applied) {
       summary = await readCommittedInvoice(db, {
         invoiceId,
@@ -262,14 +250,8 @@ export async function runAccountBilling(
     }
 
     let charged = false;
-    // NO BRAKE RE-CHECK HERE, AND THAT ASYMMETRY WITH THE SWEEP IS DELIBERATE.
-    //
-    // charge-retry.ts re-reads the billing gate immediately before each of its
-    // money-moving Stripe calls, and the obvious next move is to do the same
-    // here. Refusing the charge at this point would not un-bill anything, it
-    // would manufacture exactly the stranded invoice the retry sweep exists to
-    // clean up (mode 1: our ledger committed, Stripe has nothing, and the key
-    // collides forever after).
+    // No brake re-check here, unlike the sweep: refusing the charge now would not
+    // un-bill anything, it would only strand the invoice the ledger just committed.
     if (PLATFORM_CHARGES_ENABLED && applied && chargeableLines(summary.lines).length > 0) {
       try {
         if (!platformCustomerId) {
@@ -278,15 +260,7 @@ export async function runAccountBilling(
             accountId,
             accountName: account?.name ?? null,
           });
-          await executeMoneyWrite(env, {
-            accountId,
-            idempotencyKey: `platform-customer:${accountId}`,
-            build: (bdb) =>
-              buildPlatformCustomerUpdate(bdb, {
-                accountId,
-                platformStripeCustomerId: createdCustomerId,
-              }),
-          });
+          await storePlatformCustomer(env, accountId, createdCustomerId);
           platformCustomerId = createdCustomerId;
         }
       } catch (err) {
@@ -378,17 +352,9 @@ export async function runMonthlyBilling(
       }, {}),
     };
   } catch (err) {
-    // WHERE THE SWEEP'S FAIL-CLOSED PROPERTY STOPS, AND THAT IS DELIBERATE.
-    //
-    // charge-retry.ts says "an unreadable guard stops the sweep", and that is
-    // exactly what it means: the SWEEP.
-    //
-    // It is safe because the loop below does not depend on the guard that just
-    // failed: every per-account billable query inner-joins accounts on
-    // accountBillingEligibleCondition, so a brake-paused account yields an
-    // empty billable set and no invoice is ever built, and a D1 that cannot be
-    // read makes those queries throw into the per-account catch rather than
-    // charge anything.
+    // An unreadable guard stops the sweep only. The loop below is still safe: every
+    // billable query joins accountBillingEligibleCondition, so a braked account
+    // bills nothing, and an unreadable D1 throws into the per-account catch.
     sweep = {
       status: "aborted",
       tally: {},
@@ -417,8 +383,6 @@ export async function runMonthlyBilling(
         invoices: [],
         error: errorMessage(err),
       });
-      // Surface the failure without aborting the run; the cron logs the
-      // aggregate.
       console.error(`billing run failed for account ${id}:`, errorMessage(err));
     }
   }

@@ -27,14 +27,6 @@ const PLATFORM_STATUS: Record<string, string> = {
   "invoice.voided": "void",
 };
 
-/**
- * Maps a platform Stripe event type to our billing_invoices status (null =
- * ignore). Pure.
- */
-function platformBillingStatus(eventType: string): string | null {
-  return PLATFORM_STATUS[eventType] ?? null;
-}
-
 // Stripe does not deliver events in order, and the missed-event sweep replays
 // old ones, so a status only moves FORWARD. paid and void are final: a late
 // invoice.finalized or invoice.payment_failed must never move a paid fee
@@ -86,7 +78,7 @@ async function resolvePlatformBillingTarget(
   env: Env,
   event: Stripe.Event,
 ): Promise<PlatformBillingTarget | null> {
-  const status = platformBillingStatus(event.type);
+  const status = PLATFORM_STATUS[event.type];
   if (!status) return null;
 
   const invoice = event.data.object as Stripe.Invoice;
@@ -191,8 +183,6 @@ export async function processPlatformWebhook(
     const claim: WebhookClaimInput = {
       stripeEventId: event.id,
       eventType: event.type,
-      // The merchant this fee invoice belongs to. The old separate claim wrote
-      // null here because it ran before the row was resolved.
       accountId: target.accountId,
       receivedAt,
       payload: event,
@@ -233,10 +223,11 @@ async function processSetupSessionCompleted(
   const session = event.data.object as Stripe.Checkout.Session;
   if (session.mode !== "setup") return { status: "ignored", reason: "not_setup" };
   const customerId = sessionCustomerId(session.customer);
+  if (!customerId) return { status: "ignored", reason: "unknown_customer" };
   const [account] = await getDb(env)
     .select({ id: accounts.id })
     .from(accounts)
-    .where(eq(accounts.platformStripeCustomerId, customerId ?? ""))
+    .where(eq(accounts.platformStripeCustomerId, customerId))
     .limit(1);
   if (!account) return { status: "ignored", reason: "unknown_customer" };
 

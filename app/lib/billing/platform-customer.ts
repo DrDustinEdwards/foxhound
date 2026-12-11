@@ -4,6 +4,7 @@ import type Stripe from "stripe";
 import type { Db, MoneyWriteBatch } from "~/db";
 import { accountMembers, accounts, getDb, stripeConnections, user } from "~/db";
 import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
+import { executeMoneyWrite } from "~/lib/money/execute";
 import { getStripe } from "~/lib/stripe/client";
 
 import { stripeErrorSummary } from "./stripe-invoice";
@@ -12,13 +13,7 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 // Billing-setup. The merchant is a Customer on FOXHOUND'S OWN Stripe account,
 // never charged through their connected account.
 
-/**
- * The accounts.platform_stripe_customer_id write. Mirrors the
- * stripe_connections precedent: a Stripe-account-linking write rides the
- * per-account money-write DO alongside every other billing write, even though
- * it is not itself a fee.
- */
-export function buildPlatformCustomerUpdate(
+function buildPlatformCustomerUpdate(
   db: Db,
   input: { accountId: string; platformStripeCustomerId: string },
 ): MoneyWriteBatch {
@@ -28,6 +23,23 @@ export function buildPlatformCustomerUpdate(
       .set({ platformStripeCustomerId: input.platformStripeCustomerId })
       .where(eq(accounts.id, input.accountId)),
   ];
+}
+
+/**
+ * Store an account's new platform customer id. A Stripe-account-linking write rides the per-account
+ * money-write DO like every billing write; the setup action, the billing run and the charge retry share
+ * one key, so a race between them stores one id.
+ */
+export async function storePlatformCustomer(
+  env: Env,
+  accountId: string,
+  platformStripeCustomerId: string,
+): Promise<void> {
+  await executeMoneyWrite(env, {
+    accountId,
+    idempotencyKey: `platform-customer:${accountId}`,
+    build: (db) => buildPlatformCustomerUpdate(db, { accountId, platformStripeCustomerId }),
+  });
 }
 
 /** The slice of a connected Stripe account the billing email reads. */
@@ -111,9 +123,8 @@ export interface EnsurePlatformCustomerDeps {
 
 /**
  * Returns the existing platform customer id, or creates one on Foxhound's own
- * Stripe account. Does not persist; the caller stores the id via
- * buildPlatformCustomerUpdate so the Stripe call and the DB write stay separate
- * concerns (mirrors createPlatformInvoice / buildInvoiceStripeRefUpdate).
+ * Stripe account. Does not persist; the caller stores the id with
+ * storePlatformCustomer.
  */
 export async function ensurePlatformCustomer(
   env: Env,
