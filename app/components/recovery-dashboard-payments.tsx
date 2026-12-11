@@ -23,6 +23,26 @@ export function FailedPaymentStatusPill({ status }: { status: string }) {
   );
 }
 
+/** The failed-payments table's column heads, shared with the /product/recovery preview; `withActions` adds the visually hidden row-actions column. */
+export function FailedPaymentsHead({ withActions = false }: { withActions?: boolean }) {
+  return (
+    <thead>
+      <tr>
+        {["Customer", "Amount", "Decline", "Steps", "Status", "Detected"].map((label) => (
+          <th key={label} scope="col">
+            {label}
+          </th>
+        ))}
+        {withActions ? (
+          <th scope="col">
+            <span className="cap-sr-only">Actions</span>
+          </th>
+        ) : null}
+      </tr>
+    </thead>
+  );
+}
+
 export function PaymentsTable({
   w,
   steps,
@@ -88,19 +108,7 @@ export function PaymentsTable({
 
           <div className="fh-wide-list">
             <Table caption="Failed payments" captionHidden reflow="medium">
-              <thead>
-                <tr>
-                  <th scope="col">Customer</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Decline</th>
-                  <th scope="col">Steps</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Detected</th>
-                  <th scope="col">
-                    <span className="cap-sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
+              <FailedPaymentsHead withActions />
               <tbody>
                 {payments.map((p) => {
                   const prior = priorFailureCount(w.previousFailureCounts[p.stripeCustomerId]);

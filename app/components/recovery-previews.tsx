@@ -5,6 +5,7 @@ import { Pill, Status, type Tone } from "capsomer/react/status";
 import { Link } from "capsomer/react/link";
 import "capsomer/step-indicator.css";
 
+import { FailedPaymentsHead } from "~/components/recovery-dashboard-payments";
 import { CategoryPill, StepChip } from "~/components/tone-pills";
 import type { DeclineCategory } from "~/lib/constants";
 import type { RecoveryRateTone } from "~/lib/dashboard/recovery-rate";
@@ -245,16 +246,7 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
           </ul>
           <div className="fh-recprev-block-7">
             <Table caption="Failed payments" captionHidden labelledBy={HEADING_ID} reflow>
-              <thead>
-                <tr>
-                  <th scope="col">Customer</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Decline</th>
-                  <th scope="col">Steps</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Detected</th>
-                </tr>
-              </thead>
+              <FailedPaymentsHead />
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>

@@ -60,11 +60,6 @@ function Amounts({
   );
 }
 
-/** A credit note issued since against the fee (PRICING.md rev 5), shown on the row so a credited fee never reads as simply charged. */
-function creditSuffix(creditedCents: number, currency: string): string {
-  return creditedCents > 0 ? ` · Credited: ${formatMoney(creditedCents, currency)}` : "";
-}
-
 /** An inset summary box (bordered, rounded) inside a section. Capsomer has no key-value block for a panel body; this composes one from Foxhound's tokens. */
 function SummaryBox({ children }: { children: ReactNode }) {
   return <div className="fh-billing-box">{children}</div>;
@@ -114,17 +109,45 @@ function InvoiceRef({ url, stripeId }: { url: string | null; stripeId: string | 
   return null;
 }
 
-/** A fee row's status pill and its invoice link. */
-function FeeRowActions({
+type FeeRowFields = Pick<
+  RecoveryHistoryRow,
+  | "currency"
+  | "feeCents"
+  | "creditedCents"
+  | "statusLabel"
+  | "statusTone"
+  | "invoiceUrl"
+  | "stripeInvoiceId"
+>;
+
+/** One fee row: `lead` and the fee, any credit note issued since against it (PRICING.md rev 5, so a credited fee never reads as simply charged), its status pill and its invoice link. */
+function FeeRow({
   row,
+  title,
+  href,
+  lead,
 }: {
-  row: Pick<RecoveryHistoryRow, "statusLabel" | "statusTone" | "invoiceUrl" | "stripeInvoiceId">;
+  row: FeeRowFields;
+  title: string;
+  href: string;
+  lead: string;
 }) {
+  const credit =
+    row.creditedCents > 0 ? ` · Credited: ${formatMoney(row.creditedCents, row.currency)}` : "";
   return (
-    <span className="cap-cluster" data-gap="4">
-      <StatusPill label={row.statusLabel} tone={row.statusTone} />
-      <InvoiceRef url={row.invoiceUrl} stripeId={row.stripeInvoiceId} />
-    </span>
+    <Row
+      variant="outline"
+      title={title}
+      href={href}
+      renderLink={routerRenderLink}
+      detail={`${lead}: ${formatMoney(row.feeCents, row.currency)}${credit}`}
+      actions={
+        <span className="cap-cluster" data-gap="4">
+          <StatusPill label={row.statusLabel} tone={row.statusTone} />
+          <InvoiceRef url={row.invoiceUrl} stripeId={row.stripeInvoiceId} />
+        </span>
+      }
+    />
   );
 }
 
@@ -188,14 +211,12 @@ export function RecoverySection({
       ) : (
         <RowList label="Recovery invoices" gap="sm">
           {rows.map((r) => (
-            <Row
+            <FeeRow
               key={r.invoiceId}
-              variant="outline"
+              row={r}
               title={r.periodLabel}
               href={`/billing/invoices/${r.invoiceId}`}
-              renderLink={routerRenderLink}
-              detail={`Recovered: ${formatMoneyShort(r.recoveredCents, r.currency)} · Fee: ${formatMoney(r.feeCents, r.currency)}${creditSuffix(r.creditedCents, r.currency)}`}
-              actions={<FeeRowActions row={r} />}
+              lead={`Recovered: ${formatMoneyShort(r.recoveredCents, r.currency)} · Fee`}
             />
           ))}
         </RowList>
@@ -241,14 +262,12 @@ export function DisputeFeesSection({
       ) : (
         <RowList label="Dispute fees" gap="sm">
           {rows.map((r) => (
-            <Row
+            <FeeRow
               key={r.key}
-              variant="outline"
+              row={r}
               title={`Dispute won: ${formatMoneyShort(r.disputeAmountCents, r.currency)}`}
               href={`/disputes/${r.disputeId}`}
-              renderLink={routerRenderLink}
-              detail={`Fee (${r.feeCapped ? "capped" : `${DISPUTE_FEE_PERCENT}%`}): ${formatMoney(r.feeCents, r.currency)}${creditSuffix(r.creditedCents, r.currency)}`}
-              actions={<FeeRowActions row={r} />}
+              lead={`Fee (${r.feeCapped ? "capped" : `${DISPUTE_FEE_PERCENT}%`})`}
             />
           ))}
         </RowList>
