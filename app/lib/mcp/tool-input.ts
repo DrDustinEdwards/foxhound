@@ -32,7 +32,6 @@ export function required(args: ToolArgs, name: string, from: string): string {
   return value;
 }
 
-//
 // One shape everywhere: a list takes an optional `cursor` and answers `has_more` and `next_cursor` (null on the last
 // page). The cursor is opaque, names its tool (a cursor from another list is refused with a sentence), and carries a
 // position only: the account still comes from the key on every page.
@@ -53,15 +52,19 @@ export function decodeOffsetCursor(tool: string, args: ToolArgs): number {
   return p;
 }
 
+/** How many pages `total` rows fill; at least 1, so an empty list is page 1 of 1. */
+export function pageCount(total: number, pageSize: number): number {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
 export function pageInfo(tool: string, page: number, totalPages: number) {
   const hasMore = page < totalPages;
   return { has_more: hasMore, next_cursor: hasMore ? pageCursor(tool, page + 1) : null };
 }
 
 export function slicePage<T>(tool: string, rows: T[], page: number, pageSize: number) {
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const items = rows.slice((page - 1) * pageSize, page * pageSize);
-  return { items, total: rows.length, ...pageInfo(tool, page, totalPages) };
+  return { items, total: rows.length, ...pageInfo(tool, page, pageCount(rows.length, pageSize)) };
 }
 
 /** Turn an apply result into a tool response, or a tool error carrying the form's own refusal string. */

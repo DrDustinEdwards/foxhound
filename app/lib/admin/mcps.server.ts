@@ -1,8 +1,7 @@
-// /admin/mcps data layer: the api_keys table, the merchant MCP call log
-// (mcp_calls) and the merchant tool registry. READ only.
-//
-// KEY MATERIAL NEVER LEAVES THIS MODULE BECAUSE IT IS NEVER READ: every select
-// names its columns, and the hash column is not one of them.
+// The MCP panels' data layer on /admin/operations: api_keys, the merchant MCP
+// call log (mcp_calls) and the merchant tool registry. Key material never
+// leaves this module because it is never read: every select names its
+// columns, and the hash is not one of them.
 
 import { and, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 

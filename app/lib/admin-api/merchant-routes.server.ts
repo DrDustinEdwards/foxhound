@@ -4,7 +4,7 @@ import { getMerchantDetail, listMerchants } from "~/lib/admin/merchants.server";
 import { ToolInputError } from "~/lib/mcp/registry";
 import { MERCHANT_TOOLS } from "~/lib/mcp/tools.server";
 
-import { ADMIN_API_PREFIX, ApiError, page, slice, type ApiRoute, type Json } from "./route.server";
+import { ApiError, noMerchant, page, slice, type ApiRoute } from "./route.server";
 
 const MERCHANT_FILTERS = ["paused", "billing_exempt", "canceled"] as const;
 type MerchantFilter = (typeof MERCHANT_FILTERS)[number];
@@ -15,12 +15,7 @@ type MerchantFilter = (typeof MERCHANT_FILTERS)[number];
  */
 async function merchantForAgent(db: Db, accountId: string) {
   const detail = await getMerchantDetail(db, accountId);
-  if (!detail) {
-    throw new ApiError(
-      404,
-      `No merchant ${accountId}. Find one with GET ${ADMIN_API_PREFIX}/merchants?query=.`,
-    );
-  }
+  if (!detail) throw noMerchant(404, accountId);
   const { account } = detail;
   return {
     account: {
@@ -82,11 +77,11 @@ export const MERCHANT_ROUTES: ApiRoute[] = [
     handler: async ({ db, params }) => ({ merchant: await merchantForAgent(db, params[0]) }),
   },
   {
-    // VIEW AS MERCHANT for an agent: one of the merchant MCP's own READ tools, run
+    // View as merchant for an agent: one of the merchant MCP's own read tools, run
     // for the named account, so an admin sees exactly the answer the merchant's
-    // agent would get (the same picks, masking and pagination) and nothing the
-    // merchant's key could not read. Allowlisted by the registry itself (a tool
-    // whose scope is "read"): a write tool cannot be named, and a new one is covered.
+    // agent would get (the same picks, masking and pagination). Allowlisted by
+    // the registry's own scope: a write tool cannot be named, and a new read
+    // tool is covered.
     method: "POST",
     pattern: "/merchants/:id/view",
     handler: async ({ db, env, caller, params, body, now }) => {
@@ -117,7 +112,7 @@ export const MERCHANT_ROUTES: ApiRoute[] = [
           { env, db, accountId, now, trace: { apiKeyId: caller.keyId, tool: toolName, now } },
           args,
         );
-        return { tool: toolName, result } as Json;
+        return { tool: toolName, result };
       } catch (error) {
         // A refusal written for the agent (a missing id, a bad cursor) is the
         // same sentence the merchant's agent would read.

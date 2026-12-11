@@ -72,7 +72,6 @@ export const GET_BILLING_TOOL: McpTool = {
           `No invoice ${invoiceId} on this account. Omit invoice_id to list this account's invoices.`,
         );
       }
-      // A PICK, like disputes and steps: the enriched line carries the whole dispute row and the admin audit entry.
       const { invoice } = detail;
       return {
         invoice: {
@@ -94,7 +93,6 @@ export const GET_BILLING_TOOL: McpTool = {
       listBillingInvoices(ctx.db, ctx.accountId),
       getBillingPreview(ctx.db, ctx.accountId, ctx.now.getTime()),
     ]);
-    // The ledger is a PICK too, for the same reason as the invoice view.
     return {
       ledger: {
         lineItems: ledger.lineItems.map(lineItemForAgent),

@@ -2,7 +2,11 @@
 // health, shared by both pages (not a .server module: the components render
 // them).
 
+import { plural } from "@drdustinedwards/site-helpers/text";
+
 import { ordinal } from "~/lib/billing/page";
+
+export const CRONS_PATH = "/admin/platform/crons";
 
 /**
  * A run's id: its job and start (epoch ms), the key of its cron_run_log row.
@@ -19,7 +23,7 @@ export function cronRunAnchor(runId: string): string {
 
 /** Where a run is shown: on its cron, on /admin/platform/crons. */
 export function cronRunHref(runId: string): string {
-  return `/admin/platform/crons#${cronRunAnchor(runId)}`;
+  return `${CRONS_PATH}#${cronRunAnchor(runId)}`;
 }
 
 export function cronAnchor(cronName: string): string {
@@ -104,18 +108,11 @@ export function describeCronSchedule(expression: string): string | null {
   return `Monthly on the ${ordinal(shape.day)} at ${at}`;
 }
 
-export const CRONS_PATH = "/admin/platform/crons";
-
 /** The confirm page that enables one switched-off cron (it needs the cron's typed phrase). */
 export function cronEnableHref(cronName: string): string {
   return `${CRONS_PATH}?enable=${encodeURIComponent(cronName)}`;
 }
 
-/**
- * "1 failed run in the last 24 hours", "3 failed runs in the last 24 hours".
- */
 export function failedRunsWords(count: number): string {
-  return count === 1
-    ? "1 failed run in the last 24 hours"
-    : `${count} failed runs in the last 24 hours`;
+  return `${plural(count, "failed run", "failed runs")} in the last 24 hours`;
 }

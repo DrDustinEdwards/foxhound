@@ -1,22 +1,17 @@
 // The one redactor (pure). A bearer key is meant to be pasted into a third-party agent the merchant does not control, so
 // it does not carry customer names or email addresses out of Foxhound: tools return the customer id and a masked email
-// for correlation, with every count, amount, state and date intact. The redaction is narrow on purpose: identity,
-// reachability and location (`customerIp`, `billingAddress`) are IN; purchase history and Foxhound's own generated text
-// (`priorChargesJson`, `recoveryEmailsJson`, `aiResponseText`) are OUT, because they are facts about the merchant's
-// relationship with a customer, and are kept off the wire by the tool that would return them.
-// The rule is structural, applied at the tool return boundary: `defineToolRegistry` wraps every executor in
-// `redactToolResult`, which walks whatever the tool returned and redacts every listed field at any depth. A tool never
-// calls it, so it cannot forget, and an unregistered tool is not callable. This is the one authority: no per-tool
-// helpers alongside it, since two places applying one rule drift.
+// for correlation, with every count, amount, state and date intact. Identity, reachability and location are redacted
+// here; purchase history and Foxhound's own generated text are facts about the merchant's relationship with a customer,
+// kept off the wire by the tool that would return them. `defineToolRegistry` wraps every executor in `redactToolResult`,
+// so a tool never calls it and cannot forget it.
 
 /** What the rule does to a field it owns: `drop` is null; `mask-email` keeps the first character and the domain (worth
  *  keeping for correlation; nothing else listed has a use the Stripe customer id does not serve). */
 type RedactionRule = "drop" | "mask-email";
 
-/** The fields the rule removes and the treatment of each; the walk below holds no field name of its own, so adding or
- *  removing one here is the whole edit. `customerPhone` is listed against a column that does not exist yet, so a helper
- *  that starts returning one is redacted from day one. A merchant's OWN `notificationEmail` and `senderName` are not
- *  listed and come through whole: it is their settings read back by their own key. */
+/** The fields the rule removes and the treatment of each; the walk holds no field name of its own. `customerPhone` has
+ *  no column yet, so a helper that starts returning one is redacted from day one. A merchant's own `notificationEmail`
+ *  and `senderName` come through whole: their settings, read back by their own key. */
 const REDACTED_CUSTOMER_FIELDS: Readonly<Record<string, RedactionRule>> = {
   customerName: "drop",
   customerEmail: "mask-email",
@@ -46,11 +41,9 @@ function maskUnknownEmail(value: unknown): string | null {
   return maskEmail(value);
 }
 
-/** Redact every customer field in a tool's return value, at any depth: returns the whole result rebuilt with listed
- *  fields replaced and everything else copied untouched (a walk, not a picker, so a new non-PII field needs no edit
- *  here while a new PII field is a deliberate decision in REDACTED_CUSTOMER_FIELDS). It recurses because results are
- *  containers and rows can be two deep. Dates are returned as they are: spreading one yields `{}`. `seen` maps original
- *  to REDACTED output, so a cycle or shared subtree returns the redacted copy and never fails open. */
+/** Redact every customer field in a tool's return value, at any depth: the result rebuilt with listed fields replaced
+ *  and everything else copied. Dates are returned as they are (spreading one yields `{}`). `seen` maps an original to
+ *  its redacted copy, so a cycle or shared subtree returns the copy and never fails open. */
 export function redactToolResult(
   value: unknown,
   seen: WeakMap<object, unknown> = new WeakMap(),

@@ -33,6 +33,7 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 import {
   ADMIN_API_PREFIX,
   ApiError,
+  noMerchant,
   page,
   slice,
   type ApiRoute,
@@ -42,12 +43,10 @@ import {
 import { EMAIL_ROUTES } from "./email-routes.server";
 import { MERCHANT_ROUTES } from "./merchant-routes.server";
 
-// THE FOXHOUND ADMIN API at /api/admin/v1.
-//
-// The Foxhound Admin MCP, which runs as its own Worker holding no Stripe key,
-// no money binding and no database, and reaches this API over a service
-// binding. It is served only on the AdminApi entrypoint (workers/admin-api.ts),
-// which that binding names; the public fetch handler never routes it.
+// The Foxhound Admin API at /api/admin/v1, for the Foxhound Admin MCP: its own
+// Worker, holding no Stripe key, money binding or database, which reaches this
+// API over a service binding. Served only on the AdminApi entrypoint
+// (workers/admin-api.ts) that binding names; the public fetch never routes it.
 
 const ACTING_ADMIN_HEADER = "Foxhound-Acting-Admin";
 
@@ -181,12 +180,7 @@ const ROUTES: ApiRoute[] = [
         .from(accounts)
         .where(eq(accounts.id, accountId))
         .limit(1);
-      if (exists.length === 0) {
-        throw new ApiError(
-          400,
-          `No merchant ${accountId}. Find one with GET ${ADMIN_API_PREFIX}/merchants?query=.`,
-        );
-      }
+      if (exists.length === 0) throw noMerchant(400, accountId);
       // The audit row commits with the pause, as the /admin screens do.
       await setProcessingPaused(db, accountId, true, {
         actorEmail: caller.actorEmail,
@@ -335,7 +329,7 @@ export async function handleAdminApiRequest(request: Request, env: Env): Promise
       }
     }
   }
-  // Reads that succeed are not logged (a polling key wrote 1,900 rows a day); every write and every refusal is.
+  // Successful reads are not logged (a polling agent floods the table); every write and every refusal is.
   if (request.method !== "GET" || response.status >= 400) {
     await logCall(db, caller, request, path, input, response.status, error);
   }

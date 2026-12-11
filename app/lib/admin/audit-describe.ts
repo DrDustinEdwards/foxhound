@@ -6,6 +6,7 @@
 
 import { merchantHref } from "~/lib/admin/page";
 import { OPERATIONS_PATH } from "~/lib/admin/operations";
+import { CRONS_PATH, cronAnchor } from "~/lib/admin/crons";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
@@ -119,7 +120,7 @@ export function auditTarget(entry: AuditEntryLike, lookups: AuditLookups): Audit
   }
 
   const cronName = str(m.cronName);
-  if (cronName) return { label: cronName, href: `/admin/platform/crons#cron-${cronName}` };
+  if (cronName) return { label: cronName, href: `${CRONS_PATH}#${cronAnchor(cronName)}` };
 
   const postId = str(m.postId);
   if (postId) {

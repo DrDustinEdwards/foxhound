@@ -1,12 +1,12 @@
-// What the admin Overview's Needs attention list holds, and when its lists are
-// being read again. Pure display helpers (not a .server module: the page
-// renders them), tested without a database.
+// What the admin Overview's Needs attention list holds: display helpers (not a
+// .server module: the page renders them).
 
 import type { AttentionGroupInfo, AttentionItem } from "capsomer/react/attention-list";
 import { relative } from "capsomer/behavior/time";
 
 import { PAUSE_REASON_BRAKE } from "~/lib/admin/brake";
-import { cronRunHref } from "~/lib/admin/crons";
+import { CRONS_PATH, cronRunHref } from "~/lib/admin/crons";
+import { MERCHANTS_PATH } from "~/lib/admin/merchants";
 import { merchantHref } from "~/lib/admin/page";
 import type { AdminOverview } from "~/lib/admin/overview.server";
 import { daysUntilDeadline, deadlineLabel, humanizeDisputeReason } from "~/lib/disputes/labels";
@@ -111,7 +111,7 @@ export function overviewAttentionGroups(
   return {
     paused: {
       title: () => `${plural(overview.pausedCount, "merchant is", "merchants are")} paused`,
-      view: { href: "/admin/merchants", label: "Merchants" },
+      view: { href: MERCHANTS_PATH, label: "Merchants" },
     },
     disputes: {
       title: () =>
@@ -123,7 +123,7 @@ export function overviewAttentionGroups(
     },
     crons: {
       title: (n) => `${plural(n, "cron run", "cron runs")} failed in the last 24 hours`,
-      view: { href: "/admin/platform/crons", label: "Crons" },
+      view: { href: CRONS_PATH, label: "Crons" },
     },
   };
 }

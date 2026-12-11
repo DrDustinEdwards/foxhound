@@ -30,7 +30,7 @@ import {
   type StartedCall,
 } from "./call-log.server";
 import { EMPTY_REGISTRY, type McpToolRegistry } from "./registry";
-import { MCP_SERVER, MCP_SERVER_INFO, serveAdminMcp } from "./server";
+import { MCP_SERVER, MCP_SERVER_INFO, serveMerchantMcp } from "./server";
 
 // The merchant MCP endpoint: the door, not the protocol. It decides who may call (origin, bearer key, scope, demo refusal,
 // rate limits) and hands an authenticated request to the SDK in ./server.ts. Stateless Streamable HTTP at /mcp, mounted
@@ -42,8 +42,7 @@ import { MCP_SERVER, MCP_SERVER_INFO, serveAdminMcp } from "./server";
 // scope), so a varying body cannot tell an attacker a guess was a real revoked key. Its WWW-Authenticate carries RFC 9728
 // resource_metadata and the least scope (merchant.read) so a client finds /oauth/authorize; that is site-runtime's challenge.
 
-const MCP_ERROR = { INVALID_REQUEST: -32600 } as const;
-const INTERNAL_ERROR = -32603;
+const MCP_ERROR = { INVALID_REQUEST: -32600, INTERNAL_ERROR: -32603 } as const;
 
 function mcpErrorBody(id: string | number | null, code: number, message: string) {
   return { jsonrpc: "2.0", id, error: { code, message } };
@@ -64,8 +63,6 @@ function tooMany(retryAfter: number): Response {
   });
 }
 
-const UNAUTHORIZED_MESSAGE = "Unauthorized";
-
 function rpcErrorResponse(
   status: number,
   id: string | number | null,
@@ -80,7 +77,7 @@ function unauthorized(origin: string): Response {
     resource: mcpResource(origin),
     scope: [MERCHANT_SCOPES.read],
   });
-  return jsonResponse(mcpErrorBody(null, MCP_ERROR.INVALID_REQUEST, UNAUTHORIZED_MESSAGE), 401, {
+  return jsonResponse(mcpErrorBody(null, MCP_ERROR.INVALID_REQUEST, "Unauthorized"), 401, {
     "WWW-Authenticate": challenge.headers.get("www-authenticate") ?? "",
   });
 }
@@ -178,7 +175,7 @@ export async function handleMcpRequest(
     limiter: rateLimiterOf(env),
     serve: (req, caller) => {
       const now = new Date();
-      return serveAdminMcp(
+      return serveMerchantMcp(
         req,
         registry,
         {
@@ -197,10 +194,9 @@ export async function handleMcpRequest(
   const authenticated = await authenticate(request, env);
   if (!authenticated.ok) return authenticated.response;
 
-  // The authed bucket is keyed on the key id, not the IP (the caller of an agent endpoint is the key). The id rather than
-  // the token hash: verifyMcpToken already resolved it (no second SHA-256) and an opaque row id is safer in a Durable
-  // Object name. site-runtime's checkRateLimit: thirty requests a minute per key, failing closed; a refusal is a
-  // `rate-limited` row in the shared log.
+  // The authed bucket is keyed on the key id, not the IP (the caller of an agent endpoint is the key), and on the id
+  // rather than the token hash: an opaque row id is safer in a Durable Object name. site-runtime's checkRateLimit at its
+  // default ceiling per key, failing closed; a refusal is a `rate-limited` row in the shared log.
   const caller = {
     accountId: authenticated.auth.accountId,
     apiKeyId: authenticated.auth.keyId,
@@ -232,7 +228,7 @@ export async function handleMcpRequest(
   try {
     body = JSON.parse(text);
   } catch {
-    body = null;
+    // Not JSON: no calls to log.
   }
   const calls = toolCallsIn(body);
 
@@ -254,13 +250,13 @@ export async function handleMcpRequest(
     return rpcErrorResponse(
       503,
       null,
-      INTERNAL_ERROR,
+      MCP_ERROR.INTERNAL_ERROR,
       "The call log is unavailable, so no tool was run. Try again shortly.",
     );
   }
 
   const now = new Date();
-  const response = await serveAdminMcp(
+  const response = await serveMerchantMcp(
     new Request(request, { method: request.method, body: text }),
     registry,
     {
@@ -277,9 +273,8 @@ export async function handleMcpRequest(
       resource: new URL(mcpResource(url.origin)),
     },
   );
-  // Belt and braces with the worker's cache policy: an answer carrying a merchant's data must never be stored by an intermediary.
   if (calls.length > 0) {
-    const text = await response.clone().text();
+    const answer = await response.clone().text();
     // A step-up answers the HTTP request, not the call, so the call is logged with the challenge as its error.
     const challenge = response.status === 403 ? response.headers.get("www-authenticate") : null;
     await recordToolCalls(
@@ -294,11 +289,12 @@ export async function handleMcpRequest(
             id: call.id,
             error: { message: `Refused before running: ${challenge}` },
           }))
-        : answersIn(text, response.headers.get("content-type")),
+        : answersIn(answer, response.headers.get("content-type")),
       now,
     );
   }
 
+  // Belt and braces with the worker's cache policy: an answer carrying a merchant's data must never be stored by an intermediary.
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "private, no-store");
   return new Response(response.body, {

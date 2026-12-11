@@ -23,8 +23,8 @@ import { MERCHANT_SCOPES } from "~/lib/oauth/metadata";
 import { maskEmailsInText } from "./redact";
 import { ToolInputError, type McpToolContext, type McpToolRegistry } from "./registry";
 import { HOUR_MS } from "~/lib/constants";
-
 import { errorMessage } from "@dustinedwards/site-runtime/log";
+
 // The protocol, from the official SDK (@modelcontextprotocol/server 2.0, the same SDK Carrel runs; the server package
 // ships its own web-standard `createMcpHandler`, so no `agents` wrapper). Stateless both ways: the 2026-07-28 revision
 // has no sessions, and 2025-era clients that open with `initialize` are served by the SDK's stateless fallback (a fresh
@@ -164,7 +164,7 @@ function buildMcpServer(
 
 /** Serve one already-authenticated request through the SDK in the era that can answer it (site-runtime's routeMcpEra).
  *  `authInfo` carries the key's scopes for the per-tool step-up; null is the list-only test key, which every tool refuses. */
-export function serveAdminMcp(
+export function serveMerchantMcp(
   request: Request,
   registry: McpToolRegistry,
   ctx: McpToolContext,

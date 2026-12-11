@@ -7,7 +7,7 @@ import { redactToolResult } from "./redact";
 // connect, any outcome or billing write), enforced two ways: structurally (the transport resolves an ACCOUNT from a
 // bearer key, never a USER, so no caller can produce a valid `dispute_approvals` row) and constructively
 // (`defineToolRegistry` THROWS if a denied name is registered, so a jailbroken prompt or a merge that looked reasonable
-// cannot create the tool). The second is what a plant can watch; the first depends on a fact about a different table.
+// cannot create the tool).
 
 /** Names that must never appear in the registry, matched as substrings of the lowercased tool name: the risk is
  *  "disputes_submit_evidence", not exactly "submit_dispute". */
@@ -111,7 +111,7 @@ export function defineToolRegistry(tools: McpTool[]): McpToolRegistry {
   for (const tool of tools) {
     if (isDeniedToolName(tool.name)) {
       throw new Error(
-        `MCP tool "${tool.name}" is on the HUMAN-FOREVER denylist (368 ruling 4) and cannot be registered`,
+        `MCP tool "${tool.name}" is on the HUMAN-FOREVER denylist and cannot be registered`,
       );
     }
     if (!TOOL_NAME_PATTERN.test(tool.name)) {

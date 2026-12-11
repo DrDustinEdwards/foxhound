@@ -25,6 +25,11 @@ import {
 import { type McpTool, type McpToolContext, ToolInputError } from "./registry";
 import { result, READ, applied, type ToolArgs } from "./tool-input";
 
+/** Voice samples as counts only: they are the merchant's past emails and name customers, so the text stays in the app. */
+function sampleShape(samples: string[]) {
+  return { sample_count: samples.length, sample_characters: samples.map((x) => x.length) };
+}
+
 // The reader for every setting foxhound_update_settings writes: a writer an agent cannot read first forces it to guess.
 // Each section returns the fields its writer takes, so read-then-write round-trips.
 export const GET_SETTINGS_TOOL: McpTool = {
@@ -56,8 +61,6 @@ export const GET_SETTINGS_TOOL: McpTool = {
       getPrimaryBrandVoices(ctx.db, ctx.accountId),
       getMerchantContext(ctx.db, ctx.accountId),
     ]);
-    // Voice samples are left out: the merchant's past emails name customers, are one JSON string the field redactor cannot
-    // see into, and no writer here takes them back.
     const brand_voice =
       voices === null
         ? null
@@ -68,9 +71,7 @@ export const GET_SETTINGS_TOOL: McpTool = {
             expired: voices.expired,
             network: voices.network,
             fraud: voices.fraud,
-            // Counts only: the samples name customers, so the text stays in the app.
-            sample_count: readVoiceSamples(voices.samples).length,
-            sample_characters: readVoiceSamples(voices.samples).map((x) => x.length),
+            ...sampleShape(readVoiceSamples(voices.samples)),
           };
     return {
       audit,
@@ -128,7 +129,7 @@ async function requireOwnConnection(ctx: McpToolContext, section: ToolArgs): Pro
   }
 }
 
-type SettingsSection = (ctx: McpToolContext, section: ToolArgs) => Promise<unknown>;
+type SettingsSection = (ctx: McpToolContext, section: ToolArgs) => Promise<object>;
 
 const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
   audit: async (ctx, s) =>
@@ -203,16 +204,8 @@ const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
         ctx.trace,
       ),
     );
-    // The samples were written but are not echoed: they name customers, so the answer carries counts only.
     const { samples, ...state } = done.state;
-    return {
-      ...done,
-      state: {
-        ...state,
-        sample_count: samples.length,
-        sample_characters: samples.map((x) => x.length),
-      },
-    };
+    return { ...done, state: { ...state, ...sampleShape(samples) } };
   },
   intelligence_context: async (ctx, s) =>
     applied(
@@ -389,7 +382,7 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
     if (pending) return pending;
     return {
       section: name,
-      ...((await SETTINGS_SECTIONS[name](ctx, section as ToolArgs)) as object),
+      ...(await SETTINGS_SECTIONS[name](ctx, section as ToolArgs)),
     };
   },
 };

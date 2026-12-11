@@ -10,9 +10,10 @@ import { callerName } from "@dustinedwards/site-runtime/mcp-server";
 import type { Db } from "~/db";
 import { mcpCalls } from "~/db/schema";
 
+import { errorMessage } from "@dustinedwards/site-runtime/log";
+
 import { maskEmailsInText } from "./redact";
 
-import { errorMessage } from "@dustinedwards/site-runtime/log";
 // The call log: one append-only row per tool call with the caller, arguments and result, written at the door from the
 // request and response so it holds every call past authentication, including one the SDK refused at its schema check and
 // one naming a nonexistent tool (the probes worth seeing; logging inside a tool would miss them). The result is an

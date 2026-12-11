@@ -30,8 +30,8 @@ export async function prepareCustomerEmail(
   const { type, to, merchant, now } = input;
   const baseUrl = appOrigin(env);
   const standIn = `${baseUrl}${ADMIN_EMAIL_STAND_IN_PATH}`;
-  const senderName = merchant?.senderName ?? null;
   if (!merchant) throw new Error("customer mail needs a merchant");
+  const senderName = merchant.senderName;
   const base = {
     accountId: merchant.accountId,
     to,

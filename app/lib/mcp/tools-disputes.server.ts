@@ -15,6 +15,7 @@ import {
   stringArg,
   CURSOR_PROPERTY,
   decodeOffsetCursor,
+  pageCount,
   pageInfo,
 } from "./tool-input";
 
@@ -130,15 +131,12 @@ export const LIST_DISPUTES_TOOL: McpTool = {
     }
     const page = decodeOffsetCursor(tool, args);
     const { rows, total } = await listDisputesPage(ctx.db, ctx.accountId, page, DISPUTE_PAGE_SIZE);
-    const rest = {
-      total,
-      ...pageInfo(tool, page, Math.max(1, Math.ceil(total / DISPUTE_PAGE_SIZE))),
-    };
     return {
       disputes: rows.map(disputeForAgent),
       settings,
       auto_submit: autoSubmitState,
-      ...rest,
+      total,
+      ...pageInfo(tool, page, pageCount(total, DISPUTE_PAGE_SIZE)),
     };
   },
 };

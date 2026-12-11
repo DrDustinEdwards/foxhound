@@ -22,7 +22,14 @@ import {
   type MerchantEmailSettings,
 } from "~/lib/admin/email-targets.server";
 
-import { ADMIN_API_PREFIX, ApiError, type ApiRoute, type Caller, type Json } from "./route.server";
+import {
+  ADMIN_API_PREFIX,
+  ApiError,
+  noMerchant,
+  type ApiRoute,
+  type Caller,
+  type Json,
+} from "./route.server";
 
 /**
  * The merchant whose settings a test mail renders with. Customer mail and the
@@ -44,11 +51,7 @@ async function emailMerchant(
     return null;
   }
   const merchant = await loadMerchantEmailSettings(db, accountId);
-  if (!merchant)
-    throw new ApiError(
-      400,
-      `No merchant ${accountId}. Find one with GET ${ADMIN_API_PREFIX}/merchants?query=.`,
-    );
+  if (!merchant) throw noMerchant(400, accountId);
   return merchant;
 }
 

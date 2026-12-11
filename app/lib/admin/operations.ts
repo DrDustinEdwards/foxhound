@@ -15,7 +15,9 @@ export const LOCK_STATUS: Record<CronLockState, { tone: StatusTone; word: string
   unreadable: { tone: "crit", word: "Could not read" },
 };
 
+export type SettingKind = "binding" | "var" | "secret";
+
 /** A setting's kind in a plain word. */
-export function settingKindWord(kind: "binding" | "var" | "secret"): string {
+export function settingKindWord(kind: SettingKind): string {
   return kind === "binding" ? "Binding" : kind === "var" ? "Variable" : "Secret";
 }

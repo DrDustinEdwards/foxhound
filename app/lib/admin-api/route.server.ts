@@ -19,6 +19,14 @@ export class ApiError extends Error {
   }
 }
 
+/** The refusal for an account id that names no merchant. */
+export function noMerchant(status: number, accountId: string): ApiError {
+  return new ApiError(
+    status,
+    `No merchant ${accountId}. Find one with GET ${ADMIN_API_PREFIX}/merchants?query=.`,
+  );
+}
+
 export function page(url: URL, route: string): number {
   const raw = url.searchParams.get("cursor");
   if (!raw) return 1;

@@ -1,5 +1,7 @@
 // The admin Merchants page's pure helpers (not a .server module: the page renders them).
 
+import type { Tone } from "capsomer/react/status";
+
 import { PAUSE_REASON_BRAKE } from "~/lib/admin/brake";
 
 export const MERCHANTS_PATH = "/admin/merchants";
@@ -58,15 +60,13 @@ export function isCancelConfirmValid(typed: string): boolean {
   return typed.trim().toLowerCase() === CANCEL_CONFIRM_WORD;
 }
 
-export type MerchantTone = "crit" | "warn" | "ok" | "info" | "nodata";
-
 export function merchantStatus(row: {
   cancelledAt: Date | null;
   processingPaused: boolean;
   pauseReason: string | null;
   billingExempt: boolean;
   connectionStatus: "connected" | "disconnected" | "never_connected";
-}): { tone: MerchantTone; word: string } {
+}): { tone: Tone; word: string } {
   if (row.cancelledAt) return { tone: "crit", word: "Canceled" };
   if (row.processingPaused) {
     return {
@@ -118,20 +118,16 @@ export interface ToggleMessage {
 }
 
 /**
- * What a toggle's answer says in the page and the Undo it offers, if any.
- *  The in-page (script) path and the no-script banner both read this, so the
- *  rule is in one place:
- *  - nothing changed: no Undo, it says so;
- *  - a resume of a brake pause: no Undo, because a pause from here is a
- *    person's pause, which the brake's Release leaves alone, so it would not
- *    put back what was there;
- *  - otherwise Undo posts the other value, marked as an Undo, which the
- *    action writes only where the flag still holds what this change set (and
- *    a pause's Undo resumes only a person's pause, never the brake's).
+ * What a toggle's answer says and the Undo it offers, for both the in-page
+ * message and the no-script banner:
+ * - nothing changed: no Undo, it says so;
+ * - a resume of a brake pause: no Undo, because a pause from here is a
+ *   person's pause, which the brake's Release leaves alone, so it would not
+ *   put back what was there;
+ * - otherwise Undo posts the other value, marked as an Undo, which the action
+ *   writes only where the flag still holds what this change set.
  */
-export function toggleMessage(
-  r: Pick<ToggleResult, "intent" | "accountId" | "name" | "value" | "changed" | "wasBrakePause">,
-): ToggleMessage {
+export function toggleMessage(r: Omit<ToggleResult, "ok">): ToggleMessage {
   const who = r.name ?? r.accountId;
   const undo = { intent: r.intent, accountId: r.accountId, value: !r.value };
   if (!r.changed) {

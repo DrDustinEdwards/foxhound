@@ -1,9 +1,8 @@
-// Pure half of the brake, not in brake.server.ts: the phrases render in the panel, and importing a .server module into a component ships the server bundle to the browser.
-
-// The accounts.pause_reason vocabulary. Lives in the PURE module because both
-// the brake (brake.server.ts) and the single-merchant toggle
-// (merchants.server.ts) write it, and brake.server.ts already imports
-// merchants.server.ts, so putting it there would close an import cycle.
+// The brake's pure half: the panel renders these, and a .server import in a
+// component would ship the server bundle to the browser. The pause_reason
+// vocabulary lives here too: the brake and the single-merchant toggle
+// (merchant-controls.server.ts) both write it, and brake.server.ts imports that
+// module, so defining it there would close an import cycle.
 
 /** The global brake paused this row. Release resumes exactly these. */
 export const PAUSE_REASON_BRAKE = "brake";
