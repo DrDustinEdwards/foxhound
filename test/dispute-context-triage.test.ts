@@ -180,6 +180,16 @@ describe("dispute context and triage from Stripe", () => {
     expect(context.avsResult).toBeNull();
     expect(calculateTriage(context, 3000, "general", false).recommendation).toBe("accept");
   });
+
+  it("takes the name and email from the Stripe customer when the charge carries none", async () => {
+    const context = await fetchDisputeContextWith(fakeStripe({ noBillingDetails: true }), {
+      stripeDisputeId: "dp_1",
+      chargeId: "ch_disputed",
+      customerId: null,
+    });
+    expect(context.customerName).toBe("Morgan Patel");
+    expect(context.customerEmail).toBe("morgan@example.com");
+  });
 });
 
 describe("the AVS half of the fraud triage", () => {
@@ -197,25 +207,12 @@ describe("the AVS half of the fraud triage", () => {
     expect(fraud("line1:fail zip:pass")).toBe(65);
     expect(fraud("line1:pass zip:fail")).toBe(65);
   });
-
-  it("takes the name and email from the Stripe customer when the charge carries none", async () => {
-    const context = await fetchDisputeContextWith(fakeStripe({ noBillingDetails: true }), {
-      stripeDisputeId: "dp_1",
-      chargeId: "ch_disputed",
-      customerId: null,
-    });
-    expect(context.customerName).toBe("Morgan Patel");
-    expect(context.customerEmail).toBe("morgan@example.com");
-  });
 });
 
 describe("humanCardCheck", () => {
-  it("words the AVS pair as production stores it, not as machine text", () => {
+  it("words the stored AVS pair and a bare check, the CVV, not as machine text", () => {
     expect(humanCardCheck("line1:pass zip:fail")).toBe("Address Pass, ZIP Fail");
     expect(humanCardCheck("line1:n/a zip:pass")).toBe("Address Not checked, ZIP Pass");
-  });
-
-  it("still words a bare check, the CVV", () => {
     expect(humanCardCheck("pass")).toBe("Pass");
     expect(humanCardCheck(null)).toBe("Unavailable");
   });
