@@ -161,7 +161,8 @@ describe("/api/stripe-app/*", () => {
     const CONFIRM = "/api/stripe-app/confirm";
     // A Stripe account not yet linked in any mode: the old live-only index still holds acct_m.
     const test = { ...caller, stripeAccountId: "acct_s", livemode: false };
-    const testBody = { ...body, account_id: "acct_s", livemode: false };
+    // account_name is the unsigned detail the app adds on confirm.
+    const testBody = { ...body, account_id: "acct_s", livemode: false, account_name: " Acme Co " };
     const confirm = async () =>
       stripeAppReply(post(testBody, await signed(test), CONFIRM), env, CONFIRM);
     expect((await confirm()).status).toBe(409);
@@ -196,7 +197,7 @@ describe("/api/stripe-app/*", () => {
     expect(await res.json()).toEqual({
       linked: true,
       livemode: false,
-      accountName: "Sandbox",
+      accountName: "Acme Co (test)",
     });
   });
 

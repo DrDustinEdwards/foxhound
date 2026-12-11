@@ -37,3 +37,12 @@ export function buildAppInstallUrl(
   url.searchParams.set("state", state);
   return url.toString();
 }
+
+/** The installed app's page in the Stripe Dashboard of the account and mode it was installed in. A Stripe account id
+ *  that is not one gets the Dashboard's own default account, so a hand-made link can go nowhere else. */
+export function installedAppUrl(stripeAccountId: string | null, testMode: boolean): string {
+  const account =
+    stripeAccountId && /^acct_[A-Za-z0-9]+$/.test(stripeAccountId) ? stripeAccountId : null;
+  const path = [account, testMode ? "test" : null, "apps/installed/foxhound"].filter(Boolean);
+  return `https://dashboard.stripe.com/${path.join("/")}`;
+}

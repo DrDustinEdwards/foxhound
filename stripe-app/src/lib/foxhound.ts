@@ -1,6 +1,7 @@
 // Foxhound's backend, as the app sees it: the Worker's /api/stripe-app/* routes (app/lib/stripe-app/api.server.ts).
 // Each call carries a Stripe signature for this Dashboard user and account; the backend rebuilds the signed payload
-// from the body's livemode, user_id and account_id, so the body sends exactly those three fields.
+// from the body's livemode, user_id and account_id, so those three fields are the signed ones; anything else in the body is
+// unsigned detail.
 
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import fetchStripeSignature from "@stripe/ui-extension-sdk/signature";
@@ -75,7 +76,9 @@ export const fetchStatus = (context: ExtensionContextValue) =>
 
 /** Attach the waiting link request. Only this signed call can, so a forwarded link alone never does. */
 export const confirmLink = (context: ExtensionContextValue) =>
-  call<FoxhoundStatus>("confirm", context);
+  call<FoxhoundStatus>("confirm", context, {
+    account_name: context.userContext.account.name ?? "",
+  });
 
 /** The linked account's headline figures; refused with not_linked when the account is not linked. */
 export const fetchSummary = (context: ExtensionContextValue) =>

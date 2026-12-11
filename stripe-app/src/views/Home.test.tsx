@@ -188,8 +188,8 @@ describe("the home view", () => {
     expect(bannerWords(wrapper.find(Banner))).toContain("couldn't be reached");
   });
 
-  it("names a sandbox as one", async () => {
+  it("says a test install is one", async () => {
     const { wrapper } = await shown({ status: [{ body: unlinked(null, false) }] });
-    expect(wrapper.find(ContextView)).toContainText("This is a sandbox");
+    expect(wrapper.find(ContextView)).toContainText("This is test data");
   });
 });

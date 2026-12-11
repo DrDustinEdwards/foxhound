@@ -21,6 +21,20 @@ describe("the backend client", () => {
     ]);
   });
 
+  it("names the Stripe account on confirm, and sends an empty name when the Dashboard has none", async () => {
+    const calls = mockBackend({ confirm: [{ body: unlinked() }, { body: unlinked() }] });
+    await confirmLink(getMockContextProps());
+    const base = getMockContextProps();
+    await confirmLink({
+      ...base,
+      userContext: { ...base.userContext, account: { ...base.userContext.account, name: null } },
+    });
+    expect(calls.map((c) => (c.body as { account_name: string }).account_name)).toEqual([
+      "Test Business",
+      "",
+    ]);
+  });
+
   it("reports a refusal by its code and reason, and an empty error body by its status", async () => {
     mockBackend({
       confirm: [

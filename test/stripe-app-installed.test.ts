@@ -121,7 +121,7 @@ describe("finishing a Stripe App install", () => {
   it("records the owner's ask with the install's sealed tokens, and attaches nothing", async () => {
     signIn("u_owner", "a1");
     const res = await installed();
-    expect(where(res)).toBe("/connect?installed=1");
+    expect(where(res)).toBe("/connect?installed=1&stripe=acct_x");
     expect(harness.exchanges).toEqual(["ac_1"]);
     expect(claims()).toEqual([{ u: "acct_x", t: "sealed-new", p: "u_owner" }]);
     expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
