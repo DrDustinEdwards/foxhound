@@ -13,14 +13,16 @@ import {
 } from "~/lib/billing/credit-note";
 import { disputedRecoveryIdsFor } from "~/lib/billing/credit-evidence-ids";
 import { executeMoneyWrite } from "~/lib/money/execute";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-import { buildClaimOnlyBatch } from "./batches";
 import { buildDisputeIntakeBatch, buildDisputeResolutionBatch } from "./dispute-batches";
 import {
   claimOnly,
+  commitBatch,
   type IntentOf,
   type WebhookContext,
   type WebhookOutcome,
+  writeOutcome,
 } from "./handler-context";
 import { findDisputeByStripeId, resolveDisputedRecovery } from "./lookups";
 
@@ -61,7 +63,7 @@ export async function handleStampDispute(
   ctx: WebhookContext,
   intent: IntentOf<"stamp_dispute">,
 ): Promise<WebhookOutcome> {
-  const { env, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, accountId, connectionId, claim } = ctx;
   // The claim still commits, so a redelivery stays a duplicate.
   if (!(await readDisputesEnabled(getDb(env), accountId))) {
     console.log(
@@ -102,35 +104,31 @@ export async function handleStampDispute(
     }),
   );
   const disputeId = crypto.randomUUID();
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
-      buildDisputeIntakeBatch(db, {
-        claim,
-        disputeId,
-        accountId,
-        stripeConnectionId: connectionId,
-        stripeDisputeId: intent.stripeDisputeId,
-        stripeChargeId: intent.chargeId,
-        stripePaymentIntentId: intent.paymentIntentId,
-        stripeCustomerId:
-          linked?.failedPayment.stripeCustomerId ?? stripeContext.context.customerId,
-        customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,
-        customerName: linked?.failedPayment.customerName ?? stripeContext.context.customerName,
-        amountCents: intent.amountCents,
-        currency: intent.currency,
-        reason: intent.reason,
-        status: intent.status,
-        evidenceDeadline: intent.evidenceDeadline,
-        createdAt: intent.createdAt,
-        linkedFailedPaymentId: linked?.failedPayment.id ?? null,
-        evidence,
-        contextColumns: stripeContext.columns,
-      }),
-  });
-  // THE NEW-DISPUTE NOTICE, after the intake has committed and changing nothing about it, as the
-  // recovery notification above.
+  const applied = await commitBatch(ctx, (db) =>
+    buildDisputeIntakeBatch(db, {
+      claim,
+      disputeId,
+      accountId,
+      stripeConnectionId: connectionId,
+      stripeDisputeId: intent.stripeDisputeId,
+      stripeChargeId: intent.chargeId,
+      stripePaymentIntentId: intent.paymentIntentId,
+      stripeCustomerId: linked?.failedPayment.stripeCustomerId ?? stripeContext.context.customerId,
+      customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,
+      customerName: linked?.failedPayment.customerName ?? stripeContext.context.customerName,
+      amountCents: intent.amountCents,
+      currency: intent.currency,
+      reason: intent.reason,
+      status: intent.status,
+      evidenceDeadline: intent.evidenceDeadline,
+      createdAt: intent.createdAt,
+      linkedFailedPaymentId: linked?.failedPayment.id ?? null,
+      evidence,
+      contextColumns: stripeContext.columns,
+    }),
+  );
+  // THE NEW-DISPUTE NOTICE, after the intake has committed and changing nothing about it; on a
+  // redelivery, for the row the first delivery wrote.
   const noticeFor = applied
     ? disputeId
     : await findDisputeByStripeId(env, accountId, intent.stripeDisputeId).then(
@@ -156,14 +154,14 @@ export async function handleStampDispute(
       );
     }
   }
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  return writeOutcome(applied);
 }
 
 export async function handleDisputeResolved(
   ctx: WebhookContext,
   intent: IntentOf<"dispute_resolved">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, claim, idempotencyKey } = ctx;
+  const { env, receivedAt, accountId, claim } = ctx;
   const dispute = await findDisputeByStripeId(env, accountId, intent.stripeDisputeId);
   if (!dispute) {
     // Out-of-order delivery (closed before created): claiming would mark the event handled and the
@@ -175,49 +173,38 @@ export async function handleDisputeResolved(
     return { status: "error", message: "dispute_not_found" };
   }
   if (isDisputeResolved(dispute.state)) {
-    const { applied } = await executeMoneyWrite(env, {
-      accountId,
-      idempotencyKey,
-      build: (db) => buildClaimOnlyBatch(db, claim),
-    });
+    const outcome = await claimOnly(ctx, "already_resolved");
     // A dispute the merchant ACCEPTED is resolved before Stripe's closing event arrives.
-    if (applied) await notifyDisputeOutcome(env, accountId, dispute.id);
-    return applied ? { status: "ignored", reason: "already_resolved" } : { status: "duplicate" };
+    if (outcome.status !== "duplicate") await notifyDisputeOutcome(env, accountId, dispute.id);
+    return outcome;
   }
-  // THE CAP IS CONVERTED HERE, BEFORE THE BATCH. It needs a Stripe FX quote and an external call
-  // cannot ride the money batch. A failure is recorded and the fee is left unsnapshotted, which is
-  // the fail-closed shape: the dispute resolves either way, and an unpriced win is simply not
-  // billable until it can be priced. A wrong number invoiced silently is worse than a right one invoiced late.
+  // THE CAP IS CONVERTED HERE, BEFORE THE BATCH: it needs a Stripe FX quote, and an external call
+  // cannot ride the money batch. A failed quote is recorded and the fee is left unsnapshotted, so
+  // the dispute resolves either way and an unpriced win is not billable until it can be priced.
   let cap: ResolvedDisputeCap | null = null;
   let capError: string | null = null;
   if (intent.won && dispute.submittedAt != null) {
     try {
       cap = await resolveDisputeCap(env, dispute.currency, receivedAt);
     } catch (err) {
-      capError = err instanceof Error ? err.message : "fx quote failed";
+      capError = errorMessage(err);
     }
   }
 
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
-      buildDisputeResolutionBatch(db, {
-        claim,
-        accountId,
-        stripeDisputeId: intent.stripeDisputeId,
-        won: intent.won,
-        amountCents: dispute.amountCents,
-        currency: dispute.currency,
-        cap,
-        capError,
-        // A fee is snapshotted only if Foxhound actually submitted this
-        // dispute (submitted_at set post-Stripe). A merchant-fought or
-        // auto-resolved win carries no fee (PRICING.md rev 3).
-        foxhoundSubmitted: dispute.submittedAt != null,
-        resolvedAt: receivedAt,
-      }),
-  });
+  const applied = await commitBatch(ctx, (db) =>
+    buildDisputeResolutionBatch(db, {
+      claim,
+      accountId,
+      stripeDisputeId: intent.stripeDisputeId,
+      won: intent.won,
+      amountCents: dispute.amountCents,
+      currency: dispute.currency,
+      cap,
+      capError,
+      foxhoundSubmitted: dispute.submittedAt != null,
+      resolvedAt: receivedAt,
+    }),
+  );
 
   // A lost dispute credits any fee line it carries, after the commit, never unwinding it, keyed on
   // the fee line. So a fee is billed only on a won dispute, and this credit finds nothing to credit
@@ -231,5 +218,5 @@ export async function handleDisputeResolved(
   }
   // THE WON OR LOST NOTICE, after the resolution has committed.
   if (applied) await notifyDisputeOutcome(env, accountId, dispute.id);
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  return writeOutcome(applied);
 }

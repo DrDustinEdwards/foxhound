@@ -4,16 +4,17 @@
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { getDb, stripeConnections } from "~/db";
 import { disconnectConnectionLocal } from "~/lib/admin/merchant-cancel.server";
-import { executeMoneyWrite } from "~/lib/money/execute";
-import { newHealthProblems, type AccountHealth } from "~/lib/stripe/account-health";
+import { newHealthProblems } from "~/lib/stripe/account-health";
 import { sendAccountHealthNotice } from "~/lib/stripe/account-health.server";
 
 import { buildClaimOnlyBatch } from "./batches";
 import {
   claimOnly,
+  commitBatch,
   type IntentOf,
   type WebhookContext,
   type WebhookOutcome,
+  writeOutcome,
 } from "./handler-context";
 
 /**
@@ -24,7 +25,7 @@ export async function handleAccountHealth(
   ctx: WebhookContext,
   intent: IntentOf<"account_health">,
 ): Promise<WebhookOutcome> {
-  const { env, event, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, event, accountId, connectionId, claim } = ctx;
   const [prev] = await getDb(env)
     .select({
       chargesEnabled: stripeConnections.chargesEnabled,
@@ -37,37 +38,29 @@ export async function handleAccountHealth(
     .from(stripeConnections)
     .where(and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId)))
     .limit(1);
-  const stale =
-    !prev || (prev.healthUpdatedAt != null && prev.healthUpdatedAt >= intent.observedAt);
+  if (!prev || (prev.healthUpdatedAt != null && prev.healthUpdatedAt >= intent.observedAt)) {
+    return claimOnly(ctx, "stale_account_event");
+  }
 
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
-      stale
-        ? buildClaimOnlyBatch(db, claim)
-        : [
-            ...buildClaimOnlyBatch(db, claim),
-            db
-              .update(stripeConnections)
-              .set({ ...intent.health, healthUpdatedAt: intent.observedAt })
-              .where(
-                and(
-                  eq(stripeConnections.id, connectionId),
-                  eq(stripeConnections.accountId, accountId),
-                  or(
-                    isNull(stripeConnections.healthUpdatedAt),
-                    lt(stripeConnections.healthUpdatedAt, intent.observedAt),
-                  ),
-                ),
-              ),
-          ],
-  });
+  const applied = await commitBatch(ctx, (db) => [
+    ...buildClaimOnlyBatch(db, claim),
+    db
+      .update(stripeConnections)
+      .set({ ...intent.health, healthUpdatedAt: intent.observedAt })
+      .where(
+        and(
+          eq(stripeConnections.id, connectionId),
+          eq(stripeConnections.accountId, accountId),
+          or(
+            isNull(stripeConnections.healthUpdatedAt),
+            lt(stripeConnections.healthUpdatedAt, intent.observedAt),
+          ),
+        ),
+      ),
+  ]);
   if (!applied) return { status: "duplicate" };
-  if (stale) return { status: "ignored", reason: "stale_account_event" };
 
-  const before: AccountHealth = prev;
-  const problems = newHealthProblems(before, intent.health);
+  const problems = newHealthProblems(prev, intent.health);
   if (problems.length > 0) {
     await sendAccountHealthNotice(env, {
       accountId,
@@ -86,7 +79,7 @@ export async function handleAccountHealth(
  * ignores it as unknown.
  */
 export async function handleConnectionDeauthorized(ctx: WebhookContext): Promise<WebhookOutcome> {
-  const { env, event, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, event, receivedAt, accountId, connectionId, claim } = ctx;
   // A grant revoked before this connection was made was an earlier connection's: the uninstall before a
   // reinstall, read back with the new install's history. Stripe dates an event to the second, so the whole of
   // that second has to fall before the connection.
@@ -101,12 +94,7 @@ export async function handleConnectionDeauthorized(ctx: WebhookContext): Promise
   // A connection already disconnected (Foxhound's own revoke raced this event)
   // keeps its first stamp; the event is still claimed.
   await disconnectConnectionLocal(getDb(env), accountId, connectionId, receivedAt);
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) => buildClaimOnlyBatch(db, claim),
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  return writeOutcome(await commitBatch(ctx, (db) => buildClaimOnlyBatch(db, claim)));
 }
 
 /** The Stripe App uninstalled: disconnect the connection only when the app made it; otherwise just claim. */

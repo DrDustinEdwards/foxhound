@@ -69,13 +69,11 @@ export async function claimEventWithoutPayload(
   receivedAt: Date,
 ): Promise<boolean> {
   try {
-    await getDb(env).insert(webhookEvents).values({
+    await buildWebhookClaim(getDb(env), {
       stripeEventId: event.id,
       eventType: event.type,
-      receivedAt,
       accountId: null,
-      processed: true,
-      processingStartedAt: receivedAt,
+      receivedAt,
       payload: {},
     });
     return true;
@@ -85,8 +83,8 @@ export async function claimEventWithoutPayload(
   }
 }
 
-/** The declined charge's network and card facts (migration 0049), stored on
- *  the failed payment when intake could read the charge. */
+/** The declined charge's network and card facts, stored on the failed payment
+ *  when intake could read the charge. */
 export interface ChargeFacts {
   networkAdviceCode: string | null;
   networkDeclineCode: string | null;
@@ -137,17 +135,16 @@ export interface IntakeBatchInput {
   chargeFacts?: ChargeFacts | null;
 }
 
-/**
- * invoice.payment_failed: claim + insert the failed_payments row (core fields; ML enrichment via
- * extra Stripe reads is a deferred seam) and, only when Stripe has given up, the silent-first
- * recovery_steps sequence. All atomic.
- */
 const INTAKE_STATUS = {
   start: FAILED_PAYMENT_STATUS_ACTIVE,
   wait: FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
   none: FAILED_PAYMENT_STATUS_UNRECOVERED,
 } as const;
 
+/**
+ * A new failure: claim + insert the failed_payments row and, when its sequence starts now or is
+ * recorded as not emailed, its recovery_steps. All atomic.
+ */
 export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBatch {
   const claim = buildWebhookClaim(db, input.claim);
   const fpInsert = db.insert(failedPayments).values({
@@ -193,11 +190,7 @@ export interface SequenceStartBatchInput {
   failedPaymentId: string;
   accountId: string;
   declineCategory: DeclineCategory;
-  /**
-   * THE SCHEDULE ANCHOR, which is the moment Stripe gave up, not the moment the payment first
-   * failed. schedule.ts:143 adds every offset to whatever it is handed and is untouched, as are
-   * RECOVERY_SCHEDULES: what moved is the value passed in.
-   */
+  /** THE SCHEDULE ANCHOR: the moment Stripe gave up, not the moment the payment first failed. */
   startedAt: Date;
   /** The decline code the category came from, written only when one is known
    *  so a promotion never erases the code intake stored. */
@@ -209,7 +202,7 @@ export interface SequenceStartBatchInput {
 /**
  * Stripe has stopped retrying: flip a `stripe_retrying` row to `active` and plan its sequence,
  * atomically with the claim. What actually stops it is the caller's idempotency key, which is
- * scoped to the PAYMENT rather than the event (see process.ts), so the money Durable Object treats
+ * scoped to the PAYMENT rather than the event (recovery-handlers.ts startSequenceNow), so the money Durable Object treats
  * a second promotion of the same payment as already done.
  */
 export function buildSequenceStartBatch(db: Db, input: SequenceStartBatchInput): MoneyWriteBatch {
@@ -390,14 +383,6 @@ export function buildClaimOnlyBatch(db: Db, claim: WebhookClaimInput): MoneyWrit
   return [buildWebhookClaim(db, claim)];
 }
 
-/**
- * Foxhound already has a RATIFIED active-to-canceled transition in buildStopRecoveryBatch: the
- * status UPDATE CLAIMS on `status = 'active'`, and the steps UPDATE is conditioned on that claim
- * having landed via a correlated subquery. Reusing it is what keeps this from seating a second
- * writer against a ratified money transition, and it means a raced or redelivered stop cannot
- * double-resolve: the claim takes zero rows the second time and the steps subquery is then reading
- * a row this batch did not cancel.
- */
 export interface InvoluntaryStopInput {
   claim: WebhookClaimInput;
   accountId: string;
@@ -405,6 +390,11 @@ export interface InvoluntaryStopInput {
   now: Date;
 }
 
+/**
+ * Claim + stop each payment's recovery through buildStopRecoveryBatch, the one active-to-canceled
+ * transition: its status UPDATE claims on `status = 'active'` and its steps UPDATE runs only where
+ * that claim landed, so a raced or redelivered stop cannot resolve a payment twice.
+ */
 export function buildInvoluntaryStopBatch(db: Db, input: InvoluntaryStopInput): MoneyWriteBatch {
   return [
     buildWebhookClaim(db, input.claim),

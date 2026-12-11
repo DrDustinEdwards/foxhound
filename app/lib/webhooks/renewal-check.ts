@@ -1,6 +1,6 @@
 // The renewal card check: invoice.upcoming (a subscription is about to renew) and
-// customer.subscription.trial_will_end (a trial converts in three days). This file never sends.
-// What differs from the other writers is only the window.
+// customer.subscription.trial_will_end (a trial converts in three days). It records expiring-card
+// candidates like the other writers, judged against the charge date, and never sends.
 
 import {
   buildCandidateUpsert,
@@ -8,15 +8,16 @@ import {
   type CandidateInput,
 } from "~/lib/cron/expiring-cards";
 import { chargePaymentMethodId } from "~/lib/engine/card-change";
-import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { buildClaimOnlyBatch } from "./batches";
 import { connectedStripeFor } from "./connected-reads";
 import {
   claimOnly,
+  commitBatch,
   type IntentOf,
   type WebhookContext,
   type WebhookOutcome,
+  writeOutcome,
 } from "./handler-context";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
@@ -125,7 +126,7 @@ export async function handleRenewalCardCheck(
   ctx: WebhookContext,
   intent: RenewalIntent,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, receivedAt, accountId, connectionId, claim } = ctx;
   let charge: RenewalCharge;
   try {
     charge = await resolveRenewalCharge(env, connectionId, intent);
@@ -144,13 +145,10 @@ export async function handleRenewalCardCheck(
 
   // The claim and the upsert ride one batch, as customer.updated's do, so a
   // replayed event cannot double-write.
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) => [
+  return writeOutcome(
+    await commitBatch(ctx, (db) => [
       ...buildClaimOnlyBatch(db, claim),
       buildCandidateUpsert(db, { accountId, connectionId, ...decision.candidate }, receivedAt),
-    ],
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+    ]),
+  );
 }

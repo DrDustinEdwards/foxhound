@@ -8,6 +8,8 @@ import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 import { latestInvoiceCharge } from "~/lib/stripe/invoice-charge";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
+import type { ChargeFacts } from "./batches";
+
 // The Stripe-side reads of the connected-account webhook processor: the
 // connected account's customer, card and charge facts. Each is best effort
 // unless its own comment says it throws.
@@ -89,13 +91,8 @@ export async function requireConnectedStripe(env: Env, connectionId: string): Pr
 
 /** What the declined charge says about a failure, beyond what the invoice event
  *  carries. Every field is nullable: Stripe fills them per network and card. */
-export interface DeclineFacts {
+export interface DeclineFacts extends ChargeFacts {
   declineCode: string | null;
-  networkAdviceCode: string | null;
-  networkDeclineCode: string | null;
-  cardFunding: string | null;
-  cardBrand: string | null;
-  cardCountry: string | null;
 }
 
 /** What intake reads from Stripe about a failure: the declined charge's facts

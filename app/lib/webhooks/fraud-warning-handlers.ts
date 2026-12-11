@@ -7,13 +7,18 @@ import {
   readWarningCharge,
   sendEarlyFraudWarningNotice,
 } from "~/lib/disputes/fraud-warnings.server";
-import { executeMoneyWrite } from "~/lib/money/execute";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 import { buildClaimOnlyBatch, buildWebhookClaim } from "./batches";
-import type { IntentOf, WebhookContext, WebhookOutcome } from "./handler-context";
+import {
+  commitBatch,
+  type IntentOf,
+  type WebhookContext,
+  type WebhookOutcome,
+  writeOutcome,
+} from "./handler-context";
 import { resolveDisputedRecovery } from "./lookups";
 
-import { errorMessage } from "@dustinedwards/site-runtime/log";
 /**
  * Record the warning, one row per Stripe warning per account, claimed in the same atomic batch as
  * every other webhook side effect. A known warning only has its `actionable` flag moved (by
@@ -23,30 +28,27 @@ export async function handleEarlyFraudWarning(
   ctx: WebhookContext,
   intent: IntentOf<"early_fraud_warning">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, receivedAt, accountId, connectionId, claim } = ctx;
   const existing = await findWarningId(env, accountId, intent.stripeWarningId);
 
   let applied: boolean;
   if (existing) {
-    ({ applied } = await executeMoneyWrite(env, {
-      accountId,
-      idempotencyKey,
-      build: (b) =>
-        intent.created
-          ? buildClaimOnlyBatch(b, claim)
-          : [
-              buildWebhookClaim(b, claim),
-              b
-                .update(earlyFraudWarnings)
-                .set({ actionable: intent.actionable })
-                .where(
-                  and(
-                    eq(earlyFraudWarnings.id, existing),
-                    eq(earlyFraudWarnings.accountId, accountId),
-                  ),
+    applied = await commitBatch(ctx, (db) =>
+      intent.created
+        ? buildClaimOnlyBatch(db, claim)
+        : [
+            buildWebhookClaim(db, claim),
+            db
+              .update(earlyFraudWarnings)
+              .set({ actionable: intent.actionable })
+              .where(
+                and(
+                  eq(earlyFraudWarnings.id, existing),
+                  eq(earlyFraudWarnings.accountId, accountId),
                 ),
-            ],
-    }));
+              ),
+          ],
+    );
   } else {
     const charge = await readWarningCharge(env, connectionId, intent.chargeId);
     const paymentIntentId = intent.paymentIntentId ?? charge.paymentIntentId;
@@ -69,22 +71,18 @@ export async function handleEarlyFraudWarning(
       createdAt: intent.createdAt,
       receivedAt,
     };
-    ({ applied } = await executeMoneyWrite(env, {
-      accountId,
-      idempotencyKey,
-      build: (b) => [
-        buildWebhookClaim(b, claim),
-        intent.created
-          ? b.insert(earlyFraudWarnings).values(values).onConflictDoNothing()
-          : b
-              .insert(earlyFraudWarnings)
-              .values(values)
-              .onConflictDoUpdate({
-                target: [earlyFraudWarnings.accountId, earlyFraudWarnings.stripeWarningId],
-                set: { actionable: intent.actionable },
-              }),
-      ],
-    }));
+    applied = await commitBatch(ctx, (db) => [
+      buildWebhookClaim(db, claim),
+      intent.created
+        ? db.insert(earlyFraudWarnings).values(values).onConflictDoNothing()
+        : db
+            .insert(earlyFraudWarnings)
+            .values(values)
+            .onConflictDoUpdate({
+              target: [earlyFraudWarnings.accountId, earlyFraudWarnings.stripeWarningId],
+              set: { actionable: intent.actionable },
+            }),
+    ]);
   }
 
   // A failed lookup after the commit must not read as done: the merchant's notice would be lost,
@@ -101,7 +99,7 @@ export async function handleEarlyFraudWarning(
     }
   }
   if (warningId) await sendEarlyFraudWarningNotice(env, { accountId, warningId });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  return writeOutcome(applied);
 }
 
 async function findWarningId(

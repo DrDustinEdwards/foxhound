@@ -28,9 +28,11 @@ import {
 } from "./batches";
 import {
   claimOnly,
+  commitBatch,
   type IntentOf,
   type WebhookContext,
   type WebhookOutcome,
+  writeOutcome,
 } from "./handler-context";
 import {
   resolveExpiringCard,
@@ -119,14 +121,14 @@ async function startSequenceNow(
         startedAt: receivedAt,
       }),
   });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  return writeOutcome(applied);
 }
 
 export async function handleIntake(
   ctx: WebhookContext,
   intent: IntentOf<"intake">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, connectionId, idempotencyKey } = ctx;
+  const { env, receivedAt, accountId, connectionId } = ctx;
   // Per-invoice dedupe: Stripe emits one payment_failed per collection
   // attempt. The FIRST creates the row; a later one either promotes it out
   // of stripe_retrying or is a no-op claim.
@@ -152,10 +154,8 @@ export async function handleIntake(
     return startSequenceNow(ctx, existing.id, decline);
   }
   const failedPaymentId = crypto.randomUUID();
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
+  return writeOutcome(
+    await commitBatch(ctx, (db) =>
       buildIntakeBatch(db, {
         ...intakeIdentity(ctx, failedPaymentId),
         invoiceId: intent.invoiceId,
@@ -170,8 +170,8 @@ export async function handleIntake(
         detectedAt: receivedAt,
         sequence: startSequence ? "start" : "wait",
       }),
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+    ),
+  );
 }
 
 // invoice.marked_uncollectible: Stripe has written the invoice off, which is the other way it can
@@ -214,19 +214,12 @@ export async function stopRecovery(
   ctx: WebhookContext,
   failedPaymentIds: string[],
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, claim, idempotencyKey } = ctx;
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
-      buildInvoluntaryStopBatch(db, {
-        claim,
-        accountId,
-        failedPaymentIds,
-        now: receivedAt,
-      }),
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  const { receivedAt, accountId, claim } = ctx;
+  return writeOutcome(
+    await commitBatch(ctx, (db) =>
+      buildInvoluntaryStopBatch(db, { claim, accountId, failedPaymentIds, now: receivedAt }),
+    ),
+  );
 }
 
 export async function handleRecover(
@@ -234,7 +227,6 @@ export async function handleRecover(
   intent: IntentOf<"recover">,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, connectionId } = ctx;
-  // THE PREFILTER IS A COST GUARD, NEVER THE MATCH.
   await tryWinbackReactivationFromInvoice(env, {
     accountId,
     connectionId,
@@ -268,25 +260,16 @@ export async function handleRecordExpiringCard(
   ctx: WebhookContext,
   intent: IntentOf<"record_expiring_card">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
-  // WRITER TWO. The claim is the money write, as every branch here does; the candidate upsert rides
-  // the same batch so a replayed event cannot double-write.
+  const { env, receivedAt, accountId, connectionId, claim } = ctx;
+  // The expiring-card cron's other writer: the candidate upsert rides the claim's batch so a
+  // replayed event cannot double-write.
   const card = await resolveExpiringCard(env, connectionId, intent);
-  if (!card || !isInsideLeadWindow(card.expMonth, card.expYear, receivedAt)) {
-    const { applied } = await executeMoneyWrite(env, {
-      accountId,
-      idempotencyKey,
-      build: (db) => buildClaimOnlyBatch(db, claim),
-    });
-    return applied
-      ? { status: "ignored", reason: card ? "card_outside_lead_window" : "no_card" }
-      : { status: "duplicate" };
+  if (!card) return claimOnly(ctx, "no_card");
+  if (!isInsideLeadWindow(card.expMonth, card.expYear, receivedAt)) {
+    return claimOnly(ctx, "card_outside_lead_window");
   }
-
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) => [
+  return writeOutcome(
+    await commitBatch(ctx, (db) => [
       ...buildClaimOnlyBatch(db, claim),
       buildCandidateUpsert(
         db,
@@ -303,9 +286,8 @@ export async function handleRecordExpiringCard(
         },
         receivedAt,
       ),
-    ],
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+    ]),
+  );
 }
 
 // payment_method.automatically_updated: Stripe's card updater gave the customer a new card, so an
@@ -317,13 +299,10 @@ export async function handleCardAutoUpdated(
   ctx: WebhookContext,
   intent: IntentOf<"card_auto_updated">,
 ): Promise<WebhookOutcome> {
-  const { env, accountId, claim, idempotencyKey } = ctx;
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) => buildClaimOnlyBatch(db, claim),
-  });
-  if (!applied) return { status: "duplicate" };
+  const { env, accountId, claim } = ctx;
+  if (!(await commitBatch(ctx, (db) => buildClaimOnlyBatch(db, claim)))) {
+    return { status: "duplicate" };
+  }
   const attempted = await retryOnUpdatedCard(env, accountId, intent.customerId);
   return attempted > 0 ? { status: "applied" } : { status: "ignored", reason: "no_retry_due" };
 }
@@ -332,7 +311,7 @@ export async function handleStampRefund(
   ctx: WebhookContext,
   intent: IntentOf<"stamp_refund">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, receivedAt, accountId, connectionId, claim } = ctx;
   // stamp_refund: the fee shrinks by the refunded share, and a full refund owes none
   // (buildRefundStampBatch). resolveRefundedFailedPayment THROWS on a transient failure instead of
   // resolving to null, and that asymmetry is deliberate: claiming a refund we could not stamp is
@@ -347,19 +326,16 @@ export async function handleStampRefund(
   if (!refundedFailedPaymentId) {
     return claimOnly(ctx, "refund_not_ours");
   }
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
-      buildRefundStampBatch(db, {
-        claim,
-        accountId,
-        failedPaymentId: refundedFailedPaymentId,
-        at: receivedAt,
-        refundedCents: intent.refundedCents,
-        full: intent.full,
-      }),
-  });
+  const applied = await commitBatch(ctx, (db) =>
+    buildRefundStampBatch(db, {
+      claim,
+      accountId,
+      failedPaymentId: refundedFailedPaymentId,
+      at: receivedAt,
+      refundedCents: intent.refundedCents,
+      full: intent.full,
+    }),
+  );
 
   // THE CLAWBACK, AFTER THE STAMP COMMITS. It depends on a Stripe call, so it cannot ride the batch
   // above, and it must not be able to unwind it: the refund is a fact whether or not Stripe
@@ -373,5 +349,5 @@ export async function handleStampRefund(
       );
     }
   }
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  return writeOutcome(applied);
 }

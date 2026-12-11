@@ -16,8 +16,8 @@ import { stripeDate } from "~/lib/stripe/time";
 
 import type { WebhookIntent } from "./intent";
 
-// Pure Stripe-event classification for the connected-account webhook. Everything here is
-// unit-tested.
+// Pure Stripe-event classification for the connected-account webhook. It makes no Stripe call: a
+// read an intent needs is the handler's.
 
 /** Stripe's card updater replaced the card details (a new expiry or number
  *  from the network). Whether the customer has a payment to retry is the
@@ -224,9 +224,8 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       return { kind: "winback_reactivate", sequenceId };
     }
     case "customer.updated": {
-      // Both halves are reproduced, the retrieve deferred to the processor because this function
-      // makes no Stripe call (the same split customer.subscription.deleted takes for the customer
-      // email).
+      // The card the event carries (a legacy source), else the default payment method for the
+      // handler to retrieve.
       const customer = event.data.object as Stripe.Customer;
       if (!customer.id) return { kind: "ignore", reason: "no_customer" };
       const email = customer.email ?? "";

@@ -6,7 +6,7 @@ import { sendRecoveryNotification } from "~/lib/recovery/merchant-notification.s
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 
 import { buildRecoverBatch } from "./batches";
-import type { WebhookContext, WebhookOutcome } from "./handler-context";
+import { type WebhookContext, type WebhookOutcome, writeOutcome } from "./handler-context";
 import { resolveRecoveryAttribution } from "./lookups";
 
 /** A webhook's context, or the same without a claim when no event reported the payment. */
@@ -61,7 +61,7 @@ export async function recordRecovery(
   if (applied) {
     await sendRecoveryNotification(env, { accountId, failedPaymentId });
   }
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  return writeOutcome(applied);
 }
 
 /** Record a one-time payment found paid on Stripe, with no event of its own to claim. Keyed on the payment, so it
