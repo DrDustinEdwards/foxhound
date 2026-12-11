@@ -45,13 +45,13 @@ beforeEach(() => {
     .run();
 });
 
-function deauthorized(id: string, account: string) {
+function deauthorized(id: string, account: string, created = 2000) {
   return {
     id,
     type: "account.application.deauthorized",
     account,
     livemode: true,
-    created: 2000,
+    created,
     data: { object: { id: "ca_foxhound", object: "application" } },
   } as never;
 }
@@ -95,13 +95,13 @@ describe("account.application.deauthorized", () => {
   });
 });
 
-function uninstalled(id: string, account: string) {
+function uninstalled(id: string, account: string, created = 2000) {
   return {
     id,
     type: "apps.install.deleted",
     account,
     livemode: true,
-    created: 2000,
+    created,
     data: { object: { id: "appinst_1", object: "apps.install", deleted: true } },
   } as never;
 }
@@ -118,6 +118,28 @@ describe("apps.install.deleted", () => {
     });
     expect(disconnectedAt()).toEqual({ at: received.getTime() });
     expect(deauthorize).not.toHaveBeenCalled();
+  });
+
+  it("keeps a reinstalled connection when the uninstall before it is read back with its history", async () => {
+    // Connected at 5,000,000 ms. Both of the uninstall's events are from the second before that.
+    sqlite
+      .prepare("UPDATE stripe_connections SET kind = 'app', connected_at = 5000000 WHERE id = 'c1'")
+      .run();
+    for (const event of [
+      uninstalled("evt_old_1", "acct_s", 4_998),
+      deauthorized("evt_old_2", "acct_s", 4_998),
+    ]) {
+      expect(await processConnectedWebhook(env, event, received)).toEqual({
+        status: "ignored",
+        reason: "revoked_before_this_connection",
+      });
+    }
+    expect(disconnectedAt()).toEqual({ at: null });
+    // One in the same second as the connection may have come after it, so it still disconnects.
+    expect(
+      await processConnectedWebhook(env, uninstalled("evt_same_second", "acct_s", 5_000), received),
+    ).toEqual({ status: "applied" });
+    expect(disconnectedAt()).toEqual({ at: received.getTime() });
   });
 
   it("keeps a website OAuth connection on the same account, and claims the event", async () => {
