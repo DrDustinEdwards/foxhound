@@ -1,6 +1,7 @@
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import {
   AUDIT_LOOKBACK_DAYS,
+  AUDIT_RECOVERY_ESTIMATE_PCT,
   CAU_EVENT_RETENTION_DAYS,
   MIN_EXPIRED_DECLINES_FOR_CAU_ADVISORY,
 } from "~/lib/constants";
@@ -10,6 +11,7 @@ import {
   AUDIT_GRANT_MINUTES,
 } from "~/lib/marketing/audit-access";
 import { AUDIT_SCOPE_COUNT_WORD } from "~/lib/marketing/audit-copy";
+import { DECLINE_CATEGORY_COUNT_WORD_LOWER } from "~/lib/marketing/decline-categories";
 import type { DocGuide } from "~/lib/marketing/docs-content";
 
 const scopeCount = AUDIT_SCOPE_COUNT_WORD.toLowerCase();
@@ -45,8 +47,8 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: `The ${scopeCount} scopes`,
       body: [
         { kind: "h3", text: "Failed invoices" },
-        "Every failed invoice in the lookback window that is still unpaid: how many, their total value, and how the total splits across Foxhound's six decline categories.",
-        "The audit does not project a recovery rate from platform-wide statistics. Foxhound applies no flat recovery estimate to at-risk value, because there is no Foxhound history to draw such a rate from.",
+        `Every failed invoice in the lookback window that is still unpaid: how many, their total value, and how the total splits across Foxhound's ${DECLINE_CATEGORY_COUNT_WORD_LOWER} decline categories.`,
+        `The audit does not project a recovery rate from platform-wide statistics. Its recoverable estimate is a flat assumption of ${AUDIT_RECOVERY_ESTIMATE_PCT}%, because there is no Foxhound history to draw a measured rate from.`,
         { kind: "h3", text: "Failed one-time payments" },
         "Every one-time payment created in the lookback window that failed and is still unpaid: a Stripe Checkout, Payment Link or other payment with no invoice behind it. The audit shows how many, their total value, and the same split across decline categories. A payment that belongs to an invoice is counted with the failed invoices and never twice.",
         "When an account has more payments than one audit checks, the results say the figure is a lower bound and not a complete count.",
@@ -69,7 +71,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Reading your results",
       body: [
         "The summary at the top is a few plain sentences on what stands out. When the AI model is not available, a fixed sentence takes its place.",
-        "Below it, the results come in three sections: Revenue leaking now (failed invoices by category, the Card Updater line, failed one-time payments by category, expiring cards, past-due subscriptions, and a recoverable estimate that assumes 30% of the failed invoices and failed one-time payments come back), Disputes unmanaged, and Business snapshot. Where a scope could not be read, it says so rather than showing you a zero, because a zero that means unknown is worse than no number at all. A run saved before the audit read one-time payments says they were not measured on that run.",
+        `Below it, the results come in three sections: Revenue leaking now (failed invoices by category, the Card Updater line, failed one-time payments by category, expiring cards, past-due subscriptions, and a recoverable estimate that assumes ${AUDIT_RECOVERY_ESTIMATE_PCT}% of the failed invoices and failed one-time payments come back), Disputes unmanaged, and Business snapshot. Where a scope could not be read, it says so rather than showing you a zero, because a zero that means unknown is worse than no number at all. A run saved before the audit read one-time payments says they were not measured on that run.`,
       ],
     },
     {

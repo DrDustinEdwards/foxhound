@@ -92,8 +92,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     stripeBody:
       "Fixed retry schedule. No customer communication. No logic for why the payment failed. Soft decline, expired card, and fraud all treated the same.",
     foxhoundTitle: `Intelligent ${SEQUENCE_DAYS}-day sequences`,
-    // The engine classifies into the categories RECOVERY_SCHEDULES names, two share one schedule, and only the retryable ones
-    // get a silent retry, ahead of the first email.
+    // Only the retryable categories get a silent retry, ahead of the first email.
     foxhoundBody: `AI-written emails, with a silent retry ahead of the first email wherever the decline can be retried. Decline classification by ${DECLINE_CATEGORY_LIST_AND}, each handled by its category's own schedule.`,
     foxhoundHref: "/product/recovery",
   },
@@ -115,7 +114,7 @@ export interface HomeProductCard {
   price: string;
 }
 
-/** The four product cards. Recovery uses the engine's counts: more categories than sequences, so it says both. Disputes is
+/** The four product cards. Recovery reads its category and sequence counts from the engine. Disputes is
  *  the review-and-sign wording. Intelligence is free, in /pricing's words. */
 export const PRODUCT_CARDS: Record<ProductKey, HomeProductCard> = {
   audit: {

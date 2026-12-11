@@ -45,7 +45,7 @@ const COVERS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "Expiring cards",
-    "Customers whose card has expired or expires within the next month, and the MRR at risk before those payments fail.",
+    "Customers whose card has expired or expires by the end of next month, and the MRR at risk before those payments fail.",
   ],
   [
     "Open disputes",

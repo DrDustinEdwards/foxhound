@@ -44,7 +44,7 @@ export const RECOVERY_SEQUENCE_DAYS = Math.round(
   ) / 24,
 );
 
-/** How many different step sequences the engine runs; two categories can share one schedule (expired and unknown do), so never
+/** How many different step sequences the engine runs; two categories could share one schedule, so never
  *  assumed to equal DECLINE_CATEGORY_COUNT. */
 export const DISTINCT_SEQUENCE_COUNT = new Set(
   Object.values(RECOVERY_SCHEDULES).map((steps) => JSON.stringify(steps)),

@@ -37,9 +37,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
   recovery: {
     key: "recovery",
     name: "Recovery",
-    description:
-      // Read from the engine: it schedules more categories than sequences.
-      `AI email sequences and silent retries across ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories, ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} different sequences.`,
+    description: `AI email sequences and silent retries across ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories, ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} different sequences.`,
     price: `${RECOVERY_FEE_PERCENT}%`,
     priceLabel: "of Foxhound-attributed recoveries",
     href: "/product/recovery",
