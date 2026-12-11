@@ -1,4 +1,4 @@
-// The dispute detail page's action (routes/app/disputes/detail.tsx split):
+// The dispute detail page's action:
 // approve, accept, evidence fields and files, sync and notes, each gated on the
 // signed-in account owning the dispute.
 
@@ -7,10 +7,8 @@ import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/l
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { data, redirect } from "react-router";
 import { SYNC_RESULT_MESSAGES } from "~/components/sync-dispute-link";
-import { getDb } from "~/db";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { authContext } from "~/lib/auth/context";
+import { accountScope } from "~/lib/auth/context";
 import { ACCEPT_APPROVED_MESSAGE, acceptDispute } from "~/lib/disputes/accept.server";
 import { canApproveDispute } from "~/lib/disputes/approval";
 import {
@@ -39,10 +37,7 @@ import {
 import type { Route } from "./+types/detail";
 
 export async function disputeDetailAction({ context, params, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const db = getDb(env);
-  const accountId = auth.membership.accountId;
+  const { env, auth, db, accountId } = accountScope(context);
 
   const detail = await getDisputeDetail(db, accountId, params.id);
   if (!detail) throw new Response("Not Found", { status: 404 });

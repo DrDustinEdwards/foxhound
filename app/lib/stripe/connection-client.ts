@@ -5,6 +5,7 @@ import { getConnectedStripe } from "~/lib/stripe/client";
 import { decryptToken } from "~/lib/stripe/encryption";
 
 // The one way to a connected account's Stripe client, whichever way the account is attached.
+
 /** What reaching one stripe_connections row takes: its columns of the same names. */
 export interface ConnectionCredential {
   kind: "oauth" | "app";
@@ -17,7 +18,7 @@ export interface ConnectionCredential {
 /** True when the connection can be reached at all: only with a token. */
 export function canReachConnection(
   c: ConnectionCredential | null | undefined,
-): c is ConnectionCredential {
+): c is ConnectionCredential & { stripeAccessToken: string } {
   return !!c && c.stripeAccessToken !== null;
 }
 
@@ -31,14 +32,8 @@ export async function stripeForConnection(
   c: ConnectionCredential | null | undefined,
 ): Promise<Stripe | null> {
   if (!canReachConnection(c)) return null;
-  if (c.kind === "oauth") return getConnectedStripe(await decryptToken(env, c.stripeAccessToken!));
-  return getConnectedStripe(
-    await currentAccessToken(env, {
-      stripeUserId: c.stripeUserId,
-      livemode: c.livemode,
-      stripeAccessToken: c.stripeAccessToken!,
-    }),
-  );
+  if (c.kind === "oauth") return getConnectedStripe(await decryptToken(env, c.stripeAccessToken));
+  return getConnectedStripe(await currentAccessToken(env, c));
 }
 
 /** stripeForConnection for a caller that already checked the connection: throws when it cannot be reached. */

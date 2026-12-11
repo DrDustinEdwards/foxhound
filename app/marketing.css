@@ -1,6 +1,5 @@
 /* The public pages' own parts: bands, columns, cards and their spacing. In the site layer (app.css). Loaded by the marketing layout; the blog post's are in blog-prose.css, the parts the app pages share in app.css. */
 @layer site {
-  /* The opacity fades (the color fades are in app-parts.css). */
   .fh-mk-heading {
     margin-bottom: var(--space-4);
     letter-spacing: var(--tracking-tight);
@@ -15,6 +14,19 @@
   .fh-mk-chips .cap-chip {
     min-height: 30px;
     font-size: var(--fs-small);
+  }
+  /* A text link that dims under the pointer: the home, pricing and docs cross-links. */
+  .fh-mk-fade-link {
+    transition-property: opacity;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: var(--dur-quick);
+    line-height: var(--line-box-6);
+    text-decoration-line: none;
+  }
+  @media (hover: hover) {
+    .fh-mk-fade-link:hover {
+      opacity: 80%;
+    }
   }
   .fh-mk-arrow {
     display: inline-block;
@@ -69,7 +81,6 @@
     padding-inline: var(--space-6);
     --cap-btn-h: 3rem;
   }
-  /* 12px: the badge sizes a drawn glyph at 1em. */
   .fh-mk-quiet-link {
     line-height: var(--line-box-6);
   }
@@ -128,11 +139,6 @@
     .fh-mk-band-wrap {
       padding-inline: var(--space-7);
     }
-  }
-  .fh-mk-point {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
   }
   .fh-contact-list {
     list-style-type: disc;

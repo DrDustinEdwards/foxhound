@@ -12,7 +12,7 @@ import { bare, setHostCookie } from "~/lib/http/cookies";
 
 import type { Route } from "./+types/invite";
 
-// /invite/:token: one 400px card, centered: "You've been invited", "Join <account> on Foxhound" and one "Accept invite" button, or, on any refusal, "Invite invalid" and the reason. The button is offered whoever is looking: signed in as the invited address, the invite is accepted and the session moves to the account; signed in as somebody else, refused; signed out, the token goes into a short HttpOnly cookie and the visitor goes to sign up with next= pointing back here, and the loader accepts the invite when the visitor comes back signed in carrying the cookie, so no second click is needed.
+// /invite/:token. The Accept button is offered whoever is looking: signed in as the invited address, the invite is accepted and the session moves to the account; signed in as somebody else, refused; signed out, the token goes into a short HttpOnly cookie and the visitor goes to sign up with next= pointing back here, and the loader accepts the invite when they come back signed in carrying the cookie, so no second click is needed.
 
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
 export const handle = { hydrate: true, privatePage: true };
@@ -43,9 +43,8 @@ async function accept(db: Db, token: string, session: Session, headers?: Headers
     await setSessionActiveAccount(db, session.session.id, result.accountId);
     return redirect("/console", { headers });
   }
-  return result.reason === "email_mismatch"
-    ? data({ accountName: null, error: INVALID }, { status: 403, headers })
-    : data({ accountName: null, error: INVALID }, { status: 400, headers });
+  const status = result.reason === "email_mismatch" ? 403 : 400;
+  return data({ accountName: null, error: INVALID }, { status, headers });
 }
 
 // Drawn for one reader, and its URL holds a token: kept out of caches and Web Analytics (site-runtime PRIVATE_PAGE_HEADERS).
@@ -115,7 +114,7 @@ export default function Invite({ loaderData, actionData }: Route.ComponentProps)
             />
             <Form method="post" className="fh-invite-actions">
               <Button type="submit" variant="primary" size="lg" pending={busy}>
-                {busy ? "Accepting…" : "Accept invite"}
+                {busy ? "Accepting..." : "Accept invite"}
               </Button>
             </Form>
           </>

@@ -11,11 +11,7 @@ export interface FailedPaymentsView {
   byCategory: Record<string, MoneyTotals>;
 }
 
-/**
- * What a surface renders, from EITHER source.
- *
- * A live run has none: it may never be stored at all.
- */
+/** What a surface renders, from EITHER source: a live run or a stored one. */
 export interface AuditRunView {
   runAt: Date;
   lookbackDays: number;
@@ -53,8 +49,8 @@ export interface AuditRunView {
   } | null;
 }
 
-/** A run that was stored, and therefore has an id to link to. */
-export interface StoredAuditRun extends AuditRunView {
+/** A run that was stored, and therefore has an id to link to (a live run may never be stored). */
+interface StoredAuditRun extends AuditRunView {
   id: string;
 }
 
@@ -286,8 +282,7 @@ export function failedPaymentTotals(
 
 /**
  * A figure's display lines, one per currency in its totals' order. No money at
- * all reads as a zero in the run's currency, which is what a single-currency
- * run always showed.
+ * all reads as a zero in the run's currency.
  */
 export function formatTotals(
   totals: readonly { currency: string; cents: number }[],

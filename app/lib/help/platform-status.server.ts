@@ -18,8 +18,9 @@ export interface CronStatusRow {
  *  billing) stay hidden. There is no dispute cron (intake is webhook-driven via the money DO), so
  *  `intelligence`, the nightly run behind the Intelligence pages, takes that slot. */
 const VISIBLE_CRONS = ["recovery-tick", "winback-send", "expiring-cards", "intelligence"] as const;
+type VisibleCron = (typeof VISIBLE_CRONS)[number];
 
-const CRON_LABELS: Record<string, string> = {
+const CRON_LABELS: Record<VisibleCron, string> = {
   "recovery-tick": "Recovery sequences",
   "winback-send": "Win-back sequences",
   "expiring-cards": "Expiring card alerts",
@@ -28,28 +29,25 @@ const CRON_LABELS: Record<string, string> = {
 
 /** Minutes of slack before a cron reads stale: 90 for the five-minute recovery-tick and winback-send, 1500
  *  (25 hours) for the daily expiring-cards and intelligence. */
-const CRON_STALE_MINUTES: Record<string, number> = {
+const CRON_STALE_MINUTES: Record<VisibleCron, number> = {
   "recovery-tick": 90,
   "winback-send": 90,
   "expiring-cards": 1500,
   intelligence: 1500,
 };
 
-const DEFAULT_STALE_MINUTES = 90;
-
-/** `failed` when the last run failed; no row at all is a cron that has not run yet. A skipped run (disabled,
- *  not due, locked) records nothing, so a paused cron reads stale once it is, not failed. */
+/** `error` when the last run failed; no success yet is `pending`. A skipped run (disabled, not due, locked)
+ *  records nothing, so a paused cron reads stale once it is, not failed. */
 export function cronDisplayStatus(
   lastRunStatus: string | null,
   lastSucceededAt: Date | null,
   nowMs: number,
-  cronName: string,
+  cronName: VisibleCron,
 ): CronDisplayStatus {
   if (lastRunStatus === "failed") return "error";
   if (!lastSucceededAt) return "pending";
   const ageMinutes = (nowMs - lastSucceededAt.getTime()) / 60_000;
-  const threshold = CRON_STALE_MINUTES[cronName] ?? DEFAULT_STALE_MINUTES;
-  return ageMinutes > threshold ? "stale" : "ok";
+  return ageMinutes > CRON_STALE_MINUTES[cronName] ? "stale" : "ok";
 }
 
 /** One row per visible cron in VISIBLE_CRONS order, whatever the database returns. */
@@ -67,7 +65,7 @@ export async function getVisibleCronStatus(db: Db, nowMs: number): Promise<CronS
       row?.failedAt != null && row.failedAt > (row.okAt ?? 0) ? "failed" : row ? "ok" : null;
     return {
       cronName,
-      label: CRON_LABELS[cronName] ?? cronName,
+      label: CRON_LABELS[cronName],
       status: cronDisplayStatus(lastRunStatus, lastSucceededAt, nowMs, cronName),
       lastSucceededAt,
     };

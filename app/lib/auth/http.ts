@@ -1,6 +1,4 @@
-// Forward the Set-Cookie header(s) from a Better Auth `asResponse` result onto
-// an outgoing Headers object, so a server action can issue its own redirect
-// while preserving the session cookie Better Auth minted.
+/** Copies a Better Auth response's Set-Cookie headers onto `headers`, so an action's own redirect keeps the session cookie. */
 export function forwardSetCookie(from: Response, headers = new Headers()): Headers {
   for (const cookie of from.headers.getSetCookie()) {
     headers.append("Set-Cookie", cookie);

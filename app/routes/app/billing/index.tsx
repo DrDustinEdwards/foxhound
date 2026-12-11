@@ -13,20 +13,19 @@ import {
   RecoverySection,
 } from "~/components/billing-sections";
 import { LedgerFreeRow, LedgerLineItemRow } from "~/components/billing-ledger-row";
-import { accounts, getDb } from "~/db";
+import { accounts, type Db } from "~/db";
 import { MEMBER_ROLE } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { buildDisputeFeeRows, buildRecoveryHistory } from "~/lib/billing/page.server";
 import {
-  buildPlatformCustomerUpdate,
   createBillingSetupSession,
   ensurePlatformCustomer,
   finalizeBillingSetupSession,
   getDefaultCard,
+  storePlatformCustomer,
 } from "~/lib/billing/platform-customer";
 import { getBillingPreview } from "~/lib/billing/preview.server";
 import { getBillingLedger, listBillingInvoices } from "~/lib/billing/queries.server";
-import { executeMoneyWrite } from "~/lib/money/execute";
 
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -38,8 +37,7 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 export const meta = noindexMeta("Billing - Foxhound");
 
-async function loadAccountBillingRow(env: Env, accountId: string) {
-  const db = getDb(env);
+async function loadAccountBillingRow(db: Db, accountId: string) {
   const rows = await db
     .select({ platformStripeCustomerId: accounts.platformStripeCustomerId, name: accounts.name })
     .from(accounts)
@@ -49,14 +47,14 @@ async function loadAccountBillingRow(env: Env, accountId: string) {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env, auth, accountId } = accountScope(context);
+  const { env, auth, db, accountId } = accountScope(context);
 
   // Return leg of the Stripe-hosted setup session: finalize once, then redirect to the clean URL so a refresh never re-processes the same session_id. The session_id is an unauthenticated URL param, so finalize verifies it belongs to THIS account: pass our OWN stored platform customer id as the expected owner; a foreign session never mutates a customer.
   const sessionId = new URL(request.url).searchParams.get("session_id");
   if (sessionId) {
-    // The demo never calls Stripe (CLAUDE.md, Agent tools and demo), and an admin viewing as a merchant does not finalize the merchant's card for them: both just land on the clean URL.
+    // The demo never calls Stripe, and an admin viewing as a merchant does not finalize the merchant's card for them: both just land on the clean URL.
     if (auth.isDemo || auth.viewingAs) throw redirect("/billing");
-    const accountRow = await loadAccountBillingRow(env, accountId);
+    const accountRow = await loadAccountBillingRow(db, accountId);
     await finalizeBillingSetupSession(env, {
       sessionId,
       expectedCustomerId: accountRow?.platformStripeCustomerId ?? null,
@@ -66,9 +64,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     throw redirect("/billing");
   }
 
-  const db = getDb(env);
   const [accountRow, ledger, invoices, preview] = await Promise.all([
-    loadAccountBillingRow(env, accountId),
+    loadAccountBillingRow(db, accountId),
     getBillingLedger(db, accountId),
     listBillingInvoices(db, accountId),
     getBillingPreview(db, accountId, Date.now()),
@@ -88,7 +85,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env, auth, accountId } = accountScope(context);
+  const { env, auth, db, accountId } = accountScope(context);
 
   // OWNERS ONLY: the card on file pays every fee the account owes, so only the
   // owner puts one there, as only an owner disconnects Stripe or mints an API key.
@@ -102,7 +99,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   }
 
   try {
-    const accountRow = await loadAccountBillingRow(env, accountId);
+    const accountRow = await loadAccountBillingRow(db, accountId);
     const existingCustomerId = accountRow?.platformStripeCustomerId ?? null;
     const customerId = await ensurePlatformCustomer(env, {
       existingCustomerId,
@@ -110,14 +107,7 @@ export async function action({ context, request }: Route.ActionArgs) {
       accountName: accountRow?.name ?? null,
     });
 
-    if (!existingCustomerId) {
-      await executeMoneyWrite(env, {
-        accountId,
-        idempotencyKey: `platform-customer:${accountId}`,
-        build: (bdb) =>
-          buildPlatformCustomerUpdate(bdb, { accountId, platformStripeCustomerId: customerId }),
-      });
-    }
+    if (!existingCustomerId) await storePlatformCustomer(env, accountId, customerId);
 
     if (!env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is not set");
     const session = await createBillingSetupSession(env, {

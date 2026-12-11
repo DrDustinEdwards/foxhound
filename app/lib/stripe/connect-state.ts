@@ -1,16 +1,15 @@
 // The Stripe Connect OAuth `state` payload, and the one place that decides whether a callback's
-// state is trustworthy. WHERE THE MINT RECORD LIVES: the existing state cookie
-// (`stripe_oauth_state`, HttpOnly, Secure, SameSite=Lax, 600s), which is set server-side at flow
-// start and never readable or writable by a client.
+// state is trustworthy. The mint record is the flow's state cookie (state-cookie.ts: __Host-,
+// HttpOnly, Secure, SameSite=Lax, 600s), set server-side at flow start and never readable or
+// writable by a client.
 
 export const ADD_ACCOUNT_ACTION = "add_account";
 export const CONNECT_ACTION = "connect";
 /**
- * The ANONYMOUS AUDIT flow. FOXHOUND MINTS ONE SHAPE FOR ALL THREE, so both callbacks can ask the
- * same question and get a name back. That is the point of adding a third action rather than writing
- * a parallel state module: the audit callback refuses anything that is not "audit", and
- * /connect/callback refuses "audit", so a short-lived audit grant can never be walked into the
- * branch that attaches a connection or mints an account.
+ * The ANONYMOUS AUDIT flow, minted in the same shape as the other two so both callbacks ask the same
+ * question: the audit callback refuses anything that is not "audit", and /connect/callback refuses
+ * "audit", so a short-lived audit grant can never reach the branch that attaches a connection or
+ * mints an account.
  */
 export const AUDIT_ACTION = "audit";
 

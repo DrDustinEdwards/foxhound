@@ -1,10 +1,15 @@
+import { errorMessage } from "@dustinedwards/site-runtime/log";
+
 import { getDb, subscriptionChanges, type Db, type MoneyWriteBatch } from "~/db";
 import { rescoreCustomer } from "~/lib/intelligence/score-inputs.server";
-import { executeMoneyWrite } from "~/lib/money/execute";
 
-import { buildClaimOnlyBatch, type WebhookClaimInput } from "./batches";
-import type { IntentOf, WebhookContext, WebhookOutcome } from "./handler-context";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { buildWebhookClaim, type WebhookClaimInput } from "./batches";
+import {
+  commitBatch,
+  type IntentOf,
+  type WebhookContext,
+  type WebhookOutcome,
+} from "./handler-context";
 
 /** The claim plus one subscription_changes row per change. The rows are not
  *  money; they ride the claim's batch, as the expiring-card candidate does, so
@@ -17,7 +22,7 @@ export function buildSubscriptionChangeBatch(
   now: Date,
 ): MoneyWriteBatch {
   return [
-    ...buildClaimOnlyBatch(db, claim),
+    buildWebhookClaim(db, claim),
     ...intent.changes.map((c) =>
       db.insert(subscriptionChanges).values({
         accountId,
@@ -34,7 +39,7 @@ export function buildSubscriptionChangeBatch(
         createdAt: now,
       }),
     ),
-  ] as MoneyWriteBatch;
+  ];
 }
 
 /**
@@ -45,12 +50,10 @@ export async function handleRecordSubscriptionChange(
   ctx: WebhookContext,
   intent: IntentOf<"record_subscription_change">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, claim, idempotencyKey } = ctx;
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) => buildSubscriptionChangeBatch(db, claim, accountId, intent, receivedAt),
-  });
+  const { env, receivedAt, accountId, claim } = ctx;
+  const applied = await commitBatch(ctx, (db) =>
+    buildSubscriptionChangeBatch(db, claim, accountId, intent, receivedAt),
+  );
   if (!applied) return { status: "duplicate" };
   try {
     await rescoreCustomer(getDb(env), accountId, intent.customerId, receivedAt);

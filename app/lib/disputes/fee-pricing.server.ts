@@ -5,13 +5,14 @@ import { disputeBalanceTransactions, disputes, getDb } from "~/db";
 import { getUnpricedBillableWins } from "~/db/billable";
 import { resolveDisputeCap, type ResolvedDisputeCap } from "~/lib/billing/dispute-cap";
 import { disputeFeeCents, feeForCurrency } from "~/lib/billing/fees";
+import { DAY_MS } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { sendDisputeFeeNotice } from "./notices.server";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// THE PRICING RETRY for a won dispute whose fee could not be priced at resolution (the Stripe FX quote failed): a quote that works stores the fee as the resolution writer would, through the money DO, and re-sends the won notice with its fee sentence before the next run bills it.
+// The pricing retry for a won dispute whose fee could not be priced at resolution (the Stripe FX quote failed): a quote that works stores the fee as the resolution writer would, through the money DO, and re-sends the won notice with its fee sentence before the next run bills it.
 
 /**
  * How many unpriced wins one run prices. Each is one Stripe call and one money
@@ -70,10 +71,8 @@ export interface DisputeFeePricingResult {
   mismatched: number;
 }
 
-const DAY_MS = 86_400_000;
-
 /**
- * THE SELF-CHECK against what Stripe actually moved. A won dispute's fee is
+ * The self-check against what Stripe actually moved. A won dispute's fee is
  * priced on disputes.amount_cents; Stripe's charge.dispute.funds_withdrawn
  * balance transactions (dispute_balance_transactions, dispute-lifecycle.ts)
  * record the amount it really took from the merchant, and its own dispute fee.

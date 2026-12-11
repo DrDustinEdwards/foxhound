@@ -29,10 +29,9 @@ import {
 } from "~/lib/recovery/expiring-card-email";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// THE EXPIRING-CARD ALERT CRON.
-//
-// THE OTHER WRITER is the Stripe webhook's customer.updated handler, which
-// records candidates and never sends.
+// THE EXPIRING-CARD ALERT CRON: a nightly scan that records candidates, then
+// the sends. The webhook's customer.updated and renewal check handlers also
+// record candidates, and never send.
 
 export const EXPIRING_CARD_SCAN_SOFT_LIMIT = 1000;
 
@@ -106,11 +105,7 @@ export interface CandidateInput {
   reason?: ExpiringCardAlertReason;
 }
 
-/**
- * Record one candidate, or do nothing if this card-month is already recorded.
- *
- * Shared by BOTH writers so they cannot disagree.
- */
+/** Record one candidate, or do nothing if this card-month is already recorded. Shared by every writer. */
 export function buildCandidateUpsert(db: Db, input: CandidateInput, now: Date) {
   return db
     .insert(expiringCardAlerts)
@@ -272,38 +267,34 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
         expiringCardAlertId: alert.id,
         accountId: alert.accountId,
       });
-      const outcome = await processEmailJob(
-        env,
-        {
+      const outcome = await processEmailJob(env, {
+        accountId: alert.accountId,
+        to: alert.customerEmail,
+        fromName: alert.senderName,
+        replyTo: alert.replyToEmail,
+        ...expiringCardAlertContent({
+          reason: alert.reason,
+          customerName: alert.customerName,
+          cardBrand: alert.cardBrand,
+          cardLast4: alert.cardLast4,
+          expiresMonth: alert.expiresMonth,
+          expiresYear: alert.expiresYear,
+          senderName: alert.senderName,
+          updateUrl: `${appOrigin(env)}/p/${token}`,
+        }),
+        footerNote: recoveryFooterNote(alert.senderName, now.getUTCFullYear()),
+        template: EXPIRING_CARD_TEMPLATE,
+        // CUSTOMER audience: the CAN-SPAM footer, the unsubscribe headers and
+        // the suppression gate all apply, because this is commercial mail
+        // sent on the merchant's behalf.
+        unsubscribeToken: await signUnsubscribeToken(env, {
+          email: alert.customerEmail,
           accountId: alert.accountId,
-          to: alert.customerEmail,
-          fromName: alert.senderName,
-          replyTo: alert.replyToEmail,
-          ...expiringCardAlertContent({
-            reason: alert.reason,
-            customerName: alert.customerName,
-            cardBrand: alert.cardBrand,
-            cardLast4: alert.cardLast4,
-            expiresMonth: alert.expiresMonth,
-            expiresYear: alert.expiresYear,
-            senderName: alert.senderName,
-            updateUrl: `${appOrigin(env)}/p/${token}`,
-          }),
-          footerNote: recoveryFooterNote(alert.senderName, now.getUTCFullYear()),
-          template: EXPIRING_CARD_TEMPLATE,
-          // CUSTOMER audience: the CAN-SPAM footer, the unsubscribe headers and
-          // the suppression gate all apply, because this is commercial mail
-          // sent on the merchant's behalf.
-          unsubscribeToken: await signUnsubscribeToken(env, {
-            email: alert.customerEmail,
-            accountId: alert.accountId,
-          }),
-          physicalAddress: BUSINESS_ADDRESS,
-          idempotencyKey: `expiring-card:${alert.id}`,
-          cronRunId: null,
-        },
-        null,
-      );
+        }),
+        physicalAddress: BUSINESS_ADDRESS,
+        idempotencyKey: `expiring-card:${alert.id}`,
+        cronRunId: null,
+      });
 
       if (outcome.status === "suppressed" || outcome.status === "blocked") {
         await stampSent(db, alert.id, now);

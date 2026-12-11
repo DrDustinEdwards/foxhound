@@ -56,27 +56,23 @@ export async function sendAccountHealthNotice(
     let email: EmailJobResult | null = null;
     if (row.notificationEmail) {
       const content = accountHealthNotice(ctx.problems, ctx.health, label);
-      email = await processEmailJob(
-        env,
-        {
-          accountId: ctx.accountId,
-          to: row.notificationEmail,
-          fromName: ACCOUNT_HEALTH_FROM_NAME,
-          subject: content.subject,
-          notice: content.notice,
-          footerNote: `You're receiving this from Foxhound about your connected Stripe account. \u00a9 ${new Date().getUTCFullYear()}`,
-          template: "stripe_account_health",
-          // Platform-to-merchant mail. See EmailAudience.
-          audience: "merchant",
-          unsubscribeToken: "",
-          physicalAddress: "",
-          // One notice per event that changed the stored state: the handler
-          // only calls on an applied write, and a redelivery is not applied.
-          idempotencyKey: `stripe-account-health:${ctx.connectionId}:${ctx.stripeEventId}`,
-          cronRunId: null,
-        },
-        null,
-      );
+      email = await processEmailJob(env, {
+        accountId: ctx.accountId,
+        to: row.notificationEmail,
+        fromName: ACCOUNT_HEALTH_FROM_NAME,
+        subject: content.subject,
+        notice: content.notice,
+        footerNote: `You're receiving this from Foxhound about your connected Stripe account. \u00a9 ${new Date().getUTCFullYear()}`,
+        template: "stripe_account_health",
+        // Platform-to-merchant mail. See EmailAudience.
+        audience: "merchant",
+        unsubscribeToken: "",
+        physicalAddress: "",
+        // One notice per event that changed the stored state: the handler
+        // only calls on an applied write, and a redelivery is not applied.
+        idempotencyKey: `stripe-account-health:${ctx.connectionId}:${ctx.stripeEventId}`,
+        cronRunId: null,
+      });
     }
     const slack = await postSlackText(
       env,

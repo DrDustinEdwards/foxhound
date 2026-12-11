@@ -55,7 +55,7 @@ describe("submitDisputeEvidenceWithClient", () => {
           bytes: new Uint8Array([1]),
           contentType: "application/pdf",
           slot: 0,
-        } as never,
+        },
       ],
     });
 

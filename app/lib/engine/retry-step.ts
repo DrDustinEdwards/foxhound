@@ -3,7 +3,6 @@ import type Stripe from "stripe";
 import { changedRows, type Db, getDb, recoverySteps } from "~/db";
 import type { DeclineCategory } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { isRetryable } from "~/lib/recovery/decline";
 import { buildStopRecoveryBatch } from "~/lib/recovery/manual-action-batches.server";
 import {
@@ -17,11 +16,10 @@ import {
   type RetryResult,
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
-import { loadSlackCustomer, postToSlack, resolveSlackTarget } from "~/lib/notify/slack.server";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 import { buildDeclineRefreshBatch } from "~/lib/webhooks/batches";
 import { type CardChangeVerdict, checkCardChanged, retryNeedsChangedCard } from "./card-change";
-import { decideRetryStep, type RetryAttempt } from "./step-runner";
+import { decideRetryStep, notifySlack, type RetryAttempt } from "./step-runner";
 
 // Money-path rules: the recovery_steps write is operational (plain db.batch); only reconcileRetryRecovery
 // rides the per-account money-write DO. Exactly-once under overlapping or redelivered ticks: the charge
@@ -46,8 +44,6 @@ export interface RetryStepContext {
   /** failed_payments.network_advice_code. "do_not_try_again" stops the retry whatever the category says. */
   networkAdviceCode?: string | null;
 }
-
-const RETRY_RESULT_DO_NOT_TRY_AGAIN = "retry_skipped_do_not_try_again";
 
 /** Stripe idempotency key for a retry charge: stable per step, so a redelivered tick is deduped (no double charge). */
 export function retryIdempotencyKey(stepId: string): string {
@@ -81,20 +77,6 @@ export function buildRetryAttemptPatch(db: Db, stepId: string, patch: StepStateP
       retryResult: patch.result,
     })
     .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.executedAt)));
-}
-
-/** The reconcileRetryRecovery input for a landed silent retry. Pure. foxhound_retry's ref is the strongest
- *  proof of causation, so a reverse-race correction upgrades to the right attribution. */
-function buildRetryReconciliationInput(
-  ctx: RetryStepContext,
-  recoveredAt: Date,
-): RetryReconciliationInput {
-  return {
-    accountId: ctx.accountId,
-    failedPaymentId: ctx.failedPaymentId,
-    stepId: ctx.stepId,
-    recoveredAt,
-  };
 }
 
 /**
@@ -225,7 +207,7 @@ export async function executeRetryStep(
     return { action: "retry", executed: claimed, recovered: false, retryResult: skipped };
   };
   // The card network said never to retry; a retry against that advice can cost a network fee. No charge.
-  if (ctx.networkAdviceCode === "do_not_try_again") return skip(RETRY_RESULT_DO_NOT_TRY_AGAIN);
+  if (ctx.networkAdviceCode === "do_not_try_again") return skip("retry_skipped_do_not_try_again");
   // A hard decline, before any charge: an earlier retry's decline may have moved the row to a category no retry fixes.
   if (retryCannotHelp(ctx.declineCategory)) return skip("retry_skipped_hard_decline");
   // Expired-card guard: an unchanged (or unreadable) card ends the step with no charge.
@@ -267,9 +249,14 @@ export async function executeRetryStep(
     };
   }
   if (decision.recovered) {
-    await reconcileRecovery(env, buildRetryReconciliationInput(ctx, now));
+    await reconcileRecovery(env, {
+      accountId: ctx.accountId,
+      failedPaymentId: ctx.failedPaymentId,
+      stepId: ctx.stepId,
+      recoveredAt: now,
+    });
     // Slack fires only on a succeeded retry, after reconciliation so a Slack outage cannot cost a recorded recovery. Never throws.
-    await notifySlackRecovered(env, ctx);
+    await notifySlack(env, ctx, { type: "payment_recovered", stepType: "retry" });
   }
   return {
     action: "retry",
@@ -277,18 +264,4 @@ export async function executeRetryStep(
     recovered: decision.recovered,
     retryResult: decision.retryResult,
   };
-}
-
-async function notifySlackRecovered(env: Env, ctx: RetryStepContext): Promise<void> {
-  const target = await resolveSlackTarget(env, ctx.accountId);
-  if (target.status !== "ready") return;
-  const customer = await loadSlackCustomer(env, ctx.accountId, ctx.failedPaymentId, "Customer");
-  if (!customer) return;
-  await postToSlack(target.webhookUrl, {
-    type: "payment_recovered",
-    stepType: "retry",
-    customerEmail: customer.customerEmail,
-    customerName: customer.customerName,
-    amount: formatMoney(ctx.amountCents, ctx.currency),
-  });
 }

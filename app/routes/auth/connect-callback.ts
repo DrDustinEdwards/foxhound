@@ -41,10 +41,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const state = url.searchParams.get("state");
   const oauthError = url.searchParams.get("error");
 
-  const bounce = (reason: string) =>
-    redirect(`/connect?error=${reason}`, {
-      headers: { "Set-Cookie": clearOAuthStateCookie() },
-    });
+  const bounce = (reason: string) => leave(`/connect?error=${reason}`);
 
   if (oauthError) {
     // Stripe's own reason (access_denied, bad redirect_uri). Only these two params: a code is a credential, never logged.
@@ -126,8 +123,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 }
 
-// findLiveAttachment lives in app/lib/stripe/connections.server.ts so the audit results route can call it without pulling the database and token encryption onto the client graph. Not re-exported: the dot-server guard rejects non-loader route exports.
-
 /** Where a merchant lands: a NEW connection goes to /welcome?connection=<its id>, anything else to /console. */
 function destinationFor(newConnectionId: string | null): string {
   return newConnectionId
@@ -143,9 +138,7 @@ async function landOn(
   newConnectionId: string | null,
 ): Promise<Response> {
   await setSessionActiveAccount(db, sessionId, accountId);
-  return redirect(destinationFor(newConnectionId), {
-    headers: { "Set-Cookie": clearOAuthStateCookie() },
-  });
+  return leave(destinationFor(newConnectionId));
 }
 
 /** Where this Stripe account is live, reported against the accounts the caller holds. */
@@ -185,7 +178,7 @@ async function addAccount(
 
   if (attachment.status === "held_elsewhere") {
     // Held by someone else: refuse with no account id or hint, which would leak another merchant's tenancy.
-    return bounceTo("/connect?error=stripe_account_already_connected");
+    return leave(ALREADY_CONNECTED);
   }
 
   const accountId = crypto.randomUUID();
@@ -215,13 +208,13 @@ async function addAccount(
     ],
   });
   // Only a landed write moves the session; a refusal means the account was never created.
-  if (!applied) return bounceTo("/connect?error=stripe_account_already_connected");
+  if (!applied) return leave(ALREADY_CONNECTED);
 
   syncSoon(accountId);
   return landOn(db, sessionId, accountId, connectionId);
 }
 
-/** The default branch: attach or reconnect on the caller's ACTIVE account (`resolveActiveMembershipFrom`, which checks ownership), never the earliest. */
+/** The default branch: attach or reconnect on the caller's ACTIVE account, never the earliest. */
 async function attachToActiveAccount(
   env: Env,
   db: Db,
@@ -237,7 +230,7 @@ async function attachToActiveAccount(
     (attachment.status === "held_by_caller" && attachment.accountId !== membership.accountId);
   if (heldOnAnother) {
     // One error param for both cases, deliberately: distinguishing them would tell the caller whether it sits on somebody else's ledger. Moving it would re-point every future webhook.
-    return bounceTo("/connect?error=stripe_account_already_connected");
+    return leave(ALREADY_CONNECTED);
   }
 
   const existing = await db
@@ -252,7 +245,9 @@ async function attachToActiveAccount(
     .limit(1);
 
   const encryptedToken = await encryptToken(env, oauth.accessToken);
-  const accountName = await fetchConnectedAccountName(env, oauth.stripeUserId);
+  // The name is written only on a new row, so a refresh does not ask Stripe for it.
+  const accountName =
+    existing.length > 0 ? null : await fetchConnectedAccountName(env, oauth.stripeUserId);
   const now = new Date();
   // Set only when a row is inserted: the welcome page is for a new connection.
   const insertId = crypto.randomUUID();
@@ -291,12 +286,10 @@ async function attachToActiveAccount(
             }),
           ],
   });
-  if (!applied) return bounceTo("/connect?error=stripe_account_already_connected");
+  if (!applied) return leave(ALREADY_CONNECTED);
 
   syncSoon(membership.accountId);
-  return redirect(destinationFor(newConnectionId), {
-    headers: { "Set-Cookie": clearOAuthStateCookie() },
-  });
+  return leave(destinationFor(newConnectionId));
 }
 
 /** The connection write; a unique-index refusal (Stripe account went live elsewhere after findLiveAttachment) is reported as not applied; any other failure throws. */
@@ -312,6 +305,9 @@ async function writeConnection(
   }
 }
 
-function bounceTo(path: string): Response {
+const ALREADY_CONNECTED = "/connect?error=stripe_account_already_connected";
+
+/** Every exit clears the state cookie. */
+function leave(path: string): Response {
   return redirect(path, { headers: { "Set-Cookie": clearOAuthStateCookie() } });
 }

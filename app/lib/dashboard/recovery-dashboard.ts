@@ -69,9 +69,10 @@ export function dailyRecoveredRows(
   payments: readonly { recoveredAt: Date; amountCents: number; currency: string }[],
   days: number,
   nowMs: number,
+  accountCurrency: string,
 ): { rows: DailyRecoveredRow[]; currencies: string[] } {
   const currencies = [...new Set(payments.map((p) => p.currency))];
-  if (currencies.length === 0) currencies.push("usd");
+  if (currencies.length === 0) currencies.push(accountCurrency);
   const byKey = new Map<string, number>();
   for (const p of payments) {
     const key = `${dayKey(p.recoveredAt)}|${p.currency}`;

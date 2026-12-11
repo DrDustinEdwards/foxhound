@@ -275,13 +275,7 @@ describe("failed one-time payments in a saved run", () => {
     const { auditLeakMetrics } = await import("~/lib/intelligence/alert-run.server");
     const { listAuditRuns } = await import("~/lib/audit/persist.server");
     const EARLIER = new Date(RAN_AT.getTime() - 30 * 86_400_000);
-    const leakRows = async () =>
-      (await listAuditRuns(db, ACCOUNT_A)).map((row) => ({
-        failed: row.failedInvoicesCents,
-        disputed: row.openDisputesCents,
-        currency: row.currency,
-        money: row.moneyByCurrency,
-      }));
+    const leakRows = () => listAuditRuns(db, ACCOUNT_A);
 
     const old = await save(ACCOUNT_A, withOneTime(EARLIER));
     forgetOneTime(old);
@@ -293,7 +287,7 @@ describe("failed one-time payments in a saved run", () => {
       { currency: "usd", cents: 67_000 },
     ]);
     // The older run never measured one-time payments, so their first appearance is not a rise.
-    expect(auditLeakMetrics(await leakRows())).toEqual({
+    expect(auditLeakMetrics(await leakRows(), "usd")).toEqual({
       audit_leaking_cents: 67_000,
       audit_leaking_delta_cents: 0,
     });
@@ -304,11 +298,49 @@ describe("failed one-time payments in a saved run", () => {
       ACCOUNT_A,
       auditWith({ failedOneTimePayments: ok([payment(1_000, "usd", "expired_card")]) }, EARLIER),
     );
-    expect(auditLeakMetrics(await leakRows())).toEqual({
+    expect(auditLeakMetrics(await leakRows(), "usd")).toEqual({
       audit_leaking_cents: 67_000,
       audit_leaking_delta_cents: 66_000,
     });
-    expect(auditLeakMetrics([])).toEqual({ audit_leaking_cents: 0, audit_leaking_delta_cents: 0 });
+    expect(auditLeakMetrics([], "usd")).toEqual({
+      audit_leaking_cents: 0,
+      audit_leaking_delta_cents: 0,
+    });
+  });
+
+  it("the leak alerts read the account's currency only, whatever currency each run was stored in", async () => {
+    const { auditLeakMetrics } = await import("~/lib/intelligence/alert-run.server");
+    const { listAuditRuns } = await import("~/lib/audit/persist.server");
+    await save(
+      ACCOUNT_A,
+      auditWith(
+        { uncollectibleInvoices: ok<Stripe.Invoice>([invoice({ amount_due: 30_000 })]) },
+        new Date(RAN_AT.getTime() - 30 * 86_400_000),
+      ),
+    );
+    // A euro invoice read first makes this run's single-number columns euros.
+    await save(
+      ACCOUNT_A,
+      auditWith({
+        uncollectibleInvoices: ok<Stripe.Invoice>([
+          invoice({ amount_due: 4_000, currency: "eur" }),
+          invoice({ amount_due: 50_000 }),
+        ]),
+        disputes: ok<Stripe.Dispute>([
+          dispute({ status: "needs_response", amount: 2_000, currency: "eur" }),
+        ]),
+      }),
+    );
+    const rows = await listAuditRuns(db, ACCOUNT_A);
+    expect(rows.map((r) => r.currency)).toEqual(["eur", "usd"]);
+    expect(auditLeakMetrics(rows, "usd")).toEqual({
+      audit_leaking_cents: 50_000,
+      audit_leaking_delta_cents: 20_000,
+    });
+    expect(auditLeakMetrics(rows, "eur")).toEqual({
+      audit_leaking_cents: 6_000,
+      audit_leaking_delta_cents: 6_000,
+    });
   });
 });
 

@@ -5,7 +5,12 @@ import { countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, HOUR_MS } from "~/lib/constants";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
-import { groupSumByCurrency, nonZeroTotals, type CurrencyAmount } from "~/lib/money/totals";
+import {
+  accountCurrencyOf,
+  groupSumByCurrency,
+  nonZeroTotals,
+  type CurrencyAmount,
+} from "~/lib/money/totals";
 import {
   ATTENTION_ROWS_PER_CATEGORY,
   DISPUTE_ATTENTION_LIMIT,
@@ -76,6 +81,8 @@ export interface AttentionRow {
 }
 
 export interface ConsoleView {
+  /** The account's currency: a money figure with nothing in it reads as zero in it. */
+  currency: string;
   hero: ConsoleHero;
   tiles: ConsoleTiles;
   /**
@@ -194,12 +201,8 @@ export async function getConsoleView(
       .limit(DISPUTE_ATTENTION_LIMIT),
     db
       .select({
-        stripeCustomerId: customerContext.stripeCustomerId,
-        customerName: customerContext.customerName,
-        customerEmail: customerContext.customerEmail,
         mrrContributionCents: customerContext.mrrContributionCents,
         currency: customerCurrency,
-        healthScore: customerContext.healthScore,
       })
       .from(customerContext)
       .where(
@@ -208,8 +211,7 @@ export async function getConsoleView(
           sql`${customerContext.healthScore} is not null`,
           sql`${customerContext.healthScore} < ${HEALTH_SCORE_AT_RISK_THRESHOLD}`,
         ),
-      )
-      .orderBy(sql`${customerContext.mrrContributionCents} desc`),
+      ),
     db
       .select({
         stripeCustomerId: customerContext.stripeCustomerId,
@@ -242,22 +244,23 @@ export async function getConsoleView(
       .limit(1),
     getConnectionSummary(db, accountId),
     db
-      .select({ processingPaused: accounts.processingPaused, cancelledAt: accounts.cancelledAt })
+      .select({
+        processingPaused: accounts.processingPaused,
+        cancelledAt: accounts.cancelledAt,
+        currency: accounts.currency,
+      })
       .from(accounts)
       .where(eq(accounts.id, accountId))
       .limit(1),
   ]);
 
-  // Grouped per currency, never a flat reduce: summing amountCents across
-  // currencies produced a total that was the arithmetic sum of USD and EUR
-  // labeled with whichever row sorted first.
+  // Grouped per currency: amounts in different currencies never add.
   const protectedThisMonth = groupSumByCurrency(monthRecovered);
   const atRisk = groupSumByCurrency(
     activeFailed.map((r) => ({ currency: r.currency, cents: r.amountCents })),
   );
-  const highRisk = highRiskCustomers;
   const highRiskMrr = groupSumByCurrency(
-    highRisk.flatMap((c) =>
+    highRiskCustomers.flatMap((c) =>
       c.mrrContributionCents ? [{ currency: c.currency, cents: c.mrrContributionCents }] : [],
     ),
   );
@@ -378,6 +381,7 @@ export async function getConsoleView(
         : "eligible";
 
   return {
+    currency: accountCurrencyOf(account?.currency),
     hero: {
       protectedThisMonth,
       recoveredAllTimeCount,
@@ -394,7 +398,7 @@ export async function getConsoleView(
       // Counted on its own: the rows below stop at DISPUTE_ATTENTION_LIMIT.
       disputesDueSoonCount: dueSoonCount,
       highRiskMrr,
-      highRiskCustomerCount: highRisk.length,
+      highRiskCustomerCount: highRiskCustomers.length,
       lastAuditAt: audit?.runAt ?? null,
       auditLeaking: audit ? auditLeaking(audit) : [],
     },

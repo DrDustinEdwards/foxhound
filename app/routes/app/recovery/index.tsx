@@ -48,7 +48,7 @@ import {
   DeclineBreakdown,
   EmailCategoryChart,
   RecoveryTimingChart,
-} from "../../../components/recovery-dashboard-charts";
+} from "~/components/recovery-dashboard-charts";
 import {
   WEBHOOK_TONE,
   RangeSelector,
@@ -60,8 +60,8 @@ import {
   WinBackCard,
   RecoveryQueue,
   DeliverabilityPanel,
-} from "../../../components/recovery-dashboard-panels";
-import { PaymentsTable } from "../../../components/recovery-dashboard-payments";
+} from "~/components/recovery-dashboard-panels";
+import { PaymentsTable } from "~/components/recovery-dashboard-payments";
 import { noindexMeta } from "~/lib/seo/meta";
 
 // /recovery/dashboard: the getting-started checklist or the watching banner, the head, the primary stats, the ROI widget, the two time-series panels, decline analysis, timing beside win-back, the queue, the secondary stats, then the failed-payments table. Every chart is Enarratio's; components/charts.css hides Enarratio's gridlines and the frame's title under a Panel heading.
@@ -105,17 +105,14 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     roi = { thisMonth: roiColumn(thisMonth), allTime: roiColumn(allTime) };
   }
 
-  const deliverability = await getDeliverabilityCounts(
-    db,
-    accountId,
-    resolveRangeCutoff(range, nowMs).cutoffMs,
-  );
-
-  const stepRows = await listStepsForFailedPayments(
-    db,
-    accountId,
-    data.recentPayments.map((p) => p.id),
-  );
+  const [deliverability, stepRows] = await Promise.all([
+    getDeliverabilityCounts(db, accountId, resolveRangeCutoff(range, nowMs).cutoffMs),
+    listStepsForFailedPayments(
+      db,
+      accountId,
+      data.recentPayments.map((p) => p.id),
+    ),
+  ]);
   const paymentSteps: Record<string, PaymentStepSummary> = {};
   for (const p of data.recentPayments) {
     paymentSteps[p.id] = paymentStepSummary(
@@ -158,7 +155,7 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
   } = loaderData;
   const hasBanners = onboarding.needed || watchingForFailures;
 
-  // max-w-[1280px] mx-auto px-4 md:px-8 py-8 md:py-10, with its banners above it in the same column. The shell owns the page's one <main>, so this is a plain wrapper.
+  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
     <div className="fh-recovery cap-admin-page" data-width="page">
       {hasBanners ? (
@@ -204,7 +201,7 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
       {/* ROW 2: ROI widget. */}
       {roi ? (
         <div className="fh-mb-5-5">
-          <RoiWidget roi={roi} />
+          <RoiWidget roi={roi} currency={data.currency} />
         </div>
       ) : null}
 

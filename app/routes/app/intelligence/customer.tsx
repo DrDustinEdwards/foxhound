@@ -42,7 +42,7 @@ export const meta = noindexMeta("Customer health - Foxhound");
 // Account-scoped by construction: getCustomerHealthDetail's query carries
 // BOTH accountId and the requested stripeCustomerId in one predicate, so a
 // customer belonging to another account resolves to null (404), never a
-// cross-tenant read (the account-scoping audit flagged this route by name).
+// cross-tenant read.
 // getCustomerActivity carries the same pair on every query.
 export async function loader({ context, params }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
@@ -97,7 +97,7 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
   const recoveryCount = activity.recovery.failedPaymentCount;
   const hasDisputeHistory = activity.disputes.count > 0;
 
-  // max-w-[1080px] mx-auto px-4 md:px-8 py-8. The shell owns the page's one <main>, so this is a plain wrapper.
+  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
     <div className="fh-customer">
       <div className="fh-mb-5">
@@ -137,12 +137,12 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
         <div className="fh-customer-panels">
           <SignalCard
             title="Recovery signals"
-            fields={recoverySignalFields(activity.recovery)}
+            fields={recoverySignalFields(activity.recovery, customer.currency)}
             empty="No recovery events"
           />
           <SignalCard
             title="Dispute signals"
-            fields={disputeSignalFields(activity.disputes)}
+            fields={disputeSignalFields(activity.disputes, customer.currency)}
             empty="No dispute history"
           />
           <SignalCard

@@ -49,7 +49,7 @@ describe("the backend client", () => {
 
   it("sends the code and verifier and names the Stripe account on confirm, with an empty name when the Dashboard has none", async () => {
     const calls = mockBackend({ confirm: [{ body: unlinked() }, { body: unlinked() }] });
-    await confirmLink(getMockContextProps(), { code: "co_1", verifier: "ve_1" });
+    await confirmLink(getMockContextProps(), PROOF);
     const base = getMockContextProps();
     const unnamed = { ...base.userContext.account, name: null };
     await confirmLink(
@@ -76,7 +76,7 @@ describe("the backend client", () => {
     });
   });
 
-  it("reports a refusal by its code and reason, and an empty error body by its status", async () => {
+  it("reports a refusal by its code and reason, and an answer with no code by its status", async () => {
     mockBackend({
       confirm: [
         { status: 409, body: { error: "link_refused", reason: "held_elsewhere" } },
@@ -89,9 +89,7 @@ describe("the backend client", () => {
       reason: "held_elsewhere",
     });
     await expect(confirmLink(live, PROOF)).rejects.toMatchObject({ code: "http_500" });
-  });
 
-  it("reports an answer that is not JSON by its status", async () => {
     globalThis.fetch = vi.fn(
       async () => new Response("Bad gateway", { status: 502 }),
     ) as typeof fetch;

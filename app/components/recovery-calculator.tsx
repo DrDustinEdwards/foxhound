@@ -19,12 +19,12 @@ const DEFAULT_ASSUMED_FAILURE_SHARE = 8;
 
 const percent = (value: number) => `${value}%`;
 
-// Pure client math. The card is a panel and the call to action its primary button (p-6, p-8 from sm). The sliders are Capsomer's RangeField: a 4px track filled in amber up to a round amber thumb, the value read out at the end of the label's line and the words under each end.
+// Pure client math on Capsomer's panel and RangeField sliders.
 export function RecoveryCalculator() {
   const [mrr, setMrr] = useState(25000);
-  // THE RECOVERY SHARE IS THE VISITOR'S ASSUMPTION, NOT FOXHOUND'S CLAIM. Foxhound has no ledger to draw a rate from and the docs refuse to project one, so the only honest version of this control is one the reader sets. The default stays at 52.
+  // THE RECOVERY SHARE IS THE VISITOR'S ASSUMPTION, NOT FOXHOUND'S CLAIM: Foxhound has no ledger to
+  // draw a rate from and refuses to project one, so the only honest control is one the reader sets.
   const [recoveryShare, setRecoveryShare] = useState(DEFAULT_ASSUMED_RECOVERY_SHARE);
-
   const [failureShare, setFailureShare] = useState(DEFAULT_ASSUMED_FAILURE_SHARE);
 
   const {
@@ -72,11 +72,8 @@ export function RecoveryCalculator() {
               format={fmt}
               minLabel={<span className="fh-mono fh-source fh-quiet">$1k</span>}
               maxLabel={<span className="fh-mono fh-source fh-quiet">$500k</span>}
-              // React itself injects a client-only style.caretColor on controlled
-              // range inputs during hydration (a Firefox thumb-rendering
-              // workaround baked into react-dom, not app markup), which is absent
-              // from the SSR HTML and otherwise logs a false-positive hydration
-              // mismatch warning on every load of this page.
+              // react-dom sets a client-only style.caretColor on a controlled range input
+              // (a Firefox workaround), so hydration would warn about a false mismatch.
               suppressHydrationWarning
             />
           </div>

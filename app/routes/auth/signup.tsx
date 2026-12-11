@@ -30,13 +30,13 @@ import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
-// /signup: one card, "Connect Stripe once", the fee line, the providers, the "or" rule, Email, the error, the agree-to-Terms line (the assent the Terms' arbitration and fee clauses rest on), then "Already have an account? Log in". The ways in are the family's one sign-in (site-runtime ./sign-in): Google, Apple, or an emailed link. The link signs in an existing merchant too, so the page says the same either way. No passkey button: a new merchant has none yet, and the link offers one. The fee is read from RECOVERY_FEE_BPS, never retyped. There is no "We start recovering immediately." clause: a soft failure waits for Stripe's own retries, while a hard decline, or any failure for a merchant with Smart Retries off, starts at once, so no single timing clause is true. No Name field.
+// /signup: the family's one sign-in (site-runtime ./sign-in): Google, Apple, or an emailed link, which signs in an existing merchant too. No passkey button: a new merchant has none yet, and the link offers one. The agree-to-Terms line is the assent the Terms' arbitration and fee clauses rest on. No "We start recovering immediately" clause: a soft failure waits for Stripe's own retries, so no single timing clause is true.
 
 export const meta = noindexMeta("Sign up - Foxhound");
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  // Same session read appShellMiddleware uses (guards.ts): a signed-in visitor hitting /signup otherwise saw the create-account form. next= is where to land once signed up: the invite page sends a signed-out "Accept invite" here with next=/invite/:token, so the invite is accepted on the way back. Validated as /login validates it (app/lib/auth/next-path.ts).
+  // next= is where to land once signed up: the invite page sends a signed-out "Accept invite" here with next=/invite/:token, so the invite is accepted on the way back.
   const next = safeNextPath(new URL(request.url).searchParams.get("next"), {
     fallback: DEFAULT_NEXT_PATH,
   });

@@ -166,7 +166,10 @@ describe("the Stripe App's detail panels", () => {
     );
     expect(
       outcome({ stepType: "retry_day2", result: "retry_skipped_stripe_retrying" }).outcome,
-    ).toBe("Skipped");
+    ).toBe("Skipped: Stripe is still retrying");
+    expect(outcome({ stepType: "retry_day2", result: "retry_no_connection" }).outcome).toBe(
+      "Not retried: Stripe is not connected",
+    );
     expect(outcome({ result: "email_failed" }).outcome).toBe("Not sent");
     // A test account's emails are off: the step ran and mailed no one.
     expect(outcome({ result: "email_skipped_sends_off" }).outcome).toBe("Not sent");
@@ -209,18 +212,21 @@ describe("the Stripe App's detail panels", () => {
     expect(await customerPanel(db, ACC_1, "cus_none")).toEqual({ recoveries: [], disputes: [] });
   });
 
-  it("finds the disputes on one payment by its payment intent, the account's own only", async () => {
+  it("finds the disputes on one payment by its payment intent or, for the Charges API, its charge, the account's own only", async () => {
     const db = await seeded();
-    const { disputes: found } = await paymentPanel(db, ACC_1, "pi_a");
-    expect(found.map((d) => d.id)).toEqual(["d_1"]);
-    expect(await paymentPanel(db, ACC_1, "pi_none")).toEqual({ recovery: null, disputes: [] });
-  });
-
-  it("finds the disputes on a Charges API payment by its charge, the account's own only", async () => {
-    const db = await seeded();
-    const { disputes: found } = await paymentPanel(db, ACC_1, "ch_d_1");
-    expect(found.map((d) => d.id)).toEqual(["d_1"]);
-    expect(await paymentPanel(db, ACC_1, "ch_d_2")).toEqual({ recovery: null, disputes: [] });
+    for (const paymentId of ["pi_a", "ch_d_1"]) {
+      const { disputes: found } = await paymentPanel(db, ACC_1, paymentId);
+      expect(
+        found.map((d) => d.id),
+        paymentId,
+      ).toEqual(["d_1"]);
+    }
+    for (const paymentId of ["pi_none", "ch_d_2"]) {
+      expect(await paymentPanel(db, ACC_1, paymentId), paymentId).toEqual({
+        recovery: null,
+        disputes: [],
+      });
+    }
   });
 
   describe("one-time payments", () => {

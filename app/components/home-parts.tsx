@@ -49,7 +49,7 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
   },
   {
     title: "Foxhound runs sequences",
-    // The engine's silent retry is named where it runs. No "timed to card network retry windows": the engine times its steps by category, not by network window.
+    // Not "timed to card network retry windows": the engine times its steps by decline category.
     body: (
       <>
         When a payment fails, Foxhound classifies the decline and starts a{" "}

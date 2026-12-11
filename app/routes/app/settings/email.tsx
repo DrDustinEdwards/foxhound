@@ -7,14 +7,14 @@ import { Button } from "capsomer/react/button";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
-import { accounts, getDb } from "~/db";
+import { accounts } from "~/db";
 import {
   CUSTOMER_EMAILS_TOGGLE_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
 } from "~/lib/constants";
 import { eq } from "drizzle-orm";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { REPLY_TO_EMAIL_MAX_LENGTH } from "~/lib/settings/reply-to";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 import { applyFeatureSettings } from "~/lib/settings/apply.server";
@@ -24,8 +24,6 @@ import { sendTestEmail } from "~/lib/settings/test-email.server";
 
 import type { Route } from "./+types/email";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/email: the phone-only back link, the title and its line, one card holding Sender name, Reply-to email and the Send test email button, and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of `sender_name`; without it every recovery email's From display name fell back to "your subscription".
@@ -92,7 +90,6 @@ interface ActionResult {
   /** A refusal, said beside `field` when it names one, else in the save bar. */
   error?: string;
   field?: SenderField;
-  failed?: boolean;
   /** The test email's named outcome (EmailSendStatus). */
   status?: string;
 }
@@ -105,15 +102,13 @@ function fieldOf(error: string): SenderField | undefined {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
-  const intent = String(form.get("_action") ?? "");
+  const { env, auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
   if (intent === "sender") {
     // THE SENDER BRANCH'S CORE is in apply.server.ts, shared with the MCP `set_sender_name` tool, so an agent is refused with this form's own sentences. The name stays OPTIONAL: an empty box writes null and delivers through the `|| 'Support'` fallback.
     let result: Awaited<ReturnType<typeof applySenderName>>;
     try {
-      result = await applySenderName(getDb(env), accountId, {
+      result = await applySenderName(db, accountId, {
         connectionId: form.get("connectionId"),
         senderName: form.get("senderName"),
         // Sent only when the form carries the field (`formData.has('reply_to_email')`).
@@ -122,7 +117,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     } catch (err) {
       // A failed update answers with the SaveBar sentence, not an error page. The error's message is logged through scrubText, which cuts out the bound parameters a Drizzle failure repeats (the reply-to address, the sender name), so the line carries no form values.
       console.error("email settings write failed:", scrubText(errorMessage(err)));
-      return data<ActionResult>({ action: intent, ok: false, failed: true }, { status: 500 });
+      return data<ActionResult>({ action: intent, ok: false }, { status: 500 });
     }
     if (!result.ok) {
       const field = fieldOf(result.error);
@@ -139,7 +134,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (intent === "features") {
     // FOUR columns, through the shared apply layer so this form and the MCP `set_feature_settings` tool cannot disagree. A checkbox posts its name only when checked, so an absent key is OFF.
     try {
-      await applyFeatureSettings(getDb(env), accountId, {
+      await applyFeatureSettings(db, accountId, {
         winbackNotificationsEnabled: form.get("winbackNotificationsEnabled") === "on",
         expiringCardNotificationsEnabled: form.get("expiringCardNotificationsEnabled") === "on",
         liveSendsEnabled: form.get("liveSendsEnabled") === "on",
@@ -147,7 +142,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       });
     } catch (err) {
       console.error("feature settings write failed:", scrubText(errorMessage(err)));
-      return data<ActionResult>({ action: intent, ok: false, failed: true }, { status: 500 });
+      return data<ActionResult>({ action: intent, ok: false }, { status: 500 });
     }
     return data<ActionResult>({ action: intent, ok: true });
   }
@@ -256,7 +251,7 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
         />
       </DemoForm>
 
-      {/* The recovery emails card, once /settings/features. */}
+      {/* The recovery emails card. */}
       <DemoForm method="post" className="fh-email-sequence">
         <input type="hidden" name="_action" value="features" />
         <h2 className="fh-mb-4 fh-semibold fh-text">Recovery emails</h2>

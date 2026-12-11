@@ -32,12 +32,15 @@ export function meta() {
   return [{ title: "Unsubscribe - Foxhound" }];
 }
 
-// This URL is per-recipient and token-bearing, so it is never cacheable by any shared intermediary. robots.txt disallows /u/ /p/ /e/ but is advisory and a cache directive is not.
+// Per-recipient and token-bearing, so never cacheable by a shared intermediary (robots.txt is only advisory).
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
-// CAN-SPAM one-click unsubscribe (/u/:token). Every dunning email signs a real unsubscribe token (execute-step.ts) into a /u/:token link plus the RFC 8058 List-Unsubscribe / List-Unsubscribe-Post headers (send.ts). The token is HMAC-signed and stateless (app/lib/email/unsubscribe-token.ts, as the /e/* engagement and /p/ card-update tokens); it is verified before anything runs, so a tampered or garbage link renders a clean "invalid link" state, never a stack trace. A valid link writes an account-scoped email_suppressions row (reason=unsubscribe) that SendGates (dispatch.ts) then gates every future send on. The suppression write is idempotent, so a second confirm (or the List-Unsubscribe POST arriving after it) is a no-op.
+// CAN-SPAM one-click unsubscribe (/u/:token), also the RFC 8058 List-Unsubscribe-Post target (send.ts). The signed
+// token (app/lib/email/unsubscribe-token.ts) is verified before anything runs, so a tampered link renders "invalid",
+// never a stack trace. A valid one writes an idempotent, account-scoped email_suppressions row that every later send
+// is gated on (dispatch.ts).
 // ONLY A POST WRITES. A GET verifies the token and shows a confirm button: mail security scanners and link previews fetch every link in a message, and a write on GET unsubscribed customers who never clicked. The button posts back to this URL; so does a mail client's RFC 8058 one-click request.
-// No auth: the visitor is a merchant's customer, not a Foxhound account holder, so there is no session to thread; the header takes the root loader's theme, as in card-update.tsx. Account scope comes from the signed token payload, never from a query param.
+// No auth: the visitor is a merchant's customer. Account scope comes from the signed token, never a query param.
 
 // Limit: 10 requests per 60 seconds per IP, else a plain-text 429 "Too many requests", checked before the token is looked at. Middleware rather than the loader so the answer is that plain response, not the error page, and so neither the root loader nor the suppression write runs for a throttled request. The RFC 8058 POST is not limited: a mail client's one-click request must not be refused for sharing an IP.
 export const middleware: Route.MiddlewareFunction[] = [
@@ -80,11 +83,8 @@ async function follow(
 // scanner or a preview that fetches the link unsubscribes nobody.
 export async function loader({ params, context }: Route.LoaderArgs): Promise<LoaderState> {
   const { env } = context.get(cloudflareContext);
-  const token = params.token;
-  // The route requires :token, so a no-token state cannot arise here; an absent token folds into the invalid state.
-  const payload = token ? await verifyUnsubscribeToken(env, token) : null;
-  if (!payload || !token) return { state: "invalid" };
-  return { state: "confirm" };
+  const payload = await verifyUnsubscribeToken(env, params.token);
+  return payload ? { state: "confirm" } : { state: "invalid" };
 }
 
 /** The confirm button's field, which tells the page's own POST from a mail client's. */
@@ -100,9 +100,8 @@ export async function action({
   const token = params.token;
   const fromPage =
     (await readForm(request, BODY_MAX_BYTES).catch(() => null))?.get(CONFIRM_FIELD) === "1";
-  const payload = token ? await verifyUnsubscribeToken(env, token) : null;
-  const outcome: LoaderState =
-    payload && token ? await follow(env, payload, token) : { state: "invalid" };
+  const payload = await verifyUnsubscribeToken(env, token);
+  const outcome: LoaderState = payload ? await follow(env, payload, token) : { state: "invalid" };
   return fromPage ? outcome : new Response(null, { status: 200 });
 }
 
@@ -129,7 +128,6 @@ const HEADING: Record<LoaderState["state"], string> = {
   done: "Unsubscribed",
 };
 
-// The status mark: a 48px circle on the tone's tint with a 1px edge in the tone, a check for success and an X for failure. Capsomer has no round status mark (status.css draws a glyph or a pill), so it is composed here from the family's ok and crit tone tokens. Decorative: the sentence beside it says the same thing.
 export default function Unsubscribe({ loaderData }: Route.ComponentProps) {
   const posted = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";

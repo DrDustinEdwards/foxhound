@@ -241,7 +241,6 @@ export default function RecoverySequences({ loaderData }: Route.ComponentProps) 
   const { performance, sections } = loaderData;
 
   return (
-    // max-w-[1280px] mx-auto px-4 md:px-8 py-10.
     <div className="fh-sequence cap-admin-page" data-width="page">
       <div className="fh-mb-6">
         <PageHead title="Recovery sequence" />

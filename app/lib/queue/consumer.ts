@@ -7,7 +7,7 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 //   foxhound-email-events -> bounce/complaint events into the suppression list
 //   foxhound-audit        -> one account's monthly audit per message, or one
 //                            anonymous audit's delayed Stripe grant revoke
-// Each queue's own retry ceiling (wrangler consumer config) handles repeated
+// Each queue's own retry ceiling (its consumer in cloudflare.config.ts) handles repeated
 // failures. Wired into the worker entry's `queue` handler.
 export async function handleQueueBatch(batch: MessageBatch<unknown>, env: Env): Promise<void> {
   if (batch.queue === EMAIL_EVENTS_QUEUE_NAME) {

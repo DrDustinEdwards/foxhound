@@ -1,15 +1,12 @@
 // LINKING A STRIPE APP INSTALL TO A FOXHOUND ACCOUNT, in two halves. The person starts on foxhoundapp.com, signed in
-// as an owner (/connect), approves the app on Stripe, and Stripe sends the browser to /stripe-app/installed with a
-// code; that exchange is the first half (requestLink): it records a claim holding the install's tokens. Nothing is
-// attached yet. The attach happens when the app, back in the Dashboard, confirms the claim with a signed call from
-// that Stripe account, after showing whose sign-in asked (confirmLink). The confirm must carry a one-time code that
-// only the person who asked can get: the app opens /stripe-app/authorize, Stripe's PKCE flow for apps
-// (docs.stripe.com/stripe-apps/pkce-oauth-flow), where that person, signed in, approves; the code goes back to the
-// app through the Dashboard, and the app sends it with its PKCE verifier. So the Stripe user who confirms is that
-// person and not someone else on the Stripe account: the confirmer is recorded as the claim's sign-in and may then
-// approve as its owner. A live install joins the person's active
-// account, which they must own and which must not be a test account. An install in test mode or a sandbox gets its
-// own new account, billing exempt with customer emails off, so test data never sits beside a live merchant's.
+// as an owner (/connect), approves the app on Stripe, and /stripe-app/installed records a claim holding the install's
+// tokens (requestLink). Nothing is attached until the app, back in the Dashboard, confirms the claim with a signed
+// call from that Stripe account (confirmLink). The confirm must carry a one-time code only the person who asked can
+// get: the app opens /stripe-app/authorize, Stripe's PKCE flow for apps (docs.stripe.com/stripe-apps/pkce-oauth-flow),
+// where that person approves, and the app sends the code back with its PKCE verifier. So the Stripe user who confirms
+// is that person, and is recorded as the claim's sign-in. A live install joins the person's active account, which they
+// must own and which must not be a test account. An install in test mode or a sandbox gets its own new account,
+// billing exempt with customer emails off, so test data never sits beside a live merchant's.
 
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";

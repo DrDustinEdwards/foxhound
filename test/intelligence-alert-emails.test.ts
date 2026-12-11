@@ -95,17 +95,18 @@ const SEALED = new Map(
 );
 
 function seedAccount(
-  opts: { email?: string | null; slack?: string | null; live?: number } = {},
+  opts: { email?: string | null; slack?: string | null; live?: number; currency?: string } = {},
 ): void {
   sqlite
     .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, slack_webhook_url, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?, ?)",
+      "INSERT INTO accounts (id, name, created_at, notification_email, slack_webhook_url, live_sends_enabled, currency) VALUES (?, 'Acme', 1000, ?, ?, ?, ?)",
     )
     .run(
       ACCOUNT,
       opts.email === undefined ? "ops@acme.example.com" : opts.email,
       opts.slack ? (SEALED.get(opts.slack) ?? opts.slack) : null,
       opts.live ?? 1,
+      opts.currency ?? null,
     );
 }
 
@@ -235,6 +236,37 @@ describe("a threshold alert fires on a breach outside its cooldown and records n
     expect(slackPosts[0].url).toBe(WEBHOOK);
     expect(slackPosts[0].body).toContain("$7,123.45");
     expect(historyRows().map((r) => [r.channel, r.notification_sent])).toEqual([["slack", 1]]);
+  });
+
+  it("a money alert reads in the account's currency: a JPY account's mail and Slack line say yen, no cents", async () => {
+    seedAccount({ slack: WEBHOOK, currency: "jpy" });
+    seedAlert({ threshold: 5_000 });
+    sqlite
+      .prepare(
+        "INSERT INTO alerts (id, account_id, metric, threshold_value, direction, channel, enabled, created_at) VALUES ('alert_2', ?, 'mrr_at_risk_cents', 5000, 'above', 'slack', 1, 1000)",
+      )
+      .run(ACCOUNT);
+    await evaluateAndRecordAlerts(env, db(), ACCOUNT, { mrr_at_risk_cents: 712_345 }, NOW);
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.sent[0].text).toContain(
+      "is currently ¥712,345, which is above your threshold of ¥5,000.",
+    );
+    expect(slackPosts[0].body).toContain("is ¥712,345, which is above your threshold of ¥5,000.");
+  });
+
+  it("the run compares a money threshold with the account currency's total only", async () => {
+    seedAccount({ currency: "jpy" });
+    seedAlert({ threshold: 10_000 });
+    const insert = sqlite.prepare(
+      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, ?, ?, 'cus_1', 'buyer@example.com', ?, ?, 'soft', 'active', 1000)",
+    );
+    insert.run("fp_jpy", ACCOUNT, "evt_jpy", "in_jpy", 9_000, "jpy");
+    // 500 dollars in cents is past 10,000 as a bare number, but it is not yen.
+    insert.run("fp_usd", ACCOUNT, "evt_usd", "in_usd", 50_000, "usd");
+    expect((await runAlertsForAllAccounts(env, NOW.getTime())).fired).toBe(0);
+    insert.run("fp_jpy2", ACCOUNT, "evt_jpy2", "in_jpy2", 2_000, "jpy");
+    expect((await runAlertsForAllAccounts(env, NOW.getTime())).fired).toBe(1);
+    expect(historyRows().map((r) => r.actual_value)).toEqual([11_000]);
   });
 
   it("a stored webhook on any host but hooks.slack.com is never fetched", async () => {

@@ -1,5 +1,5 @@
-// Account invites (account.ts split): reading an invite by token, creating one,
-// and accepting it into a membership.
+// Account invites: reading one by token, creating one, and accepting it into a
+// membership.
 
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { and, eq, inArray } from "drizzle-orm";
@@ -15,16 +15,6 @@ export interface InviteView {
   invitedEmail: string | null;
 }
 
-/**
- * The stored forms that match a link's token: its SHA-256 (every invite from
- * createInvite) or the raw token of an invite made before the hash. A raw token
- * is a uuid and never 64 hex characters, so the two cannot collide. The raw
- * form can go once INVITE_TTL_MS has passed since the hash shipped.
- */
-async function storedTokenForms(token: string): Promise<string[]> {
-  return [await sha256Hex(token), token];
-}
-
 export async function getInviteByToken(db: Db, token: string): Promise<InviteView | null> {
   const rows = await db
     .select({
@@ -37,7 +27,7 @@ export async function getInviteByToken(db: Db, token: string): Promise<InviteVie
     })
     .from(accountMembers)
     .innerJoin(accounts, eq(accountMembers.accountId, accounts.id))
-    .where(inArray(accountMembers.inviteToken, await storedTokenForms(token)))
+    .where(eq(accountMembers.inviteToken, await sha256Hex(token)))
     .limit(1);
 
   const row = rows[0];
@@ -97,7 +87,7 @@ export async function createInvite(
   return { token, memberId };
 }
 
-export type AcceptInviteResult =
+type AcceptInviteResult =
   | { ok: true; accountId: string; alreadyMember: boolean }
   | { ok: false; reason: "invalid" | "email_mismatch" };
 
@@ -116,19 +106,19 @@ export function evaluateAcceptInvite(
   if (!invite.invitedEmail || invite.invitedEmail !== normalizeInviteEmail(userEmail)) {
     return { ok: false, reason: "email_mismatch" };
   }
-  if (existingOnInvitedAccount) {
-    return { ok: true, accountId: invite.accountId, alreadyMember: true };
-  }
-  return { ok: true, accountId: invite.accountId, alreadyMember: false };
+  return {
+    ok: true,
+    accountId: invite.accountId,
+    alreadyMember: existingOnInvitedAccount !== null,
+  };
 }
 
 /**
  * Accept a pending invite for the signed-in user: fetch the invite and the
  * caller's membership ON THAT INVITE'S ACCOUNT, run the pure decision, and
  * unless they already hold it, activate the member row and clear the token.
- *
- * Returning an error there would make a double-click on Accept show a failure
- * over a membership that exists.
+ * A unique-index clash is a membership that already exists (a double-click on
+ * Accept), so it answers alreadyMember rather than a failure.
  */
 export async function acceptInvite(
   db: Db,
@@ -158,7 +148,7 @@ export async function acceptInvite(
         and(
           eq(accountMembers.id, invite.memberId),
           eq(accountMembers.status, MEMBER_STATUS.PENDING),
-          inArray(accountMembers.inviteToken, await storedTokenForms(token)),
+          eq(accountMembers.inviteToken, await sha256Hex(token)),
         ),
       )
       .returning({ id: accountMembers.id });

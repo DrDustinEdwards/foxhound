@@ -17,10 +17,9 @@ import "capsomer/table.css";
 
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { NewApiKey } from "~/components/new-api-key";
-import { getDb } from "~/db";
+import type { Db } from "~/db";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { accountScope, authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import {
   createAccountApiKey,
   listAccountApiKeys,
@@ -33,8 +32,6 @@ import { API_KEY_LABEL_MAX_LENGTH } from "~/lib/settings/api-key-label";
 import type { Route } from "./+types/api-keys";
 import { noindexMeta } from "~/lib/seo/meta";
 import { MCP_CALLS_SHOWN, outcomeWords } from "~/lib/admin/mcps";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 // /settings/api-keys: the phone-only back link, the title and its line, one card holding the count and Generate new key, the load failure, the empty sentence, the four-column table, then the generate form or the one-time reveal with Copy key and Done.
 // Every key made here is a merchant key (`createAccountApiKey`); an Admin API key is the admin area's, behind Access. A revoke is pinned to the account (`revokeAccountApiKey`); both are pinned in test/settings-api-keys.test.ts. The form opens at ?new=1 and the key comes back once on the action's response, so both work without script. A failure is an inline Capsomer alert. Revoke has no confirm, because a revoked key is recoverable by issuing another.
@@ -55,7 +52,7 @@ type CallLog =
 
 // THE CALL LOG: beside the keys an owner can revoke, what their agents did with them: every call the merchant /mcp logged for this account, newest first, a page at a time. Owners only, as creating and revoking are.
 async function readCallLog(
-  env: Env,
+  db: Db,
   accountId: string,
   owner: boolean,
   request: Request,
@@ -66,7 +63,7 @@ async function readCallLog(
   const cursor = raw ? /^(\d{1,15})\.([\w-]{1,64})$/.exec(raw) : null;
   const before = cursor ? { at: new Date(Number(cursor[1])), id: cursor[2]! } : undefined;
   try {
-    const { calls, more } = await listAccountMcpCalls(getDb(env), accountId, before);
+    const { calls, more } = await listAccountMcpCalls(db, accountId, before);
     return { state: "ok", calls, more, newer: before !== undefined };
   } catch (err) {
     logEvent("mcp_call_log_read_failed", { error: errorMessage(err) }, { level: "error" });
@@ -75,16 +72,16 @@ async function readCallLog(
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const callLog = await readCallLog(env, auth.membership.accountId, isOwner(auth), request);
+  const { auth, db, accountId } = accountScope(context);
+  const owner = isOwner(auth);
+  const callLog = await readCallLog(db, accountId, owner, request);
   try {
-    const keys = await listAccountApiKeys(getDb(env), auth.membership.accountId);
-    return { keys, loadError: false, isOwner: isOwner(auth), callLog };
+    const keys = await listAccountApiKeys(db, accountId);
+    return { keys, loadError: false, isOwner: owner, callLog };
   } catch (err) {
     // The state shown when the read fails, rather than an error page. The message names the failure only, never a key.
     console.error("api keys read failed:", errorMessage(err));
-    return { keys: null, loadError: true, isOwner: isOwner(auth), callLog };
+    return { keys: null, loadError: true, isOwner: owner, callLog };
   }
 }
 
@@ -99,9 +96,7 @@ interface ActionResult {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { auth, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
-  const intent = String(form.get("_action") ?? "");
+  const { auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
   if (!isOwner(auth)) {
     return data<ActionResult>({ action: intent, ok: false, error: OWNER_ONLY }, { status: 403 });
@@ -242,7 +237,7 @@ export default function ApiKeySettings({ loaderData, actionData }: Route.Compone
   const revokeError = result?.action === "revoke" && !result.ok ? result.error : undefined;
 
   return (
-    <SettingsLayout renderLink={routerRenderLink} title="API Keys">
+    <SettingsLayout renderLink={routerRenderLink} title="API keys">
       <section className="cap-panel">
         <div className="cap-panel-body">
           <div className="fh-keys-head">
@@ -338,9 +333,7 @@ function CallLogPanel({ log }: { log: Exclude<CallLog, { state: "owner-only" }> 
   return (
     <section className="fh-mt-6 cap-panel" aria-labelledby={headingId}>
       <div className="cap-panel-body">
-        <h2 id={headingId} className="">
-          Agent activity
-        </h2>
+        <h2 id={headingId}>Agent activity</h2>
         <p className="fh-small fh-soft">
           Every call an agent made with this account&apos;s keys, newest first, {MCP_CALLS_SHOWN} at
           a time. Revoke a key above to stop an agent.

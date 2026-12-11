@@ -7,9 +7,7 @@ import "capsomer/tabs.css";
 import { data } from "react-router";
 import { ConfirmPage } from "capsomer/react/confirm-dialog";
 import { MessageProvider } from "capsomer/react/message";
-import { getDb } from "~/db";
 import { PAUSE_REASON_BRAKE, PAUSE_REASON_MANUAL } from "~/lib/admin/brake";
-import { adminContext } from "~/lib/admin/context";
 import { loadMerchantsPage } from "~/lib/admin/merchants-page.server";
 import {
   CANCEL_CONFIRM_WORD,
@@ -30,14 +28,13 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { Route } from "./+types/index";
 import { MerchantsList } from "../../../components/admin-merchants-parts";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Merchants" };
 
 export const meta = noindexMeta("Merchants - Foxhound admin");
 
-// This module serves three addresses (routes.ts): every merchant here, and the Paused and Billing exempt lists, whose route modules pass their own list to the same loader and re-export this action and page.
+// Serves three addresses (routes.ts): every merchant here, and the Paused and Billing exempt lists, which re-export this action and page.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   return loadMerchantsPage(env, request, "all");
@@ -60,13 +57,9 @@ export type ActionData = ToggleResult | Canceled | Refused;
 const refuse = (intent: string, error: string, status = 400) =>
   data<ActionData>({ ok: false, intent, error }, { status });
 
-// Every action goes through Foxhound's own writers (merchants.server.ts), as the merchant page's do, and writes an admin_audit_log row. Access and the admin shell's middleware guard this route; there is no role check here.
+// Every action goes through the same writers as the merchant's own page and writes an admin_audit_log row with the change. The admin shell's middleware guards this route.
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(adminContext);
-  const db = getDb(env);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { env, auth, db, form } = await readAdminPost({ context, request });
   const intent = String(form.get("intent") ?? "");
   const accountId = String(form.get("accountId") ?? "");
 
@@ -113,11 +106,9 @@ export async function action({ context, request }: Route.ActionArgs) {
   // An Undo is the same post marked undo=1. It writes only where the flag still holds what the change it undoes set, and an Undo of a pause resumes only a manual pause, never the brake's.
   const undo = form.get("undo") === "1";
   const who = target.name ?? target.id;
-
-  // The audit row commits in the same batch as the change, so neither stands without the other. The row records the attempt; a guarded write that matched nothing changes nothing and the answer says so.
   const wasBrakePause =
     !value && target.processingPaused && target.pauseReason === PAUSE_REASON_BRAKE;
-  // Whether the write will change anything, as read just before it, so a stale row's no-op says so in its audit row. It is the guarded write's own condition: the flag holds the other value, and an Undo of a pause resumes only a manual pause.
+  // The guarded write's own condition, read just before it, so a stale row's no-op says so in its audit row.
   const current = intent === "billing-exempt" ? target.billingExempt : target.processingPaused;
   const willChange =
     current !== value &&
@@ -164,9 +155,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   });
 }
 
-// One page name (the shell's "Merchants"), plain sentence-case words, numbers said in words, relative times with the exact time on hover, real icons, a pending and an empty state: five figures, then a row per account with the owner's email, status, Stripe, recovery rate, recovered, last webhook and join date, active recoveries, a link to each merchant's page, and inline actions.
-// Billing exempt and pause can be undone, so they happen at once and offer Undo in the page's message region. Cancel (cancelMerchant) revokes the Stripe grant and cannot be undone, so it opens Capsomer's confirm page and needs a typed word. "View as merchant" is read-only, 30 minutes, audited, posting to /admin/view-as (app/lib/admin/impersonation.server.ts). Every action is a form or a link, so the page works without script; the result of a post made without script shows in a banner with its Undo as a form.
-// The Paused and Billing exempt lists are this page filtered, as Capsomer's links form of tabs: the same table and actions, each form posting to the list it is on.
+// Billing exempt and pause can be undone, so they happen at once and offer Undo. Cancel revokes the Stripe grant and cannot be undone, so it opens Capsomer's confirm page and needs a typed word. Every action is a form or a link, so the page works without script.
 export default function AdminMerchants({ loaderData, actionData }: Route.ComponentProps) {
   const { view, merchants, counts, brakePaused, figures, confirmCancel } = loaderData;
 

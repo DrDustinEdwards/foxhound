@@ -1,3 +1,4 @@
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
@@ -22,6 +23,10 @@ vi.mock("~/lib/money/execute", () => ({ executeMoneyWrite: vi.fn() }));
 const now = new Date("2026-07-20T00:00:00.000Z");
 const USER = "user_1";
 const EMAIL = "teammate@acme.com";
+// An invite row stores its link token's SHA-256 (createInvite).
+const HASH = Object.fromEntries(
+  await Promise.all(["tok_A", "tok_B", "tok_A2"].map(async (t) => [t, await sha256Hex(t)])),
+) as Record<"tok_A" | "tok_B" | "tok_A2", string>;
 
 /** One user, two accounts, two pending invites (tok_A -> acc_A, tok_B -> acc_B). */
 function seedTwoInvites() {
@@ -41,7 +46,7 @@ function seedTwoInvites() {
         role: MEMBER_ROLE.MEMBER,
         invitedEmail: EMAIL,
         status: MEMBER_STATUS.PENDING,
-        inviteToken: token,
+        inviteToken: HASH[token],
         // Unexpired relative to the real wall clock getInviteByToken reads.
         inviteExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
         createdAt: now,
@@ -105,7 +110,7 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
         role: MEMBER_ROLE.MEMBER,
         invitedEmail: EMAIL,
         status: MEMBER_STATUS.PENDING,
-        inviteToken: "tok_A2",
+        inviteToken: HASH.tok_A2,
         inviteExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
         createdAt: now,
       }),
@@ -141,7 +146,7 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
         role: MEMBER_ROLE.MEMBER,
         invitedEmail: EMAIL,
         status: MEMBER_STATUS.PENDING,
-        inviteToken: "tok_A2",
+        inviteToken: HASH.tok_A2,
         inviteExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
         createdAt: now,
       }),
@@ -158,7 +163,7 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
       .select({ token: accountMembers.inviteToken, status: accountMembers.status })
       .from(accountMembers)
       .where(eq(accountMembers.id, "mem_A2"));
-    expect(row[0].token).toBe("tok_A2");
+    expect(row[0].token).toBe(HASH.tok_A2);
     expect(row[0].status).toBe(MEMBER_STATUS.PENDING);
   });
 

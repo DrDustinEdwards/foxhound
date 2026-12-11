@@ -14,8 +14,8 @@ import "capsomer/table.css";
 export const meta = noindexMeta("Expiring cards - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { auth, db } = accountScope(context);
-  const alerts = await listExpiringCardAlerts(db, auth.membership.accountId, {
+  const { db, accountId } = accountScope(context);
+  const alerts = await listExpiringCardAlerts(db, accountId, {
     includeNoPaymentMethod: true,
   });
   return { alerts, nowMs: Date.now() };
@@ -27,9 +27,7 @@ export default function ExpiringCards({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="fh-list-page">
-      <div>
-        <h1 className="fh-title fh-medium fh-text">Expiring cards</h1>
-      </div>
+      <h1 className="fh-title fh-medium fh-text">Expiring cards</h1>
 
       {alerts.length === 0 ? (
         <p className="fh-empty-box fh-body fh-quiet">No expiring cards detected yet.</p>
@@ -72,9 +70,7 @@ export default function ExpiringCards({ loaderData }: Route.ComponentProps) {
                         {expired ? "Trial ended" : "Trial ending"}
                       </Pill>
                     ) : (
-                      <Pill
-                        {...BADGE_PILL[expired ? "failure" : expiringSoon ? "neutral" : "neutral"]}
-                      >
+                      <Pill {...BADGE_PILL[expired ? "failure" : "neutral"]}>
                         {expired ? "Expired" : expiringSoon ? "Expiring soon" : "Valid"}
                       </Pill>
                     )}

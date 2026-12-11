@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { type Db, failedPayments, getDb } from "~/db";
 import { FAILED_PAYMENT_STATUS_UNRECOVERED, RECOVERY_TICK_LIMIT } from "~/lib/constants";
 import { executeEmailStep, type EmailStepContext } from "~/lib/engine/execute-step";
@@ -25,8 +26,6 @@ import {
   suppressRetryForLostDispute,
   type TickGuards,
 } from "./tick-guards";
-
-import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 interface TickTally {
   due: number;
@@ -59,10 +58,7 @@ interface TickTally {
  */
 export const FAILED_STEP_IDS_IN_MESSAGE = 5;
 
-/**
- * Injectable seams for runRecoveryTick. Defaults are the real query +
- * executors.
- */
+/** Injectable seams for runRecoveryTick. Defaults are the real query and executors. */
 export interface RecoveryTickDeps {
   query: (env: Env, now: Date) => Promise<DueStepRow[]>;
   runRetry: (env: Env, ctx: RetryStepContext) => Promise<{ recovered: boolean }>;
@@ -172,16 +168,16 @@ export async function retryOnUpdatedCard(
   return attempted;
 }
 
-/**
- * Flip every exhausted sequence to failed_unrecovered. Runs AFTER the step loop
- * so a sequence whose last step just executed is caught in the same tick rather
- * than lingering 'active' for another five minutes.
- */
 export interface ClaimedSequence {
   failedPaymentId: string;
   accountId: string;
 }
 
+/**
+ * Flip every exhausted sequence to failed_unrecovered. Runs AFTER the step loop
+ * so a sequence whose last step just executed is caught in the same tick rather
+ * than lingering 'active' for another five minutes.
+ */
 export async function flipExhaustedSequences(env: Env, now: Date): Promise<ClaimedSequence[]> {
   const ids = await queryExhaustedSequences(env, RECOVERY_TICK_LIMIT);
   if (ids.length === 0) return [];
@@ -191,14 +187,7 @@ export async function flipExhaustedSequences(env: Env, now: Date): Promise<Claim
   return readClaimedSequences(db, ids, now);
 }
 
-/**
- * WHICH ids the flip actually took, not which it considered.
- *
- * EXPORTED because the narrowing is otherwise unprovable: inside
- * `flipExhaustedSequences` every candidate is claimed, since the query and the
- * flip run back to back on one thread, so a mutation that returns all
- * candidates cannot be caught through the public function.
- */
+/** WHICH ids the flip actually took, not which it considered. */
 function readClaimedSequences(db: Db, ids: string[], now: Date): Promise<ClaimedSequence[]> {
   return db
     .select({ failedPaymentId: failedPayments.id, accountId: failedPayments.accountId })
@@ -267,10 +256,8 @@ export async function runRecoveryTick(
   }[] = [];
 
   for (const row of chosen) {
-    // Re-checked per step, not per run. Both gates were evaluated when the
-    // batch was selected; without this, engaging the brake or disabling the
-    // tick took effect only from the NEXT run, while this one kept charging
-    // cards.
+    // Re-checked per step, not per run, so engaging the brake or disabling
+    // the tick stops this run, not only the next one.
     const guards = await checkGuards(env, row.accountId);
     if (!guards.tickEnabled) {
       // Exit cleanly and leave the remaining steps untouched. They are still

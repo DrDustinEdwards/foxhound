@@ -5,7 +5,6 @@ import { useSaveQueue } from "capsomer/react/form-hooks";
 import { useShownFor } from "capsomer/react/hooks";
 import { data, useNavigation } from "react-router";
 import { ButtonLink } from "capsomer/react/link";
-import { eq } from "drizzle-orm";
 import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { compareFigures, Delta, type DeltaValue } from "capsomer/react/delta";
@@ -25,14 +24,13 @@ import "~/site-header.css";
 
 import { AuditSummary } from "~/components/audit/sections";
 import { DemoForm, useDemoGuard } from "~/lib/demo/use-demo-guard";
-import { accounts, getDb } from "~/db";
 import { listAuditRuns } from "~/lib/audit/persist.server";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { formatTotals, toStoredAuditRun } from "~/lib/audit/render";
-import { accountScope, authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { accountScope } from "~/lib/auth/context";
 import { applyAuditSettings } from "~/lib/settings/apply.server";
-import { LOOKBACK_OPTIONS, readAuditSettings } from "~/lib/settings/audit-settings";
+import { LOOKBACK_OPTIONS } from "~/lib/settings/audit-settings";
+import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 
 import type { Route } from "./+types/dashboard";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -47,22 +45,12 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 export const meta = noindexMeta("Audit history - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const {
-    auth: { membership },
-    db,
-  } = accountScope(context);
+  const { db, accountId } = accountScope(context);
 
   // The last ten runs and the account's two settings are read together.
-  const [runs, settingsRows] = await Promise.all([
-    listAuditRuns(db, membership.accountId, 10),
-    db
-      .select({
-        auditLookbackDays: accounts.auditLookbackDays,
-        auditAutoRun: accounts.auditAutoRun,
-      })
-      .from(accounts)
-      .where(eq(accounts.id, membership.accountId))
-      .limit(1),
+  const [runs, settings] = await Promise.all([
+    listAuditRuns(db, accountId, 10),
+    readAccountAuditSettings(db, accountId),
   ]);
 
   return {
@@ -84,17 +72,16 @@ export async function loader({ context }: Route.LoaderArgs) {
         summary: run.summary,
       };
     }),
-    settings: readAuditSettings(settingsRows[0] ?? { auditLookbackDays: null, auditAutoRun: null }),
+    settings,
   };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { membership } = context.get(authContext);
+  const { db, accountId } = accountScope(context);
   // A failed write throws (the D1 batch lands or throws), so it is caught, logged whole, and answered 500 with the failure line on the page.
   try {
     const form = await readForm(request, BODY_MAX_BYTES);
-    const result = await applyAuditSettings(getDb(env), membership.accountId, {
+    const result = await applyAuditSettings(db, accountId, {
       lookbackDays: form.get("audit_lookback_days"),
       autoRun: form.get("audit_auto_run"),
     });
@@ -224,7 +211,7 @@ function TrendRow({
 
 type SaveResult = { ok: true; lookbackDays: number; autoRun: boolean } | { ok: false } | undefined;
 
-export function AuditSettingsForm({
+function AuditSettingsForm({
   defaultLookbackDays,
   defaultAutoRun,
   result,
@@ -310,7 +297,7 @@ export function AuditSettingsForm({
         </div>
       </div>
 
-      {/* Saves as each control changes: no button, "Saving…" while a save is out, then the
+      {/* Saves as each control changes: no button, "Saving..." while a save is out, then the
           result ("Saved." clears after three seconds; a failure stays until the next try). */}
       <SaveBar
         button={false}

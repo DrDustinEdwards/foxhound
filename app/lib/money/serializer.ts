@@ -1,9 +1,9 @@
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// The money-write serialization core (CLAUDE.md, Money writes: DO-serialized atomic batches). Pure and dependency-injected, so it is
-// unit-testable; workers/money-writer.ts supplies the real D1 batch and DO storage. Serialization: commits chain onto a
-// tail promise, so one account's DO runs one commit at a time. Idempotency: the DB is the exactly-once guarantee (money
-// batches carry a UNIQUE idempotency key; a replay fails the constraint and rolls the batch back); the DO-storage "seen"
-// set is only a fast path. A batch that fails for any OTHER reason is NOT marked seen, so a retry is safe.
+
+// The money-write serialization core, pure and dependency-injected; workers/money-writer.ts supplies the real D1 batch
+// and DO storage. Commits chain onto a tail promise, so one account's DO runs one commit at a time. The DB is the
+// exactly-once guarantee (a replay fails a UNIQUE key and rolls the batch back); the DO-storage "seen" set is only a
+// fast path, and a batch that fails for any other reason is not marked seen, so a retry is safe.
 // See docs/engine/money-writes.md.
 
 export interface CompiledStatement {
@@ -18,8 +18,8 @@ export interface CommitRequest {
 
 export interface CommitResult {
   applied: boolean;
-  /** Rows each statement changed, in batch order, so an UPDATE-only write can tell a real change from a zero-row no-op
-   *  (CLAUDE.md, Money writes). Absent on a no-op or an unreporting driver. */
+  /** Rows each statement changed, in batch order, so an UPDATE-only write can tell a real change from a zero-row no-op.
+   *  Absent on a no-op or an unreporting driver. */
   changes?: number[];
 }
 
@@ -77,7 +77,7 @@ export function isConstraintOn(err: unknown, key: string): boolean {
 }
 
 export class SerialMoneyCommitter {
-  // Every commit awaits the previous one, so commits run one at a time in arrival order; the tail survives failures.
+  // The tail survives failures, so one failed commit never blocks the next.
   private tail: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly deps: CommitterDeps) {}

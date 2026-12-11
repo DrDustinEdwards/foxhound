@@ -6,7 +6,7 @@
    header. */
 @import "capsomer/reading-progress.css";
 
-/* Blog post body: Capsomer's prose blocks (capsomer/prose-blocks.css, imported at the top) on <div class="blog-prose" data-context="prose">, sized by raw CSS declarations rather than the marketing --text-* roles, which stay apart from post prose. Theme colors are Foxhound's own variables, so the prose follows light and dark. */
+/* The post body, <div class="blog-prose" data-context="prose">: Capsomer's prose blocks in Foxhound's face, sizes and ink, so the prose follows light and dark. */
 .blog-prose {
   --prose: var(--ui);
   --fs-prose: 0.9375rem;
@@ -30,8 +30,8 @@
   --prose-code-radius: var(--radius-s-5);
   --prose-pre-bg: var(--surface);
   --prose-pre-pad: var(--space-5-5) var(--space-6);
-  --prose-block-radius: 10px;
-  --prose-image-radius: 10px;
+  --prose-block-radius: var(--radius-l);
+  --prose-image-radius: var(--radius-l);
   --prose-table-rule: var(--line);
   font-size: var(--fs-prose);
   line-height: var(--leading);
@@ -200,7 +200,7 @@
     height: 2.75rem;
     width: 2.75rem;
     flex-shrink: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-l);
   }
   .fh-post-text-2 {
     margin-bottom: var(--space-1);

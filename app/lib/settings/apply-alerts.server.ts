@@ -2,6 +2,7 @@ import { parseMoneyInput } from "@dustinedwards/site-runtime/money";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { alerts } from "~/db";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 
 import { isAlertDirection, isAlertMetric, isCentsMetric } from "./alert-metrics";
 import {
@@ -13,12 +14,10 @@ import {
 import { asBoolean, asLabel } from "./setting-input";
 import { type ApplyResult, type WriteTrace, commit } from "./apply.server";
 
-// Alerts, in TWO functions, because the action is in two shapes THE FORM'S ACTION BRANCHES EXACTLY
-// HERE and the split follows it rather than inventing one: `if (intent === "create")` validates
-// four fields and takes no id, then `if (intent === "toggle" || intent === "delete")` shares the id
-// reading and the refusal between two verbs that operate on a row that already exists.
+// Alerts, in two functions: creating takes four fields and no id; toggling and deleting take the id
+// of a row that already exists.
 
-export interface AlertCreateState {
+interface AlertCreateState {
   id: string;
   metric: string;
   direction: string;
@@ -29,13 +28,13 @@ export interface AlertCreateState {
 
 const ALERT_CHANNELS = ["email", "slack"] as const;
 
-/** The three refusals, the form's own sentences. */
+/** The refusals, the form's own sentences. */
 const ALERT_METRIC_ERROR = "Choose a metric Foxhound tracks.";
 const ALERT_DIRECTION_ERROR = "Choose whether the metric rises or drops.";
 const ALERT_THRESHOLD_ERROR = "Enter a threshold of zero or more.";
 const ALERT_NOT_FOUND_ERROR = "Select an alert.";
 
-/** Create one alert. THE ENUMS ARE THE EVALUATOR'S, not the select's. */
+/** Create one alert. The metric and direction are checked against the evaluator's lists, not the form's. */
 export async function applyAlertCreate(
   db: Db,
   accountId: string,
@@ -62,7 +61,11 @@ export async function applyAlertCreate(
   if (!raw || !Number.isFinite(parsed) || parsed < 0) {
     return { ok: false, error: ALERT_THRESHOLD_ERROR };
   }
-  const thresholdValue = isCentsMetric(metric) ? parseMoneyInput(raw, "usd") : parsed;
+  // A money threshold is typed in the account's currency and stored in its minor unit, the unit the
+  // evaluator's amounts are in (no cents for JPY).
+  const thresholdValue = isCentsMetric(metric)
+    ? parseMoneyInput(raw, await accountMoneyCurrency(db, accountId))
+    : parsed;
   if (thresholdValue === null) return { ok: false, error: ALERT_THRESHOLD_ERROR };
   const label = asLabel(input.label, "the label");
   if (!label.ok) return label;
@@ -80,17 +83,17 @@ export async function applyAlertCreate(
   };
   // A new row, so every column it names is a field this write touched.
   const fields = ["metric", "direction", "threshold_value", "label", "channel"];
-  await commit(db, accountId, fields, buildAlertInsert(db, accountId, state, now, state.id), trace);
+  await commit(db, accountId, fields, buildAlertInsert(db, accountId, state, now), trace);
   return { ok: true, fields, state };
 }
 
-export interface AlertConfigState {
+interface AlertConfigState {
   id: string;
   enabled: boolean;
   deleted: boolean;
 }
 
-/** Enable, disable or delete one existing alert. It then returned `ok: true`. */
+/** Enable, disable or delete one alert this account owns; another account's id is refused. */
 export async function applyAlertConfig(
   db: Db,
   accountId: string,

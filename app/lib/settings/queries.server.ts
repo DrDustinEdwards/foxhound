@@ -7,18 +7,15 @@ import {
   activePrimaryConnectionWhere,
 } from "~/lib/stripe/connections.server";
 
-// Settings read models.
+type AccountRow = typeof accounts.$inferSelect;
 
-export type AccountRow = typeof accounts.$inferSelect;
-
-/** The full account row, or null if the id does not resolve (should not
- *  happen for a session-derived accountId; the caller 404s defensively). */
+/** The full account row, or null if the id does not resolve (the caller 404s). */
 export async function getAccount(db: Db, accountId: string): Promise<AccountRow | null> {
   const rows = await db.select().from(accounts).where(eq(accounts.id, accountId)).limit(1);
   return rows[0] ?? null;
 }
 
-export interface SettingsConnection {
+interface SettingsConnection {
   id: string;
   name: string | null;
   stripeUserId: string;
@@ -27,9 +24,8 @@ export interface SettingsConnection {
 }
 
 /**
- * Every Stripe connection on the account, live and disconnected, oldest first. They are selected
- * here anyway so the route can tell "this account never connected" from "this account disconnected
- * everything", which drives two different empty states.
+ * Every Stripe connection on the account, live and disconnected, oldest first, so the route can
+ * tell "never connected" from "disconnected everything" (two different empty states).
  */
 export async function listAccountConnections(
   db: Db,
@@ -65,7 +61,7 @@ export async function listConnectionHealth(db: Db, accountId: string) {
     .where(activeConnectionWhere(accountId));
 }
 
-export interface SenderSettingsConnection {
+interface SenderSettingsConnection {
   id: string;
   senderName: string | null;
   /** `reply_to_email`, the Reply-To on customer mail. */
@@ -89,16 +85,13 @@ export async function getPrimarySenderConnection(
   return rows[0] ?? null;
 }
 
-export interface MerchantContext {
+interface MerchantContext {
   merchantIndustry: string | null;
   primaryCustomerType: string | null;
   merchantMrrSelfReportedCents: number | null;
 }
 
-/**
- * The three merchant-context fields, and ONLY those three. A NARROW READER RATHER THAN
- * `getAccount`, deliberately.
- */
+/** The three merchant-context fields, and only those (an MCP tool returns them). */
 export async function getMerchantContext(
   db: Db,
   accountId: string,
@@ -115,7 +108,7 @@ export async function getMerchantContext(
   return rows[0] ?? null;
 }
 
-export interface PrimaryBrandVoices {
+interface PrimaryBrandVoices {
   id: string;
   /** The general `brand_voice`, the third rung of resolveBrandVoice. */
   general: string | null;

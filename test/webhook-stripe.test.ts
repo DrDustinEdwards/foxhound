@@ -171,20 +171,27 @@ describe("webhook batch builders", () => {
     expect(sqlOf(batch[3]).sql).toMatch(/insert into "recovered_payments"/i);
   });
 
-  it("dispute resolution batch snapshots the capped fee on a Foxhound-submitted win, none on a loss", () => {
-    const won = buildDisputeResolutionBatch(db, {
+  // A USD dispute: the cap needs no conversion.
+  const resolve = (overrides: {
+    stripeDisputeId: string;
+    won: boolean;
+    amountCents?: number;
+    foxhoundSubmitted?: boolean;
+  }) =>
+    buildDisputeResolutionBatch(db, {
       claim,
       accountId: "acc_1",
-      stripeDisputeId: "dp_1",
-      won: true,
       amountCents: 50_000,
       currency: "usd",
       foxhoundSubmitted: true,
-      // A USD dispute: the cap needs no conversion.
       cap: { capMinorUnits: DISPUTE_FEE_CAP_CENTS, rate: null, quoteId: null, quotedAt: null },
       capError: null,
       resolvedAt: now,
+      ...overrides,
     });
+
+  it("dispute resolution batch snapshots the capped fee on a Foxhound-submitted win, none on a loss", () => {
+    const won = resolve({ stripeDisputeId: "dp_1", won: true });
     expect(won.length).toBe(2);
     const wonUpdate = sqlOf(won[1]);
     expect(wonUpdate.sql).toMatch(/update .*disputes/i);
@@ -196,54 +203,18 @@ describe("webhook batch builders", () => {
     expect(wonUpdate.params).toContain(10_000);
 
     // 20% of $10,000 is capped down to $500.
-    const wonAtCap = buildDisputeResolutionBatch(db, {
-      claim,
-      accountId: "acc_1",
-      stripeDisputeId: "dp_2",
-      won: true,
-      amountCents: 10_000_00,
-      currency: "usd",
-      foxhoundSubmitted: true,
-      // A USD dispute: the cap needs no conversion.
-      cap: { capMinorUnits: DISPUTE_FEE_CAP_CENTS, rate: null, quoteId: null, quotedAt: null },
-      capError: null,
-      resolvedAt: now,
-    });
+    const wonAtCap = resolve({ stripeDisputeId: "dp_2", won: true, amountCents: 10_000_00 });
     expect(sqlOf(wonAtCap[1]).params).toContain(DISPUTE_FEE_CAP_CENTS);
 
-    const lost = buildDisputeResolutionBatch(db, {
-      claim,
-      accountId: "acc_1",
-      stripeDisputeId: "dp_3",
-      won: false,
-      amountCents: 50_000,
-      currency: "usd",
-      foxhoundSubmitted: true,
-      // A USD dispute: the cap needs no conversion.
-      cap: { capMinorUnits: DISPUTE_FEE_CAP_CENTS, rate: null, quoteId: null, quotedAt: null },
-      capError: null,
-      resolvedAt: now,
-    });
-    const lostUpdate = sqlOf(lost[1]);
+    const lostUpdate = sqlOf(resolve({ stripeDisputeId: "dp_3", won: false })[1]);
     expect(lostUpdate.params).toContain("resolved_lost");
     expect(lostUpdate.params).not.toContain(10_000);
   });
 
   it("a won dispute Foxhound did NOT submit snapshots resolved_won but NO fee", () => {
-    const wonNotSubmitted = buildDisputeResolutionBatch(db, {
-      claim,
-      accountId: "acc_1",
-      stripeDisputeId: "dp_4",
-      won: true,
-      amountCents: 50_000,
-      currency: "usd",
-      foxhoundSubmitted: false,
-      // A USD dispute: the cap needs no conversion.
-      cap: { capMinorUnits: DISPUTE_FEE_CAP_CENTS, rate: null, quoteId: null, quotedAt: null },
-      capError: null,
-      resolvedAt: now,
-    });
-    const update = sqlOf(wonNotSubmitted[1]);
+    const update = sqlOf(
+      resolve({ stripeDisputeId: "dp_4", won: true, foxhoundSubmitted: false })[1],
+    );
     // Still records the WON outcome...
     expect(update.params).toContain("resolved_won");
     // ...but snapshots no fee: the 20% amount ($100 = 10_000) is absent, so the

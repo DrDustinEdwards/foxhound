@@ -1,6 +1,7 @@
 import { ALERT_METRICS, ALERT_DIRECTIONS } from "~/lib/constants";
 import type { AlertDirection, AlertMetric } from "~/lib/constants";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import { currencySign } from "~/lib/money/totals";
 
 // The alert metric vocabulary, in a CLIENT-SAFE module because the create form renders it. Nothing here
 // touches the database.
@@ -51,12 +52,12 @@ export function alertMetricLabel(metric: string): string {
 }
 
 /**
- * Threshold as the merchant reads it: currency for cents metrics, "25%" for the recovery rate, a
- * bare number otherwise.
+ * Threshold as the merchant reads it: the account's currency for cents metrics (stored in its minor
+ * unit), "25%" for the recovery rate, a bare number otherwise.
  */
-export function formatThresholdValue(metric: string, value: number): string {
+export function formatThresholdValue(metric: string, value: number, currency: string): string {
   if (isCentsMetric(metric)) {
-    return formatMoneyShort(value, "usd");
+    return formatMoneyShort(value, currency);
   }
   if (metric === PERCENT_METRIC) return `${value}%`;
   return String(value);
@@ -65,8 +66,13 @@ export function formatThresholdValue(metric: string, value: number): string {
 /** Mapped rather than echoed, so no stored value reaches the page. */
 const CONDITION_WORD: Record<AlertDirection, string> = { above: "above", below: "below" };
 
-export function alertShortCondition(direction: string, metric: string, value: number): string {
-  return `${conditionWord(direction)} ${formatThresholdValue(metric, value)}`;
+export function alertShortCondition(
+  direction: string,
+  metric: string,
+  value: number,
+  currency: string,
+): string {
+  return `${conditionWord(direction)} ${formatThresholdValue(metric, value, currency)}`;
 }
 
 /** The word for a stored direction. The action only stores "above" or
@@ -76,12 +82,18 @@ function conditionWord(direction: string): string {
   return isAlertDirection(direction) ? CONDITION_WORD[direction] : "crosses";
 }
 
-export function alertConditionLabel(metric: string, direction: string, value: number): string {
-  return `${alertMetricLabel(metric)} ${alertShortCondition(direction, metric, value)}`;
+export function alertConditionLabel(
+  metric: string,
+  direction: string,
+  value: number,
+  currency: string,
+): string {
+  return `${alertMetricLabel(metric)} ${alertShortCondition(direction, metric, value, currency)}`;
 }
 
-export function alertThresholdPrefix(metric: string): string | null {
-  return isCentsMetric(metric) ? "$" : null;
+/** The threshold box's sign for a cents metric: the account currency's own. */
+export function alertThresholdPrefix(metric: string, currency: string): string | null {
+  return isCentsMetric(metric) ? currencySign(currency) : null;
 }
 
 export function alertThresholdSuffix(metric: string): string | null {
@@ -95,4 +107,4 @@ export function alertFormMetric(requested: string | null): AlertMetric {
 }
 
 export { ALERT_METRICS };
-export type { AlertDirection, AlertMetric };
+export type { AlertDirection };

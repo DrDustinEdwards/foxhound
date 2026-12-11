@@ -1,3 +1,6 @@
+import { formatMoney } from "@dustinedwards/site-runtime/money";
+
+import { loadSlackCustomer, postToSlack, resolveSlackTarget } from "~/lib/notify/slack.server";
 import { isEmailStep, isRetryStep } from "~/lib/recovery/schedule";
 import {
   afterPermanentFailure,
@@ -8,9 +11,9 @@ import {
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
 
-// Step-run deciders: the pure brain of the recovery engine. Given a step's side-effect outcome, decide the
-// recovery_steps patch and whether a recovery must be recorded. executeRetryStep and executeEmailStep wrap
-// these with the live Stripe/email calls and persistence.
+// Step-run deciders: given a step's side-effect outcome, decide the recovery_steps patch and whether a recovery
+// must be recorded. executeRetryStep and executeEmailStep wrap these with the live Stripe and email calls and
+// persistence, and both post to Slack through notifySlack.
 
 export type StepAction = "retry" | "email";
 
@@ -76,4 +79,28 @@ export function decideEmailStep(
   return attempt.permanent
     ? afterPermanentFailure(step.attemptCount, error, now)
     : afterTransientFailure(step.attemptCount, error, now);
+}
+
+/** Post a step's Slack event. The gate runs first (demo account, toggle off, no webhook), so the customer is read
+ *  only for an account that will receive a post. Never throws. */
+export async function notifySlack(
+  env: Env,
+  ctx: { accountId: string; failedPaymentId: string; amountCents: number; currency: string },
+  event: { type: "email_sent" | "payment_recovered"; stepType: string },
+): Promise<void> {
+  const target = await resolveSlackTarget(env, ctx.accountId);
+  if (target.status !== "ready") return;
+  const customer = await loadSlackCustomer(
+    env,
+    ctx.accountId,
+    ctx.failedPaymentId,
+    "Unknown customer",
+  );
+  if (!customer) return;
+  await postToSlack(target.webhookUrl, {
+    ...event,
+    customerEmail: customer.customerEmail,
+    customerName: customer.customerName,
+    amount: formatMoney(ctx.amountCents, ctx.currency),
+  });
 }

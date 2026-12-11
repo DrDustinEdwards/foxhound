@@ -3,13 +3,9 @@ import { visibleSelection } from "capsomer/behavior/bulk-bar";
 import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import type { ManualActionOutcome } from "./manual-actions.server";
 
-// The client-safe half of bulk actions. Everything here is pure: no db, no bindings, no fetch. The only import is a TYPE, which erases.
+// The client-safe half of bulk actions: pure, and importing nothing from a .server module but a type.
 
-/**
- * The intents a BULK submission may carry. The ceiling bounded how many; it could not bound which.
- * Neither is reachable from the interface, which is exactly why only a server-side allow-list
- * closes it.
- */
+/** The intents a bulk submission may carry, checked on the server against a hand-made POST. */
 export const BULK_ACTION_INTENTS = ["trigger", "mark_recovered", "cancel"] as const;
 export type BulkActionIntent = (typeof BULK_ACTION_INTENTS)[number];
 
@@ -62,7 +58,7 @@ export function isBulkRefusal(
   return "refused" in value;
 }
 
-/** Map one dispatcher outcome onto a per-item result. NOTHING IS FOLDED. */
+/** Map one dispatcher outcome onto a per-item result. */
 export function toItemResult(id: string, outcome: ManualActionOutcome): BulkItemResult {
   if (outcome.ok) {
     return {
@@ -91,8 +87,7 @@ export function toItemResult(id: string, outcome: ManualActionOutcome): BulkItem
   }
 }
 
-/** Failures first, then successes, each group in input order (the surface itemises with failures
- *  surfaced first). */
+/** Failures first, then successes, each group in input order. */
 export function orderForDisplay(results: readonly BulkItemResult[]): BulkItemResult[] {
   return [...results.filter((r) => !r.ok), ...results.filter((r) => r.ok)];
 }
@@ -105,9 +100,8 @@ export function failedIds(results: readonly BulkItemResult[]): string[] {
 }
 
 /**
- * The ACTIONABLE subset of the payments list's selection: selected, on screen (Capsomer's
- * visibleSelection, so a filter can never leave a hidden row counted or sent), and active. This is the ONLY set a bulk action may act on, so the label is true by
- * definition rather than by coincidence.
+ * The set a bulk action acts on: selected, on screen (Capsomer's visibleSelection, so a filter can never leave a
+ * hidden row counted or sent), and active.
  */
 export function actionableSelection(
   selected: ReadonlySet<string>,

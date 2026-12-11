@@ -80,6 +80,19 @@ export function readInvoiceLineItems(db: Db, invoiceId: string) {
     .where(eq(billingLineItems.invoiceId, invoiceId));
 }
 
+/** The Stripe line inputs for committed line items, with the same per-line keys the first attempt used. */
+export function stripeLinesFromRows(
+  rows: Awaited<ReturnType<typeof readInvoiceLineItems>>,
+  ctx: { accountId: string; periodKey: string; currency: string },
+): PlatformInvoiceLineInput[] {
+  return rows.map((row) => ({
+    type: row.type,
+    amountCents: row.amountCents,
+    description: row.description ?? row.type,
+    idempotencyKey: lineItemIdempotencyKey(row, ctx),
+  }));
+}
+
 /**
  * Re-read one invoice's committed line items and rebuild the Stripe input from
  * them. Used after the money batch commits, because a guarded line can decline
@@ -90,18 +103,10 @@ export async function readCommittedInvoice(
   opts: { invoiceId: string; accountId: string; currency: string; periodKey: string },
 ): Promise<{ totalCents: number; lineItemCount: number; lines: PlatformInvoiceLineInput[] }> {
   const rows = await readInvoiceLineItems(db, opts.invoiceId);
-
-  const lines: PlatformInvoiceLineInput[] = rows.map((row) => ({
-    type: row.type,
-    amountCents: row.amountCents,
-    description: row.description ?? "",
-    idempotencyKey: lineItemIdempotencyKey(row, opts),
-  }));
-
   return {
     totalCents: rows.reduce((sum, row) => sum + row.amountCents, 0),
     lineItemCount: rows.length,
-    lines,
+    lines: stripeLinesFromRows(rows, opts),
   };
 }
 
@@ -191,10 +196,8 @@ export function buildBillingInvoiceBatch(db: Db, input: InvoiceBatchInput): Buil
     createdAt: input.createdAt,
   });
 
-  // The invoice row carries the JS total, then the last statement in the batch
-  // replaces it with the sum of the lines that ACTUALLY landed. Without this a
-  // withdrawn line would leave the invoice overstated by exactly its fee, which
-  // is the same defect one level up.
+  // The last statement replaces the JS total with the sum of the lines that actually landed, so a
+  // withdrawn line never leaves the invoice overstated.
   const batch: MoneyWriteBatch = [
     invoiceInsert,
     ...lineItems,

@@ -9,32 +9,17 @@ import { mergeEvidence, readDisputeIntakeContext } from "./context.server";
 import { buildDisputeIntakeBatch } from "~/lib/webhooks/dispute-batches";
 import { resolveDisputedRecovery } from "~/lib/webhooks/lookups";
 
-//   1. The claim key is `manual_dispute:{stripeDisputeId}` (MANUAL_CLAIM_PREFIX
-//      below). The Stripe dispute id is nature's idempotency key for this
-//      object: it is stable, it is the thing being imported, and it is the same
-//      value however many times the merchant clicks. Two clicks collapse in the
-//      per-account money DO, whose seen-set and whose webhook_events unique
-//      index both key on it.
-//   2. The write goes through buildDisputeIntakeBatch, the SAME batch builder
-//      the charge.dispute.created webhook uses, so a manually imported dispute
-//      is indistinguishable downstream from a webhook-imported one: same
-//      pending_review state, same drafted evidence rows, same conditional
-//      recovered_payments.disputed_at stamp excluding the underlying recovery
-//      from billing.
-//   3. `disputes_stripe_dispute_uq` is the database backstop. When the two
-//      paths race, their CLAIM keys differ (this prefix against the Stripe
-//      event id), so the claim cannot collide; the dispute INSERT collides
-//      instead, the whole atomic batch rolls back, and SerialMoneyCommitter
-//      reads the unique violation as applied=false. Manual-then-webhook and
-//      webhook-then-manual therefore converge on ONE row whichever arrives
-//      first. That index is not added here: it has existed since migration
-//      0000 and was verified present in production D1 (3ad240ed) this session.
-
-/**
- * The manual-import claim key prefix. Exported so a test asserts the KEY the
- * code derives rather than re-deriving one of its own.
- */
-const MANUAL_CLAIM_PREFIX = "manual_dispute:";
+// Importing one dispute by its Stripe id, for a dispute the webhook missed.
+//   1. The claim key is `manual_dispute:{stripeDisputeId}`: stable however many
+//      times the merchant clicks, so two clicks collapse in the per-account
+//      money DO, whose seen-set and webhook_events unique index both key on it.
+//   2. The write goes through buildDisputeIntakeBatch, the same builder the
+//      charge.dispute.created webhook uses, so an imported dispute is
+//      indistinguishable downstream from a webhook-imported one.
+//   3. `disputes_stripe_dispute_uq` is the backstop when the two paths race:
+//      their claim keys differ, so the dispute INSERT collides instead, the
+//      batch rolls back, and SerialMoneyCommitter reads it as applied=false.
+//      Either order converges on one row.
 
 /**
  * The webhook_events.event_type recorded for a manual import, so the claim row
@@ -49,7 +34,7 @@ export const MANUAL_CLAIM_EVENT_TYPE = "foxhound.dispute.manual_import";
  * the same key and collapse to one row.
  */
 export function manualImportClaimKey(stripeDisputeId: string): string {
-  return `${MANUAL_CLAIM_PREFIX}${stripeDisputeId}`;
+  return `manual_dispute:${stripeDisputeId}`;
 }
 
 export type ManualImportResult =
@@ -116,6 +101,7 @@ export async function importDisputeFromStripe(
     chargeId: fields.chargeId,
     customerId: linked?.failedPayment.stripeCustomerId ?? null,
     amountCents: fields.amountCents,
+    currency: fields.currency,
     reason: fields.reason,
   });
   const facts = withStripeFacts(

@@ -23,6 +23,7 @@ import {
   type InvoicePaymentObservation,
   type RawBillingLineObservation,
 } from "./signals";
+import { accountMoneyCurrency } from "./directory.server";
 import { buildMrrSnapshotFields, type ChurnReason, type CustomerMrrPoint } from "./mrr";
 import {
   discountedItemCents,
@@ -214,6 +215,21 @@ export interface AccountSyncResult {
   error: string | null;
 }
 
+/** The result of a run that synced no customer. */
+function noSyncResult(
+  accountId: string,
+  fields: Partial<Pick<AccountSyncResult, "truncated" | "error">> = {},
+): AccountSyncResult {
+  return {
+    accountId,
+    customersProcessed: 0,
+    snapshotWritten: false,
+    truncated: false,
+    error: null,
+    ...fields,
+  };
+}
+
 /** Runs the deterministic sync for one account: upserts every Stripe customer's customer_context row and
  *  writes one mrr_snapshots row. A no-op when the account has no active Stripe connection, never an error. */
 export async function runIntelligenceSyncForAccount(
@@ -224,21 +240,10 @@ export async function runIntelligenceSyncForAccount(
   const db = getDb(env);
   const connection = await findActiveConnection(db, accountId);
   if (!canReachConnection(connection)) {
-    return {
-      accountId,
-      customersProcessed: 0,
-      snapshotWritten: false,
-      truncated: false,
-      error: null,
-    };
+    return noSyncResult(accountId);
   }
 
-  const [account] = await db
-    .select({ currency: accounts.currency })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .limit(1);
-  const currency = account?.currency ?? "usd";
+  const currency = await accountMoneyCurrency(db, accountId);
 
   const stripe = await reachConnection(env, connection);
 
@@ -325,13 +330,7 @@ export async function runIntelligenceSyncForAccount(
 
   // Nothing to snapshot: no customers and no prior snapshot would just record an all-zero row.
   if (currentPoints.length === 0 && !hasPriorSnapshot) {
-    return {
-      accountId,
-      customersProcessed: 0,
-      snapshotWritten: false,
-      truncated,
-      error: null,
-    };
+    return noSyncResult(accountId, { truncated });
   }
   // A scan cut off at the cap saw only part of the customers, so its MRR row would chart a drop that never
   // happened. The run reports truncated and the charts keep the last complete day.
@@ -425,22 +424,10 @@ export async function runIntelligenceSyncForAllAccounts(
       const revoked = (err as { code?: string }).code === "account_invalid";
       const connection = revoked ? await findActiveConnection(db, id) : null;
       if (connection && (await disconnectConnectionLocal(db, id, connection.id, new Date(nowMs)))) {
-        results.push({
-          accountId: id,
-          customersProcessed: 0,
-          snapshotWritten: false,
-          truncated: false,
-          error: null,
-        });
+        results.push(noSyncResult(id));
         continue;
       }
-      results.push({
-        accountId: id,
-        customersProcessed: 0,
-        snapshotWritten: false,
-        truncated: false,
-        error: errorMessage(err),
-      });
+      results.push(noSyncResult(id, { error: errorMessage(err) }));
       console.error(`intelligence sync failed for account ${id}:`, errorMessage(err));
     }
   }

@@ -26,10 +26,7 @@ export function categoryBadgeTone(category: DeclineCategory): BadgeTone {
   return "success"; // soft, network: both silently retryable
 }
 
-// Single source of truth for the category status badge shown on both the
-// decline-codes hub (index.tsx, grouped by category) and each individual code
-// page (code.tsx). A single shared map makes that class of divergence
-// structurally impossible going forward.
+// The category's status badge, on the decline-codes hub and on each code's page.
 export const CATEGORY_STATUS_LABEL: Record<DeclineCategory, string> = {
   soft: "Retries automatically",
   network: "Retries automatically",
@@ -50,7 +47,7 @@ export function recoveryApproach(view: DeclineCodeView): string {
     return "This code means the cardholder went to their bank and revoked the standing authorization for recurring charges, an explicit instruction to stop. Foxhound treats it as a hard stop rather than a recovery to push on: no retry runs (the bank has blocked charges) and no multi-step dunning sequence goes out. Instead a single, respectful email offers a clean choice, cancel and let the subscription end, or add a fresh payment method if they meant to keep it. After that one message the sequence holds, so a customer who chose to leave is never chased.";
   }
   if (view.category === "unknown") {
-    return "This code has no dedicated bucket in the recovery engine's classification sets, so it fails closed rather than defaulting to a silent retry: no repeat charge runs against a code Foxhound cannot classify. Recovery goes straight to the same email sequence expired cards get, carrying the hosted card-update link, until this code earns its own bucket.";
+    return "This code has no dedicated bucket in the recovery engine's classification sets, so it fails closed rather than defaulting to a silent retry: no repeat charge runs against a code Foxhound cannot classify. Recovery goes straight to an email-only sequence carrying the hosted card-update link, until this code earns its own bucket.";
   }
   // soft, network (retryable === true)
   return "A Foxhound-scheduled silent retry runs first, timed for the specific decline pattern rather than an immediate repeat. If the retry succeeds, the customer never sees anything happened. If it does not, Foxhound moves to a dunning email sequence across the following weeks, written in the merchant's own brand voice, with a hosted card-update link on every email as a passive fallback channel.";

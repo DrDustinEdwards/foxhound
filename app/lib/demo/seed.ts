@@ -81,13 +81,12 @@ import { resolveDemoMemberships } from "./session";
 /** Run a list of write statements as batched transactions (<=50 per batch). */
 async function runBatched(db: Db, statements: BatchItem<"sqlite">[]): Promise<void> {
   for (const group of chunked(statements, 50)) {
-    if (group.length === 0) continue;
     await db.batch(group as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
   }
 }
 
 /**
- * What makes each demo business its own: its customer base, its disputes, its
+ * What makes each demo business its own: its customer base, its disputes,
  * and the plan a net-new disputed customer is on. Everything else is built by
  * the same builders for both.
  */
@@ -237,7 +236,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     .map((c) =>
       db.insert(predictions).values({
         id: `dpred_${c.stripeCustomerId}`,
-        accountId: accountId,
+        accountId,
         stripeCustomerId: c.stripeCustomerId,
         score: c.healthScore ?? 0,
         horizonDays: 30,
@@ -292,7 +291,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     recovery.expiringCardAlerts.map((row) => db.insert(expiringCardAlerts).values(row)),
   );
 
-  // 4b) Recommended actions, by the same rules the nightly run uses, over
+  // 4) Recommended actions, by the same rules the nightly run uses, over
   //     the rows just written: the demo is firewalled out of the nightly run,
   //     so without this /intelligence/recommendations would have nothing to read.
   const subjects = intelligence.customerContext.map((c) => ({
@@ -318,7 +317,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     ),
   );
 
-  // 4) Disputes: the business's dispute set, with evidence + approvals for the
+  // 5) Disputes: the business's dispute set, with evidence + approvals for the
   //    Foxhound-submitted ones (app/lib/demo/disputes-seed.ts).
   await runBatched(
     db,
@@ -347,7 +346,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     ),
   );
 
-  // 5) Intelligence: mrr_snapshots (12 monthly points) + demo alert rules.
+  // 6) Intelligence: mrr_snapshots (12 monthly points) + demo alert rules.
   await runBatched(
     db,
     intelligence.mrrSnapshots.map((row) => db.insert(mrrSnapshots).values(row)),
@@ -361,10 +360,10 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     intelligence.alertHistory.map((row) => db.insert(alertHistory).values(row)),
   );
 
-  // 6) Intelligence report narrative (the merchants' template, NEVER an AI call).
+  // 7) Intelligence report narrative (the merchants' template, NEVER an AI call).
   await db.insert(intelligenceReports).values(narrative.report);
 
-  // 7) Billing ledger: one finalized invoice covering the billable subset of
+  // 8) Billing ledger: one finalized invoice covering the billable subset of
   //    this run's own recoveries + disputes. isBillableRecoveryRow/
   //    isBillableDisputeRow (app/lib/billing/billable-predicates.ts) are the
   //    exact row-level rules app/db/billable.ts's live query encodes, factored
@@ -385,7 +384,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     const invoiceId = `${business.idPrefix}inv_0`;
     await db.insert(billingInvoices).values({
       id: invoiceId,
-      accountId: accountId,
+      accountId,
       currency: "usd",
       periodStart: new Date(now.getTime() - 30 * DAY_MS),
       periodEnd: now,
@@ -405,7 +404,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
         db.insert(billingLineItems).values({
           id: `dli_recovery_${r.id}`,
           invoiceId,
-          accountId: accountId,
+          accountId,
           type: "recovery_fee",
           currency: "usd",
           amountCents: fee,
@@ -423,7 +422,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
         db.insert(billingLineItems).values({
           id: `dli_dispute_${d.id}`,
           invoiceId,
-          accountId: accountId,
+          accountId,
           type: "dispute_fee",
           currency: "usd",
           amountCents: fee,

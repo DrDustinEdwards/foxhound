@@ -28,7 +28,9 @@ import type { CurrencyAmount } from "~/lib/money/totals";
 import { BILLING_RUN_DAY_OF_MONTH, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
-// /billing's five sections: each a Panel, each list a row list, each status a Pill. Every number is Foxhound's own engine: rates from the fee constants, the day from the run's cron fields, amounts from the billing preview and the stored invoices. Read-only, apart from the one existing action the payment method button posts to. Text is on the five sizes (0.8125rem is label, 0.6875rem micro, 0.9375rem body).
+// /billing's sections: each a Panel, each list a row list, each status a Pill. Every number is
+// Foxhound's own engine: rates from the fee constants, the day from the run's cron fields, amounts
+// from the billing preview and the stored invoices. Read-only, apart from the payment method button.
 
 const INVOICE_DAY = ordinal(BILLING_RUN_DAY_OF_MONTH);
 
@@ -56,11 +58,6 @@ function Amounts({
       ))}
     </span>
   );
-}
-
-/** A credit note issued since against the fee (PRICING.md rev 5), shown on the row so a credited fee never reads as simply charged. */
-function creditSuffix(creditedCents: number, currency: string): string {
-  return creditedCents > 0 ? ` · Credited: ${formatMoney(creditedCents, currency)}` : "";
 }
 
 /** An inset summary box (bordered, rounded) inside a section. Capsomer has no key-value block for a panel body; this composes one from Foxhound's tokens. */
@@ -112,17 +109,45 @@ function InvoiceRef({ url, stripeId }: { url: string | null; stripeId: string | 
   return null;
 }
 
-/** A fee row's status pill and its invoice link. */
-function FeeRowActions({
+type FeeRowFields = Pick<
+  RecoveryHistoryRow,
+  | "currency"
+  | "feeCents"
+  | "creditedCents"
+  | "statusLabel"
+  | "statusTone"
+  | "invoiceUrl"
+  | "stripeInvoiceId"
+>;
+
+/** One fee row: `lead` and the fee, any credit note issued since against it (PRICING.md rev 5, so a credited fee never reads as simply charged), its status pill and its invoice link. */
+function FeeRow({
   row,
+  title,
+  href,
+  lead,
 }: {
-  row: Pick<RecoveryHistoryRow, "statusLabel" | "statusTone" | "invoiceUrl" | "stripeInvoiceId">;
+  row: FeeRowFields;
+  title: string;
+  href: string;
+  lead: string;
 }) {
+  const credit =
+    row.creditedCents > 0 ? ` · Credited: ${formatMoney(row.creditedCents, row.currency)}` : "";
   return (
-    <span className="cap-cluster" data-gap="4">
-      <StatusPill label={row.statusLabel} tone={row.statusTone} />
-      <InvoiceRef url={row.invoiceUrl} stripeId={row.stripeInvoiceId} />
-    </span>
+    <Row
+      variant="outline"
+      title={title}
+      href={href}
+      renderLink={routerRenderLink}
+      detail={`${lead}: ${formatMoney(row.feeCents, row.currency)}${credit}`}
+      actions={
+        <span className="cap-cluster" data-gap="4">
+          <StatusPill label={row.statusLabel} tone={row.statusTone} />
+          <InvoiceRef url={row.invoiceUrl} stripeId={row.stripeInvoiceId} />
+        </span>
+      }
+    />
   );
 }
 
@@ -186,14 +211,12 @@ export function RecoverySection({
       ) : (
         <RowList label="Recovery invoices" gap="sm">
           {rows.map((r) => (
-            <Row
+            <FeeRow
               key={r.invoiceId}
-              variant="outline"
+              row={r}
               title={r.periodLabel}
               href={`/billing/invoices/${r.invoiceId}`}
-              renderLink={routerRenderLink}
-              detail={`Recovered: ${formatMoneyShort(r.recoveredCents, r.currency)} · Fee: ${formatMoney(r.feeCents, r.currency)}${creditSuffix(r.creditedCents, r.currency)}`}
-              actions={<FeeRowActions row={r} />}
+              lead={`Recovered: ${formatMoneyShort(r.recoveredCents, r.currency)} · Fee`}
             />
           ))}
         </RowList>
@@ -214,10 +237,9 @@ export function DisputeFeesSection({
   rows: DisputeFeeRow[];
 }) {
   const stateNote = billingStateNote(accountBillingState);
-  // Disputes needs no enabling in Foxhound (every account has it, app/lib/nav/manifest.ts), so the active branch is always the one shown.
   return (
     <Panel
-      title="Dispute Fees"
+      title="Dispute fees"
       meta={`${DISPUTE_FEE_PERCENT}% of disputes won, capped at ${DISPUTE_FEE_CAP_LABEL} each`}
       footer={
         // PRICING.md: "$500, converted at Stripe's rate on the day the dispute resolves".
@@ -240,14 +262,12 @@ export function DisputeFeesSection({
       ) : (
         <RowList label="Dispute fees" gap="sm">
           {rows.map((r) => (
-            <Row
+            <FeeRow
               key={r.key}
-              variant="outline"
+              row={r}
               title={`Dispute won: ${formatMoneyShort(r.disputeAmountCents, r.currency)}`}
               href={`/disputes/${r.disputeId}`}
-              renderLink={routerRenderLink}
-              detail={`Fee (${r.feeCapped ? "capped" : `${DISPUTE_FEE_PERCENT}%`}): ${formatMoney(r.feeCents, r.currency)}${creditSuffix(r.creditedCents, r.currency)}`}
-              actions={<FeeRowActions row={r} />}
+              lead={`Fee (${r.feeCapped ? "capped" : `${DISPUTE_FEE_PERCENT}%`})`}
             />
           ))}
         </RowList>

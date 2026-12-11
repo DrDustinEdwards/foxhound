@@ -30,10 +30,10 @@ const CRITICAL_ALERT_TEMPLATE = "alert_critical_customers";
 /** The platform speaks, never the merchant's sender. */
 const ALERT_FROM_NAME = "Foxhound";
 
-/** Every cents metric as US dollars (two decimals); anything else as the bare number. */
-function formatAlertValue(metric: string, value: number): string {
+/** Every cents metric in the account's currency, its own decimals; anything else as the bare number. */
+function formatAlertValue(metric: string, value: number, currency: string): string {
   if (isCentsMetric(metric)) {
-    return formatMoney(value, "usd");
+    return formatMoney(value, currency);
   }
   return String(value);
 }
@@ -48,6 +48,7 @@ export interface AlertMailContent {
 /** The threshold alert's subject, sentence and button. Pure. */
 export function thresholdAlertContent(
   firing: AlertFiring,
+  currency: string,
   baseUrl: string,
   now: Date,
 ): AlertMailContent {
@@ -59,8 +60,8 @@ export function thresholdAlertContent(
     notice: {
       title: subject,
       body: [
-        `${label} is currently ${formatAlertValue(firing.metric, firing.actualValue)}, ` +
-          `which is ${firing.direction} your threshold of ${formatAlertValue(firing.metric, firing.thresholdValue)}.`,
+        `${label} is currently ${formatAlertValue(firing.metric, firing.actualValue, currency)}, ` +
+          `which is ${firing.direction} your threshold of ${formatAlertValue(firing.metric, firing.thresholdValue, currency)}.`,
       ],
       action: { label: "View dashboard", url: `${baseUrl}/recovery/dashboard` },
     },
@@ -68,11 +69,11 @@ export function thresholdAlertContent(
   };
 }
 
-function thresholdAlertSlackText(firing: AlertFiring): string {
+function thresholdAlertSlackText(firing: AlertFiring, currency: string): string {
   const label = alertMetricLabel(firing.metric);
   return (
-    `Foxhound alert: ${label} is ${formatAlertValue(firing.metric, firing.actualValue)}, ` +
-    `which is ${firing.direction} your threshold of ${formatAlertValue(firing.metric, firing.thresholdValue)}.`
+    `Foxhound alert: ${label} is ${formatAlertValue(firing.metric, firing.actualValue, currency)}, ` +
+    `which is ${firing.direction} your threshold of ${formatAlertValue(firing.metric, firing.thresholdValue, currency)}.`
   );
 }
 
@@ -81,7 +82,7 @@ function customerWord(count: number): string {
 }
 
 /** The critical customers alert's subject and body; the bold first line is the notice's title. "of 33 or below"
- *  matches the `health_score <= 33` check, and no em dash is used (monthly.server.ts). Pure. */
+ *  matches the `health_score <= 33` check. */
 export function criticalCustomersContent(
   count: number,
   baseUrl: string,
@@ -178,21 +179,17 @@ async function sendAlertMail(
     idempotencyKey: string;
   },
 ): Promise<EmailJobResult> {
-  return processEmailJob(
-    env,
-    {
-      accountId: input.accountId,
-      to: input.to,
-      ...input.content,
-      template: input.template,
-      audience: "merchant",
-      unsubscribeToken: "",
-      physicalAddress: "",
-      idempotencyKey: input.idempotencyKey,
-      cronRunId: null,
-    },
-    null,
-  );
+  return processEmailJob(env, {
+    accountId: input.accountId,
+    to: input.to,
+    ...input.content,
+    template: input.template,
+    audience: "merchant",
+    unsubscribeToken: "",
+    physicalAddress: "",
+    idempotencyKey: input.idempotencyKey,
+    cronRunId: null,
+  });
 }
 
 /** Notify one threshold alert firing on its channel: email when the channel is email and the account has a
@@ -202,6 +199,7 @@ export async function notifyThresholdAlert(
   env: Env,
   target: AlertTarget,
   firing: AlertFiring,
+  currency: string,
   firedAt: Date,
 ): Promise<AlertNotifyOutcome> {
   try {
@@ -211,7 +209,7 @@ export async function notifyThresholdAlert(
       const result = await sendAlertMail(env, {
         accountId: firing.accountId,
         to: target.notificationEmail,
-        content: thresholdAlertContent(firing, appOrigin(env), firedAt),
+        content: thresholdAlertContent(firing, currency, appOrigin(env), firedAt),
         template: THRESHOLD_ALERT_TEMPLATE,
         idempotencyKey: `alert:${firing.alertId}:${firedAt.getTime()}`,
       });
@@ -222,7 +220,7 @@ export async function notifyThresholdAlert(
       const slack = await postAlertToSlack(
         firing.accountId,
         target.slackWebhookUrl,
-        thresholdAlertSlackText(firing),
+        thresholdAlertSlackText(firing, currency),
       );
       return { channel: "slack", sent: slack.status === "posted", slack };
     }

@@ -1,15 +1,10 @@
 import { BILLABLE_ATTRIBUTION_KINDS, RECOVERY_MATURITY_MS } from "~/lib/constants";
 
-// Pure row-level billable predicates, factored out so app/db/billable.ts's SQL
-// and any in-memory caller (currently only app/lib/demo/seed.ts) can never
-// diverge on what counts as billable. Both sources draw the attribution
-// allow-list from the SAME constant (BILLABLE_ATTRIBUTION_KINDS), so a new
-// attribution kind added to the schema cannot silently become billable in one
-// place and not the other.
+// Pure row-level billable predicates for in-memory callers, kept in step with app/db/billable.ts's SQL.
+// Both draw the attribution allow-list from BILLABLE_ATTRIBUTION_KINDS.
 
 export interface BillableRecoveryRow {
-  // `undefined` (a Drizzle insert row that never set the column) is treated the
-  // same as an unrecognized kind below: fail closed, never billable.
+  // `undefined` (an insert row that never set it) fails closed: never billable.
   attributionKind?: string;
   recoveredAt: Date;
   refundedAt?: Date | null;
@@ -18,12 +13,9 @@ export interface BillableRecoveryRow {
 }
 
 /**
- * Mirrors app/db/billable.ts's billableRecoveryRowConditions: attributed to a
- * Foxhound action (the allow-list, not a deny-list: a kind absent from
- * BILLABLE_ATTRIBUTION_KINDS is never billable, fail-closed), matured past the
- * 30-day window, and not refunded/disputed/soft-deleted. `== null` deliberately
- * treats both null and undefined as "not set" (Drizzle insert rows may omit an
- * unset nullable column entirely; the DB stores NULL either way).
+ * Mirrors billableRecoveryRowConditions: attributed to a Foxhound action (an
+ * allow-list), matured, and not refunded, disputed or soft-deleted. `== null`
+ * treats an omitted column like NULL.
  */
 export function isBillableRecoveryRow(row: BillableRecoveryRow, asOfMs: number): boolean {
   const maturityCutoffMs = asOfMs - RECOVERY_MATURITY_MS;
@@ -45,13 +37,9 @@ export interface BillableDisputeRow {
 }
 
 /**
- * Mirrors app/db/billable.ts's billableDisputeRowConditions PLUS the
- * dispute_approvals inner join getBillableDisputes adds around it: won,
- * resolved by `asOfMs`, AND Foxhound actually submitted it (submitted_at set
- * AND an approval row exists), AND its fee is stored (an unpriced win waits).
- * `hasApproval` stands in for that join since a caller working from in-memory
- * rows has no join to perform; pass whether a dispute_approvals row exists for
- * this dispute id.
+ * Mirrors billableDisputeRowConditions plus getBillableDisputes' dispute_approvals
+ * join: won, resolved by `asOfMs`, submitted by Foxhound, and priced (an unpriced
+ * win waits). `hasApproval` stands in for the join.
  */
 export function isBillableDisputeRow(
   dispute: BillableDisputeRow,

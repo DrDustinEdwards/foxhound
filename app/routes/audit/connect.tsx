@@ -74,7 +74,7 @@ export function loader({ request, context }: Route.LoaderArgs) {
 export async function action({ request, context }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
 
-  // The shared limiter, USED UNCHANGED: 10 per hour on `audit-connect:{ip}`. Fail-open like every other caller.
+  // 10 an hour on `audit-connect:{ip}`; fails open.
   const allowed = await isIpWithinRateLimit(env, request, "audit-connect", RATE_LIMIT_AUDIT);
   if (!allowed) return redirect("/audit/connect?error=rate_limited");
 
@@ -82,14 +82,14 @@ export async function action({ request, context }: Route.ActionArgs) {
     return redirect("/audit/connect?error=failed");
   }
 
-  // THE EXISTING STATE SHAPE WITH A NEW ACTION, not a parallel implementation. The cookie is the audit's own (`audit_oauth_state`), so a merchant with a half-finished /connect in another tab keeps it.
+  // The audit's own state cookie (`audit_oauth_state`), so a merchant with a half-finished /connect in another tab keeps theirs.
   const state = buildConnectState(AUDIT_ACTION);
   return redirect(buildAuditAuthorizeUrl(env, state), {
     headers: { "Set-Cookie": setAuditStateCookie(state) },
   });
 }
 
-/** The frame: `flex items-center justify-center px-4 py-[60px]` around one `w-full max-w-[480px]` card with `p-12`. The card is Capsomer's panel through its HTML contract, body only, because the React Panel always draws an h2 header band and this page's one heading is its h1. The wrapper puts the parts in Capsomer's amber family with Foxhound's neutrals (.fh-cap). The inner div adds 36px by 32px to the panel body's 12px by 16px, which is 48px on every side at every width, as the sign-in card does. */
+/** One centered card: Capsomer's panel through its HTML contract, body only, because the React Panel always draws an h2 header band and this page's one heading is its h1. */
 function AuditConnectFrame({ children }: { children: ReactNode }) {
   return (
     <div className="fh-auditconnect-row">

@@ -1,10 +1,5 @@
 /* The parts only the free audit's pages (/audit, its connect step and results) use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-audit-link-2 {
-    transition-property: opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 500ms;
-  }
   .fh-audit-wrap {
     margin-inline: auto;
     max-width: 680px;
@@ -57,7 +52,7 @@
     background-color: var(--accent);
   }
   .fh-audit-link {
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     --cap-btn-fs: var(--title-6);
     --cap-btn-h: 3.5rem;
   }
@@ -74,6 +69,9 @@
     color: var(--blue);
   }
   .fh-audit-link-2 {
+    transition-property: opacity;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 500ms;
     display: inline-flex;
     min-height: 1.5rem;
     align-items: center;

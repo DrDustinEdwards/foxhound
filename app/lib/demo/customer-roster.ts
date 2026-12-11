@@ -161,39 +161,34 @@ function buildAnonymousCustomer(
   };
 }
 
-// Teamflow target: 200 customers total.
-//   Tiers: 100 Starter (50%), 60 Growth (30%), 40 Scale (20%).
-//   Scripted: 1 Starter (Sycamore), 3 Growth (Harborline, Northpoint,
-//             Pinecrest), 3 Scale (Acme, Bluewave, Lakeside) = 7 total.
-//   Anonymous slots: 99 Starter + 57 Growth + 37 Scale = 193.
-const TEAMFLOW_ANON_PER_TIER: Record<DemoTier, number> = {
-  starter: 99,
-  growth: 57,
-  scale: 37,
-  pro: 0,
-  hobby: 0,
-};
+interface RosterSpec {
+  seedPrefix: string;
+  /** Anonymous customer ids are `cus_<idSlug>_001` and on. */
+  idSlug: string;
+  /** Anonymous slots per tier, built in this key order. */
+  anonPerTier: Partial<Record<DemoTier, number>>;
+  /** Percent of anonymous customers named as companies rather than people. */
+  companyBiasPct: number;
+  prefixes: readonly string[];
+  suffixes: readonly string[];
+}
 
-export function buildTeamflowBase(now: Date = new Date()): DemoCustomer[] {
-  const seedPrefix = "teamflow:v2";
-  const scripted = teamflowScripted(now);
+function buildBase(spec: RosterSpec, scripted: DemoCustomer[], now: Date): DemoCustomer[] {
   const reservedNames = new Set(scripted.map((c) => c.customerName));
   const anonymous: DemoCustomer[] = [];
   let seq = 1;
-  const tiers: DemoTier[] = ["starter", "growth", "scale"];
-  for (const tier of tiers) {
-    const count = TEAMFLOW_ANON_PER_TIER[tier];
+  for (const [tier, count] of Object.entries(spec.anonPerTier) as [DemoTier, number][]) {
     for (let i = 0; i < count; i++) {
-      const customerId = `cus_teamflow_${String(seq).padStart(3, "0")}`;
+      const customerId = `cus_${spec.idSlug}_${String(seq).padStart(3, "0")}`;
       seq++;
       anonymous.push(
         buildAnonymousCustomer(
-          seedPrefix,
+          spec.seedPrefix,
           customerId,
           tier,
-          50,
-          TEAMFLOW_COMPANY_PREFIXES,
-          TEAMFLOW_COMPANY_SUFFIXES,
+          spec.companyBiasPct,
+          spec.prefixes,
+          spec.suffixes,
           now,
           reservedNames,
         ),
@@ -203,44 +198,38 @@ export function buildTeamflowBase(now: Date = new Date()): DemoCustomer[] {
   return [...scripted, ...anonymous];
 }
 
+// Teamflow target: 200 customers total.
+//   Tiers: 100 Starter (50%), 60 Growth (30%), 40 Scale (20%).
+//   Scripted: 1 Starter (Sycamore), 3 Growth (Harborline, Northpoint,
+//             Pinecrest), 3 Scale (Acme, Bluewave, Lakeside) = 7 total.
+//   Anonymous slots: 99 Starter + 57 Growth + 37 Scale = 193.
+const TEAMFLOW_ROSTER: RosterSpec = {
+  seedPrefix: "teamflow:v2",
+  idSlug: "teamflow",
+  anonPerTier: { starter: 99, growth: 57, scale: 37 },
+  companyBiasPct: 50,
+  prefixes: TEAMFLOW_COMPANY_PREFIXES,
+  suffixes: TEAMFLOW_COMPANY_SUFFIXES,
+};
+
+export function buildTeamflowBase(now: Date = new Date()): DemoCustomer[] {
+  return buildBase(TEAMFLOW_ROSTER, teamflowScripted(now), now);
+}
+
 // Bolt target: 200 customers total.
 //   Tiers: 120 Pro (60%), 80 Hobby (40%). No Starter/Growth/Scale.
 //   Scripted: 3 Pro (Hilltop, Driftwave, Corepath), 1 Hobby (Stillwater) = 4.
 //   Anonymous slots: 117 Pro + 79 Hobby = 196.
-const BOLT_ANON_PER_TIER: Record<DemoTier, number> = {
-  starter: 0,
-  growth: 0,
-  scale: 0,
-  pro: 117,
-  hobby: 79,
+// Bolt is dev tools, so its names lean 60% toward companies.
+const BOLT_ROSTER: RosterSpec = {
+  seedPrefix: "bolt:v2",
+  idSlug: "bolt",
+  anonPerTier: { pro: 117, hobby: 79 },
+  companyBiasPct: 60,
+  prefixes: BOLT_COMPANY_PREFIXES,
+  suffixes: BOLT_COMPANY_SUFFIXES,
 };
 
 export function buildBoltBase(now: Date = new Date()): DemoCustomer[] {
-  const seedPrefix = "bolt:v2";
-  const scripted = boltScripted(now);
-  const reservedNames = new Set(scripted.map((c) => c.customerName));
-  const anonymous: DemoCustomer[] = [];
-  let seq = 1;
-  const tiers: DemoTier[] = ["pro", "hobby"];
-  for (const tier of tiers) {
-    const count = BOLT_ANON_PER_TIER[tier];
-    for (let i = 0; i < count; i++) {
-      const customerId = `cus_bolt_${String(seq).padStart(3, "0")}`;
-      seq++;
-      // Bolt is dev tools: bias 60% toward company names.
-      anonymous.push(
-        buildAnonymousCustomer(
-          seedPrefix,
-          customerId,
-          tier,
-          60,
-          BOLT_COMPANY_PREFIXES,
-          BOLT_COMPANY_SUFFIXES,
-          now,
-          reservedNames,
-        ),
-      );
-    }
-  }
-  return [...scripted, ...anonymous];
+  return buildBase(BOLT_ROSTER, boltScripted(now), now);
 }

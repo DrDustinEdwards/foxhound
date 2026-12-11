@@ -1,15 +1,12 @@
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { askModel, REWRITE } from "~/lib/ai/client";
-import { PLAIN_WRITING_PROMPT, retryStockPhrasing } from "~/lib/ai/plain-writing";
+import { retryStockPhrasing } from "~/lib/ai/plain-writing";
 import { AUDIT_SUMMARY_MAX_TOKENS, MODEL_AUDIT_SUMMARY } from "~/lib/constants";
 
 import type { AuditResult } from "./types";
 import { AUDIT_SUMMARY_FALLBACK, buildAuditSummaryPrompt, sanitizeSummary } from "./summary";
 
-// The audit summary's one call, through site-runtime's caller
-// (~/lib/ai/client). Phase (c).
-//
-// NEVER THROWS INTO THE ENGINE.
+// The audit summary's one model call (~/lib/ai/client). Never throws: every failure is the fallback.
 
 export type AuditSummaryOutcome =
   | { source: "model"; summary: string }
@@ -28,12 +25,11 @@ export async function generateAuditSummary(
   }
 
   try {
-    // The audit can run before any Foxhound account exists, so its cost row has
-    // none.
-    const prompt = `${buildAuditSummaryPrompt(result)}\n\n${PLAIN_WRITING_PROMPT}`;
+    const prompt = buildAuditSummaryPrompt(result);
     const call = async (instruction = ""): Promise<string> => {
       const answer = await askModel(
         env,
+        // The audit can run before any Foxhound account exists, so its cost row has none.
         { source: "audit_summary", accountId: null },
         {
           model: MODEL_AUDIT_SUMMARY,
@@ -45,10 +41,8 @@ export async function generateAuditSummary(
       if (!answer.ok) throw new Error(`the model call failed: ${answer.kind}`);
       return sanitizeSummary(answer.text);
     };
-    // One retry when the summary reads as machine-written
-    // (ai/plain-writing.ts).
+    // One retry when the summary reads as machine-written (ai/plain-writing.ts).
     const summary = await retryStockPhrasing(await call(), (text) => text, call);
-    // An empty reply is a failure wearing a success.
     if (!summary) {
       return {
         source: "fallback",

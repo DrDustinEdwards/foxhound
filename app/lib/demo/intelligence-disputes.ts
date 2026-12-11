@@ -1,7 +1,6 @@
 import type { DisputeInsert } from "./disputes-seed";
-import { seededInt } from "./customer-base";
+import { seededInt, type TrajectoryPoint } from "./customer-base";
 import { DAY_MS } from "~/lib/constants";
-import type { TrajectoryPoint } from "./intelligence-seed";
 
 // Dispute-only customers (net-new: a demo business's disputes mostly belong to
 // customers not otherwise in its 200-customer base. A disputed customer who IS

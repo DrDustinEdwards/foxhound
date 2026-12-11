@@ -142,7 +142,11 @@ describe("dispute context and triage from Stripe", () => {
     });
     expect(context.subscriptionJson?.status).toBe("active");
 
-    const triage = calculateTriage(context, 5000, "fraudulent", false);
+    const triage = calculateTriage(
+      context,
+      { amountCents: 5000, currency: "usd", reason: "fraudulent" },
+      false,
+    );
     expect(triage).toEqual({
       recommendation: "fight",
       confidence: 85,
@@ -178,24 +182,12 @@ describe("dispute context and triage from Stripe", () => {
     });
     expect(context.priorChargesCount).toBe(0);
     expect(context.avsResult).toBeNull();
-    expect(calculateTriage(context, 3000, "general", false).recommendation).toBe("accept");
-  });
-});
-
-describe("the AVS half of the fraud triage", () => {
-  const fraud = (avsResult: string) =>
-    calculateTriage(
-      { ...emptyDisputeContext("cus_1"), priorChargesCount: 3, avsResult, cvvResult: "pass" },
-      5000,
-      "fraudulent",
-      false,
-    ).confidence;
-
-  it("claims AVS and CVV both passed only when no address check failed", () => {
-    expect(fraud("line1:pass zip:pass")).toBe(85);
-    expect(fraud("line1:n/a zip:pass")).toBe(85);
-    expect(fraud("line1:fail zip:pass")).toBe(65);
-    expect(fraud("line1:pass zip:fail")).toBe(65);
+    expect(
+      calculateTriage(context, { amountCents: 3000, currency: "usd", reason: "general" }, false),
+    ).toMatchObject({
+      recommendation: "accept",
+      reasoning: expect.stringMatching(/^Dispute amount under \$50\.00\./),
+    });
   });
 
   it("takes the name and email from the Stripe customer when the charge carries none", async () => {
@@ -209,13 +201,42 @@ describe("the AVS half of the fraud triage", () => {
   });
 });
 
+describe("the AVS half of the fraud triage", () => {
+  const fraud = (avsResult: string) =>
+    calculateTriage(
+      { ...emptyDisputeContext("cus_1"), priorChargesCount: 3, avsResult, cvvResult: "pass" },
+      { amountCents: 5000, currency: "usd", reason: "fraudulent" },
+      false,
+    ).confidence;
+
+  it("claims AVS and CVV both passed only when no address check failed", () => {
+    expect(fraud("line1:pass zip:pass")).toBe(85);
+    expect(fraud("line1:n/a zip:pass")).toBe(85);
+    expect(fraud("line1:fail zip:pass")).toBe(65);
+    expect(fraud("line1:pass zip:fail")).toBe(65);
+  });
+});
+
+describe("the small-dispute rule", () => {
+  it.each([
+    ["usd", 4999, "accept", "Dispute amount under $50.00."],
+    ["jpy", 4999, "accept", "Dispute amount under ¥5,000."],
+    ["jpy", 5000, "fight", "Default: marginal case."],
+  ])("%s %i: %s", (currency, amountCents, recommendation, start) => {
+    const triage = calculateTriage(
+      emptyDisputeContext(),
+      { amountCents, currency, reason: "general" },
+      false,
+    );
+    expect(triage.recommendation).toBe(recommendation);
+    expect(triage.reasoning.startsWith(start)).toBe(true);
+  });
+});
+
 describe("humanCardCheck", () => {
-  it("words the AVS pair as production stores it, not as machine text", () => {
+  it("words the stored AVS pair and a bare check, the CVV, not as machine text", () => {
     expect(humanCardCheck("line1:pass zip:fail")).toBe("Address Pass, ZIP Fail");
     expect(humanCardCheck("line1:n/a zip:pass")).toBe("Address Not checked, ZIP Pass");
-  });
-
-  it("still words a bare check, the CVV", () => {
     expect(humanCardCheck("pass")).toBe("Pass");
     expect(humanCardCheck(null)).toBe("Unavailable");
   });

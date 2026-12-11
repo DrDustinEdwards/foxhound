@@ -25,8 +25,8 @@ import { GET_BILLING_TOOL } from "./tools-billing.server";
 import { GET_SETTINGS_TOOL, UPDATE_SETTINGS_TOOL } from "./tools-settings.server";
 import { MANAGE_ALERTS_TOOL } from "./tools-alerts.server";
 
-// The merchant tools: twelve whole-job tools named foxhound_{action}_{resource}, ten read and two write, each with all
-// four behavior hints set honestly. Read and write are never one tool. Design: capsid/research/design-mcp-servers.md
+// The merchant tools: whole-job tools named foxhound_{action}_{resource}, each with all four behavior hints set
+// honestly. Read and write are never one tool. Design: capsid/research/design-mcp-servers.md
 // section 5; foxhound_get_settings gives every writer a reader.
 // The account comes from the key and nowhere else: each executor receives the account the bearer token resolved to,
 // and no tool takes an account id as an argument. Every id an agent passes is proved to be this account's (rule 12.1):

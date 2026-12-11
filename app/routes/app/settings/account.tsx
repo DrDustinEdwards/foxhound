@@ -21,8 +21,7 @@ import {
 import { SettingsLayout } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
 import { account as authAccount, getDb, passkey } from "~/db";
-import { accountScope, authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { applyIntelligenceContext, MRR_ERROR } from "~/lib/settings/apply.server";
 import { buildAccountProfileUpdate } from "~/lib/settings/persist.server";
 import { getAccount } from "~/lib/settings/queries.server";
@@ -45,8 +44,6 @@ import {
   type ActionResult,
 } from "~/components/account-settings-parts";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // The three context fields feed the recovery email prompt ("Merchant context: ..." in recovery/email-generation.ts). They are written through applyIntelligenceContext, the one writer the merchant's agent tool shares, and the name through buildAccountProfileUpdate. "Cancel account" keeps billing records, and the record of recovered payments the fees are billed on. Sign out is a button that posts.
@@ -54,9 +51,8 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 export const meta = noindexMeta("My account - Foxhound");
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const account = await getAccount(getDb(env), auth.membership.accountId);
+  const { env, auth, db, accountId } = accountScope(context);
+  const account = await getAccount(db, accountId);
   if (!account) throw new Response("Not Found", { status: 404 });
   return {
     signIn: {
@@ -144,8 +140,7 @@ async function devicesOrStale(
 const SECURITY_HISTORY_SHOWN = 10;
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { env, auth, db, accountId, form } = await accountPost(context, request);
   // Changing the email, signing a device out and deleting the account: site-runtime's accountFormAction, the same on
   // every site (a sign-in from the last 10 minutes for each; a deletion runs Foxhound's hooks, then lands on "/").
   const shared = await accountFormAction(await getBetterAuth(env), request, form, {
@@ -177,7 +172,6 @@ export async function action({ request, context }: Route.ActionArgs) {
       const posted = (key: string) => (form.has(key) ? String(form.get(key)) : undefined);
       try {
         // ONE BATCH, all or nothing: the name's update rides in the context's batch. The context's MRR check refuses before anything is committed, so a refused save writes nothing, the name included.
-        const db = getDb(env);
         const result = await applyIntelligenceContext(
           db,
           accountId,
@@ -222,7 +216,6 @@ export async function action({ request, context }: Route.ActionArgs) {
         );
       }
       // Canceling an account is on the HUMAN-FOREVER denylist: no agent tool reaches it.
-      const db = getDb(env);
       const outcome = await cancelMerchant(env, accountId);
       // Move this session to another account the caller holds, if any. With none left, the marker is cleared and the app shell lands them on the signed-in empty state at /connect, as an accountless session does.
       const session = await getSession(env, request);
@@ -261,10 +254,10 @@ export default function AccountSettings({ loaderData, actionData }: Route.Compon
         <ProfileForm account={account} result={result?.intent === "profile" ? result : undefined} />
       </div>
 
-      <Appearance initial={theme ?? DEFAULT_THEME} isDemo={Boolean(isDemo)} />
+      <Appearance initial={theme} isDemo={isDemo} />
 
       <div className="fh-mt-7-5">
-        <SignInMethodsPanel initial={loaderData.signIn} isDemo={Boolean(isDemo)} />
+        <SignInMethodsPanel initial={loaderData.signIn} isDemo={isDemo} />
       </div>
 
       <div className="fh-mt-7-5">
@@ -274,7 +267,7 @@ export default function AccountSettings({ loaderData, actionData }: Route.Compon
             {isDemo ? null : <ChangeEmail result={result} />}
             <DangerZone
               cancelledAt={cancelledAt}
-              isOwner={Boolean(isOwner)}
+              isOwner={isOwner}
               ownedAccountNames={ownedAccountNames}
               result={result}
             />

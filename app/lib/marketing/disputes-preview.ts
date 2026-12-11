@@ -4,8 +4,6 @@ import type { Tone } from "~/lib/recovery/labels";
 // The shape of the /product/disputes preview data, shared by the server module that builds it and the components that draw it, so no
 // client module imports from a .server file. Every value is a plain string, number or boolean: it crosses the loader as JSON.
 
-type PreviewStateTone = Tone;
-
 export interface PreviewDisputeRow {
   id: string;
   customer: string;
@@ -13,7 +11,7 @@ export interface PreviewDisputeRow {
   amount: string;
   reason: string;
   stateLabel: string;
-  stateTone: PreviewStateTone;
+  stateTone: Tone;
   resolved: boolean;
   deadlineDays: number | null;
   deadlineUrgency: DeadlineUrgency;

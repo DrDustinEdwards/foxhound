@@ -45,6 +45,10 @@ const DEMO_REASON_ID = "efw-demo-reason";
 
 export type WarningActionResult = { ok: boolean; message: string };
 
+function refundTitle(w: WarningView): string {
+  return `Refund ${formatMoney(w.amountCents, w.currency)} to ${warningCustomerLabel(w)}?`;
+}
+
 function refundBody(w: WarningView): string[] {
   return [
     `Stripe refunds the full ${formatMoney(w.amountCents, w.currency)} charge ${w.stripeChargeId} to ${warningCustomerLabel(w)}, marked as fraudulent.`,
@@ -92,7 +96,7 @@ export function EarlyFraudWarnings({
         <div className="fh-mb-5">
           <ConfirmPage
             hidden={{ intent: "refund_warning", warning_id: pageConfirm.id }}
-            title={`Refund ${formatMoney(pageConfirm.amountCents, pageConfirm.currency)} to ${warningCustomerLabel(pageConfirm)}?`}
+            title={refundTitle(pageConfirm)}
             body={refundBody(pageConfirm)}
             action_label="Refund this charge"
             cancelHref={`/disputes/dashboard#${EARLY_FRAUD_WARNINGS_ANCHOR}`}
@@ -238,7 +242,7 @@ export function EarlyFraudWarnings({
       {shown ? (
         <ConfirmDialog
           open={confirming !== null}
-          title={`Refund ${formatMoney(shown.amountCents, shown.currency)} to ${warningCustomerLabel(shown)}?`}
+          title={refundTitle(shown)}
           body={refundBody(shown)}
           action="Refund this charge"
           perform={async () => {

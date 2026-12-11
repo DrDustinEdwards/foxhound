@@ -1,5 +1,4 @@
-// What /settings/stripe says after a disconnect posts. Try again or contact support.", and resets
-// the confirm. So it stays on the page.
+// What /settings/stripe says after a disconnect posts: a failure or a warning stays on the page.
 
 const DISCONNECT_FAILED = "Could not disconnect Stripe. Try again or contact support.";
 
@@ -10,7 +9,7 @@ export interface DisconnectResult {
   warning?: string;
 }
 
-export type DisconnectFeedback =
+type DisconnectFeedback =
   | { kind: "alert"; message: string }
   | { kind: "warning"; message: string }
   | null;

@@ -24,16 +24,16 @@ import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
-// /login: one card, "Welcome back", the line under it, the providers, the "or" rule, Email, the error, then "Don't have an account? Connect Stripe". The ways in are the family's one sign-in (site-runtime ./sign-in): a passkey first, Google and Apple, and an emailed link. The mechanism is Better Auth on D1.
+// /login: the family's one sign-in (site-runtime ./sign-in): a passkey first, Google and Apple, and an emailed link.
 
 export const meta = noindexMeta("Sign in - Foxhound");
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const params = new URL(request.url).searchParams;
-  // Where to land after signing in: next= through validateRedirect, which /oauth/authorize relies on to bring a signed-out merchant back to the consent page with every parameter. The checks are anchored (app/lib/auth/next-path.ts); anything else lands on /console.
+  // Where to land after signing in: /oauth/authorize relies on next= to bring a signed-out merchant back to the consent page with every parameter. Anything that is not a path on this site lands on /console.
   const next = safeNextPath(params.get("next"), { fallback: DEFAULT_NEXT_PATH });
-  // Same session read appShellMiddleware uses (guards.ts): a signed-in visitor hitting /login otherwise saw the sign-in form while the header already showed them authenticated. ?reauth (signInAgainIfStale) lets a signed-in person sign in again: adding a passkey or unlinking needs a sign-in from the last 10 minutes.
+  // A signed-in visitor goes on, unless ?reauth (signInAgainIfStale) asks for a fresh sign-in: adding a passkey or unlinking needs one from the last 10 minutes.
   const reauth = params.has(REAUTH_PARAM);
   const session = await getSession(env, request);
   if (session && !reauth) throw redirect(await signedInLanding(env, session, next));

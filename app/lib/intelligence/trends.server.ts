@@ -3,7 +3,9 @@
 import { and, asc, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
 import { customerContext, healthScoreHistory, mrrSnapshots, predictions, type Db } from "~/db";
 import { DAY_MS, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
-import { sampleEveryNth } from "./dashboard";
+import { dayKey } from "@dustinedwards/site-runtime/time";
+import type { ChurnRatePointLike } from "./churn";
+import { sampleEveryNth, type HealthDay } from "./dashboard";
 import { healthScoreBand, WATCH_CEILING, type HealthScoreBand } from "./health-band";
 import { accountMoneyCurrency, healthBandCondition } from "./directory.server";
 
@@ -71,20 +73,13 @@ const HEALTH_DISTRIBUTION_DAYS = 90;
 /** Every 7th day keeps the x axis readable across the window. */
 const HEALTH_DISTRIBUTION_SAMPLE_STRIDE = 7;
 
-export interface HealthDistributionDay {
-  date: string;
-  atRisk: number;
-  watch: number;
-  healthy: number;
-}
-
 /** Customer count per health band per UTC day, sampled, over the last 90 days. The bands are Foxhound's
  *  `healthScoreBand`, so a customer is never in a band the rest of the app does not put them in. */
 export async function getHealthDistribution(
   db: Db,
   accountId: string,
   nowMs: number,
-): Promise<HealthDistributionDay[]> {
+): Promise<HealthDay[]> {
   const cutoff = new Date(nowMs - HEALTH_DISTRIBUTION_DAYS * DAY_MS);
 
   const rows = await db
@@ -98,9 +93,9 @@ export async function getHealthDistribution(
     )
     .orderBy(asc(healthScoreHistory.recordedAt));
 
-  const byDay = new Map<string, HealthDistributionDay>();
+  const byDay = new Map<string, HealthDay>();
   for (const row of rows) {
-    const date = row.recordedAt.toISOString().split("T")[0];
+    const date = dayKey(row.recordedAt, "UTC");
     let day = byDay.get(date);
     if (!day) {
       day = { date, atRisk: 0, watch: 0, healthy: 0 };
@@ -134,12 +129,6 @@ interface ChurnHighRiskRow {
   mrrContributionCents: number;
 }
 
-interface ChurnRatePoint {
-  at: Date;
-  voluntaryPct: number | null;
-  involuntaryPct: number | null;
-}
-
 export interface ChurnView {
   /** What every MRR figure here is in: the account's currency. */
   currency: string;
@@ -148,7 +137,7 @@ export interface ChurnView {
   scoredMrrCents: number;
   scoredCustomerCount: number;
   topHighRisk: ChurnHighRiskRow[];
-  ratePoints: ChurnRatePoint[];
+  ratePoints: ChurnRatePointLike[];
   outcomes: PredictionOutcomeBand[];
 }
 
@@ -176,7 +165,7 @@ async function getPredictionOutcomes(db: Db, accountId: string): Promise<Predict
 /** Per-band customer counts and MRR, aggregated in SQL rather than in JS. */
 async function getChurnBands(db: Db, accountId: string): Promise<ChurnBand[]> {
   const bands: HealthScoreBand[] = ["at_risk", "watch", "healthy"];
-  const rows = await Promise.all(
+  return Promise.all(
     bands.map(async (band) => {
       const [row] = await db
         .select({
@@ -192,7 +181,6 @@ async function getChurnBands(db: Db, accountId: string): Promise<ChurnBand[]> {
       };
     }),
   );
-  return rows;
 }
 
 /** The churn-risk surface: MRR split across the three health bands, the highest-MRR at-risk customers, and the

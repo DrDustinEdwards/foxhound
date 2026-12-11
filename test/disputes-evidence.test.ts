@@ -28,16 +28,45 @@ describe("buildEvidenceFacts (grounded only in real records)", () => {
 
   it("only counts recovery_steps that actually executed, never a scheduled-but-unsent step", () => {
     const facts = buildEvidenceFacts(null, [
-      { stepType: "email_day1", executedAt: null, openedAt: null, clickedAt: null },
+      {
+        stepType: "email_day1",
+        executedAt: null,
+        openedAt: null,
+        clickedAt: null,
+        clickSuspectReason: null,
+      },
       {
         stepType: "email_day3",
         executedAt: new Date("2026-07-03T00:00:00.000Z"),
         openedAt: new Date("2026-07-03T12:00:00.000Z"),
         clickedAt: null,
+        clickSuspectReason: null,
       },
     ]);
     expect(facts.communications).toHaveLength(1);
     expect(facts.communications[0].stepType).toBe("email_day3");
+  });
+
+  it("never cites a click flagged suspect (a scanner or the honeypot) as the customer's", () => {
+    const sentAt = new Date("2026-07-03T00:00:00.000Z");
+    const clickedAt = new Date("2026-07-03T00:00:05.000Z");
+    const facts = buildEvidenceFacts(null, [
+      {
+        stepType: "email_day1",
+        executedAt: sentAt,
+        openedAt: null,
+        clickedAt,
+        clickSuspectReason: "too_fast",
+      },
+      {
+        stepType: "email_day3",
+        executedAt: sentAt,
+        openedAt: null,
+        clickedAt,
+        clickSuspectReason: null,
+      },
+    ]);
+    expect(facts.communications.map((c) => c.clickedAt)).toEqual([null, clickedAt]);
   });
 });
 

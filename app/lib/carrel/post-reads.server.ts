@@ -48,12 +48,11 @@ export async function findBacklinks(db: Db, id: string, slug: string) {
 }
 
 export async function listPostRevisions(db: Db, post: Post) {
-  const id = post.row.id;
   const { row } = post;
   const versions = await db
     .select()
     .from(blogPostVersions)
-    .where(eq(blogPostVersions.postId, id))
+    .where(eq(blogPostVersions.postId, row.id))
     .orderBy(desc(blogPostVersions.savedAt));
   return [
     {

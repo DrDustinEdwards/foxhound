@@ -1,30 +1,24 @@
-// The monthly audit email (monthly.server.ts split): the month-over-month
-// comparison and the rendered message. Pure; the cron sends it.
+// The monthly audit email: the month-over-month comparison and the rendered
+// message. Pure; the cron sends it.
 
 import type { Block } from "capsomer/email";
-import type { CurrencyCents } from "~/lib/audit/full-audit.server";
 import { formatBps } from "capsomer/behavior/format";
+import type { CurrencyAmount } from "~/lib/money/totals";
 import { formatTotals, SCOPE_UNREAD } from "~/lib/audit/render";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import type { AuditResult, MoneyTotals, ScopeOutcome } from "./types";
 import { percent } from "capsomer/behavior/meter";
 
-export interface CurrencyComparison {
+interface CurrencyComparison {
   currency: string;
   cents: number;
   changeCents: number | null;
 }
 
-/**
- * Compare this run's cumulative snapshot against the previous month's.
- *
- * PER CURRENCY, NEVER SUMMED ACROSS THEM. core.md records cross-currency
- * summing as a live data-correctness defect in Intelligence; this does not
- * repeat it.
- */
+/** Compare this run's cumulative snapshot against the previous month's, per currency, never summed across them. */
 export function compareTotals(
-  current: CurrencyCents[],
-  prior: CurrencyCents[] | null,
+  current: CurrencyAmount[],
+  prior: CurrencyAmount[] | null,
 ): CurrencyComparison[] {
   const priorByCurrency = new Map((prior ?? []).map((c) => [c.currency, c.cents]));
   const currentByCurrency = new Map(current.map((c) => [c.currency, c.cents]));
@@ -48,11 +42,8 @@ export const MONTHLY_AUDIT_TEMPLATE = "monthly_audit";
 
 /**
  * A figure, or the one sentence every audit surface uses for a scope that could
- * not be read.
- *
- * An email that coalesced it back to a
- * zero would tell a merchant they have no open disputes on the strength of a
- * Stripe call that failed.
+ * not be read: never a zero, which would report no open disputes on the
+ * strength of a Stripe call that failed.
  */
 function figure<T>(scope: ScopeOutcome<T>, render: (data: T) => string): string {
   return scope.ok ? render(scope.data) : SCOPE_UNREAD;
@@ -77,7 +68,7 @@ function moneyRows<T>(
   ];
 }
 
-export interface MonthlyAuditEmailInput {
+interface MonthlyAuditEmailInput {
   result: AuditResult;
   summary: string;
   runId: string;

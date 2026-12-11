@@ -3,20 +3,22 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { accounts, stripeConnections } from "~/db";
 
-// Settings writes are plain, non-money updates (account preferences, merchant context inputs), so a
-// direct db.update is the right primitive, not the money-write DO (gotcha #25: DO is for writes
-// that gate billing or are a webhook claim). Builders return the query unexecuted so they
-// compile-test against the schema the same way the money-write batch builders do.
+// Settings writes are plain updates, not money writes (they gate no billing and claim no webhook), so
+// not through the money-write DO. Builders return the statement unexecuted, for the caller's batch.
+//
+// SECURITY: a connectionId arrives from a client-POSTed field, so every connection write pins
+// account_id too (ownConnection): tenant isolation is DB-enforced, and a foreign id matches zero rows.
 
-export interface AccountProfileInput {
-  name: string;
+/** One connection, only when it is this account's. */
+export function ownConnection(accountId: string, connectionId: string) {
+  return and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId));
 }
 
-export function buildAccountProfileUpdate(db: Db, accountId: string, input: AccountProfileInput) {
+export function buildAccountProfileUpdate(db: Db, accountId: string, input: { name: string }) {
   return db.update(accounts).set({ name: input.name }).where(eq(accounts.id, accountId));
 }
 
-export interface NotificationSettingsInput {
+interface NotificationSettingsInput {
   notificationEmail: string | null;
   slackWebhookUrl: string | null;
   slackNotificationsEnabled: boolean;
@@ -33,7 +35,7 @@ export function buildNotificationSettingsUpdate(
   return db.update(accounts).set(input).where(eq(accounts.id, accountId));
 }
 
-export interface FeatureSettingsInput {
+interface FeatureSettingsInput {
   winbackNotificationsEnabled: boolean;
   expiringCardNotificationsEnabled: boolean;
   liveSendsEnabled?: boolean;
@@ -54,7 +56,7 @@ export function buildFeatureSettingsUpdate(db: Db, accountId: string, input: Fea
     .where(eq(accounts.id, accountId));
 }
 
-export interface IntelligenceContextInput {
+interface IntelligenceContextInput {
   merchantIndustry: string | null;
   primaryCustomerType: string | null;
   merchantMrrSelfReportedCents: number | null;
@@ -75,11 +77,7 @@ export function buildIntelligenceContextUpdate(
     .where(eq(accounts.id, accountId));
 }
 
-// Brand voice lives on stripe_connections (one row per connected Stripe account), not accounts
-// (gotcha #52-adjacent grounding: confirmed in schema.ts). SECURITY (account-scoping audit CRITICAL
-// #1): the connectionId arrives from a client-POSTed form field, so the WHERE MUST also pin
-// account_id, exactly like loadConnection does on the read side. Tenant isolation is DB-enforced
-// here, not caller-dependent: a foreign connectionId matches zero rows.
+/** The general brand voice, which lives on the connection (one row per connected Stripe account). */
 export function buildBrandVoiceUpdate(
   db: Db,
   accountId: string,
@@ -89,11 +87,10 @@ export function buildBrandVoiceUpdate(
   return db
     .update(stripeConnections)
     .set({ brandVoice })
-    .where(and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId)));
+    .where(ownConnection(accountId, connectionId));
 }
 
-/** Writes `brand_voice_samples` (the stored JSON, or NULL) and nothing else,
- *  with the same account pin as buildBrandVoiceUpdate. */
+/** Writes `brand_voice_samples` (the stored JSON, or NULL) and nothing else. */
 export function buildVoiceSamplesUpdate(
   db: Db,
   accountId: string,
@@ -103,28 +100,17 @@ export function buildVoiceSamplesUpdate(
   return db
     .update(stripeConnections)
     .set({ brandVoiceSamples })
-    .where(and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId)));
+    .where(ownConnection(accountId, connectionId));
 }
 
-// The sender settings on the connection.
-
-// SENDER_NAME_MAX_LENGTH lives in the client-safe sender-name.ts, because the
-// form renders it as maxLength and a .server import would ship drizzle in that
-// route client chunk. Re-exported so server callers have one import site.
-
-export interface SenderSettingsInput {
+interface SenderSettingsInput {
   /** Null is a real state, not a gap: the From header falls back to the account's name and delivers. */
   senderName: string | null;
   /** `reply_to_email`. */
   replyToEmail?: string | null;
 }
 
-/**
- * Writes `sender_name`, and `reply_to_email` when the input carries it, and NOTHING ELSE. SECURITY,
- * the same rule buildBrandVoiceUpdate carries: `connectionId` arrives from a client-POSTed field,
- * so the WHERE pins `account_id` too. Tenant isolation is DB-enforced, not caller-dependent, and a
- * foreign connectionId matches zero rows rather than overwriting another merchant's From header.
- */
+/** Writes `sender_name`, and `reply_to_email` when the input carries it, and NOTHING ELSE. */
 export function buildSenderSettingsUpdate(
   db: Db,
   accountId: string,
@@ -138,22 +124,17 @@ export function buildSenderSettingsUpdate(
         ? { senderName: input.senderName }
         : { senderName: input.senderName, replyToEmail: input.replyToEmail },
     )
-    .where(and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId)));
+    .where(ownConnection(accountId, connectionId));
 }
 
-export interface CategoryVoicesInput {
+interface CategoryVoicesInput {
   soft: string | null;
   expired: string | null;
   network: string | null;
   fraud: string | null;
 }
 
-/**
- * Writes the FOUR per-category voice columns and nothing else. The generic `brand_voice` is
- * NOT touched. SECURITY, the rule buildBrandVoiceUpdate and buildSenderSettingsUpdate carry:
- * `connectionId` arrives from a client-POSTed field, so the WHERE pins `account_id` and a foreign
- * id matches zero rows.
- */
+/** Writes the FOUR per-category voice columns and nothing else; the general `brand_voice` is not touched. */
 export function buildCategoryVoicesUpdate(
   db: Db,
   accountId: string,
@@ -168,5 +149,5 @@ export function buildCategoryVoicesUpdate(
       brandVoiceNetwork: input.network,
       brandVoiceFraud: input.fraud,
     })
-    .where(and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId)));
+    .where(ownConnection(accountId, connectionId));
 }

@@ -48,11 +48,7 @@ import { recommendOneCustomer } from "~/lib/intelligence/recommendations.server"
 import { RecommendationBanner } from "~/components/recommendation-banner";
 import type { Route } from "./+types/detail";
 import { disputeDetailAction } from "./detail.action.server";
-import {
-  FieldRow,
-  EvidenceFileForms,
-  EvidenceFiles,
-} from "../../../components/dispute-detail-parts";
+import { FieldRow, EvidenceFileForms, EvidenceFiles } from "~/components/dispute-detail-parts";
 import { DisputeApproval } from "~/components/dispute-approval";
 import { DisputeFindings } from "~/components/dispute-findings";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -197,7 +193,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
           if (saving) e.preventDefault();
         }}
       >
-        {saving ? "Saving…" : "Save draft"}
+        {saving ? "Saving..." : "Save draft"}
       </button>
       <span role="status" className="fh-tiny">
         {saveResult && "ok" in saveResult ? (
@@ -276,7 +272,6 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
       <RecommendationBanner prediction={prediction} surface="dispute" nowMs={nowMs} />
 
-      {/* 3. Timeline. */}
       <div className="fh-mb-6">
         <Panel title="Timeline">
           <ol className="fh-dispute-timeline">
@@ -307,7 +302,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                 if (drafting) e.preventDefault();
               }}
             >
-              {drafting ? "Drafting…" : "Draft response"}
+              {drafting ? "Drafting..." : "Draft response"}
             </button>
             <span role="status" className="fh-tiny">
               {draftError ? <Status tone="crit">{draftError}</Status> : null}

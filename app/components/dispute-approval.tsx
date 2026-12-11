@@ -66,7 +66,7 @@ export function DisputeApproval({
               {approval ? (
                 <p className="fh-soft">{ACCEPT_UNAVAILABLE_APPROVED_LINE}</p>
               ) : (
-                // "Accept dispute", then in its place the line, "Yes, accept" and "Cancel". Opening lands on Cancel, so a second Enter cannot concede the dispute.
+                // Opening lands on Cancel, so a second Enter cannot concede the dispute.
                 <InlineConfirm
                   form={Form}
                   size="default"
@@ -77,7 +77,7 @@ export function DisputeApproval({
                   closeHref="?"
                   defaultOpen={acceptOpen}
                   pending={accepting}
-                  pendingLabel="Accepting…"
+                  pendingLabel="Accepting..."
                 >
                   <input type="hidden" name="intent" value="accept" />
                 </InlineConfirm>
@@ -97,7 +97,7 @@ export function DisputeApproval({
               : "No approval record."}
           </p>
           {resolved ? (
-            <p className="fh-dispute-help-text fh-text">
+            <p className="fh-text">
               {state === "resolved_won"
                 ? dispute.resolvedFeeCents != null
                   ? `Won. Fee of ${formatMoney(dispute.resolvedFeeCents, dispute.resolvedFeeCurrency ?? dispute.currency)} billed at the next monthly run.`

@@ -26,7 +26,9 @@ const CALLS_HEADING_ID = "admin-mcps-calls-heading";
 // A link in a table cell is given a 24 px target (WCAG 2.2, 2.5.8).
 const LINK = "fh-row-link";
 
-// The MCP part of /admin/operations: the figures first, then Capsomer tables with sentence-case words, relative times with the exact time on hover, and a pending and an empty state on every list. Tools are read from the merchant MCP's live registry. The Admin API key is issued and revoked here and nowhere else, behind Access; merchant keys are the merchants', in Settings. No stored key material is read (app/lib/admin/mcps.server.ts).
+// The MCP part of /admin/operations: the figures, then the keys, tools and recent calls. Tools are
+// read from the merchant MCP's live registry. The Admin API key is issued and revoked here and
+// nowhere else, behind Access. No stored key material is read (app/lib/admin/mcps.server.ts).
 export function AdminMcpPanels({
   data: { summary, keys, calls, tools },
   reading,
@@ -175,7 +177,7 @@ function KeyRow({ apiKey: k }: { apiKey: AdminApiKeyRow }) {
   return (
     <tr>
       <th scope="row" className="fh-regular">
-        {k.label ?? <span className="fh-quiet">Unlabelled</span>}
+        {k.label ?? <span className="fh-quiet">Unlabeled</span>}
       </th>
       <td data-label="Scope">{scopeWords(k.scope)}</td>
       <td data-label="Account">
@@ -258,9 +260,7 @@ function CallRow({ call: c }: { call: AdminMcpCallRow }) {
         <AccountLink id={c.accountId} name={c.accountName} />
       </td>
       <td data-label="Key">
-        {c.keyLabel ?? (
-          <span className="fh-quiet">{c.keyFound ? "Unlabelled" : "Removed key"}</span>
-        )}
+        {c.keyLabel ?? <span className="fh-quiet">{c.keyFound ? "Unlabeled" : "Removed key"}</span>}
       </td>
       <td data-label="Outcome">
         <Status tone={c.outcome === "ok" ? "ok" : "crit"}>{outcomeWords(c.outcome)}</Status>

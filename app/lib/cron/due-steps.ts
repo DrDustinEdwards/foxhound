@@ -11,10 +11,12 @@ import { inList } from "@dustinedwards/site-runtime/d1";
 import { type Db, accounts, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
 import {
   DEMO_ACCOUNT_ID_PREFIX,
+  FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
   RECOVERY_TICK_LIMIT,
 } from "~/lib/constants";
 import type { EmailStepContext } from "~/lib/engine/execute-step";
+import { accountCurrencyOf } from "~/lib/money/totals";
 import type { RetryStepContext } from "~/lib/engine/retry-step";
 import { HAND_PAID_COPY, ONE_TIME_COPY } from "~/lib/recovery/email-template";
 import { isOneTimePayment, KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
@@ -22,7 +24,7 @@ import { isRetryStep } from "~/lib/recovery/schedule";
 import { readVoiceSamples } from "~/lib/recovery/voice-samples";
 
 // The recovery tick's sweep of due recovery_steps, run through runScheduledJobs (run.ts), which owns overlap, enabled and min-interval gating.
-//   - Exactly-once: executors are idempotent (Stripe idempotency key, conditional executed_at claim); invoice.payment_succeeded is the sole recovery recorder (execute-step.ts).
+//   - Exactly-once: executors are idempotent (Stripe idempotency key, conditional executed_at claim); a recovery is recorded only by recovery-write.ts.
 //   - Isolation: each step has its own try/catch.
 //   - Stop: only steps whose parent failed_payment is 'active' are selected, at most one per payment per tick (silent-first ordering is in the schedule).
 //   - Termination: a step must reach a terminal result or be rescheduled, or it is re-selected forever (see recordMissingTokenAttempt). Finished sequences flip to failed_unrecovered (flipExhaustedSequences), its only writer.
@@ -68,7 +70,7 @@ export async function queryExhaustedSequences(env: Env, limit: number): Promise<
     .innerJoin(accounts, eq(accounts.id, failedPayments.accountId))
     .where(
       and(
-        eq(failedPayments.status, "active"),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
         isNull(failedPayments.deletedAt),
         accountProcessingEligibleCondition(),
         notExists(
@@ -76,11 +78,7 @@ export async function queryExhaustedSequences(env: Env, limit: number): Promise<
             .select({ one: recoverySteps.id })
             .from(recoverySteps)
             .where(
-              and(
-                eq(recoverySteps.failedPaymentId, failedPayments.id),
-                isNull(recoverySteps.deletedAt),
-                stepPendingCondition(),
-              ),
+              and(eq(recoverySteps.failedPaymentId, failedPayments.id), stepPendingCondition()),
             ),
         ),
       ),
@@ -102,7 +100,12 @@ export function buildExhaustedSequenceFlip(db: Db, failedPaymentIds: string[], n
   return db
     .update(failedPayments)
     .set({ status: FAILED_PAYMENT_STATUS_UNRECOVERED, resolvedAt: now })
-    .where(and(inList(failedPayments.id, failedPaymentIds), eq(failedPayments.status, "active")));
+    .where(
+      and(
+        inList(failedPayments.id, failedPaymentIds),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+      ),
+    );
 }
 
 /** One due step joined to the context the executors need. */
@@ -139,6 +142,8 @@ export interface DueStepRow {
   merchantIndustry: string | null;
   primaryCustomerType: string | null;
   merchantMrrCents: number | null;
+  /** accounts.currency, which merchantMrrCents is in. */
+  merchantCurrency: string | null;
   brandVoiceSoft: string | null;
   brandVoiceExpired: string | null;
   brandVoiceNetwork: string | null;
@@ -195,6 +200,7 @@ function selectStepRows(db: Db) {
       merchantIndustry: accounts.merchantIndustry,
       primaryCustomerType: accounts.primaryCustomerType,
       merchantMrrCents: accounts.merchantMrrSelfReported,
+      merchantCurrency: accounts.currency,
       brandVoiceSoft: stripeConnections.brandVoiceSoft,
       brandVoiceExpired: stripeConnections.brandVoiceExpired,
       brandVoiceNetwork: stripeConnections.brandVoiceNetwork,
@@ -217,7 +223,7 @@ export async function queryDueRecoverySteps(env: Env, now: Date): Promise<DueSte
     .where(
       and(
         stepDueCondition(now),
-        eq(failedPayments.status, "active"),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
         accountProcessingEligibleCondition(),
       ),
     )
@@ -257,7 +263,7 @@ export async function queryStepForManualTrigger(
       and(
         eq(recoverySteps.id, stepId),
         eq(recoverySteps.accountId, accountId),
-        eq(failedPayments.status, "active"),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
         accountProcessingEligibleCondition(),
       ),
     )
@@ -276,7 +282,7 @@ export async function queryPendingRetryStepsForCustomer(
       and(
         eq(recoverySteps.accountId, accountId),
         eq(failedPayments.stripeCustomerId, stripeCustomerId),
-        eq(failedPayments.status, "active"),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
         isNull(failedPayments.deletedAt),
         stepPendingCondition(),
         accountProcessingEligibleCondition(),
@@ -331,6 +337,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     merchantIndustry: row.merchantIndustry,
     primaryCustomerType: row.primaryCustomerType,
     merchantMrrCents: row.merchantMrrCents,
+    merchantMrrCurrency: accountCurrencyOf(row.merchantCurrency),
     brandVoiceSoft: row.brandVoiceSoft,
     brandVoiceExpired: row.brandVoiceExpired,
     brandVoiceNetwork: row.brandVoiceNetwork,

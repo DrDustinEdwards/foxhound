@@ -21,7 +21,7 @@ import {
   slicePage,
 } from "./tool-input";
 
-/** A recovery step on the wire, a PICK for the same reason: the row carries the email Foxhound wrote (`aiSubject`,
+/** A recovery step on the wire is a pick, not the row: the row carries the email Foxhound wrote (`aiSubject`,
  *  `aiBodyHtml`, `customBody`, greeting the customer by name) and send error text that can carry their address.
  *  Returns what ran, when, what happened and how the customer engaged, never the letter itself. */
 function stepForAgent(row: RecoveryStepRow) {

@@ -27,8 +27,6 @@ vi.mock("~/lib/email/send", async (importOriginal) => ({
   },
 }));
 
-vi.mock("~/lib/email/suppression", () => ({ isSuppressed: async () => false }));
-
 const { processEmailJob, buildEmailSendRow } = await import("~/lib/email/dispatch");
 const { sendResultToAttempt } = await import("~/lib/engine/execute-step");
 
@@ -67,8 +65,8 @@ describe("the same key twice sends once", () => {
   it("sends once and leaves one row, while a different key still sends", async () => {
     const { db } = await seed();
 
-    const first = await processEmailJob({} as Env, job(), null);
-    const second = await processEmailJob({} as Env, job(), null);
+    const first = await processEmailJob({} as Env, job());
+    const second = await processEmailJob({} as Env, job());
 
     expect(first.status).toBe("sent");
     // Not a failure: the mail is accounted for, so the step must not retry with a fresh key.
@@ -78,7 +76,7 @@ describe("the same key twice sends once", () => {
     expect(await db.select().from(emailSends)).toHaveLength(1);
 
     // A backoff retry uses a new key (`stepId:attemptCount`) and is a real send.
-    const other = await processEmailJob({} as Env, job({ idempotencyKey: "step_1:1" }), null);
+    const other = await processEmailJob({} as Env, job({ idempotencyKey: "step_1:1" }));
     expect(other.status).toBe("sent");
     expect(sent).toHaveLength(2);
   });
@@ -89,7 +87,7 @@ describe("a provider throw", () => {
     const { db } = await seed();
     sendBehavior.mode = "throw";
 
-    const result = await processEmailJob({} as Env, job(), null);
+    const result = await processEmailJob({} as Env, job());
 
     expect(result.status).toBe("failed");
     expect(result.retryable).toBe(true);
@@ -105,10 +103,10 @@ describe("a provider throw", () => {
   it("a recorded refusal may be retried, and still leaves exactly one row", async () => {
     const { db } = await seed();
     sendBehavior.mode = "throw";
-    await processEmailJob({} as Env, job(), null);
+    await processEmailJob({} as Env, job());
 
     sendBehavior.mode = "ok";
-    const second = await processEmailJob({} as Env, job(), null);
+    const second = await processEmailJob({} as Env, job());
 
     expect(second.status).toBe("sent");
     const rows = await db.select().from(emailSends);
@@ -127,7 +125,6 @@ describe("the claim's guards", () => {
       providerMessageId: null,
       error: null,
       recipientHash: "hash",
-      queueMessageId: null,
       now: NOW,
       idempotencyKey: "direct_key",
     };
@@ -152,7 +149,7 @@ describe("the claim's guards", () => {
   it("an empty key is refused rather than sent unclaimed", async () => {
     await seed();
 
-    await expect(processEmailJob({} as Env, job({ idempotencyKey: "" }), null)).rejects.toThrow(
+    await expect(processEmailJob({} as Env, job({ idempotencyKey: "" }))).rejects.toThrow(
       /idempotency key/i,
     );
     expect(sent).toHaveLength(0);

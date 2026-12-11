@@ -1,4 +1,6 @@
 import { eq } from "drizzle-orm";
+import type { RouterContextProvider } from "react-router";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import {
   allowedRedirects,
@@ -54,6 +56,25 @@ export function oauthResponse(result: OAuthResult, extra: Record<string, string>
   });
 }
 
+/** The 405 an OAuth endpoint answers to any verb but POST. */
+export function oauthPostOnly(): Response {
+  return oauthResponse({ status: 405, body: { error: "invalid_request" } }, { Allow: "POST" });
+}
+
+/** An OAuth endpoint's action: any verb but POST gets the 405; a POST runs `handle` with the Worker's bindings. */
+export function oauthPostAction(handle: (env: Env, request: Request) => Promise<Response>) {
+  return async ({
+    request,
+    context,
+  }: {
+    request: Request;
+    context: Readonly<RouterContextProvider>;
+  }): Promise<Response> =>
+    request.method === "POST"
+      ? handle(context.get(cloudflareContext).env, request)
+      : oauthPostOnly();
+}
+
 export function oauthError(status: number, error: string, description?: string): OAuthResult {
   return { status, body: description ? { error, error_description: description } : { error } };
 }
@@ -97,10 +118,8 @@ export function registrationCallbacks(env: Pick<Env, "DCR_REDIRECT_URIS">): stri
 
 /**
  * Register a client. Registering does nothing until a signed-in merchant approves it at
- * /oauth/authorize. REGISTRATION IS KEPT ONLY FOR THE CLIENTS THAT STILL NEED IT. Every redirect
- * URI must be one of `allowed` character for character (site-runtime's registrationRefusal, the
- * check every family MCP door runs), because a redirect URI is where a code is delivered. A client
- * registered before this check keeps working: only new registrations are checked.
+ * /oauth/authorize. Every redirect URI must be one of `allowed` character for character
+ * (site-runtime's registrationRefusal), because a redirect URI is where a code is delivered.
  */
 export async function registerClient(
   db: Db,
@@ -323,7 +342,7 @@ export async function issueAuthorizationCode(
   return target.toString();
 }
 
-/** The URI was checked against the client's registration. */
+/** The client's refusal answer; `redirectUri` was already checked against its registration. */
 export function denyRedirect(redirectUri: string, state: string | null, issuer: string): string {
   const target = new URL(redirectUri);
   target.searchParams.set("error", "access_denied");

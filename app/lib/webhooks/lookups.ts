@@ -13,6 +13,7 @@ import {
   winBackSequences,
 } from "~/db";
 import {
+  FAILED_PAYMENT_STATUS_CANCELLED,
   LIVE_FAILED_PAYMENT_STATUSES,
   RECOVERABLE_FAILED_PAYMENT_STATUSES,
   WINBACK_PRIORITY_ACTION,
@@ -24,7 +25,9 @@ import {
   WINBACK_REACTIVATABLE_STATUSES,
 } from "~/lib/recovery/winback-reactivation.server";
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
+import type { RecoveryStepFacts } from "~/lib/disputes/evidence";
 import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
+import { asId } from "~/lib/stripe/ids";
 import { connectedStripeFor, requireConnectedStripe } from "./connected-reads";
 import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 import { findOneTimeByPaymentIntent } from "./one-time-lookups";
@@ -42,8 +45,7 @@ export async function resolveConnection(
   connectedAccountId: string,
   livemode: boolean,
 ): Promise<{ accountId: string; connectionId: string } | null> {
-  const db = getDb(env);
-  const rows = await db
+  const rows = await getDb(env)
     .select({ accountId: stripeConnections.accountId, connectionId: stripeConnections.id })
     .from(stripeConnections)
     .where(activeStripeAccountWhere(connectedAccountId, livemode))
@@ -90,8 +92,7 @@ export async function findActiveFailedPayment(
   declineCategory: string;
   networkAdviceCode: string | null;
 } | null> {
-  const db = getDb(env);
-  const rows = await db
+  const rows = await getDb(env)
     .select({
       id: failedPayments.id,
       status: failedPayments.status,
@@ -174,8 +175,7 @@ export async function resolveWinbackStep1Offset(
   stripeCustomerId: string,
 ): Promise<number | undefined> {
   try {
-    const db = getDb(env);
-    const [ctx] = await db
+    const [ctx] = await getDb(env)
       .select({ healthFactors: customerContext.healthFactors })
       .from(customerContext)
       .where(
@@ -205,7 +205,7 @@ export async function hasRecentlyResolvedFailedPayment(
     accountId,
     eq(failedPayments.stripeCustomerId, stripeCustomerId),
     billedPayment,
-    inArray(failedPayments.status, ["cancelled", "recovered"]),
+    inArray(failedPayments.status, [FAILED_PAYMENT_STATUS_CANCELLED, "recovered"]),
     gte(failedPayments.resolvedAt, new Date(cutoffMs)),
   ).limit(1);
   return rows.length > 0;
@@ -246,9 +246,7 @@ async function resolveInvoiceIdForPaymentIntent(
     payment: { type: "payment_intent", payment_intent: paymentIntentId },
     limit: 1,
   });
-  const invoice = results.data[0]?.invoice;
-  if (!invoice) return null;
-  return typeof invoice === "string" ? invoice : invoice.id;
+  return asId(results.data[0]?.invoice);
 }
 
 /**
@@ -284,19 +282,13 @@ export interface DisputedRecoveryLink {
     subscriptionStart: Date | null;
     detectedAt: Date;
   };
-  steps: {
-    stepType: string;
-    executedAt: Date | null;
-    openedAt: Date | null;
-    clickedAt: Date | null;
-  }[];
+  steps: RecoveryStepFacts[];
 }
 
 /**
- * Resolve the recovery a disputed charge belongs to, if any: the dispute-intake evidence context.
- * Two enrichment paths would be two answers to "which recovery
- * does this disputed charge belong to", and a manually imported dispute that skipped the recovery
- * link would silently stay billable on a recovery it should have excluded.
+ * Resolve the recovery a disputed charge belongs to, if any, with its steps for the evidence. The
+ * one answer to "which recovery does this disputed charge belong to": a dispute that skipped the
+ * link would stay billable on a recovery it should have excluded.
  */
 export async function resolveDisputedRecovery(
   env: Env,
@@ -342,6 +334,7 @@ export async function resolveDisputedRecovery(
       executedAt: recoverySteps.executedAt,
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
+      clickSuspectReason: recoverySteps.clickSuspectReason,
     })
     .from(recoverySteps)
     .where(eq(recoverySteps.failedPaymentId, failedPayment.id));
@@ -349,9 +342,8 @@ export async function resolveDisputedRecovery(
   return { failedPayment, steps };
 }
 
-/** Find a dispute by its Stripe dispute id (5c resolution stamping target).
- *  submittedAt is read so resolution can decide whether Foxhound actually
- *  submitted this dispute (only a submitted win snapshots a fee). */
+/** Find a dispute by its Stripe dispute id. submittedAt is read so resolution
+ *  can decide whether Foxhound submitted it (only a submitted win snapshots a fee). */
 export async function findDisputeByStripeId(
   env: Env,
   accountId: string,
@@ -363,8 +355,7 @@ export async function findDisputeByStripeId(
   state: string;
   submittedAt: Date | null;
 } | null> {
-  const db = getDb(env);
-  const rows = await db
+  const rows = await getDb(env)
     .select({
       id: disputes.id,
       amountCents: disputes.amountCents,
@@ -434,8 +425,9 @@ export async function tryWinbackReactivationFromInvoice(
   },
 ): Promise<void> {
   if (!input.customerId || !input.subscriptionId) return;
-  const db = getDb(env);
-  const candidates = await db
+  // A COST GUARD, NEVER THE MATCH: no Stripe read unless the customer has a sequence to reactivate.
+  // The match is the subscription's own metadata.
+  const candidates = await getDb(env)
     .select({ id: winBackSequences.id })
     .from(winBackSequences)
     .where(

@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, gte, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  isNull,
+  lte,
+  ne,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { likeContains } from "@dustinedwards/site-runtime/d1";
 import { currencyExponent } from "@dustinedwards/site-runtime/money";
 import { byAccountActive } from "~/db/scope";
@@ -39,16 +52,11 @@ export type ExpiringCardAlertRow = typeof expiringCardAlerts.$inferSelect;
 
 /** Every non-noise failed payment for the account, newest first. */
 export async function listFailedPayments(db: Db, accountId: string): Promise<FailedPaymentRow[]> {
-  const rows = await db
+  return db
     .select()
     .from(failedPayments)
-    .where(
-      and(
-        byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
-        eq(failedPayments.isRenewalNoise, false),
-      ),
-    );
-  return [...rows].sort((a, b) => b.detectedAt.getTime() - a.detectedAt.getTime());
+    .where(and(...baseFailedPaymentConditions(accountId)))
+    .orderBy(desc(failedPayments.detectedAt));
 }
 
 export type FailedPaymentSort = "newest" | "oldest" | "amount_desc" | "amount_asc";
@@ -84,26 +92,27 @@ export interface FailedPaymentListResult {
   pageSize: FailedPaymentPageSize;
 }
 
-function baseFailedPaymentConditions(accountId: string) {
+function baseFailedPaymentConditions(accountId: string): (SQL | undefined)[] {
   return [
     byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
     eq(failedPayments.isRenewalNoise, false),
   ];
 }
 
-/** Mutates `conditions` in place, adding one clause per active filter
- *  dimension. Shared by every query that needs to match "the payments the
- *  current filters describe" without status (list/summary/pills) or with it
- *  (the paginated list itself adds status separately, see below). */
-function applyFailedPaymentFilters(conditions: unknown[], filters: FailedPaymentFilterInput): void {
+/** Adds one clause to `conditions` per active filter. Status is not one: the paginated list adds it itself. */
+function applyFailedPaymentFilters(
+  conditions: (SQL | undefined)[],
+  filters: FailedPaymentFilterInput,
+): void {
   if (filters.search) {
     const term = filters.search;
-    const searchCondition = or(
-      likeContains(failedPayments.customerName, term),
-      likeContains(failedPayments.customerEmail, term),
-      likeContains(failedPayments.planName, term),
+    conditions.push(
+      or(
+        likeContains(failedPayments.customerName, term),
+        likeContains(failedPayments.customerEmail, term),
+        likeContains(failedPayments.planName, term),
+      ),
     );
-    if (searchCondition) conditions.push(searchCondition);
   }
   if (filters.declineCategory)
     conditions.push(eq(failedPayments.declineCategory, filters.declineCategory));
@@ -144,12 +153,10 @@ export async function listFilteredFailedPayments(
     .where(where);
 
   const isAll = filters.pageSize === "all";
-  const totalCountNum = Number(totalCount);
-  const pageSize: number =
-    filters.pageSize === "all"
-      ? Math.min(ALL_ROWS_CAP, Math.max(1, totalCountNum))
-      : filters.pageSize;
-  const totalPages = isAll ? 1 : Math.max(1, Math.ceil(totalCountNum / pageSize));
+  const count = Number(totalCount);
+  const pageSize =
+    filters.pageSize === "all" ? Math.min(ALL_ROWS_CAP, Math.max(1, count)) : filters.pageSize;
+  const totalPages = isAll ? 1 : Math.max(1, Math.ceil(count / pageSize));
   const page = isAll ? 1 : Math.min(Math.max(1, filters.page), totalPages);
 
   const orderBy =
@@ -169,7 +176,7 @@ export async function listFilteredFailedPayments(
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
-  return { payments, totalCount: Number(totalCount), page, totalPages, pageSize: filters.pageSize };
+  return { payments, totalCount: count, page, totalPages, pageSize: filters.pageSize };
 }
 
 export interface AmountBounds {
@@ -268,17 +275,11 @@ export interface PaymentStatusCounts {
   active: number;
   recovered: number;
   failedUnrecovered: number;
-  /** Merchant-stopped sequences ("Stop recovery").
-   *  Counted separately because operator-terminated is not the same outcome as
-   *  exhausted, and folding it into failedUnrecovered would overstate how often
-   *  the engine ran out of road. */
+  /** Merchant-stopped ("Stop recovery"), kept apart from failedUnrecovered: the engine did not run out of road. */
   cancelled: number;
 }
 
-/** Tally raw status strings into the canonical PaymentStatusCounts shape.
- *  Exported so a caller with its own already-fetched rows (e.g. the
- *  status-pill counts, which respect every filter except status) can reuse
- *  the exact same counting logic getGlobalPaymentStatusCounts uses. */
+/** Tally raw status strings into PaymentStatusCounts, for the account-wide counts and the status pills alike. */
 export function tallyStatusCounts(statuses: string[]): PaymentStatusCounts {
   let active = 0;
   let recovered = 0;
@@ -310,21 +311,11 @@ export async function getGlobalPaymentStatusCounts(
 
 export interface PaymentSummaryRow {
   status: string;
-  amountCents: number;
 }
 
 /**
- * Every payment matching search/category/amount/time (deliberately NOT
- * status, NOT pagination): status + amount only. Feeds two different, both
- * server-computed things from ONE query, so status-pill counts and the
- * header stats line can never drift from what the paginated list itself
- * would return:
- *   - the status-filter pills' counts: tally these rows by status, ignoring
- *     the status filter itself (so each pill shows "how many would match if
- *     you picked this status, given your other filters").
- *   - the header stats line: the caller further filters these same rows by
- *     status (if one is selected) to compute at-risk/recovered/rate for
- *     exactly what the current filters describe.
+ * The status of every payment matching every filter but status, unpaginated, so each status pill counts what
+ * picking it would show given the other filters, from the same conditions the list runs.
  */
 export async function listPaymentSummaryRows(
   db: Db,
@@ -334,7 +325,7 @@ export async function listPaymentSummaryRows(
   const conditions = baseFailedPaymentConditions(accountId);
   applyFailedPaymentFilters(conditions, filters);
   return db
-    .select({ status: failedPayments.status, amountCents: failedPayments.amountCents })
+    .select({ status: failedPayments.status })
     .from(failedPayments)
     .where(and(...conditions));
 }
@@ -362,7 +353,7 @@ export interface FailedPaymentDetail {
   steps: RecoveryStepRow[];
   recovery: RecoveredPaymentRow | null;
   previousFailures: PreviousFailureRow[];
-  /** LTV" label would put a wrong number on a money surface. */
+  /** Twelve times the customer's average recovered payment; null with fewer than two to go on. */
   estimatedLtvCents: number | null;
   openDisputes: { id: string }[];
   /** Whether the payment's Stripe connection is live: a test-mode one links to Stripe's /test/ pages. A payment with no connection on record reads as live. */

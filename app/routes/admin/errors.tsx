@@ -1,6 +1,6 @@
 import { Table } from "capsomer/react/table";
 import { usePagePending } from "capsomer/react/route-hooks";
-import { AwayLink, Link } from "capsomer/react/link";
+import { AwayLink } from "capsomer/react/link";
 import "capsomer/link.css";
 import { Banner } from "capsomer/react/banner";
 import { Empty } from "capsomer/react/empty";
@@ -10,6 +10,7 @@ import "capsomer/banner.css";
 import "capsomer/table.css";
 
 import { Time } from "capsomer/react/time";
+import { AuditTargetDetailCells } from "~/components/admin-audit-cells";
 import { getDb } from "~/db";
 import { describeAuditRows } from "~/lib/admin/audit-log.server";
 import {
@@ -62,7 +63,7 @@ function levelOf(level: string): { tone: StatusTone; word: string } {
   );
 }
 
-// Tables in Capsomer's parts with plain sentence-case words, relative times with the exact time on hover, a pending state and an empty state on every list: the last 50 audit entries naming an error or a failure, with Time, Action, Actor, Target and Detail, and Sentry once Foxhound sends to it and can read it back; until then the page says so plainly. Read only.
+// Sentry's unresolved issues once Foxhound can read them back (until then the page says why not), and the audit entries naming an error or a failure.
 export default function AdminErrors({ loaderData }: Route.ComponentProps) {
   const { sentry, failed } = loaderData;
   const pending = usePagePending(ERRORS_PATH);
@@ -127,24 +128,7 @@ export default function AdminErrors({ loaderData }: Route.ComponentProps) {
                   <td data-label="Actor" className="fh-break">
                     {e.actor}
                   </td>
-                  <td data-label="Target" data-wrap="">
-                    {e.target === null ? (
-                      <span className="fh-quiet">None</span>
-                    ) : e.target.href ? (
-                      <Link to={e.target.href} className={LINK}>
-                        {e.target.label}
-                      </Link>
-                    ) : (
-                      <span className="fh-break">{e.target.label}</span>
-                    )}
-                  </td>
-                  <td
-                    data-label="Detail"
-                    data-wrap=""
-                    className={e.detail === null ? "fh-quiet" : "fh-soft"}
-                  >
-                    {e.detail ?? "None"}
-                  </td>
+                  <AuditTargetDetailCells target={e.target} detail={e.detail} />
                 </tr>
               ))}
             </tbody>

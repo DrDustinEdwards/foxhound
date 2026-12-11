@@ -1,9 +1,10 @@
-// AES-256-GCM encryption for connected-account Stripe tokens at rest; a decrypted
-// token is never logged. The crypto itself now lives in
-// site-runtime ./secret-box (moved there from this file); what is left here binds it to Foxhound's
-// env and its ENCRYPTION_KEY* names. The day a real merchant connects, the same change becomes a
-// migration touching every connected account, because rotating without a key id makes every stored
-// token undecryptable at once.
+// AES-256-GCM encryption for connected-account Stripe tokens at rest, by site-runtime's secret-box
+// bound to Foxhound's ENCRYPTION_KEY* names; a decrypted token is never logged.
+//
+// Rotating the key: set ENCRYPTION_KEYS_OLD to the current "id:hex", then a new ENCRYPTION_KEY and
+// ENCRYPTION_KEY_ID; re-encrypt the stored values (key-rotation.server.ts) until both writers report
+// zero failures; then drop ENCRYPTION_KEYS_OLD. Each ciphertext names its key id, so rows on the old
+// key still read during the move.
 
 import {
   keyIdOf,
@@ -28,10 +29,7 @@ export function encryptToken(env: Env, plaintext: string): Promise<string> {
   return seal(loadKeyring(env), plaintext);
 }
 
-/**
- * Decrypt a token produced by encryptToken. Throws on malformed input and on an unresolvable key
- * id.
- */
+/** Decrypt a token produced by encryptToken. Throws on malformed input and on an unresolvable key id. */
 export function decryptToken(env: Env, encrypted: string): Promise<string> {
   return open(loadKeyring(env), encrypted);
 }

@@ -1,3 +1,6 @@
+// First, before any module that builds a Zod schema: React Router evaluates the route modules ahead of entry.client's
+// startPage(), and Zod's caught new Function("") probe is a Trusted Types violation under the enforced policy.
+import "@dustinedwards/site-runtime/zod-jitless";
 import {
   isRouteErrorResponse,
   Links,
@@ -30,6 +33,7 @@ import { PRELOADS } from "./lib/preloads";
 import { DEFAULT_THEME } from "./lib/theme";
 import { usePageHydrates, usePrivatePage } from "./lib/page-hydrates";
 import { resolveThemeForRequest } from "./lib/theme.server";
+import { isAdminPath } from "./lib/nav/paths";
 
 export function meta({ error }: Route.MetaArgs) {
   return [{ title: error ? `${errorWords(error, false).title} | Foxhound` : "Foxhound" }];
@@ -81,7 +85,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // and its links' line on hover) in Capsomer's lowest layer (capbase) for the whole page, so a link
   // outside a .fh-cap wrapper is Foxhound's link. Foxhound's own unlayered :root tokens still win where
   // they share a name. The admin has its own look (app/admin.css), so it takes no site.
-  const admin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const admin = isAdminPath(pathname);
   return (
     <html
       lang="en"
@@ -94,12 +98,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="text-scale" content="scale" />
-        {/* DEV ONLY. style-src has no 'unsafe-inline' for elements,
-            and Vite's dev client injects every stylesheet as an inline style
-            element, which the policy then blocks (measured: an unstyled page
-            under `npm run dev`). Vite's client copies the nonce from this meta
-            onto each style element it injects. Production serves CSS as <link>
-            files and never renders this element. */}
+        {/* DEV ONLY. style-src has no 'unsafe-inline' for elements, and Vite's dev client injects every
+            stylesheet as an inline style element; it copies the nonce from this meta onto each. Production
+            serves CSS as <link> files. */}
         {import.meta.env.DEV ? <meta property="csp-nonce" nonce={nonce} /> : null}
         {/* The feed, advertised site-wide. Relative, since this element has no env access; it resolves the same for every feed reader. */}
         <link rel="alternate" type="application/rss+xml" href="/feed.rss" />

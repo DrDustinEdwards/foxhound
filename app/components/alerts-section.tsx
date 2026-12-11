@@ -40,7 +40,7 @@ function formatDateTime(at: Date): string {
 }
 
 export function AlertsSection({
-  data: { alerts, history, notificationEmail, hasSlack },
+  data: { alerts, history, notificationEmail, hasSlack, currency },
   result,
 }: {
   data: Awaited<ReturnType<typeof loadAlertsSection>>;
@@ -69,9 +69,8 @@ export function AlertsSection({
               </div>
             ) : null}
 
-            {/* min-w-0 on each of the page's own blocks in Capsomer's panel
-                body, which is a grid: without it a wide table pushes the
-                card past the 800px column instead of scrolling inside it. */}
+            {/* Each block here has min-width 0: Capsomer's panel body is a grid,
+                and a wide table would push the card past the column. */}
             <div className="fh-alerts-banner-row fh-small">
               <p className="fh-soft">
                 {plural(alerts.length, "alert")} configured
@@ -123,6 +122,7 @@ export function AlertsSection({
                         a.metric,
                         a.direction,
                         a.thresholdValue,
+                        currency,
                       );
                       return (
                         <tr key={a.id}>
@@ -172,6 +172,7 @@ export function AlertsSection({
                 error={createError}
                 initialMetric={params.get("metric")}
                 hasSlack={hasSlack}
+                currency={currency}
               />
             ) : null}
           </div>
@@ -199,12 +200,12 @@ export function AlertsSection({
                     <td>{alertMetricLabel(h.metric)}</td>
                     <td data-label="Condition">
                       <span className="fh-quiet">
-                        {alertShortCondition(h.direction, h.metric, h.thresholdValue)}
+                        {alertShortCondition(h.direction, h.metric, h.thresholdValue, currency)}
                       </span>
                     </td>
                     <td data-label="Actual value">
                       <span className="fh-mono">
-                        {formatThresholdValue(h.metric, h.actualValue)}
+                        {formatThresholdValue(h.metric, h.actualValue, currency)}
                       </span>
                     </td>
                     <td data-label="Channel">
@@ -255,22 +256,24 @@ function AlertSwitch({
 /** "Drops below" first and chosen; the evaluator's enum lists "above" first, so the page orders its own copy. */
 const DIRECTION_ORDER: readonly AlertDirection[] = ["below", "above"];
 
-/** The "Create a new alert" form, nested in the first card: Metric, Direction, Threshold, Label. The metric is held in state so the threshold shows $ for a money metric and its placeholder follows the metric. */
+/** The "Create a new alert" form, nested in the first card: Metric, Direction, Threshold, Label. The metric is held in state so the threshold shows the currency sign for a money metric and its placeholder follows the metric. */
 function CreateAlertForm({
   busy,
   error,
   initialMetric,
   hasSlack,
+  currency,
 }: {
   busy: boolean;
   error?: string;
   initialMetric: string | null;
   hasSlack: boolean;
+  currency: string;
 }) {
   const [metric, setMetric] = useState<string>(alertFormMetric(initialMetric));
   const [direction, setDirection] = useState<AlertDirection>(DIRECTION_ORDER[0]);
   const [channel, setChannel] = useState<"email" | "slack">("email");
-  const prefix = alertThresholdPrefix(metric);
+  const prefix = alertThresholdPrefix(metric, currency);
   const suffix = alertThresholdSuffix(metric);
 
   return (

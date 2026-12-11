@@ -21,11 +21,7 @@ import { RECOVERY_RATE_CAUTION_MAX, RECOVERY_RATE_RED_MAX } from "~/lib/dashboar
 import { CUSTOMER_EMAILS_TOGGLE_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
 import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
-import {
-  getVisibleCronStatus,
-  type CronDisplayStatus,
-  type CronStatusRow,
-} from "~/lib/help/platform-status.server";
+import { getVisibleCronStatus, type CronDisplayStatus } from "~/lib/help/platform-status.server";
 
 import type { Route } from "./+types/help";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -35,7 +31,7 @@ import { noindexMeta } from "~/lib/seo/meta";
 export const meta = noindexMeta("Help - Foxhound");
 
 /** The seven quick answers, each checked against what Foxhound actually does. Two differ from the obvious wording: (1) recovery is SILENT-RETRY-FIRST, so a soft or network decline leads with a quiet retry before the customer is emailed at all (app/lib/recovery/schedule.ts RECOVERY_SCHEDULES), which "the first email sends within an hour" would misdescribe; (6) there is no per-step body editor, so only the brand voice half of that answer is kept, including per-category tone (app/routes/app/settings/brand-voice.tsx). The recovery-rate bands are DESIGN.md's 0-20 red / 21-35 caution (orange) / 36+ green; the payments list labels a running sequence "Active" (app/lib/recovery/labels.ts); fraud schedules carry no retry step; and the payment detail renders a sent step's subject and body with per-step open and click counts. */
-export const QUICK_ANSWERS = [
+const QUICK_ANSWERS = [
   {
     q: "Why hasn't my payment recovered yet?",
     a: `Recovery sequences run over ${RECOVERY_SEQUENCE_DAYS} days. For a soft or network decline Foxhound retries the card quietly first, before your customer is emailed at all, so a payment that would have gone through on its own never turns into a dunning email. An expired card or a suspected fraud block cannot be retried that way, so those lead with the email and its card-update link. Check the payment detail page to see exactly when the next step is scheduled.`,
@@ -54,7 +50,7 @@ export const QUICK_ANSWERS = [
   },
   {
     q: "Why did a sequence stop before all steps ran?",
-    a: "Sequences stop automatically when a payment recovers, remaining steps cancel immediately. They also stop if you use Stop recovery on the payment, if the subscription is canceled, if you cancel a one-time payment, or if the decline is classified as fraud (fraud sequences have no retry steps).",
+    a: "Sequences stop automatically when a payment recovers: the remaining steps cancel immediately. They also stop if you use Stop recovery on the payment, if the subscription is canceled, if you cancel a one-time payment, or if the decline is classified as fraud (fraud sequences have no retry steps).",
   },
   {
     q: "How do I see what email was sent to a customer?",
@@ -178,21 +174,19 @@ export default function Help({ loaderData }: Route.ComponentProps) {
           headingId="help-mcp-connectors"
           columns={["Connector", "Tools", "Status"]}
         >
-          {[MCP_CONNECTOR].map((c) => (
-            <tr key={c.url}>
-              <th scope="row">
-                {c.name}
-                <span className="cap-table-aside">{c.url}</span>
-              </th>
-              <td data-label="Tools">{mcpNote}</td>
-              <td data-label="Status">
-                {/* Decorative: the row existing is the news. */}
-                <span aria-hidden="true">
-                  <Status tone="ok">{null}</Status>
-                </span>
-              </td>
-            </tr>
-          ))}
+          <tr>
+            <th scope="row">
+              {MCP_CONNECTOR.name}
+              <span className="cap-table-aside">{MCP_CONNECTOR.url}</span>
+            </th>
+            <td data-label="Tools">{mcpNote}</td>
+            <td data-label="Status">
+              {/* Decorative: the row existing is the news. */}
+              <span aria-hidden="true">
+                <Status tone="ok">{null}</Status>
+              </span>
+            </td>
+          </tr>
         </StatusTable>
       </section>
 
@@ -247,5 +241,3 @@ function StatusTable({
     </Panel>
   );
 }
-
-export type { CronStatusRow };

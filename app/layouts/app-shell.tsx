@@ -47,7 +47,7 @@ import "~/app-intelligence.css";
 import "~/app-recovery.css";
 
 import { Footer } from "~/components/footer";
-import { isSettingsItemActive, SETTINGS_NAV_GROUPS } from "~/components/settings-sidebar";
+import { SETTINGS_NAV_GROUPS } from "~/components/settings-sidebar";
 import {
   ACCOUNT_SWITCH_URL,
   businessSwitcher,
@@ -57,11 +57,13 @@ import {
   businessRows,
   currentRow,
   headerLogo,
+  isOn,
   renderHeaderLink,
   THEME_PREF_KEY,
   themeMemory,
 } from "~/components/site-header";
 import { isSplashPath } from "~/lib/navigation/route-splash";
+import { pagePathname } from "~/lib/nav/paths";
 import { appShellMiddleware } from "~/lib/auth/guards";
 import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
 import { IMPERSONATION_STOP_PATH } from "~/lib/admin/impersonation.server";
@@ -117,19 +119,14 @@ export function shouldRevalidate({
   return currentUrl.pathname !== nextUrl.pathname || defaultShouldRevalidate;
 }
 
-// Single-fetch requests "<pathname>.data" on a client-side navigation, so request.url's pathname is literally "/recovery.data" on every client nav; strip it or the switcher and primary links go stale.
-function requestPathname(request: Request): string {
-  const pathname = new URL(request.url).pathname;
-  return pathname.endsWith(".data") ? pathname.slice(0, -".data".length) : pathname;
-}
-
 // The three-level nav model (product switcher, contextual primary links, utility cluster) is rendered once here, with ZERO extra DB queries in the nav components: resolveNavContext and listSwitcherAccounts run ONCE here and the components only read their props. No admin-bypass hack: the real role guard governs /admin visibility.
 // `auth.memberships` comes off the chokepoint; the stripe_connections lookup that turns it into switcher rows happens here, in the nav's own loader, never in resolveAccount.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const auth = context.get(authContext);
   const db = getDb(env);
-  const pathname = requestPathname(request);
+  // A client navigation requests "<pathname>.data"; without the strip the switcher and primary links go stale.
+  const pathname = pagePathname(new URL(request.url).pathname);
   const nav = resolveNavContext(pathname);
 
   return {
@@ -206,7 +203,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const currentPage = nav.isPlatformPage
     ? undefined
     : (currentRow(pathname, pages) ?? (pages.length === 1 ? pages[0] : undefined));
-  const inSettings = pathname === "/settings" || pathname.startsWith("/settings/");
+  const inSettings = isOn(pathname, "/settings");
   const menu: AdminEntry[] = inSettings
     ? [
         {
@@ -231,7 +228,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
             href: to,
             group: g.label,
             icon: <Icon d={name} className="cap-admin-icon" />,
-            current: isSettingsItemActive(pathname, to),
+            current: isOn(pathname, to),
           })),
         ),
       ]

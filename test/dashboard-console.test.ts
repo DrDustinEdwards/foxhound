@@ -394,6 +394,8 @@ describe("getConsoleView Intelligence tile currency", () => {
       atRisk: [{ score: 10, mrr: 4_000, currency: null }],
     });
     const view = await getConsoleView(db, ACCOUNT_ID, NOW, null);
+    // An empty money figure on the console reads as zero in it.
+    expect(view.currency).toBe("eur");
     expect(view.tiles.highRiskMrr).toEqual([{ currency: "eur", cents: 4_000 }]);
     expect(view.attention.find((r) => r.key.startsWith("outreach-"))).toMatchObject({
       mrrCents: 4_000,

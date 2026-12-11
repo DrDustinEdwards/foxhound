@@ -42,16 +42,16 @@ export function buildEmailMessage(job: OutboundEmailJob, baseUrl: string): Email
   }
 
   const fromName = fromDisplayName(job.fromName);
-  // Customer mail: the footer note, then the unsubscribe link, then the postal address. Preview: note only.
-  // Digest: as customer. Merchant: note then "Manage email settings"; no note, no footer line.
+  // Customer and digest mail: the note, the unsubscribe link, the postal address. Merchant: the note, then
+  // "Manage email settings". Preview: the note only. No note on merchant or preview mail: no footer.
   const note = job.footerNote ? [job.footerNote] : [];
   const footer = unsubUrl
     ? [...note, { text: "Unsubscribe", url: unsubUrl }, job.physicalAddress]
-    : note.length > 0 && audience === "preview"
-      ? note
-      : note.length > 0 && audience === "merchant"
+    : note.length === 0
+      ? undefined
+      : audience === "merchant"
         ? [...note, manageEmailSettingsLine(baseUrl)]
-        : undefined;
+        : note;
   const frame = {
     subject: job.subject,
     brandName: fromName,
@@ -111,7 +111,7 @@ export async function sendTransactionalEmail(
   message: { to: string; subject: string; bodyHtml: string },
 ): Promise<{ providerMessageId: string | null }> {
   const rendered = renderTransactional(message);
-  const sent = await sendThroughAuthSender(env, { to: message.to, rendered, fromName: "Foxhound" });
+  const sent = await sendThroughAuthSender(env, { to: message.to, rendered });
   if (sent.status === "sent") return { providerMessageId: sent.providerMessageId };
   throw new Error(sent.error ?? "EMAIL binding is not configured");
 }
@@ -125,9 +125,9 @@ function renderTransactional(message: { to: string; subject: string; bodyHtml: s
   });
 }
 
-function authSenderMessage(to: string, rendered: Rendered, fromName: string): EmailSendMessage {
+function authSenderMessage(to: string, rendered: Rendered): EmailSendMessage {
   return {
-    from: { email: EMAIL_AUTH_SENDER_ADDRESS, name: fromName },
+    from: { email: EMAIL_AUTH_SENDER_ADDRESS, name: "Foxhound" },
     to,
     subject: rendered.subject,
     html: rendered.html,
@@ -140,27 +140,25 @@ export function buildTransactionalMessage(message: {
   subject: string;
   bodyHtml: string;
 }): EmailSendMessage {
-  return authSenderMessage(message.to, renderTransactional(message), "Foxhound");
+  return authSenderMessage(message.to, renderTransactional(message));
 }
 
 export function buildRenderedTransactionalMessage(message: {
   to: string;
   rendered: Rendered;
 }): EmailSendMessage {
-  return authSenderMessage(message.to, message.rendered, "Foxhound");
+  return authSenderMessage(message.to, message.rendered);
 }
 
 /** The one place transactional mail meets env.EMAIL. Never throws; `secrets` and the recipient are cut out of a refusal's error. */
 async function sendThroughAuthSender(
   env: Env,
-  message: { to: string; rendered: Rendered; fromName: string; secrets?: string[] },
+  message: { to: string; rendered: Rendered; secrets?: string[] },
 ): Promise<TransactionalSendOutcome> {
   if (!env.EMAIL) return { status: "failed", reason: "email_binding_missing", error: null };
-  const sent = await send(
-    env.EMAIL,
-    authSenderMessage(message.to, message.rendered, message.fromName),
-    { secrets: message.secrets },
-  );
+  const sent = await send(env.EMAIL, authSenderMessage(message.to, message.rendered), {
+    secrets: message.secrets,
+  });
   if (sent.sent) return { status: "sent", providerMessageId: sent.messageId };
   return { status: "failed", reason: "provider_error", error: sent.error };
 }
@@ -179,7 +177,6 @@ export async function sendRenderedTransactionalEmail(
   return sendThroughAuthSender(env, {
     to: message.to,
     rendered: message.rendered,
-    fromName: "Foxhound",
     secrets: message.redact,
   });
 }

@@ -11,7 +11,7 @@ import type { Route } from "./+types/engagement-honeypot";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const payload = await verifyEngagementToken(env, params.token ?? "");
+  const payload = await verifyEngagementToken(env, params.token);
   // An unverifiable token answers identically. A different response would be a
   // probe oracle for which tokens are real.
   if (!payload || payload.kind !== "honeypot") return pixelResponse();

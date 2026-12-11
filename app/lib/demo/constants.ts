@@ -17,23 +17,20 @@ export interface DemoBusiness {
 }
 
 export const DEMO_ACCOUNT_ID = `${DEMO_ACCOUNT_ID_PREFIX}teamflow`;
-const DEMO_ACCOUNT_NAME = "Teamflow";
-const DEMO_MEMBER_USER_ID = `${DEMO_ACCOUNT_ID_PREFIX}user_teamflow`;
 
 export const DEMO_BOLT_ACCOUNT_ID = `${DEMO_ACCOUNT_ID_PREFIX}bolt`;
-const DEMO_BOLT_ACCOUNT_NAME = "Bolt Analytics";
 
 export const TEAMFLOW_DEMO: DemoBusiness = {
   accountId: DEMO_ACCOUNT_ID,
-  name: DEMO_ACCOUNT_NAME,
-  memberUserId: DEMO_MEMBER_USER_ID,
+  name: "Teamflow",
+  memberUserId: `${DEMO_ACCOUNT_ID_PREFIX}user_teamflow`,
   stripeUserId: "acct_demo_teamflow",
   idPrefix: "d",
 };
 
 export const BOLT_DEMO: DemoBusiness = {
   accountId: DEMO_BOLT_ACCOUNT_ID,
-  name: DEMO_BOLT_ACCOUNT_NAME,
+  name: "Bolt Analytics",
   memberUserId: `${DEMO_ACCOUNT_ID_PREFIX}user_bolt`,
   stripeUserId: "acct_demo_bolt",
   idPrefix: "dbolt_",
@@ -59,7 +56,9 @@ export const DEMO_ACTIVE_ACCOUNT_COOKIE = "__Host-fh_demo_account";
 export const DEMO_RESET_CRON_NAME = "demo-reset";
 
 /**
- * The one copy of the message a demo visitor sees when a control they clicked would have mutated something. appShellMiddleware throws this as the body of its 405, and app/root.tsx's ErrorBoundary reads it back off the thrown response so the rejection reads as a normal product message. It lives here, beside the other demo constants, because client components show it too and session.ts imports the database: importing it from there put Drizzle in the browser bundle.
+ * What a demo visitor sees when a click would have mutated something: the body of appShellMiddleware's 405, which
+ * app/root.tsx's ErrorBoundary reads back. It lives here, not in session.ts, because client components show it and
+ * session.ts imports the database.
  */
 export const DEMO_READ_ONLY_MESSAGE =
   "Actions are disabled in this demo. Explore freely; nothing here can be changed.";

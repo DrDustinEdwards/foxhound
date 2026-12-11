@@ -1,6 +1,5 @@
-// The per-account scrub statements for account deletion
-// (delete-account.server.ts split): what is deleted, what is anonymized, and
-// the evidence a billed fee or recovery keeps.
+// The per-account scrub statements for account deletion: what is deleted, what
+// is anonymized, and the evidence a billed fee or recovery keeps.
 
 import { and, eq, exists, inArray, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -127,26 +126,19 @@ export function buildAccountScrubStatements(
         inArray(winBackSteps.winBackSequenceId, sequencesOfAccount),
       ),
     );
-  const sendsOfAccount = db
-    .select({ id: emailSends.id })
-    .from(emailSends)
-    .where(
-      or(
-        eq(emailSends.accountId, accountId),
-        inArray(emailSends.recoveryStepId, stepsOfAccount),
-        inArray(emailSends.winBackStepId, winBackStepsOfAccount),
-      ),
-    );
-  const engagementOfAccount = or(
-    eq(engagementEvents.accountId, accountId),
-    inArray(engagementEvents.recoveryStepId, stepsOfAccount),
-    inArray(engagementEvents.emailSendId, sendsOfAccount),
-  ) as SQL;
   const sendOfAccount = or(
     eq(emailSends.accountId, accountId),
     inArray(emailSends.recoveryStepId, stepsOfAccount),
     inArray(emailSends.winBackStepId, winBackStepsOfAccount),
   ) as SQL;
+  const sendsOfAccount = db.select({ id: emailSends.id }).from(emailSends).where(sendOfAccount);
+  const engagementOfAccount = or(
+    eq(engagementEvents.accountId, accountId),
+    inArray(engagementEvents.recoveryStepId, stepsOfAccount),
+    inArray(engagementEvents.emailSendId, sendsOfAccount),
+  ) as SQL;
+  // A won dispute Foxhound submitted: kept, with its approval, when it was approved.
+  const wonSubmission = and(eq(disputes.state, "resolved_won"), isNotNull(disputes.submittedAt));
 
   return [
     db
@@ -170,8 +162,8 @@ export function buildAccountScrubStatements(
       })
       .where(eq(accounts.id, accountId)),
 
-    // them; disconnected, and the token and every merchant-written field
-    // cleared.
+    // The Stripe connection stays, as the kept rows point at it; disconnected,
+    // and the token and every merchant-written field cleared.
     db
       .update(stripeConnections)
       .set({
@@ -264,8 +256,9 @@ export function buildAccountScrubStatements(
         and(eq(emailSuppressions.accountId, accountId), isNull(emailSuppressions.suppressedAt)),
       ),
 
-    // by Foxhound, approved: app/db/billable.ts's predicate without the run
-    // date), is kept with its approval. Drafts, open and lost disputes are not.
+    // A dispute that was billed, or is billable (won, submitted by Foxhound,
+    // approved: app/db/billable.ts's predicate without the run date), is kept
+    // with its approval. Drafts, open and lost disputes are not.
     db.delete(disputeEvidence).where(eq(disputeEvidence.accountId, accountId)),
     // Stripe's own balance transactions for the disputes: Stripe's ledger, not
     // evidence of a Foxhound fee (the kept dispute row is).
@@ -281,13 +274,7 @@ export function buildAccountScrubStatements(
             db
               .select({ one: sql`1` })
               .from(disputes)
-              .where(
-                and(
-                  eq(disputes.id, disputeApprovals.disputeId),
-                  eq(disputes.state, "resolved_won"),
-                  isNotNull(disputes.submittedAt),
-                ),
-              ),
+              .where(and(eq(disputes.id, disputeApprovals.disputeId), wonSubmission)),
           ),
         ),
       ),
@@ -302,8 +289,7 @@ export function buildAccountScrubStatements(
         not(disputeBilled(db, disputes.id)),
         not(
           and(
-            eq(disputes.state, "resolved_won"),
-            isNotNull(disputes.submittedAt),
+            wonSubmission,
             exists(
               db
                 .select({ one: sql`1` })

@@ -43,14 +43,9 @@ describe("live-send flag: the column defaults OFF against the real schema", () =
     expect(await liveSends("acc_1")).toBe(true);
   });
 
-  it("FAILS CLOSED for an unknown account", async () => {
+  it.each(["acc_does_not_exist", null])("FAILS CLOSED for account %s", async (accountId) => {
     seedAccount();
-    expect(await liveSends("acc_does_not_exist")).toBe(false);
-  });
-
-  it("FAILS CLOSED for a job carrying no account at all", async () => {
-    seedAccount();
-    expect(await liveSends(null)).toBe(false);
+    expect(await liveSends(accountId)).toBe(false);
   });
 
   it("refuses to answer for an account the read did not cover", async () => {

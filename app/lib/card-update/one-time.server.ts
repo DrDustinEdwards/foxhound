@@ -44,7 +44,7 @@ export type OneTimeState =
       elements: PayElementsOptions;
       declined: boolean;
     }
-  /** Back from Stripe.js with the payment made. */
+  /** Back from paying on this page, with the payment made. */
   | { state: "paid" }
   | { state: "processing" }
   /** Already paid before this visit: the page's existing "nothing to do" state. */
@@ -54,12 +54,6 @@ export type OneTimeState =
 
 /** A one-time target that can be reached: the route has checked the connection and that the row is still active. */
 type OneTimeTarget = CardUpdateTarget & { connection: ConnectionCandidate };
-
-interface ConnectionFacts {
-  merchantName: string | null;
-  publishableKey: string | null;
-  stripeAccessToken: string | null;
-}
 
 async function readFacts(env: Env, accountId: string, connectionId: string) {
   const [row] = await getDb(env)
@@ -72,7 +66,7 @@ async function readFacts(env: Env, accountId: string, connectionId: string) {
     .innerJoin(accounts, eq(accounts.id, stripeConnections.accountId))
     .where(and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId)))
     .limit(1);
-  return row as ConnectionFacts | undefined;
+  return row;
 }
 
 /**
@@ -118,7 +112,7 @@ async function connectionFacts(
   };
 }
 
-/** The loader's answer for a one-time payment that is still active. May throw a redirect (the return from Stripe.js). */
+/** The loader's answer for a one-time payment that is still active. May throw a redirect (a checkout's ?go=1). */
 export async function oneTimeLoader(
   env: Env,
   request: Request,
@@ -181,10 +175,8 @@ export async function oneTimeLoader(
     if (!publishableKey) return unavailable("no_publishable_key");
     const elements = elementsOptionsFor(intent);
     if (elements.allowedPaymentMethodTypes.length === 0) return unavailable("no_finishable_method");
-    // NO CLIENT SECRET. Stripe gives a Stripe App's OAuth token the PaymentIntent with client_secret null, with
-    // payment_intent_read and with payment_intent_write alike (seen live 2026-12-11 on app 1.2.4, after the token
-    // rolled). So the page never needs it: the Element runs in deferred mode, the browser makes a ConfirmationToken
-    // with the merchant's publishable key, and the action confirms this PaymentIntent with it (confirmOneTimePayment).
+    // No client secret: Stripe returns client_secret null to a Stripe App's OAuth token (seen live 2026-12-11), so
+    // the Element runs in deferred mode and the action confirms with a ConfirmationToken (payOneTimePayment).
     return {
       state: "pay",
       // What confirming this PaymentIntent charges now, which a merchant can change after the first failure.

@@ -88,6 +88,19 @@ describe("/admin/staged", () => {
     expect(account.processingPaused).toBe(true);
   });
 
+  it("two admins confirming at once: one applies it, and only that one is audited", async () => {
+    const { db, id } = await seedPausedMerchant();
+    const results = await Promise.all([
+      run({ intent: "confirm", id, confirm: "" }),
+      run({ intent: "confirm", id, confirm: "" }),
+    ]);
+    expect(results.map((r) => r.data.ok).sort()).toEqual([false, true]);
+    const confirms = (await db.select().from(schema.adminAuditLog)).filter(
+      (r) => r.action === "staged.confirm",
+    );
+    expect(confirms).toHaveLength(1);
+  });
+
   it("an unknown intent changes nothing", async () => {
     const { db, id } = await seedPausedMerchant();
     const result = await run({ intent: "apply-everything", id });

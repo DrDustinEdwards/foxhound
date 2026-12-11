@@ -7,11 +7,9 @@ import { CATEGORY_STATUS_LABEL } from "~/lib/decline-codes/presentation";
 describe("CATEGORY_STATUS_LABEL", () => {
   it("only claims automatic retry for categories decline.ts actually marks retryable", () => {
     for (const category of CATEGORY_ORDER) {
-      if (CATEGORY_STATUS_LABEL[category] === "Retries automatically") {
-        expect(isRetryable(category)).toBe(true);
-      } else {
-        expect(isRetryable(category)).toBe(false);
-      }
+      expect(CATEGORY_STATUS_LABEL[category] === "Retries automatically").toBe(
+        isRetryable(category),
+      );
     }
   });
 });

@@ -1,5 +1,5 @@
-// The one money-total path (CLAUDE.md, Money writes): sum per currency, never across currencies, or yen is added to dollars under the
-// first row's label. Client-safe: no server imports.
+// The one money-total path: sum per currency, never across currencies, or yen is added to dollars under the first
+// row's label. Client-safe: no server imports.
 
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
@@ -39,4 +39,23 @@ export function nonZeroTotals(rows: readonly CurrencyAmount[]): CurrencyAmount[]
   return groupSumByCurrency(rows)
     .filter((t) => t.cents !== 0)
     .sort(byCurrencyCode);
+}
+
+/** The currency an account's own money is in: accounts.currency, then USD for an account that never recorded one. */
+export function accountCurrencyOf(stored: string | null | undefined): string {
+  return (stored ?? "usd").toLowerCase();
+}
+
+/** A currency's own sign for an amount box ("$", "¥", "€"); a code Intl refuses reads as itself, as formatMoney prints it. */
+export function currencySign(currency: string): string {
+  const code = currency.toUpperCase();
+  try {
+    const parts = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+    }).formatToParts(0);
+    return parts.find((part) => part.type === "currency")?.value ?? code;
+  } catch {
+    return code;
+  }
 }

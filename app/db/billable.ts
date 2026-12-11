@@ -15,7 +15,7 @@ import {
   type AnyColumn,
   type SQL,
 } from "drizzle-orm";
-import { QueryBuilder } from "drizzle-orm/sqlite-core";
+import { QueryBuilder, type SQLiteSelect } from "drizzle-orm/sqlite-core";
 
 import {
   BILLABLE_ATTRIBUTION_KINDS,
@@ -94,16 +94,22 @@ function exemptionDidNotForgiveDispute(asOfMs: number): SQL {
   );
 }
 
-/** Row-level billable conditions for recoveries, minus the not-already-billed join and exemptionDidNotForgiveRecovery. The exemption clause is only valid for unbilled fees (a later exemption would match billed rows), so readers of what to bill next add it. */
-export function billableRecoveryRowConditions(accountId: string, asOfMs: number): SQL {
-  const maturityCutoff = new Date(asOfMs - RECOVERY_MATURITY_MS);
+/** The account's recoveries attributed to a Foxhound action that still stand: not refunded, disputed or deleted. No maturity test. */
+export function standingAttributedRecoveryConditions(accountId: string): SQL {
   return and(
     eq(recoveredPayments.accountId, accountId),
     inArray(recoveredPayments.attributionKind, BILLABLE_ATTRIBUTION_KINDS),
-    lte(recoveredPayments.recoveredAt, maturityCutoff),
     isNull(recoveredPayments.refundedAt),
     isNull(recoveredPayments.disputedAt),
     isNull(recoveredPayments.deletedAt),
+  ) as SQL;
+}
+
+/** Row-level billable conditions for recoveries, minus the not-already-billed join and exemptionDidNotForgiveRecovery. The exemption clause is only valid for unbilled fees (a later exemption would match billed rows), so readers of what to bill next add it. */
+export function billableRecoveryRowConditions(accountId: string, asOfMs: number): SQL {
+  return and(
+    standingAttributedRecoveryConditions(accountId),
+    lte(recoveredPayments.recoveredAt, new Date(asOfMs - RECOVERY_MATURITY_MS)),
   ) as SQL;
 }
 
@@ -146,44 +152,37 @@ function billableDisputeRowConditions(accountId: string, asOfMs: number): SQL {
   ) as SQL;
 }
 
-/** The billable disputes for one account as of `asOfMs`. The dispute_approvals inner join is the Foxhound-submission proof (PRICING.md rev 3); it is unique per dispute_id, so it cannot fan out rows. */
-export function getBillableDisputes(db: Db, accountId: string, asOfMs: number) {
-  return db
-    .select(getTableColumns(disputes))
-    .from(disputes)
+/** Narrows a select from disputes to unbilled wins on a billing-eligible account that also meet `condition`. The dispute_approvals inner join is the Foxhound-submission proof (PRICING.md rev 3); it is unique per dispute_id, so it cannot fan out rows. */
+function unbilledEligibleDisputes<T extends SQLiteSelect>(query: T, condition: SQL) {
+  return query
     .innerJoin(accounts, eq(accounts.id, disputes.accountId))
     .innerJoin(disputeApprovals, eq(disputeApprovals.disputeId, disputes.id))
     .leftJoin(billingLineItems, eq(billingLineItems.disputeId, disputes.id))
-    .where(
-      and(
-        billableDisputeRowConditions(accountId, asOfMs),
-        accountBillingEligibleCondition(),
-        isNull(billingLineItems.id),
-      ),
-    );
+    .where(and(condition, accountBillingEligibleCondition(), isNull(billingLineItems.id)));
+}
+
+/** The billable disputes for one account as of `asOfMs`. */
+export function getBillableDisputes(db: Db, accountId: string, asOfMs: number) {
+  return unbilledEligibleDisputes(
+    db.select(getTableColumns(disputes)).from(disputes).$dynamic(),
+    billableDisputeRowConditions(accountId, asOfMs),
+  );
 }
 
 /** Won disputes that would bill but for a stored fee, across every account: the daily pricing retry's work list. */
 export function getUnpricedBillableWins(db: Db, asOfMs: number, limit: number) {
-  return db
-    .select({
-      id: disputes.id,
-      accountId: disputes.accountId,
-      amountCents: disputes.amountCents,
-      currency: disputes.currency,
-    })
-    .from(disputes)
-    .innerJoin(accounts, eq(accounts.id, disputes.accountId))
-    .innerJoin(disputeApprovals, eq(disputeApprovals.disputeId, disputes.id))
-    .leftJoin(billingLineItems, eq(billingLineItems.disputeId, disputes.id))
-    .where(
-      and(
-        wonFoxhoundDisputeConditions(asOfMs),
-        isNull(disputes.resolvedFeeCents),
-        accountBillingEligibleCondition(),
-        isNull(billingLineItems.id),
-      ),
-    )
+  return unbilledEligibleDisputes(
+    db
+      .select({
+        id: disputes.id,
+        accountId: disputes.accountId,
+        amountCents: disputes.amountCents,
+        currency: disputes.currency,
+      })
+      .from(disputes)
+      .$dynamic(),
+    and(wonFoxhoundDisputeConditions(asOfMs), isNull(disputes.resolvedFeeCents)) as SQL,
+  )
     .orderBy(disputes.resolvedAt)
     .limit(limit);
 }

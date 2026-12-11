@@ -117,14 +117,16 @@ describe("account: the profile form", () => {
     loaderData: Record<string, unknown>;
   }) => ReactElement;
 
-  it("keeps an industry stored outside the list, so a save does not erase it", () => {
-    // The merchant's agent tool takes free text through the same apply layer.
+  /** The page as a merchant with this account sees it. */
+  function renderPage(account: Record<string, unknown>): string {
     const loaderData = {
       account: {
         name: "Acme Inc",
-        merchantIndustry: "Veterinary",
+        merchantIndustry: null,
         primaryCustomerType: null,
         merchantMrrSelfReported: null,
+        currency: "usd",
+        ...account,
       },
       cancelledAt: null,
       userEmail: "owner@acme.test",
@@ -137,11 +139,23 @@ describe("account: the profile form", () => {
     const Stub = createRoutesStub([
       { path: "/settings/account", Component: () => createElement(Page, { loaderData }) },
     ]);
-    const html = renderToStaticMarkup(
-      createElement(Stub, { initialEntries: ["/settings/account"] }),
-    );
+    return renderToStaticMarkup(createElement(Stub, { initialEntries: ["/settings/account"] }));
+  }
+
+  it("keeps an industry stored outside the list, so a save does not erase it", () => {
+    // The merchant's agent tool takes free text through the same apply layer.
+    const html = renderPage({ merchantIndustry: "Veterinary" });
     const select = html.match(/<select[^>]*name="merchantIndustry"[\s\S]*?<\/select>/)?.[0] ?? "";
     expect(select).toMatch(/<option value="Veterinary" selected="">Veterinary<\/option>/);
+  });
+
+  it("shows the MRR in the account's currency, its sign and its minor unit", () => {
+    const yen = renderPage({ currency: "jpy", merchantMrrSelfReported: 5_000 });
+    expect(yen).toContain('<span class="cap-input-group-text">¥</span>');
+    expect(yen).toMatch(/name="merchantMrrSelfReported"[^>]*value="5000"/);
+    const dollars = renderPage({ currency: null, merchantMrrSelfReported: 500_000 });
+    expect(dollars).toContain('<span class="cap-input-group-text">$</span>');
+    expect(dollars).toMatch(/name="merchantMrrSelfReported"[^>]*value="5000.00"/);
   });
 
   describe("one save writes the name and the three context fields", () => {
@@ -185,6 +199,17 @@ describe("account: the profile form", () => {
       expect(res.data).toEqual({ intent: "profile", ok: true });
       expect(row()).toEqual({ name: "Acme Inc", industry: "SaaS", type: "B2B", mrr: 500_000 });
       expect(row("acct_other").name).toBe("Other Co");
+    });
+
+    it("reads the MRR in the account's currency: yen have no cents", async () => {
+      sqlite.prepare("UPDATE accounts SET currency = 'jpy' WHERE id = ?").run(ACTIVE);
+      const res = await post({
+        intent: "profile",
+        name: "Acme Inc",
+        merchantMrrSelfReported: "5000",
+      });
+      expect(res.data).toEqual({ intent: "profile", ok: true });
+      expect(row().mrr).toBe(5_000);
     });
 
     it("refuses a bad MRR or an empty name beside its field and writes nothing at all", async () => {

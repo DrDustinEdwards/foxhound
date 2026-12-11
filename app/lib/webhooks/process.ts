@@ -1,9 +1,8 @@
 import type Stripe from "stripe";
-import { executeMoneyWrite } from "~/lib/money/execute";
 
-import { buildClaimOnlyBatch, claimEventWithoutPayload, type WebhookClaimInput } from "./batches";
+import { claimEventWithoutPayload } from "./batches";
 import { classifyStripeEvent } from "./events";
-import type { WebhookContext, WebhookOutcome } from "./handler-context";
+import { claimOnly, type WebhookContext, type WebhookOutcome } from "./handler-context";
 import { handleDisputeResolved, handleStampDispute } from "./dispute-handlers";
 import {
   handleAccountHealth,
@@ -27,12 +26,9 @@ import { handleWinbackReactivate, handleWinbackStart } from "./winback-handlers"
 import { handleRecordSubscriptionChange } from "./intelligence-handlers";
 import { hasDisconnectedConnection, resolveConnection } from "./lookups";
 
-// Connected-account webhook processor. Resolves the account, applies per-invoice dedupe and
-// attribution reads (safe before the batch; the per-account DO serializes the write), then commits
-// claim + side effects as one atomic DO batch. The paymentIntent->invoice resolution is NO LONGER
-// deferred: refund stamping depends on it, and leaving it unwired meant refunded_at stayed null
-// forever, so the billable predicate could not exclude a refunded recovery and Foxhound would
-// invoice 20% of money the merchant had already given back.
+// Connected-account webhook processor. Resolves the account, classifies the event and hands it to
+// its handler, which reads what it needs first (safe before the batch: the per-account Durable
+// Object serializes the write) and then commits the claim and its side effects as one atomic batch.
 
 export type { WebhookOutcome } from "./handler-context";
 
@@ -45,7 +41,7 @@ export async function processConnectedWebhook(
   if (!connectedAccountId) {
     return { status: "ignored", reason: "no_connected_account" };
   }
-  // Only an explicit false is test mode, as before this routing existed.
+  // Only an explicit false is test mode.
   const livemode = event.livemode !== false;
   const resolved = await resolveConnection(env, connectedAccountId, livemode);
   if (!resolved) {
@@ -73,39 +69,30 @@ export async function processConnectedWebhook(
     }
     return { status: "ignored", reason: "unknown_account" };
   }
-  const { accountId, connectionId } = resolved;
-
-  const claim: WebhookClaimInput = {
-    stripeEventId: event.id,
-    eventType: event.type,
-    accountId,
-    receivedAt,
-    payload: event,
-  };
   // The connection was resolved in the event's mode, so a test-mode event here belongs to a test install.
-  const intent = classifyStripeEvent(event);
-  const idempotencyKey = `webhook:${event.id}`;
+  const { accountId, connectionId } = resolved;
   const ctx: WebhookContext = {
     env,
     event,
     receivedAt,
     accountId,
     connectionId,
-    claim,
-    idempotencyKey,
+    claim: {
+      stripeEventId: event.id,
+      eventType: event.type,
+      accountId,
+      receivedAt,
+      payload: event,
+    },
+    idempotencyKey: `webhook:${event.id}`,
   };
+  const intent = classifyStripeEvent(event);
 
   try {
-    if (intent.kind === "ignore") {
-      // An ignored event (test mode, an unhandled type) keeps its claim but not
-      // its payload, so no customer address or email is held for nothing.
-      const { applied } = await executeMoneyWrite(env, {
-        accountId,
-        idempotencyKey,
-        build: (db) => buildClaimOnlyBatch(db, { ...claim, payload: {} }),
-      });
-      return applied ? { status: "ignored", reason: intent.reason } : { status: "duplicate" };
-    }
+    // An ignored event keeps its claim but not its payload, so no customer address or email is
+    // held for nothing.
+    if (intent.kind === "ignore")
+      return await claimOnly(ctx, intent.reason, { keepPayload: false });
 
     if (intent.kind === "intake") return await handleIntake(ctx, intent);
     if (intent.kind === "one_time_failed") return await handleOneTimeFailed(ctx, intent);

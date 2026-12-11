@@ -19,11 +19,10 @@ import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { SYNC_RESULT_MESSAGES, SyncDisputeLink } from "~/components/sync-dispute-link";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/stat-tile.css";
-import { getDb } from "~/db";
 import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { authContext } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import {
   daysUntilDeadline,
   deadlineClassName,
@@ -53,8 +52,6 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 // /disputes: the "Dashboard" head, the stat cards (shown on the empty state too), then the empty card or the table, then the sync control, in a 1280px column. The status column uses plain words where one is true (disputeListStatus); the cards include "Submitted by Foxhound" and Win rate; "Fees owed" counts only fees still owed.
 // The loader is read-only, billing records included. The writes are the manual import action and the early fraud warning section's Refund and Dismiss (app/lib/disputes/fraud-warnings.server.ts). That section shows only for an account that has had a warning, below the disputes table.
@@ -65,19 +62,17 @@ export const meta = noindexMeta("Disputes - Foxhound");
 const DISPUTES_PAGE_SIZE = 25;
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const accountId = auth.membership.accountId;
-  const db = getDb(env);
+  const { auth, db, accountId } = accountScope(context);
 
   // The cards count every dispute in SQL; the table reads one page, newest first (created_at descending).
   const nowMs = Date.now();
   const asked = Number(new URL(request.url).searchParams.get("page") ?? "1");
   const requestedPage = Number.isInteger(asked) && asked > 0 ? asked : 1;
-  const [groups, feesOwed, warnings] = await Promise.all([
+  const [groups, feesOwed, warnings, currency] = await Promise.all([
     disputeStatGroups(db, accountId),
     getDisputeFeesOwed(db, accountId, nowMs),
     listEarlyFraudWarnings(db, accountId),
+    accountMoneyCurrency(db, accountId),
   ]);
   const total = groups.reduce((n, g) => n + g.count, 0);
   const pageCount = Math.max(1, Math.ceil(total / DISPUTES_PAGE_SIZE));
@@ -93,6 +88,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     wonCount: parts.wonCount,
     lostCount: parts.lostCount,
     winRatePct: parts.winRatePct,
+    // The account's: a figure with nothing in it reads as zero in it.
+    currency,
   };
 
   // Each customer's Intelligence health score shows beside the name (Intelligence is free).
@@ -133,11 +130,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
   }
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
-  const intent = String(form.get("intent") ?? "");
+  const { env, auth, accountId, form, intent } = await accountPost(context, request);
   if (isWarningIntent(intent)) {
     // A refund cannot be undone, so only the account owner makes one.
     if (intent !== "dismiss_warning" && auth.membership.role !== MEMBER_ROLE.OWNER) {
@@ -148,7 +141,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
     const result = await runWarningAction(
       env,
-      auth.membership.accountId,
+      accountId,
       intent,
       String(form.get("warning_id") ?? ""),
     );
@@ -158,7 +151,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   try {
     const result = await importDisputeFromStripe(
       env,
-      auth.membership.accountId,
+      accountId,
       typeof posted === "string" ? posted : "",
       new Date(),
     );
@@ -200,13 +193,21 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
       <div className="fh-disputes-tiles">
         <StatTiles layout="grid" label="Dispute figures">
           <StaticStatTile size="lg" label="Open disputes" figure={String(stats.openCount)} />
-          <StaticStatTile size="lg" label="At stake" figure={formatAmounts(stats.atStake)} />
+          <StaticStatTile
+            size="lg"
+            label="At stake"
+            figure={formatAmounts(stats.atStake, { currency: stats.currency })}
+          />
           <StaticStatTile
             size="lg"
             label="Submitted by Foxhound"
             figure={String(stats.submittedByFoxhoundCount)}
           />
-          <StaticStatTile size="lg" label="Fees owed" figure={formatAmounts(stats.feesOwed)} />
+          <StaticStatTile
+            size="lg"
+            label="Fees owed"
+            figure={formatAmounts(stats.feesOwed, { currency: stats.currency })}
+          />
           <WinRateTile stats={stats} />
         </StatTiles>
       </div>

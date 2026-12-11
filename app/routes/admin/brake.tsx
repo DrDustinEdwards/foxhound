@@ -28,15 +28,13 @@ import {
   releaseBrake,
 } from "~/lib/admin/brake.server";
 import { setCronEnabled } from "~/lib/admin/crons.server";
-import { adminContext } from "~/lib/admin/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { RECOVERY_TICK_CRON_NAME } from "~/lib/constants";
 import type { AdminActionResult, AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/brake";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Emergency brake" };
 
@@ -49,13 +47,9 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { status, staleMarkers };
 }
 
-/** Two independent stops, both type-to-confirm, both audited. The brake pauses ACCOUNTS (the tick still runs, it just finds nothing eligible for those merchants). Disabling recovery-tick stops the LOOP itself for everyone, including accounts the brake deliberately skipped. They are offered side by side because during an incident the right answer is sometimes one, sometimes the other. */
+/** Two independent stops, both typed and audited: the brake pauses accounts (the tick still runs and finds nothing to do for them); disabling recovery-tick stops the loop for everyone, including accounts the brake skips. */
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(adminContext);
-  const db = getDb(env);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { auth, db, form } = await readAdminPost({ context, request });
   const intent = String(form.get("intent") ?? "");
   const confirm = String(form.get("confirm") ?? "");
 
@@ -165,9 +159,7 @@ function EventLine({
     <p className="fh-small fh-quiet">
       {label}: <Time at={event.at} empty="never" tip /> by{" "}
       <span className="fh-mono fh-soft">{event.actorEmail}</span>
-      {/* "intended", because the umbrella row is written before the account
-          writes so that a partial failure still leaves a record of the attempt.
-          The live truth is the count in the facts above. */}
+      {/* "Intended": the umbrella row is written before the account writes. */}
       {event.count !== null ? ` (${event.count} account(s) intended)` : null}
     </p>
   );
@@ -199,9 +191,7 @@ export default function AdminBrake({ loaderData, actionData }: Route.ComponentPr
         }
       >
         <div className="cap-stack">
-          {/* "Outside the brake", not "individually": the demo account is paused by
-              the seeder, and a pre-pause_reason row carries no reason either. What
-              the number means is "paused, and release will not touch it". */}
+          {/* "Outside the brake", not "individually": a demo or older row can be paused with no reason. */}
           <RecordFacts
             facts={[
               { label: "Paused by brake", value: status.brakePausedCount, mono: true },

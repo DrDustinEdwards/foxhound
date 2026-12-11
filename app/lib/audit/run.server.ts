@@ -21,7 +21,7 @@ import { generateAuditSummary, type AuditSummaryOutcome } from "./summary.server
 // returns a ScopeOutcome, so one Stripe failure yields `{ok:false, reason}` for
 // that read and the engine turns it into a per-scope status.
 
-export interface AuditRunOutcome {
+interface AuditRunOutcome {
   result: AuditResult;
   summary: AuditSummaryOutcome;
 }
@@ -69,10 +69,9 @@ export async function collectAuditInputs(
 const DECLINE_LOOKUP_CAP = 100;
 
 /**
- * Fill in each invoice's real decline code. On the pinned API version an
- * invoice carries no `charge` and no `last_payment_error`, so without this
- * every failed invoice read as "unknown" and the expired-card advice never
- * fired.
+ * Fill in each invoice's real decline code: on the pinned API version an
+ * invoice carries no `charge` and no `last_payment_error`, so it would read as
+ * "unknown" and the expired-card advice would never fire.
  */
 async function withDeclineCodes(
   stripe: Stripe,
@@ -101,11 +100,9 @@ async function withDeclineCodes(
 }
 
 /**
- * One audit, end to end, from a client on the connected account.
- *
- * THE CLIENT IS A PARAMETER AND NEVER A LOOKUP. The anonymous flow holds its
- * token in a five-minute cookie and has no row to read it from, so a signature
- * that took an account id could not serve it.
+ * One audit, end to end, from a client on the connected account. The client is
+ * a parameter, never a lookup: the anonymous flow holds its token in a cookie
+ * and has no row to read it from.
  */
 export async function runFullAudit(
   env: Env,

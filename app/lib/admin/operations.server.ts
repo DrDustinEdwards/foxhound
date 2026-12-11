@@ -1,6 +1,5 @@
 // /admin/operations data layer: the recovery queue's depth, cron-lock health,
-// D1 cap telemetry, env sanity and migration status: D1 size and per-table
-// growth, with an alert at 50% of the 10GB cap.
+// D1 size and per-table growth, env sanity and migration status.
 
 import { cronLockOf } from "~/lib/bindings.server";
 import { and, count, eq, isNotNull, isNull, min } from "drizzle-orm";
@@ -13,6 +12,7 @@ import type { Db } from "~/db";
 import { countRows } from "~/db/scope";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { countActiveRecoveries } from "~/lib/admin/overview.server";
+import type { CronLockState, SettingKind } from "~/lib/admin/operations";
 import { accountProcessingEligibleCondition, stepDueCondition } from "~/lib/cron/due-steps";
 import {
   CRON_LOCK_PEEK_TIMEOUT_MS,
@@ -45,29 +45,16 @@ import {
 } from "~/db";
 
 /**
- * D1's Workers-binding query metadata reports the live database size in bytes
- * on every query (`D1Meta.size_after`), so a size read is just any cheap
- * query's byproduct - no `dbstat`/pragma virtual table is needed. Confirmed
- * 2026-07-20 that `pragma_page_count()`/`pragma_page_size()` are NOT authorized
- * on D1 (SQLITE_AUTH), so `size_after` is the only in-app source for this;
- * there is no Cloudflare REST-API alternative reachable from inside the Worker
- * without a new CLOUDFLARE_API_TOKEN secret, which is out of this pass's scope.
+ * The live database size: D1 reports it on every query's metadata
+ * (`meta.size_after`). D1 refuses `pragma_page_count()` (SQLITE_AUTH), so this
+ * is the only in-Worker source.
  */
 export async function getD1SizeBytes(env: Env): Promise<number> {
   const result = await env.DB.prepare("SELECT 1").run();
   return result.meta.size_after;
 }
 
-/**
- * Applied-migration filenames, in order, DERIVED from drizzle's own journal.
- *
- * It failed twice: it drifted FOUR behind in July (stopping at 0005 against a
- * schema at 0009, so /admin/operations under-reported schema state on the page
- * treated as the authoritative answer for exactly that), and it went red again
- * at 316 when 0017 shipped. A list that a human must remember to update is a
- * defect generator, and the guard around it only converted silent drift into a
- * CI failure someone still had to fix by hand.
- */
+/** The build's migration filenames, in order, from drizzle's journal so the list cannot fall behind. */
 export const KNOWN_MIGRATIONS: readonly string[] = [...migrationJournal.entries]
   .sort((a, b) => a.idx - b.idx)
   .map((entry) => `${entry.tag}.sql`);
@@ -79,10 +66,8 @@ export interface MigrationStatusRow {
 }
 
 /**
- * Pure diff: which known migrations are applied (with their timestamp), and
- * which applied migration names aren't in the known list at all (a build that
- * shipped a migration file this constant wasn't updated for). Split from the D1
- * read so the diff itself is unit-testable without a database.
+ * Which known migrations are applied (with their time), and which applied
+ * names this build does not know (a database ahead of the deployed code).
  */
 export function diffMigrations(
   known: readonly string[],
@@ -102,11 +87,8 @@ export function diffMigrations(
 }
 
 /**
- * `d1_migrations` is wrangler's own migration-tracking table (created by
- * `wrangler d1 migrations apply`); it is a normal queryable table, unlike the
- * pragma virtual tables D1 blocks. Cross-referenced against KNOWN_MIGRATIONS
- * (via diffMigrations) so a migration that shipped in code but never ran
- * against this database is visibly flagged rather than silently absent.
+ * Wrangler's own `d1_migrations` table against KNOWN_MIGRATIONS, so a migration
+ * that shipped in code but never ran here is flagged rather than absent.
  */
 export async function getMigrationStatus(env: Env): Promise<{
   rows: MigrationStatusRow[];
@@ -128,11 +110,7 @@ export interface GrowthTableRow {
   rowCount: number;
 }
 
-/**
- * Row counts for every table a retention rule governs.
- * Byte-level per-table breakdown isn't available from the binding (only the
- * whole-database size_after is); row counts are the honest available signal.
- */
+/** Row counts for every table a retention rule governs (D1 reports no per-table bytes). */
 export async function getGrowthTableCounts(db: Db): Promise<GrowthTableRow[]> {
   const tables: Array<[string, string, SQLiteTable]> = [
     ["Engagement events", `${RETENTION_ENGAGEMENT_DAYS} days, then deleted`, engagementEvents],
@@ -158,11 +136,9 @@ export async function getGrowthTableCounts(db: Db): Promise<GrowthTableRow[]> {
   );
 }
 
-type EnvSanityKind = "binding" | "var" | "secret";
-
 export interface EnvSanityRow {
   name: string;
-  kind: EnvSanityKind;
+  kind: SettingKind;
   set: boolean;
   /** Set but wrong, in words that never quote the value. */
   problem: string | null;
@@ -180,14 +156,13 @@ function stripeKeyProblem(key: unknown): string | null {
 }
 
 /**
- * Every configured-or-configurable binding/var/secret this Worker uses, by NAME
- * ONLY - values are never rendered here, and the one value
- * read at all is the Stripe key's mode prefix (stripeKeyProblem). Static list
- * mirrors cloudflare.config.ts + env.d.ts; kept in sync by hand since there is no
- * runtime introspection of "what secrets exist" on Workers.
+ * Every binding, var and secret this Worker uses, by name only: no value is
+ * shown, and the one value read is the Stripe key's mode prefix. A hand-kept
+ * list, since a Worker cannot list its secrets; test/env-sanity-bindings.test.ts
+ * holds its bindings to cloudflare.config.ts.
  */
 export function getEnvSanity(env: Env): EnvSanityRow[] {
-  const rows: Array<[string, EnvSanityKind]> = [
+  const rows: Array<[string, SettingKind]> = [
     ["DB", "binding"],
     ["MONEY_WRITER", "binding"],
     ["CRON_LOCK", "binding"],
@@ -316,11 +291,8 @@ export async function getRecoveryQueueDepth(
 
 export interface CronLockRow {
   name: string;
-  /**
-   * idle, running and not-released are lockHealth's; unreadable means the
-   * lock's Durable Object did not answer, which the page says rather than fail.
-   */
-  state: "idle" | "running" | "not-released" | "unreadable";
+  /** unreadable: the lock's Durable Object did not answer; the others are lockHealth's. */
+  state: CronLockState;
   heldUntil: Date | null;
 }
 

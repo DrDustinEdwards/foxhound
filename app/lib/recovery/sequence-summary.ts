@@ -1,6 +1,4 @@
-// Pure progress summary for a failed payment's recovery_steps sequence, used by
-// the /recovery/sequence queue view. No DB access; takes whatever rows the
-// caller already fetched.
+// A failed payment's recovery_steps sequence summed up: how many steps ran, and which is next. Pure.
 
 export interface SequenceStepInput {
   stepNumber: number | null;

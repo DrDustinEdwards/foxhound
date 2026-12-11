@@ -13,7 +13,6 @@ vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
-vi.mock("~/lib/email/suppression", () => ({ isSuppressed: async () => false }));
 
 const { processEmailJob } = await import("~/lib/email/dispatch");
 
@@ -41,11 +40,11 @@ describe("a held win-back step", () => {
     made.sqlite.pragma("foreign_keys = OFF");
 
     for (let tick = 0; tick < 3; tick++) {
-      const result = await processEmailJob({} as Env, job("wbs_1"), null);
+      const result = await processEmailJob({} as Env, job("wbs_1"));
       expect(result.status).toBe("blocked");
       expect(result.retryable).toBe(true);
     }
-    await processEmailJob({} as Env, job("wbs_2"), null);
+    await processEmailJob({} as Env, job("wbs_2"));
 
     const rows = await made.db.select().from(emailSends);
     expect(rows.map((r) => [r.winBackStepId, r.status]).sort()).toEqual([

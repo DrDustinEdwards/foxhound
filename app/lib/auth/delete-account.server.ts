@@ -29,6 +29,7 @@ import {
 import { MEMBER_ROLE, MEMBER_STATUS } from "./roles";
 import { buildAccountScrubStatements } from "./account-scrub.server";
 
+// What deleting a person does to each account they own:
 //   - recovered_payments, billing_invoices, billing_line_items and outcomes are
 //     NOT WRITTEN AT ALL. None of them holds a personal field, and each keeps its
 //     one writer. The fee is recomputed from them unchanged.
@@ -189,7 +190,7 @@ function buildAccountDeletionBatch(db: Db, plan: DeletionPlan, now: Date): Delet
   ];
 }
 
-export type DeleteAccountLocalResult =
+type DeleteAccountLocalResult =
   | { status: "deleted"; accountIds: string[]; liveConnections: DeletedConnection[] }
   | { status: "not_found" };
 
@@ -212,7 +213,7 @@ export async function deleteUserAccountLocal(
   };
 }
 
-export interface DeleteAccountDeps {
+interface DeleteAccountDeps {
   deleteLocal: (env: Env, userId: string, now: Date) => Promise<DeleteAccountLocalResult>;
   deauthorize: (env: Env, stripeUserId: string) => Promise<{ ok: boolean; error?: string }>;
   recordDeauthorizeFailure: (
@@ -253,8 +254,8 @@ async function recordDeauthorizeFailure(
  * deletion. Better Auth checks the sign-in is fresh, then runs beforeDelete
  * (Foxhound's local batch, everything but the user row), deletes the user and
  * its sessions, and runs afterDelete: each disconnected Stripe grant is revoked
- * there, best effort, cancelMerchant's posture, because a revoke that fails is
- * reported and never undoes the deletion.
+ * there, best effort, because a revoke that fails is reported and never undoes
+ * the deletion.
  */
 export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> = {}) {
   const deleteLocal =

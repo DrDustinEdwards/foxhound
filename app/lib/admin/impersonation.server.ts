@@ -9,7 +9,7 @@ import { bare, setHostCookie } from "~/lib/http/cookies";
 import type { Membership } from "~/lib/auth/account";
 import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
 
-import { buildAdminAuditLogInsert } from "./audit.server";
+import { buildAdminAuditLogInsert, logAdminAction } from "./audit.server";
 
 export const IMPERSONATION_COOKIE = "__Host-fh_view_as";
 const IMPERSONATION_TTL_MS = 30 * 60 * 1000;
@@ -90,19 +90,18 @@ async function endImpersonation(
   actorEmail: string,
   reason: "stopped" | "expired",
   now: Date,
-): Promise<boolean> {
+): Promise<void> {
   const ended = await db
     .update(adminImpersonations)
     .set({ endedAt: now, endReason: reason })
     .where(and(eq(adminImpersonations.id, row.id), isNull(adminImpersonations.endedAt)))
     .returning({ id: adminImpersonations.id });
-  if (ended.length === 0) return false;
-  await buildAdminAuditLogInsert(db, {
+  if (ended.length === 0) return;
+  await logAdminAction(db, {
     actorEmail,
     action: "impersonation_stop",
     metadata: { accountId: row.accountId, impersonationId: row.id, reason },
-  }).statement;
-  return true;
+  });
 }
 
 async function findByToken(db: Db, token: string) {

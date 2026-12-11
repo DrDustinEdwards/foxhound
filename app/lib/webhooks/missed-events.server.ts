@@ -65,7 +65,7 @@ interface MissedEventSweepResult {
   replayed: number;
   applied: number;
   failed: number;
-  /** Accounts whose listing hit the per-account cap or whose listing failed. */
+  /** Accounts with a listing that hit MISSED_EVENT_LIST_LIMIT_PER_LISTING. */
   overLimit: number;
   accountErrors: number;
   /** True when the run-wide processing cap stopped the sweep early. */

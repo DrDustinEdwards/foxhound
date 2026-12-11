@@ -223,7 +223,7 @@ describe("a due step sends through the real dispatch", () => {
         honeypotUrl: `${BASE}/e/h/EXAMPLE-NOT-A-TOKEN`,
       },
     );
-    const r = await processEmailJob(env, job, null);
+    const r = await processEmailJob(env, job);
     expect(r.status).toBe("suppressed");
     expect(harness.sent).toHaveLength(0);
   });

@@ -9,10 +9,29 @@ import type { RecoveryDashboardWindow } from "~/lib/dashboard/recovery-window.se
 import { declineLabel, type PaymentStepSummary } from "~/lib/dashboard/recovery-dashboard";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
-import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/recovery/labels";
-import { PILL_TONE } from "~/lib/recovery/payment-detail";
 import { customerLine } from "~/lib/recovery/payment-kind";
 import { PaymentSubLines } from "./payment-sub-lines";
+import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
+
+/** The failed-payments table's column heads, shared with the /product/recovery preview; `withActions` adds the visually hidden row-actions column. */
+export function FailedPaymentsHead({ withActions = false }: { withActions?: boolean }) {
+  return (
+    <thead>
+      <tr>
+        {["Customer", "Amount", "Decline", "Steps", "Status", "Detected"].map((label) => (
+          <th key={label} scope="col">
+            {label}
+          </th>
+        ))}
+        {withActions ? (
+          <th scope="col">
+            <span className="cap-sr-only">Actions</span>
+          </th>
+        ) : null}
+      </tr>
+    </thead>
+  );
+}
 
 export function PaymentsTable({
   w,
@@ -45,63 +64,51 @@ export function PaymentsTable({
       ) : (
         <>
           <ul className="fh-phone-list cap-rows" role="list">
-            {payments.map((p) => (
-              <Row
-                variant="outline"
-                key={p.id}
-                title={customerLine(p.customerName, p.customerEmail)}
-                detail={
-                  <span className="cap-cluster" data-gap="3">
-                    <Pill variant="outline">{declineLabel(p.declineCategory)}</Pill>
-                    <Pill tone={PILL_TONE[failedPaymentStatusTone(p.status)]}>
-                      {FAILED_PAYMENT_STATUS_LABELS[p.status] ?? p.status}
-                    </Pill>
-                  </span>
-                }
-                meta={
-                  <span className="fh-mono fh-small fh-text">
-                    {formatMoney(p.amountCents, p.currency)}
-                  </span>
-                }
-                actions={
-                  <Link
-                    to={`/recovery/payments/${p.id}`}
-                    aria-label={`View payment from ${customerLine(p.customerName, p.customerEmail)}`}
-                    className="fh-tiny fh-brand"
-                  >
-                    View
-                  </Link>
-                }
-              />
-            ))}
+            {payments.map((p) => {
+              const who = customerLine(p.customerName, p.customerEmail);
+              return (
+                <Row
+                  variant="outline"
+                  key={p.id}
+                  title={who}
+                  detail={
+                    <span className="cap-cluster" data-gap="3">
+                      <Pill variant="outline">{declineLabel(p.declineCategory)}</Pill>
+                      <FailedPaymentStatusPill status={p.status} />
+                    </span>
+                  }
+                  meta={
+                    <span className="fh-mono fh-small fh-text">
+                      {formatMoney(p.amountCents, p.currency)}
+                    </span>
+                  }
+                  actions={
+                    <Link
+                      to={`/recovery/payments/${p.id}`}
+                      aria-label={`View payment from ${who}`}
+                      className="fh-tiny fh-brand"
+                    >
+                      View
+                    </Link>
+                  }
+                />
+              );
+            })}
           </ul>
 
           <div className="fh-wide-list">
             <Table caption="Failed payments" captionHidden reflow="medium">
-              <thead>
-                <tr>
-                  <th scope="col">Customer</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Decline</th>
-                  <th scope="col">Steps</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Detected</th>
-                  <th scope="col">
-                    <span className="cap-sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
+              <FailedPaymentsHead withActions />
               <tbody>
                 {payments.map((p) => {
                   const prior = priorFailureCount(w.previousFailureCounts[p.stripeCustomerId]);
                   const s = steps[p.id] ?? { completed: 0, total: 0, next: null };
+                  const who = customerLine(p.customerName, p.customerEmail);
                   return (
                     <tr key={p.id}>
                       <th scope="row">
                         <span className="cap-cluster" data-gap="3">
-                          <span className="fh-medium fh-text">
-                            {customerLine(p.customerName, p.customerEmail)}
-                          </span>
+                          <span className="fh-medium fh-text">{who}</span>
                           {prior > 0 ? <Pill tone="warn">{prior + 1}x failure</Pill> : null}
                         </span>
                         <PaymentSubLines payment={p} />
@@ -126,9 +133,7 @@ export function PaymentsTable({
                         ) : null}
                       </td>
                       <td data-label="Status">
-                        <Pill tone={PILL_TONE[failedPaymentStatusTone(p.status)]}>
-                          {FAILED_PAYMENT_STATUS_LABELS[p.status] ?? p.status}
-                        </Pill>
+                        <FailedPaymentStatusPill status={p.status} />
                       </td>
                       <td data-label="Detected" className="fh-nowrap fh-tiny fh-quiet">
                         <span className="fh-line">
@@ -141,7 +146,7 @@ export function PaymentsTable({
                       <td data-label="Actions">
                         <Link
                           to={`/recovery/payments/${p.id}`}
-                          aria-label={`View payment from ${customerLine(p.customerName, p.customerEmail)}`}
+                          aria-label={`View payment from ${who}`}
                           className="fh-nowrap fh-tiny fh-brand"
                         >
                           View

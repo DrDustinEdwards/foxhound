@@ -1,17 +1,12 @@
-import { chunked } from "@dustinedwards/site-runtime/d1";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import * as schema from "~/db/schema";
-import { PAUSE_REASON_MANUAL, isConfirmPhraseValid } from "~/lib/admin/brake";
+import { PAUSE_REASON_BRAKE, PAUSE_REASON_MANUAL, isConfirmPhraseValid } from "~/lib/admin/brake";
 import {
-  BRAKE_CHUNK_ACCOUNTS,
-  BRAKE_PAUSE_REASON,
-  brakeSubrequestCost,
   countStaleMarkers,
   engageBrake,
   getBrakeStatus,
-  listBrakePausedAccountIds,
   releaseBrake,
 } from "~/lib/admin/brake.server";
 import {
@@ -45,6 +40,10 @@ async function seedAccounts(db: Awaited<ReturnType<typeof createInMemoryDb>>["db
   ]);
 }
 
+async function brakePausedCount(db: Awaited<ReturnType<typeof createInMemoryDb>>["db"]) {
+  return (await getBrakeStatus(db)).brakePausedCount;
+}
+
 async function paused(db: Awaited<ReturnType<typeof createInMemoryDb>>["db"], id: string) {
   const rows = await db
     .select({
@@ -73,23 +72,13 @@ describe("engage", () => {
 
     expect(second.affectedCount).toBe(0);
     expect(second.accountIds).toEqual([]);
-    expect(await listBrakePausedAccountIds(db)).toHaveLength(3);
+    expect(await brakePausedCount(db)).toBe(3);
     // The umbrella row is still written: hitting the brake twice in an incident
     // is a fact worth keeping, even when it changed nothing.
     const engages = (await db.select().from(schema.adminAuditLog)).filter(
       (r) => r.action === "brake.engage",
     );
     expect(engages).toHaveLength(2);
-  });
-});
-
-describe("batching keeps the brake inside the subrequest budget", () => {
-  it("chunks cover every account exactly once, with no empty trailing batch", () => {
-    const ids = Array.from({ length: 501 }, (_, i) => `acc_${i}`);
-    const chunks = chunked(ids, BRAKE_CHUNK_ACCOUNTS);
-    expect(chunks.flat()).toEqual(ids);
-    expect(chunks.every((c) => c.length > 0)).toBe(true);
-    expect(chunks).toHaveLength((brakeSubrequestCost(ids.length) - 2) / 2);
   });
 });
 
@@ -106,9 +95,8 @@ describe("a mid-engage failure is diagnosable and releasable", () => {
       })),
     );
 
-    // Batch order per chunk is now [flag writes, audit rows], so call 3 is the
-    // SECOND chunk's flag write: chunk one is fully committed, chunk two is not
-    // written at all.
+    // Each chunk runs [flag writes, audit rows], so call 3 is the second
+    // chunk's flag write: chunk one is fully committed, chunk two not at all.
     let call = 0;
     const result = await engageBrake(
       db,
@@ -140,13 +128,12 @@ describe("a mid-engage failure is diagnosable and releasable", () => {
     expect((umbrella[0]!.metadata as { intendedCount: number }).intendedCount).toBe(30);
 
     // Partial pauses are visible and, critically, MARKED.
-    const marked = await listBrakePausedAccountIds(db);
-    expect(marked).toHaveLength(25);
+    expect(await brakePausedCount(db)).toBe(25);
 
     // And release cleans up exactly the marked rows, leaving the rest alone.
     const released = await releaseBrake(db, { actorEmail: ACTOR });
     expect(released.affectedCount).toBe(25);
-    expect(await listBrakePausedAccountIds(db)).toHaveLength(0);
+    expect(await brakePausedCount(db)).toBe(0);
     expect(await paused(db, "acc_29")).toEqual({ processingPaused: false, pauseReason: null });
   });
 });
@@ -237,7 +224,7 @@ describe("a manual pause is positively marked and never claimed by release", () 
       .insert(schema.accounts)
       .values({ id: "acc_1", name: "Acme", billingExempt: false, processingPaused: false });
 
-    await buildSetProcessingPaused(db, "acc_1", true, BRAKE_PAUSE_REASON);
+    await buildSetProcessingPaused(db, "acc_1", true, PAUSE_REASON_BRAKE);
     await setProcessingPaused(db, "acc_1", false);
 
     expect(await paused(db, "acc_1")).toEqual({ processingPaused: false, pauseReason: null });
@@ -274,8 +261,7 @@ describe("status panel", () => {
     expect(before.brakePausedCount).toBe(0);
     expect(before.individuallyPausedCount).toBe(1);
     expect(before.eligibleCount).toBe(3);
-    // No cron_config row means ENABLED (gotcha #44), which is the default the
-    // panel must render correctly or an operator reads "off" as "on".
+    // No cron_config row means enabled.
     expect(before.tickEnabled).toBe(true);
     expect(before.lastEngage).toBeNull();
     expect(before.lastRelease).toBeNull();

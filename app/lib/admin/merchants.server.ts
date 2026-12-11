@@ -1,9 +1,8 @@
-// /admin/merchants data layer (read-only): list + figures + detail. The
-// billing_exempt / processing_paused writes are in merchant-controls.server.ts,
-// cancel/disconnect in merchant-cancel.server.ts, and adjustment creation in
-// app/lib/billing/adjustment.ts (it flows through the billing ledger).
+// /admin/merchants data layer (read only): the list, figures and detail. The
+// writes are in merchant-controls.server.ts and merchant-cancel.server.ts, and
+// adjustments in app/lib/billing/adjustment.ts.
 
-import { and, asc, count, desc, eq, gte, isNull, ne, notLike, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import {
   type Db,
   accountMembers,
@@ -17,11 +16,11 @@ import {
   user,
 } from "~/db";
 import { countRows } from "~/db/scope";
-import { countActiveRecoveries, mrrUnderManagement } from "~/lib/admin/overview.server";
+import { countActiveRecoveries, mrrUnderManagement, NOT_DEMO } from "~/lib/admin/overview.server";
 import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
-import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
+import { isDisputeResolved } from "~/lib/disputes/labels";
 import { percent } from "capsomer/behavior/meter";
 
 export interface MerchantListRow {
@@ -41,8 +40,8 @@ export interface AdminMerchantRow extends MerchantListRow {
   ownerEmail: string | null;
   /**
    * The live connection's Stripe account: the live primary, else the oldest
-   * live one. A disconnected primary stops counting as the primary one
-   * (APPROVED-DIFFERENCES, 2026-09-19). Null with no live connection.
+   * live one (a disconnected primary no longer counts). Null with no live
+   * connection.
    */
   stripeUserId: string | null;
   /** That connection's last webhook. */
@@ -153,10 +152,7 @@ export async function listAdminMerchants(db: Db): Promise<AdminMerchantRow[]> {
   });
 }
 
-/**
- * The admin API's merchants list (GET /merchants): the same rows, with the
- * fields it has always returned and no more.
- */
+/** The admin API's merchants list (GET /merchants): the list's rows, without owner email or figures. */
 export async function listMerchants(db: Db): Promise<MerchantListRow[]> {
   const rows = await listAdminMerchants(db);
   return rows.map((r) => ({
@@ -180,8 +176,6 @@ export interface MerchantFigures {
   recoveryFeesThisMonth: CurrencyAmount[];
   paymentsInQueue: number;
 }
-
-const NOT_DEMO = notLike(accounts.id, `${DEMO_ACCOUNT_ID_PREFIX}%`);
 
 export async function getMerchantFigures(db: Db, nowMs: number): Promise<MerchantFigures> {
   const monthStart = new Date(startOfUtcMonthMs(nowMs));
@@ -253,8 +247,6 @@ export interface MerchantDetail {
   recentInvoices: Array<typeof billingInvoices.$inferSelect>;
 }
 
-const DISPUTE_OPEN_STATES = ["draft", "pending_review", "approved", "submitted"] as const;
-
 /**
  * The currencies an admin adjustment may be in for this account: its home
  * currency and every currency it has a fee invoice in, lowercase. An adjustment
@@ -287,7 +279,11 @@ export async function getMerchantDetail(db: Db, accountId: string): Promise<Merc
       countRows(
         db,
         failedPayments,
-        and(eq(failedPayments.accountId, accountId), eq(failedPayments.status, "active")),
+        and(
+          eq(failedPayments.accountId, accountId),
+          eq(failedPayments.status, "active"),
+          isNull(failedPayments.deletedAt),
+        ),
       ),
       countRows(
         db,
@@ -304,9 +300,8 @@ export async function getMerchantDetail(db: Db, accountId: string): Promise<Merc
     ],
   );
 
-  const openStates = new Set<string>(DISPUTE_OPEN_STATES);
   const disputeActivity = {
-    openCount: allDisputes.filter((d) => openStates.has(d.state)).length,
+    openCount: allDisputes.filter((d) => !isDisputeResolved(d.state)).length,
     resolvedWonCount: allDisputes.filter((d) => d.state === "resolved_won").length,
     resolvedLostCount: allDisputes.filter((d) => d.state === "resolved_lost").length,
   };

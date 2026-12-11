@@ -22,14 +22,14 @@ import { marketingMeta } from "~/lib/seo/meta";
 import type { Route } from "./+types/index";
 import "~/reference.css";
 
-// The decline-code reference library hub. Cards are grouped by classification category (soft/network/expired/fraud), which mirrors what determines recovery behavior (app/lib/recovery/decline.ts), rather than alphabetically.
+// The decline-code reference library hub. Cards are grouped by classification category in CATEGORY_ORDER, because the category is what decides recovery behavior (app/lib/recovery/decline.ts).
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [
     ...marketingMeta({
       title: "Stripe Decline Code Library",
       description:
-        "What every major Stripe decline code means, why it happens, and how to recover it, grouped by soft, network, expired and fraud.",
+        "What every major Stripe decline code means, why it happens, and how to recover it, grouped by soft, network, expired, fraud, revoked and unclassified.",
       path: DECLINE_CODES_PATH,
       pageType: "CollectionPage",
       siteUrl: loaderData?.siteUrl ?? "",

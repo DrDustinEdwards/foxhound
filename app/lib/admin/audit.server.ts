@@ -29,11 +29,7 @@ export function buildAdminAuditLogInsert(db: Db, input: LogAdminActionInput) {
   };
 }
 
-/**
- * Inserts the audit row and returns its id (admin Pass 2: an adjustment line
- * item FKs this id, so a caller that needs the reference reads it off the
- * return value rather than re-querying).
- */
+/** Inserts the audit row and returns its id, which an adjustment line item references. */
 export async function logAdminAction(db: Db, input: LogAdminActionInput): Promise<string> {
   const { id, statement } = buildAdminAuditLogInsert(db, input);
   await statement;

@@ -21,7 +21,6 @@ import {
   setCronEnabled,
   type CronRow,
 } from "~/lib/admin/crons.server";
-import { adminContext } from "~/lib/admin/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   cronAnchor,
@@ -35,8 +34,7 @@ import { type AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/crons";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Crons" };
 
@@ -55,25 +53,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(adminContext);
-  const db = getDb(env);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { auth, db, form } = await readAdminPost({ context, request });
   const cronName = String(form.get("cronName") ?? "");
   const nextEnabled = String(form.get("nextEnabled") ?? "") === "true";
   if (!cronName) {
     return data({ error: "Missing cron name." }, { status: 400 });
   }
-  // Reject before the write AND before the audit log. setCronEnabled throws on an
-  // unknown name too, but catching it here turns a 500 into a clear 400 and, more
-  // importantly, stops the audit log recording a successful cron.disable for a
-  // cron that does not exist.
+  // setCronEnabled throws on an unknown name too; this makes it a clear 400.
   if (!isKnownCronName(cronName)) {
     return data({ error: `Unknown cron: ${cronName}` }, { status: 400 });
   }
 
-  // ENABLE is type-to-confirm; DISABLE stays one click. Stopping a scheduled job is safe and an operator in an incident should not have to type to do it; starting one is the dangerous direction (this page could otherwise restart the card-charging recovery tick with one click while the brake panel, which gates the identical action behind a phrase, kept rendering "Tick DISABLED" from stale loader data). Validated before the write AND before the audit row, so a mistyped confirmation never records an attempt that did not happen.
+  // Enable is typed, disable stays one click: stopping a job is safe and an operator in an incident should not have to type, while starting one can restart the card-charging recovery tick. Checked before the write and its audit row, so a mistyped phrase records nothing.
   if (nextEnabled && !isCronEnableConfirmValid(cronName, String(form.get("confirm") ?? ""))) {
     return data(
       {
@@ -93,7 +84,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   return data({ ok: true as const, cronName, enabled: nextEnabled });
 }
 
-// A run's status in words, with Capsomer's status glyph (shape, word and color together): success, failed, and "no runs" for a cron that has never run.
+// A run's outcome in words, with Capsomer's status glyph.
 const RUN_STATUS: Record<string, { tone: StatusTone; word: string }> = {
   ok: { tone: "ok", word: "Succeeded" },
   failed: { tone: "crit", word: "Failed" },
@@ -102,7 +93,7 @@ const RUN_STATUS: Record<string, { tone: StatusTone; word: string }> = {
 
 const HEADING_ID = "admin-crons-heading";
 
-// One table in Capsomer's parts with plain sentence-case words, relative times with the exact time on hover, a pending state and an empty state: a row per cron with its on or off state, the last run's status, when it last succeeded, the last message and a note for a cron never switched. Disable is one click; Enable opens Capsomer's confirm page and needs the cron's own typed phrase. No Undo after a Disable (undoing it is an Enable, which must be typed) and no "Run now". Everything is a form or a link, so the page works without script.
+// Disable is one click; Enable opens Capsomer's confirm page and needs the cron's own typed phrase, so a Disable has no Undo. Everything is a form or a link, so the page works without script.
 export default function AdminCrons({ loaderData, actionData }: Route.ComponentProps) {
   const { crons, confirmEnable } = loaderData;
   const navigation = useNavigation();

@@ -97,28 +97,23 @@
     border-radius: var(--radius-s-5);
   }
   .fh-panel-note,
+  .fh-filter-frame,
+  .fh-panel-foot {
+    border-color: var(--line);
+    padding-inline: var(--space-5);
+    padding-block: var(--space-4);
+  }
+  .fh-panel-note,
   .fh-filter-frame {
     border-bottom-style: solid;
     border-bottom-width: var(--line-w);
-    border-color: var(--line);
-  }
-  .fh-panel-note {
-    padding-inline: var(--space-5);
-    padding-block: var(--space-4);
   }
   .fh-panel-foot {
     border-top-style: solid;
     border-top-width: var(--line-w);
-    border-color: var(--line);
-    padding-inline: var(--space-5);
-    padding-block: var(--space-4);
   }
   .fh-staged-submit {
     align-self: flex-end;
-  }
-  .fh-filter-frame {
-    padding-inline: var(--space-5);
-    padding-block: var(--space-4);
   }
   .fh-filter-search {
     min-width: 14rem;

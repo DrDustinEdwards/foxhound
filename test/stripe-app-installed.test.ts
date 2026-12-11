@@ -174,20 +174,6 @@ describe("finishing a Stripe App install", () => {
     expect(claims()).toEqual([]);
   });
 
-  it("renews the tokens of an account already linked to this one, and goes to the console", async () => {
-    signIn("u_owner", "a1");
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c1','a1','acct_x','app',1,1,1000,1000,'old')",
-      )
-      .run();
-    expect(where(await installed())).toBe("/console");
-    expect(sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get()).toEqual(
-      { t: "sealed-new" },
-    );
-    expect(claims()).toEqual([]);
-  });
-
   const token = () =>
     (
       sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get() as {
@@ -236,7 +222,7 @@ describe("finishing a Stripe App install", () => {
     expect(claims()).toEqual([]);
   });
 
-  it("keeps the publishable key of the install's grant on the connection it renews, and a grant without one leaves it", async () => {
+  it("renews the tokens of an account already linked to this one, with the grant's publishable key when it has one", async () => {
     signIn("u_owner", "a1");
     sqlite
       .prepare(
@@ -251,6 +237,9 @@ describe("finishing a Stripe App install", () => {
       ).k;
 
     expect(where(await installed())).toBe("/console");
+    expect(token()).toBe("sealed-new");
+    expect(claims()).toEqual([]);
+    // A grant without a publishable key leaves the known one.
     expect(key()).toBe("pk_live_old");
 
     harness.grant = {

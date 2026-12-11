@@ -33,12 +33,19 @@ function seedAccount(opts: {
   industry?: string | null;
   customerType?: string | null;
   mrrCents?: number | null;
+  currency?: string | null;
 }): void {
   sqlite
     .prepare(
-      "INSERT INTO accounts (id, name, created_at, merchant_industry, primary_customer_type, merchant_mrr_self_reported) VALUES (?, 'Acme', 1000, ?, ?, ?)",
+      "INSERT INTO accounts (id, name, created_at, merchant_industry, primary_customer_type, merchant_mrr_self_reported, currency) VALUES (?, 'Acme', 1000, ?, ?, ?, ?)",
     )
-    .run(ACCOUNT, opts.industry ?? null, opts.customerType ?? null, opts.mrrCents ?? null);
+    .run(
+      ACCOUNT,
+      opts.industry ?? null,
+      opts.customerType ?? null,
+      opts.mrrCents ?? null,
+      opts.currency ?? null,
+    );
 
   sqlite
     .prepare(
@@ -70,8 +77,13 @@ describe("merchant context in the recovery prompt", () => {
   it("all three fields reach the prompt, in order and joined by a space", async () => {
     seedAccount({ industry: "SaaS", customerType: "B2B", mrrCents: 500_000 });
     expect(await promptForAccount()).toContain(
-      "Merchant context: SaaS business serving B2B customers with ~$5000/month MRR",
+      "Merchant context: SaaS business serving B2B customers with ~$5,000/month MRR",
     );
+  });
+
+  it("the MRR is in the account's currency, never dollars", async () => {
+    seedAccount({ mrrCents: 500_000, currency: "jpy" });
+    expect(await promptForAccount()).toContain("Merchant context: with ~¥500,000/month MRR");
   });
 
   it("a merchant who filled nothing gets no context line and no placeholder", async () => {

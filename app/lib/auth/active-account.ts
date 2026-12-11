@@ -3,15 +3,9 @@ import { eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { session as sessionTable } from "~/db";
 
-// The write half of the active-account marker.
-
 /**
- * Point ONE session row at an account.
- *
- * MONEY-ADJACENT, NOT MONEY, so it deliberately does NOT go through
- * MoneyWriteDurableObject. A write rides the
- * money DO if it gates billing, is webhook-claim-driven, or links a Stripe
- * account or customer to an account.
+ * Point ONE session row at an account. Not a money write (it gates no billing,
+ * claims no webhook and links no Stripe account), so not through the money DO.
  */
 export async function setSessionActiveAccount(
   db: Db,

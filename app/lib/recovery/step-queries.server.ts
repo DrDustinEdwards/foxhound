@@ -16,8 +16,7 @@ import type { ExpiringCardAlertRow, RecoveryStepRow, WinBackSequenceRow } from "
 // Recovery-surface read models for the recovery_steps timeline, win-back sequences and
 // expiring-card alerts. Account-scoped and read-only.
 
-/** Every recovery_steps row across a set of failed payments (the /recovery/sequence
- *  queue view fetches steps for all active sequences in one query). */
+/** Every recovery_steps row across a set of failed payments, in one query. */
 export async function listStepsForFailedPayments(
   db: Db,
   accountId: string,
@@ -72,6 +71,7 @@ export interface ExecutedRecoveryStepRow {
   executedAt: Date;
   result: string | null;
   openedAt: Date | null;
+  /** The first click, null when it was marked suspect: like attribution, the rates count human clicks only. */
   clickedAt: Date | null;
   aiSubject: string | null;
   aiBodyHtml: string | null;
@@ -117,7 +117,7 @@ export async function listExecutedRecoverySteps(
     executedAt: r.executedAt as Date,
     result: r.result,
     openedAt: r.openedAt,
-    clickedAt: r.clickedAt,
+    clickedAt: r.clickSuspectReason ? null : r.clickedAt,
     aiSubject: r.aiSubject,
     aiBodyHtml: r.aiBodyHtml,
     declineCategory: r.declineCategory as DeclineCategory,

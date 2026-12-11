@@ -89,38 +89,27 @@ describe("SerialMoneyCommitter", () => {
 
     const result = await committer.commit({ idempotencyKey: "k", statements: [stmt("Y")] });
     expect(result.applied).toBe(false);
-    // Not recorded (audit M8): any unique index can refuse a batch, so the key
-    // stays retryable; a true replay is refused by the DB again.
+    // Not recorded: the DB stays the authority, and a true replay is refused by it again.
     expect(seen.has("k")).toBe(false);
   });
 
-  it("throws on a unique key that is a real conflict, not a replay key", async () => {
+  it.each([
+    [
+      "a unique key that is a real conflict, not a replay key",
+      "D1_ERROR: UNIQUE constraint failed: stripe_connections.stripe_user_id: SQLITE_CONSTRAINT",
+    ],
+    ["a non-constraint failure", "D1_ERROR: network blip"],
+  ])("throws on %s and does NOT mark the key seen (retryable)", async (_case, message) => {
     const { deps, seen } = instrumentedDeps({
       onRun: async () => {
-        throw new Error(
-          "D1_ERROR: UNIQUE constraint failed: stripe_connections.stripe_user_id: SQLITE_CONSTRAINT",
-        );
+        throw new Error(message);
       },
     });
     const committer = new SerialMoneyCommitter(deps);
 
     await expect(
       committer.commit({ idempotencyKey: "k", statements: [stmt("C")] }),
-    ).rejects.toThrow(/stripe_connections\.stripe_user_id/);
-    expect(seen.has("k")).toBe(false);
-  });
-
-  it("propagates a non-constraint failure and does NOT mark the key seen (retryable)", async () => {
-    const { deps, seen } = instrumentedDeps({
-      onRun: async () => {
-        throw new Error("D1_ERROR: network blip");
-      },
-    });
-    const committer = new SerialMoneyCommitter(deps);
-
-    await expect(
-      committer.commit({ idempotencyKey: "k", statements: [stmt("Z")] }),
-    ).rejects.toThrow(/network blip/);
+    ).rejects.toThrow(message);
     expect(seen.has("k")).toBe(false);
   });
 

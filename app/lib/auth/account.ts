@@ -12,10 +12,8 @@ import { executeMoneyWrite } from "~/lib/money/execute";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { MEMBER_ROLE, MEMBER_STATUS } from "./roles";
 
-// Resolves the Better Auth user -> business account relationship, and owns the
-// account_members lifecycle (create account, invite, accept). The switcher, the
-// switch action and the second-account connect flow are phases (b), (d) and (e)
-// and are NOT built here.
+// The Better Auth user -> business account relationship: memberships, creating
+// an account, listing and removing members. Invites are invites.ts.
 
 export interface Membership {
   memberId: string;
@@ -61,35 +59,18 @@ export async function resolveActiveMembership(
   return resolveActiveMembershipFrom(await listMemberships(db, userId), activeAccountId);
 }
 
-/**
- * The marked membership, or null when the marker is absent or names an account
- * the user does not actively hold. Pure, so the "never trust the marker" rule
- * is testable without a database.
- */
-function pickMarkedMembership(
-  memberships: Membership[],
-  activeAccountId: string | null,
-): Membership | null {
-  if (!activeAccountId) return null;
-  return memberships.find((m) => m.accountId === activeAccountId) ?? null;
-}
-
 /** The same resolution over a membership list the caller already has. Pure. */
 export function resolveActiveMembershipFrom(
   memberships: Membership[],
   activeAccountId: string | null,
 ): Membership | null {
-  return pickMarkedMembership(memberships, activeAccountId) ?? memberships[0] ?? null;
+  const marked = activeAccountId
+    ? memberships.find((m) => m.accountId === activeAccountId)
+    : undefined;
+  return marked ?? memberships[0] ?? null;
 }
 
-/**
- * The user's account membership with no active-account marker: the earliest
- * one.
- *
- * It is exactly `resolveActiveMembership(db, userId, null)`, so every caller
- * that has not yet been taught about the marker keeps its pre-326 behavior byte
- * for byte.
- */
+/** The user's earliest membership, ignoring the active-account marker. */
 export async function resolveMembership(db: Db, userId: string): Promise<Membership | null> {
   return resolveActiveMembership(db, userId, null);
 }
@@ -106,21 +87,15 @@ export function ownerMembership(accountId: string, userId: string, now: Date) {
   };
 }
 
-export type CreateAccountResult =
+type CreateAccountResult =
   | { ok: true; accountId: string }
   | { ok: false; reason: "already_member" };
 
 /**
  * Create a fresh account owned by the user, as one atomic batch (account row +
- * owner membership together or neither). Not a money write, so a plain D1 batch
- * is the right atomicity primitive here.
- *
- * 327 named the fix and named what it must not be: "an idempotency key on the
- * connect submit, not a per-user constraint". So this write now goes through
- * the money-write Durable Object partitioned by the USER
- * (`firstConnectPartition(userId)`), which makes the two racing submits queue
- * behind each other instead of running concurrently, and the loser then finds
- * the membership the winner just created and returns it.
+ * owner membership together or neither). It goes through the money-write
+ * Durable Object partitioned by the USER, so two racing connect submits queue
+ * behind each other and the loser returns the winner's account.
  */
 export async function createAccountForUser(
   env: Env,
@@ -136,10 +111,8 @@ export async function createAccountForUser(
       // yet, and the two racing submits mint two different ids, so keying on
       // either would put them in two Durable Objects and serialize nothing.
       accountId: firstConnectPartition(userId),
-      // THE SAME KEY FOR BOTH RACERS, which is the whole fix. The first commit
-      // applies; the second is recognized as a re-delivery and no-ops, so the
-      // loser's account row is never written rather than being written and then
-      // orphaned. 327 ruled for exactly this and against a per-user constraint.
+      // THE SAME KEY FOR BOTH RACERS: the first commit applies, the second is a
+      // re-delivery and no-ops, so the loser's account row is never written.
       idempotencyKey: `connect:first:${userId}`,
       build: (tx) => [
         tx.insert(accounts).values({ id: accountId, name, createdAt: now }),
@@ -153,9 +126,8 @@ export async function createAccountForUser(
 
     if (!applied) {
       // Lost the race, or a retry of a write that landed. The winner's account
-      // is committed by now (the DO runs these in order), so report THEIR id
-      // rather than the one minted above, which was never written. Returning
-      // the local id here would be the same orphan defect wearing a success.
+      // is committed by now (the DO runs these in order), so report THEIR id,
+      // never the one minted above, which was not written.
       const first = await db
         .select({ accountId: accountFirstCreations.accountId })
         .from(accountFirstCreations)
@@ -179,11 +151,8 @@ export async function createAccountForUser(
 }
 
 /**
- * The money-write partition for the one write that has no account to key on.
- *
- * Namespaced so it can never collide with a real account id (those are UUIDs
- * and carry no colon), and defined here rather than inlined so the single
- * exception to "the partition is an account id" is greppable.
+ * The money-write partition for the one write that has no account to key on,
+ * namespaced so it never collides with an account id (a UUID has no colon).
  */
 function firstConnectPartition(userId: string): string {
   return `user:${userId}`;
@@ -223,15 +192,12 @@ export async function listAccountMembers(db: Db, accountId: string) {
     );
 }
 
-/**
- * Remove one member from an account.
- *
- * A plain account-state write, not a money write: removing a member changes who
- * may sign in to an account, never an outcome, an attributed fee or a webhook
- * claim (333's line, and `cancelMerchant`'s precedent).
- */
-export type RemoveMemberResult = { ok: true } | { ok: false; reason: "not_found" | "is_owner" };
+type RemoveMemberResult = { ok: true } | { ok: false; reason: "not_found" | "is_owner" };
 
+/**
+ * Remove one member from an account. A plain write, not a money write: it
+ * changes who may sign in, never an outcome, a fee or a webhook claim.
+ */
 export async function removeMember(
   db: Db,
   accountId: string,

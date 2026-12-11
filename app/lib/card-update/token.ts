@@ -2,14 +2,12 @@ import { CARD_UPDATE_TOKEN_MAX_AGE_MS } from "~/lib/constants";
 import { readSignedToken, signToken } from "@dustinedwards/site-runtime/signed-token";
 import { linkKeys } from "~/lib/http/signed-token";
 
-// Stateless HMAC-signed token for the hosted card-update page (/p/:token). Mirrors the /e/* engagement token pattern (app/lib/engagement/token.ts): HMAC for integrity, not secrecy (the payload carries only ids), keyed on ENCRYPTION_KEY.
+// Stateless HMAC-signed token for /p/:token, as the /e/* engagement token: integrity, not secrecy (the payload
+// carries only ids).
 
 /**
- * THREE MODES, exactly one id each.
- *
- * `verifyCardUpdateToken` refuses a token carrying NO id and a token carrying
- * MORE THAN ONE, so the optional fields cannot become a way to mint a token
- * that resolves to nothing, or to two things at once.
+ * Three modes, exactly one id each: `verifyCardUpdateToken` refuses a token with no id or more than one, so it
+ * can never resolve to nothing or to two things at once.
  */
 export interface CardUpdateTokenPayload {
   /** failed_payments.id this card update applies to. Recovery mode. */
@@ -25,10 +23,7 @@ export interface CardUpdateTokenPayload {
   iat: number;
 }
 
-/**
- * Sign a card-update payload into a compact `payload.signature` token. Stamps
- * `iat` itself.
- */
+/** Sign a card-update payload into a compact `payload.signature` token, stamping `iat`. */
 export async function signCardUpdateToken(
   env: Env,
   payload: Omit<CardUpdateTokenPayload, "iat">,
@@ -37,10 +32,7 @@ export async function signCardUpdateToken(
   return signToken(linkKeys(env), full);
 }
 
-/**
- * Verify + parse a card-update token. Returns null on tamper/format/parse
- * failure or if the token is older than CARD_UPDATE_TOKEN_MAX_AGE_MS.
- */
+/** The token's payload, or null when it is tampered, malformed or older than CARD_UPDATE_TOKEN_MAX_AGE_MS. */
 export async function verifyCardUpdateToken(
   env: Env,
   token: string,

@@ -15,8 +15,9 @@ import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { formatAmounts } from "~/lib/money/totals";
 import type { AttentionRow, ConsoleHero, ConsoleTiles } from "~/lib/dashboard/console.server";
 
-// The console's three parts: the hero row of three platform figures, the four product tiles, then the needs-attention rows. Hero cards are Panels, product tiles StatTiles, attention rows row-list rows with a Pill for the product.
-// Pure components: every number arrives already computed from app/lib/dashboard/console.server.ts. Type-only imports from that module are erased at build, so no server code reaches the client bundle.
+// The console's three parts: the hero row of three platform figures, the four product tiles, then
+// the needs-attention rows. Every number arrives computed by app/lib/dashboard/console.server.ts;
+// its imports here are type-only, so no server code reaches the client bundle.
 
 /** A hero card: a label, one large figure and a line beneath. */
 function HeroCard({
@@ -44,19 +45,18 @@ function HeroCard({
  *  no figure is ever added across currencies. */
 const anyAboveZero = (rows: readonly { cents: number }[]) => rows.some((r) => r.cents > 0);
 
-export function ConsoleHeroRow({ hero }: { hero: ConsoleHero }) {
+export function ConsoleHeroRow({ hero, currency }: { hero: ConsoleHero; currency: string }) {
   return (
     <div className="fh-console-tiles">
       <HeroCard
         label="Protected this month"
-        value={formatAmounts(hero.protectedThisMonth, { short: true })}
+        value={formatAmounts(hero.protectedThisMonth, { currency, short: true })}
         valueClassName={anyAboveZero(hero.protectedThisMonth) ? "fh-success" : null}
         sub={protectedSubtext(hero.recoveredAllTimeCount)}
       />
-      {/* The real total of what is in recovery now, per currency. */}
       <HeroCard
         label="At risk right now"
-        value={formatAmounts(hero.atRisk, { short: true })}
+        value={formatAmounts(hero.atRisk, { currency, short: true })}
         sub={atRiskSubtext(hero.activeSequenceCount, hero.openDisputeCount)}
       />
       <HeroCard
@@ -69,7 +69,15 @@ export function ConsoleHeroRow({ hero }: { hero: ConsoleHero }) {
   );
 }
 
-export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: number }) {
+export function ConsoleTileRow({
+  tiles,
+  nowMs,
+  currency,
+}: {
+  tiles: ConsoleTiles;
+  nowMs: number;
+  currency: string;
+}) {
   const recovered = anyAboveZero(tiles.recoveredThisMonth);
   const highRisk = anyAboveZero(tiles.highRiskMrr);
   return (
@@ -78,7 +86,7 @@ export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: n
         {tiles.stripeConnected ? (
           <StatTile
             label="Recovery"
-            figure={formatAmounts(tiles.recoveredThisMonth, { short: true })}
+            figure={formatAmounts(tiles.recoveredThisMonth, { currency, short: true })}
             unit="this month"
             tone={recovered ? "ok" : undefined}
             detail={
@@ -117,9 +125,8 @@ export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: n
       <li className="fh-fill">
         <StatTile
           label="Intelligence"
-          figure={formatAmounts(tiles.highRiskMrr, { short: true })}
+          figure={formatAmounts(tiles.highRiskMrr, { currency, short: true })}
           unit="MRR at risk"
-          // MRR at risk is amber while any is at risk and green when none is: Capsomer's warn tone, then ok.
           tone={highRisk ? "warn" : "ok"}
           detail={
             tiles.highRiskCustomerCount > 0
@@ -163,10 +170,10 @@ const ROW_TONE: Record<AttentionRow["tone"], "crit" | undefined> = {
 };
 
 export function ConsoleAttentionFeed({ rows }: { rows: AttentionRow[] }) {
-  // The list has no visible heading; its name gives a screen reader one.
   if (rows.length === 0) {
     return <p className="fh-small fh-quiet">All clear. The platform is running.</p>;
   }
+  // The list has no visible heading; its name gives a screen reader one.
   return (
     <ul className="cap-rows" role="list" aria-label="Needs attention">
       {rows.map((row) => (

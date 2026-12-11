@@ -4,12 +4,9 @@ import type { Db } from "~/db/client";
 import { accounts, stripeConnections } from "~/db/schema";
 import { keyIdOf, loadKeyring, reencryptToken } from "~/lib/stripe/encryption";
 
-/**
- * Step 4 of the rotation runbook in app/lib/stripe/encryption.ts: move every stored connection
- * token onto the ACTIVE key, so ENCRYPTION_KEYS_OLD can be dropped. NEVER LOGS A TOKEN, plaintext
- * or ciphertext. The report carries counts, connection ids and
- * error messages only.
- */
+// The re-encrypt step of a key rotation (encryption.ts). NEVER LOGS A TOKEN, plaintext or
+// ciphertext: a report carries counts, row ids and error messages only.
+
 export interface RotationReport {
   /** Connections holding a non-null token. */
   scanned: number;
@@ -24,6 +21,7 @@ export interface RotationReport {
   activeKeyId: string;
 }
 
+/** Move every stored connection token onto the ACTIVE key, so ENCRYPTION_KEYS_OLD can be dropped. */
 export async function reencryptConnectionTokens(env: Env, db: Db): Promise<RotationReport> {
   // Loaded once and up front so a broken keyring fails before any row is
   // touched, rather than half way through a rewrite.

@@ -7,9 +7,12 @@ import "capsomer/field.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
 
-// Renders below the disputes dashboard view, not inside it, so it shows on the empty state as well as the populated one (where a merchant importing a pre-connection dispute is most likely to be looking). A quiet text link that swaps itself for a bordered card: the "Stripe dispute ID" label, one input, the submit and a Cancel, the result as a Capsomer status in a live region (announced, never color alone), and an explanatory line. Cancel clears the result and a successful import clears the input.
-// It is a real form posting to the disputes route's own action, so it works with JavaScript disabled, React Router revalidates the list on its own, and the action sits inside the app-shell tree, so the demo firewall (appShellMiddleware's demoBlocksMethod) refuses it with no new rule.
-// It is not wrapped in ReadOnlyForm because it never renders for a demo visitor: the disputes route withholds it. A hand-crafted POST still meets demoBlocksMethod.
+// Importing a dispute by its Stripe ID: a quiet text link that opens a card with one input, the
+// submit and Cancel, and the result as a Capsomer status in a live region. Cancel clears the result;
+// a successful import clears the input. It is a real form posting to the disputes route's own
+// action, so it works without JavaScript and the demo firewall (appShellMiddleware's
+// demoBlocksMethod) refuses it with no new rule. The disputes route never renders it for a demo
+// visitor, so it needs no ReadOnlyForm.
 
 export interface SyncDisputeResult {
   ok: boolean;
@@ -31,10 +34,8 @@ export const SYNC_RESULT_MESSAGES: Record<string, SyncDisputeResult> = {
   not_found: { ok: false, message: "No dispute with that ID on your Stripe account." },
 };
 
-/** Two routes host this control (under the disputes list, and on the dispute page, where the words differ and there is no explanatory line). The words are props; the control is one. */
-const SYNC_LIST_COPY = {
-  linkLabel: "Sync dispute from Stripe",
-};
+/** The link's words under the disputes list; the dispute page passes its own. */
+const SYNC_LIST_COPY = { linkLabel: "Sync dispute from Stripe" };
 export const SYNC_DETAIL_COPY = { linkLabel: "Sync a different dispute from Stripe" };
 
 export function SyncDisputeLink({

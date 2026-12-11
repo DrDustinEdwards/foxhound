@@ -1,6 +1,6 @@
 import { appOrigin } from "~/lib/app-origin";
 import { renderSignInLinkEmail } from "~/lib/auth/send-auth-email";
-import { CRON_SCHEDULE_DAILY } from "~/lib/constants";
+import { CRON_SCHEDULE_DAILY, DAY_MS, HOUR_MS } from "~/lib/constants";
 import {
   buildFailureAlertEmail,
   buildStaleAlertEmail,
@@ -27,13 +27,10 @@ import type {
 import { prepareCustomerEmail } from "./email-prepare-customer.server";
 import { prepareMerchantEmail } from "./email-prepare-merchant.server";
 
-// SEND OR PREVIEW ANY EMAIL, for the owner only (admin API routes /emails,
-// /emails/preview and /emails/send). Dustin approved it on 2026-10-15, message
-// cmsg_01Nd8kh3hkgYNYpWXrNkvBQLJoLik1xYvr9pCLcgZ3SSMJ, answering "ok" to:
-// "build #1 and #2 together as one owner-only 'send or preview any email' tool
-// behind your admin key". #1: after a deploy, send every email type to a test
-// inbox to confirm delivery, links, unsubscribe and Reply-To. #2: render any
-// email as a chosen merchant's customer would get it, without sending.
+// Send or preview any email, for an admin only (admin API /emails,
+// /emails/preview and /emails/send): after a deploy, send every type to a test
+// inbox to check delivery, links, unsubscribe and Reply-To, or render one as a
+// chosen merchant's customer would get it, without sending.
 
 /**
  * Build one email exactly as its real sender builds it, with sample customer
@@ -70,7 +67,7 @@ export async function prepareAdminEmail(env: Env, input: PrepareInput): Promise<
         runId: "run_sample",
         error: "Sample failure: D1_ERROR: database is locked",
         stack: null,
-        lastSuccessAt: new Date(now.getTime() - 3_600_000),
+        lastSuccessAt: new Date(now.getTime() - HOUR_MS),
       },
       now,
     );
@@ -80,7 +77,7 @@ export async function prepareAdminEmail(env: Env, input: PrepareInput): Promise<
     const message = buildStaleAlertEmail(
       {
         cronName: "retention",
-        lastRunAt: new Date(now.getTime() - 3 * 86_400_000),
+        lastRunAt: new Date(now.getTime() - 3 * DAY_MS),
         schedule: CRON_SCHEDULE_DAILY,
       },
       now,
@@ -122,7 +119,7 @@ export function previewAdminEmail(
 ): EmailPreview {
   const message =
     prepared.channel === "job"
-      ? buildEmailMessage({ ...prepared.job }, appOrigin(env))
+      ? buildEmailMessage(prepared.job, appOrigin(env))
       : prepared.channel === "rendered"
         ? buildRenderedTransactionalMessage({ to: prepared.to, rendered: prepared.rendered })
         : buildTransactionalMessage(prepared);

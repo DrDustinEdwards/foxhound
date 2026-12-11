@@ -1,10 +1,5 @@
 /* The parts only the docs index and pages use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-docs-cross {
-    transition-property: opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: var(--dur-quick);
-  }
   .fh-doc-blocks-code {
     border-radius: var(--radius-s-5);
     border: var(--line-w) solid var(--line);
@@ -56,14 +51,5 @@
   }
   .fh-doc-note-info {
     border-color: var(--accent);
-  }
-  .fh-docs-cross {
-    line-height: var(--line-box-6);
-    text-decoration-line: none;
-  }
-  @media (hover: hover) {
-    .fh-docs-cross:hover {
-      opacity: 80%;
-    }
   }
 }

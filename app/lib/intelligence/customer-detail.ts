@@ -65,13 +65,16 @@ export interface SignalField {
 
 const date = (d: Date | null) => (d ? (formatDate(d, { style: "medium" }) ?? "") : "-");
 
-/** The "Recovery signals" card. Null is its empty state, "No recovery events". Says whether a sequence is running, not its raw id. */
-export function recoverySignalFields(r: CustomerActivity["recovery"]): SignalField[] | null {
+/** The "Recovery signals" card. Null is its empty state, "No recovery events". Says whether a sequence is running, not its raw id. An amount with nothing in it reads as zero in `currency`, the account's. */
+export function recoverySignalFields(
+  r: CustomerActivity["recovery"],
+  currency: string,
+): SignalField[] | null {
   if (r.failedPaymentCount === 0) return null;
   return [
     { label: "Failed payments", value: formatCount(r.failedPaymentCount) },
     { label: "Recovered", value: formatCount(r.recoveredCount) },
-    { label: "Recovered amount", value: formatAmounts(r.recoveredAmounts) },
+    { label: "Recovered amount", value: formatAmounts(r.recoveredAmounts, { currency }) },
     { label: "Last failed", value: date(r.lastFailedAt) },
     { label: "Last recovered", value: date(r.lastRecoveredAt) },
     { label: "Active recovery", value: r.activeRecovery ? "In progress" : "-" },
@@ -79,13 +82,16 @@ export function recoverySignalFields(r: CustomerActivity["recovery"]): SignalFie
 }
 
 /** The "Dispute signals" card; null is "No dispute history". The last outcome is the dispute list's word ("Won", "Lost"). */
-export function disputeSignalFields(d: CustomerActivity["disputes"]): SignalField[] | null {
+export function disputeSignalFields(
+  d: CustomerActivity["disputes"],
+  currency: string,
+): SignalField[] | null {
   if (d.count === 0) return null;
   return [
     { label: "Open", value: formatCount(d.openCount) },
     { label: "Won", value: formatCount(d.wonCount) },
     { label: "Lost", value: formatCount(d.lostCount) },
-    { label: "Total disputed", value: formatAmounts(d.totalDisputed) },
+    { label: "Total disputed", value: formatAmounts(d.totalDisputed, { currency }) },
     { label: "Last dispute", value: date(d.lastDisputeAt) },
     { label: "Last outcome", value: d.lastOutcome ? DISPUTE_STATE_LABELS[d.lastOutcome] : "-" },
   ];

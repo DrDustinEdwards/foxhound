@@ -257,7 +257,7 @@ describe("bulk actions: a mixed selection is answered payment by payment", () =>
   });
 });
 
-describe("bulk trigger: every executor status keeps its own name (267)", () => {
+describe("bulk trigger: every executor status keeps its own name", () => {
   it("runs what can run and names each refusal distinctly, with no folding", async () => {
     const { sqlite, db } = seed([ACTIVE_WITH_EMAIL, ACTIVE_NO_STEP, RECOVERED, THEIRS]);
     const out = await run(
@@ -379,7 +379,7 @@ describe("bulk trigger: every executor status keeps its own name (267)", () => {
   });
 });
 
-describe("bulk mark recovered: through the spine's own recorder (271)", () => {
+describe("bulk mark recovered: through the spine's own recorder", () => {
   const THREE = [{ id: "fp_a" }, { id: "fp_b" }, { id: "fp_c" }, RECOVERED, THEIRS];
 
   it("records the ones it can and names why it could not record the rest", async () => {
@@ -444,7 +444,7 @@ describe("bulk actions: the intent itself is gated, not just the volume", () => 
   });
 });
 
-describe("bulk actions: the ceiling refuses, it never truncates (274 decision four)", () => {
+describe("bulk actions: the ceiling refuses, it never truncates", () => {
   const ids = (n: number) => Array.from({ length: n }, (_, i) => `fp_${i}`);
 
   for (const intent of BULK_ACTION_INTENTS) {
@@ -503,7 +503,7 @@ describe("bulk actions: the fan-out is bounded and order-preserving", () => {
   });
 });
 
-describe("bulk actions: the surface itemises, and failures come first", () => {
+describe("bulk actions: the surface lists each item, and failures come first", () => {
   const mixed = [
     { id: "a", ok: true, reason: null, detail: null },
     { id: "b", ok: false, reason: "not_active" as const, detail: null },

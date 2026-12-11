@@ -1,9 +1,7 @@
 import { buildPolicy } from "@dustinedwards/site-runtime/csp";
 import { UPLOAD_HEADERS } from "@dustinedwards/site-runtime/headers";
 
-import { getDb } from "~/db";
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { accountScope } from "~/lib/auth/context";
 import { readEvidenceFile } from "~/lib/disputes/evidence-files.server";
 
 import type { Route } from "./+types/file";
@@ -22,10 +20,9 @@ const PDF_POLICY = buildPolicy([
 ]);
 
 export async function loader({ context, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const result = await readEvidenceFile(getDb(env), env.EVIDENCE, {
-    accountId: auth.membership.accountId,
+  const { env, db, accountId } = accountScope(context);
+  const result = await readEvidenceFile(db, env.EVIDENCE, {
+    accountId,
     disputeId: params.id,
     evidenceId: params.fileId,
   });

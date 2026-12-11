@@ -1,28 +1,17 @@
 import { clearedHref, withParams } from "capsomer/react/filter-bar";
 import type {
   AmountBounds,
-  FailedPaymentPageSize,
   FailedPaymentSort,
+  PaymentStatusCounts,
 } from "~/lib/recovery/queries.server";
-import { buildPaymentParams } from "~/lib/recovery/payment-filters";
+import { buildPaymentParams, type PaymentFilterState } from "~/lib/recovery/payment-filters";
 import { PAYMENTS_DEFAULT_PAGE_SIZE } from "~/lib/recovery/payments-list";
 import type { PaymentTimeRange } from "~/lib/recovery/time-range";
-
-export interface Filters {
-  search: string;
-  status: string;
-  declineCategory: string;
-  time: PaymentTimeRange;
-  sort: FailedPaymentSort;
-  pageSize: FailedPaymentPageSize;
-  amountMinCents: number;
-  amountMaxCents: number;
-}
 
 export const BASE = "/recovery/payments";
 
 export function hrefWith(
-  filters: Filters,
+  filters: PaymentFilterState,
   bounds: AmountBounds,
   overrides: Partial<Record<string, string>> = {},
 ): string {
@@ -32,12 +21,16 @@ export function hrefWith(
   );
 }
 
-export function pageHref(filters: Filters, bounds: AmountBounds, page: number): string {
+export function pageHref(filters: PaymentFilterState, bounds: AmountBounds, page: number): string {
   return hrefWith(filters, bounds, { page: page > 1 ? String(page) : "" });
 }
 
 /** Export CSV writes the rows on screen, so the link carries this page and this page size as well as the filters. */
-export function exportHref(filters: Filters, bounds: AmountBounds, page: number): string {
+export function exportHref(
+  filters: PaymentFilterState,
+  bounds: AmountBounds,
+  page: number,
+): string {
   return withParams(
     `${BASE}/export.csv`,
     buildPaymentParams(filters, {
@@ -48,12 +41,12 @@ export function exportHref(filters: Filters, bounds: AmountBounds, page: number)
   );
 }
 
-export function paramsFor(filters: Filters, bounds: AmountBounds) {
+export function paramsFor(filters: PaymentFilterState, bounds: AmountBounds) {
   return buildPaymentParams(filters, { bounds, defaultPageSize: PAYMENTS_DEFAULT_PAGE_SIZE });
 }
 
 /** Clear filters keeps the sort and the page size and drops the rest. The currency is which amounts the range shows, not a filter, so it stays too. */
-export function clearHref(filters: Filters, bounds: AmountBounds): string {
+export function clearHref(filters: PaymentFilterState, bounds: AmountBounds): string {
   return clearedHref(BASE, paramsFor(filters, bounds), ["sort", "perPage", "currency"]);
 }
 
@@ -65,20 +58,15 @@ export const STATUS_PILLS = [
   { value: "failed_unrecovered", label: "Failed" },
 ] as const;
 
-export interface PillCounts {
-  all: number;
-  active: number;
-  recovered: number;
-  failedUnrecovered: number;
-  cancelled: number;
-}
+export type PillCounts = PaymentStatusCounts;
 
-export function countFor(pillCounts: PillCounts, value: string): number {
-  if (value === "") return pillCounts.all;
-  if (value === "active") return pillCounts.active;
-  if (value === "recovered") return pillCounts.recovered;
-  if (value === "cancelled") return pillCounts.cancelled;
-  return pillCounts.failedUnrecovered;
+/** The count for a status filter value; every payment for "" or a value that is not a status. */
+export function countFor(counts: PaymentStatusCounts, status: string): number {
+  if (status === "active") return counts.active;
+  if (status === "recovered") return counts.recovered;
+  if (status === "cancelled") return counts.cancelled;
+  if (status === "failed_unrecovered") return counts.failedUnrecovered;
+  return counts.all;
 }
 
 export const DATE_RANGES: { value: PaymentTimeRange; label: string }[] = [

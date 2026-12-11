@@ -4,9 +4,9 @@ import type { Db } from "~/db";
 import { emailSends, emailSuppressions } from "~/db";
 
 // Bounce/complaint handling: hard bounces and spam complaints add the recipient to email_suppressions so
-// the gate never sends to them again. Idempotent via the unique index email_suppressions_email_uq
-// (a redelivered event collapses by onConflictDoNothing). An event is attributed to its merchant by
-// `payload.messageId` -> email_sends.provider_message_id -> account_id; no match keeps account_id null.
+// the gate never sends to them again; a redelivered event is a no-op on the unique address. An event is
+// attributed to its merchant by `payload.messageId` -> email_sends.provider_message_id -> account_id; no
+// match keeps account_id null.
 
 export interface EmailServiceEvent {
   type: string;
@@ -73,8 +73,8 @@ async function resolveEventAccountId(db: Db, event: EmailServiceEvent): Promise<
 }
 
 /**
- * The suppression insert for a suppressing event, the address stored lowercase. A duplicate address is a
- * no-op via the unique index, except a migrated row with suppressed_at NULL, which this suppresses.
+ * The suppression upsert, the address stored lowercase. A duplicate address is a no-op via the unique
+ * index, except a migrated row with suppressed_at NULL, which this suppresses.
  */
 export function buildSuppressionInsert(
   db: Db,

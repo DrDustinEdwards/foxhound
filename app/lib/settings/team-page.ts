@@ -18,7 +18,7 @@ export type TeamActionData =
   | { action: "remove"; error: null; invited: null; inviteUrl: null; memberId: string };
 
 /** Which form, and which row, a pending submission belongs to. */
-export interface TeamPending {
+interface TeamPending {
   invite: boolean;
   removing: string | null;
 }

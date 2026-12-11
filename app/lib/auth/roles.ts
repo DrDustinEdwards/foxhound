@@ -17,13 +17,5 @@ export const MEMBER_STATUS = {
   PENDING: "pending",
 } as const;
 
-// NOTE: the partial unique index is account_members_user_account_active_uq
-// (migration 0018), over (user_id, account_id) WHERE status = 'active', so a
-// user holds at most one ACTIVE membership PER ACCOUNT and may hold many
-// accounts.
-
 /** Team invites expire after 7 days. */
 export const INVITE_TTL_MS = 7 * DAY_MS;
-
-// isAdminEmail (site-runtime/access): true when the email is ADMIN_EMAIL (the
-// main admin) or on CO_OWNER_EMAILS, as site-runtime's admin roster reads them.

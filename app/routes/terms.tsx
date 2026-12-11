@@ -35,49 +35,45 @@ export default function TermsPage() {
         updated="2026-11-26"
         contentsLabel="Contents"
         intro={
-          <>
-            <section>
-              <h2>AGREEMENT TO OUR LEGAL TERMS</h2>
-              <p>
-                We are {LEGAL_NAME}, doing business as Foxhound (&quot;Company,&quot;
-                &quot;we,&quot; &quot;us,&quot; &quot;our&quot;), a {GOVERNING_LAW_JURISDICTION}{" "}
-                limited liability company.
-              </p>
-              <p>
-                We operate the website https://foxhoundapp.com (the &quot;Site&quot;), as well as
-                any other related products and services that refer or link to these legal terms (the
-                &quot;Legal Terms&quot;) (collectively, the &quot;Services&quot;).
-              </p>
-              <p>
-                <LegalServiceDescription />
-              </p>
-              <p>
-                You can contact us by email at{" "}
-                <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-                {`, or by mail at ${BUSINESS_ADDRESS}.`}
-              </p>
-              <p>
-                These Legal Terms constitute a legally binding agreement made between you, whether
-                personally or on behalf of an entity (&quot;you&quot;), and Foxhound, concerning
-                your access to and use of the Services. You agree that by accessing the Services,
-                you have read, understood, and agreed to be bound by all of these Legal Terms. IF
-                YOU DO NOT AGREE WITH ALL OF THESE LEGAL TERMS, THEN YOU ARE EXPRESSLY PROHIBITED
-                FROM USING THE SERVICES AND YOU MUST DISCONTINUE USE IMMEDIATELY.
-              </p>
-              <p>
-                We will provide you with prior notice of any scheduled changes to the Services you
-                are using. The modified Legal Terms will become effective upon posting or notifying
-                you by {SUPPORT_EMAIL}, as stated in the email message. By continuing to use the
-                Services after the effective date of any changes, you agree to be bound by the
-                modified terms.
-              </p>
-              <p>
-                The Services are intended for users who are at least 18 years old. Persons under the
-                age of 18 are not permitted to use or register for the Services.
-              </p>
-              <p>We recommend that you print a copy of these Legal Terms for your records.</p>
-            </section>
-          </>
+          <section>
+            <h2>AGREEMENT TO OUR LEGAL TERMS</h2>
+            <p>
+              We are {LEGAL_NAME}, doing business as Foxhound (&quot;Company,&quot; &quot;we,&quot;
+              &quot;us,&quot; &quot;our&quot;), a {GOVERNING_LAW_JURISDICTION} limited liability
+              company.
+            </p>
+            <p>
+              We operate the website https://foxhoundapp.com (the &quot;Site&quot;), as well as any
+              other related products and services that refer or link to these legal terms (the
+              &quot;Legal Terms&quot;) (collectively, the &quot;Services&quot;).
+            </p>
+            <p>
+              <LegalServiceDescription />
+            </p>
+            <p>
+              You can contact us by email at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+              {`, or by mail at ${BUSINESS_ADDRESS}.`}
+            </p>
+            <p>
+              These Legal Terms constitute a legally binding agreement made between you, whether
+              personally or on behalf of an entity (&quot;you&quot;), and Foxhound, concerning your
+              access to and use of the Services. You agree that by accessing the Services, you have
+              read, understood, and agreed to be bound by all of these Legal Terms. IF YOU DO NOT
+              AGREE WITH ALL OF THESE LEGAL TERMS, THEN YOU ARE EXPRESSLY PROHIBITED FROM USING THE
+              SERVICES AND YOU MUST DISCONTINUE USE IMMEDIATELY.
+            </p>
+            <p>
+              We will provide you with prior notice of any scheduled changes to the Services you are
+              using. The modified Legal Terms will become effective upon posting or notifying you by{" "}
+              {SUPPORT_EMAIL}, as stated in the email message. By continuing to use the Services
+              after the effective date of any changes, you agree to be bound by the modified terms.
+            </p>
+            <p>
+              The Services are intended for users who are at least 18 years old. Persons under the
+              age of 18 are not permitted to use or register for the Services.
+            </p>
+            <p>We recommend that you print a copy of these Legal Terms for your records.</p>
+          </section>
         }
         sections={SECTIONS}
       />

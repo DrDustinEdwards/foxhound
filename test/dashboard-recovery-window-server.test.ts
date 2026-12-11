@@ -58,6 +58,20 @@ describe("getRecoveryDashboardWindow structural sanity", () => {
   });
 });
 
+describe("getRecoveryDashboardWindow: the account's currency", () => {
+  it("carries it for the figures with no money yet, so they read zero in it", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    sqlite
+      .prepare(
+        "INSERT INTO accounts (id, name, created_at, currency) VALUES ('acct_yen', 'Yen Co', 0, 'JPY')",
+      )
+      .run();
+    const w = await getRecoveryDashboardWindow(db, "acct_yen", "30d", now.getTime());
+    expect(w.recoveredRevenue).toEqual([]);
+    expect(w.currency).toBe("jpy");
+  });
+});
+
 describe("getRecoveryDashboardWindow: single-cohort recovery-rate math", () => {
   // Total and recovered come from one cohort, so a rate never exceeds 100%.
   it("recovered never exceeds total, per category and overall, and recoveryRatePct never exceeds 100, across every range", async () => {

@@ -8,7 +8,9 @@ import { StatTile, StatTiles } from "capsomer/react/stat-tile";
 
 import { Time } from "capsomer/react/time";
 import { getDb } from "~/db";
-import { cronRunHref } from "~/lib/admin/crons";
+import { CRONS_PATH, cronRunHref } from "~/lib/admin/crons";
+import { MERCHANTS_PATH } from "~/lib/admin/merchants";
+import { OPERATIONS_PATH } from "~/lib/admin/operations";
 import { formatBytes } from "capsomer/behavior/format";
 import { D1_ALERT_THRESHOLD, D1_CAP_BYTES } from "~/lib/admin/format";
 import { overviewAttention, overviewAttentionGroups } from "~/lib/admin/overview";
@@ -42,7 +44,6 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { overview, d1SizeBytes, recentActions, now };
 }
 
-// The overview: the figures first, then the one worst-first list of what needs a person, then the top of the audit log and the crons' health, each with a link to its full page. Plain sentences in normal case, numbers said in words, relative times with the exact time on hover, real icons, no row of buttons repeating the menu.
 export default function AdminOverview({ loaderData }: Route.ComponentProps) {
   const { overview, d1SizeBytes, recentActions, now } = loaderData;
   const pending = usePagePending("/admin");
@@ -55,13 +56,12 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
     failed === 0
       ? "No cron runs failed in the last 24 hours."
       : `${plural(failed, "cron run", "cron runs")} failed in the last 24 hours.`;
-  // While the page's data is read again the last good data stays on screen, each list marked busy with a spinner saying so: the attention list's and each panel's `reading`.
 
   return (
     <div className="cap-stack" data-gap="6">
       <StatTiles label="Platform">
         <StatTile
-          href="/admin/merchants"
+          href={MERCHANTS_PATH}
           renderLink={routerRenderLink}
           label="MRR under management"
           figure={formatAmounts(
@@ -77,18 +77,18 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
           label="Merchants"
           figure={String(overview.merchantCount)}
           detail={`${overview.pausedCount} paused. Demo accounts are not counted.`}
-          href="/admin/merchants"
+          href={MERCHANTS_PATH}
           renderLink={routerRenderLink}
         />
         <StatTile
-          href="/admin/merchants"
+          href={MERCHANTS_PATH}
           renderLink={routerRenderLink}
           label="Recovered this month"
           figure={formatAmounts(overview.recoveredThisMonth.byCurrency)}
           detail={`${plural(overview.recoveredThisMonth.paymentCount, "attributed payment", "attributed payments")} since the 1st (UTC)`}
         />
         <StatTile
-          href="/admin/merchants"
+          href={MERCHANTS_PATH}
           renderLink={routerRenderLink}
           label="Open disputes"
           figure={String(overview.openDisputesCount)}
@@ -99,28 +99,28 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
           }
         />
         <StatTile
-          href="/admin/merchants"
+          href={MERCHANTS_PATH}
           renderLink={routerRenderLink}
           label="Active recoveries"
           figure={String(overview.activeRecoveriesCount)}
           detail="Failed payments currently in a sequence"
         />
         <StatTile
-          href="/admin/merchants"
+          href={MERCHANTS_PATH}
           renderLink={routerRenderLink}
           label="New connections"
           figure={String(overview.newConnectionsCount)}
           detail="Connected in the last 7 days and still connected"
         />
         <StatTile
-          href="/admin/merchants"
+          href={MERCHANTS_PATH}
           renderLink={routerRenderLink}
           label="Billing exempt"
           figure={String(overview.billingExemptCount)}
           detail="Not invoiced"
         />
         <StatTile
-          href="/admin/operations"
+          href={OPERATIONS_PATH}
           renderLink={routerRenderLink}
           label="Database size"
           figure={formatBytes(d1SizeBytes)}
@@ -163,11 +163,7 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
         )}
       </Panel>
 
-      <Panel
-        title="Cron health"
-        reading={pending}
-        more={<Link to="/admin/platform/crons">View crons</Link>}
-      >
+      <Panel title="Cron health" reading={pending} more={<Link to={CRONS_PATH}>View crons</Link>}>
         <div className="cap-stack" data-gap="3">
           <p className={`fh-small ${failed > 0 ? "fh-error" : "fh-success"}`}>
             {failed === 1 ? (

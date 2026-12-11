@@ -8,6 +8,6 @@ import { TOKEN_PATH } from "~/lib/errors/token-routes";
 export { default, streamTimeout } from "@dustinedwards/site-runtime/react-entry";
 
 // A route error is one scrubbed server_error line, a 404 none; a token page's token is cut from the path. React Router
-// reads the export as handleError; it is ./log's handler made with Foxhound's token routes, not a copy of it.
+// reads the export as handleError.
 const cutTokenRoutes = serverErrorHandler({ tokenPath: TOKEN_PATH });
 export { cutTokenRoutes as handleError };

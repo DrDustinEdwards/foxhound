@@ -69,7 +69,7 @@ export function ProductHero({
       actions={
         <>
           <PrimaryLink cta={primaryCTA} />
-          {/* leading-6 keeps the link a 24px target. */}
+          {/* Its 24px line height keeps the link a 24px target. */}
           <Link
             to={secondaryCTA.href}
             className="fh-mk-quiet-link fh-hover-group fh-subhead fh-soft"

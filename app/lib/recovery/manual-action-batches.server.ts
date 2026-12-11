@@ -39,10 +39,8 @@ export const TEMPLATE_LABEL_RESEND = "recovery_resend";
 const RESEND_STEP_TYPE = "email_resend";
 
 /**
- * The resend key's repeat token, chosen. The unit of identity here is the SEND EVENT, not the
- * submission and not the payment. This is also why the token is NOT derived from the submit:
- * because the send precedes the persist, a double-click produces TWO real sends, and collapsing
- * their rows would hide mail that actually reached the customer.
+ * The resend key's repeat token: one per send, not per submission. The send precedes the write, so a double click
+ * makes two real sends, and collapsing their rows would hide mail that reached the customer.
  */
 export function resendRepeatToken(
   providerMessageId: string | null,
@@ -61,10 +59,7 @@ export interface ResendStepInput {
   now: Date;
 }
 
-/**
- * Schema-legal without a migration: `step_number` is a nullable integer and `step_type` and
- * `result` are free text with no CHECK, verified against the committed migrations.
- */
+/** The resend's timeline row: an executed `email_resend` step with no step number. */
 export function buildResendStepBatch(db: Db, input: ResendStepInput): MoneyWriteBatch {
   return [
     db.insert(recoverySteps).values({
@@ -90,12 +85,9 @@ export interface MarkRecoveredInput {
 }
 
 /**
- * Mark as recovered, as ONE atomic batch through the per-account money-write DO. ENTERS THROUGH THE
- * SPINE'S OWN RECORDER. "No second writer of recovered_payments" is satisfied by one BUILDER, and
- * the fee row and the moat row stay a single atomic pair rather than drifting apart. NEVER
- * BILLABLE: the attribution kind is `manual`, which is absent from BILLABLE_ATTRIBUTION_KINDS, so
- * `buildRecoveryBatch` stamps `attributed_at` NULL and every billing predicate skips the row while
- * the moat keeps it.
+ * Mark as recovered, as one atomic batch through buildRecoveryBatch, the one writer of recovered_payments. Never
+ * billable: the `manual` attribution kind is not in BILLABLE_ATTRIBUTION_KINDS, so `attributed_at` stays NULL and
+ * every billing predicate skips the row.
  */
 export function buildMarkRecoveredBatch(db: Db, input: MarkRecoveredInput): MoneyWriteBatch {
   const paymentIsRecovered = sql`exists (select 1 from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId} and ${failedPayments.accountId} = ${input.accountId} and ${failedPayments.status} = ${"recovered"})`;
@@ -142,11 +134,9 @@ export interface StopRecoveryInput {
 }
 
 /**
- * Stop recovery, as ONE atomic batch: the payment goes terminal and every unexecuted step is
- * canceled together, or neither happens. That is what keeps "do not cancel steps when the claim
- * loses" true without branching, which a single atomic batch cannot do. Step cancellation is what
- * actually stops the engine: `stepDueCondition` requires `result IS NULL`, so a canceled step is
- * never selected again.
+ * Stop recovery, as one atomic batch: the payment goes terminal and its unexecuted steps are canceled, the steps
+ * only when the payment's claim took. Canceling the steps is what stops the engine: `stepDueCondition` requires
+ * `result IS NULL`.
  */
 export function buildStopRecoveryBatch(db: Db, input: StopRecoveryInput): MoneyWriteBatch {
   const paymentIsCancelled = sql`exists (select 1 from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId} and ${failedPayments.accountId} = ${input.accountId} and ${failedPayments.status} = ${FAILED_PAYMENT_STATUS_CANCELLED})`;

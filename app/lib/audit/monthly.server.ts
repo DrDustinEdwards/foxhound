@@ -2,7 +2,7 @@ import { chunked } from "@dustinedwards/site-runtime/d1";
 import { appOrigin } from "~/lib/app-origin";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, accounts, auditDigestRuns, getDb, stripeConnections } from "~/db";
-import { computeFoxhoundAddsCents, type CurrencyCents } from "~/lib/audit/full-audit.server";
+import { computeFoxhoundAddsCents } from "~/lib/audit/full-audit.server";
 import { saveAuditRun } from "~/lib/audit/persist.server";
 import { runFullAudit } from "~/lib/audit/run.server";
 import { AUDIT_QUEUE_MAX_RETRIES, AUDIT_QUEUE_SEND_BATCH_MAX } from "~/lib/queue/constants";
@@ -27,12 +27,11 @@ import {
   buildMonthlyAuditEmail,
 } from "./monthly-email";
 import { monthKey } from "@dustinedwards/site-runtime/time";
+import type { CurrencyAmount } from "~/lib/money/totals";
 
-// THE MERGED MONTHLY AUDIT. One cron, one email.
-//
-// It carries `audit_digest_runs_account_period_uq (account_id, period_month)`,
-// which is exactly the claim this job needs, and reusing it is what keeps this
-// phase migration-free.
+// The monthly audit: one cron queues one message per opted-in account, and each
+// message runs that account's audit and sends one email. audit_digest_runs'
+// unique (account_id, period_month) is the claim that keeps it to one a month.
 
 /**
  * The month a run fires in covers the month that just ended. The cron fires on
@@ -44,24 +43,18 @@ function auditPeriod(now: Date): string {
   return monthKey(d);
 }
 
-interface MonthlyAuditAccountRow {
-  id: string;
-  auditAutoRun: boolean | null;
-  auditLookbackDays: number | null;
-  notificationEmail: string | null;
-}
+/** The account columns the opt-in decision and the run need. */
+const MONTHLY_AUDIT_ACCOUNT_COLUMNS = {
+  id: accounts.id,
+  auditAutoRun: accounts.auditAutoRun,
+  auditLookbackDays: accounts.auditLookbackDays,
+  notificationEmail: accounts.notificationEmail,
+};
 
-/**
- * The processing-eligible accounts, with the columns the opt-in decision needs.
- */
-async function monthlyAuditCandidates(db: Db): Promise<MonthlyAuditAccountRow[]> {
+/** The processing-eligible accounts. */
+function monthlyAuditCandidates(db: Db) {
   return db
-    .select({
-      id: accounts.id,
-      auditAutoRun: accounts.auditAutoRun,
-      auditLookbackDays: accounts.auditLookbackDays,
-      notificationEmail: accounts.notificationEmail,
-    })
+    .select(MONTHLY_AUDIT_ACCOUNT_COLUMNS)
     .from(accounts)
     .where(accountProcessingEligibleCondition());
 }
@@ -85,7 +78,7 @@ async function priorTotals(
   db: Db,
   accountId: string,
   periodMonth: string,
-): Promise<CurrencyCents[] | null> {
+): Promise<CurrencyAmount[] | null> {
   const row = (
     await db
       .select({ totals: auditDigestRuns.totals })
@@ -166,7 +159,7 @@ const MONTHLY_AUDIT_CRON_NAME = "monthly-audit";
 /**
  * One queue message: one account, one month, and the cron run that queued it.
  */
-export interface MonthlyAuditMessage {
+interface MonthlyAuditMessage {
   accountId: string;
   periodMonth: string;
   cronRunId: string | null;
@@ -182,7 +175,7 @@ export function parseMonthlyAuditMessage(body: unknown): MonthlyAuditMessage | n
   return { accountId, periodMonth, cronRunId };
 }
 
-export interface MonthlyAuditEnqueueResult {
+interface MonthlyAuditEnqueueResult {
   eligible: number;
   optedIn: number;
   enqueued: number;
@@ -190,9 +183,7 @@ export interface MonthlyAuditEnqueueResult {
 
 /**
  * The cron half: one queue message per opted-in, processing-eligible account.
- *
- * This invocation makes 1 D1 read plus ceil(opted-in / 100) sendBatch calls,
- * besides runScheduledJobs' own bookkeeping, and touches no Stripe account.
+ * One D1 read plus a sendBatch per hundred accounts; it touches no Stripe account.
  */
 export async function enqueueMonthlyAudits(
   env: Env,
@@ -202,7 +193,6 @@ export async function enqueueMonthlyAudits(
   const db = getDb(env);
   const periodMonth = auditPeriod(now);
   const candidates = await monthlyAuditCandidates(db);
-  // THE SHARED PREDICATE.
   const optedIn = candidates.filter((account) => isDigestEnabled(account.auditAutoRun));
 
   for (const chunk of chunked(optedIn, AUDIT_QUEUE_SEND_BATCH_MAX)) {
@@ -222,14 +212,9 @@ export async function enqueueMonthlyAudits(
  * canceled after the cron queued them is not audited, and the demo firewall
  * (`accountProcessingEligibleCondition`) sits on this path too.
  */
-async function eligibleAccount(db: Db, accountId: string): Promise<MonthlyAuditAccountRow | null> {
+async function eligibleAccount(db: Db, accountId: string) {
   const [row] = await db
-    .select({
-      id: accounts.id,
-      auditAutoRun: accounts.auditAutoRun,
-      auditLookbackDays: accounts.auditLookbackDays,
-      notificationEmail: accounts.notificationEmail,
-    })
+    .select(MONTHLY_AUDIT_ACCOUNT_COLUMNS)
     .from(accounts)
     .where(and(eq(accounts.id, accountId), accountProcessingEligibleCondition()))
     .limit(1);
@@ -254,7 +239,7 @@ type MonthlyAuditAccountStatus =
   | "already_sent"
   | "failed";
 
-export interface MonthlyAuditAccountOutcome {
+interface MonthlyAuditAccountOutcome {
   status: MonthlyAuditAccountStatus;
   /** Whether the Stripe reads ran on this delivery. */
   ran: boolean;
@@ -266,8 +251,7 @@ export interface MonthlyAuditAccountOutcome {
 
 /**
  * The consumer half: one account, one month. Claimed by the database, audited
- * against live Stripe, persisted through phase (d), and mailed once on the
- * merchant notice path.
+ * against live Stripe, saved as a run, and mailed once.
  */
 export async function auditAccountForMonth(
   env: Env,
@@ -296,10 +280,7 @@ export async function auditAccountForMonth(
       return { status: "no_connection", ran };
     }
 
-    const { lookbackDays } = readAuditSettings({
-      auditLookbackDays: account.auditLookbackDays,
-      auditAutoRun: account.auditAutoRun,
-    });
+    const { lookbackDays } = readAuditSettings(account);
 
     const { result: audit, summary } = await runFullAudit(
       env,
@@ -336,27 +317,23 @@ export async function auditAccountForMonth(
       baseUrl: appOrigin(env),
       comparisons,
     });
-    const sent = await processEmailJob(
-      env,
-      {
-        accountId,
-        to: account.notificationEmail,
-        fromName: MONTHLY_AUDIT_FROM_NAME,
-        subject: email.subject,
-        blocks: email.blocks,
-        footerNote: recoveryFooterNote(MONTHLY_AUDIT_FROM_NAME, now.getUTCFullYear()),
-        template: MONTHLY_AUDIT_TEMPLATE,
-        // Platform-to-merchant mail. See EmailAudience.
-        audience: "merchant",
-        liveSendGate: "skip",
-        unsubscribeToken: "",
-        physicalAddress: "",
-        // One logical send per account per month, as the month claim is.
-        idempotencyKey: `monthly-audit:${accountId}:${periodMonth}`,
-        cronRunId,
-      },
-      null,
-    );
+    const sent = await processEmailJob(env, {
+      accountId,
+      to: account.notificationEmail,
+      fromName: MONTHLY_AUDIT_FROM_NAME,
+      subject: email.subject,
+      blocks: email.blocks,
+      footerNote: recoveryFooterNote(MONTHLY_AUDIT_FROM_NAME, now.getUTCFullYear()),
+      template: MONTHLY_AUDIT_TEMPLATE,
+      // Platform-to-merchant mail. See EmailAudience.
+      audience: "merchant",
+      liveSendGate: "skip",
+      unsubscribeToken: "",
+      physicalAddress: "",
+      // One logical send per account per month, as the month claim is.
+      idempotencyKey: `monthly-audit:${accountId}:${periodMonth}`,
+      cronRunId,
+    });
     // A provider failure is a failure: the claim is marked failed below and the
     // queue retries, and processEmailJob lets that retry retake its own claim.
     if (sent.status === "failed" || sent.status === "pending") {

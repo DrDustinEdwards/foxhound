@@ -1,7 +1,5 @@
-// The admin Users page's pure display helpers (not a .server module: the page
-// renders them), tested without a database. Its pending state is the admin's
-// shared usePagePending (Capsomer) and its account links are merchantHref
-// (~/lib/admin/page).
+// The admin Users page's display helpers (not a .server module: the page
+// renders them).
 
 import type { UserMembership } from "~/lib/admin/users.server";
 

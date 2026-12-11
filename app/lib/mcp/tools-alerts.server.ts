@@ -16,7 +16,7 @@ export const MANAGE_ALERTS_TOOL: McpTool = {
   title: "Manage alerts",
   // Deletion is named because it takes the alert's firing history with it, unrecoverably.
   description:
-    "Create, enable, disable or delete one of this account's metric alerts. action create takes metric, direction and threshold (dollars for amount metrics, a percent for the recovery rate, a plain count otherwise), an optional label and an optional channel (email, the default, or slack); enable, disable and delete take alert_id from foxhound_get_intelligence, which must belong to this account. Deleting also removes that alert's recorded breaches. A breach is recorded in the app and sent to the alert's channel at most once a day. delete is confirmed first: the first call deletes nothing and answers what it would delete and a confirm code; show that to the merchant and call again with the same arguments and confirm only if they say yes.",
+    "Create, enable, disable or delete one of this account's metric alerts. action create takes metric, direction and threshold (whole units of the account's currency for amount metrics, a percent for the recovery rate, a plain count otherwise), an optional label and an optional channel (email, the default, or slack); enable, disable and delete take alert_id from foxhound_get_intelligence, which must belong to this account. Deleting also removes that alert's recorded breaches. A breach is recorded in the app and sent to the alert's channel at most once a day. delete is confirmed first: the first call deletes nothing and answers what it would delete and a confirm code; show that to the merchant and call again with the same arguments and confirm only if they say yes.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -36,7 +36,8 @@ export const MANAGE_ALERTS_TOOL: McpTool = {
       },
       threshold: {
         type: ["number", "string"],
-        description: "For create: dollars for amount metrics, a plain count otherwise.",
+        description:
+          "For create: whole units of the account's currency (dollars, yen) for amount metrics, a percent for the recovery rate, a plain count otherwise.",
       },
       label: { type: "string", description: "For create: an optional name for the alert." },
       channel: {

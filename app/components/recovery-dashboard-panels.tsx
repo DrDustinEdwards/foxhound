@@ -1,6 +1,6 @@
 // The recovery dashboard's panels (routes/app/recovery/index.tsx split): range
-// selector, onboarding steps, stat cards, ROI, win-back, queue,
-// deliverability and the payments table. Presentational.
+// selector, onboarding steps, stat cards, ROI, win-back, queue and
+// deliverability. Presentational.
 
 import { toMs, until } from "capsomer/behavior/time";
 import {
@@ -120,7 +120,6 @@ export const ONBOARDING_READY = {
 };
 
 /** An icon, the label, the figure and an optional line under it, as a small Capsomer panel (Capsomer's stat tile is always a link or a button, and these cards lead nowhere). */
-
 function StatCard({
   icon,
   label,
@@ -164,13 +163,13 @@ export function StatCardsPrimary({ w }: { w: RecoveryDashboardWindow }) {
         primary
         icon={iconTrendingUp}
         label={`Recovered (${w.rangeLabel})`}
-        value={formatAmounts(w.recoveredRevenue)}
+        value={formatAmounts(w.recoveredRevenue, { currency: w.currency })}
       />
       <StatCard
         primary
         icon={iconAlert}
         label="Currently at risk"
-        value={formatAmounts(w.atRiskRevenue)}
+        value={formatAmounts(w.atRiskRevenue, { currency: w.currency })}
         sub={atRiskPct !== null ? `${atRiskPct}% of MRR` : undefined}
       />
       {/* A rate with nothing failed is no rate: "-", and why. */}
@@ -232,7 +231,14 @@ function RoiLine({ label, value, strong }: { label: string; value: string; stron
 }
 
 /** The ROI widget's two columns and six lines, on the figures Foxhound bills: attributed recoveries that have matured, with the fee from the pricing constant. The panel title says which recoveries these are, and "fees" not "fees paid", because Foxhound cannot know an invoice was paid from this page. */
-export function RoiWidget({ roi }: { roi: { thisMonth: RoiColumn; allTime: RoiColumn } }) {
+export function RoiWidget({
+  roi,
+  currency,
+}: {
+  roi: { thisMonth: RoiColumn; allTime: RoiColumn };
+  /** The account's currency, which an empty figure reads as zero in. */
+  currency: string;
+}) {
   const empty = roi.thisMonth.recovered.length === 0 && roi.allTime.recovered.length === 0;
   return (
     <Panel
@@ -250,20 +256,34 @@ export function RoiWidget({ roi }: { roi: { thisMonth: RoiColumn; allTime: RoiCo
           <div>
             <h3 className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">This month</h3>
             <dl className="cap-stack" data-gap="3">
-              <RoiLine label="Recovered" value={formatAmounts(roi.thisMonth.recovered)} />
+              <RoiLine
+                label="Recovered"
+                value={formatAmounts(roi.thisMonth.recovered, { currency })}
+              />
               <RoiLine
                 label={`Foxhound fee (${RECOVERY_FEE_LABEL}, billed after ${RECOVERY_MATURITY_DAYS} days)`}
-                value={formatAmounts(roi.thisMonth.fee)}
+                value={formatAmounts(roi.thisMonth.fee, { currency })}
               />
-              <RoiLine label="You keep" value={formatAmounts(roi.thisMonth.kept)} strong />
+              <RoiLine
+                label="You keep"
+                value={formatAmounts(roi.thisMonth.kept, { currency })}
+                strong
+              />
             </dl>
           </div>
           <div>
             <h3 className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">All time</h3>
             <dl className="cap-stack" data-gap="3">
-              <RoiLine label="Total recovered" value={formatAmounts(roi.allTime.recovered)} />
-              <RoiLine label="Total fees" value={formatAmounts(roi.allTime.fee)} />
-              <RoiLine label="Net to you" value={formatAmounts(roi.allTime.kept)} strong />
+              <RoiLine
+                label="Total recovered"
+                value={formatAmounts(roi.allTime.recovered, { currency })}
+              />
+              <RoiLine label="Total fees" value={formatAmounts(roi.allTime.fee, { currency })} />
+              <RoiLine
+                label="Net to you"
+                value={formatAmounts(roi.allTime.kept, { currency })}
+                strong
+              />
             </dl>
           </div>
         </div>
@@ -289,7 +309,7 @@ export function WinBackCard({ w }: { w: RecoveryDashboardWindow }) {
             <div className="fh-recpanel-foot">
               <p className="fh-tiny fh-quiet">Monthly revenue recovered</p>
               <p className="fh-mono fh-title fh-semibold cap-num fh-text">
-                {formatAmounts(w.reactivatedRevenue)}
+                {formatAmounts(w.reactivatedRevenue, { currency: w.currency })}
               </p>
             </div>
           ) : null}
@@ -340,7 +360,7 @@ function DeliverabilityFigure({
   small?: boolean;
 }) {
   return (
-    <p className="">
+    <p>
       <span
         className={
           small

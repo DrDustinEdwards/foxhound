@@ -5,11 +5,7 @@ import type { Db } from "~/db";
 
 import { readAuditSettings, type LookbackOption } from "./audit-settings";
 
-// The account-scoped read of the two audit columns, on the server side of the line. THROUGH
-// readAuditSettings, NOT A SECOND `?? 90`. A `.server.ts` because a route module must not reach the
-// database directly, or the ORM ships in that route's client chunk.
-
-/** The audit settings for one account, with NULL resolved the one agreed way. */
+/** The audit settings for one account, through readAuditSettings so NULL resolves one way. */
 export async function readAccountAuditSettings(
   db: Db,
   accountId: string,

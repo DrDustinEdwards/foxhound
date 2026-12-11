@@ -9,6 +9,8 @@ import {
   retryStockPhrasing,
 } from "~/lib/ai/plain-writing";
 import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
+import { accountCurrencyOf } from "~/lib/money/totals";
+import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 import { HAND_PAID_COPY, ONE_TIME_COPY } from "./email-template";
 import { strayContent, voiceSampleLines } from "./voice-samples";
@@ -91,7 +93,7 @@ export function hardStripTimingWords(text: string): string {
   return parts.join("").trim();
 }
 
-/** Layers 3 and 4 for one generated email, shared by both seams; what still leaks is hard-stripped. */
+/** One rewrite when the subject has a timing word, then a hard strip of whatever timing word still leaks. */
 async function applyTimingWordGuard(
   first: EmailCopy,
   retry: (instruction: string) => Promise<EmailCopy>,
@@ -238,6 +240,8 @@ export interface MerchantBrandVoice {
   industry?: string | null;
   customerType?: string | null;
   mrrCents?: number | null;
+  /** The account's currency, which `mrrCents` is in (its minor unit). */
+  mrrCurrency?: string | null;
   /** The four per-category voices, from `stripe_connections`. */
   voiceSoft?: string | null;
   voiceExpired?: string | null;
@@ -256,7 +260,11 @@ function merchantContextLine(merchant: MerchantBrandVoice): string | null {
   const parts: string[] = [];
   if (merchant.industry) parts.push(`${merchant.industry} business`);
   if (merchant.customerType) parts.push(`serving ${merchant.customerType} customers`);
-  if (merchant.mrrCents) parts.push(`with ~$${Math.round(merchant.mrrCents / 100)}/month MRR`);
+  if (merchant.mrrCents) {
+    parts.push(
+      `with ~${formatMoneyShort(merchant.mrrCents, accountCurrencyOf(merchant.mrrCurrency))}/month MRR`,
+    );
+  }
   return parts.length > 0 ? `Merchant context: ${parts.join(" ")}` : null;
 }
 
@@ -384,10 +392,6 @@ export function buildUserPrompt(input: GenerateEmailInput): string {
     .join("\n");
 }
 
-/**
- * Generate dunning copy via Sonnet. The caller is responsible for the quality gate and for
- * `applyCustomBody`.
- */
 /** The exact prompt pair `generateDunningEmail` sends. */
 export function buildPrompts(input: GenerateEmailInput): { system: string; user: string } {
   return {
@@ -442,6 +446,7 @@ export async function generateGuardedCopy(
   return finishCopy(copy, input.samples, input.url);
 }
 
+/** Generate dunning copy. The caller runs the quality gate and `applyCustomBody`. */
 export function generateDunningEmail(
   env: Env,
   input: GenerateEmailInput,

@@ -18,6 +18,7 @@ import {
   required,
   CURSOR_PROPERTY,
   decodeOffsetCursor,
+  pageCount,
   pageInfo,
 } from "./tool-input";
 
@@ -144,7 +145,6 @@ export const GET_INTELLIGENCE_TOOL: McpTool = {
     if (view === "recommendations") {
       const page = decodeOffsetCursor(tool, args);
       const { rows, totalCount } = await listActionableRecommendations(ctx.db, ctx.accountId, page);
-      const totalPages = Math.max(1, Math.ceil(totalCount / RECOMMENDATIONS_PAGE_SIZE));
       return {
         recommendations: rows.map((r) => ({
           stripeCustomerId: r.stripeCustomerId,
@@ -155,7 +155,7 @@ export const GET_INTELLIGENCE_TOOL: McpTool = {
           recommendedAction: r.recommendedAction,
         })),
         total: totalCount,
-        ...pageInfo(tool, page, totalPages),
+        ...pageInfo(tool, page, pageCount(totalCount, RECOMMENDATIONS_PAGE_SIZE)),
       };
     }
     if (view === "reports") {

@@ -1,6 +1,5 @@
-import { DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
+import { DISPUTE_FEE_CAP_LABEL, DISPUTE_FEE_PERCENT } from "~/lib/billing/page";
 import { humanize } from "@drdustinedwards/site-helpers/text";
-import { DISPUTE_FEE_BPS } from "~/lib/constants";
 import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
 
 // Pure pieces of /disputes/:id, client-safe: no database, no Stripe.
@@ -24,7 +23,7 @@ export const SHIPPING_CARRIERS = ["UPS", "FedEx", "USPS", "DHL", "Other"] as con
 
 /** Accept's confirmation line (DisputeActionBar.tsx), with Foxhound's name. */
 export const ACCEPT_CONFIRM_LINE = "Accept this dispute? You won't be charged a Foxhound fee.";
-/** Shown in Accept's place while an approval stands. Listed for Dustin. */
+/** Shown in Accept's place while an approval stands. */
 export const ACCEPT_UNAVAILABLE_APPROVED_LINE =
   "Accept is not available once the evidence has been approved for submission.";
 
@@ -88,7 +87,7 @@ export function splitEvidence(
     [SHIPPING_TRACKING_FIELD]: value(SHIPPING_TRACKING_FIELD),
     [SHIPPING_CARRIER_FIELD]: value(SHIPPING_CARRIER_FIELD),
     [SHIPPING_DATE_FIELD]: value(SHIPPING_DATE_FIELD),
-  } as Record<(typeof SHIPPING_FIELDS)[number], string>;
+  };
   const structured = evidence
     .filter((e) => e.fieldName !== NARRATIVE_FIELD)
     // A merchant's uploaded file has its own section, Evidence files.
@@ -106,8 +105,7 @@ export function splitEvidence(
  * than typed.
  */
 export function disputeFeeTerms(): string {
-  const pct = DISPUTE_FEE_BPS / 100;
-  return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}% of the disputed amount, capped at ${DISPUTE_FEE_CAP_LABEL}`;
+  return `${DISPUTE_FEE_PERCENT}% of the disputed amount, capped at ${DISPUTE_FEE_CAP_LABEL}`;
 }
 
 /** The line beside a held-back Approve. */

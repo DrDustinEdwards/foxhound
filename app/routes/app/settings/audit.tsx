@@ -19,10 +19,8 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-// /settings/audit: the phone-only Settings link, the head, one card with the lookback period and then the monthly digest, and the save bar. The settings layout gives the page its 800px column and padding. No Foxhound class sits on a Capsomer element.
-// THE LOOKBACK HAS A READER: the monthly audit cron reads the stored value through readAuditSettings and audits that window (app/lib/audit/monthly.server.ts), and so does the signed-in results page; test/audit-monthly.test.ts proves the window follows the setting.
-// The route's own action writes through applyAuditSettings, the same core the MCP `set_audit_settings` tool uses. The digest description does not say "written by AI": an unfunded key would serve the fallback paragraph under a promise of AI, and naming the vendor in merchant copy is forbidden regardless.
-// NULL IS OFF: the defaulting lives in the READ and no column DEFAULT is added (app/lib/settings/audit-settings.ts).
+// /settings/audit: the lookback period, which the monthly audit and the signed-in results page read, and the monthly
+// digest. The digest description does not say "written by AI": without a model key it serves the fallback paragraph.
 
 export const meta = noindexMeta("Audit settings - Foxhound");
 
@@ -42,8 +40,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
 
-  // This action and the MCP `set_audit_settings` tool validate and write through one implementation (apply.server.ts). Clamping is SERVER-SIDE inside it.
-  // A FAILED WRITE THROWS rather than returning ok: false (the D1 batch either lands or throws), so it is caught here. The error's message is logged through scrubText (a Drizzle failure repeats its bound parameters), and the page shows the failure line.
+  // The same write the MCP `set_audit_settings` tool makes. A failed write throws; its message is logged through scrubText (a Drizzle failure repeats its bound parameters).
   try {
     const result = await applyAuditSettings(db, membership.accountId, {
       lookbackDays: form.get("audit_lookback_days"),

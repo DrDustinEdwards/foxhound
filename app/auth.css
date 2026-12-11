@@ -130,12 +130,6 @@
     text-align: center;
     line-height: var(--leading-relaxed-5);
   }
-  .fh-auth-label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-  }
   .fh-auth-foot {
     margin-top: var(--space-6);
     text-align: center;

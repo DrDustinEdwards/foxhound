@@ -54,6 +54,7 @@ export async function redraftDisputeEvidence(
     chargeId: dispute.stripeChargeId,
     customerId: linked?.failedPayment.stripeCustomerId ?? dispute.stripeCustomerId,
     amountCents: dispute.amountCents,
+    currency: dispute.currency,
     reason: dispute.reason,
   });
   const facts = withStripeFacts(

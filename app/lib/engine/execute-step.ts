@@ -31,25 +31,8 @@ import {
   EMAIL_SKIPPED_SENDS_OFF,
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
-import { loadSlackCustomer, postToSlack, resolveSlackTarget } from "~/lib/notify/slack.server";
 import { alertEmailFailed } from "~/lib/cron/alerts.server";
-import { decideEmailStep } from "./step-runner";
-
-/** Slack posts for an email send. Both gate first (demo account, disabled toggle, missing webhook), so the
- *  customer lookup only runs for an account that will receive a post. */
-async function notifySlackEmailSent(env: Env, ctx: EmailStepContext): Promise<void> {
-  const target = await resolveSlackTarget(env, ctx.accountId);
-  if (target.status !== "ready") return;
-  const customer = await loadSlackCustomer(env, ctx.accountId, ctx.failedPaymentId, "there");
-  if (!customer) return;
-  await postToSlack(target.webhookUrl, {
-    type: "email_sent",
-    stepType: ctx.stepType,
-    customerEmail: customer.customerEmail,
-    customerName: customer.customerName,
-    amount: formatMoney(ctx.amountCents, ctx.currency),
-  });
-}
+import { decideEmailStep, notifySlack, type SendAttempt } from "./step-runner";
 
 export interface EmailStepContext {
   /** The cron run executing this step, stamped on email_sends; null for request-thread callers (manual actions, tests). */
@@ -80,6 +63,8 @@ export interface EmailStepContext {
   merchantIndustry?: string | null;
   primaryCustomerType?: string | null;
   merchantMrrCents?: number | null;
+  /** The account's currency, which merchantMrrCents is in. */
+  merchantMrrCurrency?: string | null;
   /** Per-category voices; `declineCategory` selects among them. */
   brandVoiceSoft?: string | null;
   brandVoiceExpired?: string | null;
@@ -167,11 +152,7 @@ export function buildRecoveryEmailJob(
 }
 
 /** Map a dispatch result to the SendAttempt the email decider reads. A suppressed recipient is a terminal success. */
-export function sendResultToAttempt(result: EmailJobResult): {
-  ok: boolean;
-  permanent?: boolean;
-  error?: string;
-} {
+export function sendResultToAttempt(result: EmailJobResult): SendAttempt {
   // `duplicate` is ok: the claim was already taken for this key, so the mail is accounted for. Reporting it
   // as a failure would retry with a fresh key (`stepId:attemptCount`) and send the very email the claim prevents.
   if (result.status === "sent" || result.status === "suppressed" || result.status === "duplicate") {
@@ -215,7 +196,7 @@ export interface EmailStepDeps {
 }
 
 function defaultSend(env: Env, job: EmailJob): Promise<EmailJobResult> {
-  return processEmailJob(env, job, null);
+  return processEmailJob(env, job);
 }
 
 async function defaultPersistEmailPatch(
@@ -241,6 +222,7 @@ export function buildGenerateEmailInput(
       industry: ctx.merchantIndustry,
       customerType: ctx.primaryCustomerType,
       mrrCents: ctx.merchantMrrCents,
+      mrrCurrency: ctx.merchantMrrCurrency,
       voiceSoft: ctx.brandVoiceSoft,
       voiceExpired: ctx.brandVoiceExpired,
       voiceNetwork: ctx.brandVoiceNetwork,
@@ -426,7 +408,7 @@ export async function executeEmailStep(
   }
   const baseUrl = appOrigin(env);
 
-  let attempt: { ok: boolean; permanent?: boolean; error?: string };
+  let attempt: SendAttempt;
   let resolvedCopy: EmailCopy | undefined;
   let usedTemplate = false;
   let templateReason: TemplateReason | null = null;
@@ -472,7 +454,7 @@ export async function executeEmailStep(
   await persistPatch(env, ctx.stepId, patch, resolvedCopy);
   // Slack after the step is persisted, only on a successful send; a Slack failure cannot unwind the send.
   if (attempt.ok) {
-    await notifySlackEmailSent(env, ctx);
+    await notifySlack(env, ctx, { type: "email_sent", stepType: ctx.stepType });
   } else if (patch.result === "email_failed") {
     await alertEmailFailed(
       env,

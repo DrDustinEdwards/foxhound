@@ -1,44 +1,33 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { accounts, getDb, emailSuppressions } from "~/db";
 
+import { buildSuppressionInsert } from "./events";
 import type { UnsubscribeTokenPayload } from "./unsubscribe-token";
 
-// Suppression is read by SendGates in ./dispatch; these writers serve the bounce consumer and unsubscribe route.
+// Suppression is read by SendGates in ./dispatch; these writers serve the unsubscribe route.
 
-// Reason for a recipient-initiated opt-out, distinct from "bounce"/"complaint" so audits can tell them apart.
+// Distinct from the bounce and complaint reasons so audits can tell an opt-out apart.
 export const UNSUBSCRIBE_REASON = "unsubscribe";
 
 export type UnsubscribeOutcome = "unsubscribed" | "already";
 
 /**
  * Record a one-click unsubscribe (/u/:token) as a suppression row for the token's account, and say
- * whether this visit suppressed the address. Plain statements, not the money-write DO. Rows migrated
- * from Recova can have suppressed_at NULL, so the write is an upsert whose update runs only on a row
- * not yet suppressed; an already-suppressed address returns "already" (a repeat click is a no-op).
+ * whether this visit suppressed the address; an already-suppressed address returns "already".
  */
 export async function recordUnsubscribe(
   env: Env,
   payload: UnsubscribeTokenPayload,
   token: string,
 ): Promise<UnsubscribeOutcome> {
-  const db = getDb(env);
-  const now = new Date();
-  const written = await db
-    .insert(emailSuppressions)
-    .values({
-      email: payload.email.toLowerCase(),
-      token,
-      reason: UNSUBSCRIBE_REASON,
-      accountId: payload.accountId,
-      suppressedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: emailSuppressions.email,
-      set: { suppressedAt: now, reason: UNSUBSCRIBE_REASON, token, accountId: payload.accountId },
-      setWhere: isNull(emailSuppressions.suppressedAt),
-    })
-    .returning({ id: emailSuppressions.id });
+  const written = await buildSuppressionInsert(getDb(env), {
+    email: payload.email,
+    token,
+    reason: UNSUBSCRIBE_REASON,
+    accountId: payload.accountId,
+    now: new Date(),
+  }).returning({ id: emailSuppressions.id });
   return written.length > 0 ? "unsubscribed" : "already";
 }
 

@@ -16,7 +16,7 @@ import type { Route } from "./+types/index";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import "~/docs.css";
 
-// The /docs index: the shared page header, the 720px column with px-6 and pb-16, Platform as a full-width card above a two-column grid at sm, the four product guides (Audit, Recovery, Disputes, Intelligence), then the two cross-links. Each card is Capsomer's panel in the amber family. Guide titles and descriptions come from app/lib/marketing/docs-content.ts.
+// The /docs index: the shared page header, Platform as a full-width card above a two-column grid at sm, the four product guides (Audit, Recovery, Disputes, Intelligence), then the two cross-links. Each card is Capsomer's panel in the amber family. Guide titles and descriptions come from app/lib/marketing/docs-content.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // The hub as a LIST, so a crawler reading /docs gets the set rather than five pages it has to discover by link-following. Derived from DOC_GUIDES in render order, so a sixth guide joins it by construction.
@@ -79,7 +79,7 @@ export default function DocsIndexPage() {
   );
 }
 
-const CROSS_LINK = "fh-hover-group fh-docs-cross fh-brand";
+const CROSS_LINK = "fh-hover-group fh-mk-fade-link fh-brand";
 
 /** One guide card: Capsomer's linked panel, the whole-card link, at its p-5 and 8px corners. The card takes the amber edge under the pointer without the lift, so the lift is off. "group" carries no style; it drives the arrow's nudge. */
 function GuideCard({ guide }: { guide: DocGuide }) {

@@ -2,13 +2,9 @@ import { authRateLimiterOf } from "~/lib/bindings.server";
 import { ipKey, limit, mustStop } from "@dustinedwards/site-runtime/rate-limit";
 import { data } from "react-router";
 
-// The sign-in and signup limiter, from site-runtime. It replaces Foxhound's own
-// auth bucket in app/lib/http/rate-limit.ts, which matched paths in
-// workers/app.ts.
-//
-// A hydrated browser submits a form to "/login.data" (react-router's single
-// fetch adds the suffix), which that matcher never matched, so every sign-in
-// from the page's own form went through unthrottled.
+// The sign-in and signup limiter, run inside each action rather than on a path
+// in workers/app.ts: a hydrated form posts to "/login.data", which a path
+// matcher would miss.
 
 /** 10 a minute per IP, every credential or mail POST. */
 const AUTH_RULES = [{ limit: 10, windowSeconds: 60 }];

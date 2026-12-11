@@ -10,11 +10,12 @@
 import { sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
+import { DAY_MS } from "~/lib/constants";
 
 /** The row whose `value` is the generation; it holds no render. */
 export const RENDER_MEMO_GENERATION_KEY = "~gen";
 /** A row older than this is not read and is deleted when pruned: the edge copy's own fresh lifetime (publicPageHeaders, one day). */
-export const RENDER_MEMO_FRESH_MS = 24 * 60 * 60 * 1000;
+export const RENDER_MEMO_FRESH_MS = DAY_MS;
 
 /** Deletes the rows no read can reach: those of an earlier generation (with `stale`) and those past the fresh day. */
 export async function pruneRenderMemo(db: Db, now: number, stale = false): Promise<void> {

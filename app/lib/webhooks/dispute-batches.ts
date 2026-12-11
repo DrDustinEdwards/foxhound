@@ -11,9 +11,9 @@ import type { DisputeContextColumns } from "~/lib/disputes/triage";
 import { buildWebhookClaim, type WebhookClaimInput } from "./batches";
 
 /**
- * The conditional recovered_payments.disputed_at stamp (feeds the billable predicate, SCHEMA.md
- * spine #3): only touches a row that is not already stamped, so a replay or a second dispute event
- * on the same recovery is a no-op, not a second write.
+ * The conditional recovered_payments.disputed_at stamp, which the billable predicate reads: only
+ * touches a row that is not already stamped, so a replay or a second dispute event on the same
+ * recovery is a no-op, not a second write.
  */
 function buildDisputedAtStamp(db: Db, accountId: string, failedPaymentId: string, at: Date) {
   return [
@@ -60,9 +60,9 @@ export interface DisputeIntakeInput {
   evidenceDeadline: Date | null;
   createdAt: Date;
   /**
-   * The failed_payments row this disputed charge recovered from, if the Stripe-read enrichment seam
-   * resolved one. When set, the matching recovered_payments row is stamped disputed_at in the same
-   * atomic batch, so it is excluded from recovery billing immediately (never a separate write).
+   * The failed_payments row this disputed charge recovered from, if one resolved. When set, the
+   * matching recovered_payments row is stamped disputed_at in the same atomic batch, so it is
+   * excluded from recovery billing at once.
    */
   linkedFailedPaymentId: string | null;
   /** AI-drafted evidence, grounded only in real records (never fabricated;
@@ -73,11 +73,9 @@ export interface DisputeIntakeInput {
 }
 
 /**
- * charge.dispute.created (dispute intake): claim + insert the
- * disputes row (state: pending_review, "awaiting merchant review", never auto-submitted) + insert
- * the drafted dispute_evidence rows + (when the disputed charge resolves to a known recovery) stamp
- * recovered_payments.disputed_at so the maturity-window billable predicate excludes it. All atomic
- * through the per-account money-write DO, as buildIntakeBatch and buildRecoverBatch.
+ * charge.dispute.created: claim + insert the disputes row (pending_review, awaiting the merchant) +
+ * the drafted dispute_evidence rows + (when the disputed charge resolves to a known recovery) the
+ * disputed_at stamp that takes it out of billing. All atomic.
  */
 export function buildDisputeIntakeBatch(db: Db, input: DisputeIntakeInput): MoneyWriteBatch {
   const claim = buildWebhookClaim(db, input.claim);
@@ -123,14 +121,13 @@ export function buildDisputeIntakeBatch(db: Db, input: DisputeIntakeInput): Mone
   return [claim, disputeInsert, ...evidenceInserts, ...stamp];
 }
 
-const RESOLVED_DISPUTE_STATES: DisputeState[] = ["resolved_won", "resolved_lost"];
+const WON_OR_LOST: DisputeState[] = ["resolved_won", "resolved_lost"];
 
 export interface DisputeResolutionInput {
   claim: WebhookClaimInput;
-  /** The account this dispute belongs to (resolved + verified at the call site).
-   *  Pinned in the UPDATE WHERE so tenant isolation is DB-enforced, not
-   *  caller-dependent (account-scoping audit HIGH #3), matching
-   *  buildSubmissionConfirmationBatch. A foreign accountId matches zero rows. */
+  /** The account this dispute belongs to. Pinned in the UPDATE's WHERE so
+   *  tenant isolation is the database's, not the caller's: a foreign accountId
+   *  matches zero rows. */
   accountId: string;
   stripeDisputeId: string;
   won: boolean;
@@ -138,8 +135,7 @@ export interface DisputeResolutionInput {
   amountCents: number;
   currency: string;
   /** The USD 500 cap in THIS dispute's currency, converted at resolution.
-   * Null when the quote failed, which is the fail-closed
-   *  case: no fee is snapshotted. */
+   *  Null when the quote failed: no fee is snapshotted. */
   cap: ResolvedDisputeCap | null;
   /** Why the cap could not be resolved, stored on the row so the dispute's
    *  unbilled state has a stated reason rather than looking like a win nobody
@@ -181,10 +177,8 @@ export function buildDisputeResolutionUpdate(db: Db, input: Omit<DisputeResoluti
     .set({
       state: input.won ? "resolved_won" : "resolved_lost",
       resolvedAt: input.resolvedAt,
-      // THE CAP IS RESOLVED BEFORE THIS BATCH IS BUILT. It needs a Stripe FX quote, and an external
-      // call cannot live inside the money batch, so process.ts fetches it and hands the result in.
-      // A failed quote arrives as a null cap and the fee is NOT snapshotted: the dispute resolves,
-      // and is not billable until a run that can price it. Never the flat 50,000.
+      // The cap is resolved before this batch (dispute-handlers.ts). A failed quote arrives as a
+      // null cap and no fee is snapshotted, never the flat 50,000.
       resolvedFeeCents:
         billableWin && input.cap
           ? feeForCurrency(
@@ -202,7 +196,7 @@ export function buildDisputeResolutionUpdate(db: Db, input: Omit<DisputeResoluti
       and(
         eq(disputes.stripeDisputeId, input.stripeDisputeId),
         eq(disputes.accountId, input.accountId),
-        notInArray(disputes.state, RESOLVED_DISPUTE_STATES),
+        notInArray(disputes.state, WON_OR_LOST),
       ),
     );
 }

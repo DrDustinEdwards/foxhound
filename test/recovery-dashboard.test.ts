@@ -68,6 +68,7 @@ describe("dashboard arithmetic", () => {
       ],
       7,
       NOW,
+      "jpy",
     );
     expect(currencies).toEqual(["USD", "EUR"]);
     expect(rows).toHaveLength(14);
@@ -75,6 +76,8 @@ describe("dashboard arithmetic", () => {
     expect(rows.slice(0, -2).every((r) => r.amount === 0)).toBe(true);
     expect(rows.at(-2)).toEqual({ Day: day(0), currency: "USD", amount: 10 });
     expect(rows.at(-1)).toEqual({ Day: day(0), currency: "EUR", amount: 20 });
+    // With nothing recovered, the one empty series is the account's currency.
+    expect(dailyRecoveredRows([], 7, NOW, "jpy").currencies).toEqual(["JPY"]);
   });
 
   it("onboarding gate", () => {

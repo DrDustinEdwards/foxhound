@@ -8,6 +8,7 @@ import { accounts, failedPayments, recoverySteps, stripeConnections } from "~/db
 import { estimateCustomerLtvCents, getFailedPaymentDetail } from "~/lib/recovery/queries.server";
 import { authContext } from "~/lib/auth/context";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
+import { stepResultWords } from "~/lib/recovery/payment-detail";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
@@ -214,6 +215,28 @@ describe("the timeline of a settled payment", () => {
     const html = render(await load());
     expect(pills(html)).toContain("Canceled");
     expect(subtitles(html)).toEqual(["Was scheduled for"]);
+  });
+});
+
+describe("a step's result in words", () => {
+  it("names every retry the engine skipped or could not attempt, never the raw value", () => {
+    expect(
+      [
+        "retry_no_connection",
+        "retry_skipped_do_not_try_again",
+        "retry_skipped_hard_decline",
+        "retry_skipped_invoice_closed",
+        "retry_skipped_stripe_retrying",
+        "retry_skipped_hand_paid",
+      ].map((result) => stepResultWords(result, true)),
+    ).toEqual([
+      "Not retried: Stripe is not connected",
+      "Skipped: the card network said not to retry",
+      "Skipped: a retry cannot fix this decline",
+      "Skipped: the invoice was no longer open",
+      "Skipped: Stripe is still retrying",
+      "Skipped: the customer pays this invoice by hand",
+    ]);
   });
 });
 

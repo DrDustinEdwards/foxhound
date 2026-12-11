@@ -5,18 +5,17 @@ import { Pill, Status, type Tone } from "capsomer/react/status";
 import { Link } from "capsomer/react/link";
 import "capsomer/step-indicator.css";
 
+import { FailedPaymentsHead } from "~/components/recovery-dashboard-payments";
 import { CategoryPill, StepChip } from "~/components/tone-pills";
 import type { DeclineCategory } from "~/lib/constants";
 import type { RecoveryRateTone } from "~/lib/dashboard/recovery-rate";
-import type {
-  PreviewPaymentRow,
-  RecoveryPreview,
-  RoiColumn,
-} from "~/lib/marketing/recovery-preview";
+import type { PreviewPaymentRow, RecoveryPreview } from "~/lib/marketing/recovery-preview";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
-// The three previews on /product/recovery: the category sequences (drawn by SequenceSteps here and on /features and the guide), the dashboard (stat cards' primary row and ROI widget) and the payments table. The sequences are read from RECOVERY_SCHEDULES and every figure from the demo seed (app/lib/marketing/recovery-preview.server.ts), never a merchant's rows. No chart in any of the three.
+// The three previews on /product/recovery: the category sequences (SequenceSteps, also on /features
+// and the guide), the dashboard figures and ROI widget, and the payments table. The sequences are
+// RECOVERY_SCHEDULES and every figure the demo seed (app/lib/marketing/recovery-preview.server.ts).
 
 const CATEGORIES = Object.keys(RECOVERY_SCHEDULES) as DeclineCategory[];
 
@@ -138,8 +137,7 @@ function RoiRows({
 export function DashboardPreview({ preview }: { preview: RecoveryPreview }) {
   const { dashboard, roi } = preview;
   const rate = dashboard.rateTone ? RATE_STATUS[dashboard.rateTone] : null;
-  const month: RoiColumn = roi.thisMonth;
-  const all: RoiColumn = roi.allTime;
+  const { thisMonth: month, allTime: all } = roi;
   return (
     <div className="fh-p-5-5">
       <ul className="fh-recprev-grid" aria-label="Recovery figures">
@@ -248,16 +246,7 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
           </ul>
           <div className="fh-recprev-block-7">
             <Table caption="Failed payments" captionHidden labelledBy={HEADING_ID} reflow>
-              <thead>
-                <tr>
-                  <th scope="col">Customer</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Decline</th>
-                  <th scope="col">Steps</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Detected</th>
-                </tr>
-              </thead>
+              <FailedPaymentsHead />
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>

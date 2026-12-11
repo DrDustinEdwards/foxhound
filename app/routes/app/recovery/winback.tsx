@@ -15,8 +15,8 @@ import "capsomer/table.css";
 export const meta = noindexMeta("Win-back - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { auth, db } = accountScope(context);
-  const sequences = await listWinbackSequences(db, auth.membership.accountId);
+  const { db, accountId } = accountScope(context);
+  const sequences = await listWinbackSequences(db, accountId);
   return { sequences };
 }
 

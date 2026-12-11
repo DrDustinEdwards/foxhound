@@ -147,11 +147,6 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
           { daysAgo: 20, healthScore: 89, reason: "expansion_signal" },
           { daysAgo: 3, healthScore: 90, reason: "expansion_signal" },
         ],
-        healthFactors: {
-          primaryConcern: null,
-          supportingSignals: ["high_engagement", "sustained_usage", "mature_tenure"],
-          recommendedAction: "expansion_outreach",
-        },
       },
     },
     // Sycamore Co - Starter, voluntary-churn pattern.
@@ -180,11 +175,6 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
           { daysAgo: 25, healthScore: 35, reason: "pre_churn_signal" },
           { daysAgo: 18, healthScore: 20, reason: "voluntary_churn" },
         ],
-        healthFactors: {
-          primaryConcern: "voluntary_churn",
-          supportingSignals: ["low_engagement", "short_tenure"],
-          recommendedAction: "win_back_sequence",
-        },
       },
     },
     // Pinecrest Software - Growth, stable.

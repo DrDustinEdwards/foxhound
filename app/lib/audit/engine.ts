@@ -3,6 +3,7 @@ import { plural } from "@drdustinedwards/site-helpers/text";
 import {
   CAU_EVENT_RETENTION_DAYS,
   DAY_MS,
+  DECLINE_CATEGORIES,
   type DeclineCategory,
   MIN_EXPIRED_DECLINES_FOR_CAU_ADVISORY,
 } from "~/lib/constants";
@@ -31,14 +32,9 @@ import type {
   HealthScope,
 } from "./types";
 
-// The audit engine, phase (a) of the port ruled by 362.
-//
-// No Stripe client, no database, no AI, no clock of its own. That is 337
-// binding 4's seam: a plant drives the real assembly rather than a reproduction
-// of it, and the Stripe half is phase (b)'s to fail on its own.
-//
-// A merchant then cannot tell "no open disputes" from "the disputes call
-// failed", because both render as 0.
+// The audit engine: pure, with no Stripe client, database, AI or clock of its own (run.server.ts does the reads).
+// A scope whose read failed is a failed ScopeOutcome, never a zero, so a merchant can tell "no open disputes" from
+// "the disputes call failed".
 
 export function extractDeclineCode(invoice: AuditInvoice): string | null {
   const fromFinalization = invoice.last_finalization_error?.decline_code;
@@ -90,15 +86,19 @@ export function buildCardUpdaterAdvisory(
   return `Stripe Account Updater is not firing for your cards. ${plural(expiredCardDeclinesInWindow, "expired-card decline")} hit your account in the last ${CAU_EVENT_RETENTION_DAYS} days, and Stripe updated none of them automatically. Common causes: cards held as raw numbers rather than attached to Stripe Customers, issuers that do not participate, and regional limits.`;
 }
 
-/** An empty bucket per category, so a category with no failures reads 0, not absent. */
-function zeroByCategory(): Record<DeclineCategory, number> {
-  return { soft: 0, network: 0, expired: 0, fraud: 0, revoked: 0, unknown: 0 };
+/** One value per decline category, so a category with no failures is present, not absent. */
+function perCategory<T>(make: () => T): Record<DeclineCategory, T> {
+  return Object.fromEntries(DECLINE_CATEGORIES.map((c) => [c, make()])) as Record<
+    DeclineCategory,
+    T
+  >;
 }
 
-/** One amount in its own currency. */
-type Amount = CurrencyAmount;
-
-function amountOf(cents: number, currency: string | null | undefined, runCurrency: string): Amount {
+function amountOf(
+  cents: number,
+  currency: string | null | undefined,
+  runCurrency: string,
+): CurrencyAmount {
   return { currency: (currency ?? runCurrency).toLowerCase(), cents };
 }
 
@@ -107,7 +107,7 @@ function inCurrency(totals: MoneyTotals, currency: string): number {
   return totals.find((t) => t.currency === currency)?.cents ?? 0;
 }
 
-function counted(count: number, amounts: Amount[], runCurrency: string): CountedMoney {
+function counted(count: number, amounts: CurrencyAmount[], runCurrency: string): CountedMoney {
   const totals = nonZeroTotals(amounts);
   return { count, totalCents: inCurrency(totals, runCurrency), totals };
 }
@@ -131,35 +131,20 @@ interface FailedPayment {
 }
 
 function computeFailedPayments(failed: FailedPayment[], runCurrency: string): FailedPaymentsScope {
-  const amounts: Amount[] = [];
-  const byCategoryAmounts: Record<DeclineCategory, Amount[]> = {
-    soft: [],
-    network: [],
-    expired: [],
-    fraud: [],
-    revoked: [],
-    unknown: [],
-  };
+  const amounts: CurrencyAmount[] = [];
+  const byCategoryAmounts = perCategory<CurrencyAmount[]>(() => []);
   for (const payment of failed) {
     const amount = amountOf(payment.cents, payment.currency, runCurrency);
     amounts.push(amount);
-    // SIX CATEGORIES, and the reshape is a DELETION rather than an addition.
     byCategoryAmounts[classifyDecline(payment.declineCode)].push(amount);
   }
-  const byCategory = zeroByCategory();
-  const byCategoryTotals = {} as Record<DeclineCategory, MoneyTotals>;
-  for (const key of Object.keys(byCategory) as DeclineCategory[]) {
+  const byCategory = perCategory(() => 0);
+  const byCategoryTotals = perCategory<MoneyTotals>(() => []);
+  for (const key of DECLINE_CATEGORIES) {
     byCategoryTotals[key] = nonZeroTotals(byCategoryAmounts[key]);
     byCategory[key] = inCurrency(byCategoryTotals[key], runCurrency);
   }
-  const { totalCents, totals } = counted(failed.length, amounts, runCurrency);
-  return {
-    count: failed.length,
-    totalCents,
-    totals,
-    byCategory,
-    byCategoryTotals,
-  };
+  return { ...counted(failed.length, amounts, runCurrency), byCategory, byCategoryTotals };
 }
 
 function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): FailedInvoicesScope {
@@ -206,7 +191,7 @@ function computeExpiringCards(
   const seenCustomers = new Set<string>();
   const buckets = new Map<string, Set<string>>();
   let count = 0;
-  const atRisk: Amount[] = [];
+  const atRisk: CurrencyAmount[] = [];
 
   for (const subscription of subscriptions) {
     if (subscription.status !== "active") continue;
@@ -220,10 +205,9 @@ function computeExpiringCards(
       typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id;
     if (!customerId) continue;
 
-    // ALREADY-EXPIRED CARDS COUNT HERE, which is the opposite of the
-    // expiring-card CRON, and both are right. The cron skips them because an
-    // alert about a card that has already failed is late; the audit counts them
-    // because a diagnostic of what is wrong right now must include them.
+    // ALREADY-EXPIRED CARDS COUNT HERE, unlike the expiring-card cron: an alert
+    // about a card that has already failed is late, but a diagnostic of what is
+    // wrong right now must include it.
     const isExpiring =
       expYear < currentYear ||
       (expYear === currentYear && expMonth <= currentMonth) ||
@@ -264,7 +248,7 @@ function computeExpiringCards(
 
 function computePastDue(subscriptions: AuditSubscription[], runCurrency: string): PastDueScope {
   let count = 0;
-  const amounts: Amount[] = [];
+  const amounts: CurrencyAmount[] = [];
   for (const subscription of subscriptions) {
     if (subscription.status !== "past_due") continue;
     count += 1;
@@ -280,8 +264,8 @@ function computePastDue(subscriptions: AuditSubscription[], runCurrency: string)
 }
 
 function computeDisputes(disputes: AuditDispute[], runCurrency: string): DisputesScope {
-  const open: Amount[] = [];
-  const accepted: Amount[] = [];
+  const open: CurrencyAmount[] = [];
+  const accepted: CurrencyAmount[] = [];
   let won = 0;
   let lost = 0;
   for (const dispute of disputes) {
@@ -311,7 +295,7 @@ function computeHealth(
   lookbackStartSeconds: number,
   runCurrency: string,
 ): HealthScope {
-  const mrr: Amount[] = [];
+  const mrr: CurrencyAmount[] = [];
   let activeSubscriptionsCount = 0;
   let voluntaryCanceled = 0;
   let involuntaryCanceled = 0;
@@ -362,7 +346,7 @@ function resolveCurrency(inputs: AuditInputs): string {
   return first.toLowerCase();
 }
 
-export interface RunAuditInput {
+interface RunAuditInput {
   stripeAccountId: string;
   lookbackDays: number;
   ranAt: Date;

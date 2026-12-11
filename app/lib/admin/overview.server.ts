@@ -1,8 +1,5 @@
-// Platform-wide health summary for /admin (overview). Every query here is
-// GLOBAL (no account_id scope, this is the operator surface, not a tenant
-// surface) and excludes demo accounts (DEMO_ACCOUNT_ID_PREFIX), matching the
-// accountBillingEligibleCondition demo-exclusion convention in
-// app/db/billable.ts.
+// Platform-wide health summary for /admin. Every query is global (the operator
+// surface, not a tenant's) and leaves out demo accounts.
 
 import {
   and,
@@ -42,7 +39,7 @@ import { BILLABLE_ATTRIBUTION_KINDS, DAY_MS, DEMO_ACCOUNT_ID_PREFIX } from "~/li
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 
 const DEMO_LIKE = `${DEMO_ACCOUNT_ID_PREFIX}%`;
-const NOT_DEMO = notLike(accounts.id, DEMO_LIKE);
+export const NOT_DEMO = notLike(accounts.id, DEMO_LIKE);
 
 const STALE_DISPUTE_DAYS = 7;
 const NEW_CONNECTION_DAYS = 7;
@@ -92,10 +89,7 @@ interface FailedFeeInvoice {
   failedAt: Date;
 }
 
-/**
- * What GET /platform (the admin API, foxhound_admin_get_platform) returns: the
- * four fields it always had. The /admin page reads AdminOverview.
- */
+/** What GET /platform (the admin API) returns. The /admin page reads AdminOverview. */
 export interface PlatformOverview {
   merchantCount: number;
   activeRecoveriesCount: number;
@@ -165,11 +159,9 @@ export function countActiveRecoveries(db: Db): Promise<number> {
 }
 
 /**
- * Latest mrr_snapshots row per (non-demo) account, summed by currency. Simple
- * per-account "latest snapshot date" read; platform scale (~hundreds of
- * accounts pre-launch) makes an in-app group-by-max fine without a window
- * function, matching the "small volume" posture the rest of the admin surface
- * takes (SCHEMA.md target scale ~300 merchants).
+ * Each non-demo account's latest mrr_snapshots row, summed by currency. Picked
+ * in the Worker, not with a window function: the platform has hundreds of
+ * accounts, not millions.
  */
 export async function mrrUnderManagement(db: Db): Promise<PlatformOverview["mrrByCurrency"]> {
   const rows = await db
@@ -189,8 +181,6 @@ export async function mrrUnderManagement(db: Db): Promise<PlatformOverview["mrrB
     if (!latestByAccount.has(row.accountId)) latestByAccount.set(row.accountId, row);
   }
 
-  // The totals through groupSumByCurrency (CLAUDE.md, Money writes), each with how many
-  // accounts it holds.
   const latest = [...latestByAccount.values()];
   return groupSumByCurrency(
     latest.map((row) => ({ currency: row.currency, cents: row.totalMrrCents })),
@@ -371,7 +361,7 @@ async function recoveredThisMonth(
   };
 }
 
-/** GET /platform's read (the admin API): unchanged in shape, four fields. */
+/** GET /platform's read (the admin API). */
 export async function getPlatformOverview(
   db: Db,
   nowMs: number = Date.now(),

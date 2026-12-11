@@ -62,10 +62,7 @@ async function verifyStripeRequest(
   if (request.method !== "POST") {
     return new Response("method not allowed", { status: 405 });
   }
-  const configured = secrets.filter((s) => !!s.secret) as {
-    secret: string;
-    testOnly: boolean;
-  }[];
+  const configured = secrets.filter((s): s is { secret: string; testOnly: boolean } => !!s.secret);
   if (configured.length === 0) {
     return new Response("webhook not configured", { status: 500 });
   }
@@ -98,9 +95,9 @@ async function verifyStripeRequest(
 }
 
 /**
- * A Stripe webhook route's loader and action. A GET never reaches the action, and without a loader
- * it rendered as a 400 "Unexpected Server Error". `secretKey` names the signing secret in the
- * environment, and `alsoSecretKeys` other endpoints' secrets for the same URL; `endpoint` and `errorScope` name the endpoint in Sentry.
+ * A Stripe webhook route's loader and action. The loader answers a GET with a 405, since a GET never
+ * reaches the action. `secretKey` names the signing secret in the environment, and `alsoSecretKeys`
+ * other endpoints' secrets for the same URL; `endpoint` and `errorScope` name the endpoint in Sentry.
  */
 export function stripeWebhookRoute(options: {
   secretKey: "STRIPE_WEBHOOK_SECRET" | "STRIPE_PLATFORM_WEBHOOK_SECRET";

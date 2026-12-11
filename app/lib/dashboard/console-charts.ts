@@ -6,9 +6,8 @@ import { formatMoneyShort, fromMajorUnits } from "@dustinedwards/site-runtime/mo
 
 import { mrrMovementAlt, mrrMovementBars, type MovementTotals } from "./console";
 
-// The console's MRR analytics charts, drawn by Enarratio in place of the
-// hand-built SVG of app/components/charts.tsx. The MRR trend reuses the
-// Intelligence dashboard's drawMrrTrend; these two are the console's own
+// The console's MRR analytics charts, drawn by Enarratio. The MRR trend reuses
+// the Intelligence dashboard's drawMrrTrend; these two are the console's own
 // figures: the latest month's five movements, and the share of each customer
 // cohort still paying.
 

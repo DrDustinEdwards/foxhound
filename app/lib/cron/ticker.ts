@@ -11,12 +11,11 @@ import { runScheduledJobs } from "./run";
 
 // THE FIVE-MINUTE TICKER, the logic half. workers/cron-ticker.ts is the Durable
 // Object shell; it imports "cloudflare:workers" and cannot load under vitest,
-// so what it does lives here, as cron-lock.ts and lock-state.ts are split.
+// so what it does lives here.
 //
-// If the trigger comes back, a trigger run and an alarm run in the same window
-// meet the lock (one skips as "locked") or run one after the other, and the
-// per-step and per-send claims stop any double charge or double send, as they
-// already do for overlapping trigger runs.
+// A trigger run and an alarm run in the same window meet the lock (one skips as
+// "locked") or run one after the other, and the per-step and per-send claims
+// stop any double charge or double send.
 
 /**
  * One tick's jobs: every job on the five-minute schedule, and site-api-maintenance

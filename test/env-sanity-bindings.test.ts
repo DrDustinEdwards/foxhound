@@ -15,24 +15,17 @@ function declaredBindings(): Set<string> {
   );
 }
 
-describe("env sanity: no phantom bindings", () => {
-  it("every row getEnvSanity calls a binding is declared in cloudflare.config.ts", () => {
-    const declared = declaredBindings();
-    const claimed = getEnvSanity({} as Env)
-      .filter((r) => r.kind === "binding")
-      .map((r) => r.name);
-    const phantoms = claimed.filter((n) => !declared.has(n));
-    expect(phantoms).toEqual([]);
-  });
-
-  it("every binding cloudflare.config.ts declares appears in the sanity list", () => {
+describe("env sanity", () => {
+  it("lists exactly the bindings cloudflare.config.ts declares, no phantom and none missing", () => {
     const declared = declaredBindings();
     const claimed = new Set(
       getEnvSanity({} as Env)
         .filter((r) => r.kind === "binding")
         .map((r) => r.name),
     );
-    const missing = [...declared].filter((n) => !claimed.has(n));
-    expect(missing).toEqual([]);
+    expect({
+      phantoms: [...claimed].filter((n) => !declared.has(n)),
+      missing: [...declared].filter((n) => !claimed.has(n)),
+    }).toEqual({ phantoms: [], missing: [] });
   });
 });

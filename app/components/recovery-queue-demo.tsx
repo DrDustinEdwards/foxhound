@@ -20,12 +20,13 @@ import {
 
 import "capsomer/app-frame.css";
 
-// The home hero visual: a looping, self-running view of the recovery queue working a batch of failed payments: a payment fails, a sequence runs, a retry lands, the money comes back and the counters move.
-// It sizes to its own content; nothing here may reintroduce a fixed height (a fixed-height hero clipped the old ledger mock). Text-micro is the floor. It honors prefers-reduced-motion by settling on the final frame and scheduling nothing: an indefinite auto-playing loop with no pause control fails WCAG 2.2.2.
-// The frames and their classes are lib/marketing/queue-demo-frames.ts. On a page that does not hydrate, the queue-demo island (islands/queue-demo.ts) plays them on this markup: every status icon is drawn, the ones not showing hidden, and data-queue names each part it changes.
+// The home hero: a self-running loop of the recovery queue working three failed payments.
+// It sizes to its own content, never a fixed height. Under prefers-reduced-motion it settles on
+// the final frame and schedules nothing: an auto-playing loop with no pause control fails WCAG 2.2.2.
+// The frames are lib/marketing/queue-demo-frames.ts; on a page that does not hydrate,
+// islands/queue-demo.ts plays them on this markup through its data-queue attributes.
 
-// prefers-reduced-motion is an external store, so it is read through capsomer's usePrefersReducedMotion hook, not sampled into state inside the animation effect (a synchronous setState there fails react-hooks/set-state-in-effect). It also follows a visitor who turns reduced motion on while the page is open.
-// All three icons are drawn, the one for `status` showing (the hidden attribute on the others), so the island can switch them.
+// Every status icon is drawn and the others hidden, so the island can switch them.
 function StatusIcons({ status }: { status: Status }) {
   return (
     <>
@@ -69,8 +70,6 @@ export function RecoveryQueueDemo() {
   const [pulse, setPulse] = useState(true);
 
   useEffect(() => {
-    // Settle on the finished state and schedule nothing at all. The frame is
-    // derived below rather than assigned here, so nothing is set in this body.
     if (reducedMotion) return;
 
     let frame = 0;
@@ -94,8 +93,6 @@ export function RecoveryQueueDemo() {
 
   return (
     <div className="fh-queue-block-3" data-island="queue-demo">
-      {/* The window is Capsomer's app frame: decorative, with the sentence a
-          screen reader hears in place of the invented rows. */}
       <AppFrame
         decorative
         description="An illustration of the recovery queue working three sample failed payments. A Foxhound email sequence runs, a retry is attempted, and two of the three payments are recovered."

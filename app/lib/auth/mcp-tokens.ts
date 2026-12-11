@@ -45,7 +45,7 @@ export function generateSecret(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
-export interface IssueMcpTokenInput {
+interface IssueMcpTokenInput {
   /** Owning account for merchant scope; ignored (null) for admin scope. */
   accountId: string | null;
   scope: McpTokenScope;
@@ -96,7 +96,7 @@ export async function buildMcpTokenInsert(db: Db, input: IssueMcpTokenInput) {
     label: input.label ?? null,
     scope: input.scope,
     // A key made in Settings is made by the owner, signed in, for an agent they
-    // choose: it may read and change, as before the read and write split.
+    // choose: it may read and change.
     scopes: input.scope === MCP_TOKEN_SCOPE.MERCHANT ? [...MERCHANT_SCOPES.all] : null,
     createdAt: new Date(),
   });
@@ -104,7 +104,7 @@ export async function buildMcpTokenInsert(db: Db, input: IssueMcpTokenInput) {
   return { issued, statement };
 }
 
-export interface VerifiedMcpToken {
+interface VerifiedMcpToken {
   keyId: string;
   accountId: string | null;
   scope: McpTokenScope;

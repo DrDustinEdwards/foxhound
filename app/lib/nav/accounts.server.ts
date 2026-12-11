@@ -5,8 +5,8 @@ import type { Db } from "~/db";
 import { stripeConnections } from "~/db";
 import type { Membership } from "~/lib/auth/account";
 
-// Keeping it here is what stops a stripe_connections join landing on the path of every
-// authenticated request, including the money routes, for a value only the header reads.
+// The account switcher's rows, read only where the header renders, so no stripe_connections join lands on every
+// authenticated request for a value only the header reads.
 
 export interface SwitcherAccount {
   id: string;
@@ -17,12 +17,7 @@ export interface SwitcherAccount {
   stripeUserId: string | null;
 }
 
-/**
- * `{id, name, stripe_user_id}[]` for the memberships the caller holds. An empty membership list
- * short-circuits without touching the database, which also keeps the anonymous marketing loader at
- * zero DB reads since it never gets here with memberships in hand. The flag is only harmless
- * because its readers filter, and this is reader 1 of the three.
- */
+/** One row per membership the caller holds; no memberships reads nothing (the anonymous marketing loader). */
 export async function listSwitcherAccounts(
   db: Db,
   memberships: Membership[],

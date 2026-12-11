@@ -88,18 +88,17 @@ describe("shouldAttemptPlatformCharge (the guard: never charge without a stored 
     idempotencyKey: recoveryFeeItemIdempotencyKey("acc_1", "2026-06", "usd", "rec_1"),
   };
 
-  it("false when there is a customer id but nothing chargeable (adjustment-only or zero-amount)", () => {
-    const adjustmentOnly: PlatformInvoiceLineInput = {
-      type: "adjustment",
-      amountCents: -500,
-      description: "Goodwill credit",
-      idempotencyKey: "adjustment_never_charged",
-    };
-    expect(shouldAttemptPlatformCharge("cus_1", [adjustmentOnly])).toBe(false);
-    expect(shouldAttemptPlatformCharge("cus_1", [])).toBe(false);
-  });
+  const adjustmentOnly: PlatformInvoiceLineInput = {
+    type: "adjustment",
+    amountCents: -500,
+    description: "Goodwill credit",
+    idempotencyKey: "adjustment_never_charged",
+  };
 
   it("true only when both a customer id and a chargeable line are present", () => {
     expect(shouldAttemptPlatformCharge("cus_1", [chargeableLine])).toBe(true);
+    expect(shouldAttemptPlatformCharge(null, [chargeableLine])).toBe(false);
+    expect(shouldAttemptPlatformCharge("cus_1", [adjustmentOnly])).toBe(false);
+    expect(shouldAttemptPlatformCharge("cus_1", [])).toBe(false);
   });
 });

@@ -1,6 +1,8 @@
 import { SectionTrail } from "~/components/section-trail";
 
-// The one title block every public page opens with (pricing, products, demos, docs and its guides, features, about, contact, the blog and its archive and tags, decline codes). Same 1080px container, left aligned, same top spacing, same 2rem title, and no entrance animation, so the heading sits in the same place on every page. A page whose body is a reading column puts that body in .fh-mk-body below it, which lines the column up under the title. The subtext clamps at 560px. title is ReactNode so a page can embed an accent span. aside sits at the right of the title row (the blog's "All articles" link). The legal pages' title is Capsomer's LegalDoc, set into the same container by .fh-legal.
+// The title block every public page opens with, in the same place on every page: a 1080px
+// container, a 2rem title and no entrance animation. A reading-column body goes in .fh-mk-body
+// below it, which lines the column up under the title. aside sits at the right of the title row.
 export function MarketingPageHeader({
   title,
   subtext,

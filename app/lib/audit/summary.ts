@@ -3,7 +3,7 @@ import { moneyInputValue } from "@dustinedwards/site-runtime/money";
 import { PLAIN_WRITING_PROMPT } from "~/lib/ai/plain-writing";
 import { listText } from "capsomer/behavior/hooks";
 
-// Phase (c) of the audit port.
+// The prompt for the audit's three-sentence summary, its fallback, and the reply's cleanup.
 
 function amountIn(currency: string): (minor: number) => string {
   const code = currency.toLowerCase();
@@ -13,8 +13,7 @@ function amountIn(currency: string): (minor: number) => string {
 
 /**
  * A figure's amounts, each in its own currency, joined with "and": never one
- * sum across currencies. A single-currency run reads exactly as before, and no
- * money at all reads as a zero in the run's currency.
+ * sum across currencies. No money at all reads as a zero in the run's currency.
  */
 function amountsIn(currency: string): (totals: MoneyTotals) => string {
   return (totals) =>
@@ -30,11 +29,10 @@ function line<T>(scope: ScopeOutcome<T>, render: (data: T) => string): string {
 
 /**
  * The summary's sentence plan, in the prompt's order. Exported so the
- * /product/audit page describes the summary the model is asked for, read here
- * rather than retyped. The prompt text is unchanged by it.
+ * /product/audit page describes the summary the model is asked for.
  */
 export const AUDIT_SUMMARY_STRUCTURE = [
-  "The biggest revenue leak with its dollar amount.",
+  "The biggest revenue leak and its amount.",
   "What Foxhound fixes automatically today.",
   "One forward-looking risk or opportunity.",
 ] as const;
@@ -92,7 +90,7 @@ export function buildAuditSummaryPrompt(result: AuditResult): string {
       `${d.eventsInWindow} updates fired across ${d.expiredCardDeclinesInWindow} expired-card declines. Advisory: ${d.advisory ?? "none"}.`,
   );
 
-  return `You are writing a 3-sentence audit summary for a SaaS merchant. Do not use bullet points. Reference specific dollar amounts from the data below. Where a line says it could not be read, say that scope is unavailable rather than reporting a number for it.${truncationNote(result)}
+  return `You are writing a 3-sentence audit summary for a SaaS merchant. Do not use bullet points. Reference specific amounts from the data below, each in its own currency. Where a line says it could not be read, say that scope is unavailable rather than reporting a number for it.${truncationNote(result)}
 
 ${PLAIN_WRITING_PROMPT}
 

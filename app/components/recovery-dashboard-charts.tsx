@@ -77,7 +77,6 @@ export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
         data: rows,
         x: "Day" as const,
         y: "rate" as const,
-        // The green line and fill.
         colors: { "Recovery rate (%)": "var(--green)" },
         xLabel: null,
         yLabel: "Recovery rate (%)",
@@ -94,7 +93,7 @@ export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
 export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: number }) {
   // 7, 30 or 90 days, and 90 for all time.
   const days = w.rangeDays;
-  const { rows, currencies } = dailyRecoveredRows(w.recoveredPayments, days, nowMs);
+  const { rows, currencies } = dailyRecoveredRows(w.recoveredPayments, days, nowMs, w.currency);
   const single = currencies.length === 1 ? currencies[0]! : null;
   const title = `Recovered revenue · ${w.rangeLabel}`;
   return (
@@ -103,7 +102,7 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
         title={title}
         more={
           <span className="fh-mono fh-body fh-semibold cap-num fh-text">
-            {formatAmounts(w.recoveredRevenue)}
+            {formatAmounts(w.recoveredRevenue, { currency: w.currency })}
           </span>
         }
         gridlines="none"
@@ -235,7 +234,6 @@ export function EmailCategoryChart({ w }: { w: RecoveryDashboardWindow }) {
         series: "series" as const,
         layout: "grouped" as const,
         orientation: "horizontal" as const,
-        // Legend order and colors: Open rate green, Click rate blue.
         seriesDomain: ["Open rate", "Click rate"],
         colors: { "Open rate": "var(--green)", "Click rate": "var(--blue)" },
         xLabel: null,

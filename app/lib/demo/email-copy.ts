@@ -2,6 +2,7 @@
 
 import type { DeclineCategory } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { capitalize } from "@drdustinedwards/site-helpers/text";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { planPhrase } from "~/lib/recovery/winback-email";
 
@@ -211,7 +212,7 @@ export function demoEmailCopyFor(
 const WIN_BACK: Record<number, StepCopyBuilder> = {
   1: mail((c) => ({
     subject: `Sorry to see you go`,
-    body: `<p>Your ${planPhrase(c.planName)} has been canceled and your final invoice is settled, so there is nothing outstanding.</p><p>If something specific pushed you out, we would genuinely like to hear it. And if you change your mind, your account and data are still here.</p>`,
+    body: `<p>${capitalize(planPhrase(c.planName))} has been canceled and your final invoice is settled, so there is nothing outstanding.</p><p>If something specific pushed you out, we would genuinely like to hear it. And if you change your mind, your account and data are still here.</p>`,
   })),
   2: mail(() => ({
     subject: `Your data is still here`,
@@ -219,7 +220,7 @@ const WIN_BACK: Record<number, StepCopyBuilder> = {
   })),
   3: mail((c) => ({
     subject: `Last note from us`,
-    body: `<p>This is the last message you will get from us about your canceled ${planPhrase(c.planName)}. Your data stays available for a while yet if you want to pick it back up.</p><p>Either way, thanks for having been a customer.</p>`,
+    body: `<p>This is the last message you will get from us about ${planPhrase(c.planName)}. Your data stays available for a while yet if you want to pick it back up.</p><p>Either way, thanks for having been a customer.</p>`,
   })),
 };
 

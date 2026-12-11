@@ -132,10 +132,9 @@ export default [
   // only to a service token, so outside the admin shell's person check.
   route("admin/access-drift", "./routes/access-drift.ts"),
 
-  // Admin: its own layout, Capsomer's AdminShell, behind Cloudflare Access.
-  // Not under the app shell: no merchant session, account or
-  // demo cookie is involved. admin-shell.tsx's middleware verifies Access's JWT
-  // and the ADMIN_EMAIL and CO_OWNER_EMAILS roster (404 otherwise) before any admin loader runs.
+  // Admin: its own layout, Capsomer's AdminShell, behind Cloudflare Access, not the app shell (no merchant
+  // session, account or demo cookie). admin-shell.tsx's middleware verifies Access's JWT and the ADMIN_EMAIL and
+  // CO_OWNER_EMAILS roster (404 otherwise) before any admin loader runs.
   layout("./layouts/admin-shell.tsx", [
     ...prefix("admin", [
       index("./routes/admin/index.tsx"),
@@ -156,9 +155,7 @@ export default [
         route("webhooks", "./routes/admin/webhooks.tsx"),
         route("audit-log", "./routes/admin/audit-log.tsx"),
       ]),
-      // No Blog or Social page: Carrel is the blog editor and admin Social.
-      // It writes posts through the Carrel site
-      // adapter (app/lib/carrel/adapter.server.ts); /blog still reads them.
+      // No Blog page: Carrel writes posts through its site adapter (app/lib/carrel/adapter.server.ts).
       route("staged", "./routes/admin/staged.tsx"),
       // View as merchant (read-only): POST starts a 30-minute view and lands in the merchant's app; Stop, linked from the app's banner, ends it. Both behind Access like every /admin route.
       route("view-as", "./routes/admin/view-as.ts"),
@@ -211,7 +208,7 @@ export default [
 
   route("auth/google/callback", "./routes/auth/google-callback.ts"),
 
-  // Better Auth HTTP surface (sign-in/up/out, verify, reset, OAuth callbacks).
+  // Better Auth's HTTP surface (sign-in, sign-out, verification, OAuth callbacks).
   route("api/auth/*", "./routes/api/auth.ts"),
 
   // Theme persistence. Action-only resource route; the read side
@@ -224,7 +221,7 @@ export default [
   // Demo business switch: action-only; sets which demo business the visitor sees and writes nothing else.
   route("api/demo/switch-account", "./routes/api/demo-switch-account.ts"),
 
-  // The OAuth provider's three endpoints. Action-only resource routes; the work is in app/lib/oauth/provider.server.ts.
+  // The OAuth provider's three endpoints. Action-only resource routes; the work is in app/lib/oauth/provider.server.ts (registration) and token.server.ts (token exchange, revocation).
   route("api/oauth/token", "./routes/api/oauth-token.ts"),
   route("api/oauth/register", "./routes/api/oauth-register.ts"),
   route("api/oauth/revoke", "./routes/api/oauth-revoke.ts"),

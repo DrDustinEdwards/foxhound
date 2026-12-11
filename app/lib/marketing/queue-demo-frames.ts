@@ -21,7 +21,7 @@ export const STEPS = ["E1", "R1", "E2", "R2", "E3", "R3", "E4"];
 
 const IDLE_METAS = [
   "insufficient_funds, step 1 of 4",
-  "card_expired, step 2 of 4",
+  "expired_card, step 2 of 4",
   "do_not_honor, step 1 of 4",
 ];
 
@@ -150,8 +150,6 @@ export function amountClass(status: Status): string {
   return `fh-queue-amount fh-mono fh-small fh-medium ${AMOUNT_CLASS[status]}`;
 }
 
-// w-8 and NO shrink-0: narrow viewports are handled by letting the chips compress under flex's default shrink of 1; shrink-0 would
-// make the row rigid.
 export function stepClass(index: number, done: number): string {
   return `fh-queue-step fh-mono fh-tiny ${STEP_CLASS[stepStateAt(index, done)]}`;
 }

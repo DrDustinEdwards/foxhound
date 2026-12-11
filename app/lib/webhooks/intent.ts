@@ -24,7 +24,7 @@ export type WebhookIntent =
        * null. Hard declines (expired, fraud, revoked) are the exception, decided in handleIntake
        * once the charge's real decline code is read: Stripe keeps a next_payment_attempt on those
        * invoices but runs it only after a new payment method is attached
-       * (docs.stripe.com/billing/revenue-recovery/ smart-retries), so their email-led sequence
+       * (docs.stripe.com/billing/revenue-recovery/smart-retries), so their email-led sequence
        * starts on the first failure.
        */
       stripeGaveUp: boolean;
@@ -148,8 +148,7 @@ export type WebhookIntent =
         brand: string | null;
         last4: string | null;
       } | null;
-      /** Otherwise the payment method to retrieve, per this file's rule that the
-       *  classifier makes no Stripe call. */
+      /** Otherwise the payment method for the handler to retrieve. */
       paymentMethodId: string | null;
     }
   | {
@@ -172,8 +171,7 @@ export type WebhookIntent =
     }
   | {
       /** radar.early_fraud_warning.created or .updated. The charge's amount,
-       *  currency and customer are read by the handler, per this file's rule
-       *  that the classifier makes no Stripe call. */
+       *  currency and customer are read by the handler. */
       kind: "early_fraud_warning";
       created: boolean;
       stripeWarningId: string;

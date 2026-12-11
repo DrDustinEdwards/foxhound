@@ -4,6 +4,7 @@ import { Form, useNavigate } from "react-router";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { FilterBar, isFiltered } from "capsomer/react/filter-bar";
 import { RangeSlider } from "capsomer/react/range-slider";
+import { Segmented } from "capsomer/react/segmented";
 import {
   amountSliderStep,
   DECLINE_CATEGORY_WORDS,
@@ -20,9 +21,9 @@ import {
   paramsFor,
   SORTS,
   STATUS_PILLS,
-  type Filters,
   type PillCounts,
 } from "~/lib/recovery/payments-page";
+import type { PaymentFilterState } from "~/lib/recovery/payment-filters";
 import type { AmountBounds } from "~/lib/recovery/queries.server";
 
 export function PaymentsFilters({
@@ -31,7 +32,7 @@ export function PaymentsFilters({
   pillCounts,
   resultCount,
 }: {
-  filters: Filters;
+  filters: PaymentFilterState;
   bounds: AmountBounds;
   pillCounts: PillCounts;
   resultCount: number;
@@ -47,6 +48,16 @@ export function PaymentsFilters({
       setSearch(filters.search);
     }
   }, [filters.search]);
+  // The status radio holds the pick until the address catches up: a controlled radio that ignored the
+  // click would snap back before the browser fires the change the filter bar submits on.
+  // A new address (the pick landing, Clear) resets it.
+  const [status, setStatus] = useState(filters.status);
+  const [statusAddress, setStatusAddress] = useState(filters.status);
+  if (statusAddress !== filters.status) {
+    setStatusAddress(filters.status);
+    setStatus(filters.status);
+  }
+  // The selects show the address; the filter bar submits each change, so React's onChange has nothing to do.
   const followsAddress = () => undefined;
   function onFilterSubmit(e: FormEvent<HTMLFormElement>) {
     sentSearch.current = search.trim();
@@ -108,25 +119,22 @@ export function PaymentsFilters({
                   />
                 </div>
                 <div className="fh-payments-scroll">
-                  {/* Capsomer's segmented control, as its markup: its React wrapper hides the legend with cap-sr-only, which lives in Capsomer's base.css, which the app does not load. */}
-                  <fieldset className="cap-seg">
-                    <legend className="cap-sr-only">Filter by status</legend>
-                    <div className="cap-seg-options">
-                      {STATUS_PILLS.map((pill) => (
-                        <label key={pill.value}>
-                          <input
-                            type="radio"
-                            name="status"
-                            value={pill.value}
-                            checked={filters.status === pill.value}
-                            onChange={followsAddress}
-                          />{" "}
+                  <Segmented
+                    legend="Filter by status"
+                    hideLegend
+                    name="status"
+                    value={status}
+                    onChange={setStatus}
+                    options={STATUS_PILLS.map((pill) => ({
+                      value: pill.value,
+                      label: (
+                        <>
                           {pill.label}{" "}
                           <span className="fh-mono">{countFor(pillCounts, pill.value)}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                        </>
+                      ),
+                    }))}
+                  />
                 </div>
               </div>
 

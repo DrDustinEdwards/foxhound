@@ -1,6 +1,16 @@
 // Nav paths that more than one module has to agree on. Client-safe: no server
-// imports, so the switcher component can read it without dragging a .server
-// module into the client bundle.
+// imports, so the switcher component can read it.
 
-/** Where the switcher's "+ Add account" row goes. That last part is the point. */
+/** Where the switcher's "+ Add account" row goes. */
 export const ADD_ACCOUNT_PATH = "/connect/additional";
+
+/** The page a request is for: a client navigation's single-fetch request is `<pathname>.data`. */
+export function pagePathname(pathname: string): string {
+  return pathname.endsWith(".data") ? pathname.slice(0, -".data".length) : pathname;
+}
+
+/** The admin's pages. /admin always resolves from the real session, never the demo cookie, and takes the admin's own look. */
+export function isAdminPath(pathname: string): boolean {
+  const page = pagePathname(pathname);
+  return page === "/admin" || page.startsWith("/admin/");
+}

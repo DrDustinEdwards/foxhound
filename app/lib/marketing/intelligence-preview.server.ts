@@ -25,7 +25,7 @@ import type { IntelligencePreview, PreviewBand, PreviewCustomerRow } from "./int
 // account its demo runs on (app/lib/demo/, pure builders) and reads it the way the merchant Intelligence pages do: Dashboard from
 // the latest MRR snapshot (as the StatCards write it), planBreakdownRows and the month's report (buildNarrativeSeed's);
 // Customers from listCustomerDirectory's default order (health ascending) with planTierPill and an MRR cell ("-" with none);
-// Bands from getChurnBands per healthScoreBand (the 40/70 cutoffs), totaled with groupSumByCurrency. Strings are formatted here,
+// Bands from getChurnBands per healthScoreBand, totaled with groupSumByCurrency. Strings are formatted here,
 // on the server, so server and browser render the same text.
 
 const PREVIEW_CUSTOMER_ROWS = 5;

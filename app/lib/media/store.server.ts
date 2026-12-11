@@ -4,7 +4,7 @@ import { inList } from "@dustinedwards/site-runtime/d1";
 import { media, type Db } from "~/db";
 
 // The blog's reads of the media index (site-api's standard tables, written only by d1MediaStore in
-// app/lib/carrel/media-adapter.server.ts), through mediaRow and mediaRowsByKey.
+// app/lib/carrel/media-adapter.server.ts).
 
 export type MediaRow = typeof media.$inferSelect;
 

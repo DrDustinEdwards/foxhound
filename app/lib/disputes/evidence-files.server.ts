@@ -221,7 +221,7 @@ export async function readEvidenceFile(
   if (!object) return { outcome: "not_found" };
   return {
     outcome: "ok",
-    body: (object as { body?: ReadableStream | null }).body ?? null,
+    body: object.body,
     contentType: storedContentType(object),
     name: fileNameFromPath(row.key),
   };

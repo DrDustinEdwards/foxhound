@@ -9,12 +9,12 @@ import {
   confirmLink,
   fetchStatus,
   FoxhoundError,
-  type FoxhoundStatus,
 } from "./foxhound";
+import type { PanelStatus } from "../../../app/lib/stripe-app/panel-types";
 
 type FoxhoundState =
   | { kind: "loading" }
-  | { kind: "ready"; status: FoxhoundStatus }
+  | { kind: "ready"; status: PanelStatus }
   | { kind: "failed"; error: FoxhoundError };
 
 /** While an unlinked panel waits for a sign-in on foxhoundapp.com, it checks this often, for this long, so Confirm

@@ -3,7 +3,9 @@ import { Link } from "capsomer/react/link";
 
 import type { BlogPostSummary } from "~/lib/blog/queries.server";
 
-// Consumers: /blog (the topic sections and the latest strip) and /blog/tag/:tag, and nowhere else; the home page hand-rolls a different card. The card is Capsomer's panel, body only, as the whole-card link (the /products and /docs cards), with Capsomer's outline pill for the first tag, the title (two lines), the excerpt (three lines) and the reading time. Sizes: p-5, the 0.875rem title, the 0.75rem excerpt and the 0.6875rem reading time. The post cards do not lift, so the lift is off. `level` keeps the outline whole: an h3 under /blog's section h2s, an h2 on a tag page, where the h1 is the only heading above the cards.
+// A post card on /blog and /blog/tag/:tag: Capsomer's panel as the whole-card link, the first tag
+// as an outline pill, the title, the excerpt and the reading time. `level` keeps the outline whole:
+// an h3 under /blog's section h2s, an h2 on a tag page.
 export function BlogPostCard({ post, level = 3 }: { post: BlogPostSummary; level?: 2 | 3 }) {
   const Title = level === 2 ? "h2" : "h3";
   const tag = post.tags[0] ? titleCase(post.tags[0]) : null;

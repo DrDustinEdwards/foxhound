@@ -20,10 +20,7 @@ import {
 import { type TriggerDeps, type ResendDeps } from "./manual-action-deps.server";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-/**
- * `note` is deliberately NOT here: it is a separate control below the timeline, not a row button,
- * and test/payment-detail-actions.test.ts pins its absence from the row.
- */
+/** The action row's intents. `note` is not one: it is a separate control below the timeline. */
 export const MANUAL_ACTION_INTENTS = ["trigger", "mark_recovered", "cancel", "resend"] as const;
 
 export type ManualActionIntent = (typeof MANUAL_ACTION_INTENTS)[number];
@@ -43,7 +40,7 @@ export function parseManualIntent(raw: unknown): ManualIntent | null {
     : null;
 }
 
-/** What happened, or why nothing did. One POST target means Foxhound has to reject it in code. */
+/** What happened, or why nothing did. */
 export type ManualActionOutcome =
   | { ok: true; intent: "note" }
   | { ok: true; intent: "cancel" }
@@ -80,15 +77,11 @@ export type ManualActionOutcome =
     }
   | { ok: false; reason: "write_failed"; intent: ManualIntent };
 
-/**
- * Whether an intent requires status 'active' server-side. The tripwire test on this value stays.
- */
+/** Whether an intent requires the payment to be active, checked on the server. */
 export const MANUAL_ACTION_REQUIRES_ACTIVE: Record<ManualIntent, boolean> = {
   trigger: true,
   mark_recovered: true,
   cancel: true,
-  // FLIPPED FROM false BY RULING 264, and this is the one place in this campaign where a pinned
-  // test changes: it changes by RULING, never by drift.
   resend: true,
   note: false,
 };
@@ -171,18 +164,13 @@ export async function dispatchManualAction(req: ManualActionRequest): Promise<Ma
     return markRecovered(req, detail.failedPayment.amountCents, detail.failedPayment.currency);
   }
 
-  // Every member of ManualIntent is handled above, so `intent` is `never` here. The type system
-  // enforces the same intent strictly better.
   const exhaustive: never = intent;
   return exhaustive;
 }
 
 /**
- * Record a merchant-asserted recovery through the spine's own recorder. The idempotency key is
- * once-ever per payment, `manual:mark_recovered:<id>`, confirmed against the spine's own convention
- * from money-writer.ts and record-recovery.ts rather than chosen freely: the DO's seen-set is keyed
- * on this string, and a payment recovers once, so a double submit collapses. Only the second
- * protects against the webhook, which is why it and not the DO key is the guarantee that matters.
+ * Record a merchant-asserted recovery. The key is once per payment, so a double submit collapses; against the
+ * webhook recording the same recovery, the shared outcomes key is what holds.
  */
 async function markRecovered(
   req: ManualActionRequest,
@@ -258,9 +246,7 @@ async function resendLastEmail(
     return { ok: false, reason: "resend_failed", detail: null };
   }
 
-  // A suppressed recipient is an HONEST REFUSAL to the merchant, never a silent
-  // success. Nothing is inserted: no mail left, so there is
-  // no send to record on the timeline.
+  // A suppressed recipient is a refusal, never a silent success. No mail left, so nothing goes on the timeline.
   if (result.status === "suppressed") {
     return { ok: false, reason: "customer_unsubscribed" };
   }
@@ -271,8 +257,7 @@ async function resendLastEmail(
     return { ok: false, reason: "resend_failed", detail: result.error };
   }
 
-  // The timeline row, through the per-account money-write DO.
-  // Rides the DO even though the row is not fee-bearing: the DO serializes an account's writes.
+  // The timeline row, through the money-write DO, which serializes an account's writes.
   try {
     await req.commit(
       req.accountId,
@@ -301,13 +286,7 @@ async function resendLastEmail(
   return { ok: true, intent: "resend", subject };
 }
 
-/**
- * Run the next pending step now, through the SAME executors the 5-minute cron dispatches to.
- * Foxhound reuses for the same reason, and additionally inherits the money-path rules the executors
- * already honor. MONEY INVARIANTS, unchanged by this path and deliberately so: the executors'
- * recovery_steps writes stay OPERATIONAL on their existing plain-batch path, and
- * `reconcileRetryRecovery` remains the only money-DO hop, exactly as when the cron calls it.
- */
+/** Run the next pending step now, through the same executors the cron runs, with the same money-path rules. */
 async function triggerNextStep(
   req: ManualActionRequest,
   stepId: string,
@@ -345,8 +324,7 @@ async function triggerNextStep(
     return { ok: false, reason: "step_failed", result: null };
   }
 
-  // Foxhound's return the result directly, so this read is not needed to learn what was DECIDED.
-  // Reporting the stored row is the only honest answer under that race.
+  // The stored row, not the executor's return: another run may have executed the step first.
   const [after] = await req.db
     .select({
       result: recoverySteps.result,
@@ -358,10 +336,7 @@ async function triggerNextStep(
 
   const stored = after?.result ?? null;
 
-  // Suppression is checked FIRST and from the executor's return, not from the stored result,
-  // because Foxhound has no distinct stored value for it: a suppressed recipient is a terminal
-  // success whose step lands on `email_sent` (processEmailJob's contract, and sendResultToAttempt
-  // collapses the two).
+  // Suppression comes from the executor's return: a suppressed send is stored as `email_sent`.
   if (suppressed) return { ok: false, reason: "customer_unsubscribed" };
 
   if (stored === null) {

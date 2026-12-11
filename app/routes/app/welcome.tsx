@@ -6,9 +6,8 @@ import { SetupChecklist } from "capsomer/react/setup-checklist";
 import { and, eq } from "drizzle-orm";
 import { redirect } from "react-router";
 import { ButtonLink } from "capsomer/react/link";
-import { accounts, getDb, stripeConnections } from "~/db";
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { accounts, stripeConnections } from "~/db";
+import { accountScope } from "~/lib/auth/context";
 
 import type { Route } from "./+types/welcome";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -18,13 +17,10 @@ import { noindexMeta } from "~/lib/seo/meta";
 export const meta = noindexMeta("Welcome - Foxhound");
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const accountId = auth.membership.accountId;
+  const { db, accountId } = accountScope(context);
   const connectionId = new URL(request.url).searchParams.get("connection");
   if (!connectionId) throw redirect("/console");
 
-  const db = getDb(env);
   const [[connection], [account]] = await Promise.all([
     db
       .select({
@@ -106,7 +102,7 @@ export default function WelcomePage({ loaderData }: Route.ComponentProps) {
         />
       </div>
 
-      <div className="fh-center fh-center">
+      <div className="fh-center">
         <ButtonLink
           to="/recovery/dashboard"
           className="fh-mono"

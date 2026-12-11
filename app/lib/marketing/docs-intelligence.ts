@@ -4,7 +4,11 @@ import {
   INTELLIGENCE_REPORT_HOURLY_LIMIT,
 } from "~/lib/constants";
 import { WATCH_CEILING } from "~/lib/intelligence/health-band";
+import { HEALTH_SIGNAL_LABELS } from "~/lib/intelligence/risk";
+import { countWord } from "~/lib/marketing/decline-categories";
 import type { DocGuide } from "~/lib/marketing/docs-content";
+
+const signalCount = countWord(Object.keys(HEALTH_SIGNAL_LABELS).length).toLowerCase();
 
 export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "intelligence",
@@ -28,7 +32,7 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Health scores",
       body: [
         { kind: "h3", text: "The 0-100 score" },
-        "Every customer starts from the same baseline, and five signals move the score from there:",
+        `Every customer starts from the same baseline, and ${signalCount} signals move the score from there:`,
         {
           kind: "list",
           items: [
@@ -46,6 +50,10 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
               " A customer who has had failed payments and never engaged with a recovery email, or not for half a year, loses points.",
             ],
             [{ strong: "Tenure." }, " Long-standing customers gain points."],
+            [
+              { strong: "Card on file." },
+              " A prepaid card on the latest failed payment pulls it down a little.",
+            ],
           ],
         },
         "A customer with none of these on record keeps the baseline score rather than being penalized or left unscored.",

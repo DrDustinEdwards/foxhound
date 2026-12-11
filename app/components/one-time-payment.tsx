@@ -17,22 +17,28 @@ export type OneTimeViewState = Exclude<OneTimeState, { state: "resolved" }>;
 
 const THE_MERCHANT = "the merchant";
 
+/** Each state's heading, which is also the tab's title. */
+export const ONE_TIME_TITLES: Record<OneTimeViewState["state"], string> = {
+  finish: "Finish your payment",
+  pay: "Finish your payment",
+  paid: "Payment received",
+  processing: "Payment processing",
+  canceled: "Nothing to pay here",
+  unavailable: "This payment can't be finished here",
+};
+
 function failedLine(amountCents: number, currency: string, merchantName: string | null): string {
   return `Your payment of ${formatMoney(amountCents, currency)} to ${merchantName ?? THE_MERCHANT} did not go through.`;
 }
 
-/**
- * The title, the line under it and the body for one state. `token` builds this page's own address, which the
- * checkout button links to and Stripe returns the customer to.
- */
+/** The line under the heading and the body for one state. `token` builds the checkout button's link. */
 export function oneTimeContent(
   loaded: OneTimeViewState,
   token: string,
-): { title: string; subtitle?: string; body: ReactNode } {
+): { subtitle?: string; body: ReactNode } {
   switch (loaded.state) {
     case "finish":
       return {
-        title: "Finish your payment",
         subtitle: failedLine(loaded.amountCents, loaded.currency, loaded.merchantName),
         body: (
           <>
@@ -47,7 +53,6 @@ export function oneTimeContent(
       };
     case "pay":
       return {
-        title: "Finish your payment",
         subtitle: failedLine(loaded.amountCents, loaded.currency, loaded.merchantName),
         body: (
           <PaymentElementForm
@@ -65,12 +70,10 @@ export function oneTimeContent(
       };
     case "paid":
       return {
-        title: "Payment received",
         body: <Banner tone="ok">Your payment went through. Thank you.</Banner>,
       };
     case "processing":
       return {
-        title: "Payment processing",
         body: (
           <Banner tone="ok">
             Your payment is being processed. You do not need to do anything else.
@@ -79,7 +82,6 @@ export function oneTimeContent(
       };
     case "canceled":
       return {
-        title: "Nothing to pay here",
         body: (
           <Banner tone="ok">
             {loaded.merchantName ?? "The merchant"} canceled this payment, so nothing is owed here.
@@ -88,7 +90,6 @@ export function oneTimeContent(
       };
     case "unavailable":
       return {
-        title: "This payment can't be finished here",
         body: (
           <Banner tone="warn">
             This payment can no longer be finished from this link. Please contact{" "}

@@ -31,7 +31,7 @@ export function resolveTestRecipient(env: Env, actorEmail: string, requested: un
   const refusal = {
     ok: false as const,
     error:
-      "Test mail goes only to your own address or to an address on ADMIN_EMAIL_TEST_RECIPIENTS. Omit to to send to yourself, or ask Dustin to add the inbox to that list.",
+      "Test mail goes only to your own address or to an address on ADMIN_EMAIL_TEST_RECIPIENTS. Leave the to field out to send it to yourself, or ask the owner to add the inbox to that list.",
   };
   if (typeof requested !== "string") return refusal;
   const to = requested.trim().toLowerCase();

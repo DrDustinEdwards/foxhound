@@ -47,10 +47,9 @@ describe("buildEmailSendRow (compile against schema)", () => {
       providerMessageId: "prov_1",
       error: null,
       recipientHash: "deadbeef",
-      queueMessageId: "q_1",
       now,
     });
-    const sql = (stmt as { toSQL(): { sql: string; params: unknown[] } }).toSQL();
+    const sql = stmt.toSQL();
     expect(sql.sql).toMatch(/insert into .*email_sends/i);
     expect(sql.params).toContain("deadbeef");
     expect(sql.params).toContain("sent");

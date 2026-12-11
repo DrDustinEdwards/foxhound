@@ -1,11 +1,11 @@
 import { and, eq } from "drizzle-orm";
 
-import { accounts, getDb } from "~/db";
+import { accounts, failedPayments, getDb } from "~/db";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { normalizeSlackWebhookUrl } from "~/lib/settings/slack-webhook";
 import { openSlackWebhook } from "~/lib/notify/slack-webhook-secret.server";
 
-// THE SLACK SENDER. NULL IS OFF. IT NEVER THROWS INTO THE CALLER, and it never blocks the email.
+// The Slack sender: a null webhook is off, and a failure is returned, never thrown into the caller.
 
 type SlackEventType = "email_sent" | "payment_recovered";
 
@@ -25,7 +25,6 @@ export type SlackOutcome =
   | { status: "no_account" }
   | { status: "failed"; reason: string };
 
-/** Pure and exported so a plant reads the real assembly rather than a hand-built copy. */
 export function buildSlackPayload(event: SlackEvent): { text: string } {
   const emoji = event.type === "payment_recovered" ? "✅" : "📧";
   const title =
@@ -37,13 +36,12 @@ export function buildSlackPayload(event: SlackEvent): { text: string } {
   };
 }
 
-/** THE GATE, SEPARATE FROM THE POST. Splitting also makes each layer reachable on its own. */
+/** The gate, separate from the post, so a caller reads its customer only for an account that will get one. */
 export async function resolveSlackTarget(
   env: Env,
   accountId: string,
 ): Promise<{ status: "ready"; webhookUrl: string } | SlackOutcome> {
-  // Demo refuses before the account read, so no demo account can ever reach an
-  // outbound fetch. The existing prefix firewall, not a new one.
+  // Demo refuses before the account read, so no demo account can ever reach an outbound fetch.
   if (accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) return { status: "demo" };
   try {
     const [row] = await getDb(env)
@@ -65,7 +63,6 @@ export async function resolveSlackTarget(
 
 const SLACK_TIMEOUT_MS = 5_000;
 
-/** Post one event to a resolved webhook. */
 export async function postToSlack(webhookUrl: string, event: SlackEvent): Promise<SlackOutcome> {
   return postSlackBody(webhookUrl, buildSlackPayload(event));
 }
@@ -108,17 +105,13 @@ export async function postSlackText(
   return postSlackBody(target.webhookUrl, { text });
 }
 
-/**
- * The customer fields the payload needs, read from the failed payment. Called only AFTER the gate
- * passes, so an account with Slack off pays for no query.
- */
+/** The customer fields the payload needs, read from the failed payment. Call it only after the gate passes. */
 export async function loadSlackCustomer(
   env: Env,
   accountId: string,
   failedPaymentId: string,
   nameFallback: string,
 ): Promise<{ customerEmail: string; customerName: string } | null> {
-  const { failedPayments } = await import("~/db");
   const [row] = await getDb(env)
     .select({
       customerEmail: failedPayments.customerEmail,

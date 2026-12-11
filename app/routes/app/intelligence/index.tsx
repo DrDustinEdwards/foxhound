@@ -14,7 +14,6 @@ import "capsomer/page-head.css";
 import "capsomer/panel.css";
 
 import "~/components/charts.css";
-import { getDb } from "~/db";
 import { accountScope } from "~/lib/auth/context";
 import { DEMO_READ_ONLY_MESSAGE } from "~/lib/demo/constants";
 import {
@@ -40,7 +39,10 @@ import {
   drawPlans,
 } from "~/lib/intelligence/dashboard-charts";
 import { healthScoreMeterTone } from "~/lib/intelligence/health-band";
-import { generateMonthlyReport } from "~/lib/intelligence/report-generate.server";
+import {
+  generateMonthlyReport,
+  type GenerateReportResult,
+} from "~/lib/intelligence/report-generate.server";
 import { getIntelligenceOverview, getReportsArchive } from "~/lib/intelligence/views.server";
 import { getHealthDistribution, getMrrSnapshotSeries } from "~/lib/intelligence/trends.server";
 import { formatMoney, formatMoneyShort, toMajorUnits } from "@dustinedwards/site-runtime/money";
@@ -75,9 +77,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-type ActionResult =
-  | { ok: true; month: string; narrative: string }
-  | { ok: false; error: GenerateReportError };
+type ActionResult = GenerateReportResult;
 
 /** A refusal, with the status that says what it is. */
 function refused(error: GenerateReportError) {
@@ -86,14 +86,13 @@ function refused(error: GenerateReportError) {
 
 /** The Generate report button. The account is the session's, never the form's; the demo never reaches here. */
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env, auth, accountId } = accountScope(context);
+  const { env, auth, db, accountId } = accountScope(context);
   // The demo firewall already refuses every non-GET; this keeps the action
   // safe on its own.
   if (auth.isDemo) return refused("demo_read_only");
 
   // Everything below, reads and the report write included, is caught: a thrown error would reach the route's error boundary and replace the whole dashboard, where the card shows "Could not generate the report. Try again or contact support."
   try {
-    const db = getDb(env);
     const form = await readForm(request, BODY_MAX_BYTES);
     if (form.get("intent") !== "generate") return refused("invalid_intent");
     const result = await generateMonthlyReport(
@@ -104,7 +103,7 @@ export async function action({ context, request }: Route.ActionArgs) {
       Date.now(),
     );
     if (!result.ok) return refused(result.error);
-    return data<ActionResult>(result, { status: 200 });
+    return data<ActionResult>(result);
   } catch (err) {
     console.error(`intelligence report action failed for account ${accountId}:`, err);
     return refused("server_error");
@@ -116,7 +115,7 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
     loaderData;
   const latest = mrrSeries[mrrSeries.length - 1];
 
-  // max-w-[1280px] mx-auto px-4 md:px-8 py-8 md:py-10. The shell owns the page's one <main>, so this is a plain wrapper.
+  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
     <div className="fh-intel-page-tall cap-admin-page" data-width="page">
       <div className="fh-mb-6">

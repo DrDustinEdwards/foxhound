@@ -11,6 +11,7 @@ import {
   listUpcomingSteps,
   listRecoveredWithFailureContext,
 } from "~/lib/recovery/dashboard-queries.server";
+import { listExecutedRecoverySteps } from "~/lib/recovery/step-queries.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -59,6 +60,42 @@ describe("listExecutedEmailSteps", () => {
       await db.update(recoverySteps).set({ result }).where(eq(recoverySteps.id, steps[i].id));
     }
     expect(await listExecutedEmailSteps(db, DEMO_ACCOUNT_ID)).toHaveLength(sent.length - 3);
+  });
+});
+
+describe("the click rates count human clicks only", () => {
+  it("a click marked suspect reads as no click, in the dashboard's and the sequences page's rows", async () => {
+    const db = await seededDb();
+    const [step] = await db
+      .select({ id: recoverySteps.id })
+      .from(recoverySteps)
+      .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
+      .where(
+        sql`${recoverySteps.accountId} = ${DEMO_ACCOUNT_ID} and ${recoverySteps.stepType} like 'email_%' and ${recoverySteps.result} = 'email_sent' and ${failedPayments.isRenewalNoise} = 0`,
+      )
+      .limit(1);
+    const clickedAt = new Date("2026-07-20T00:00:00.000Z");
+    const clickOf = async () => {
+      const emails = await listExecutedEmailSteps(db, DEMO_ACCOUNT_ID);
+      const executed = await listExecutedRecoverySteps(db, DEMO_ACCOUNT_ID);
+      const row = executed.find((r) => r.id === step.id);
+      return {
+        dashboard: emails.filter((r) => r.clickedAt?.getTime() === clickedAt.getTime()).length,
+        sequences: row?.clickedAt ?? null,
+      };
+    };
+
+    await db
+      .update(recoverySteps)
+      .set({ clickedAt, clickSuspectReason: null })
+      .where(eq(recoverySteps.id, step.id));
+    expect(await clickOf()).toEqual({ dashboard: 1, sequences: clickedAt });
+
+    await db
+      .update(recoverySteps)
+      .set({ clickSuspectReason: "too_fast" })
+      .where(eq(recoverySteps.id, step.id));
+    expect(await clickOf()).toEqual({ dashboard: 0, sequences: null });
   });
 });
 

@@ -1,9 +1,18 @@
 // The Intelligence customer directory: the paged, filtered customer list and the tier options its filter offers.
 
 import { likeContains } from "@dustinedwards/site-runtime/d1";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { accounts, customerContext, failedPayments, type Db } from "~/db";
-import { customerCurrency } from "./recommendations.server";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, max, or, sql } from "drizzle-orm";
+import {
+  accounts,
+  customerContext,
+  disputes,
+  engagementEvents,
+  failedPayments,
+  recoveredPayments,
+  type Db,
+} from "~/db";
+import { accountCurrencyOf } from "~/lib/money/totals";
+import { accountEngagementEvents, customerCurrency } from "./recommendations.server";
 import { FAILED_PAYMENT_STATUS_ACTIVE, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { WATCH_CEILING, type HealthScoreBand } from "./health-band";
 
@@ -45,7 +54,7 @@ export async function accountMoneyCurrency(db: Db, accountId: string): Promise<s
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .limit(1);
-  return row?.currency ?? "usd";
+  return accountCurrencyOf(row?.currency);
 }
 
 export interface CustomerDirectoryResult {
@@ -93,16 +102,19 @@ export async function listCustomerDirectory(
   if (bandCondition) conditions.push(bandCondition);
   const where = and(...conditions);
 
-  const [{ n: totalCount }] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(customerContext)
-    .where(where);
-  const [{ n: totalMrrCents }] = await db
-    .select({ n: sql<number>`coalesce(sum(${customerContext.mrrContributionCents}), 0)` })
-    .from(customerContext)
-    .where(where);
+  const [[totals], currency] = await Promise.all([
+    db
+      .select({
+        count: sql<number>`count(*)`,
+        mrrCents: sql<number>`coalesce(sum(${customerContext.mrrContributionCents}), 0)`,
+      })
+      .from(customerContext)
+      .where(where),
+    accountMoneyCurrency(db, accountId),
+  ]);
+  const totalCount = Number(totals?.count ?? 0);
 
-  const totalPages = Math.max(1, Math.ceil(Number(totalCount) / CUSTOMER_DIRECTORY_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalCount / CUSTOMER_DIRECTORY_PAGE_SIZE));
   const page = Math.min(Math.max(1, filters.page), totalPages);
 
   const nullsLast = sql`${customerContext.healthScore} IS NULL`;
@@ -120,7 +132,6 @@ export async function listCustomerDirectory(
       mrrContributionCents: customerContext.mrrContributionCents,
       currency: customerCurrency,
       healthScore: customerContext.healthScore,
-      lastSeenAt: customerContext.lastSeenAt,
       recoverySignals: customerContext.recoverySignals,
       disputeSignals: customerContext.disputeSignals,
       recommendedAction: customerContext.recommendedAction,
@@ -133,14 +144,20 @@ export async function listCustomerDirectory(
     .limit(CUSTOMER_DIRECTORY_PAGE_SIZE)
     .offset((page - 1) * CUSTOMER_DIRECTORY_PAGE_SIZE);
 
+  const lastSeen = await customersLastActivity(
+    db,
+    accountId,
+    rows.map((r) => r.stripeCustomerId),
+  );
   return {
     customers: rows.map((r) => ({
       ...r,
       mrrContributionCents: r.mrrContributionCents ?? 0,
+      lastSeenAt: lastSeen.get(r.stripeCustomerId) ?? null,
     })),
-    totalCount: Number(totalCount),
-    totalMrrCents: Number(totalMrrCents),
-    currency: await accountMoneyCurrency(db, accountId),
+    totalCount,
+    totalMrrCents: Number(totals?.mrrCents ?? 0),
+    currency,
     page,
     totalPages,
   };
@@ -156,6 +173,66 @@ export async function listCustomerTiers(db: Db, accountId: string): Promise<stri
     .map((r) => r.tier)
     .filter((t): t is string => typeof t === "string" && t.length > 0)
     .sort();
+}
+
+/** Each customer's latest event on Foxhound's own tables: a failed payment, a recovery, a dispute or an email
+ *  open or click, the same events as the customer page's Last seen. Not customer_context.last_seen_at, which the
+ *  nightly sync sets to its own run time for every customer. A customer with no event is left out. */
+async function customersLastActivity(
+  db: Db,
+  accountId: string,
+  stripeCustomerIds: string[],
+): Promise<Map<string, Date>> {
+  const out = new Map<string, Date>();
+  if (stripeCustomerIds.length === 0) return out;
+  const ofFailed = and(
+    eq(failedPayments.accountId, accountId),
+    inArray(failedPayments.stripeCustomerId, stripeCustomerIds),
+    isNull(failedPayments.deletedAt),
+  );
+  const groups = await Promise.all([
+    db
+      .select({ id: failedPayments.stripeCustomerId, at: max(failedPayments.detectedAt) })
+      .from(failedPayments)
+      .where(ofFailed)
+      .groupBy(failedPayments.stripeCustomerId),
+    db
+      .select({ id: failedPayments.stripeCustomerId, at: max(recoveredPayments.recoveredAt) })
+      .from(recoveredPayments)
+      .innerJoin(failedPayments, eq(failedPayments.id, recoveredPayments.failedPaymentId))
+      .where(
+        and(
+          ofFailed,
+          eq(recoveredPayments.accountId, accountId),
+          isNull(recoveredPayments.deletedAt),
+        ),
+      )
+      .groupBy(failedPayments.stripeCustomerId),
+    db
+      .select({ id: disputes.stripeCustomerId, at: max(disputes.createdAt) })
+      .from(disputes)
+      .where(
+        and(
+          eq(disputes.accountId, accountId),
+          inArray(disputes.stripeCustomerId, stripeCustomerIds),
+        ),
+      )
+      .groupBy(disputes.stripeCustomerId),
+    accountEngagementEvents(
+      db
+        .select({ id: failedPayments.stripeCustomerId, at: max(engagementEvents.occurredAt) })
+        .from(engagementEvents)
+        .$dynamic(),
+      accountId,
+      inArray(failedPayments.stripeCustomerId, stripeCustomerIds),
+    ).groupBy(failedPayments.stripeCustomerId),
+  ]);
+  for (const { id, at } of groups.flat()) {
+    if (!id || !at) continue;
+    const seen = out.get(id);
+    if (!seen || at > seen) out.set(id, at);
+  }
+  return out;
 }
 
 /**

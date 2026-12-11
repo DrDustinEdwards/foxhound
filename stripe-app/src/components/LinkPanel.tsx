@@ -2,11 +2,12 @@ import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Banner, Box, Button, Inline, Link, Spinner } from "@stripe/ui-extension-sdk/ui";
 import type { ReactNode } from "react";
 
-import type { FoxhoundError, FoxhoundStatus } from "../lib/foxhound";
+import type { PanelStatus } from "../../../app/lib/stripe-app/panel-types";
+import type { FoxhoundError } from "../lib/foxhound";
 import { useFoxhound } from "../lib/useFoxhound";
 
-type Unlinked = Extract<FoxhoundStatus, { linked: false }>;
-type Linked = Extract<FoxhoundStatus, { linked: true }>;
+type Unlinked = Extract<PanelStatus, { linked: false }>;
+type Linked = Extract<PanelStatus, { linked: true }>;
 
 export const OWNER_ONLY =
   "Only the account's owner can approve, signed in to Stripe as the user who linked Foxhound.";

@@ -20,24 +20,14 @@ import {
   resolveImpersonation,
 } from "~/lib/admin/impersonation.server";
 
+import { isAdminPath } from "~/lib/nav/paths";
+
 import { listMemberships, resolveActiveMembershipFrom } from "./account";
 import { authContext } from "./context";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { getSession } from "./session";
 
-// /admin always resolves from the real session, never the demo cookie (see the
-// precedence rule documented on appShellMiddleware below).
-export function isAdminPath(pathname: string): boolean {
-  // Strips the ".data" suffix RR8's single-fetch protocol appends to
-  // client-navigation requests (same pattern as app-shell.tsx's own
-  // requestPathname).
-  const clean = pathname.endsWith(".data") ? pathname.slice(0, -".data".length) : pathname;
-  return clean === "/admin" || clean.startsWith("/admin/");
-}
-
-// The demo-over-session precedence decision itself, as a pure function of the
-// three inputs it actually depends on, so the rule documented on
-// appShellMiddleware below is directly unit-testable.
+/** Whether the demo cookie wins over the session for this request. */
 export function resolvesToDemo(
   hasSession: boolean,
   demoCookiePresent: boolean,
@@ -103,9 +93,8 @@ export const appShellMiddleware: MiddlewareFunction<Response> = async (args, nex
 const resolveSessionOrDemo: MiddlewareFunction<Response> = async ({ request, context }, next) => {
   const { env } = context.get(cloudflareContext);
   const pathname = new URL(request.url).pathname;
-  // CLAUDE.md, Agent tools and demo: a demo write is refused before any session or database work.
-  // With the cookie on a non-admin path the demo wins whether or not a session
-  // exists (resolvesToDemo), so the session read is not needed to decide this.
+  // A demo write is refused before any session or database work: with the
+  // cookie on a non-admin path the demo wins whether or not a session exists.
   if (hasDemoCookie(request) && !isAdminPath(pathname) && demoBlocksMethod(request.method)) {
     throw data(DEMO_READ_ONLY_MESSAGE, { status: 405 });
   }
@@ -114,10 +103,8 @@ const resolveSessionOrDemo: MiddlewareFunction<Response> = async ({ request, con
 
   if (session && !useDemo) {
     // The ONE chokepoint that turns a session into an account for the whole app
-    // shell: 27 files read `membership.accountId` off authContext and none of
-    // them resolves an account itself, so whichever account is decided here is
-    // the account every one of them acts on, including the money routes. That
-    // is why the marker is passed HERE and nowhere else.
+    // shell: every loader and action, the money routes included, acts on the
+    // account decided here, so the marker is read HERE and nowhere else.
     const db = getDb(env);
     const memberships = await listMemberships(db, session.user.id);
     const membership = resolveActiveMembershipFrom(
@@ -141,11 +128,9 @@ const resolveSessionOrDemo: MiddlewareFunction<Response> = async ({ request, con
   }
 
   if (useDemo) {
-    // Read-only choke point: every mutating action in this tree is a POST, so
-    // blocking non-GET makes the whole demo surface look-but-don't-touch.
-    // Thrown via data() (not a bare Response) so app/root.tsx's ErrorBoundary
-    // can read the friendly message back off error.data instead of falling back
-    // to the generic "Method Not Allowed" HTTP reason phrase.
+    // The anonymous demo on an /admin path, which the early check above skips.
+    // Thrown via data() so the ErrorBoundary shows the message, not the bare
+    // "Method Not Allowed" reason phrase.
     if (demoBlocksMethod(request.method)) {
       throw data(DEMO_READ_ONLY_MESSAGE, { status: 405 });
     }
@@ -154,9 +139,8 @@ const resolveSessionOrDemo: MiddlewareFunction<Response> = async ({ request, con
     const membership = memberships.find((m) => m.accountId === wanted) ?? memberships[0];
     const business = membership ? findDemoBusiness(membership.accountId) : null;
     if (!membership || !business) {
-      // Demo not seeded yet. A signed-in caller falls back to their own
-      // dashboard rather than the marketing /demos page; an anonymous visitor
-      // goes to /demos as before.
+      // Demo not seeded yet: a signed-in caller goes to their own dashboard,
+      // an anonymous visitor to /demos.
       throw redirect(demoFallbackPath(Boolean(session)));
     }
     context.set(authContext, {

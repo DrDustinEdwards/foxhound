@@ -1,4 +1,5 @@
 import { likeStartsWith } from "@dustinedwards/site-runtime/d1";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { and, eq, gte, isNull, ne, sql } from "drizzle-orm";
 
 import type { Db, MoneyWriteBatch } from "~/db";
@@ -8,12 +9,10 @@ import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { isBillableAttribution, type ResolvedAttribution } from "./attribution";
 
-import { errorMessage } from "@dustinedwards/site-runtime/log";
-// Records a recovered payment WITH its attribution, through the per-account money-write Durable
-// Object, as ONE atomic batch: the recovered_payments row (the billing denominator) + the outcomes
-// moat row. The retry executor (execute-step.ts) never inserts here; it only calls
-// reconcileRetryRecovery below, an UPDATE-only correction for the narrow reverse-race window
-// (review Finding 1 + 2).
+// Records a recovered payment with its attribution, through the per-account money-write Durable Object, as one
+// atomic batch: the recovered_payments row (the billing denominator) and its outcomes row. The retry executor
+// (retry-step.ts) never inserts here; it only calls reconcileRetryRecovery, an UPDATE-only correction for the
+// window where the webhook records the recovery before the retry's step lands.
 
 /** What Stripe took from a recovered payment, off the paying charge's balance
  *  transaction (webhooks/connected-reads.ts resolveRecoveredChargeFee). `netCurrency`
@@ -127,8 +126,7 @@ export interface RetryReconciliationInput {
 }
 
 /**
- * The UPDATE-only correction for the reverse-race window (review Finding 1 + 2): if the
- * invoice.payment_succeeded webhook already recorded this failed payment (it is the sole inserter)
+ * The UPDATE-only correction for that window: if the invoice.payment_succeeded webhook already recorded this failed payment (it is the sole inserter)
  * before this retry's step patch landed, it could not yet see the succeeded retry and fell back to
  * a lesser attribution (usually stripe_baseline). Never inserts, so it can never collide with the
  * webhook's insert: no whole-batch rollback risk, the webhook's status flip is never at stake here.

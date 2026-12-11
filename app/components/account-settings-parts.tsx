@@ -20,6 +20,7 @@ import { THEME_PREF_KEY } from "~/components/site-header";
 import { deletionConsequence } from "~/lib/auth/deletion-copy";
 import { REAUTH_PARAM } from "~/lib/auth/next-path";
 import { DEMO_READ_ONLY_MESSAGE } from "~/lib/demo/constants";
+import { accountCurrencyOf, currencySign } from "~/lib/money/totals";
 import { chooseTheme } from "~/lib/settings/theme-choice";
 import { THEMES, type Theme } from "~/lib/theme";
 import type { AccountFormState } from "@dustinedwards/site-runtime/sign-in-form";
@@ -72,6 +73,7 @@ export function ProfileForm({
     merchantIndustry: string | null;
     primaryCustomerType: string | null;
     merchantMrrSelfReported: number | null;
+    currency: string | null;
   };
   result?: ActionResult;
 }) {
@@ -80,12 +82,13 @@ export function ProfileForm({
     navigation.state === "submitting" && navigation.formData?.get("intent") === "profile";
   const fieldError = (field: ProfileField) => (result?.field === field ? result.error : undefined);
   const barFailed = result && !result.ok && !result.field;
+  // The MRR is typed, stored and shown in the account's currency and its minor unit.
+  const currency = accountCurrencyOf(account.currency);
 
   return (
     <DemoForm method="post">
       <input type="hidden" name="intent" value="profile" />
 
-      {/* AccountNameSection */}
       <section className="cap-panel">
         <div className="cap-panel-body">
           <TextField
@@ -117,7 +120,7 @@ export function ProfileForm({
 
             <div className="fh-mb-5-5">
               <fieldset className="cap-field">
-                <legend className="cap-field-label">Customer Type</legend>
+                <legend className="cap-field-label">Customer type</legend>
                 <div className="fh-account-pair">
                   {CUSTOMER_TYPES.map((option) => (
                     <label key={option} className="cap-check">
@@ -136,20 +139,20 @@ export function ProfileForm({
 
             <Field
               announce
-              label="Monthly Recurring Revenue"
+              label="Monthly recurring revenue"
               error={fieldError("merchantMrrSelfReported")}
             >
               {(p) => (
                 <InputGroup>
                   <InputGroupAddon align="inline-start">
-                    <span className="cap-input-group-text">$</span>
+                    <span className="cap-input-group-text">{currencySign(currency)}</span>
                   </InputGroupAddon>
                   <input
                     {...p}
                     type="number"
                     name="merchantMrrSelfReported"
                     className="cap-input"
-                    defaultValue={moneyInputValue(account.merchantMrrSelfReported, "usd")}
+                    defaultValue={moneyInputValue(account.merchantMrrSelfReported, currency)}
                     placeholder="0"
                     min="0"
                     step="any"
@@ -207,8 +210,8 @@ export function Appearance({ initial, isDemo }: { initial: Theme; isDemo: boolea
     <section className="cap-panel">
       <div className="cap-panel-body">
         <Segmented
-          // The group is named "Theme" (aria-label) with no visible label. The name is visually hidden inside the legend, not with Capsomer's hideLegend: that sets .cap-sr-only, which lives in capsomer/base.css, and the merchant app does not load base.css (app/site-header.css).
-          legend={<span className="cap-sr-only">Theme</span>}
+          legend="Theme"
+          hideLegend
           options={THEMES.map((t) => ({ value: t, label: THEME_LABEL[t] }))}
           value={theme}
           onChange={(next) => void select(next)}

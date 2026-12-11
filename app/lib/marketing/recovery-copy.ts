@@ -42,7 +42,6 @@ export const RECOVERY_META_DESCRIPTION = `Up to ${RECOVERY_SEQUENCE_DAYS}-day AI
 export const RECOVERY_HERO = {
   // Foxhound bills only the recoveries it attributes to its own action; Stripe-baseline recoveries are free (PRICING.md; app/lib/billing/billable-predicates.ts).
   headline: `${pct} of what Foxhound recovers.\nNothing before that.`,
-  // Expired and unknown share one schedule, so the sequence count is named, as block 1's title names it.
   sub: `AI-written email sequences and card network retries across ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories handled with ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} different sequences. You pay only when Foxhound recovers a payment.`,
   pricing: `${pct} of Foxhound-attributed recoveries · No monthly fee · Invoiced monthly`,
 };
@@ -73,7 +72,7 @@ export const RECOVERY_BLOCKS = {
     bodyBefore: "Stripe's",
     linkText: "Smart Retries",
     linkHref: "https://docs.stripe.com/billing/revenue-recovery/smart-retries",
-    // Foxhound classifies into its engine's categories, two of which share one schedule, and a soft decline's retries are not timed to card network windows.
+    // A soft decline's retries are not timed to card network windows, so no line says they are.
     bodyAfter: `treat all declines the same. Foxhound classifies every decline code, ${DECLINE_CATEGORY_PHRASE}, and runs the sequence set for its category. A fraud decline gets no retry steps. An expired card gets emails focused on updating payment info. A soft decline gets a silent retry first, then both emails and retries.`,
   },
   dashboard: {

@@ -20,29 +20,25 @@ import {
   stripeConnections,
   winBackSequences,
 } from "~/db";
-import { DAY_MS } from "~/lib/constants";
+import { DAY_MS, FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 import { processEmailJob, type EmailSendStatus } from "~/lib/email/dispatch";
 import { signUnsubscribeToken } from "~/lib/email/unsubscribe-token";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { tookEffectResult } from "~/lib/recovery/dashboard-queries.server";
+import { WINBACK_STATUS } from "~/lib/recovery/winback";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 
-import {
-  DIGEST_TEMPLATE,
-  digestContent,
-  resolveDigestCurrency,
-  type DigestNumbers,
-} from "~/lib/recovery/digest-email";
+import { DIGEST_TEMPLATE, digestContent, type DigestNumbers } from "~/lib/recovery/digest-email";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 export const DIGEST_WINDOW_MS = 7 * DAY_MS;
 
 /**
- * THE CLAIM WINDOW, which is the DATA window minus a day, and the reason is a
- * defect this constant exists to fix.
- *
- * The row is therefore inside the window by exactly the duration of last week's
- * run, the claim reads "already sent", and the digest skips itself.
+ * THE CLAIM WINDOW: the data window minus a day. Last week's digest row was
+ * written a little after last week's trigger, so with the full seven days it
+ * would still be inside the window, read as "already sent", and this week's
+ * digest would skip itself.
  */
 const DIGEST_CLAIM_WINDOW_MS = DIGEST_WINDOW_MS - DAY_MS;
 
@@ -147,6 +143,7 @@ export async function collectDigestNumbers(
     winBackCount,
     expiringCardCount,
     disputeRows,
+    currency,
   ] = await Promise.all([
     db
       .select({ amountCents: failedPayments.amountCents, currency: failedPayments.currency })
@@ -177,7 +174,7 @@ export async function collectDigestNumbers(
       and(
         eq(failedPayments.accountId, accountId),
         isNull(failedPayments.deletedAt),
-        eq(failedPayments.status, "active"),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
       ),
     ),
     countRows(
@@ -195,7 +192,10 @@ export async function collectDigestNumbers(
     countRows(
       db,
       winBackSequences,
-      and(eq(winBackSequences.accountId, accountId), eq(winBackSequences.status, "active")),
+      and(
+        eq(winBackSequences.accountId, accountId),
+        eq(winBackSequences.status, WINBACK_STATUS.ACTIVE),
+      ),
     ),
     countRows(
       db,
@@ -215,6 +215,7 @@ export async function collectDigestNumbers(
           notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
         ),
       ),
+    accountMoneyCurrency(db, accountId),
   ]);
 
   const [highRisk, personalOutreachCount] = await Promise.all([
@@ -255,7 +256,7 @@ export async function collectDigestNumbers(
     expiringCardCount,
     openDisputeCount: disputeRows.length,
     openDisputeAmounts: totalsOf(disputeRows),
-    currency: resolveDigestCurrency(recoveredRows, failedRows),
+    currency,
     highRisk: highRisk.map((c) => ({
       name: c.name ?? "(unnamed)",
       mrrCents: c.mrrCents,
@@ -285,7 +286,6 @@ export async function runWeeklyDigest(env: Env, now: Date): Promise<DigestRunRes
     else result.skipped += 1;
   };
   const windowStart = new Date(now.getTime() - DIGEST_WINDOW_MS);
-  // TWO WINDOWS, DELIBERATELY DIFFERENT, and the difference is the whole fix.
   const claimWindowStart = new Date(now.getTime() - DIGEST_CLAIM_WINDOW_MS);
   const baseUrl = appOrigin(env);
 
@@ -299,36 +299,32 @@ export async function runWeeklyDigest(env: Env, now: Date): Promise<DigestRunRes
       const numbers = await collectDigestNumbers(db, account.accountId, windowStart);
       const disputesActive = numbers.openDisputeCount > 0;
 
-      const outcome = await processEmailJob(
-        env,
-        {
+      const outcome = await processEmailJob(env, {
+        accountId: account.accountId,
+        to: account.notificationEmail,
+        ...digestContent({
+          ...numbers,
+          senderName: account.senderName,
+          disputesActive,
+          highRiskCustomers: numbers.highRisk,
+          personalOutreachCount: numbers.personalOutreachCount,
+          now,
+          baseUrl,
+        }),
+        template: DIGEST_TEMPLATE,
+        unsubscribeToken: await signUnsubscribeToken(env, {
+          email: account.notificationEmail,
           accountId: account.accountId,
-          to: account.notificationEmail,
-          ...digestContent({
-            ...numbers,
-            senderName: account.senderName,
-            disputesActive,
-            highRiskCustomers: numbers.highRisk,
-            personalOutreachCount: numbers.personalOutreachCount,
-            now,
-            baseUrl,
-          }),
-          template: DIGEST_TEMPLATE,
-          unsubscribeToken: await signUnsubscribeToken(env, {
-            email: account.notificationEmail,
-            accountId: account.accountId,
-            list: "digest",
-          }),
-          // The claim's carrier is the email_sends row this produces, keyed on
-          // (account, template, window). The key here identifies the WEEK the
-          // digest is for, so a redelivery within one run cannot double-send.
-          idempotencyKey: `weekly-digest:${account.accountId}:${dayKey(windowStart, "UTC")}`,
-          audience: "digest",
-          physicalAddress: BUSINESS_ADDRESS,
-          cronRunId: null,
-        },
-        null,
-      );
+          list: "digest",
+        }),
+        // The claim's carrier is the email_sends row this produces, keyed on
+        // (account, template, window). The key here identifies the WEEK the
+        // digest is for, so a redelivery within one run cannot double-send.
+        idempotencyKey: `weekly-digest:${account.accountId}:${dayKey(windowStart, "UTC")}`,
+        audience: "digest",
+        physicalAddress: BUSINESS_ADDRESS,
+        cronRunId: null,
+      });
 
       record(account.accountId, outcome.status);
     } catch (err) {

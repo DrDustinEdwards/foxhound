@@ -10,10 +10,15 @@ import type { Db, MoneyWriteBatch } from "~/db";
 import { disputeBalanceTransactions, disputes } from "~/db";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 import type { DisputeFundsMovement } from "~/lib/disputes/stripe-dispute";
-import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { buildWebhookClaim, type WebhookClaimInput } from "./batches";
-import type { IntentOf, WebhookContext, WebhookOutcome } from "./handler-context";
+import {
+  commitBatch,
+  type IntentOf,
+  type WebhookContext,
+  type WebhookOutcome,
+  writeOutcome,
+} from "./handler-context";
 
 const OPEN_ONLY = notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]);
 
@@ -139,44 +144,39 @@ export async function handleDisputeUpdated(
   ctx: WebhookContext,
   intent: IntentOf<"dispute_updated">,
 ): Promise<WebhookOutcome> {
-  const { env, accountId, claim, idempotencyKey, receivedAt } = ctx;
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
+  const { accountId, claim, receivedAt } = ctx;
+  return writeOutcome(
+    await commitBatch(ctx, (db) =>
       buildDisputeUpdatedBatch(db, { claim, accountId, intent, recordedAt: receivedAt }),
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+    ),
+  );
 }
 
 export async function handleDisputeFunds(
   ctx: WebhookContext,
   intent: IntentOf<"dispute_funds">,
 ): Promise<WebhookOutcome> {
-  const { env, accountId, claim, idempotencyKey, receivedAt } = ctx;
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) => buildDisputeFundsBatch(db, { claim, accountId, intent, recordedAt: receivedAt }),
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+  const { accountId, claim, receivedAt } = ctx;
+  return writeOutcome(
+    await commitBatch(ctx, (db) =>
+      buildDisputeFundsBatch(db, { claim, accountId, intent, recordedAt: receivedAt }),
+    ),
+  );
 }
 
 export async function handleInquiryClosed(
   ctx: WebhookContext,
   intent: IntentOf<"inquiry_closed">,
 ): Promise<WebhookOutcome> {
-  const { env, accountId, claim, idempotencyKey, receivedAt } = ctx;
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
+  const { accountId, claim, receivedAt } = ctx;
+  return writeOutcome(
+    await commitBatch(ctx, (db) =>
       buildInquiryClosedBatch(db, {
         claim,
         accountId,
         stripeDisputeId: intent.stripeDisputeId,
         closedAt: receivedAt,
       }),
-  });
-  return applied ? { status: "applied" } : { status: "duplicate" };
+    ),
+  );
 }

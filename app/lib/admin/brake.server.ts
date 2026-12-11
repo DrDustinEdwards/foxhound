@@ -2,9 +2,9 @@
 // eligible merchant at once, and lift it again without disturbing merchants who
 // were paused for their own reasons.
 //
-// Each account's pause is the SAME plain, audited write the per-merchant toggle
-// already performs (setProcessingPaused + logAdminAction), looped, never a bulk
-// UPDATE that would skip the audit trail.
+// Each account's pause is the same guarded write the per-merchant toggle builds
+// (buildSetProcessingPaused), batched in chunks with an audit row per account
+// it moved, never a bulk UPDATE that would skip the audit trail.
 
 import {
   and,
@@ -20,6 +20,7 @@ import {
 } from "drizzle-orm";
 
 import { chunked } from "@dustinedwards/site-runtime/d1";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Db } from "~/db";
@@ -29,13 +30,6 @@ import { buildAdminAuditLogInsert, logAdminAction } from "~/lib/admin/audit.serv
 import { KNOWN_PAUSE_REASONS, PAUSE_REASON_BRAKE } from "~/lib/admin/brake";
 import { buildSetProcessingPaused } from "~/lib/admin/merchant-controls.server";
 import { DEMO_ACCOUNT_ID_PREFIX, RECOVERY_TICK_CRON_NAME } from "~/lib/constants";
-
-/**
- * accounts.pause_reason value meaning "the global brake paused this row".
- * Re-exported from the pure module, which owns the vocabulary because the
- * single-merchant toggle writes it too.
- */
-export const BRAKE_PAUSE_REASON = PAUSE_REASON_BRAKE;
 
 const BRAKE_ACTION_ENGAGE = "brake.engage";
 const BRAKE_ACTION_RELEASE = "brake.release";
@@ -64,7 +58,7 @@ function brakeEligibleCondition(): SQL {
 function brakePausedCondition(): SQL {
   return and(
     eq(accounts.processingPaused, true),
-    eq(accounts.pauseReason, BRAKE_PAUSE_REASON),
+    eq(accounts.pauseReason, PAUSE_REASON_BRAKE),
   ) as SQL;
 }
 
@@ -85,16 +79,12 @@ async function idsWhere(db: Db, where: SQL): Promise<string[]> {
 }
 
 /**
- * Accounts per db.batch. A chunk now costs TWO batches, not one: the flag
- * writes go first, and only the ids they actually transitioned get audit rows.
- * Each account contributes one statement to each batch, so a chunk is 25
- * statements per batch.
+ * Accounts per chunk. A chunk costs two batches: the flag writes first, then
+ * audit rows for only the ids they actually moved.
  */
-export const BRAKE_CHUNK_ACCOUNTS = 25;
+const BRAKE_CHUNK_ACCOUNTS = 25;
 
-/**
- * The Workers subrequest ceiling this batching is sized against (paid plan).
- */
+/** The Workers subrequest ceiling (paid plan) the brake's and the recovery tick's batching are sized against. */
 export const SUBREQUEST_BUDGET = 1000;
 
 /**
@@ -103,17 +93,6 @@ export const SUBREQUEST_BUDGET = 1000;
  * not a loss of audit detail.
  */
 const AUDIT_ID_SAMPLE_LIMIT = 100;
-
-/**
- * Subrequests one engage/release costs: the eligibility read, the umbrella row,
- * then TWO batches per chunk. Exported so the budget is a computed fact.
- */
-export function brakeSubrequestCost(
-  accountCount: number,
-  size: number = BRAKE_CHUNK_ACCOUNTS,
-): number {
-  return 2 + 2 * Math.ceil(accountCount / size);
-}
 
 function sampleIds(ids: string[]) {
   return {
@@ -240,7 +219,7 @@ async function applyBrakeTransition(
         await runBatch(db, auditRows);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "brake batch failed";
+      const message = errorMessage(err);
       console.error(`brake ${input.umbrellaAction} chunk failed:`, message);
       return {
         affectedCount: committed.length,
@@ -282,7 +261,7 @@ export async function engageBrake(
       umbrellaAction: BRAKE_ACTION_ENGAGE,
       perAccountAction: BRAKE_ACTION_PAUSE_ACCOUNT,
       paused: true,
-      reason: BRAKE_PAUSE_REASON,
+      reason: PAUSE_REASON_BRAKE,
       guard: brakeEligibleCondition(),
     },
     deps,
@@ -336,11 +315,7 @@ export interface BrakeStatus {
   lastRelease: BrakeEvent | null;
 }
 
-/**
- * Metadata keys a count may live under, newest first.
- *
- * The values were never lost, just unreachable from the panel.
- */
+/** Metadata keys a count may live under, newest first: older rows carry pausedCount or resumedCount. */
 const COUNT_KEYS = ["intendedCount", "pausedCount", "resumedCount"] as const;
 
 function readEvent(
@@ -373,7 +348,7 @@ async function lastAction(db: Db, action: string) {
 /**
  * Everything the panel renders. The last engage/release come from
  * admin_audit_log rather than a second state table: the umbrella rows already
- * carry actor, time and and the audit log is append-only.
+ * carry actor and time, and the audit log is append-only.
  */
 export async function getBrakeStatus(db: Db): Promise<BrakeStatus> {
   const [
@@ -403,11 +378,6 @@ export async function getBrakeStatus(db: Db): Promise<BrakeStatus> {
   };
 }
 
-/** Accounts currently held by the brake, for the panel's detail list. */
-export async function listBrakePausedAccountIds(db: Db): Promise<string[]> {
-  return idsWhere(db, brakePausedCondition());
-}
-
 export interface StaleMarkerCounts {
   /**
    * A reason recorded on a row that is NOT paused. Resume clears the reason in
@@ -425,14 +395,7 @@ export interface StaleMarkerCounts {
   pausedWithUnknownReason: number;
 }
 
-/**
- * Both shapes in which the flag and the reason can disagree.
- *
- * The first version of this probe looked only for a marker on an unpaused row,
- * which is the shape that cannot happen, and missed every shape that can. The
- * point of the probe is to catch a row release will never resume, so it has to
- * look at paused rows too.
- */
+/** Both shapes in which the flag and the reason can disagree. */
 export async function countStaleMarkers(db: Db): Promise<StaleMarkerCounts> {
   const [markedButNotPaused, pausedWithUnknownReason] = await Promise.all([
     countRows(

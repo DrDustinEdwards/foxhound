@@ -29,14 +29,13 @@ import {
   planTierPill,
   scheduledChangeLabel,
 } from "~/lib/intelligence/customer-directory";
-import { customersWithActiveRecovery } from "~/lib/intelligence/directory.server";
-import { healthScoreClassName } from "~/lib/intelligence/health-band";
 import {
+  customersWithActiveRecovery,
   listCustomerDirectory,
   listCustomerTiers,
   type CustomerDirectorySort,
 } from "~/lib/intelligence/directory.server";
-import type { HealthScoreBand } from "~/lib/intelligence/health-band";
+import { healthScoreClassName, type HealthScoreBand } from "~/lib/intelligence/health-band";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { chipLabelFor } from "~/lib/intelligence/recommendation-display";
 
@@ -151,7 +150,7 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
   // The H1 is `{accountName} customers`; with no name the heading is "Customers" (not "Customers customers").
   const heading = accountName ? `${accountName} customers` : "Customers";
 
-  // max-w-[1280px] mx-auto px-4 md:px-8 py-8 md:py-10. The shell owns the page's one <main>, so this is a plain wrapper.
+  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
     <div className="fh-intel-page-tall cap-admin-page" data-width="page">
       <div className="fh-mb-6">

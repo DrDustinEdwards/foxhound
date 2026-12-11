@@ -121,10 +121,10 @@ export async function getBillingLedger(db: Db, accountId: string): Promise<Billi
   const enriched = await enrichLineItems(db, lineItemRows);
 
   return {
-    lineItems: [...enriched].sort(
+    lineItems: enriched.sort(
       (a, b) => b.lineItem.createdAt.getTime() - a.lineItem.createdAt.getTime(),
     ),
-    freeRecoveries: [...freeRows]
+    freeRecoveries: freeRows
       .sort((a, b) => b.recoveredAt.getTime() - a.recoveredAt.getTime())
       .map((recoveredPayment) => ({ recoveredPayment })),
   };
@@ -136,7 +136,7 @@ export async function listBillingInvoices(db: Db, accountId: string): Promise<Bi
     .select()
     .from(billingInvoices)
     .where(eq(billingInvoices.accountId, accountId));
-  return [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  return rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
 
 export interface BillingInvoiceDetail {
@@ -171,7 +171,7 @@ export async function getBillingInvoiceDetail(
 
   return {
     invoice,
-    lineItems: [...enriched].sort(
+    lineItems: enriched.sort(
       (a, b) => a.lineItem.createdAt.getTime() - b.lineItem.createdAt.getTime(),
     ),
   };

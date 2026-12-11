@@ -18,6 +18,7 @@ import {
   type ConnectionSummary,
   type UpcomingStepRow,
 } from "~/lib/recovery/dashboard-queries.server";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
 import {
   bestCategory,
@@ -42,6 +43,8 @@ export const UPCOMING_STEPS_WINDOW_MS = 48 * HOUR_MS;
 export interface RecoveryDashboardWindow {
   rangeLabel: string;
   rangeDays: number;
+  /** The account's currency: a money figure with nothing in it reads as zero in it. */
+  currency: string;
 
   // Stat cards, scoped to this call's range.
   totalFailedCount: number;
@@ -118,6 +121,7 @@ export async function getRecoveryDashboardWindow(
     lastRecoveryAt,
     upcomingSteps,
     recentPayments,
+    currency,
   ] = await Promise.all([
     listFailuresWithOutcome(db, accountId, cutoffMs),
     listFailuresWithOutcome(db, accountId, sparklineCutoffMs),
@@ -131,6 +135,7 @@ export async function getRecoveryDashboardWindow(
     getMostRecentRecoveryAt(db, accountId),
     listUpcomingSteps(db, accountId, nowMs, UPCOMING_STEPS_WINDOW_MS),
     listRecentFailedPayments(db, accountId, cutoffMs),
+    accountMoneyCurrency(db, accountId),
   ]);
 
   const previousFailureCounts = await countFailuresByCustomer(db, accountId, [
@@ -151,11 +156,9 @@ export async function getRecoveryDashboardWindow(
     categoryStats[row.declineCategory] = stat;
   }
 
-  // Time to recovery reads the windowed recoveries (listRecoveredWithFailureContext), not the detected-at cohort above. This is
-  // a distribution over recoveries that happened in this window and how long
-  // each took - a question about the recovery events themselves, same as
-  // recoveredRevenue, not about the cohort of failures that started the window
-  // (which is what totalFailedCount/recoveredCount/categoryStats are for).
+  // Time to recovery reads the windowed recoveries, not the detected-at cohort
+  // above: it is about the recovery events in this window, as recoveredRevenue
+  // is, not about the failures that started in it.
   const recoveryDays = recovered
     .map((r) => (r.recoveredAt.getTime() - r.detectedAt.getTime()) / DAY_MS)
     .filter((d) => d >= 0);
@@ -164,11 +167,10 @@ export async function getRecoveryDashboardWindow(
       ? Math.round((recoveryDays.reduce((a, b) => a + b, 0) / recoveryDays.length) * 10) / 10
       : null;
 
-  // it must share that stat's cohort. Sourcing both series from the SAME cohort
-  // (failuresWithOutcome) makes the bound structural: every row counted in
-  // recoveredByDay has recoveredAt >= detectedAt, and detectedAt already put it
-  // in failedByDay by that day, so cumulativeRecovered can never pass
-  // cumulativeFailed.
+  // The daily rate line ends at the headline recovery rate, so it must share
+  // that stat's cohort. Both series come from failuresWithOutcome, so every row
+  // in recoveredByDay is already in failedByDay by that day, and the cumulative
+  // recovered count can never pass the cumulative failed count.
   const failedByDay = countByDay(failuresWithOutcome.map((r) => r.detectedAt));
   const recoveredByDay = countByDay(
     failuresWithOutcome
@@ -235,6 +237,7 @@ export async function getRecoveryDashboardWindow(
   return {
     rangeLabel,
     rangeDays,
+    currency,
     totalFailedCount: failuresWithOutcome.length,
     recoveredCount: recoveredInCohortCount,
     recoveryRatePct:

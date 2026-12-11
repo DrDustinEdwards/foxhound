@@ -45,14 +45,14 @@ export function meta() {
   return [{ title: "Set up your account - Foxhound" }];
 }
 
-// Account setup + Stripe Connect. An authenticated-but-no-account user lands here (middleware redirect target); once the account exists, this offers the Connect Stripe step (the token exchange lives in the /connect/callback resource route).
+// Account setup, then Connect Stripe. A signed-in user with no account lands here; once the account exists, this sends an owner to install the Stripe App (the code comes back to /stripe-app/installed).
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const session = await getSession(env, request);
   if (!session) throw redirect("/login");
 
   const db = getDb(env);
-  // THE ACTIVE ACCOUNT, not the earliest. This loader renders an account NAME and that account's connection state on the screen where a merchant grants a live payment processor, and the OAuth flow the action starts attaches to whichever account the CALLBACK resolves, which is the active one. Reading the earliest would show a merchant switched to a second account the first account's name and "already connected" state for a flow that attaches somewhere else.
+  // THE ACTIVE ACCOUNT, not the earliest: the install the action starts attaches to the active one, so the name and connection state shown must be its.
   const membership = await resolveActiveMembership(
     db,
     session.user.id,
@@ -94,10 +94,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!session) throw redirect("/login");
 
   const db = getDb(env);
-  // THE SHIM IS CORRECT HERE, and it is the last caller left. This action reads only `!membership`, "does this user hold ANY account", which is identical under every resolution. No account IDENTITY is consumed below, so nothing can resolve to the wrong account.
+  // Only "does this user hold ANY account" is read here, the same under every resolution; the active account is resolved below where it matters.
   const membership = await resolveMembership(db, session.user.id);
 
-  // No account yet: create it. The membership read above is a fast path, not a lock: a concurrent double-submit can pass it twice. What stops the second submit is inside createAccountForUser, which serializes both through one money-write Durable Object partitioned by the user and gives them the SAME idempotency key, so the loser is a no-op that reports the winner's account. Either way the account now exists, so both outcomes redirect to /connect, where the loader re-reads the membership and shows the Connect Stripe step.
+  // No account yet: create it. A double-submit can pass the read above twice; createAccountForUser serializes both under one idempotency key, so the second is a no-op, and both redirect to /connect.
   if (!membership) {
     const form = await readForm(request, BODY_MAX_BYTES);
     const name = String(form.get("name") ?? "").trim();
@@ -207,7 +207,6 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
 };
 const OAUTH_ERROR_FALLBACK = "Something went wrong. Please try again.";
 
-/** The page's frame: one card, centered, 480px wide, under the site header. Not AuthShell: there is no brand panel, and AuthShell's own main landmark would sit inside the marketing layout's. The card is Capsomer's panel through its HTML contract, body only, because the React Panel always draws an h2 header band and this page's one heading is its h1. The wrapper puts the parts in Capsomer's amber family with Foxhound's neutrals (.fh-cap), so the button and its focus ring are amber. One inner div holds the spacing, so the panel body's own grid gap does not replace it. */
 export default function Connect({ loaderData, actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   const oauthError = loaderData.error

@@ -27,7 +27,6 @@ vi.mock("~/lib/email/dispatch", () => ({
 
 const { runWeeklyDigest, queryDigestAccounts, collectDigestNumbers, DIGEST_WINDOW_MS } =
   await import("~/lib/cron/digest");
-const { resolveDigestCurrency } = await import("~/lib/recovery/digest-email");
 
 /** The words of a digest's blocks, one line each, for a containment check. */
 function words(blocks: WordsBlock[]): string {
@@ -97,12 +96,12 @@ function seedRecovered(id: string, at: Date, cents = 5000, currency = "usd"): vo
 }
 
 describe("currency resolution", () => {
-  it("currency falls back most-common, then failed, then usd", () => {
-    expect(
-      resolveDigestCurrency([{ currency: "eur" }, { currency: "eur" }, { currency: "usd" }], []),
-    ).toBe("eur");
-    expect(resolveDigestCurrency([], [{ currency: "gbp" }])).toBe("gbp");
-    expect(resolveDigestCurrency([], [])).toBe("usd");
+  it("an empty total and a customer's MRR read in the account's currency, whatever was paid this week", async () => {
+    const windowStart = new Date(NOW.getTime() - DIGEST_WINDOW_MS);
+    seedRecovered("r_eur", INSIDE, 4000, "eur");
+    expect((await collectDigestNumbers(db, ACCOUNT, windowStart)).currency).toBe("usd");
+    sqlite.prepare("UPDATE accounts SET currency = 'JPY' WHERE id = ?").run(ACCOUNT);
+    expect((await collectDigestNumbers(db, ACCOUNT, windowStart)).currency).toBe("jpy");
   });
 });
 

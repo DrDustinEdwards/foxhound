@@ -1,6 +1,6 @@
 import { describeSeries } from "capsomer/behavior/chart-frame";
 import { formatDate } from "capsomer/behavior/time";
-import { CRON_SCHEDULE_DAILY } from "~/lib/constants";
+import { CRON_SCHEDULE_DAILY, DAY_MS } from "~/lib/constants";
 import { cronTimeText, parseCronSchedule } from "~/lib/admin/crons";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { monthKey } from "@dustinedwards/site-runtime/time";
@@ -66,7 +66,7 @@ export interface MovementWeek {
 
 function weekStart(at: Date): number {
   const day = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
-  return day - ((at.getUTCDay() + 6) % 7) * 86_400_000;
+  return day - ((at.getUTCDay() + 6) % 7) * DAY_MS;
 }
 
 /** Each week's MRR movement, summed from its daily snapshots (sampling every 7th day would drop six in seven). */
@@ -123,7 +123,6 @@ export type GenerateReportError =
 const ERROR_MESSAGES: Partial<Record<GenerateReportError, string>> = {
   rate_limited: "You hit the hourly generation limit. Try again later.",
   invalid_month: "Invalid month.",
-  server_error: "Could not generate the report. Try again or contact support.",
   not_current_month: "Only this month's report can be generated.",
 };
 
@@ -144,14 +143,14 @@ export function narrativeErrorMessage(code: string | undefined): string {
   );
 }
 
-interface MrrPointLike {
+export interface MrrPoint {
   at: Date;
   totalMrrCents: number;
 }
 
 const day = (at: Date) => formatDate(at, { style: "monthDay" }) ?? "";
 
-export function mrrTrendAlt(points: readonly MrrPointLike[], currency: string): string {
+export function mrrTrendAlt(points: readonly MrrPoint[], currency: string): string {
   return describeSeries({
     what: "MRR",
     x: points.map((p) => day(p.at)),
@@ -178,17 +177,7 @@ export function nrrAlt(points: readonly { at: Date; nrrPct: number | null }[]): 
   })} 100% is the line.`;
 }
 
-export function movementAlt(
-  points: readonly {
-    at: Date;
-    newMrrCents: number;
-    expansionMrrCents: number;
-    reactivationMrrCents: number;
-    contractionMrrCents: number;
-    churnMrrCents: number;
-  }[],
-  currency: string,
-): string {
+export function movementAlt(points: readonly MovementWeek[], currency: string): string {
   const last = points[points.length - 1];
   if (!last) return "MRR movement: no snapshots yet.";
   const m = (c: number) => formatMoneyShort(c, currency);
@@ -204,9 +193,15 @@ export function planAlt(rows: readonly PlanRow[], currency: string): string {
   return `MRR by plan, largest first: ${rows.map((r) => `${r.plan} ${formatMoneyShort(r.mrrCents, currency)}`).join(", ")}.`;
 }
 
-export function healthAlt(
-  days: readonly { date: string; atRisk: number; watch: number; healthy: number }[],
-): string {
+/** One day's customer count in each health band. */
+export interface HealthDay {
+  date: string;
+  atRisk: number;
+  watch: number;
+  healthy: number;
+}
+
+export function healthAlt(days: readonly HealthDay[]): string {
   const last = days[days.length - 1];
   if (!last) return "Customer health distribution: no scores yet.";
   return (

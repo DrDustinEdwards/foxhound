@@ -15,7 +15,7 @@ import {
 
 import type { Route } from "./+types/llms";
 
-// Describes Foxhound's real, current lineup only. No specific pricing numbers appear anywhere below (PRICING.md: no specific-number pricing in blog/SEO copy, "outcome-based pricing" framing): the risk, an AI citing a stale number as current fact, applies as much to a spec sheet as to prose. /pricing and the product pages are where numbers are stated plainly. The blog section deliberately does NOT enumerate article titles/URLs: pointing at /blog and /blog/tag/* is honest and needs no follow-up edit as posts land.
+// No specific pricing numbers appear below (PRICING.md): an AI citing a stale number as current fact is the risk, and /pricing states them. The blog section does not enumerate articles: /blog and /blog/tag/* stay accurate as posts land.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const url = siteUrl(env);
@@ -115,7 +115,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         heading: "Technical",
         body: [
           [
-            `- Built on Stripe Connect. The free audit and merchant onboarding both request read and write, because Stripe no longer offers read-only to platforms. The audit only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. On a connected account the writes are invoice retries, default payment method updates, win-back resubscribe checkouts, approved dispute evidence, disputes the merchant chooses to accept, and refunds the owner chooses on an early fraud warning`,
+            `- Built on Stripe Connect. The free audit and merchant onboarding both request read and write, because Stripe no longer offers read-only to platforms. The audit only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. On a connected account the writes are the ones listed above`,
             "- Hosted on Cloudflare Workers, database on Cloudflare D1",
             "- No card numbers stored; all payment processing goes through Stripe",
             "- Disconnect any time from the Stripe dashboard",

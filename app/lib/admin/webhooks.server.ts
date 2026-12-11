@@ -1,5 +1,5 @@
-// /admin/platform/webhooks data layer: delivery/health view off webhook_events.
-// READ only (Pass 1); there is no retry/replay action here.
+// /admin/platform/webhooks data layer: delivery health off webhook_events. READ
+// only; there is no retry or replay action here.
 
 import { and, desc, eq, isNotNull, like, sql, type SQL } from "drizzle-orm";
 

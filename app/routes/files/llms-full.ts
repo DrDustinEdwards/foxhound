@@ -14,7 +14,7 @@ import { siteUrl, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/llms-full";
 
-// The real product lineup only (no Scale/Grow/AI Cost), no stale pricing, all URLs from siteUrl(env), and no enumerated blog article list: the archives and the sitemap are the always-accurate index. No specific pricing numbers appear anywhere below, as in llms.ts: an AI citing a stale number as current fact is the risk, and /pricing is the one place numbers are stated plainly.
+// No specific pricing numbers appear below, as in llms.ts: an AI citing a stale number as current fact is the risk, and /pricing states them. No enumerated blog article list: the archives and the sitemap are the always-accurate index.
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const url = siteUrl(env);

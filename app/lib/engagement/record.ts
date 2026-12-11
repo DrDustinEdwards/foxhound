@@ -23,27 +23,34 @@ import type { EngagementTokenPayload } from "./token";
 
 function buildEngagementInsert(
   db: Db,
-  input: {
-    accountId: string;
-    recoveryStepId: string;
-    eventType: "open" | "click";
-    targetUrl?: string | null;
-    idempotencyKey: string;
-    occurredAt: Date;
-  },
+  payload: EngagementTokenPayload,
+  eventType: "open" | "click",
+  occurredAt: Date,
 ) {
   return db
     .insert(engagementEvents)
     .values({
-      accountId: input.accountId,
-      recoveryStepId: input.recoveryStepId,
-      eventType: input.eventType,
-      targetUrl: input.targetUrl ?? null,
-      idempotencyKey: input.idempotencyKey,
-      occurredAt: input.occurredAt,
-      createdAt: input.occurredAt,
+      accountId: payload.accountId,
+      recoveryStepId: payload.stepId,
+      eventType,
+      targetUrl: eventType === "click" ? (payload.url ?? null) : null,
+      idempotencyKey: `${eventType}:${payload.stepId}`,
+      occurredAt,
+      createdAt: occurredAt,
     })
     .onConflictDoNothing({ target: engagementEvents.idempotencyKey });
+}
+
+/** Wraps a recorder so an automated source returns before it runs: nothing is written, so no attribution can arise. */
+function humanOnly(
+  record: (env: Env, payload: EngagementTokenPayload) => Promise<EngagementRecordResult>,
+) {
+  return async (
+    env: Env,
+    payload: EngagementTokenPayload,
+    source: EngagementSource,
+  ): Promise<EngagementRecordResult> =>
+    source.automated ? { recorded: false, reason: source.reason } : record(env, payload);
 }
 
 /**
@@ -112,42 +119,23 @@ function buildHoneypotStamp(db: Db, stepId: string) {
     .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.clickSuspectReason)));
 }
 
-export async function recordOpen(
-  env: Env,
-  payload: EngagementTokenPayload,
-  source: EngagementSource,
-): Promise<EngagementRecordResult> {
-  if (source.automated) return { recorded: false, reason: source.reason };
-
+export const recordOpen = humanOnly(async (env, payload) => {
   const db = getDb(env);
   const now = new Date();
   await db.batch([
-    buildEngagementInsert(db, {
-      accountId: payload.accountId,
-      recoveryStepId: payload.stepId,
-      eventType: "open",
-      idempotencyKey: `open:${payload.stepId}`,
-      occurredAt: now,
-    }),
+    buildEngagementInsert(db, payload, "open", now),
     buildOpenStamp(db, payload.stepId, now),
   ]);
   return { recorded: true };
-}
+});
 
 /**
- * The billable recorder. An automated source returns BEFORE the batch, so no event row or stamp is
- * written and no attribution can arise. The event row and stamp commit as one atomic batch through the
- * account's money Durable Object, serialized with every other money write. The event row keeps its own
- * `click:<stepId>` key; the Durable Object's key is per click, since every click moves the counter and
- * a shared key would make each repeat a no-op.
+ * The billable recorder. The event row and stamp commit as one atomic batch through the account's money
+ * Durable Object, serialized with every other money write. The event row keeps its own `click:<stepId>`
+ * key; the Durable Object's key is per click, since every click moves the counter and a shared key would
+ * make each repeat a no-op.
  */
-export async function recordClick(
-  env: Env,
-  payload: EngagementTokenPayload,
-  source: EngagementSource,
-): Promise<EngagementRecordResult> {
-  if (source.automated) return { recorded: false, reason: source.reason };
-
+export const recordClick = humanOnly(async (env, payload) => {
   const db = getDb(env);
   const now = new Date();
 
@@ -164,19 +152,12 @@ export async function recordClick(
     accountId: payload.accountId,
     idempotencyKey: `click:${payload.stepId}:${now.getTime()}:${crypto.randomUUID()}`,
     build: (tx) => [
-      buildEngagementInsert(tx, {
-        accountId: payload.accountId,
-        recoveryStepId: payload.stepId,
-        eventType: "click",
-        targetUrl: payload.url ?? null,
-        idempotencyKey: `click:${payload.stepId}`,
-        occurredAt: now,
-      }),
+      buildEngagementInsert(tx, payload, "click", now),
       buildClickStamp(tx, payload.stepId, now),
     ],
   });
   return { recorded: true };
-}
+});
 
 /** A fetch of the honeypot link. The click is still recorded and only marked (a suppressed click would
  *  look like no engagement and lose the evidence); it can never bill. */

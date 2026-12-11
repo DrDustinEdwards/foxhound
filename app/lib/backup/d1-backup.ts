@@ -5,13 +5,13 @@ import type { CronJobResult } from "~/lib/cron/run";
 /**
  * Tables left OUT of the dump, because they hold live credentials or one-time
  * tokens and a backup copy is one more place a session could leak from (a
- * restore would also revive old sessions):
+ * restore would also revive old sessions).
  *
  * d1-dump's credential-column check is on, so a new column named for a token,
- * secret, password or key hash fails the night until it is excluded or listed
- * in BACKUP_CREDENTIAL_ALLOW with the reason it is safe.
+ * secret, password or key hash fails the night until its table is listed here
+ * or the column in BACKUP_CREDENTIAL_ALLOW with the reason it is safe.
  *
- * NOT BACKED UP, and why:
+ * Also NOT BACKED UP here, and why:
  *  - EVIDENCE (foxhound-dispute-evidence): merchants' dispute files, not in this dump.
  *  - The Durable Objects: MONEY_WRITER serializes writes whose rows live in D1
  *    (its own storage holds no money state); CRON_LOCK holds leases and
@@ -30,10 +30,7 @@ const BACKUP_EXCLUDED_TABLES = [
   "stripe_app_link_claims",
 ] as const;
 
-/**
- * Columns whose names read as credentials but are safe in a dump, each with the
- * reason.
- */
+/** Columns whose names read as credentials but are safe in a dump, each with the reason. */
 const BACKUP_CREDENTIAL_ALLOW: Record<string, string> = {
   "stripe_connections.stripe_access_token": "AES-256-GCM ciphertext; the keys are Worker secrets",
   "account_members.invite_token": "SHA-256 of a pending invite's token, expiring in 7 days",
@@ -50,9 +47,7 @@ const BACKUP_CREDENTIAL_ALLOW: Record<string, string> = {
   "admin_api_calls.api_key_id": "a row id, not a key",
 };
 
-/**
- * Tables that must be in every dump; their absence means the dump is not real.
- */
+/** Tables that must be in every dump; their absence means the dump is not real. */
 const BACKUP_REQUIRED_TABLES = ["accounts", "stripe_connections", "failed_payments"] as const;
 
 /** The backups bucket, or a clear error when the binding is missing. */

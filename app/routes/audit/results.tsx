@@ -73,7 +73,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ? await resolveActiveMembership(db, session.user.id, session.session.activeAccountId ?? null)
     : null;
 
-  // The lookback is `accounts.audit_lookback_days` for a signed-in visitor, 90 for everyone else, read through readAuditSettings rather than a second inline `?? 90`.
+  // The account's own lookback for a signed-in visitor, the default for everyone else.
   const lookbackDays = membership
     ? (await readAccountAuditSettings(db, membership.accountId)).lookbackDays
     : AUDIT_LOOKBACK_DAYS;
@@ -126,7 +126,7 @@ function WhatsNext({ signedIn, notSaved }: { signedIn: boolean; notSaved: NotSav
             <ButtonLink to="/audit/dashboard">View audit history</ButtonLink>
           </>
         ) : (
-          // The refusal, said out loud: a run that quietly did not save is the same shape of lie as a zero that means unknown.
+          // Said out loud: a run that quietly did not save would mislead like a zero that means unknown.
           <p className="fh-small fh-soft">
             This run was not saved to your audit history, because the Stripe account you just
             authorized is not the one connected to your Foxhound account. The numbers above are
@@ -137,7 +137,7 @@ function WhatsNext({ signedIn, notSaved }: { signedIn: boolean; notSaved: NotSav
     );
   }
 
-  // The unauthenticated branch. The target is /signup, the only anonymous entrance to the onboarding grant that stays. The fee is Foxhound's constant.
+  // Signed out: the way on is /signup.
   return (
     <Panel title="What's next">
       <div className="fh-center">

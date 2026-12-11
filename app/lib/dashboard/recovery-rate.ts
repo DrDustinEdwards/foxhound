@@ -1,6 +1,5 @@
 // Recovery-rate color thresholds (DESIGN.md): 0-20 red, 21-35 caution, 36+
-// green. Pure so later slices (5b payment status taxonomy) can reuse the same
-// bands instead of re-deriving them.
+// green.
 
 export type RecoveryRateTone = "red" | "caution" | "green";
 
@@ -20,12 +19,12 @@ const TONE_CLASS_NAME: Record<RecoveryRateTone, string> = {
   green: "fh-success",
 };
 
+const STATUS_TONE = { green: "ok", caution: "warn", red: "crit" } as const;
+
 /** The band as a Capsomer status tone (StatTile, Pill). */
 export function recoveryRateStatusTone(pct: number): "crit" | "warn" | "ok" {
   return STATUS_TONE[recoveryRateTone(pct)];
 }
-
-const STATUS_TONE = { green: "ok", caution: "warn", red: "crit" } as const;
 
 export function recoveryRateClassName(pct: number): string {
   return TONE_CLASS_NAME[recoveryRateTone(pct)];

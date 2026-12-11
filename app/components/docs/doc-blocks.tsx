@@ -9,7 +9,9 @@ import { HealthScoreBadge } from "./health-score-badge";
 import "capsomer/step-indicator.css";
 import "capsomer/table.css";
 
-// The docs block vocabulary (Part, H3, P, Note, Tip, Steps, Step, List, Item, Code, Strong, RelLink), shared by every guide page, on Capsomer's parts. The reference table is Capsomer's table (a labeled scroll region, so a wide table is a keyboard stop). Note and Tip are a 2px rule at the left (amber for a tip, the border color for a note) beside 13px secondary text, a plain paragraph so nothing is announced as an interruption. Text: 0.9375rem for body and H3, 0.8125rem for callouts and tables, through the named type tokens in app.css.
+// The docs block vocabulary (lib/marketing/docs-content's DocBlock), shared by every guide page, on
+// Capsomer's parts. Note and Tip are plain paragraphs with a rule at the left, so nothing is
+// announced as an interruption.
 
 function InlineRun({ inline }: { inline: DocInline }) {
   if (typeof inline === "string") return <>{inline}</>;

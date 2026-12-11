@@ -1,6 +1,7 @@
-// Dashboard read models split out of queries.server.ts: recent failures and their outcomes,
-// win-back counts, onboarding and connection summaries, ROI, deliverability and upcoming steps.
-// Account-scoped and read-only, like the rest of the recovery queries.
+// Dashboard read models: recent failures and their outcomes, win-back counts, onboarding and connection summaries,
+// ROI, deliverability and upcoming steps. Account-scoped and read-only. A windowed query takes a cutoff (null is
+// all time), so the same functions serve the range the dashboard follows and its fixed 30 days
+// (app/lib/dashboard/recovery-window.server.ts composes them).
 
 import {
   and,
@@ -10,12 +11,12 @@ import {
   eq,
   exists,
   gte,
-  inArray,
   isNull,
   lte,
   notInArray,
   or,
   sql,
+  type AnyColumn,
   type SQL,
 } from "drizzle-orm";
 import { inList, likeStartsWith } from "@dustinedwards/site-runtime/d1";
@@ -23,7 +24,11 @@ import { byAccountActive } from "~/db/scope";
 import { stepPendingCondition } from "~/lib/cron/due-steps";
 import { NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
 import { activePrimaryConnectionWhere } from "~/lib/stripe/connections.server";
-import { billableRecoveryRowConditions, exemptionDidNotForgiveRecovery } from "~/db/billable";
+import {
+  billableRecoveryRowConditions,
+  exemptionDidNotForgiveRecovery,
+  standingAttributedRecoveryConditions,
+} from "~/db/billable";
 import {
   type Db,
   accounts,
@@ -36,29 +41,27 @@ import {
   stripeConnections,
   winBackSequences,
 } from "~/db";
-import { BILLABLE_ATTRIBUTION_KINDS, type DeclineCategory } from "~/lib/constants";
+import type { DeclineCategory } from "~/lib/constants";
 import { SUPPRESSION_REASON } from "~/lib/email/events";
 import { type FailedPaymentRow } from "./queries.server";
 
-// Dashboard window read model. Every query here is called with an optional cutoff (null = all
-// time), so the SAME functions serve both the range-following and the always-30d call the dashboard
-// makes in parallel (app/lib/dashboard/recovery-window.server.ts composes them; this file only owns
-// the SQL).
-
 const RECENT_FAILED_PAYMENTS_LIMIT = 8;
+
+/** `column` on/after `cutoffMs`; no condition (all time) when null. */
+function onOrAfter(column: AnyColumn, cutoffMs: number | null): SQL | undefined {
+  return cutoffMs === null ? undefined : gte(column, new Date(cutoffMs));
+}
 
 /** The account's live, non-renewal-noise failures detected on/after `cutoffMs` (all time when null). */
 function windowedFailures(accountId: string, cutoffMs: number | null) {
   return and(
     byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
     eq(failedPayments.isRenewalNoise, false),
-    cutoffMs === null ? undefined : gte(failedPayments.detectedAt, new Date(cutoffMs)),
+    onOrAfter(failedPayments.detectedAt, cutoffMs),
   );
 }
 
-/** The `limit` most recent failed payments detected on/after `cutoffMs` (or
- *  all time when null), renewal noise excluded. Feeds the dashboard's recent-
- *  activity preview (full detail lives at /recovery/payments). */
+/** The `limit` most recent of windowedFailures, for the dashboard's recent-activity preview. */
 export async function listRecentFailedPayments(
   db: Db,
   accountId: string,
@@ -81,11 +84,9 @@ export interface FailureOutcomeRow {
 }
 
 /**
- * Every failure detected on/after `cutoffMs` (or all time when null), LEFT JOINed to whether/when
- * it has since recovered. ONE cohort: total count, recovered count, per-category stats,
- * recovery-days/timing, and the category breakdown/sparkline/daily-failure-trend all derive from
- * these SAME rows, filtered the SAME way, never two populations anchored on two different
- * timestamps.
+ * Every one of windowedFailures, with when it has since recovered. ONE cohort: the counts, per-category
+ * stats, recovery timing, breakdown, sparkline and daily trend all derive from these rows, never from
+ * two populations anchored on two different timestamps.
  */
 export async function listFailuresWithOutcome(
   db: Db,
@@ -105,11 +106,9 @@ export async function listFailuresWithOutcome(
 }
 
 /**
- * Recovered payments on/after `cutoffMs` (or all time when null), joined to their failed payment
- * for detected_at + decline_category (renewal noise excluded via the join). A cash-flow population,
- * deliberately anchored on WHEN THE MONEY CAME BACK: feeds recovered revenue and the recovered-
- * payments raw array (the revenue-trend chart's daily bars, and the daily recovery-rate chart's
- * calendar-day recovered counts).
+ * Recovered payments on/after `cutoffMs` (all time when null), renewal noise excluded, with their failure's
+ * detection time and category. A cash-flow population anchored on WHEN THE MONEY CAME BACK: recovered
+ * revenue, the revenue-trend bars and the recovery-rate chart's recovered counts.
  */
 export async function listRecoveredWithFailureContext(
   db: Db,
@@ -124,11 +123,6 @@ export async function listRecoveredWithFailureContext(
     declineCategory: DeclineCategory;
   }[]
 > {
-  const conditions = [
-    eq(recoveredPayments.accountId, accountId),
-    eq(failedPayments.isRenewalNoise, false),
-  ];
-  if (cutoffMs !== null) conditions.push(gte(recoveredPayments.recoveredAt, new Date(cutoffMs)));
   const rows = await db
     .select({
       recoveredAt: recoveredPayments.recoveredAt,
@@ -139,7 +133,13 @@ export async function listRecoveredWithFailureContext(
     })
     .from(recoveredPayments)
     .innerJoin(failedPayments, eq(failedPayments.id, recoveredPayments.failedPaymentId))
-    .where(and(...conditions));
+    .where(
+      and(
+        eq(recoveredPayments.accountId, accountId),
+        eq(failedPayments.isRenewalNoise, false),
+        onOrAfter(recoveredPayments.recoveredAt, cutoffMs),
+      ),
+    );
   return rows.map((r) => ({ ...r, declineCategory: r.declineCategory as DeclineCategory }));
 }
 
@@ -179,10 +179,7 @@ export function tookEffectResult(): SQL {
   return or(isNull(recoverySteps.result), notInArray(recoverySteps.result, NO_EFFECT_RESULTS))!;
 }
 
-/**
- * Email steps that mailed the customer (renewal noise excluded), with the decline category of their
- * failed payment.
- */
+/** Email steps that mailed the customer (renewal noise excluded), with their failure's decline category. */
 export async function listExecutedEmailSteps(
   db: Db,
   accountId: string,
@@ -191,6 +188,7 @@ export async function listExecutedEmailSteps(
     declineCategory: DeclineCategory;
     executedAt: Date | null;
     openedAt: Date | null;
+    /** The first click, null when it was marked suspect: like attribution, the rates count human clicks only. */
     clickedAt: Date | null;
   }[]
 > {
@@ -213,29 +211,32 @@ export async function listExecutedEmailSteps(
         tookEffectResult(),
       ),
     );
-  return rows.map((r) => ({ ...r, declineCategory: r.declineCategory as DeclineCategory }));
+  return rows.map(({ clickSuspectReason, ...r }) => ({
+    ...r,
+    clickedAt: clickSuspectReason ? null : r.clickedAt,
+    declineCategory: r.declineCategory as DeclineCategory,
+  }));
 }
 
-/** Win-back sequences reactivated on/after `cutoffMs` (or all time when
- *  null): amount + currency only, for the reactivated-revenue aggregate. */
+/** Win-back sequences reactivated on/after `cutoffMs` (all time when null), for reactivated revenue. */
 export async function listReactivatedWinbacks(
   db: Db,
   accountId: string,
   cutoffMs: number | null,
 ): Promise<{ amountCents: number | null; currency: string | null }[]> {
-  const conditions = [
-    eq(winBackSequences.accountId, accountId),
-    eq(winBackSequences.status, "reactivated"),
-  ];
-  if (cutoffMs !== null) conditions.push(gte(winBackSequences.reactivatedAt, new Date(cutoffMs)));
   return db
     .select({ amountCents: winBackSequences.amountCents, currency: winBackSequences.currency })
     .from(winBackSequences)
-    .where(and(...conditions));
+    .where(
+      and(
+        eq(winBackSequences.accountId, accountId),
+        eq(winBackSequences.status, "reactivated"),
+        onOrAfter(winBackSequences.reactivatedAt, cutoffMs),
+      ),
+    );
 }
 
-/** Count of currently-active (status='active') win-back sequences. Unscoped
- *  by range: "active right now" is current state, not a historical count. */
+/** Win-back sequences active now: current state, so not windowed. */
 export async function countActiveWinbacks(db: Db, accountId: string): Promise<number> {
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)` })
@@ -244,8 +245,6 @@ export async function countActiveWinbacks(db: Db, accountId: string): Promise<nu
   return Number(n);
 }
 
-/** The account's primary, still-connected Stripe connection plus the account
- *  fields the dashboard header needs. Null when nothing is connected. */
 export interface ConnectionSummary {
   name: string | null;
   stripeUserId: string;
@@ -290,24 +289,27 @@ export async function getDashboardOnboardingProfile(
   };
 }
 
+/** The account's primary, still-connected Stripe connection plus the account fields the dashboard header needs. Null when nothing is connected. */
 export async function getConnectionSummary(
   db: Db,
   accountId: string,
 ): Promise<ConnectionSummary | null> {
-  const [account] = await db
-    .select({ name: accounts.name, mrrEstimateCents: accounts.mrrEstimateCents })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .limit(1);
-  const [connection] = await db
-    .select({
-      stripeUserId: stripeConnections.stripeUserId,
-      connectedAt: stripeConnections.connectedAt,
-      lastWebhookAt: stripeConnections.lastWebhookAt,
-    })
-    .from(stripeConnections)
-    .where(activePrimaryConnectionWhere(accountId))
-    .limit(1);
+  const [[account], [connection]] = await Promise.all([
+    db
+      .select({ name: accounts.name, mrrEstimateCents: accounts.mrrEstimateCents })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .limit(1),
+    db
+      .select({
+        stripeUserId: stripeConnections.stripeUserId,
+        connectedAt: stripeConnections.connectedAt,
+        lastWebhookAt: stripeConnections.lastWebhookAt,
+      })
+      .from(stripeConnections)
+      .where(activePrimaryConnectionWhere(accountId))
+      .limit(1),
+  ]);
   if (!connection) return null;
   return {
     name: account?.name ?? null,
@@ -318,72 +320,61 @@ export async function getConnectionSummary(
   };
 }
 
-/**
- * Billable-attributed, matured recoveries on/after `windowStartMs` (or all time when null), for the
- * ROI widget. Reuses `billableRecoveryRowConditions` directly from app/db/billable.ts, the SAME
- * predicate the real billing run uses (attribution in BILLABLE_ATTRIBUTION_KINDS, 30-day maturity,
- * not refunded/disputed/deleted). It does leave out a fee a billing exemption forgave, which is
- * never billed.
- */
+interface RecoveredAmountRow {
+  amountCents: number;
+  refundedCents: number;
+  currency: string;
+}
+
+const RECOVERED_AMOUNT_FIELDS = {
+  amountCents: recoveredPayments.amountCents,
+  refundedCents: recoveredPayments.refundedCents,
+  currency: recoveredPayments.currency,
+};
+
+/** Billable, matured recoveries on/after `windowStartMs` (all time when null), for the ROI widget: the billing run's own predicate (app/db/billable.ts), less any fee an exemption forgave. */
 export async function listBillableRecoveredForRoi(
   db: Db,
   accountId: string,
   nowMs: number,
   windowStartMs: number | null,
-): Promise<{ amountCents: number; refundedCents: number; currency: string }[]> {
-  const conditions = [
-    billableRecoveryRowConditions(accountId, nowMs),
-    // A row already invoiced stays, whatever exemption came later; one not yet
-    // invoiced stays only while no billing exemption has forgiven its fee
-    // (app/db/billable.ts, exemptionDidNotForgiveRecovery), since it will never be billed.
-    or(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(billingLineItems)
-          .where(eq(billingLineItems.recoveredPaymentId, recoveredPayments.id)),
-      ),
-      exemptionDidNotForgiveRecovery(nowMs),
-    ) as SQL,
-  ];
-  if (windowStartMs !== null)
-    conditions.push(gte(recoveredPayments.recoveredAt, new Date(windowStartMs)));
+): Promise<RecoveredAmountRow[]> {
   return db
-    .select({
-      amountCents: recoveredPayments.amountCents,
-      refundedCents: recoveredPayments.refundedCents,
-      currency: recoveredPayments.currency,
-    })
+    .select(RECOVERED_AMOUNT_FIELDS)
     .from(recoveredPayments)
-    .where(and(...conditions));
+    .where(
+      and(
+        billableRecoveryRowConditions(accountId, nowMs),
+        // A row already invoiced stays, whatever exemption came later; one not yet
+        // invoiced stays only while no billing exemption has forgiven its fee
+        // (app/db/billable.ts, exemptionDidNotForgiveRecovery), since it will never be billed.
+        or(
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(billingLineItems)
+              .where(eq(billingLineItems.recoveredPaymentId, recoveredPayments.id)),
+          ),
+          exemptionDidNotForgiveRecovery(nowMs),
+        ),
+        onOrAfter(recoveredPayments.recoveredAt, windowStartMs),
+      ),
+    );
 }
 
-/**
- * Attributed recoveries since `sinceMs`, for the ROI panel's "This month": the attribution kinds
- * Foxhound bills, not refunded, disputed or deleted, and NO maturity filter, so a recovery made
- * this month shows this month. Display only: billing reads getBillableRecoveries
- * (app/db/billable.ts), which this does not touch.
- */
+/** Standing attributed recoveries since `sinceMs`, for the ROI panel's "This month": NO maturity filter, so a recovery made this month shows this month. Display only; billing never reads it. */
 export async function listAttributedRecoveredSince(
   db: Db,
   accountId: string,
   sinceMs: number,
-): Promise<{ amountCents: number; refundedCents: number; currency: string }[]> {
+): Promise<RecoveredAmountRow[]> {
   return db
-    .select({
-      amountCents: recoveredPayments.amountCents,
-      refundedCents: recoveredPayments.refundedCents,
-      currency: recoveredPayments.currency,
-    })
+    .select(RECOVERED_AMOUNT_FIELDS)
     .from(recoveredPayments)
     .where(
       and(
-        eq(recoveredPayments.accountId, accountId),
-        inArray(recoveredPayments.attributionKind, BILLABLE_ATTRIBUTION_KINDS),
+        standingAttributedRecoveryConditions(accountId),
         gte(recoveredPayments.recoveredAt, new Date(sinceMs)),
-        isNull(recoveredPayments.refundedAt),
-        isNull(recoveredPayments.disputedAt),
-        isNull(recoveredPayments.deletedAt),
       ),
     );
 }
@@ -403,7 +394,6 @@ export async function getDeliverabilityCounts(
   accountId: string,
   cutoffMs: number | null,
 ): Promise<DeliverabilityCounts> {
-  const since = cutoffMs === null ? null : new Date(cutoffMs);
   const suppressed = (reason: string) =>
     db
       .select({ n: count() })
@@ -412,7 +402,7 @@ export async function getDeliverabilityCounts(
         and(
           eq(emailSuppressions.accountId, accountId),
           eq(emailSuppressions.reason, reason),
-          since ? gte(emailSuppressions.suppressedAt, since) : undefined,
+          onOrAfter(emailSuppressions.suppressedAt, cutoffMs),
         ),
       );
   const [[sent], [bounced], [complaints]] = await Promise.all([
@@ -423,7 +413,7 @@ export async function getDeliverabilityCounts(
         and(
           eq(emailSends.accountId, accountId),
           eq(emailSends.status, "sent"),
-          since ? gte(emailSends.sentAt, since) : undefined,
+          onOrAfter(emailSends.sentAt, cutoffMs),
         ),
       ),
     suppressed(SUPPRESSION_REASON.bounce),
@@ -432,8 +422,7 @@ export async function getDeliverabilityCounts(
   return { sent: sent?.n ?? 0, bounced: bounced?.n ?? 0, complaints: complaints?.n ?? 0 };
 }
 
-/** Most recent recovered_at across the account (renewal noise excluded),
- *  unscoped by range: "last recovery" is always "ever", not windowed. */
+/** The account's last recovery (renewal noise excluded), ever: not windowed. */
 export async function getMostRecentRecoveryAt(db: Db, accountId: string): Promise<Date | null> {
   const rows = await db
     .select({ recoveredAt: recoveredPayments.recoveredAt })
@@ -459,10 +448,8 @@ export interface UpcomingStepRow {
 
 const UPCOMING_STEPS_LIMIT = 8;
 
-/** Unexecuted recovery_steps scheduled within [now, now + withinMs], soonest
- *  first, joined to their failed payment for customer/amount. Feeds the
- *  RecoveryQueue surface. Unscoped by range: "coming up next" is always
- *  relative to now. */
+/** Unexecuted steps scheduled within [now, now + withinMs], soonest first, with their payment's customer and
+ *  amount, for the RecoveryQueue. Not windowed: "coming up next" is relative to now. */
 export async function listUpcomingSteps(
   db: Db,
   accountId: string,

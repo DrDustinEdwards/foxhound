@@ -4,6 +4,7 @@ import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 
 import { getDb } from "~/db";
 import { INDEXNOW_KEY } from "~/lib/seo/indexnow-key";
+import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 
 import { carrelAdapter } from "./adapter.server";
 import type { RenderDocument } from "./post-preview.server";
@@ -33,7 +34,7 @@ export function carrelSiteApi(env: Env, renderDocument?: RenderDocument): SiteAp
     },
     key: env.CARREL_SITE_KEY,
     limiter: rateLimiterOf(env),
-    indexNow: { origin: "https://foxhoundapp.com", key: INDEXNOW_KEY },
+    indexNow: { origin: SITE_ORIGIN, key: INDEXNOW_KEY },
     hooks: (standard) => [standard.indexNow, standard.webmention],
   });
 }

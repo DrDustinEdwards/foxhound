@@ -42,8 +42,7 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 export const handle: AdminHandle<{ account: { name: string | null; id: string } }> = {
-  page: (data: { account: { name: string | null; id: string } }) =>
-    data.account.name ?? data.account.id,
+  page: (data) => data.account.name ?? data.account.id,
 };
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -56,19 +55,17 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const db = getDb(env);
   const detail = await getMerchantDetail(db, params.id);
   if (!detail) throw new Response("Not Found", { status: 404 });
-  // Idempotency anchor for the adjustment form: minted per render, carried as a hidden field, and rotated by the post-submit loader revalidation. A double-submit of one rendered form reuses it (deduped in createAdjustment); a deliberate new adjustment comes from a fresh render with a fresh token.
+  // The adjustment form's idempotency token, fresh per render: a double submit of one form reuses it (createAdjustment dedupes), and the revalidation after a submit mints the next.
   return { ...detail, adjustmentToken: crypto.randomUUID() };
 }
 
-// Uniform action result shape across every intent, so the component narrows
-// on a single `ok` discriminant instead of a per-intent union.
 interface ActionResult {
   ok: boolean;
   error?: string;
   adjustmentInvoiceId?: string;
 }
 
-// Every action here is money-adjacent. Each is operator-guarded by the admin-shell layout (app/layouts/admin-shell.tsx, whose middleware checks the Access JWT and roster), and each writes an admin_audit_log row.
+// Every action here is money-adjacent and writes an admin_audit_log row. The admin shell's middleware guards this route.
 export async function action({ context, request, params }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const auth = context.get(adminContext);
@@ -76,7 +73,8 @@ export async function action({ context, request, params }: Route.ActionArgs) {
   const accountId = params.id;
 
   // An action runs without its loader, so the loader's 404 does not cover a post to an id that is not an account.
-  if (!(await getMerchantActionTarget(db, accountId))) {
+  const target = await getMerchantActionTarget(db, accountId);
+  if (!target) {
     return data<ActionResult>(
       { ok: false, error: "That merchant was not found. Nothing was changed." },
       { status: 404 },
@@ -87,8 +85,10 @@ export async function action({ context, request, params }: Route.ActionArgs) {
   const intent = String(form.get("intent") ?? "");
 
   // Each change and its audit row commit as one batch, so a change never stands without its record.
+  // A toggle the flag already holds (a stale page, a second click) changes nothing and records nothing.
   if (intent === "toggle-billing-exempt") {
     const nextExempt = String(form.get("nextExempt") ?? "") === "true";
+    if (target.billingExempt === nextExempt) return data<ActionResult>({ ok: true });
     await setBillingExempt(env, accountId, nextExempt, new Date(), {
       actorEmail: auth.email,
       action: nextExempt ? "merchant.billing_exempt.enable" : "merchant.billing_exempt.disable",
@@ -99,6 +99,7 @@ export async function action({ context, request, params }: Route.ActionArgs) {
 
   if (intent === "toggle-processing-paused") {
     const nextPaused = String(form.get("nextPaused") ?? "") === "true";
+    if (target.processingPaused === nextPaused) return data<ActionResult>({ ok: true });
     await setProcessingPaused(db, accountId, nextPaused, {
       actorEmail: auth.email,
       action: nextPaused ? "merchant.processing.pause" : "merchant.processing.resume",
@@ -160,21 +161,10 @@ export async function action({ context, request, params }: Route.ActionArgs) {
 
 const INVOICES_HEADING_ID = "admin-merchant-invoices";
 
-function ActionButton({
-  children,
-  tone = "default",
-}: {
-  children: React.ReactNode;
-  tone?: "default" | "danger";
-}) {
+function ActionButton({ children }: { children: React.ReactNode }) {
   const busy = useNavigation().state !== "idle";
   return (
-    <button
-      type="submit"
-      disabled={busy}
-      className="cap-btn"
-      data-variant={tone === "danger" ? "danger" : undefined}
-    >
+    <button type="submit" disabled={busy} className="cap-btn">
       {children}
     </button>
   );
@@ -328,13 +318,9 @@ export default function AdminMerchantDetail({ loaderData, actionData }: Route.Co
             ) : null}
           </div>
 
-          {/* Review INFO-E. The pause toggle behaves differently on a row the brake
-              owns, and nothing on this page said so. Both sentences below are the
-              behavior pinned in test/admin-brake.test.ts: resuming clears the
-              marker, and re-pausing a still-marked row PRESERVES 'brake' via the
-              CASE in buildSetProcessingPaused, so that pause is undone by the next
-              Release. The stale-tab version of that (a form rendered before the
-              brake engaged, submitted after) is exactly how an operator hits it. */}
+          {/* The pause toggle behaves differently on a row the brake owns: resuming
+              clears the marker, and re-pausing a still-marked row keeps 'brake'
+              (buildSetProcessingPaused), so the next Release undoes that pause. */}
           {account.processingPaused && account.pauseReason === PAUSE_REASON_BRAKE ? (
             <Banner tone="warn">
               The global emergency brake paused this account, not a person. Resuming here takes it

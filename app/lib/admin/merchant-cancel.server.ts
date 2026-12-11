@@ -1,9 +1,7 @@
-// Canceling a merchant and disconnecting one Stripe connection
-// (merchants.server.ts split): the local batches and the Stripe deauthorize
-// around them.
+// Canceling a merchant and disconnecting one Stripe connection: the local
+// batches, and the Stripe deauthorize after them.
 
 import { and, eq, exists, isNull } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 import { type Db, accounts, getDb, stripeConnections } from "~/db";
 import {
   buildAdminAuditLogInsert,
@@ -19,24 +17,17 @@ interface CancelledConnection {
   stripeUserId: string;
 }
 
-// Not a MoneyWriteBatch (app/db/money-write.ts): this batch is plain, not
-// DO-routed (mirrors app/lib/disputes/approval.ts's OperationalBatch - a cancel
-// is an account-state write, not outcome recording/attributed billing/a webhook
-// claim).
-type CancelBatch = [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
-
 /**
- * Pure batch builder for the local half of cancel: stamps accounts.cancelledAt
- * and disconnects every given connection, as ONE atomic batch. Compile-testable
- * via .toSQL() like buildBillingInvoiceBatch (billing/run.ts), independent of
- * whether a live D1 batch executor is available.
+ * The local half of cancel's statements: stamp accounts.cancelledAt and
+ * disconnect every given connection. A plain batch, not a money write: a
+ * cancel is an account-state write, not outcome recording or billing.
  */
 function buildCancelMerchantBatch(
   db: Db,
   accountId: string,
   connections: CancelledConnection[],
   now: Date,
-): CancelBatch {
+) {
   // Each disconnect is joined to the account stamp it depends on (CLAUDE.md, Money writes):
   // it fires only where the account row now carries THIS cancel's stamp, so an
   // unknown account id disconnects nothing even though D1 runs the rest of a
@@ -47,13 +38,13 @@ function buildCancelMerchantBatch(
       .from(accounts)
       .where(and(eq(accounts.id, accountId), eq(accounts.cancelledAt, now))),
   );
-  return [
-    db
+  return {
+    stamp: db
       .update(accounts)
       .set({ cancelledAt: now })
       .where(eq(accounts.id, accountId))
       .returning({ id: accounts.id }),
-    ...connections.map((c) =>
+    disconnects: connections.map((c) =>
       db
         .update(stripeConnections)
         .set(disconnectedColumns(now))
@@ -65,14 +56,13 @@ function buildCancelMerchantBatch(
           ),
         ),
     ),
-  ];
+  };
 }
 
 /**
- * The local half of cancel, wired to a real db: reads the active connections,
- * then commits buildCancelMerchantBatch atomically. Isolated from the Stripe
- * call so cancelMerchant can inject a fake here in tests without touching a
- * live D1 binding.
+ * The local half of cancel: reads the active connections, then commits the
+ * stamp, the disconnects and the admin's audit row as one batch, so the cancel
+ * never stands without its record.
  */
 async function cancelMerchantLocal(
   db: Db,
@@ -85,8 +75,6 @@ async function cancelMerchantLocal(
     .from(stripeConnections)
     .where(activeConnectionWhere(accountId));
 
-  // The admin's audit row commits in the same batch as the cancel, so the
-  // cancel never stands without its record.
   const auditInsert = audit
     ? [
         buildAdminAuditLogInsert(db, {
@@ -99,12 +87,10 @@ async function cancelMerchantLocal(
         }).statement,
       ]
     : [];
-  const [stamped] = (await db.batch([
-    ...buildCancelMerchantBatch(db, accountId, activeConnections, now),
-    ...auditInsert,
-  ] as CancelBatch)) as unknown[];
+  const { stamp, disconnects } = buildCancelMerchantBatch(db, accountId, activeConnections, now);
+  const [stamped] = await db.batch([stamp, ...disconnects, ...auditInsert]);
   // A zero-row account UPDATE is a failure, not a cancel: no such account.
-  if (!Array.isArray(stamped) || stamped.length === 0) {
+  if (stamped.length === 0) {
     throw new Error(`cancelMerchant: no account ${accountId} to cancel`);
   }
 
@@ -128,16 +114,13 @@ export interface CancelMerchantDeps {
 }
 
 /**
- * Cancel a merchant: commits the local state (deps.cancelLocal, default
- * cancelMerchantLocal) BEFORE any Stripe call. cancelledAt is a PROCESSING gate
- * only (recovery-tick, intelligence sync); it is deliberately absent from
- * app/db/billable.ts, so already-matured, unbilled recoveries/disputes still
- * bill at the next run unless the account is also billing_exempt (PRICING.md:
- * cancel never silently forgives owed fees). The Stripe oauth.deauthorize call
- * is best-effort AFTER the local commit: a deauthorize failure is logged,
- * queued for the daily stripe-catch-up cron, and returned for the
- * caller to surface, but NEVER rolls back the local cancel - the merchant is
- * canceled on our side regardless.
+ * Cancel a merchant: commits the local state before any Stripe call.
+ * cancelledAt gates processing only (recovery tick, intelligence sync); it is
+ * deliberately absent from app/db/billable.ts, so matured, unbilled fees still
+ * bill unless the account is also billing exempt (PRICING.md: cancel never
+ * silently forgives owed fees). The Stripe deauthorize is best-effort after
+ * the commit: a failure is queued for the daily stripe-catch-up cron and
+ * returned for the caller to surface, never a rollback.
  */
 export async function cancelMerchant(
   env: Env,
@@ -166,10 +149,8 @@ export async function cancelMerchant(
   return { cancelledAt: now, connectionsDisconnected: disconnected.length, deauthorizeErrors };
 }
 
-// The same posture as cancelMerchant above, narrowed to a single connection:
-// plain batch, local commit first, Stripe revoke best-effort after.
-
-// The stamp matches only a live connection of this account and returns the row
+// Disconnecting one connection takes cancel's posture: a plain batch, the local
+// commit first, the Stripe revoke best-effort after. The stamp matches only a live connection of this account and returns the row
 // it changed, so a connection that is unknown, another account's or already
 // disconnected matches nothing and is told apart (CLAUDE.md, Money writes).
 function buildDisconnectConnectionBatch(

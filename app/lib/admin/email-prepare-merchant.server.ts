@@ -1,5 +1,6 @@
 import { appOrigin } from "~/lib/app-origin";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
+import { DAY_MS } from "~/lib/constants";
 import {
   compareTotals,
   buildMonthlyAuditEmail,
@@ -72,7 +73,6 @@ export async function prepareMerchantEmail(
   const paymentUrl = `${baseUrl}/recovery/payments`;
   if (type.type === "weekly_digest") {
     if (!merchant) throw new Error("the weekly digest needs a merchant");
-    const flags = { now, disputesActive: true };
     return {
       channel: "job",
       audience: "digest",
@@ -80,7 +80,8 @@ export async function prepareMerchantEmail(
         accountId: merchant.accountId,
         to,
         ...digestContent({
-          ...flags,
+          now,
+          disputesActive: true,
           personalOutreachCount: 2,
           totalFailed: 12,
           totalRecovered: 7,
@@ -110,18 +111,16 @@ export async function prepareMerchantEmail(
       },
     };
   }
+  // Each type is built by its real sender's own content function.
   if (type.type === "recovery_notification") {
-    // The notifier's own content function: the notice and its footer.
     return merchantJob(
       recoveryNotifyContent({ ...sample, declineCategory: "soft" }, paymentUrl, now),
     );
   }
   if (type.type === "sequence_complete") {
-    // The notifier's own content function: the notice and its footer.
     return merchantJob(sequenceCompleteContent(sample, paymentUrl, now));
   }
   if (type.type === "alert_threshold") {
-    // The alert's own content function.
     const firing = {
       alertId: "alert_sample",
       accountId: merchant?.accountId ?? "",
@@ -131,15 +130,13 @@ export async function prepareMerchantEmail(
       actualValue: 125000,
       channel: "email",
     };
-    return merchantJob(thresholdAlertContent(firing, baseUrl, now));
+    return merchantJob(thresholdAlertContent(firing, SAMPLE_CURRENCY, baseUrl, now));
   }
   if (type.type === "alert_critical_customers") {
-    // The alert's own content function.
     return merchantJob(criticalCustomersContent(2, baseUrl, now));
   }
   if ((DISPUTE_TYPES as readonly string[]).includes(type.type)) {
-    // The notices' own content functions on a sample dispute. Every button
-    // goes to the disputes list: the sample has no row.
+    // Every button goes to the disputes list: the sample has no row.
     const listUrl = `${baseUrl}/disputes/dashboard`;
     const dispute = {
       amountCents: 4900,
@@ -152,7 +149,7 @@ export async function prepareMerchantEmail(
       type.type === "dispute_created"
         ? createdNotice({
             ...dispute,
-            evidenceDeadline: new Date(now.getTime() + 10 * 86_400_000),
+            evidenceDeadline: new Date(now.getTime() + 10 * DAY_MS),
             triage: {
               recommendation: "fight",
               confidence: 78,
@@ -180,8 +177,7 @@ export async function prepareMerchantEmail(
     });
   }
   if (type.type === "monthly_audit") {
-    // The report's own builder on a sample audit, with a first month and a
-    // prior one to compare against.
+    // A sample audit, with a prior month to compare against.
     const email = buildMonthlyAuditEmail({
       result: sampleAuditResult(now),
       summary: "A sample month: recoveries are up, and three cards expire soon.",
@@ -199,7 +195,7 @@ export async function prepareMerchantEmail(
     });
   }
   if (type.type === "team_invite") {
-    // The invite's own job builder, with no token in the link.
+    // No token in the link, so it joins nobody to anything.
     const invite = buildTeamInviteJob({
       accountId: merchant?.accountId ?? "",
       to,
