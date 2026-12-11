@@ -126,12 +126,12 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 // The access-disclosure panel, on the screen where a merchant grants the connection. The lines are fixed as copy, never by narrowing the scope:
-// - The read line is the wider one: Foxhound reads every customer, subscription, invoice and charge (intelligence/sync.server.ts), disputes and payment methods.
+// - The read line is the wider one: Foxhound reads every customer, subscription, invoice and charge (intelligence/sync.server.ts), failed one-time payments, disputes and payment methods.
 // - No "Register a webhook to receive payment events": Foxhound never calls webhookEndpoints.create on a connected account; Connect events reach one platform-level endpoint.
 // - The "can do" list names every write the grant is used for: retrying an invoice, setting a customer's default payment method (card-update/service.ts), opening a subscription-mode Stripe checkout for a win-back customer who chooses to resubscribe (createResubscribeSession), submitting dispute evidence a person approved (disputes/submission.ts), closing a dispute the merchant chose to accept (disputes/accept.server.ts), and refunding a charge the merchant chose to refund after an early fraud warning (disputes/fraud-warnings.server.ts).
-// - "Create new charges or move money" is false: a retried invoice moves money, and a completed win-back checkout makes a new subscription, invoice and charge. Foxhound charges a customer only those two ways.
+// - "Create new charges or move money" is false: a retried invoice moves money, and a completed win-back checkout makes a new subscription, invoice and charge. Foxhound charges a customer only those two ways; a failed one-time payment is finished by the customer on a payment page (card-update/one-time.server.ts), with no write from Foxhound.
 const CONNECTION_CAN = [
-  "Read your invoices, subscriptions, disputes, and customer records",
+  "Read your invoices, payments, subscriptions, disputes, and customer records",
   "Retry failed invoice payments",
   "Set a customer default payment method after that customer updates their card",
   "Open a Stripe checkout when a former customer chooses to resubscribe",
@@ -141,7 +141,7 @@ const CONNECTION_CAN = [
 ];
 
 const CONNECTION_CANNOT = [
-  "Charge a customer except by retrying a failed invoice or through a checkout they complete",
+  "Charge a customer except by retrying a failed invoice or through a payment page they complete",
   "Access your payouts or bank account",
   "Store raw card data",
 ];
