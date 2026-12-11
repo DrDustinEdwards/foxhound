@@ -19,17 +19,7 @@
     }
   }
   .fh-pricing-link {
-    transition-property: opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: var(--dur-quick);
     margin-top: var(--space-5-5);
-    line-height: var(--line-box-6);
-    text-decoration-line: none;
-  }
-  @media (hover: hover) {
-    .fh-pricing-link:hover {
-      opacity: 80%;
-    }
   }
   .fh-pricing-text-2 {
     margin-top: calc(-1 * var(--space-5));

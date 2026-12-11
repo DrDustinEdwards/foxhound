@@ -161,7 +161,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <ul className="fh-home-list">
               <li className="fh-home-item">
                 {/* Its line box keeps the link a 24px target. */}
-                <a href="https://stripe.com/connect" className="fh-home-link-2 fh-mono fh-caption">
+                <a
+                  href="https://stripe.com/connect"
+                  className="fh-mk-fade-link fh-home-link-2 fh-mono fh-caption"
+                >
                   Built on Stripe Connect
                 </a>
                 <span aria-hidden="true" className="fh-home-label">

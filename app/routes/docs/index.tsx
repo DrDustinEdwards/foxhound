@@ -79,7 +79,7 @@ export default function DocsIndexPage() {
   );
 }
 
-const CROSS_LINK = "fh-hover-group fh-docs-cross fh-brand";
+const CROSS_LINK = "fh-hover-group fh-mk-fade-link fh-brand";
 
 /** One guide card: Capsomer's linked panel, the whole-card link, at its p-5 and 8px corners. The card takes the amber edge under the pointer without the lift, so the lift is off. "group" carries no style; it drives the arrow's nudge. */
 function GuideCard({ guide }: { guide: DocGuide }) {

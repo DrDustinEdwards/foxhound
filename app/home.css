@@ -139,17 +139,7 @@
     gap: var(--space-4);
   }
   .fh-home-link-2 {
-    transition-property: opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: var(--dur-quick);
-    line-height: var(--line-box-6);
     color: var(--blue);
-    text-decoration-line: none;
-  }
-  @media (hover: hover) {
-    .fh-home-link-2:hover {
-      opacity: 80%;
-    }
   }
   .fh-home-label {
     color: var(--border-sub);
