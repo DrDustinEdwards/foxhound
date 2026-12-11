@@ -297,7 +297,7 @@ function AuditSettingsForm({
         </div>
       </div>
 
-      {/* Saves as each control changes: no button, "Saving…" while a save is out, then the
+      {/* Saves as each control changes: no button, "Saving..." while a save is out, then the
           result ("Saved." clears after three seconds; a failure stays until the next try). */}
       <SaveBar
         button={false}

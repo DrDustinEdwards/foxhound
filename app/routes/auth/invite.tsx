@@ -114,7 +114,7 @@ export default function Invite({ loaderData, actionData }: Route.ComponentProps)
             />
             <Form method="post" className="fh-invite-actions">
               <Button type="submit" variant="primary" size="lg" pending={busy}>
-                {busy ? "Accepting…" : "Accept invite"}
+                {busy ? "Accepting..." : "Accept invite"}
               </Button>
             </Form>
           </>

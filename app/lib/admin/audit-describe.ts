@@ -261,7 +261,7 @@ const FALLBACK_MAX = 80;
 
 /** A shown value cut at FALLBACK_MAX characters with an ellipsis. */
 function cut(text: string): string {
-  return text.length > FALLBACK_MAX ? `${text.slice(0, FALLBACK_MAX)}…` : text;
+  return text.length > FALLBACK_MAX ? `${text.slice(0, FALLBACK_MAX)}...` : text;
 }
 
 function fallbackDetail(m: Record<string, unknown>): string | null {

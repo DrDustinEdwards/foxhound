@@ -77,7 +77,7 @@ export function DisputeApproval({
                   closeHref="?"
                   defaultOpen={acceptOpen}
                   pending={accepting}
-                  pendingLabel="Accepting…"
+                  pendingLabel="Accepting..."
                 >
                   <input type="hidden" name="intent" value="accept" />
                 </InlineConfirm>

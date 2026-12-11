@@ -50,7 +50,7 @@ export function ApproveButton({
           if (held) e.preventDefault();
         }}
       >
-        {approving ? "Submitting…" : label}
+        {approving ? "Submitting..." : label}
       </button>
       {dirty ? (
         <span id="dispute_approve_unsaved" className="fh-small fh-soft">
