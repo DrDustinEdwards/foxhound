@@ -18,7 +18,7 @@ import {
   SIGN_UP_LIMITED,
 } from "~/lib/auth/rate-limit.server";
 import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
-import { DEFAULT_NEXT_PATH } from "~/lib/auth/next-path";
+import { DEFAULT_NEXT_PATH, HELD_INSTALL_NOTE, HELD_INSTALL_PATH } from "~/lib/auth/next-path";
 import { signedInLanding } from "~/lib/auth/landing.server";
 import { getSession } from "~/lib/auth/session";
 import { answerSignInForm } from "~/lib/auth/sign-in-link.server";
@@ -70,7 +70,11 @@ export default function Signup({ loaderData, actionData }: Route.ComponentProps)
     <AuthCard>
       <AuthHeading
         title="Create your account"
-        subtitle={`Next you connect Stripe. You pay ${RECOVERY_FEE_PERCENT}% of what we recover, nothing until then.`}
+        subtitle={
+          loaderData.next === HELD_INSTALL_PATH
+            ? HELD_INSTALL_NOTE
+            : `Next you connect Stripe. You pay ${RECOVERY_FEE_PERCENT}% of what we recover, nothing until then.`
+        }
       />
 
       {actionData?.sent ? (

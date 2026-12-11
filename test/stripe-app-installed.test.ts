@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
-import { createInMemoryDb } from "./helpers/inmemory-db";
+import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 // /stripe-app/installed finishes an install only for the signed-in owner who started it, in the browser that started
 // it: it exchanges the code for the install's tokens and records the ask to link, and attaches nothing.
@@ -27,6 +27,7 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
     return harness.grant;
   },
   sealTokens: async () => "sealed-new",
+  openTokens: async () => ({ access: "at", refresh: "rt", expiresAt: 1 }),
 }));
 
 const { loader } = await import("~/routes/stripe-app/installed");
@@ -80,21 +81,23 @@ const context = {
 async function installed(
   opts: {
     action?: string;
-    state?: string;
+    state?: string | null;
     cookie?: string;
     code?: string | null;
     error?: string;
+    /** More of the browser's cookies, as a Cookie header's text. */
+    jar?: string;
   } = {},
 ): Promise<Response> {
   const uid = (harness.session as { user: { id: string } } | null)?.user.id ?? null;
   const minted = buildConnectState((opts.action ?? CONNECT_ACTION) as never, uid);
   const url = new URL("https://foxhoundapp.test/stripe-app/installed");
   if (opts.code !== null) url.searchParams.set("code", opts.code ?? "ac_1");
-  url.searchParams.set("state", opts.state ?? minted);
+  if (opts.state !== null) url.searchParams.set("state", opts.state ?? minted);
   if (opts.error) url.searchParams.set("error", opts.error);
-  const headers = new Headers({
-    cookie: `${STRIPE_OAUTH_STATE_COOKIE}=${encodeURIComponent(opts.cookie ?? minted)}`,
-  });
+  const jar = [`${STRIPE_OAUTH_STATE_COOKIE}=${encodeURIComponent(opts.cookie ?? minted)}`];
+  if (opts.jar) jar.push(opts.jar);
+  const headers = new Headers({ cookie: jar.join("; ") });
   try {
     return (await loader({
       context,
@@ -151,11 +154,6 @@ describe("finishing a Stripe App install", () => {
     expect(where(await installed())).toBe("/connect?error=owner_required");
     signIn("u_none", null);
     expect(where(await installed())).toBe("/connect?error=no_account");
-    // Signed out partway: the sign-in page, with nothing exchanged.
-    const minted = buildConnectState(CONNECT_ACTION, "u_owner");
-    harness.session = null;
-    expect(where(await installed({ state: minted, cookie: minted }))).toBe("/login");
-    expect(harness.exchanges).toEqual([]);
   });
 
   it("reports a code Stripe refused, and another account's install, without recording a claim", async () => {
@@ -249,6 +247,106 @@ describe("finishing a Stripe App install", () => {
     };
     expect(where(await installed())).toBe("/console");
     expect(key()).toBe("pk_live_new");
+  });
+});
+
+/** The held-install cookie a response set, as a Cookie header's text, or null when it set none or cleared it. */
+const heldCookie = (res: Response) => {
+  const set = res.headers.getSetCookie().find((c) => c.startsWith("__Host-fh_held_install="));
+  const pair = set?.split(";")[0] ?? "";
+  return pair.endsWith("=") || !pair ? null : pair;
+};
+const held = () =>
+  sqlite
+    .prepare(
+      "SELECT stripe_user_id AS u, livemode AS l, stripe_token AS t FROM stripe_app_held_installs",
+    )
+    .all();
+const SIGN_IN_TO_TAKE = `/login?next=${encodeURIComponent("/stripe-app/installed")}`;
+
+describe("an install that did not start on /connect (a code with no state)", () => {
+  it("is exchanged at once and held for the signed-out browser, and becomes the ask of whoever signs in there", async () => {
+    const res = await installed({ state: null });
+    expect(where(res)).toBe(SIGN_IN_TO_TAKE);
+    expect(harness.exchanges).toEqual(["ac_1"]);
+    expect(held()).toEqual([{ u: "acct_x", l: 1, t: "sealed-new" }]);
+    expect(claims()).toEqual([]);
+    const jar = heldCookie(res)!;
+    expect(res.headers.getSetCookie().join("\n")).toMatch(
+      /__Host-fh_held_install=[^;]+;.*HttpOnly/,
+    );
+
+    // Another browser, signed in, takes nothing: it holds no cookie, or a made-up one.
+    signIn("u_member", "a1");
+    expect(where(await installed({ code: null }))).toBe("/connect?error=no_code");
+    expect(where(await installed({ code: null, jar: "__Host-fh_held_install=guess" }))).toBe(
+      "/connect?error=install_expired",
+    );
+    expect(held()).toHaveLength(1);
+
+    // The person who signs in in that browser comes back here and the install becomes their ask, once.
+    signIn("u_owner", "a1");
+    const taken = await installed({ code: null, jar });
+    expect(where(taken)).toBe("/connect?installed=1&stripe=acct_x");
+    expect(heldCookie(taken)).toBeNull();
+    expect(claims()).toEqual([{ u: "acct_x", t: "sealed-new", p: "u_owner" }]);
+    expect(held()).toEqual([]);
+    expect(where(await installed({ code: null, jar }))).toBe("/connect?error=install_expired");
+  });
+
+  it("is no one's after 30 minutes", async () => {
+    const res = await installed({ state: null });
+    sqlite.prepare("UPDATE stripe_app_held_installs SET created_at = created_at - 1800000").run();
+    signIn("u_owner", "a1");
+    expect(where(await installed({ code: null, jar: heldCookie(res)! }))).toBe(
+      "/connect?error=install_expired",
+    );
+    expect(claims()).toEqual([]);
+  });
+
+  it("becomes the signed-in person's ask straight away, a test install even with no account", async () => {
+    signIn("u_owner", "a1");
+    expect(where(await installed({ state: null }))).toBe("/connect?installed=1&stripe=acct_x");
+    expect(claims()).toEqual([{ u: "acct_x", t: "sealed-new", p: "u_owner" }]);
+
+    sqlite.prepare("DELETE FROM stripe_app_link_claims").run();
+    harness.grant = {
+      stripeUserId: "acct_t",
+      livemode: false,
+      tokens: { access: "a", refresh: "r", expiresAt: 1 },
+    };
+    signIn("u_none", null);
+    expect(where(await installed({ state: null }))).toBe(
+      "/connect?installed=1&stripe=acct_t&test=1",
+    );
+    expect(claims()).toEqual([{ u: "acct_t", t: "sealed-new", p: "u_none" }]);
+  });
+
+  it("waits while a person with no account names one, then becomes their ask", async () => {
+    signIn("u_none", null);
+    const res = await installed({ state: null });
+    expect(where(res)).toBe("/connect");
+    expect(held()).toHaveLength(1);
+    const { action: connectAction } = await import("~/routes/auth/connect");
+    const env = { MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding } as unknown as Env;
+    const named = (await connectAction({
+      context: { get: () => ({ env, ctx: {} }) },
+      request: new Request("https://foxhoundapp.test/connect", {
+        method: "POST",
+        headers: { cookie: heldCookie(res)! },
+        body: new URLSearchParams({ name: "New Co" }),
+      }),
+      params: {},
+    } as never)) as Response;
+    expect(named.headers.get("location")).toBe("/stripe-app/installed");
+  });
+
+  it("refuses a member's live install, and keeps a stranger's state from passing as none", async () => {
+    signIn("u_member", "a1");
+    expect(where(await installed({ state: null }))).toBe("/connect?error=owner_required");
+    signIn("u_owner", "a1");
+    expect(where(await installed({ state: "{}" }))).toBe("/connect?error=invalid_state");
+    expect(claims()).toEqual([]);
   });
 });
 

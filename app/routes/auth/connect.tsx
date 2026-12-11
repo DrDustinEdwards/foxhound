@@ -15,7 +15,7 @@ import "capsomer/panel.css";
 import "~/site-header.css";
 
 import { getDb, stripeConnections } from "~/db";
-import { loginRedirectPath } from "~/lib/auth/next-path";
+import { HELD_INSTALL_PATH, loginRedirectPath } from "~/lib/auth/next-path";
 import {
   createAccountForUser,
   getSession,
@@ -30,6 +30,7 @@ import {
   installPlaces,
   isInstallPlace,
 } from "~/lib/stripe-app/install";
+import { hasHeldInstall } from "~/lib/stripe-app/held-install.server";
 import { buildConnectState, CONNECT_ACTION } from "~/lib/stripe/connect-state";
 import { activeConnectionWhere, isTestAccount } from "~/lib/stripe/connections.server";
 import { setOAuthStateCookie } from "~/lib/stripe/state-cookie";
@@ -106,7 +107,8 @@ export async function action({ request, context }: Route.ActionArgs) {
       return data({ error: "Enter a name for your account." }, { status: 400 });
     }
     await createAccountForUser(env, db, session.user.id, name);
-    return redirect("/connect");
+    // A live install approved before there was an account waits for this one (/stripe-app/installed).
+    return redirect(hasHeldInstall(request) ? HELD_INSTALL_PATH : "/connect");
   }
 
   // Account exists: send the person to approve Foxhound's Stripe App where they chose (live mode unless the button
@@ -194,7 +196,9 @@ const TEST_ACCOUNT_MESSAGE =
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   denied: "You canceled the Stripe connection. Try again when ready.",
   invalid_state:
-    "Security check failed. Start from this page: choose Connect Stripe, then approve Foxhound on Stripe.",
+    "That approval was started in another browser or by another sign-in, so Foxhound didn't use it. Choose where you installed Foxhound below and approve it on Stripe again.",
+  install_expired:
+    "The Stripe install you approved waited more than 30 minutes for a sign-in. Choose where you installed Foxhound below and approve it on Stripe again.",
   no_code: "Stripe did not return an authorization code. Please try again.",
   no_account: "Name your Foxhound account first, then connect Stripe.",
   token_exchange_failed: "Stripe could not complete the connection. Please try again.",

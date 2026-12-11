@@ -37,6 +37,7 @@ import {
   describeDeauthorizeRetry,
   retryFailedDeauthorizations,
 } from "~/lib/stripe/deauthorize-retry.server";
+import { deleteStaleHeldInstalls } from "~/lib/stripe-app/held-install.server";
 import { deleteStaleClaims } from "~/lib/stripe-app/link.server";
 import {
   describeDisputeReminderRun,
@@ -367,9 +368,10 @@ const retentionDisputeFiles: CronHandler = async (env) => ({
   rowsProcessed: await sweepClosedDisputeFiles(getDb(env), env.EVIDENCE, new Date()),
 });
 
-/** Stripe App link claims past their 30 minutes, each holding an install's sealed tokens (link.server.ts). */
+/** Stripe App link claims and held installs past their 30 minutes, each holding an install's sealed tokens
+ *  (link.server.ts, held-install.server.ts). */
 const retentionStripeAppClaims: CronHandler = async (env) => ({
-  rowsProcessed: await deleteStaleClaims(env),
+  rowsProcessed: (await deleteStaleClaims(env)) + (await deleteStaleHeldInstalls(env)),
 });
 
 const retention = cronSteps([
