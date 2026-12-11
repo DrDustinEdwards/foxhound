@@ -7,7 +7,7 @@ import { exchangeToken } from "~/lib/oauth/token.server";
 
 import type { Route } from "./+types/oauth-token";
 
-// POST /api/oauth/token: the authorization-code and refresh-token grants. The work is in app/lib/oauth/provider.server.ts. RATE LIMIT: 30 a minute per IP, failing open like every other caller. ACTION ONLY: a GET gets 405.
+// POST /api/oauth/token: the authorization-code and refresh-token grants. The work is in app/lib/oauth/token.server.ts. RATE LIMIT: 30 a minute per IP, failing open like every other caller. ACTION ONLY: a GET gets 405.
 export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return oauthResponse({ status: 405, body: { error: "invalid_request" } }, { Allow: "POST" });

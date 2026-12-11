@@ -4,7 +4,7 @@ import { mcpScopes } from "@dustinedwards/site-runtime/mcp-server";
 
 /** Paths the documents name. Each is a route in app/routes.ts, and
  *  test/oauth-provider.test.ts fails if one is not. */
-const OAUTH_PATHS = {
+export const OAUTH_PATHS = {
   authorize: "/oauth/authorize",
   token: "/api/oauth/token",
   register: "/api/oauth/register",
@@ -20,10 +20,6 @@ const OAUTH_PATHS = {
  */
 export const MERCHANT_SCOPES = mcpScopes("merchant");
 
-// "merchant", the one scope Foxhound issued before the split, is no longer listed. A client that
-// still asks for it gets the read grant (requestsWrite sees no merchant.write), and a grant made
-// with it was backfilled read only (drizzle/migrations/0066_merchant_mcp_scopes.sql).
-
 /** What a grant holds: the read scope always, the write scope when the owner
  *  ticked it. Never what the client asked for. */
 export function grantedScopes(allowWrite: boolean): string[] {
@@ -36,8 +32,7 @@ export function requestsWrite(requested: string | null): boolean {
   return (requested ?? "").split(" ").includes(MERCHANT_SCOPES.write);
 }
 
-/** The scopes a key holds. A key with none recorded is read only, the least,
- *  so a row the backfill missed can never write. */
+/** The scopes a key holds. A key with none recorded, or only unknown ones, is read only. */
 export function keyScopes(stored: readonly string[] | null | undefined): string[] {
   const known = (stored ?? []).filter(
     (s) => s === MERCHANT_SCOPES.read || s === MERCHANT_SCOPES.write,

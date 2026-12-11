@@ -97,10 +97,8 @@ export function registrationCallbacks(env: Pick<Env, "DCR_REDIRECT_URIS">): stri
 
 /**
  * Register a client. Registering does nothing until a signed-in merchant approves it at
- * /oauth/authorize. REGISTRATION IS KEPT ONLY FOR THE CLIENTS THAT STILL NEED IT. Every redirect
- * URI must be one of `allowed` character for character (site-runtime's registrationRefusal, the
- * check every family MCP door runs), because a redirect URI is where a code is delivered. A client
- * registered before this check keeps working: only new registrations are checked.
+ * /oauth/authorize. Every redirect URI must be one of `allowed` character for character
+ * (site-runtime's registrationRefusal), because a redirect URI is where a code is delivered.
  */
 export async function registerClient(
   db: Db,
@@ -323,7 +321,7 @@ export async function issueAuthorizationCode(
   return target.toString();
 }
 
-/** The URI was checked against the client's registration. */
+/** The client's refusal answer; `redirectUri` was already checked against its registration. */
 export function denyRedirect(redirectUri: string, state: string | null, issuer: string): string {
   const target = new URL(redirectUri);
   target.searchParams.set("error", "access_denied");

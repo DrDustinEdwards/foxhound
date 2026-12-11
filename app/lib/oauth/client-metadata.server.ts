@@ -1,9 +1,11 @@
-import { errorMessage } from "@dustinedwards/site-runtime/log";
 // CLIENT ID METADATA DOCUMENTS (the MCP authorization spec's CIMD): a client that has not
 // registered uses the https URL of a JSON document it publishes as its client_id, and the
-// authorization server fetches that document to learn the client's name and redirect URIs. It is
-// imported only when a client_id is such a URL, so a registered client's authorize request never
-// loads it.
+// authorization server fetches that document to learn the client's name and redirect URIs. The
+// library is imported only when a client_id is such a URL.
+
+import { errorMessage } from "@dustinedwards/site-runtime/log";
+
+import { OAUTH_PATHS } from "./metadata";
 
 /** A client known from its metadata document. */
 export interface MetadataDocumentClient {
@@ -35,12 +37,12 @@ export async function resolveMetadataDocumentClient(
   const notServed = { fetch: async () => new Response(null, { status: 404 }) };
   const library = getOAuthApi(
     {
-      apiRoute: "/mcp",
+      apiRoute: OAUTH_PATHS.mcp,
       apiHandler: notServed,
       defaultHandler: notServed,
       resourceMetadata: { resource },
-      authorizeEndpoint: "/oauth/authorize",
-      tokenEndpoint: "/api/oauth/token",
+      authorizeEndpoint: OAUTH_PATHS.authorize,
+      tokenEndpoint: OAUTH_PATHS.token,
       clientIdMetadataDocumentEnabled: true,
     },
     {},

@@ -36,7 +36,7 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 import "~/auth.css";
 
 // /oauth/authorize: a signed-in merchant lets an external agent connect to one Foxhound account. The engine is app/lib/oauth/provider.server.ts.
-// - The signed-out round trip keeps EVERY query parameter, iterated rather than picked, because a hand-picked list once dropped RFC 8707's resource. /login honors it through safeNextPath, whose checks are anchored.
+// - The signed-out round trip keeps EVERY query parameter, iterated rather than picked, so none (RFC 8707's resource included) is lost. /login honors it through safeNextPath, whose checks are anchored.
 // - A React Router loader runs on every request, this page is private, no-store (its `headers` below), and the login action answers with a server redirect that carries the session cookie, so no cached signed-out render can be served.
 // - The scope a URL asks for can never raise what is granted. Every grant holds merchant.read; merchant.write only when the owner ticks "Allow changes", which starts ticked when the client asked for it (least scope first).
 // The account is the session's active one, resolved again in the action from the session. The form posts back the id the card showed only so that a switch in another tab is refused rather than silently approved.
@@ -46,7 +46,7 @@ export const handle = { hydrate: true, privatePage: true };
 
 export const meta = noindexMeta("Authorize access - Foxhound");
 
-// Drawn for one reader, and its URL holds a token: kept out of caches and Web Analytics (site-runtime PRIVATE_PAGE_HEADERS).
+// Drawn for one reader: kept out of caches and Web Analytics (site-runtime PRIVATE_PAGE_HEADERS).
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
 export const middleware: Route.MiddlewareFunction[] = [noindexHeader];
@@ -125,7 +125,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     redirectHost: redirectTo.host,
     redirectWarning: redirectTo.warning,
     accountId: membership.accountId,
-    accountName: membership.accountName ?? session.user.email ?? "your Foxhound account",
+    accountName: membership.accountName ?? session.user.email,
     email: session.user.email,
   };
   return consent;
@@ -181,7 +181,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!membership) throw redirect("/connect");
   if (membership.role !== MEMBER_ROLE.OWNER) return data({ error: OWNER_ONLY }, { status: 403 });
 
-  // THE ACCOUNT THE CARD SHOWED MUST BE THE ONE APPROVED. The session's active account is still the only authority; the posted id can only refuse, never choose. A merchant who switched account in another tab after the card rendered is stopped here, and the revalidated card shows the account they would now be approving for.
+  // THE ACCOUNT THE CARD SHOWED MUST BE THE ONE APPROVED. The session's active account is the only authority; the posted id can only refuse, never choose, so a switch in another tab after the card rendered is stopped here.
   if (params.get("account_id") !== membership.accountId) {
     return data({ error: ACCOUNT_CHANGED }, { status: 409 });
   }

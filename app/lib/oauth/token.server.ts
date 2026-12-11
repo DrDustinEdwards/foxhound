@@ -132,7 +132,6 @@ async function exchangeCode(db: Db, params: URLSearchParams, now: Date): Promise
   const access = mintMcpTokenValue();
   const refresh = `${OAUTH_REFRESH_TOKEN_PREFIX}${generateSecret()}`;
   const keyId = crypto.randomUUID();
-  // A code minted before the read and write split carries none: read only.
   const scopes = keyScopes(row.scopes);
   await db.batch([
     db.insert(apiKeys).values({
