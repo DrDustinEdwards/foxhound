@@ -3,23 +3,15 @@ import { redirect } from "react-router";
 import { getDb } from "~/db";
 import { setSessionActiveAccount, safeReturnPath } from "~/lib/auth/active-account";
 import { findActiveMembership } from "~/lib/auth/account";
-import { getSession } from "~/lib/auth/session";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { readAccountId, refusePost } from "~/lib/http/account-post";
+import { readAccountId, signedInPost } from "~/lib/http/account-post";
 
 import type { Route } from "./+types/account-switch";
 
 // Switch which account the current session is looking at; the account switcher in app/components/site-header.tsx posts here. ACTION ONLY: loaders must not mutate, and React Router answers a GET with 400 when a route exports no loader.
 export async function action({ request, context }: Route.ActionArgs) {
-  const refused = refusePost(request, { demo: true });
-  if (refused) return refused;
-
-  const { env } = context.get(cloudflareContext);
-  const session = await getSession(env, request);
-
-  if (!session) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const post = await signedInPost(request, context);
+  if (post instanceof Response) return post;
+  const { env, session } = post;
 
   const accountId = await readAccountId(request);
   if (!accountId) {

@@ -28,7 +28,7 @@ import "capsomer/table.css";
 import "~/site-header.css";
 
 import { personalOutreachCustomerIds } from "~/lib/intelligence/recommendations.server";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { paymentStepSummary } from "~/lib/dashboard/recovery-dashboard";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
@@ -69,8 +69,6 @@ import { countFor, exportHref } from "~/lib/recovery/payments-page";
 import { BULK_INTENTS } from "~/lib/recovery/bulk-copy";
 import { PaymentsFilters } from "~/components/payments-filters";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { percent } from "capsomer/behavior/meter";
 
 // /recovery/payments. No Foxhound class sits on a Capsomer element: mono figures, sizes and spacing go on elements of the page's own inside or around them. Bulk actions submit exactly what the button counts and only rows on screen can be selected; they report per payment and keep the failures selected, and ask above 25 and refuse above 100.
@@ -159,9 +157,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 /** The bulk POST target. Nothing the browser sends is trusted: every id is re-derived through dispatchManualAction's own account-scoped read and per-intent preconditions, one payment and one key at a time, so an unowned id answers not_found exactly as it would singly. A submission over the ceiling is refused whole. */
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
-  const intent = String(form.get("intent") ?? "");
+  const { env, db, accountId, form, intent } = await accountPost(context, request);
   const ids = form.getAll("ids").map(String).filter(Boolean);
 
   const outcome = await runBulkAction({

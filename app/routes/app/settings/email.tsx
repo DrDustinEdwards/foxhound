@@ -14,7 +14,7 @@ import {
   ONE_TIME_EMAILS_TOGGLE_LABEL,
 } from "~/lib/constants";
 import { eq } from "drizzle-orm";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { REPLY_TO_EMAIL_MAX_LENGTH } from "~/lib/settings/reply-to";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 import { applyFeatureSettings } from "~/lib/settings/apply.server";
@@ -24,8 +24,6 @@ import { sendTestEmail } from "~/lib/settings/test-email.server";
 
 import type { Route } from "./+types/email";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/email: the phone-only back link, the title and its line, one card holding Sender name, Reply-to email and the Send test email button, and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of `sender_name`; without it every recovery email's From display name fell back to "your subscription".
@@ -104,9 +102,7 @@ function fieldOf(error: string): SenderField | undefined {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
-  const intent = String(form.get("_action") ?? "");
+  const { env, auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
   if (intent === "sender") {
     // THE SENDER BRANCH'S CORE is in apply.server.ts, shared with the MCP `set_sender_name` tool, so an agent is refused with this form's own sentences. The name stays OPTIONAL: an empty box writes null and delivers through the `|| 'Support'` fallback.

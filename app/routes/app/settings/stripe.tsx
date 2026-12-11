@@ -9,7 +9,7 @@ import "capsomer/banner.css";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout } from "capsomer/react/settings-row";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { listAccountConnections, listConnectionHealth } from "~/lib/settings/queries.server";
 import {
   currentHealthProblems,
@@ -25,8 +25,6 @@ import {
 
 import type { Route } from "./+types/stripe";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 // /settings/stripe, "Stripe connections": the phone-only back link; the title and its line; ONE card holding either the empty state (the line and Connect Stripe) or a bordered row per connection (its name or Stripe id, the date line, Disconnect Stripe with its two-step confirm and Keep connected) and Add Stripe account under them.
@@ -60,9 +58,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
-  const intent = String(form.get("_action") ?? "");
+  const { env, auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
   if (auth.membership.role !== MEMBER_ROLE.OWNER) {
     return data<DisconnectResult>(

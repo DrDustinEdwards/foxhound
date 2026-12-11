@@ -19,7 +19,7 @@ import "capsomer/status.css";
 import "capsomer/link.css";
 import "~/site-header.css";
 
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
   ACTION_LABELS,
@@ -59,8 +59,6 @@ import { noindexMeta } from "~/lib/seo/meta";
 import { appOrigin } from "~/lib/app-origin";
 import { signCardUpdateToken } from "~/lib/card-update/token";
 import { CARD_UPDATE_PATH } from "~/lib/email/constants";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 export const meta = noindexMeta("Payment detail - Foxhound");
@@ -106,8 +104,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
 }
 
 export async function action({ context, params, request }: Route.ActionArgs) {
-  const { env, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { env, db, accountId, form } = await accountPost(context, request);
   const intent = form.get("intent");
 
   // The dispatcher owns scoping and preconditions (manual-actions.server.ts); accountId is the session's, never the form's.

@@ -7,9 +7,7 @@ import "capsomer/tabs.css";
 import { data } from "react-router";
 import { ConfirmPage } from "capsomer/react/confirm-dialog";
 import { MessageProvider } from "capsomer/react/message";
-import { getDb } from "~/db";
 import { PAUSE_REASON_BRAKE, PAUSE_REASON_MANUAL } from "~/lib/admin/brake";
-import { adminContext } from "~/lib/admin/context";
 import { loadMerchantsPage } from "~/lib/admin/merchants-page.server";
 import {
   CANCEL_CONFIRM_WORD,
@@ -30,8 +28,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { Route } from "./+types/index";
 import { MerchantsList } from "../../../components/admin-merchants-parts";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Merchants" };
 
@@ -62,11 +59,7 @@ const refuse = (intent: string, error: string, status = 400) =>
 
 // Every action goes through the same writers as the merchant's own page and writes an admin_audit_log row with the change. The admin shell's middleware guards this route.
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(adminContext);
-  const db = getDb(env);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { env, auth, db, form } = await readAdminPost({ context, request });
   const intent = String(form.get("intent") ?? "");
   const accountId = String(form.get("accountId") ?? "");
 

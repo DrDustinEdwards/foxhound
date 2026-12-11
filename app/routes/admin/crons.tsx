@@ -21,7 +21,6 @@ import {
   setCronEnabled,
   type CronRow,
 } from "~/lib/admin/crons.server";
-import { adminContext } from "~/lib/admin/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   cronAnchor,
@@ -35,8 +34,7 @@ import { type AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/crons";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Crons" };
 
@@ -55,11 +53,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(adminContext);
-  const db = getDb(env);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { auth, db, form } = await readAdminPost({ context, request });
   const cronName = String(form.get("cronName") ?? "");
   const nextEnabled = String(form.get("nextEnabled") ?? "") === "true";
   if (!cronName) {

@@ -7,15 +7,13 @@ import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { readDisputeSettings } from "~/lib/disputes/queries.server";
 import { applyDisputeSettings, applyDisputesEnabled } from "~/lib/settings/apply.server";
 import { DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH } from "~/lib/settings/dispute-description";
 
 import type { Route } from "./+types/disputes";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/disputes: one panel card of rows with Switch, a cap-input textarea, Button and Status. ONLY SETTINGS WITH A READER: - Auto-submit disputes: the disputes cron submits an unsubmitted dispute 24 hours before its deadline while it is on (app/lib/cron/dispute-auto-submit.ts). Off by default. Turning it on is the merchant's standing approval: who turned it on and when is stored with it (applyDisputeSettings), and each automatic submission's approval row names them, so the approval gate holds. - Product description: dispute intake reads it into every response's product_description evidence (readDisputeProductDescription). - Ships physical goods: the dispute page shows tracking number, carrier and ship date inputs when it is on (disputes/detail.tsx).
@@ -32,8 +30,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 type ActionResult = { ok: true; toggled?: true } | { ok: false; error?: string };
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { auth, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { auth, db, accountId, form } = await accountPost(context, request);
   if (form.get("_action") === "toggle_disputes") {
     const enabled = form.get("enabled") === "true";
     try {

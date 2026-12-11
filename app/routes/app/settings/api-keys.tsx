@@ -19,7 +19,7 @@ import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { NewApiKey } from "~/components/new-api-key";
 import type { Db } from "~/db";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import {
   createAccountApiKey,
   listAccountApiKeys,
@@ -32,8 +32,6 @@ import { API_KEY_LABEL_MAX_LENGTH } from "~/lib/settings/api-key-label";
 import type { Route } from "./+types/api-keys";
 import { noindexMeta } from "~/lib/seo/meta";
 import { MCP_CALLS_SHOWN, outcomeWords } from "~/lib/admin/mcps";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 // /settings/api-keys: the phone-only back link, the title and its line, one card holding the count and Generate new key, the load failure, the empty sentence, the four-column table, then the generate form or the one-time reveal with Copy key and Done.
 // Every key made here is a merchant key (`createAccountApiKey`); an Admin API key is the admin area's, behind Access. A revoke is pinned to the account (`revokeAccountApiKey`); both are pinned in test/settings-api-keys.test.ts. The form opens at ?new=1 and the key comes back once on the action's response, so both work without script. A failure is an inline Capsomer alert. Revoke has no confirm, because a revoked key is recoverable by issuing another.
@@ -98,9 +96,7 @@ interface ActionResult {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { auth, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
-  const intent = String(form.get("_action") ?? "");
+  const { auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
   if (!isOwner(auth)) {
     return data<ActionResult>({ action: intent, ok: false, error: OWNER_ONLY }, { status: 403 });

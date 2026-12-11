@@ -22,7 +22,7 @@ import "capsomer/stat-tile.css";
 import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
 import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import {
   daysUntilDeadline,
   deadlineClassName,
@@ -52,8 +52,6 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 // /disputes: the "Dashboard" head, the stat cards (shown on the empty state too), then the empty card or the table, then the sync control, in a 1280px column. The status column uses plain words where one is true (disputeListStatus); the cards include "Submitted by Foxhound" and Win rate; "Fees owed" counts only fees still owed.
 // The loader is read-only, billing records included. The writes are the manual import action and the early fraud warning section's Refund and Dismiss (app/lib/disputes/fraud-warnings.server.ts). That section shows only for an account that has had a warning, below the disputes table.
@@ -132,10 +130,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
   }
-  const { env, auth, accountId } = accountScope(context);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
-  const intent = String(form.get("intent") ?? "");
+  const { env, auth, accountId, form, intent } = await accountPost(context, request);
   if (isWarningIntent(intent)) {
     // A refund cannot be undone, so only the account owner makes one.
     if (intent !== "dismiss_warning" && auth.membership.role !== MEMBER_ROLE.OWNER) {

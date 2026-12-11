@@ -1,7 +1,9 @@
+import { readForm } from "@dustinedwards/site-runtime/body";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { createContext, type RouterContextProvider } from "react-router";
 
 import { getDb } from "~/db";
+import { BODY_MAX_BYTES } from "~/lib/http/body";
 import type { Membership } from "./account";
 
 // Populated by the app-shell server middleware once the caller is proven to
@@ -46,4 +48,14 @@ export function accountScope(context: Readonly<RouterContextProvider>) {
   const { env } = context.get(cloudflareContext);
   const auth = context.get(authContext);
   return { env, auth, db: getDb(env), accountId: auth.membership.accountId };
+}
+
+/** accountScope for an action, with the posted form and its `intentField` ("" when absent). */
+export async function accountPost(
+  context: Readonly<RouterContextProvider>,
+  request: Request,
+  intentField = "intent",
+) {
+  const form = await readForm(request, BODY_MAX_BYTES);
+  return { ...accountScope(context), form, intent: String(form.get(intentField) ?? "") };
 }

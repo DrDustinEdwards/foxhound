@@ -8,7 +8,7 @@ import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
 import { accounts } from "~/db";
 import { eq } from "drizzle-orm";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { syncPlatformCustomerEmail } from "~/lib/billing/platform-customer";
 import {
   ALERT_INTENTS,
@@ -22,8 +22,6 @@ import { SLACK_WEBHOOK_ERROR, SLACK_WEBHOOK_PLACEHOLDER } from "~/lib/settings/s
 
 import type { Route } from "./+types/notifications";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/notifications: the phone-only back link, the title and its line, one card holding the notification email, the Slack webhook URL, then four toggles (Slack notifications, Weekly digest, Payment recovered notification, Sequence complete notification), and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of the columns the digest, Slack and notice engines are gated on (the weekly digest cron mails NOBODY while `digest_enabled` is NULL-is-OFF and nothing sets it). The win-back and expiring-card toggles are on /settings/email.
@@ -83,8 +81,7 @@ function checked(form: FormData, name: string): boolean {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth, db } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { env, auth, db, form } = await accountPost(context, request);
 
   // The alerts' own forms carry an intent; the delivery form carries none.
   const intent = String(form.get("_action") ?? "");

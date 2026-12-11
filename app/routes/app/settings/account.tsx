@@ -21,7 +21,7 @@ import {
 import { SettingsLayout } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
 import { account as authAccount, getDb, passkey } from "~/db";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { applyIntelligenceContext, MRR_ERROR } from "~/lib/settings/apply.server";
 import { buildAccountProfileUpdate } from "~/lib/settings/persist.server";
 import { getAccount } from "~/lib/settings/queries.server";
@@ -44,8 +44,6 @@ import {
   type ActionResult,
 } from "~/components/account-settings-parts";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // The three context fields feed the recovery email prompt ("Merchant context: ..." in recovery/email-generation.ts). They are written through applyIntelligenceContext, the one writer the merchant's agent tool shares, and the name through buildAccountProfileUpdate. "Cancel account" keeps billing records, and the record of recovered payments the fees are billed on. Sign out is a button that posts.
@@ -142,8 +140,7 @@ async function devicesOrStale(
 const SECURITY_HISTORY_SHOWN = 10;
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { env, auth, db, accountId, form } = await accountPost(context, request);
   // Changing the email, signing a device out and deleting the account: site-runtime's accountFormAction, the same on
   // every site (a sign-in from the last 10 minutes for each; a deletion runs Foxhound's hooks, then lands on "/").
   const shared = await accountFormAction(await getBetterAuth(env), request, form, {

@@ -20,14 +20,12 @@ import {
   rejectStagedChange,
   stagedConfirmPhrase,
 } from "~/lib/admin/staged.server";
-import { adminContext } from "~/lib/admin/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { AdminActionResult, AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/staged";
 import { noindexMeta } from "~/lib/seo/meta";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
+import { readAdminPost } from "~/lib/admin/action.server";
 
 // /admin/staged: the changes the Foxhound Admin API was asked for that start or
 // change money, waiting for a person. Confirming one applies it under the
@@ -57,11 +55,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(adminContext);
-  const db = getDb(env);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { env, auth, db, form } = await readAdminPost({ context, request });
   const intent = String(form.get("intent") ?? "");
   const id = String(form.get("id") ?? "");
   const now = new Date();

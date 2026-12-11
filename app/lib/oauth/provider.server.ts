@@ -1,4 +1,6 @@
 import { eq } from "drizzle-orm";
+import type { RouterContextProvider } from "react-router";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import {
   allowedRedirects,
@@ -52,6 +54,25 @@ export function oauthResponse(result: OAuthResult, extra: Record<string, string>
     status: result.status,
     headers: { "Content-Type": "application/json", ...NO_STORE_HEADERS, ...extra },
   });
+}
+
+/** The 405 an OAuth endpoint answers to any verb but POST. */
+export function oauthPostOnly(): Response {
+  return oauthResponse({ status: 405, body: { error: "invalid_request" } }, { Allow: "POST" });
+}
+
+/** An OAuth endpoint's action: any verb but POST gets the 405; a POST runs `handle` with the Worker's bindings. */
+export function oauthPostAction(handle: (env: Env, request: Request) => Promise<Response>) {
+  return async ({
+    request,
+    context,
+  }: {
+    request: Request;
+    context: Readonly<RouterContextProvider>;
+  }): Promise<Response> =>
+    request.method === "POST"
+      ? handle(context.get(cloudflareContext).env, request)
+      : oauthPostOnly();
 }
 
 export function oauthError(status: number, error: string, description?: string): OAuthResult {

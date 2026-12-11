@@ -1,5 +1,9 @@
 import { readForm, readJson } from "@dustinedwards/site-runtime/body";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
+import type { RouterContextProvider } from "react-router";
+
+import { getSession } from "~/lib/auth/session";
 
 import { DEMO_READ_ONLY_MESSAGE } from "~/lib/demo/constants";
 import { hasDemoCookie } from "~/lib/demo/session";
@@ -20,6 +24,19 @@ export function refusePost(request: Request, options: { demo?: boolean } = {}): 
     return Response.json({ error: DEMO_READ_ONLY_MESSAGE }, { status: 405 });
   }
   return null;
+}
+
+/** A signed-in merchant's post to an action-only /api route: refusePost's refusals (demo included), then a 401 with no session, or the environment and the session. */
+export async function signedInPost(
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+): Promise<Response | { env: Env; session: NonNullable<Awaited<ReturnType<typeof getSession>>> }> {
+  const refused = refusePost(request, { demo: true });
+  if (refused) return refused;
+  const { env } = context.get(cloudflareContext);
+  const session = await getSession(env, request);
+  if (!session) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  return { env, session };
 }
 
 /** The posted account id, from a JSON body (a fetch) or a form (works without JavaScript). */
