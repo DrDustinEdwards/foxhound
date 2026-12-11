@@ -122,6 +122,13 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
   });
 }
 
+/** The Stripe account's display name as the Dashboard gave it to the app, from the body's account_name. Not signed:
+ *  it only names the caller's own account in Foxhound, and the app's token cannot read the account to check it. */
+function accountName(body: unknown): string | null {
+  const name = (body as { account_name?: unknown }).account_name;
+  return typeof name === "string" && name.trim() !== "" ? name.trim().slice(0, 100) : null;
+}
+
 /** How long a confirm holds its answer for the account's history to be read. */
 const BACKFILL_WAIT_MS = 20_000;
 
@@ -131,8 +138,11 @@ export type Defer = (work: Promise<unknown>) => void;
 /** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim. Only this signed call
  *  attaches a Stripe account, so a forwarded link alone never can. Once attached, the account's last 30 days of
  *  failed payments and disputes are read, so the app's panels have them on the first look. */
-async function confirm(env: Env, caller: StripeAppCaller, _body: unknown, defer: Defer) {
-  const result = await confirmLink(env, installOf(caller), caller.userId);
+async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: Defer) {
+  const result = await confirmLink(env, installOf(caller), {
+    stripeUserId: caller.userId,
+    accountName: accountName(body),
+  });
   if (!result) return reply({ error: "no_pending_link" }, 409);
   if (!result.ok) return reply({ error: "link_refused", reason: result.plan.kind }, 409);
   // The answer waits for that read, so the panels the merchant sees next already hold their failed payments and

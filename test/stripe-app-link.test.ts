@@ -30,14 +30,6 @@ vi.mock("~/lib/money/execute", () => ({
     return { applied: true };
   },
 }));
-vi.mock("~/lib/stripe/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/lib/stripe/client")>()),
-  getConnectedStripe: () => ({
-    accounts: {
-      retrieve: async () => ({ business_profile: { name: "Acme Co" } }),
-    },
-  }),
-}));
 vi.mock("~/lib/stripe-app/tokens.server", () => ({
   openTokens: async () => ({
     access: "at",
@@ -47,6 +39,7 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
   }),
 }));
 
+const CONFIRMER = { stripeUserId: "usr_1", accountName: "Acme Co" };
 const { confirmLink, owningCaller, pendingClaim, planLink, requestLink } =
   await import("~/lib/stripe-app/link.server");
 
@@ -59,7 +52,7 @@ let sqlite: Database.Database;
 /** The whole link: the person asks on the page, then the app confirms. */
 async function linkInstall(userId: string, active: string | null, install: typeof live) {
   await requestLink(env, userId, active, install, SEALED);
-  return confirmLink(env, install, "usr_1");
+  return confirmLink(env, install, CONFIRMER);
 }
 
 beforeEach(() => {
@@ -90,7 +83,7 @@ describe("the claim", () => {
     expect(await pendingClaim(env, live)).toMatchObject({
       email: "owner@example.com",
     });
-    expect(await confirmLink(env, live, "usr_1")).toEqual({ ok: true, accountId: "a1" });
+    expect(await confirmLink(env, live, CONFIRMER)).toEqual({ ok: true, accountId: "a1" });
     // The connection carries the install's sealed tokens, moved from the claim.
     expect(
       sqlite
@@ -100,7 +93,7 @@ describe("the claim", () => {
         .get(),
     ).toEqual({ kind: "app", token: SEALED, pk: "pk_live_install" });
     expect(await pendingClaim(env, live)).toBeNull();
-    expect(await confirmLink(env, live, "usr_1")).toBeNull();
+    expect(await confirmLink(env, live, CONFIRMER)).toBeNull();
   });
 
   it("replaces an earlier claim, and lets a claim go stale after 30 minutes", async () => {
@@ -110,7 +103,7 @@ describe("the claim", () => {
       email: "owner@example.com",
     });
     expect(await pendingClaim(env, live, Date.now() + 31 * 60_000)).toBeNull();
-    expect(await confirmLink(env, live, "usr_1", new Date(Date.now() + 31 * 60_000))).toBeNull();
+    expect(await confirmLink(env, live, CONFIRMER, new Date(Date.now() + 31 * 60_000))).toBeNull();
   });
 
   it("records no claim the person could not act on", async () => {
@@ -131,7 +124,7 @@ describe("the claim", () => {
         "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_other', 'a2', 'acct_live', 'app', 1, 1, 1000, 1000)",
       )
       .run();
-    expect(await confirmLink(env, live, "usr_1")).toEqual({
+    expect(await confirmLink(env, live, CONFIRMER)).toEqual({
       ok: false,
       plan: { kind: "held_elsewhere" },
     });
@@ -242,7 +235,7 @@ describe("the Stripe user who confirmed", () => {
         "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_other', 'a2', 'acct_live', 'app', 1, 1, 1000, 1000)",
       )
       .run();
-    await confirmLink(env, live, "usr_1");
+    await confirmLink(env, live, CONFIRMER);
     expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_app_users").get()).toEqual({ n: 0 });
   });
 });

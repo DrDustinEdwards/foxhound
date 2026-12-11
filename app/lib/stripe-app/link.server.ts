@@ -25,7 +25,6 @@ import {
 } from "~/lib/auth/account";
 import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { getConnectedStripe } from "~/lib/stripe/client";
 import { openTokens } from "./tokens.server";
 import { isLiveAttachmentConflict } from "~/lib/stripe/connections.server";
 
@@ -89,21 +88,6 @@ export async function planLink(
   };
 }
 
-/** The Stripe account's display name, read with the install's own token; null when it cannot be read. */
-async function stripeAccountName(
-  env: Env,
-  install: AppInstall,
-  sealedToken: string,
-): Promise<string | null> {
-  try {
-    const stripe = getConnectedStripe((await openTokens(env, sealedToken)).access);
-    const account = await stripe.accounts.retrieve(install.stripeAccountId);
-    return account.business_profile?.name ?? account.settings?.dashboard?.display_name ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export type LinkResult = { ok: true; accountId: string } | { ok: false; plan: LinkPlan };
 
 /** Make the link the plan offers. Planned again here, so a claim made earlier cannot act on a stale plan. */
@@ -113,14 +97,14 @@ async function linkInstall(
   activeAccountId: string | null,
   install: AppInstall,
   claim: { id: string; stripeToken: string },
+  stripeName: string | null,
   now = new Date(),
 ): Promise<LinkResult> {
   const plan = await planLink(env, userId, activeAccountId, install);
   if (plan.kind === "linked") return { ok: true, accountId: plan.accountId };
   if (plan.kind !== "join" && plan.kind !== "create") return { ok: false, plan };
 
-  const stripeName = await stripeAccountName(env, install, claim.stripeToken);
-  // Read like the name: a token that will not open still links, and the next token refresh fills the key in.
+  // A token that will not open still links, and the next token refresh fills the key in.
   const publishableKey = await openTokens(env, claim.stripeToken).then(
     (tokens) => tokens.publishableKey ?? null,
     () => null,
@@ -239,17 +223,25 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
 export async function confirmLink(
   env: Env,
   install: AppInstall,
-  stripeUserId: string,
+  confirmer: { stripeUserId: string; accountName: string | null },
   now = new Date(),
 ): Promise<LinkResult | null> {
   const claim = await pendingClaim(env, install, now.getTime());
   if (!claim) return null;
-  const result = await linkInstall(env, claim.userId, claim.activeAccountId, install, claim, now);
+  const result = await linkInstall(
+    env,
+    claim.userId,
+    claim.activeAccountId,
+    install,
+    claim,
+    confirmer.accountName,
+    now,
+  );
   const db = getDb(env);
   if (result.ok) {
     const caller = {
       accountId: result.accountId,
-      stripeUserId,
+      stripeUserId: confirmer.stripeUserId,
       stripeAccountId: install.stripeAccountId,
       livemode: install.livemode,
       userId: claim.userId,

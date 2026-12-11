@@ -1,7 +1,7 @@
 {
   "$schema": "https://stripe.com/stripe-app.schema.json",
   "id": "foxhound",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "name": "Foxhound",
   "icon": "./icon.png",
   "permissions": [
