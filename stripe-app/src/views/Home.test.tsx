@@ -1,3 +1,4 @@
+import { createOAuthState } from "@stripe/ui-extension-sdk/oauth";
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Banner, ContextView } from "@stripe/ui-extension-sdk/ui";
 
@@ -9,7 +10,8 @@ import {
   mockBackend,
   settle,
   summary,
-  typeCode,
+  APPROVE_URL,
+  backFromApproving,
   unlinked,
 } from "../test-helpers";
 import { WAIT_POLL_LIMIT_MS, WAIT_POLL_MS } from "../lib/useFoxhound";
@@ -97,39 +99,54 @@ describe("the home view", () => {
     expect(bannerWords(wrapper.find(Banner))).toContain("couldn't be reached");
   });
 
-  it("attaches the waiting request only when the merchant confirms", async () => {
-    const { wrapper, update, calls } = await shown({
+  it("sends Confirm to foxhoundapp.com to approve, and attaches the request when the Dashboard brings the answer back", async () => {
+    const { wrapper, calls } = await shown({ status: [{ body: unlinked("d@example.com") }] });
+    expect(calls.map((c) => c.path)).toEqual(["status"]);
+    const confirm = button(wrapper, "Confirm")!;
+    expect(confirm.props).toMatchObject({ href: APPROVE_URL, target: "_blank", pending: false });
+
+    const back = mockBackend({
       status: [{ body: unlinked("d@example.com") }],
       confirm: [{ body: linked }],
       summary: [{ body: summary }],
     });
-    expect(calls.map((c) => c.path)).toEqual(["status"]);
-    // Confirm waits for all six digits of the code foxhoundapp.com shows, however they are typed.
-    expect(button(wrapper, "Confirm")!.props.disabled).toBe(true);
-    typeCode(wrapper, "123 45");
-    await settle(update);
-    expect(button(wrapper, "Confirm")!.props.disabled).toBe(true);
-    typeCode(wrapper, " 123 456 ");
-    await settle(update);
-    expect(button(wrapper, "Confirm")!.props.disabled).toBe(false);
-    button(wrapper, "Confirm")!.trigger("onPress");
-    await settle(update);
-    expect(calls.map((c) => c.path)).toEqual(["status", "confirm", "summary"]);
-    expect(calls[1].body).toMatchObject({ code: "123456" });
-    expect(wrapper.find(ContextView)).toContainText("linked to the Foxhound account “Acme”");
+    const returned = render(<Home {...backFromApproving({ code: "co_1", verifier: "ve_1" })} />);
+    await settle(returned.update);
+    expect(back.map((c) => c.path).sort()).toEqual(["confirm", "status", "summary"]);
+    expect(back.find((c) => c.path === "confirm")!.body).toMatchObject({
+      code: "co_1",
+      verifier: "ve_1",
+    });
+    expect(returned.wrapper.find(ContextView)).toContainText(
+      "linked to the Foxhound account “Acme”",
+    );
+  });
+
+  it("holds Confirm until Stripe has made the approve link's PKCE pair", async () => {
+    vi.mocked(createOAuthState).mockReturnValueOnce(new Promise(() => {}));
+    const { wrapper } = await shown({ status: [{ body: unlinked("d@example.com") }] });
+    expect(button(wrapper, "Confirm")!.props).toMatchObject({ href: undefined, pending: true });
   });
 
   it("says why a confirm was refused, and shows the status as it now is", async () => {
-    const { wrapper, update } = await shown({
+    mockBackend({
       status: [{ body: unlinked("d@example.com") }, { body: unlinked() }],
       confirm: [{ status: 409, body: { error: "no_pending_link" } }],
     });
-    typeCode(wrapper, "123456");
-    await settle(update);
-    button(wrapper, "Confirm")!.trigger("onPress");
+    const { wrapper, update } = render(
+      <Home {...backFromApproving({ code: "co_1", verifier: "ve_1" })} />,
+    );
     await settle(update);
     expect(bannerWords(wrapper.find(Banner))).toContain("That request has expired");
     expect(link(wrapper, "Sign in to Foxhound")).not.toBeNull();
+  });
+
+  it("says so when the person cancelled on foxhoundapp.com, and confirms nothing", async () => {
+    const calls = mockBackend({ status: [{ body: unlinked("d@example.com") }] });
+    const { wrapper, update } = render(<Home {...backFromApproving({ error: "access_denied" })} />);
+    await settle(update);
+    expect(calls.map((c) => c.path)).toEqual(["status"]);
+    expect(bannerWords(wrapper.find(Banner))).toContain("cancelled on foxhoundapp.com");
   });
 
   it("says when Foxhound is not ready, and when it cannot be reached", async () => {

@@ -12,8 +12,9 @@ describe("refusal messages", () => {
     );
   });
 
-  it("tells a wrong code, which can be typed again, from a request that ran out of tries", () => {
-    expect(refusalMessage(new FoxhoundError("wrong_code"))).toMatch("try again");
-    expect(refusalMessage(new FoxhoundError("code_locked"))).toMatch("get a new one");
+  it("tells a cancel or a failed check, which Confirm can try again, from a request that ran out of tries", () => {
+    expect(refusalMessage(new FoxhoundError("access_denied"))).toMatch("try again");
+    expect(refusalMessage(new FoxhoundError("wrong_code"))).toMatch("approve again");
+    expect(refusalMessage(new FoxhoundError("code_locked"))).toMatch("start over");
   });
 });

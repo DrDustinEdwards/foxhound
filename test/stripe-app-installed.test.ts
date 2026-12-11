@@ -30,6 +30,8 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
 }));
 
 const { loader } = await import("~/routes/stripe-app/installed");
+const authorize = await import("~/routes/stripe-app/authorize");
+const { requestLink } = await import("~/lib/stripe-app/link.server");
 const { buildConnectState, ADD_ACCOUNT_ACTION, CONNECT_ACTION } =
   await import("~/lib/stripe/connect-state");
 const { STRIPE_OAUTH_STATE_COOKIE } = await import("~/lib/stripe/constants");
@@ -258,5 +260,141 @@ describe("finishing a Stripe App install", () => {
     };
     expect(where(await installed())).toBe("/console");
     expect(key()).toBe("pk_live_new");
+  });
+});
+
+describe("approving the link at /stripe-app/authorize", () => {
+  const CHALLENGE = "c".repeat(43);
+  const RETURN = "https://dashboard.stripe.com/apps-oauth/foxhound";
+  const ask = (extra: Record<string, string> = {}) =>
+    new URLSearchParams({
+      stripe_account: "acct_x",
+      mode: "live",
+      state: "st_1",
+      code_challenge: CHALLENGE,
+      code_challenge_method: "S256",
+      redirect_uri: RETURN,
+      ...extra,
+    });
+  const call = async (
+    kind: "loader" | "action",
+    query: URLSearchParams,
+    form: Record<string, string> = { intent: "allow" },
+    headers: Record<string, string> = { Origin: "https://foxhoundapp.test" },
+  ) => {
+    const url = `https://foxhoundapp.test/stripe-app/authorize?${query}`;
+    const request =
+      kind === "loader"
+        ? new Request(url)
+        : new Request(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded", ...headers },
+            body: new URLSearchParams(form),
+          });
+    try {
+      return (await authorize[kind]({ context, request, params: {} } as never)) as unknown;
+    } catch (thrown) {
+      return thrown;
+    }
+  };
+  const view = (r: unknown) => (r as { data: unknown; init: { status?: number } | null }).data;
+  const status = (r: unknown) => (r as { init: { status?: number } | null }).init?.status ?? 200;
+  const waiting = () =>
+    requestLink(
+      {} as Env,
+      "u_owner",
+      "a1",
+      { stripeAccountId: "acct_x", livemode: true },
+      "sealed",
+    );
+
+  it("shows the person who asked what they approve, and sends anyone else to sign in", async () => {
+    await waiting();
+    const signedOut = (await call("loader", ask())) as Response;
+    expect(where(signedOut)).toBe(
+      `/login?next=${encodeURIComponent(`/stripe-app/authorize?${ask()}`)}`,
+    );
+    signIn("u_owner", "a1");
+    expect(view(await call("loader", ask()))).toEqual({
+      ok: true,
+      email: "u_owner@test.test",
+      stripeAccountId: "acct_x",
+      livemode: true,
+    });
+    signIn("u_member", "a1");
+    const member = await call("loader", ask());
+    expect(status(member)).toBe(404);
+    expect(view(member)).toMatchObject({ ok: false, message: expect.stringContaining("no link") });
+  });
+
+  it("sends a code to the Dashboard only, for the mode it names, with the app's state", async () => {
+    await waiting();
+    signIn("u_owner", "a1");
+    const res = (await call("action", ask())) as Response;
+    const back = new URL(where(res)!);
+    expect(`${back.origin}${back.pathname}`).toBe(RETURN);
+    expect(back.searchParams.get("state")).toBe("st_1");
+    const code = back.searchParams.get("code")!;
+    expect(code.length).toBeGreaterThanOrEqual(43);
+    // Kept only as a hash, with the app's challenge.
+    expect(
+      sqlite.prepare("SELECT code, code_challenge AS c FROM stripe_app_link_claims").get(),
+    ).toEqual({ code: expect.not.stringContaining(code), c: CHALLENGE });
+    // Any other return address, a test-mode address for a live request, or a bad challenge is refused.
+    for (const bad of [
+      ask({ redirect_uri: "https://evil.example/apps-oauth/foxhound" }),
+      ask({ redirect_uri: "https://dashboard.stripe.com/test/apps-oauth/foxhound" }),
+      ask({ code_challenge_method: "plain" }),
+      ask({ code_challenge: "short" }),
+      ask({ stripe_account: "acct_x/../y" }),
+      ask({ mode: "sandbox" }),
+      ask({ state: "" }),
+    ]) {
+      expect(status(await call("loader", bad)), String(bad)).toBe(400);
+      expect(status(await call("action", bad)), String(bad)).toBe(400);
+    }
+  });
+
+  it("returns a test-mode request to the Dashboard's test address", async () => {
+    await requestLink(
+      {} as Env,
+      "u_owner",
+      "a1",
+      { stripeAccountId: "acct_t", livemode: false },
+      "s",
+    );
+    signIn("u_owner", "a1");
+    const test = ask({
+      stripe_account: "acct_t",
+      mode: "test",
+      redirect_uri: "https://dashboard.stripe.com/test/apps-oauth/foxhound",
+    });
+    const back = new URL(where((await call("action", test)) as Response)!);
+    expect(back.pathname).toBe("/test/apps-oauth/foxhound");
+  });
+
+  it("answers Cancel with a refusal for the app, and issues no code", async () => {
+    await waiting();
+    signIn("u_owner", "a1");
+    const back = new URL(where((await call("action", ask(), { intent: "deny" })) as Response)!);
+    expect(back.searchParams.get("error")).toBe("access_denied");
+    expect(back.searchParams.get("code")).toBeNull();
+    expect(sqlite.prepare("SELECT code FROM stripe_app_link_claims").get()).toEqual({ code: null });
+  });
+
+  it("issues nothing from another site, signed out, or for someone else's request", async () => {
+    await waiting();
+    signIn("u_owner", "a1");
+    expect(status(await call("action", ask(), undefined, { Origin: "https://evil.example" }))).toBe(
+      403,
+    );
+    expect(status(await call("action", ask(), undefined, { "Sec-Fetch-Site": "cross-site" }))).toBe(
+      403,
+    );
+    signIn("u_member", "a1");
+    expect(status(await call("action", ask()))).toBe(404);
+    harness.session = null;
+    expect(status(await call("action", ask()))).toBe(401);
+    expect(sqlite.prepare("SELECT code FROM stripe_app_link_claims").get()).toEqual({ code: null });
   });
 });

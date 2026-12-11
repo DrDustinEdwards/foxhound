@@ -1,3 +1,4 @@
+import { base64url, sha256 } from "@dustinedwards/site-runtime/encoding";
 import { readFileSync } from "node:fs";
 
 import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
@@ -53,7 +54,7 @@ vi.mock("~/lib/disputes/owner-approval.server", () => ({
 const { stripeAppReply: reply, signedPayload } = await import("~/lib/stripe-app/api.server");
 const stripeAppReply = (request: Request, env: Env, pathname: string) =>
   reply(request, env, pathname, (work) => void work);
-const { pendingClaim, requestLink } = await import("~/lib/stripe-app/link.server");
+const { issueClaimCode, requestLink } = await import("~/lib/stripe-app/link.server");
 const schema = await import("~/db/schema");
 const { user } = await import("~/db");
 
@@ -182,13 +183,14 @@ describe("/api/stripe-app/*", () => {
     const test = { ...caller, stripeAccountId: "acct_s", livemode: false };
     // account_name is the unsigned detail the app adds on confirm.
     const testBody = { ...body, account_id: "acct_s", livemode: false, account_name: " Acme Co " };
+    const verifier = "v".repeat(43);
     const confirm = async (code: string) =>
       stripeAppReply(
-        post({ ...testBody, code }, await signed(test, SECRET, "confirm"), CONFIRM),
+        post({ ...testBody, code, verifier }, await signed(test, SECRET, "confirm"), CONFIRM),
         env,
         CONFIRM,
       );
-    expect((await confirm("000000")).status).toBe(409);
+    expect((await confirm("anything")).status).toBe(409);
 
     await (harness.db as ReturnType<typeof createInMemoryDb>["db"])
       .insert(user)
@@ -219,15 +221,18 @@ describe("/api/stripe-app/*", () => {
       CONFIRM,
     );
     expect(replayed.status).toBe(401);
-    // Nor does a confirm without the code Foxhound showed the person who asked.
-    const claim = await pendingClaim(env, { stripeAccountId: "acct_s", livemode: false });
-    const code = claim!.code!;
-    const wrong = await confirm(code === "000000" ? "000001" : "000000");
+    // Nor does a confirm without the code the person who asked got by approving at /stripe-app/authorize.
+    const code = await issueClaimCode(
+      env,
+      { stripeAccountId: "acct_s", livemode: false },
+      "u_1",
+      base64url(await sha256(verifier)),
+    );
+    const wrong = await confirm(`${code}x`);
     expect(wrong.status).toBe(409);
     expect(await wrong.json()).toEqual({ error: "wrong_code" });
     expect(harness.backfills).toEqual([]);
-    // The code as a person types it, with a space in the middle.
-    const res = await confirm(`${code.slice(0, 3)} ${code.slice(3)}`);
+    const res = await confirm(code!);
     expect(res.status).toBe(200);
     // The history of the linked account is read once, before the answer.
     expect(harness.backfills).toEqual([{ stripeUserId: "acct_s", livemode: false }]);

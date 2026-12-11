@@ -2,9 +2,9 @@ import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { TextField } from "capsomer/react/field";
 import { PermissionList } from "capsomer/react/consent";
-import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { AuthLink } from "~/components/auth-link";
+import { ConnectFrame, ConnectHeading } from "~/components/connect-frame";
 
 import "capsomer/banner.css";
 import "capsomer/button.css";
@@ -29,7 +29,6 @@ import {
   installPlaces,
   isInstallPlace,
 } from "~/lib/stripe-app/install";
-import { claimCodeFor } from "~/lib/stripe-app/link.server";
 import { buildConnectState, CONNECT_ACTION } from "~/lib/stripe/connect-state";
 import { activeConnectionWhere, isTestAccount } from "~/lib/stripe/connections.server";
 import { setOAuthStateCookie } from "~/lib/stripe/state-cookie";
@@ -71,8 +70,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const params = new URL(request.url).searchParams;
-  const installed = params.get("installed") === "1";
-  const testInstall = params.get("test") === "1";
   return {
     hasAccount: Boolean(membership),
     accountName: membership?.accountName ?? null,
@@ -85,17 +82,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // Where the app can be installed from here: live mode, and Stripe's two test places when their links are set.
     places: installPlaces(env),
     // Approved on Stripe and waiting for the merchant to confirm in the app (app/routes/stripe-app/installed.ts).
-    installed,
-    // The code the app asks for, read for this sign-in's own waiting request and no one else's. Null once the
-    // request is confirmed, expired or out of tries.
-    code: installed
-      ? await claimCodeFor(
-          env,
-          { stripeAccountId: params.get("stripe") ?? "", livemode: !testInstall },
-          { userId: session.user.id, sessionId: session.session.id },
-        )
-      : null,
-    appUrl: installedAppUrl(params.get("stripe"), testInstall),
+    installed: params.get("installed") === "1",
+    appUrl: installedAppUrl(params.get("stripe"), params.get("test") === "1"),
     error: params.get("error"),
   };
 }
@@ -220,38 +208,6 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
 const OAUTH_ERROR_FALLBACK = "Something went wrong. Please try again.";
 
 /** The page's frame: one card, centered, 480px wide, under the site header. Not AuthShell: there is no brand panel, and AuthShell's own main landmark would sit inside the marketing layout's. The card is Capsomer's panel through its HTML contract, body only, because the React Panel always draws an h2 header band and this page's one heading is its h1. The wrapper puts the parts in Capsomer's amber family with Foxhound's neutrals (.fh-cap), so the button and its focus ring are amber. One inner div holds the spacing, so the panel body's own grid gap does not replace it. */
-function ConnectFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="fh-connect-page">
-      <div
-        className="fh-connect-card fh-cap"
-        data-cap-site="foxhound"
-        data-family="amber"
-        data-connect=""
-      >
-        <section className="cap-panel">
-          <div className="cap-panel-body">
-            <div>{children}</div>
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
-
-function ConnectHeading({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <>
-      <h1
-        className={`${subtitle ? "fh-auth-title-sub" : "fh-auth-title"} fh-title fh-semibold fh-text`}
-      >
-        {title}
-      </h1>
-      {subtitle ? <p className="fh-auth-lede fh-small fh-quiet">{subtitle}</p> : null}
-    </>
-  );
-}
-
 export default function Connect({ loaderData, actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   const oauthError = loaderData.error
@@ -298,34 +254,15 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
 
   // Approved on Stripe: the last step is in the app, where the merchant sees whose sign-in asked.
   if (loaderData.installed) {
-    const { code } = loaderData;
     return (
       <ConnectFrame>
         <ConnectHeading
           title="One more step in Stripe"
-          subtitle={
-            code
-              ? "Open Foxhound in your Stripe Dashboard, type this code and press Confirm. Foxhound links your account once you do."
-              : "This request is no longer waiting. If Foxhound in your Stripe Dashboard still asks for a code, connect again to get a new one."
-          }
+          subtitle="Open Foxhound in your Stripe Dashboard and press Confirm. Foxhound opens a page here for you to approve, then links your account."
         />
-        {code ? (
-          <p className="fh-connect-code" aria-label={`Your code is ${code.split("").join(" ")}`}>
-            {code.slice(0, 3)} {code.slice(3)}
-          </p>
-        ) : null}
         <p className="fh-auth-after fh-small">
-          {code ? (
-            <a href={loaderData.appUrl}>Open Foxhound in Stripe</a>
-          ) : (
-            <AuthLink to="/connect">Connect again</AuthLink>
-          )}
+          <a href={loaderData.appUrl}>Open Foxhound in Stripe</a>
         </p>
-        {code ? (
-          <p className="fh-center fh-small fh-quiet">
-            The code works for 30 minutes and only for you. Don&apos;t share it.
-          </p>
-        ) : null}
       </ConnectFrame>
     );
   }

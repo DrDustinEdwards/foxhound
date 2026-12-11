@@ -46,3 +46,13 @@ export function installedAppUrl(stripeAccountId: string | null, testMode: boolea
   const path = [account, testMode ? "test" : null, "apps/installed/foxhound"].filter(Boolean);
   return `https://dashboard.stripe.com/${path.join("/")}`;
 }
+
+/** The app's id in stripe-app/stripe-app.json, which names its OAuth return address in the Dashboard. */
+const APP_ID = "foxhound";
+
+/** Where Stripe's PKCE flow for apps sends a person back to the app once they approve on /stripe-app/authorize:
+ *  the Dashboard's own address for this app, test mode and sandboxes under /test
+ *  (docs.stripe.com/stripe-apps/pkce-oauth-flow). The only address that page sends a code to. */
+export function appOAuthReturn(livemode: boolean): string {
+  return `https://dashboard.stripe.com/${livemode ? "" : "test/"}apps-oauth/${APP_ID}`;
+}

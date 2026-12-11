@@ -2,13 +2,17 @@
 // as an owner (/connect), approves the app on Stripe, and Stripe sends the browser to /stripe-app/installed with a
 // code; that exchange is the first half (requestLink): it records a claim holding the install's tokens. Nothing is
 // attached yet. The attach happens when the app, back in the Dashboard, confirms the claim with a signed call from
-// that Stripe account, after showing whose sign-in asked (confirmLink). The confirm must carry the six-digit code
-// Foxhound showed the person who asked, so the Stripe user who confirms is that person and not someone else on the
-// Stripe account: the confirmer is recorded as the claim's sign-in and may then approve as its owner. A live install joins the person's active
+// that Stripe account, after showing whose sign-in asked (confirmLink). The confirm must carry a one-time code that
+// only the person who asked can get: the app opens /stripe-app/authorize, Stripe's PKCE flow for apps
+// (docs.stripe.com/stripe-apps/pkce-oauth-flow), where that person, signed in, approves; the code goes back to the
+// app through the Dashboard, and the app sends it with its PKCE verifier. So the Stripe user who confirms is that
+// person and not someone else on the Stripe account: the confirmer is recorded as the claim's sign-in and may then
+// approve as its owner. A live install joins the person's active
 // account, which they must own and which must not be a test account. An install in test mode or a sandbox gets its
 // own new account, billing exempt with customer emails off, so test data never sits beside a live merchant's.
 
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { and, desc, eq, exists, gt, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 
 import {
@@ -28,7 +32,9 @@ import {
   type Membership,
 } from "~/lib/auth/account";
 import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
+import { generateSecret } from "~/lib/auth/mcp-tokens";
 import { executeMoneyWrite } from "~/lib/money/execute";
+import { verifyPkceS256 } from "~/lib/oauth/token.server";
 import { openTokens } from "./tokens.server";
 import { isLiveAttachmentConflict, isTestAccount } from "~/lib/stripe/connections.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
@@ -37,18 +43,9 @@ import { resolveConnection } from "~/lib/webhooks/lookups";
  *  stale. */
 const CLAIM_MAX_AGE_MS = 30 * 60_000;
 
-/** Confirms a claim takes before it is deleted. Five tries at six digits is one chance in 200,000 of a guess. */
+/** Confirms a claim takes before it is deleted. The code is 256 random bits, so this only bounds a caller who keeps
+ *  sending a stale or wrong one. */
 export const CLAIM_CODE_MAX_ATTEMPTS = 5;
-
-/** Six digits, each equally likely. */
-function newClaimCode(): string {
-  // 2^32 is not a multiple of a million, so the few values past the last whole million are drawn again.
-  const limit = 4_294_000_000;
-  const draw = new Uint32Array(1);
-  do crypto.getRandomValues(draw);
-  while (draw[0] >= limit);
-  return String(draw[0] % 1_000_000).padStart(6, "0");
-}
 
 export interface AppInstall {
   stripeAccountId: string;
@@ -252,7 +249,8 @@ export async function requestLink(
     activeAccountId,
     sessionId,
     stripeToken,
-    code: newClaimCode(),
+    code: null,
+    codeChallenge: null,
     codeAttempts: 0,
     createdAt: new Date(),
   };
@@ -296,6 +294,7 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
       sessionId: stripeAppLinkClaims.sessionId,
       stripeToken: stripeAppLinkClaims.stripeToken,
       code: stripeAppLinkClaims.code,
+      codeChallenge: stripeAppLinkClaims.codeChallenge,
       email: user.email,
     })
     .from(stripeAppLinkClaims)
@@ -325,15 +324,39 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
   return row ?? null;
 }
 
-/** The code the page shows the person who just asked: their own fresh claim's, for this install and sign-in session.
- *  Null when there is none, so a link to the page shows no one else's code. */
-export async function claimCodeFor(
+/** The person who asked approves at /stripe-app/authorize: a one-time code for their own fresh claim on this
+ *  install, bound to the app's PKCE challenge. Only its hash is kept, and a new approval replaces the last code and
+ *  its count of tries. Returns the code, or null when this person has no fresh claim on the install. */
+export async function issueClaimCode(
   env: Env,
   install: AppInstall,
-  asker: { userId: string; sessionId: string },
+  userId: string,
+  codeChallenge: string,
 ): Promise<string | null> {
   const claim = await pendingClaim(env, install);
-  return claim?.userId === asker.userId && claim.sessionId === asker.sessionId ? claim.code : null;
+  if (claim?.userId !== userId) return null;
+  const code = generateSecret();
+  await getDb(env)
+    .update(stripeAppLinkClaims)
+    .set({ code: await sha256Hex(code), codeChallenge, codeAttempts: 0 })
+    .where(eq(stripeAppLinkClaims.id, claim.id));
+  return code;
+}
+
+/** Whether the confirm carries the claim's code and the verifier behind its challenge. */
+async function proves(
+  claim: { code: string | null; codeChallenge: string | null },
+  proof: ClaimProof,
+): Promise<boolean> {
+  if (!claim.code || !claim.codeChallenge || !proof.code) return false;
+  const codeMatches = await safeEqual(await sha256Hex(proof.code), claim.code);
+  return codeMatches && (await verifyPkceS256(proof.verifier, claim.codeChallenge));
+}
+
+/** What the app sends to confirm: the code /stripe-app/authorize gave and the PKCE verifier behind its challenge. */
+export interface ClaimProof {
+  code: string;
+  verifier: string;
 }
 
 /** A confirm with the wrong code: `left` is how many more this claim takes, and at none the claim is gone. */
@@ -343,8 +366,8 @@ type WrongCode = { ok: false; wrongCode: true; left: number };
  *  code is compared, in one statement, so confirms sent at once cannot each get a free guess. */
 async function tryClaimCode(
   env: Env,
-  claim: { id: string; code: string | null },
-  code: string,
+  claim: { id: string; code: string | null; codeChallenge: string | null },
+  proof: ClaimProof,
 ): Promise<{ right: true } | { right: false; left: number }> {
   const db = getDb(env);
   const [counted] = await db
@@ -357,7 +380,7 @@ async function tryClaimCode(
       ),
     )
     .returning({ attempts: stripeAppLinkClaims.codeAttempts });
-  if (counted && claim.code !== null && (await safeEqual(claim.code, code))) return { right: true };
+  if (counted && (await proves(claim, proof))) return { right: true };
   const left = counted ? CLAIM_CODE_MAX_ATTEMPTS - counted.attempts : 0;
   // Out of tries: the claim and its sealed tokens go, and the person starts again from foxhoundapp.com.
   if (left <= 0) await db.delete(stripeAppLinkClaims).where(eq(stripeAppLinkClaims.id, claim.id));
@@ -365,17 +388,17 @@ async function tryClaimCode(
 }
 
 /** The app's side, from a verified signed call for this install: attach the fresh claim and clear it, when the call
- *  carries the claim's code. The Stripe user who confirmed is recorded as the claim's Foxhound sign-in
+ *  carries the claim's code and verifier. The Stripe user who confirmed is recorded as the claim's Foxhound sign-in
  *  (stripeAppUsers). Null when there is no fresh claim to confirm. */
 export async function confirmLink(
   env: Env,
   install: AppInstall,
-  confirmer: { stripeUserId: string; accountName: string | null; code: string },
+  confirmer: { stripeUserId: string; accountName: string | null; proof: ClaimProof },
   now = new Date(),
 ): Promise<LinkResult | WrongCode | null> {
   const claim = await pendingClaim(env, install, now.getTime());
   if (!claim) return null;
-  const tried = await tryClaimCode(env, claim, confirmer.code);
+  const tried = await tryClaimCode(env, claim, confirmer.proof);
   if (!tried.right) return { ok: false, wrongCode: true, left: tried.left };
   const result = await linkInstall(
     env,

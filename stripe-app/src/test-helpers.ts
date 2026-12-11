@@ -1,6 +1,7 @@
 // Test helpers: a stand-in for Foxhound's backend, answering each /api/stripe-app/* path in turn.
 
-import { Button, Link, TextField } from "@stripe/ui-extension-sdk/ui";
+import { getMockContextProps } from "@stripe/ui-extension-sdk/testing";
+import { Button, Link } from "@stripe/ui-extension-sdk/ui";
 
 // Stripe's SDK types its testing matchers on jest.Matchers; vitest's expect gets them here.
 declare module "vitest" {
@@ -51,11 +52,16 @@ export const summary = {
 };
 
 /** Type the link code into the panel's field, as the person does before pressing Confirm. */
-export const typeCode = (wrapper: { find: (type: typeof TextField) => unknown }, code: string) =>
-  (wrapper.find(TextField) as { trigger: (prop: "onChange", event: unknown) => void }).trigger(
-    "onChange",
-    { target: { value: code } },
-  );
+/** The approve link the mocked createOAuthState (test-setup.ts) makes for the default mock context: test mode. */
+export const APPROVE_URL =
+  "https://foxhoundapp.com/stripe-app/authorize?stripe_account=acct_1234&mode=test&state=st_1&code_challenge=ch_1&code_challenge_method=S256&redirect_uri=https%3A%2F%2Fdashboard.stripe.com%2Ftest%2Fapps-oauth%2Ffoxhound";
+
+/** The context the Dashboard hands the app when it brings the person back from foxhoundapp.com. */
+export const backFromApproving = (oauthContext: {
+  code?: string;
+  verifier?: string;
+  error?: string;
+}) => ({ ...getMockContextProps(), oauthContext });
 
 /** A Banner's words: its title and description are props, not text content. */
 export const bannerWords = (node: { props: { title?: unknown; description?: unknown } } | null) =>

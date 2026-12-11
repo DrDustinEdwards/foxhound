@@ -21,7 +21,13 @@ import { resolveConnection } from "~/lib/webhooks/lookups";
 
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 
-import { confirmLink, owningCaller, pendingClaim, type AppInstall } from "./link.server";
+import {
+  type ClaimProof,
+  confirmLink,
+  owningCaller,
+  pendingClaim,
+  type AppInstall,
+} from "./link.server";
 import {
   customerPanel,
   disputeReview,
@@ -154,20 +160,23 @@ const BACKFILL_WAIT_MS = 20_000;
 /** Runs work after the answer has gone out (the request's waitUntil). */
 type Defer = (work: Promise<unknown>) => void;
 
-/** The six digits the person typed into the app, from the body's code. Not signed: it is itself the secret. */
-function claimCode(body: unknown): string {
-  const code = (body as { code?: unknown }).code;
-  return typeof code === "string" ? code.replace(/\s/g, "").slice(0, 12) : "";
+/** The code /stripe-app/authorize gave and the app's PKCE verifier, from the body's code and verifier. Not signed:
+ *  together they are themselves the secret. */
+function claimProof(body: unknown): ClaimProof {
+  const { code, verifier } = body as { code?: unknown; verifier?: unknown };
+  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 200) : "");
+  return { code: text(code), verifier: text(verifier) };
 }
 
-/** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim with the code Foxhound
- *  showed them. Only this signed call attaches a Stripe account, so a forwarded link alone never can. Once attached, the account's last 30 days of
+/** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim with the code they got by
+ *  approving at /stripe-app/authorize. Only this signed call attaches a Stripe account, so a forwarded link alone
+ *  never can. Once attached, the account's last 30 days of
  *  failed payments and disputes are read, so the app's panels have them on the first look. */
 async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: Defer) {
   const result = await confirmLink(env, installOf(caller), {
     stripeUserId: caller.userId,
     accountName: accountName(body),
-    code: claimCode(body),
+    proof: claimProof(body),
   });
   if (!result) return reply({ error: "no_pending_link" }, 409);
   if ("wrongCode" in result) {
