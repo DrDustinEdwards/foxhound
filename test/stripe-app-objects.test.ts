@@ -113,7 +113,7 @@ describe("the Stripe App's detail panels", () => {
       nextStepAt: new Date(AT.getTime() + 2 * DAY).toISOString(),
       recoveredCents: null,
       recoveredAt: null,
-      path: "/recovery/payments/fp_new",
+      path: "/open?account=acc_1&to=%2Frecovery%2Fpayments%2Ffp_new",
       steps: [
         { label: "Card retry", at: AT.toISOString(), outcome: "Done" },
         {
@@ -197,7 +197,7 @@ describe("the Stripe App's detail panels", () => {
         currency: "usd",
         reason: "fraudulent",
         evidenceDeadline: new Date(AT.getTime() + 3 * DAY).toISOString(),
-        path: "/disputes/d_1",
+        path: "/open?account=acc_1&to=%2Fdisputes%2Fd_1",
       },
     ]);
     expect(await customerPanel(db, "acc_1", "cus_none")).toEqual({ recoveries: [], disputes: [] });

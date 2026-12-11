@@ -155,6 +155,7 @@ const detailRoutes = {
   auditRun: await import("~/routes/app/audit/run"),
   evidenceFile: await import("~/routes/app/disputes/file"),
   welcome: await import("~/routes/app/welcome"),
+  open: await import("~/routes/app/open"),
 };
 
 /** The id-bearing routes, keyed on the ACTING account's own row.
@@ -370,6 +371,29 @@ describe("the evidence file route serves the merchant's own stored file", () => 
     expect(await (served as Response).text()).toBe(
       "file evidence/acct_alpha/dsp_alph_1/receipt-alph-1.pdf",
     );
+  });
+});
+
+describe("/open, a link into one of the person's accounts", () => {
+  const open = (account: string) =>
+    callWithParams(
+      detailRoutes.open.loader,
+      contextFor(A, "Alpha Ltd"),
+      {},
+      `/open?account=${account}&to=/disputes/dsp_1`,
+    );
+
+  it("offers the switch to another account the person belongs to, by that account's name", async () => {
+    expect(await open(B)).toEqual({
+      accountId: B,
+      accountName: "Beta Ltd",
+      activeName: "Alpha Ltd",
+    });
+  });
+
+  it("is a 404 for an account the person does not belong to", async () => {
+    const refused = await open("acct_gamma").catch((thrown: unknown) => thrown);
+    expect((refused as Response).status).toBe(404);
   });
 });
 

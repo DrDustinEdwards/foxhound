@@ -196,6 +196,21 @@ describe("linking", () => {
     ).toEqual({ user_id: "u_owner", role: "owner" });
   });
 
+  it("puts the person who linked on the account it was linked to, and no one else", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO session (id, expires_at, token, updated_at, user_id, active_account_id) VALUES ('s_owner', 9e12, 't1', 1000, 'u_owner', 'a1'), ('s_member', 9e12, 't2', 1000, 'u_member', 'a1')",
+      )
+      .run();
+    const { accountId } = (await linkInstall("u_owner", "a1", sandbox)) as { accountId: string };
+    expect(
+      sqlite.prepare("SELECT id, active_account_id AS active FROM session ORDER BY id").all(),
+    ).toEqual([
+      { id: "s_member", active: "a1" },
+      { id: "s_owner", active: accountId },
+    ]);
+  });
+
   it("brings a reinstalled test install back to the test account it left, and never to another person's", async () => {
     const first = (await linkInstall("u_owner", "a1", sandbox)) as { accountId: string };
     sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 2000").run();

@@ -11,6 +11,7 @@ import { NARRATIVE_FIELD, evidenceFieldLabel } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail } from "~/lib/disputes/queries.server";
+import { openPath } from "~/lib/nav/open-path";
 import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
 import { paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
@@ -129,7 +130,7 @@ async function recoveriesWhere(
         r.status === "active" && waiting.length > 0 ? new Date(waiting[0]!).toISOString() : null,
       recoveredCents: paid?.cents ?? null,
       recoveredAt: iso(paid?.at ?? null),
-      path: `/recovery/payments/${r.id}`,
+      path: openPath(accountId, `/recovery/payments/${r.id}`),
       steps: own.map(panelStep).sort((a, b) => a.at.localeCompare(b.at)),
     };
   });
@@ -172,7 +173,7 @@ async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<Pan
     currency: d.currency,
     reason: d.reason,
     evidenceDeadline: iso(d.evidenceDeadline),
-    path: `/disputes/${d.id}`,
+    path: openPath(accountId, `/disputes/${d.id}`),
   }));
 }
 

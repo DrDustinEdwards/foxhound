@@ -12,6 +12,7 @@ import {
   accountMembers,
   accounts,
   getDb,
+  session,
   stripeAppLinkClaims,
   stripeAppUsers,
   stripeConnections,
@@ -219,6 +220,12 @@ async function linkInstall(
     if (isLiveAttachmentConflict(err)) return { ok: false, plan: { kind: "held_elsewhere" } };
     throw err;
   }
+  // The person who asked for this link lands in the account it was made on: a test install's account is new, and
+  // every page they open from Stripe next is about it.
+  await getDb(env)
+    .update(session)
+    .set({ activeAccountId: accountId })
+    .where(eq(session.userId, userId));
   return { ok: true, accountId };
 }
 

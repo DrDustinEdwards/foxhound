@@ -120,6 +120,7 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
     linked: true,
     livemode: caller.livemode,
     accountName: account?.name ?? null,
+    accountId: resolved.accountId,
   });
 }
 

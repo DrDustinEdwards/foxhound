@@ -19,8 +19,14 @@ export type { PanelDispute, PanelRecovery, PanelStep };
 export const FOXHOUND_ORIGIN = "https://foxhoundapp.com";
 
 export type FoxhoundStatus =
-  | { linked: true; livemode: boolean; accountName: string | null }
+  | { linked: true; livemode: boolean; accountName: string | null; accountId: string }
   | { linked: false; livemode: boolean; linkUrl: string; pendingEmail: string | null };
+
+/** A Foxhound page of the linked account. It goes by way of /open, which offers the switch when the person is on
+ *  another of their Foxhound accounts, so a settings link from a test install never opens the live account's. */
+export function accountPage(accountId: string, path: string): string {
+  return `${FOXHOUND_ORIGIN}/open?${new URLSearchParams({ account: accountId, to: path })}`;
+}
 
 /** Money as the backend sends it: one entry per currency, in the currency's minor unit. */
 export type Amount = { currency: string; cents: number };
