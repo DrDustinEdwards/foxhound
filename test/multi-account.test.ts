@@ -295,6 +295,13 @@ describe("the add-account route marks its OAuth state", () => {
     }
   }
 
+  it("sends a signed-out visitor to sign in and back to this page", async () => {
+    const res = await run();
+    expect(res.headers.get("location")).toBe(
+      `/login?next=${encodeURIComponent("/connect/additional")}`,
+    );
+  });
+
   it("encodes action add_account into both the state param and the cookie", async () => {
     seedAccount("acct_a", "Acme");
     seedMembership({ id: "m1", accountId: "acct_a", userId: USER });

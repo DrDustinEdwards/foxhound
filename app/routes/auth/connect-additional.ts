@@ -2,6 +2,7 @@ import { redirect } from "react-router";
 
 import { getDb } from "~/db";
 import { getSession, listMemberships } from "~/lib/auth";
+import { loginRedirectPath } from "~/lib/auth/next-path";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { buildConnectAuthorizeUrl } from "~/lib/stripe/connect";
 import { ADD_ACCOUNT_ACTION, buildConnectState } from "~/lib/stripe/connect-state";
@@ -13,7 +14,7 @@ import type { Route } from "./+types/connect-additional";
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const session = await getSession(env, request);
-  if (!session) throw redirect("/login");
+  if (!session) throw redirect(loginRedirectPath(new URL(request.url)));
 
   const db = getDb(env);
 

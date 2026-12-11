@@ -15,6 +15,7 @@ import "capsomer/panel.css";
 import "~/site-header.css";
 
 import { getDb, stripeConnections } from "~/db";
+import { loginRedirectPath } from "~/lib/auth/next-path";
 import {
   createAccountForUser,
   getSession,
@@ -49,7 +50,7 @@ export function meta() {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const session = await getSession(env, request);
-  if (!session) throw redirect("/login");
+  if (!session) throw redirect(loginRedirectPath(new URL(request.url)));
 
   const db = getDb(env);
   // THE ACTIVE ACCOUNT, not the earliest: the install the action starts attaches to the active one, so the name and connection state shown must be its.
@@ -91,7 +92,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export async function action({ request, context }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const session = await getSession(env, request);
-  if (!session) throw redirect("/login");
+  if (!session) throw redirect(loginRedirectPath(new URL(request.url)));
 
   const db = getDb(env);
   // Only "does this user hold ANY account" is read here, the same under every resolution; the active account is resolved below where it matters.

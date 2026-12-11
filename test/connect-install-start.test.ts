@@ -105,6 +105,16 @@ describe("the install link", () => {
 });
 
 describe("Connect Stripe", () => {
+  it("sends a signed-out visitor to sign in and back to this page", async () => {
+    harness.session = null;
+    for (const fn of [loader, action]) {
+      const res = (await call(fn, {}, "?place=test")) as Response;
+      expect(res.headers.get("location")).toBe(
+        `/login?next=${encodeURIComponent("/connect?place=test")}`,
+      );
+    }
+  });
+
   it("sends an owner to the install link with a state held in a cookie", async () => {
     signIn("u_owner");
     const res = (await call(action, { STRIPE_APP_INSTALL_URL: INSTALL })) as Response;
