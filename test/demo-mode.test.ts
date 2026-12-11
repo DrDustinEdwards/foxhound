@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { isAdminPath, resolvesToDemo } from "~/lib/auth/guards";
+import { resolvesToDemo } from "~/lib/auth/guards";
+import { isAdminPath } from "~/lib/nav/paths";
 import {
   BOLT_DEMO,
   DEMO_ACTIVE_ACCOUNT_COOKIE,

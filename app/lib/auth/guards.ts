@@ -20,18 +20,12 @@ import {
   resolveImpersonation,
 } from "~/lib/admin/impersonation.server";
 
-import { pagePathname } from "~/lib/nav/paths";
+import { isAdminPath } from "~/lib/nav/paths";
 
 import { listMemberships, resolveActiveMembershipFrom } from "./account";
 import { authContext } from "./context";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { getSession } from "./session";
-
-/** /admin always resolves from the real session, never the demo cookie. */
-export function isAdminPath(pathname: string): boolean {
-  const page = pagePathname(pathname);
-  return page === "/admin" || page.startsWith("/admin/");
-}
 
 /** Whether the demo cookie wins over the session for this request. */
 export function resolvesToDemo(

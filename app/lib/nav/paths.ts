@@ -8,3 +8,9 @@ export const ADD_ACCOUNT_PATH = "/connect/additional";
 export function pagePathname(pathname: string): string {
   return pathname.endsWith(".data") ? pathname.slice(0, -".data".length) : pathname;
 }
+
+/** The admin's pages. /admin always resolves from the real session, never the demo cookie, and takes the admin's own look. */
+export function isAdminPath(pathname: string): boolean {
+  const page = pagePathname(pathname);
+  return page === "/admin" || page.startsWith("/admin/");
+}

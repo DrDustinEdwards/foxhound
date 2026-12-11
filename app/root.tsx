@@ -30,6 +30,7 @@ import { PRELOADS } from "./lib/preloads";
 import { DEFAULT_THEME } from "./lib/theme";
 import { usePageHydrates, usePrivatePage } from "./lib/page-hydrates";
 import { resolveThemeForRequest } from "./lib/theme.server";
+import { isAdminPath } from "./lib/nav/paths";
 
 export function meta({ error }: Route.MetaArgs) {
   return [{ title: error ? `${errorWords(error, false).title} | Foxhound` : "Foxhound" }];
@@ -81,7 +82,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // and its links' line on hover) in Capsomer's lowest layer (capbase) for the whole page, so a link
   // outside a .fh-cap wrapper is Foxhound's link. Foxhound's own unlayered :root tokens still win where
   // they share a name. The admin has its own look (app/admin.css), so it takes no site.
-  const admin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const admin = isAdminPath(pathname);
   return (
     <html
       lang="en"
