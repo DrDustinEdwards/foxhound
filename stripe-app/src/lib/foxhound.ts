@@ -19,6 +19,9 @@ import type {
 
 export const FOXHOUND_ORIGIN = "https://foxhoundapp.com";
 
+/** Foxhound's amber, behind the brand icon on every view's header. */
+export const BRAND_COLOR = "#f0b429";
+
 /** A Foxhound page of the linked account. It goes by way of /open, which offers the switch when the person is on
  *  another of their Foxhound accounts, so a settings link from a test install never opens the live account's. */
 export function accountPage(accountId: string, path: string): string {

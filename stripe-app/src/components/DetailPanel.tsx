@@ -3,8 +3,8 @@ import { Box, ContextView } from "@stripe/ui-extension-sdk/ui";
 import type { ReactNode } from "react";
 
 import type { PanelDispute } from "../../../app/lib/stripe-app/panel-types";
-import { BRAND_COLOR } from "../views/Home";
 import BrandIcon from "../views/brand_icon.svg";
+import { BRAND_COLOR } from "../lib/foxhound";
 import { Fetched, type FetchedProps } from "./Fetched";
 import { LinkGate } from "./LinkPanel";
 import { DisputeReview } from "./DisputeReview";

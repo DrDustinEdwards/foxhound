@@ -1,7 +1,7 @@
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Link, SettingsView } from "@stripe/ui-extension-sdk/ui";
 
-import { linked, mockBackend, settle, unlinked } from "../test-helpers";
+import { linked, mockBackend, settle, signInView, unlinked } from "../test-helpers";
 import Settings, { SETTINGS_PAGES } from "./Settings";
 
 async function shown(replies: Parameters<typeof mockBackend>[0]) {
@@ -27,8 +27,8 @@ describe("the settings view", () => {
     expect(unnamed.find(SettingsView)).toContainText("Linked to your Foxhound account");
   });
 
-  it("offers the link when not linked", async () => {
+  it("is Stripe's sign-in view when not linked", async () => {
     const wrapper = await shown({ status: [{ body: unlinked() }] });
-    expect(wrapper.findAll(Link).map((l) => l.text)).toEqual(["Sign in to Foxhound"]);
+    expect(signInView(wrapper).props.primaryAction!.label).toBe("Sign in");
   });
 });

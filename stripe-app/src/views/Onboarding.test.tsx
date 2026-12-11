@@ -1,14 +1,13 @@
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
-import { Banner, OnboardingView } from "@stripe/ui-extension-sdk/ui";
+import { OnboardingView } from "@stripe/ui-extension-sdk/ui";
 
 import {
-  bannerWords,
-  button,
+  APPROVE_URL,
+  backFromApproving,
   linked,
   mockBackend,
   settle,
-  APPROVE_URL,
-  backFromApproving,
+  signInView,
   unlinked,
 } from "../test-helpers";
 import Onboarding from "./Onboarding";
@@ -17,51 +16,42 @@ async function view(body: unknown, status = 200) {
   mockBackend({ status: [{ status, body }] });
   const { wrapper, update } = render(<Onboarding {...getMockContextProps()} />);
   await settle(update);
-  return wrapper.find(OnboardingView)!;
+  return wrapper;
 }
 
-const steps = (node: Awaited<ReturnType<typeof view>>) =>
-  node.props.tasks.map((t: { status?: string }) => t.status);
+const steps = (node: { props: { tasks: { title: string; status?: string }[] } }) =>
+  node.props.tasks.map((t) => [t.title, t.status]);
 
 describe("the onboarding view", () => {
-  it("starts at sign-in", async () => {
-    const node = await view(unlinked());
-    expect(steps(node)).toEqual(["in-progress", "not-started"]);
-    expect(node.props.completed).toBe(false);
-    expect(node).toContainText("Sign in to Foxhound");
+  it("is Stripe's sign-in view while unlinked: sign in first, then Confirm once a sign-in has asked", async () => {
+    expect(signInView(await view(unlinked())).props.primaryAction!.label).toBe("Sign in");
+    const asked = signInView(await view(unlinked("d@example.com")));
+    expect(asked.props.description).toContain("d@example.com asked to link");
+    expect(asked.props.primaryAction!.href).toBe(APPROVE_URL);
   });
 
-  it("moves to confirm once a sign-in has asked", async () => {
-    const node = await view(unlinked("d@example.com"));
-    expect(steps(node)).toEqual(["complete", "in-progress"]);
-    expect(bannerWords(node.find(Banner))).toContain("d@example.com asked to link");
-  });
-
-  it("confirms from the step, and checks again on request", async () => {
-    const calls = mockBackend({
-      status: [{ body: unlinked() }, { body: unlinked("d@example.com") }],
-    });
+  it("names the real steps while loading, and completes once linked, also straight back from approving", async () => {
+    mockBackend({ status: [{ body: linked }] });
     const { wrapper, update } = render(<Onboarding {...getMockContextProps()} />);
+    const loading = wrapper.find(OnboardingView)!;
+    expect(loading.props.pending).toBe(true);
+    expect(steps(loading)).toEqual([
+      ["Sign in on foxhoundapp.com and approve the install", "in-progress"],
+      ["Confirm the link here", "not-started"],
+    ]);
     await settle(update);
-    button(wrapper, "signed in")!.trigger("onPress");
-    await settle(update);
-    expect(calls.map((c) => c.path)).toEqual(["status", "status"]);
-    expect(button(wrapper, "Confirm")!.props.href).toBe(APPROVE_URL);
-    // Back from approving on foxhoundapp.com, the step confirms by itself.
+    const done = wrapper.find(OnboardingView)!;
+    expect(done.props.completed).toBe(true);
+    expect(steps(done).map(([, s]) => s)).toEqual(["complete", "complete"]);
+
     mockBackend({ status: [{ body: unlinked("d@example.com") }], confirm: [{ body: linked }] });
     const back = render(<Onboarding {...backFromApproving({ code: "co_1", verifier: "ve_1" })} />);
     await settle(back.update);
     expect(back.wrapper.find(OnboardingView)!.props.completed).toBe(true);
   });
 
-  it("completes once linked", async () => {
-    const node = await view(linked);
-    expect(steps(node)).toEqual(["complete", "complete"]);
-    expect(node.props.completed).toBe(true);
-  });
-
   it("shows a refusal as the step's error", async () => {
-    const node = await view({ error: "not_configured" }, 503);
+    const node = (await view({ error: "not_configured" }, 503)).find(OnboardingView)!;
     expect(node.props.error).toMatch("isn't ready");
   });
 });

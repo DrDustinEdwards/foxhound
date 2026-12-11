@@ -3,10 +3,8 @@ import { Box, ContextView } from "@stripe/ui-extension-sdk/ui";
 
 import { LinkGate } from "../components/LinkPanel";
 import { Summary } from "../components/Summary";
-import { accountPage } from "../lib/foxhound";
+import { accountPage, BRAND_COLOR } from "../lib/foxhound";
 import BrandIcon from "./brand_icon.svg";
-
-export const BRAND_COLOR = "#f0b429";
 
 /** stripe.dashboard.home.overview: whether this account is linked to Foxhound, the way to link it, and once linked
  *  the console's headline figures and a link to the linked account's console. */

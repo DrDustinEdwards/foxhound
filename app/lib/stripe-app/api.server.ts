@@ -15,7 +15,6 @@ import Stripe from "stripe";
 import { accounts, getDb, type Db } from "~/db";
 import { DISPUTE_URGENT_HOURS } from "~/lib/dashboard/console";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
-import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { backfillConnection } from "~/lib/webhooks/missed-events.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
@@ -119,13 +118,8 @@ const installOf = (caller: StripeAppCaller): AppInstall => ({
   livemode: caller.livemode,
 });
 
-/** Where a person starts linking: Foxhound's connect page, which signs them in and sends them to approve the app on
- *  Stripe. */
-const CONNECT_URL = `${SITE_ORIGIN}/connect`;
-
 /** POST /api/stripe-app/status: whether this Stripe account, in this mode, is linked to a Foxhound account. When it
- *  is not: where to start linking (/connect), and the email of a sign-in that has approved the app and is waiting
- *  for this app to confirm. */
+ *  is not: the email of a sign-in that has approved the app and is waiting for this app to confirm. */
 async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
   const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
   if (!resolved) {
@@ -133,7 +127,6 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
     return reply({
       linked: false,
       livemode: caller.livemode,
-      linkUrl: CONNECT_URL,
       pendingEmail: claim?.email ?? null,
     } satisfies PanelStatus);
   }
