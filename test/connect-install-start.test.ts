@@ -188,6 +188,28 @@ describe("Connect Stripe", () => {
     expect(await call(loader, {}, "?installed=1&stripe=evil.example/x")).toMatchObject({
       appUrl: "https://dashboard.stripe.com/apps/installed/foxhound",
     });
-    expect(await call(loader, {})).toMatchObject({ places: [], installed: false });
+    expect(await call(loader, {})).toMatchObject({ places: [], installed: false, code: null });
+  });
+
+  it("shows the waiting install's code to the sign-in that asked, and to no one else", async () => {
+    const { requestLink } = await import("~/lib/stripe-app/link.server");
+    sqlite
+      .prepare(
+        "INSERT INTO session (id, expires_at, token, updated_at, user_id) VALUES ('s_u_owner', 9e12, 't1', 1000, 'u_owner'), ('s_u_member', 9e12, 't2', 1000, 'u_member')",
+      )
+      .run();
+    const install = { stripeAccountId: "acct_1Ab", livemode: true };
+    await requestLink({} as Env, "u_owner", "a1", install, "sealed-tokens", "s_u_owner");
+    const { code } = sqlite.prepare("SELECT code FROM stripe_app_link_claims").get() as {
+      code: string;
+    };
+    const waiting = "?installed=1&stripe=acct_1Ab";
+    signIn("u_owner");
+    expect(await call(loader, {}, waiting)).toMatchObject({ code });
+    // Not for the same account's test install, nor without the page's installed flag.
+    expect(await call(loader, {}, `${waiting}&test=1`)).toMatchObject({ code: null });
+    expect(await call(loader, {}, "?stripe=acct_1Ab")).toMatchObject({ code: null });
+    signIn("u_member");
+    expect(await call(loader, {}, waiting)).toMatchObject({ code: null });
   });
 });

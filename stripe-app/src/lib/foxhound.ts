@@ -1,7 +1,8 @@
 // Foxhound's backend, as the app sees it: the Worker's /api/stripe-app/* routes (app/lib/stripe-app/api.server.ts).
-// Each call carries a Stripe signature for this Dashboard user and account; the backend rebuilds the signed payload
-// from the body's livemode, user_id and account_id, so those three fields are the signed ones; anything else in the body is
-// unsigned detail.
+// Each call carries a Stripe signature for this Dashboard user and account, made for that one call: it also signs
+// the route and the object or dispute the call is about, so a signature cannot be sent with another call. The
+// backend rebuilds the signed payload from the path and the body's livemode, user_id, account_id and object_id or
+// dispute_id; anything else in the body is unsigned detail.
 
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import fetchStripeSignature from "@stripe/ui-extension-sdk/signature";
@@ -41,7 +42,7 @@ type FoxhoundSummary = {
   disputesDueSoonHours: number;
 };
 
-/** A refusal from the backend, by its error code (not_configured, no_pending_link, link_refused, ...). */
+/** A refusal from the backend, by its error code (not_configured, no_pending_link, wrong_code, link_refused, ...). */
 export class FoxhoundError extends Error {
   constructor(
     readonly code: string,
@@ -65,7 +66,11 @@ async function call<T>(
   extra: Record<string, string> = {},
 ): Promise<T> {
   const livemode = context.environment.mode === "live";
-  const signature = await fetchStripeSignature({ livemode });
+  const signature = await fetchStripeSignature({
+    livemode,
+    route: path,
+    object: extra.object_id ?? extra.dispute_id ?? "",
+  });
   const res = await fetch(`${FOXHOUND_ORIGIN}/api/stripe-app/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "Stripe-Signature": signature },
@@ -85,10 +90,12 @@ async function call<T>(
 export const fetchStatus = (context: ExtensionContextValue) =>
   call<FoxhoundStatus>("status", context);
 
-/** Attach the waiting link request. Only this signed call can, so a forwarded link alone never does. */
-export const confirmLink = (context: ExtensionContextValue) =>
+/** Attach the waiting link request, with the code Foxhound showed the person who asked. Only this signed call can,
+ *  so a forwarded link alone never does. */
+export const confirmLink = (context: ExtensionContextValue, code: string) =>
   call<FoxhoundStatus>("confirm", context, {
     account_name: context.userContext.account.name ?? "",
+    code,
   });
 
 /** The linked account's headline figures; refused with not_linked when the account is not linked. */

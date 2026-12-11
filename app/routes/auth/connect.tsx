@@ -29,6 +29,7 @@ import {
   installPlaces,
   isInstallPlace,
 } from "~/lib/stripe-app/install";
+import { claimCodeFor } from "~/lib/stripe-app/link.server";
 import { buildConnectState, CONNECT_ACTION } from "~/lib/stripe/connect-state";
 import { activeConnectionWhere, isTestAccount } from "~/lib/stripe/connections.server";
 import { setOAuthStateCookie } from "~/lib/stripe/state-cookie";
@@ -70,6 +71,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const params = new URL(request.url).searchParams;
+  const installed = params.get("installed") === "1";
+  const testInstall = params.get("test") === "1";
   return {
     hasAccount: Boolean(membership),
     accountName: membership?.accountName ?? null,
@@ -82,8 +85,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // Where the app can be installed from here: live mode, and Stripe's two test places when their links are set.
     places: installPlaces(env),
     // Approved on Stripe and waiting for the merchant to confirm in the app (app/routes/stripe-app/installed.ts).
-    installed: params.get("installed") === "1",
-    appUrl: installedAppUrl(params.get("stripe"), params.get("test") === "1"),
+    installed,
+    // The code the app asks for, read for this sign-in's own waiting request and no one else's. Null once the
+    // request is confirmed, expired or out of tries.
+    code: installed
+      ? await claimCodeFor(
+          env,
+          { stripeAccountId: params.get("stripe") ?? "", livemode: !testInstall },
+          { userId: session.user.id, sessionId: session.session.id },
+        )
+      : null,
+    appUrl: installedAppUrl(params.get("stripe"), testInstall),
     error: params.get("error"),
   };
 }
@@ -286,15 +298,34 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
 
   // Approved on Stripe: the last step is in the app, where the merchant sees whose sign-in asked.
   if (loaderData.installed) {
+    const { code } = loaderData;
     return (
       <ConnectFrame>
         <ConnectHeading
           title="One more step in Stripe"
-          subtitle="Open Foxhound in your Stripe Dashboard and press Confirm. Foxhound links your account once you do."
+          subtitle={
+            code
+              ? "Open Foxhound in your Stripe Dashboard, type this code and press Confirm. Foxhound links your account once you do."
+              : "This request is no longer waiting. If Foxhound in your Stripe Dashboard still asks for a code, connect again to get a new one."
+          }
         />
+        {code ? (
+          <p className="fh-connect-code" aria-label={`Your code is ${code.split("").join(" ")}`}>
+            {code.slice(0, 3)} {code.slice(3)}
+          </p>
+        ) : null}
         <p className="fh-auth-after fh-small">
-          <a href={loaderData.appUrl}>Open Foxhound in Stripe</a>
+          {code ? (
+            <a href={loaderData.appUrl}>Open Foxhound in Stripe</a>
+          ) : (
+            <AuthLink to="/connect">Connect again</AuthLink>
+          )}
         </p>
+        {code ? (
+          <p className="fh-center fh-small fh-quiet">
+            The code works for 30 minutes and only for you. Don&apos;t share it.
+          </p>
+        ) : null}
       </ConnectFrame>
     );
   }

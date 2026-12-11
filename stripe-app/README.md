@@ -9,9 +9,11 @@ and Connect Stripe sends them to one of the app's three public install links fro
 live mode (`STRIPE_APP_INSTALL_URL`), the merchant's test mode (`STRIPE_APP_TEST_INSTALL_URL`) or a sandbox
 (`STRIPE_APP_SANDBOX_INSTALL_URL`). Each place has its own publishing key and webhook endpoint (`env.d.ts`); Stripe's
 reviewers test in test mode. Stripe sends the browser back to `/stripe-app/installed`, which exchanges the
-code for the install's tokens and only records the ask to link. The merchant then confirms in the app, after seeing
-whose sign-in asked, so a forwarded link alone never attaches a Stripe account. The install's tokens expire hourly and
-are refreshed by `app/lib/stripe-app/tokens.server.ts`.
+code for the install's tokens and only records the ask to link, and foxhoundapp.com shows the person a six-digit code.
+The merchant then confirms in the app with that code, after seeing whose sign-in asked, so a forwarded link alone never
+attaches a Stripe account and the Stripe user who confirms is the person who asked. Every call the app makes is signed
+for its one route and object (`src/lib/foxhound.ts`). The install's tokens expire hourly and are refreshed by
+`app/lib/stripe-app/tokens.server.ts`.
 
 - `pnpm install`, then `pnpm run check` (typecheck, then vitest at 100% coverage). CI runs the same.
 - `stripe apps start` previews the views in a Dashboard you are signed in to (Stripe CLI with the apps plugin).

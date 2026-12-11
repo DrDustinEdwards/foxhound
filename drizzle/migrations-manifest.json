@@ -103,6 +103,7 @@
     "0102_stripe_app_claim_token.sql": "2707afc91224d629d88623db8487c4ffb7fa950ebfda55f19a742b4642113230",
     "0103_payment_kind.sql": "9f4eb0f3833d918e41ea5808f191b55e793a8274ba84655f3efd4b4bf656c01a",
     "0104_one_time_emails_switch.sql": "a1ad7d3b727ee293fc55b124aaa0b14834ed5722c30bf5762824c621a66e7e90",
-    "0105_link_claim_session.sql": "b59bf8cb5cde3e3f25ee7e640744aac1051066e38cbe91fe40e9ea8fc55e6c5b"
+    "0105_link_claim_session.sql": "b59bf8cb5cde3e3f25ee7e640744aac1051066e38cbe91fe40e9ea8fc55e6c5b",
+    "0106_link_claim_code.sql": "e9a5d46472f34ae2cfe4768aa045d1387ee63337e61e555896f6c41988f4f113"
   }
 }

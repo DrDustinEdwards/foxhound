@@ -53,7 +53,7 @@ vi.mock("~/lib/disputes/owner-approval.server", () => ({
 const { stripeAppReply: reply, signedPayload } = await import("~/lib/stripe-app/api.server");
 const stripeAppReply = (request: Request, env: Env, pathname: string) =>
   reply(request, env, pathname, (work) => void work);
-const { requestLink } = await import("~/lib/stripe-app/link.server");
+const { pendingClaim, requestLink } = await import("~/lib/stripe-app/link.server");
 const schema = await import("~/db/schema");
 const { user } = await import("~/db");
 
@@ -66,9 +66,15 @@ const PATH = "/api/stripe-app/status";
 const caller = { userId: "usr_1", stripeAccountId: "acct_m", livemode: true };
 const body = { livemode: true, user_id: "usr_1", account_id: "acct_m" };
 
-async function signed(fields = caller, secret = SECRET): Promise<string> {
+/** The signature the app makes for one call: by `fields`' Stripe user, for one route and what it is about. */
+async function signed(
+  fields = caller,
+  secret = SECRET,
+  route = "status",
+  object = "",
+): Promise<string> {
   return Stripe.webhooks.generateTestHeaderStringAsync({
-    payload: signedPayload(fields),
+    payload: signedPayload(fields, route, object),
     secret,
   });
 }
@@ -88,7 +94,10 @@ function post(json: unknown, signature: string, path = PATH): Request {
 async function ask(path: string, extra: object, fields = caller) {
   const url = `/api/stripe-app/${path}`;
   const json = { ...body, livemode: fields.livemode, user_id: fields.userId, ...extra };
-  return stripeAppReply(post(json, await signed(fields), url), env, url);
+  const { object_id, dispute_id } = extra as { object_id?: unknown; dispute_id?: unknown };
+  const about = object_id ?? dispute_id;
+  const signature = await signed(fields, SECRET, path, typeof about === "string" ? about : "");
+  return stripeAppReply(post(json, signature, url), env, url);
 }
 
 async function seed() {
@@ -173,9 +182,13 @@ describe("/api/stripe-app/*", () => {
     const test = { ...caller, stripeAccountId: "acct_s", livemode: false };
     // account_name is the unsigned detail the app adds on confirm.
     const testBody = { ...body, account_id: "acct_s", livemode: false, account_name: " Acme Co " };
-    const confirm = async () =>
-      stripeAppReply(post(testBody, await signed(test), CONFIRM), env, CONFIRM);
-    expect((await confirm()).status).toBe(409);
+    const confirm = async (code: string) =>
+      stripeAppReply(
+        post({ ...testBody, code }, await signed(test, SECRET, "confirm"), CONFIRM),
+        env,
+        CONFIRM,
+      );
+    expect((await confirm("000000")).status).toBe(409);
 
     await (harness.db as ReturnType<typeof createInMemoryDb>["db"])
       .insert(user)
@@ -194,13 +207,27 @@ describe("/api/stripe-app/*", () => {
     });
 
     const forged = await stripeAppReply(
-      post(testBody, await signed(caller), CONFIRM),
+      post(testBody, await signed(caller, SECRET, "confirm"), CONFIRM),
       env,
       CONFIRM,
     );
     expect(forged.status).toBe(401);
+    // The signature the same Stripe user's status call carried does not confirm.
+    const replayed = await stripeAppReply(
+      post(testBody, await signed(test), CONFIRM),
+      env,
+      CONFIRM,
+    );
+    expect(replayed.status).toBe(401);
+    // Nor does a confirm without the code Foxhound showed the person who asked.
+    const claim = await pendingClaim(env, { stripeAccountId: "acct_s", livemode: false });
+    const code = claim!.code!;
+    const wrong = await confirm(code === "000000" ? "000001" : "000000");
+    expect(wrong.status).toBe(409);
+    expect(await wrong.json()).toEqual({ error: "wrong_code" });
     expect(harness.backfills).toEqual([]);
-    const res = await confirm();
+    // The code as a person types it, with a space in the middle.
+    const res = await confirm(`${code.slice(0, 3)} ${code.slice(3)}`);
     expect(res.status).toBe(200);
     // The history of the linked account is read once, before the answer.
     expect(harness.backfills).toEqual([{ stripeUserId: "acct_s", livemode: false }]);
@@ -246,7 +273,11 @@ describe("/api/stripe-app/*", () => {
       attributionKind: "foxhound_retry",
     });
     const SUMMARY = "/api/stripe-app/summary";
-    const res = await stripeAppReply(post(body, await signed(), SUMMARY), env, SUMMARY);
+    const res = await stripeAppReply(
+      post(body, await signed(caller, SECRET, "summary"), SUMMARY),
+      env,
+      SUMMARY,
+    );
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await res.json()).toEqual({
@@ -262,7 +293,7 @@ describe("/api/stripe-app/*", () => {
 
     const test = { ...caller, livemode: false };
     const unlinked = await stripeAppReply(
-      post({ ...body, livemode: false }, await signed(test), SUMMARY),
+      post({ ...body, livemode: false }, await signed(test, SECRET, "summary"), SUMMARY),
       env,
       SUMMARY,
     );
@@ -430,7 +461,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
     const res = await stripeAppReply(
       post(
         { ...body, livemode: false, dispute_id: "d_1" },
-        await signed(unlinked),
+        await signed(unlinked, SECRET, "dispute", "d_1"),
         "/api/stripe-app/dispute",
       ),
       env,
@@ -608,6 +639,28 @@ describe("the gateway", () => {
     expect(refuseCrossSite(crossSite(PATH))?.status).toBe(403);
     const worker = readFileSync(new URL("../workers/app.ts", import.meta.url), "utf8");
     expect(worker).toContain('crossSiteExempt: ["/api/auth/", "/api/stripe-app/"]');
+  });
+
+  it("takes a signature only for the route and the object it was made for", async () => {
+    await seed();
+    const url = (route: string) => `/api/stripe-app/${route}`;
+    const send = async (route: string, extra: object, signature: string) =>
+      (await stripeAppReply(post({ ...body, ...extra }, signature, url(route)), env, url(route)))
+        .status;
+    const forDispute = await signed(caller, SECRET, "dispute", "d_1");
+    // Accepted, and then no such dispute.
+    expect(await send("dispute", { dispute_id: "d_1" }, forDispute)).toBe(404);
+    // Reading a dispute does not sign its approval, or another dispute's read.
+    expect(await send("approve", { dispute_id: "d_1" }, forDispute)).toBe(401);
+    expect(await send("dispute", { dispute_id: "d_other" }, forDispute)).toBe(401);
+    const forInvoice = await signed(caller, SECRET, "invoice", "in_1");
+    expect(await send("invoice", { object_id: "in_2" }, forInvoice)).toBe(401);
+    expect(await send("summary", {}, forInvoice)).toBe(401);
+    // An object that is not text is signed as none.
+    expect(await send("invoice", { object_id: 7 }, await signed(caller, SECRET, "invoice"))).toBe(
+      400,
+    );
+    expect(harness.approvals).toEqual([]);
   });
 
   it("answers no unsigned cross-site call on any route under the exempt prefix", async () => {

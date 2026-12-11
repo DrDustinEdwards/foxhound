@@ -2,8 +2,10 @@
 // The extension runs in a sandboxed iframe whose origin is null, so every answer allows any origin (Stripe's
 // build-backend guide) and carries no cookie: who is asking is proved by the Stripe-Signature header alone, which
 // Stripe makes for the installing account's signed-in user with the app's signing secret (fetchStripeSignature).
-// The signed payload is { livemode, user_id, account_id } in that order; the extension sends the same fields in its
-// body, so the payload is rebuilt from them here and never from the raw body.
+// The signed payload is { livemode, route, object, user_id, account_id } in that order: route is the call's name
+// (status, approve, ...) and object the Stripe object or dispute it is about, or "" for a call about none. So a
+// signature made for one call cannot be sent with another, and one made for a read cannot approve. The payload is
+// rebuilt here from the path and the body's fields, never from the raw body.
 
 import { readJson } from "@dustinedwards/site-runtime/body";
 import { withTimeout } from "@dustinedwards/site-runtime/time";
@@ -67,23 +69,32 @@ function readSignedFields(body: unknown): StripeAppCaller | null {
   return { userId: user_id, stripeAccountId: account_id, livemode };
 }
 
+/** What a call is about, from its body: the Stripe object a panel is open on, or Foxhound's dispute id. */
+function objectOf(body: unknown): string {
+  const { object_id, dispute_id } = body as Record<string, unknown>;
+  const id = object_id ?? dispute_id ?? "";
+  return typeof id === "string" ? id : "";
+}
+
 /** The exact string fetchStripeSignature signed: the extension's own fields first, then user_id and account_id. */
-export function signedPayload(caller: StripeAppCaller): string {
+export function signedPayload(caller: StripeAppCaller, route: string, object = ""): string {
   return JSON.stringify({
     livemode: caller.livemode,
+    route,
+    object,
     user_id: caller.userId,
     account_id: caller.stripeAccountId,
   });
 }
 
 async function verifyStripeAppSignature(
-  caller: StripeAppCaller,
+  payload: string,
   signature: string,
   secret: string,
 ): Promise<boolean> {
   try {
     return await Stripe.webhooks.signature!.verifyHeaderAsync(
-      signedPayload(caller),
+      payload,
       signature,
       secret,
       SIGNATURE_TOLERANCE_SECONDS,
@@ -143,15 +154,25 @@ const BACKFILL_WAIT_MS = 20_000;
 /** Runs work after the answer has gone out (the request's waitUntil). */
 type Defer = (work: Promise<unknown>) => void;
 
-/** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim. Only this signed call
- *  attaches a Stripe account, so a forwarded link alone never can. Once attached, the account's last 30 days of
+/** The six digits the person typed into the app, from the body's code. Not signed: it is itself the secret. */
+function claimCode(body: unknown): string {
+  const code = (body as { code?: unknown }).code;
+  return typeof code === "string" ? code.replace(/\s/g, "").slice(0, 12) : "";
+}
+
+/** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim with the code Foxhound
+ *  showed them. Only this signed call attaches a Stripe account, so a forwarded link alone never can. Once attached, the account's last 30 days of
  *  failed payments and disputes are read, so the app's panels have them on the first look. */
 async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: Defer) {
   const result = await confirmLink(env, installOf(caller), {
     stripeUserId: caller.userId,
     accountName: accountName(body),
+    code: claimCode(body),
   });
   if (!result) return reply({ error: "no_pending_link" }, 409);
+  if ("wrongCode" in result) {
+    return reply(result.left > 0 ? { error: "wrong_code" } : { error: "code_locked" }, 409);
+  }
   if (!result.ok) return reply({ error: "link_refused", reason: result.plan.kind }, 409);
   // The answer waits for that read, so the panels the merchant sees next already hold their failed payments and
   // disputes rather than zeros; a long history stops holding the answer after BACKFILL_WAIT_MS and finishes behind it.
@@ -180,8 +201,8 @@ async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
   });
 }
 
-/** The Stripe object a detail panel is open on, from the body's object_id: not signed, and needing no signature,
- *  because every read under it is scoped to the signed caller's own connection. */
+/** The Stripe object a detail panel is open on, from the body's object_id. Every read under it is scoped to the
+ *  signed caller's own connection. */
 function objectId(body: unknown, prefixes: readonly string[]): string | null {
   const id = (body as { object_id?: unknown }).object_id;
   return typeof id === "string" && prefixes.some((p) => id.startsWith(p)) && id.length <= 255
@@ -203,7 +224,7 @@ const panelRoute =
     return reply(await read(getDb(env), scope, id));
   };
 
-/** Foxhound's own dispute id from the body: like an object id, unsigned and scoped to the caller's connection. */
+/** Foxhound's own dispute id from the body: like an object id, scoped to the caller's connection. */
 function disputeIdOf(body: unknown): string | null {
   const id = (body as { dispute_id?: unknown }).dispute_id;
   return typeof id === "string" && /^[\w-]{1,64}$/.test(id) ? id : null;
@@ -275,7 +296,8 @@ export async function stripeAppReply(
 ): Promise<Response> {
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers: CORS_HEADERS });
-  const handler = ROUTES[pathname.slice(STRIPE_APP_PREFIX.length)];
+  const route = pathname.slice(STRIPE_APP_PREFIX.length);
+  const handler = ROUTES[route];
   if (!handler) return reply({ error: "not_found" }, 404);
   if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
   // Fail closed until the app's signing secret is set: nothing here answers an unsigned caller.
@@ -292,7 +314,8 @@ export async function stripeAppReply(
   const caller = readSignedFields(body);
   if (!caller) return reply({ error: "bad_request" }, 400);
   const signature = request.headers.get("stripe-signature") ?? "";
-  if (!(await verifyStripeAppSignature(caller, signature, secret))) {
+  const payload = signedPayload(caller, route, objectOf(body));
+  if (!(await verifyStripeAppSignature(payload, signature, secret))) {
     return reply({ error: "invalid_signature" }, 401);
   }
   return handler(env, caller, body, defer);

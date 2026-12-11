@@ -2,11 +2,13 @@
 // as an owner (/connect), approves the app on Stripe, and Stripe sends the browser to /stripe-app/installed with a
 // code; that exchange is the first half (requestLink): it records a claim holding the install's tokens. Nothing is
 // attached yet. The attach happens when the app, back in the Dashboard, confirms the claim with a signed call from
-// that Stripe account, after showing whose sign-in asked (confirmLink). A live install joins the person's active
+// that Stripe account, after showing whose sign-in asked (confirmLink). The confirm must carry the six-digit code
+// Foxhound showed the person who asked, so the Stripe user who confirms is that person and not someone else on the
+// Stripe account: the confirmer is recorded as the claim's sign-in and may then approve as its owner. A live install joins the person's active
 // account, which they must own and which must not be a test account. An install in test mode or a sandbox gets its
 // own new account, billing exempt with customer emails off, so test data never sits beside a live merchant's.
 
-import { and, desc, eq, exists, gt, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, exists, gt, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 
 import {
   accountMembers,
@@ -33,6 +35,27 @@ import { resolveConnection } from "~/lib/webhooks/lookups";
 /** A claim is good for 30 minutes: long enough to open the app and confirm, short enough that a forgotten one goes
  *  stale. */
 const CLAIM_MAX_AGE_MS = 30 * 60_000;
+
+/** Confirms a claim takes before it is deleted. Five tries at six digits is one chance in 200,000 of a guess. */
+export const CLAIM_CODE_MAX_ATTEMPTS = 5;
+
+/** Six digits, each equally likely. */
+function newClaimCode(): string {
+  // 2^32 is not a multiple of a million, so the few values past the last whole million are drawn again.
+  const limit = 4_294_000_000;
+  const draw = new Uint32Array(1);
+  do crypto.getRandomValues(draw);
+  while (draw[0] >= limit);
+  return String(draw[0] % 1_000_000).padStart(6, "0");
+}
+
+/** Whether two codes are the same, in time that does not depend on where they differ. */
+function sameCode(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 export interface AppInstall {
   stripeAccountId: string;
@@ -236,6 +259,8 @@ export async function requestLink(
     activeAccountId,
     sessionId,
     stripeToken,
+    code: newClaimCode(),
+    codeAttempts: 0,
     createdAt: new Date(),
   };
   // Other installs' expired claims go now, not at the nightly sweep.
@@ -277,6 +302,7 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
       activeAccountId: stripeAppLinkClaims.activeAccountId,
       sessionId: stripeAppLinkClaims.sessionId,
       stripeToken: stripeAppLinkClaims.stripeToken,
+      code: stripeAppLinkClaims.code,
       email: user.email,
     })
     .from(stripeAppLinkClaims)
@@ -306,17 +332,58 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
   return row ?? null;
 }
 
-/** The app's side, from a verified signed call for this install: attach the fresh claim and clear it. The Stripe user
- *  who confirmed is recorded as the claim's Foxhound sign-in (stripeAppUsers). Null when there is no fresh claim to
- *  confirm. */
+/** The code the page shows the person who just asked: their own fresh claim's, for this install and sign-in session.
+ *  Null when there is none, so a link to the page shows no one else's code. */
+export async function claimCodeFor(
+  env: Env,
+  install: AppInstall,
+  asker: { userId: string; sessionId: string },
+): Promise<string | null> {
+  const claim = await pendingClaim(env, install);
+  return claim?.userId === asker.userId && claim.sessionId === asker.sessionId ? claim.code : null;
+}
+
+/** A confirm with the wrong code: `left` is how many more this claim takes, and at none the claim is gone. */
+type WrongCode = { ok: false; wrongCode: true; left: number };
+
+/** Count a confirm against the claim's code, and say whether it was the right one. The count is taken before the
+ *  code is compared, in one statement, so confirms sent at once cannot each get a free guess. */
+async function tryClaimCode(
+  env: Env,
+  claim: { id: string; code: string | null },
+  code: string,
+): Promise<{ right: true } | { right: false; left: number }> {
+  const db = getDb(env);
+  const [counted] = await db
+    .update(stripeAppLinkClaims)
+    .set({ codeAttempts: sql`${stripeAppLinkClaims.codeAttempts} + 1` })
+    .where(
+      and(
+        eq(stripeAppLinkClaims.id, claim.id),
+        lt(stripeAppLinkClaims.codeAttempts, CLAIM_CODE_MAX_ATTEMPTS),
+      ),
+    )
+    .returning({ attempts: stripeAppLinkClaims.codeAttempts });
+  if (counted && claim.code !== null && sameCode(claim.code, code)) return { right: true };
+  const left = counted ? CLAIM_CODE_MAX_ATTEMPTS - counted.attempts : 0;
+  // Out of tries: the claim and its sealed tokens go, and the person starts again from foxhoundapp.com.
+  if (left <= 0) await db.delete(stripeAppLinkClaims).where(eq(stripeAppLinkClaims.id, claim.id));
+  return { right: false, left };
+}
+
+/** The app's side, from a verified signed call for this install: attach the fresh claim and clear it, when the call
+ *  carries the claim's code. The Stripe user who confirmed is recorded as the claim's Foxhound sign-in
+ *  (stripeAppUsers). Null when there is no fresh claim to confirm. */
 export async function confirmLink(
   env: Env,
   install: AppInstall,
-  confirmer: { stripeUserId: string; accountName: string | null },
+  confirmer: { stripeUserId: string; accountName: string | null; code: string },
   now = new Date(),
-): Promise<LinkResult | null> {
+): Promise<LinkResult | WrongCode | null> {
   const claim = await pendingClaim(env, install, now.getTime());
   if (!claim) return null;
+  const tried = await tryClaimCode(env, claim, confirmer.code);
+  if (!tried.right) return { ok: false, wrongCode: true, left: tried.left };
   const result = await linkInstall(
     env,
     claim.userId,
