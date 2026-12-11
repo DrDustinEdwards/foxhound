@@ -187,6 +187,7 @@ export async function listExecutedEmailSteps(
     declineCategory: DeclineCategory;
     executedAt: Date | null;
     openedAt: Date | null;
+    /** The first click, null when it was marked suspect: like attribution, the rates count human clicks only. */
     clickedAt: Date | null;
   }[]
 > {
@@ -196,6 +197,7 @@ export async function listExecutedEmailSteps(
       executedAt: recoverySteps.executedAt,
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
+      clickSuspectReason: recoverySteps.clickSuspectReason,
     })
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
@@ -208,7 +210,11 @@ export async function listExecutedEmailSteps(
         tookEffectResult(),
       ),
     );
-  return rows.map((r) => ({ ...r, declineCategory: r.declineCategory as DeclineCategory }));
+  return rows.map(({ clickSuspectReason, ...r }) => ({
+    ...r,
+    clickedAt: clickSuspectReason ? null : r.clickedAt,
+    declineCategory: r.declineCategory as DeclineCategory,
+  }));
 }
 
 /** Win-back sequences reactivated on/after `cutoffMs` (or all time when

@@ -71,6 +71,7 @@ export interface ExecutedRecoveryStepRow {
   executedAt: Date;
   result: string | null;
   openedAt: Date | null;
+  /** The first click, null when it was marked suspect: like attribution, the rates count human clicks only. */
   clickedAt: Date | null;
   aiSubject: string | null;
   aiBodyHtml: string | null;
@@ -93,6 +94,7 @@ export async function listExecutedRecoverySteps(
       result: recoverySteps.result,
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
+      clickSuspectReason: recoverySteps.clickSuspectReason,
       aiSubject: recoverySteps.aiSubject,
       aiBodyHtml: recoverySteps.aiBodyHtml,
       declineCategory: failedPayments.declineCategory,
@@ -115,7 +117,7 @@ export async function listExecutedRecoverySteps(
     executedAt: r.executedAt as Date,
     result: r.result,
     openedAt: r.openedAt,
-    clickedAt: r.clickedAt,
+    clickedAt: r.clickSuspectReason ? null : r.clickedAt,
     aiSubject: r.aiSubject,
     aiBodyHtml: r.aiBodyHtml,
     declineCategory: r.declineCategory as DeclineCategory,
