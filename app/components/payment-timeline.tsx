@@ -13,7 +13,16 @@ import type { loader } from "~/routes/app/recovery/payments/detail";
 
 type Steps = Awaited<ReturnType<typeof loader>>["steps"];
 
-export function RecoveryTimeline({ steps, nowMs }: { steps: Steps; nowMs: number }) {
+export function RecoveryTimeline({
+  steps,
+  nowMs,
+  settled,
+}: {
+  steps: Steps;
+  nowMs: number;
+  /** The payment is no longer open, so a step that has not run will not. */
+  settled: boolean;
+}) {
   const [expandedStepId, setExpandedStepId] = useState<string | null>(null);
   const executedSteps = steps.filter((s) => s.executedAt !== null);
   return (
@@ -31,7 +40,7 @@ export function RecoveryTimeline({ steps, nowMs }: { steps: Steps; nowMs: number
           <ol className="fh-py-3">
             {steps.map((step) => {
               const executed = step.executedAt !== null;
-              const pending = !executed && step.result === null;
+              const pending = !executed && step.result === null && !settled;
               const email = isEmailStep(step.stepType);
               const showEngagement = email && stepTookEffect(step);
               const showExpander = executed && step.previewHtml !== null;
@@ -48,7 +57,7 @@ export function RecoveryTimeline({ steps, nowMs }: { steps: Steps; nowMs: number
                       <div className="fh-payment-step-meta">
                         <span className="fh-small fh-medium fh-text">{step.label}</span>
                         <Pill tone={PILL_TONE[stepResultTone(step.result)]}>
-                          {stepResultWords(step.result, executed)}
+                          {stepResultWords(step.result, executed, settled)}
                         </Pill>
                       </div>
                       <span className="fh-nowrap fh-mono fh-tiny fh-quiet">
@@ -65,7 +74,7 @@ export function RecoveryTimeline({ steps, nowMs }: { steps: Steps; nowMs: number
                     <p className="fh-tiny fh-quiet">
                       {executed
                         ? `Executed ${formatDate(step.executedAt, { style: "medium" }) ?? ""}`
-                        : `Scheduled ${formatDate(step.scheduledAt, { style: "medium" }) ?? ""}`}
+                        : `${pending || step.result ? "Scheduled" : "Was scheduled for"} ${formatDate(step.scheduledAt, { style: "medium" }) ?? ""}`}
                     </p>
 
                     {showEngagement || showExpander ? (

@@ -185,6 +185,21 @@ describe("the action row", () => {
   });
 });
 
+describe("the timeline of a settled payment", () => {
+  it("says a step that never ran is not needed, where an open payment's is pending", async () => {
+    seedPayment({ status: "recovered" });
+    seedStep({ id: "s1", scheduledAt: new Date(NOW + DAY) });
+    const settled = render(await load());
+    expect(settled).toContain("Not needed");
+    expect(settled).toContain("Was scheduled for");
+    expect(settled).not.toContain("Pending");
+
+    seedPayment({ id: "fp_2" });
+    seedStep({ id: "s2", failedPaymentId: "fp_2", scheduledAt: new Date(NOW + DAY) });
+    expect(render(await load("fp_2"))).toContain("Pending");
+  });
+});
+
 describe("the customer's payment link", () => {
   it("is the link Foxhound's emails carry, offered while the payment is open", async () => {
     seedPayment();

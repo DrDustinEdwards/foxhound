@@ -34,8 +34,9 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   error: "Error",
 };
 
-export function stepResultWords(result: string | null, executed: boolean): string {
-  if (!result && !executed) return "Pending";
+/** How a step went. One that has not run is pending while its payment is open, and not needed once it is settled. */
+export function stepResultWords(result: string | null, executed: boolean, settled = false): string {
+  if (!result && !executed) return settled ? "Not needed" : "Pending";
   if (!result) return "Executed";
   return STEP_RESULT_WORDS[result] ?? titleCase(result);
 }
