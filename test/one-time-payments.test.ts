@@ -504,12 +504,13 @@ describe("the check before a one-time payment email is sent", () => {
   };
   const row = (kind: string) => ({ kind, invoiceId: "pi_1", connection }) as never;
 
-  it("holds the email once the payment has gone through or is authorized, and sends while it is still owed", async () => {
-    pis.pi_1 = { status: "succeeded" };
-    expect(await holdOneTimeEmail({} as Env, row("payment"))).toBe(true);
-    // A merchant who captures by hand: the customer's second card authorized it, and no succeeded event comes yet.
-    pis.pi_1.status = "requires_capture";
-    expect(await holdOneTimeEmail({} as Env, row("payment"))).toBe(true);
+  it("holds the email once the payment is paid, settling, authorized or canceled, and sends while it is still owed", async () => {
+    // requires_capture is a merchant who captures by hand: the customer's second card authorized it, and no
+    // succeeded event comes yet.
+    for (const status of ["succeeded", "processing", "canceled", "requires_capture"]) {
+      pis.pi_1 = { status };
+      expect(await holdOneTimeEmail({} as Env, row("payment")), status).toBe(true);
+    }
     pis.pi_1.status = "requires_payment_method";
     expect(await holdOneTimeEmail({} as Env, row("checkout"))).toBe(false);
   });

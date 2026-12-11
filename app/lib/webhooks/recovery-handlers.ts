@@ -106,17 +106,18 @@ export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
  */
 async function startSequenceNow(
   ctx: WebhookContext,
-  failedPaymentId: string,
+  existing: { id: string; kind: string },
   decline: ReturnType<typeof bestDecline>,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, claim } = ctx;
   const { applied } = await executeMoneyWrite(env, {
     accountId,
-    idempotencyKey: `sequence-start:${failedPaymentId}`,
+    idempotencyKey: `sequence-start:${existing.id}`,
     build: (db) =>
       buildSequenceStartBatch(db, {
         claim,
-        failedPaymentId,
+        failedPaymentId: existing.id,
+        kind: existing.kind,
         accountId,
         ...decline,
         startedAt: receivedAt,
@@ -152,7 +153,7 @@ export async function handleIntake(
     // Stripe has stopped retrying, or never will on this card. The sequence
     // starts NOW, anchored on this moment rather than on the original
     // failure, which is what makes "Foxhound starts when Stripe stops" true.
-    return startSequenceNow(ctx, existing.id, decline);
+    return startSequenceNow(ctx, existing, decline);
   }
   const failedPaymentId = crypto.randomUUID();
   const { applied } = await executeMoneyWrite(env, {
@@ -171,7 +172,7 @@ export async function handleIntake(
         paymentKind: intent.paymentKind,
         ...decline,
         detectedAt: receivedAt,
-        startSequence,
+        sequence: startSequence ? "start" : "wait",
       }),
   });
   return applied ? { status: "applied" } : { status: "duplicate" };
@@ -193,7 +194,7 @@ export async function handleStripeGaveUp(
     (await resolveFailureFacts(env, connectionId, intent.invoiceId)).decline,
     existing,
   );
-  return startSequenceNow(ctx, existing.id, decline);
+  return startSequenceNow(ctx, existing, decline);
 }
 
 // invoice.voided: the invoice can never be paid now, so a live recovery for it stops through the

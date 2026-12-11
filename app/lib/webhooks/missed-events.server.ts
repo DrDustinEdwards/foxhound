@@ -7,6 +7,7 @@ import { DAY_MS, DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 
+import { paidCents } from "./events";
 import { amountKey, openOneTimeAmounts } from "./one-time-lookups";
 import { processConnectedWebhook } from "./process";
 
@@ -159,7 +160,7 @@ async function replayConnectionEvents(
       // A successful payment of an amount nobody owes settles nothing: not listed, not replayed, not counted.
       if (
         event.type === PAYMENT_SUCCEEDED &&
-        !owedAmounts.has(amountKey(paymentIntent.amount, paymentIntent.currency))
+        !owedAmounts.has(amountKey(paidCents(paymentIntent), paymentIntent.currency))
       ) {
         continue;
       }

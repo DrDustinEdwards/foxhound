@@ -84,8 +84,7 @@ export async function handleOneTimeFailed(
         paymentKind: failure.kind,
         ...bestDecline(intent.declineCode, failure.decline),
         detectedAt: receivedAt,
-        startSequence: true,
-        noSequence,
+        sequence: noSequence ? "none" : "start",
       }),
   });
   return applied ? { status: "applied" } : { status: "duplicate" };

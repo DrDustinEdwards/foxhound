@@ -16,9 +16,9 @@ import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
  */
 export async function holdOneTimeEmail(
   env: Env,
-  row: { kind?: string; invoiceId: string; connection: ConnectionCredential | null },
+  row: { kind: string; invoiceId: string; connection: ConnectionCredential | null },
 ): Promise<boolean> {
-  if (!row.kind || !isOneTimePayment(row.kind)) return false;
+  if (!isOneTimePayment(row.kind)) return false;
   if (!canReachConnection(row.connection)) return true;
   try {
     const stripe = await reachConnection(env, row.connection);

@@ -38,6 +38,11 @@ function subscriptionRefs(
   return { id: subscription.id, customerId };
 }
 
+/** What a successful PaymentIntent took: the captured amount, which a partial capture makes less than the amount asked. */
+export function paidCents(pi: Stripe.PaymentIntent): number {
+  return pi.amount_received || pi.amount;
+}
+
 /** Classify a verified Stripe event into the processor intent. Pure. */
 export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
   // Stripe's name for payment_method.automatically_updated before 2020-08-27, with the same
@@ -121,7 +126,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         paymentIntentId: pi.id,
         customerId: asId(pi.customer),
         customerEmail: pi.receipt_email ?? null,
-        amountCents: pi.amount_received || pi.amount,
+        amountCents: paidCents(pi),
         currency: pi.currency ?? "usd",
         paidAt: stripeDate(event.created),
       };

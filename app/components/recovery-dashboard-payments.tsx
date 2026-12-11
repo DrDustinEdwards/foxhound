@@ -11,12 +11,8 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/recovery/labels";
 import { PILL_TONE } from "~/lib/recovery/payment-detail";
-import {
-  KIND_INVOICE,
-  NO_CUSTOMER_EMAIL,
-  customerLine,
-  paymentKindLabel,
-} from "~/lib/recovery/payment-kind";
+import { customerLine } from "~/lib/recovery/payment-kind";
+import { PaymentSubLines } from "./payment-sub-lines";
 
 export function PaymentsTable({
   w,
@@ -108,23 +104,7 @@ export function PaymentsTable({
                           </span>
                           {prior > 0 ? <Pill tone="warn">{prior + 1}x failure</Pill> : null}
                         </span>
-                        {p.customerEmail === "" ? (
-                          <span className="fh-line fh-tiny fh-regular fh-quiet">
-                            {NO_CUSTOMER_EMAIL}
-                          </span>
-                        ) : p.customerName ? (
-                          <span className="fh-line fh-tiny fh-regular fh-quiet">
-                            {p.customerEmail}
-                          </span>
-                        ) : null}
-                        {p.kind !== KIND_INVOICE ? (
-                          <span className="fh-line fh-tiny fh-regular fh-quiet">
-                            {paymentKindLabel(p.kind)}
-                          </span>
-                        ) : null}
-                        {p.planName ? (
-                          <span className="fh-line fh-tiny fh-regular fh-quiet">{p.planName}</span>
-                        ) : null}
+                        <PaymentSubLines payment={p} />
                       </th>
                       <td data-label="Amount" className="fh-nowrap fh-mono">
                         {formatMoney(p.amountCents, p.currency)}

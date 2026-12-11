@@ -58,7 +58,7 @@ describe("an invoice the customer pays by hand", () => {
       detectedAt: new Date("2026-07-01T00:00:00.000Z"),
     };
     const full = planRecoverySteps(base);
-    const emailsOnly = planRecoverySteps({ ...base, emailsOnly: true });
+    const emailsOnly = planRecoverySteps({ ...base, kind: KIND_HAND_PAID_INVOICE });
     expect(full.some((s) => isRetryStep(s.stepType))).toBe(true);
     expect(emailsOnly.length).toBeGreaterThan(0);
     expect(emailsOnly.every((s) => isEmailStep(s.stepType))).toBe(true);
