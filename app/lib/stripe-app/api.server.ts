@@ -12,18 +12,24 @@ import Stripe from "stripe";
 
 import { accounts, getDb, type Db } from "~/db";
 import { DISPUTE_URGENT_HOURS } from "~/lib/dashboard/console";
-import { getConsoleView } from "~/lib/dashboard/console.server";
-import { getRecoveryStats } from "~/lib/dashboard/stats.server";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { backfillConnection } from "~/lib/webhooks/missed-events.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
-import { getDisputeDetail } from "~/lib/disputes/queries.server";
 
 import { confirmLink, owningCaller, pendingClaim, type AppInstall } from "./link.server";
-import { customerPanel, disputeReview, invoicePanel, paymentPanel } from "./objects.server";
+import {
+  customerPanel,
+  disputeReview,
+  invoicePanel,
+  panelScope,
+  paymentPanel,
+  scopedDisputeDetail,
+  summaryFigures,
+  type PanelScope,
+} from "./objects.server";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
@@ -156,35 +162,26 @@ async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: 
   return status(env, caller);
 }
 
-/** The linked Foxhound account for a read, or the refusal to send instead. */
-async function linkedAccount(env: Env, caller: StripeAppCaller): Promise<string | Response> {
+/** The caller's own connection for a read, or the refusal to send instead. */
+async function linkedScope(env: Env, caller: StripeAppCaller): Promise<PanelScope | Response> {
   const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
-  return resolved ? resolved.accountId : reply({ error: "not_linked" }, 409);
+  return resolved ? panelScope(getDb(env), resolved) : reply({ error: "not_linked" }, 409);
 }
 
-/** POST /api/stripe-app/summary: the linked account's headline figures for the app's home view, the same numbers
- *  the console shows (getRecoveryStats and getConsoleView), money one entry per currency. */
+/** POST /api/stripe-app/summary: the headline figures of the caller's connection for the app's home view, by the
+ *  console's rules (summaryFigures), money one entry per currency. */
 async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
-  const accountId = await linkedAccount(env, caller);
-  if (accountId instanceof Response) return accountId;
-  const db = getDb(env);
-  const nowMs = Date.now();
-  const stats = await getRecoveryStats(db, accountId, nowMs);
-  const { hero, tiles } = await getConsoleView(db, accountId, nowMs, stats.recoveryRatePct);
+  const scope = await linkedScope(env, caller);
+  if (scope instanceof Response) return scope;
   return reply({
     livemode: caller.livemode,
-    recoveredThisMonth: tiles.recoveredThisMonth,
-    recoveryRatePct: stats.recoveryRatePct,
-    atRisk: hero.atRisk,
-    activeSequenceCount: hero.activeSequenceCount,
-    openDisputeCount: tiles.openDisputeCount,
-    disputesDueSoonCount: tiles.disputesDueSoonCount,
+    ...(await summaryFigures(getDb(env), scope, Date.now())),
     disputesDueSoonHours: DISPUTE_URGENT_HOURS,
   });
 }
 
 /** The Stripe object a detail panel is open on, from the body's object_id: not signed, and needing no signature,
- *  because every read under it is scoped to the signed caller's own linked account. */
+ *  because every read under it is scoped to the signed caller's own connection. */
 function objectId(body: unknown, prefixes: readonly string[]): string | null {
   const id = (body as { object_id?: unknown }).object_id;
   return typeof id === "string" && prefixes.some((p) => id.startsWith(p)) && id.length <= 255
@@ -192,50 +189,45 @@ function objectId(body: unknown, prefixes: readonly string[]): string | null {
     : null;
 }
 
-/** A detail panel's route: the object id under its prefix, the caller's linked account, then the panel's read. */
+/** A detail panel's route: the object id under its prefix, the caller's connection, then the panel's read. */
 const panelRoute =
   (
     prefixes: readonly string[],
-    read: (db: Db, accountId: string, objectId: string) => Promise<unknown>,
+    read: (db: Db, scope: PanelScope, objectId: string) => Promise<unknown>,
   ) =>
   async (env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> => {
     const id = objectId(body, prefixes);
     if (!id) return reply({ error: "bad_request" }, 400);
-    const accountId = await linkedAccount(env, caller);
-    if (accountId instanceof Response) return accountId;
-    return reply(await read(getDb(env), accountId, id));
+    const scope = await linkedScope(env, caller);
+    if (scope instanceof Response) return scope;
+    return reply(await read(getDb(env), scope, id));
   };
 
-/** Foxhound's own dispute id from the body: like an object id, unsigned and scoped to the caller's account. */
+/** Foxhound's own dispute id from the body: like an object id, unsigned and scoped to the caller's connection. */
 function disputeIdOf(body: unknown): string | null {
   const id = (body as { dispute_id?: unknown }).dispute_id;
   return typeof id === "string" && /^[\w-]{1,64}$/.test(id) ? id : null;
 }
 
-/** The dispute a review or approval names, the caller's linked account, and the owning sign-in the caller linked as
+/** The dispute a review or approval names, the caller's connection, and the owning sign-in the caller linked as
  *  (null when the caller is not one), or the refusal to send instead. */
 async function disputeCall(env: Env, caller: StripeAppCaller, body: unknown) {
   const disputeId = disputeIdOf(body);
   if (!disputeId) return reply({ error: "bad_request" }, 400);
-  const accountId = await linkedAccount(env, caller);
-  if (accountId instanceof Response) return accountId;
-  const owner = await owningCaller(env, accountId, {
+  const scope = await linkedScope(env, caller);
+  if (scope instanceof Response) return scope;
+  const owner = await owningCaller(env, scope.accountId, {
     ...installOf(caller),
     stripeUserId: caller.userId,
   });
-  return { disputeId, accountId, owner };
+  return { disputeId, scope, owner };
 }
 
 /** POST /api/stripe-app/dispute: one dispute's saved evidence, and whether this caller may approve it. */
 async function dispute(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
   const call = await disputeCall(env, caller, body);
   if (call instanceof Response) return call;
-  const review = await disputeReview(
-    getDb(env),
-    call.accountId,
-    call.disputeId,
-    call.owner !== null,
-  );
+  const review = await disputeReview(getDb(env), call.scope, call.disputeId, call.owner !== null);
   return review ? reply(review) : reply({ error: "not_found" }, 404);
 }
 
@@ -247,11 +239,11 @@ async function approve(env: Env, caller: StripeAppCaller, body: unknown): Promis
   if (call instanceof Response) return call;
   if (!call.owner) return reply({ error: "not_owner" }, 403);
   const db = getDb(env);
-  const detail = await getDisputeDetail(db, call.accountId, call.disputeId);
+  const detail = await scopedDisputeDetail(db, call.scope, call.disputeId);
   if (!detail) return reply({ error: "not_found" }, 404);
-  const result = await submitOwnerApproval(db, env, call.accountId, detail, call.owner);
+  const result = await submitOwnerApproval(db, env, call.scope.accountId, detail, call.owner);
   if (!result.ok) return reply({ error: "approve_failed", reason: result.error }, result.status);
-  return reply(await disputeReview(db, call.accountId, call.disputeId, true));
+  return reply(await disputeReview(db, call.scope, call.disputeId, true));
 }
 
 const ROUTES: Record<
@@ -262,8 +254,8 @@ const ROUTES: Record<
   confirm,
   summary,
   // POST /api/stripe-app/invoice: the invoice's recovery, or null when Foxhound never saw it fail.
-  invoice: panelRoute(["in_"], async (db, accountId, id) => ({
-    recovery: await invoicePanel(db, accountId, id),
+  invoice: panelRoute(["in_"], async (db, scope, id) => ({
+    recovery: await invoicePanel(db, scope, id),
   })),
   // POST /api/stripe-app/customer: the customer's recoveries and disputes, newest first.
   customer: panelRoute(["cus_"], customerPanel),

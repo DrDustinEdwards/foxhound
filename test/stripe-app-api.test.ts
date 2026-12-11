@@ -94,6 +94,8 @@ async function ask(path: string, extra: object, fields = caller) {
 async function seed() {
   const { db } = createInMemoryDb();
   harness.db = db;
+  harness.approvals = [];
+  harness.approval = { ok: true };
   const at = new Date("2026-11-30T00:00:00.000Z");
   await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme", createdAt: at });
   await db.insert(schema.stripeConnections).values({
@@ -303,8 +305,6 @@ describe("/api/stripe-app/*", () => {
 describe("reviewing and approving a dispute in Stripe", () => {
   async function seedDispute(linkedAs: string | null) {
     await seed();
-    harness.approvals = [];
-    harness.approval = { ok: true };
     const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
     const at = new Date("2026-11-30T00:00:00.000Z");
     await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
@@ -438,6 +438,154 @@ describe("reviewing and approving a dispute in Stripe", () => {
     );
     expect(res.status).toBe(409);
     expect(harness.approvals).toEqual([]);
+  });
+});
+
+describe("two Stripe connections on one Foxhound account", () => {
+  const other = { userId: "usr_1", stripeAccountId: "acct_b", livemode: true };
+  const asOther = (path: string, extra: object) =>
+    ask(path, { ...extra, account_id: "acct_b" }, other);
+
+  async function seedTwo() {
+    await seed();
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    const at = new Date();
+    await db.insert(schema.stripeConnections).values({
+      id: "conn_2",
+      accountId: "acc_1",
+      stripeUserId: "acct_b",
+      createdAt: at,
+    });
+    await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
+    await db.insert(schema.accountMembers).values({
+      id: "m_1",
+      accountId: "acc_1",
+      userId: "u_1",
+      role: "owner",
+      status: "active",
+      createdAt: at,
+    });
+    // The same person owns the account and confirmed both installs, so only the connection tells the rows apart.
+    await db.insert(schema.stripeAppUsers).values(
+      ["acct_m", "acct_b"].map((stripeAccountId) => ({
+        id: `sau_${stripeAccountId}`,
+        accountId: "acc_1",
+        stripeUserId: "usr_1",
+        stripeAccountId,
+        livemode: true,
+        userId: "u_1",
+        createdAt: at,
+      })),
+    );
+    const payment = (id: string, stripeConnectionId: string | null, amountCents: number) => ({
+      id,
+      accountId: "acc_1",
+      stripeConnectionId,
+      stripeEventId: `evt_${id}`,
+      stripeInvoiceId: `in_${id}`,
+      stripeCustomerId: "cus_shared",
+      customerEmail: "c@example.com",
+      amountCents,
+      currency: "usd",
+      declineCategory: "soft",
+      status: id === "fp_2_paid" ? "recovered" : "active",
+      detectedAt: at,
+      isRenewalNoise: false,
+    });
+    await db
+      .insert(schema.failedPayments)
+      .values([
+        payment("fp_1", "conn_1", 4_200),
+        payment("fp_2", "conn_2", 9_900),
+        payment("fp_2_paid", "conn_2", 700),
+        payment("fp_none", null, 100),
+      ]);
+    await db.insert(schema.recoveredPayments).values({
+      id: "rp_2",
+      accountId: "acc_1",
+      failedPaymentId: "fp_2_paid",
+      recoveredAt: at,
+      amountCents: 700,
+      currency: "usd",
+      recoveryMethod: "retry",
+      attributionKind: "foxhound_retry",
+    });
+    const dispute = (id: string, stripeConnectionId: string | null) => ({
+      id,
+      accountId: "acc_1",
+      stripeConnectionId,
+      stripeDisputeId: `dp_${id}`,
+      stripeChargeId: `ch_${id}`,
+      stripePaymentIntentId: "pi_shared",
+      stripeCustomerId: "cus_shared",
+      amountCents: 9_900,
+      currency: "usd",
+      reason: "fraudulent",
+      status: "needs_response",
+      state: "pending_review",
+      evidenceDeadline: new Date(at.getTime() + 60 * 60_000),
+      createdAt: at,
+    });
+    await db
+      .insert(schema.disputes)
+      .values([dispute("d_1", "conn_1"), dispute("d_2", "conn_2"), dispute("d_none", null)]);
+  }
+
+  it("counts only the caller's own connection in the summary", async () => {
+    await seedTwo();
+    expect(await (await ask("summary", {})).json()).toMatchObject({
+      recoveredThisMonth: [],
+      recoveryRatePct: 0,
+      atRisk: [{ currency: "usd", cents: 4_200 }],
+      activeSequenceCount: 1,
+      openDisputeCount: 1,
+      disputesDueSoonCount: 1,
+    });
+    expect(await (await asOther("summary", {})).json()).toMatchObject({
+      recoveredThisMonth: [{ currency: "usd", cents: 700 }],
+      recoveryRatePct: 50,
+      atRisk: [{ currency: "usd", cents: 9_900 }],
+      activeSequenceCount: 1,
+      openDisputeCount: 1,
+      disputesDueSoonCount: 1,
+    });
+  });
+
+  it("opens no panel on the other connection's rows, or on a row with no connection on record", async () => {
+    await seedTwo();
+    const recovery = async (id: string) =>
+      ((await (await ask("invoice", { object_id: id })).json()) as { recovery: unknown }).recovery;
+    expect(await recovery("in_fp_1")).toMatchObject({ id: "fp_1" });
+    expect(await recovery("in_fp_2")).toBeNull();
+    expect(await recovery("in_fp_none")).toBeNull();
+
+    const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+    const customer = (await (await ask("customer", { object_id: "cus_shared" })).json()) as {
+      recoveries: { id: string }[];
+      disputes: { id: string }[];
+    };
+    expect(ids(customer.recoveries)).toEqual(["fp_1"]);
+    expect(ids(customer.disputes)).toEqual(["d_1"]);
+    const theirs = (await (await asOther("customer", { object_id: "cus_shared" })).json()) as {
+      recoveries: { id: string }[];
+    };
+    expect(ids(theirs.recoveries).sort()).toEqual(["fp_2", "fp_2_paid"]);
+    const payment = (await (await ask("payment", { object_id: "pi_shared" })).json()) as {
+      disputes: { id: string }[];
+    };
+    expect(ids(payment.disputes)).toEqual(["d_1"]);
+  });
+
+  it("reads and approves only the caller's own connection's disputes", async () => {
+    await seedTwo();
+    for (const id of ["d_2", "d_none"]) {
+      expect((await ask("dispute", { dispute_id: id })).status).toBe(404);
+      expect((await ask("approve", { dispute_id: id })).status).toBe(404);
+    }
+    expect(harness.approvals).toEqual([]);
+    expect((await ask("approve", { dispute_id: "d_1" })).status).toBe(200);
+    expect((await asOther("approve", { dispute_id: "d_2" })).status).toBe(200);
+    expect(harness.approvals.map((a) => a.disputeId)).toEqual(["d_1", "d_2"]);
   });
 });
 

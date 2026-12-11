@@ -2,12 +2,12 @@ import { redirect } from "react-router";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb, stripeConnections } from "~/db";
 import { getSession, listMemberships, MEMBER_ROLE, resolveActiveMembershipFrom } from "~/lib/auth";
 import { requestLink } from "~/lib/stripe-app/link.server";
 import { exchangeAppCode, sealTokens } from "~/lib/stripe-app/tokens.server";
 import { CONNECT_ACTION, verifyConnectState } from "~/lib/stripe/connect-state";
-import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
 import { clearOAuthStateCookie, readOAuthStateCookie } from "~/lib/stripe/state-cookie";
 
 import type { Route } from "./+types/installed";
@@ -58,9 +58,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       memberships,
     );
     if (plan.kind === "held_elsewhere") return bounce("stripe_account_already_connected");
+    if (plan.kind === "test_account") return bounce("test_account");
     if (plan.kind === "linked") {
-      // Approved again: the new tokens replace the old, which Stripe stopped honoring.
-      await db
+      // The account holding the connection may not be the active one, so ownership is asked of it.
+      const holder = memberships.find((m) => m.accountId === plan.accountId);
+      if (holder?.role !== MEMBER_ROLE.OWNER) return bounce("owner_required");
+      // Approved again: the new tokens replace the old, which Stripe stopped honoring. Only an app connection holds
+      // app tokens; a Connect one keeps its own token, which these would break.
+      const renewed = await db
         .update(stripeConnections)
         .set({
           stripeAccessToken: sealed,
@@ -68,8 +73,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
             ? { stripePublishableKey: grant.tokens.publishableKey }
             : {}),
         })
-        .where(activeStripeAccountWhere(grant.stripeUserId, grant.livemode));
-      return leave("/console");
+        .where(
+          and(
+            eq(stripeConnections.id, plan.connectionId),
+            eq(stripeConnections.kind, "app"),
+            isNull(stripeConnections.disconnectedAt),
+          ),
+        )
+        .returning({ id: stripeConnections.id });
+      return renewed.length > 0 ? leave("/console") : bounce("already_connected");
     }
     // The account and mode ride along so /connect can link to the app in that Dashboard, not the live one.
     const where = new URLSearchParams({ installed: "1", stripe: grant.stripeUserId });

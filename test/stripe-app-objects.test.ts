@@ -14,6 +14,9 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The Stripe App's detail panels: what Foxhound knows about one invoice or customer, only ever the linked account's.
 
+// Each account's one connection. These rows carry no connection id, which only a sole connection may read.
+const ACC_1 = { accountId: "acc_1", connectionId: "conn_1", sole: true };
+const ACC_2 = { accountId: "acc_2", connectionId: "conn_2", sole: true };
 const AT = new Date("2026-11-20T00:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -97,7 +100,7 @@ async function seeded() {
 describe("the Stripe App's detail panels", () => {
   it("shows an invoice's newest recovery, with its steps and the next one due", async () => {
     const db = await seeded();
-    expect(await invoicePanel(db, "acc_1", "in_1")).toEqual({
+    expect(await invoicePanel(db, ACC_1, "in_1")).toEqual({
       id: "fp_new",
       invoiceId: "in_1",
       kind: "invoice",
@@ -134,7 +137,7 @@ describe("the Stripe App's detail panels", () => {
       .update(recoverySteps)
       .set({ stepType: "email_day1", result: "email_skipped_sends_off" })
       .where(eq(recoverySteps.id, "s1"));
-    expect(await invoicePanel(db, "acc_1", "in_1")).toMatchObject({ stepsSent: 0, stepsTotal: 3 });
+    expect(await invoicePanel(db, ACC_1, "in_1")).toMatchObject({ stepsSent: 0, stepsTotal: 3 });
   });
 
   it("says how each step went, and reads a doubted click as an open", () => {
@@ -178,13 +181,13 @@ describe("the Stripe App's detail panels", () => {
 
   it("knows nothing of an invoice that never failed, or one another account worked", async () => {
     const db = await seeded();
-    expect(await invoicePanel(db, "acc_1", "in_none")).toBeNull();
-    expect(await invoicePanel(db, "acc_1", "in_2")).toBeNull();
+    expect(await invoicePanel(db, ACC_1, "in_none")).toBeNull();
+    expect(await invoicePanel(db, ACC_1, "in_2")).toBeNull();
   });
 
   it("lists a customer's recoveries and disputes newest first, the account's own only", async () => {
     const db = await seeded();
-    const panel = await customerPanel(db, "acc_1", "cus_a");
+    const panel = await customerPanel(db, ACC_1, "cus_a");
     expect(panel.recoveries.map((r) => r.id)).toEqual(["fp_new", "fp_old"]);
     expect(panel.recoveries[1]).toMatchObject({
       statusLabel: "Recovered",
@@ -203,21 +206,21 @@ describe("the Stripe App's detail panels", () => {
         path: "/open?account=acc_1&to=%2Fdisputes%2Fd_1",
       },
     ]);
-    expect(await customerPanel(db, "acc_1", "cus_none")).toEqual({ recoveries: [], disputes: [] });
+    expect(await customerPanel(db, ACC_1, "cus_none")).toEqual({ recoveries: [], disputes: [] });
   });
 
   it("finds the disputes on one payment by its payment intent, the account's own only", async () => {
     const db = await seeded();
-    const { disputes: found } = await paymentPanel(db, "acc_1", "pi_a");
+    const { disputes: found } = await paymentPanel(db, ACC_1, "pi_a");
     expect(found.map((d) => d.id)).toEqual(["d_1"]);
-    expect(await paymentPanel(db, "acc_1", "pi_none")).toEqual({ recovery: null, disputes: [] });
+    expect(await paymentPanel(db, ACC_1, "pi_none")).toEqual({ recovery: null, disputes: [] });
   });
 
   it("finds the disputes on a Charges API payment by its charge, the account's own only", async () => {
     const db = await seeded();
-    const { disputes: found } = await paymentPanel(db, "acc_1", "ch_d_1");
+    const { disputes: found } = await paymentPanel(db, ACC_1, "ch_d_1");
     expect(found.map((d) => d.id)).toEqual(["d_1"]);
-    expect(await paymentPanel(db, "acc_1", "ch_d_2")).toEqual({ recovery: null, disputes: [] });
+    expect(await paymentPanel(db, ACC_1, "ch_d_2")).toEqual({ recovery: null, disputes: [] });
   });
 
   describe("one-time payments", () => {
@@ -258,7 +261,7 @@ describe("the Stripe App's detail panels", () => {
 
     it("finds a failed payment by its own PaymentIntent id, with no email to send to", async () => {
       const db = await withOneTime();
-      const { recovery } = await paymentPanel(db, "acc_1", "pi_guest");
+      const { recovery } = await paymentPanel(db, ACC_1, "pi_guest");
       expect(recovery).toMatchObject({
         id: "guest",
         invoiceId: "pi_guest",
@@ -272,17 +275,17 @@ describe("the Stripe App's detail panels", () => {
 
     it("finds it by the PaymentIntent that paid it, and never by another account's row", async () => {
       const db = await withOneTime();
-      expect((await paymentPanel(db, "acc_1", "pi_second")).recovery).toMatchObject({
+      expect((await paymentPanel(db, ACC_1, "pi_second")).recovery).toMatchObject({
         id: "paidby",
         statusLabel: "Recovered",
       });
-      expect((await paymentPanel(db, "acc_2", "pi_guest")).recovery?.id).toBe("other");
-      expect((await paymentPanel(db, "acc_1", "ch_guest")).recovery).toBeNull();
+      expect((await paymentPanel(db, ACC_2, "pi_guest")).recovery?.id).toBe("other");
+      expect((await paymentPanel(db, ACC_1, "ch_guest")).recovery).toBeNull();
     });
 
     it("lists a customer's one-time payments with its invoice failures", async () => {
       const db = await withOneTime();
-      const { recoveries } = await customerPanel(db, "acc_1", "cus_a");
+      const { recoveries } = await customerPanel(db, ACC_1, "cus_a");
       expect(recoveries.map((r) => [r.id, r.kindLabel])).toEqual(
         expect.arrayContaining([
           ["co", "Checkout payment"],

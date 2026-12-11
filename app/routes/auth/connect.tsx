@@ -30,7 +30,7 @@ import {
   isInstallPlace,
 } from "~/lib/stripe-app/install";
 import { buildConnectState, CONNECT_ACTION } from "~/lib/stripe/connect-state";
-import { activeConnectionWhere } from "~/lib/stripe/connections.server";
+import { activeConnectionWhere, isTestAccount } from "~/lib/stripe/connections.server";
 import { setOAuthStateCookie } from "~/lib/stripe/state-cookie";
 
 import type { Route } from "./+types/connect";
@@ -77,6 +77,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     hasConnection,
     // Only an owner may attach a Stripe account; a member is told so instead of being offered a button the action and the callback would refuse.
     isOwner: membership?.role === MEMBER_ROLE.OWNER,
+    // A test account takes no live Stripe connection, so the page offers only the test places there.
+    testAccount: membership ? await isTestAccount(db, membership.accountId) : false,
     // Where the app can be installed from here: live mode, and Stripe's two test places when their links are set.
     places: installPlaces(env),
     // Approved on Stripe and waiting for the merchant to confirm in the app (app/routes/stripe-app/installed.ts).
@@ -109,8 +111,9 @@ export async function action({ request, context }: Route.ActionArgs) {
   // Account exists: send the person to approve Foxhound's Stripe App where they chose (live mode unless the button
   // said test mode or sandbox), with a CSRF state cookie.
   const chosen = (await readForm(request, BODY_MAX_BYTES)).get("place");
+  const place = isInstallPlace(chosen) ? chosen : "live";
   const state = buildConnectState(CONNECT_ACTION, session.user.id);
-  const installUrl = buildAppInstallUrl(env, state, isInstallPlace(chosen) ? chosen : "live");
+  const installUrl = buildAppInstallUrl(env, state, place);
   if (!installUrl) {
     return data(
       { error: "The Stripe App is not configured in this environment yet." },
@@ -125,6 +128,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   );
   if (active?.role !== MEMBER_ROLE.OWNER) {
     return data({ error: OWNER_REQUIRED_MESSAGE }, { status: 403 });
+  }
+  // The callback refuses a live install on a test account; refusing here saves the trip to Stripe.
+  if (place === "live" && (await isTestAccount(db, active.accountId))) {
+    return data({ error: TEST_ACCOUNT_MESSAGE }, { status: 409 });
   }
   // MARKED "connect": the callback refuses a state that says anything else.
   return redirect(installUrl, {
@@ -178,6 +185,10 @@ function AccessDisclosure() {
 const OWNER_REQUIRED_MESSAGE =
   "Only an account owner can connect Stripe. Ask the owner to connect it.";
 
+// Foxhound's own refusal: a test account bills nothing, so live Stripe never connects to it.
+const TEST_ACCOUNT_MESSAGE =
+  "This is your test account. It only works with Stripe test data. To connect live Stripe, switch to your live Foxhound account and connect again.";
+
 // Error words for every code Foxhound's callback sends here. stripe_account_already_connected is Foxhound's own refusal (one live Foxhound account per Stripe account); "Please try again" would be untrue there, since trying again is refused again, and the sentence names no account, so it tells nobody whose ledger holds it.
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   denied: "You canceled the Stripe connection. Try again when ready.",
@@ -188,7 +199,10 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   token_exchange_failed: "Stripe could not complete the connection. Please try again.",
   stripe_account_already_connected:
     "This Stripe account is already connected to a Foxhound account.",
+  already_connected:
+    "This Stripe account is already connected to your Foxhound account. Nothing was changed.",
   owner_required: OWNER_REQUIRED_MESSAGE,
+  test_account: TEST_ACCOUNT_MESSAGE,
   scope_refused: "Stripe did not grant the read and write access Foxhound needs. Please try again.",
 };
 const OAUTH_ERROR_FALLBACK = "Something went wrong. Please try again.";
@@ -286,15 +300,16 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   }
 
   // Account exists, Stripe not yet connected.
+  const refusal = oauthError ?? actionData?.error;
   return (
     <ConnectFrame>
       <ConnectHeading
         title="Connect your Stripe account"
         subtitle="Foxhound needs read/write access to retry failed invoices on your behalf. You can disconnect at any time."
       />
-      {oauthError || actionData?.error ? (
+      {refusal ? (
         <div className="fh-mb-6">
-          <Alert tone="crit">{oauthError ?? actionData?.error}</Alert>
+          <Alert tone="crit">{refusal}</Alert>
         </div>
       ) : null}
       <AccessDisclosure />
@@ -302,9 +317,15 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
         <p className="fh-center fh-small fh-quiet">{OWNER_REQUIRED_MESSAGE}</p>
       ) : loaderData.places.includes("live") ? (
         <Form method="post">
-          <Button type="submit" variant="primary" pending={busy} block name="place" value="live">
-            {busy ? "Redirecting..." : "Connect Stripe"}
-          </Button>
+          {loaderData.testAccount ? (
+            refusal === TEST_ACCOUNT_MESSAGE ? null : (
+              <p className="fh-center fh-small fh-quiet">{TEST_ACCOUNT_MESSAGE}</p>
+            )
+          ) : (
+            <Button type="submit" variant="primary" pending={busy} block name="place" value="live">
+              {busy ? "Redirecting..." : "Connect Stripe"}
+            </Button>
+          )}
           {/* Stripe's two places for trying an app with made-up payments. Each has its own install link. */}
           {loaderData.places.length > 1 ? (
             <div className="fh-connect-try">

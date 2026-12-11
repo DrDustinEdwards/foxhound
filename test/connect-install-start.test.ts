@@ -149,6 +149,31 @@ describe("Connect Stripe", () => {
     expect(unset.init.status).toBe(400);
   });
 
+  it("starts no live install from a test account, says why, and still starts a test one", async () => {
+    signIn("u_owner");
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, disconnected_at, created_at) VALUES ('c_test','a1','acct_t','app',0,1,1000,2000,1000)",
+      )
+      .run();
+    const env = {
+      STRIPE_APP_INSTALL_URL: INSTALL,
+      STRIPE_APP_TEST_INSTALL_URL: `${INSTALL}&mode=test`,
+    };
+    const refused = (await call(action, env)) as {
+      init: { status: number };
+      data: { error: string };
+    };
+    expect(refused.init.status).toBe(409);
+    expect(refused.data.error).toContain("This is your test account");
+    const test = (await call(action, env, "", "test")) as Response;
+    expect(new URL(test.headers.get("location")!).searchParams.get("mode")).toBe("test");
+    expect(await call(loader, env)).toMatchObject({ testAccount: true });
+
+    sqlite.prepare("DELETE FROM stripe_connections").run();
+    expect(await call(loader, env)).toMatchObject({ testAccount: false });
+  });
+
   it("tells the page whether the link is set and whether an install is waiting on the app's confirm", async () => {
     signIn("u_owner");
     expect(await call(loader, { STRIPE_APP_INSTALL_URL: INSTALL }, "?installed=1")).toMatchObject({

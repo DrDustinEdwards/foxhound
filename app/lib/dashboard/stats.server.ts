@@ -27,6 +27,20 @@ export interface RecoveryStats {
   feeOwed: CurrencyAmount[];
 }
 
+/** The recovery funnel's counts and rate over a set of failed payments. Renewal noise (duplicate/renewal-driven
+ *  failure records) is not a real recovery-funnel event; excluded from both sides of the rate. */
+export function recoveryFunnel(failures: { status: string; isRenewalNoise: boolean }[]) {
+  const countable = failures.filter((f) => !f.isRenewalNoise);
+  const totalFailedCount = countable.length;
+  const recoveredCount = countable.filter((f) => f.status === "recovered").length;
+  return {
+    activeFailedCount: countable.filter((f) => f.status === "active").length,
+    totalFailedCount,
+    recoveredCount,
+    recoveryRatePct: totalFailedCount > 0 ? percent(recoveredCount, totalFailedCount) : null,
+  };
+}
+
 export async function getRecoveryStats(
   db: Db,
   accountId: string,
@@ -45,24 +59,13 @@ export async function getRecoveryStats(
     getBillableRecoveries(db, accountId, nowMs),
   ]);
 
-  // Renewal noise (duplicate/renewal-driven failure records) is not a real
-  // recovery-funnel event; excluded from both sides of the rate.
-  const countable = failures.filter((f) => !f.isRenewalNoise);
-  const totalFailedCount = countable.length;
-  const activeFailedCount = countable.filter((f) => f.status === "active").length;
-  const recoveredCount = countable.filter((f) => f.status === "recovered").length;
-  const recoveryRatePct = totalFailedCount > 0 ? percent(recoveredCount, totalFailedCount) : null;
-
   const feeRows = billable.map((r) => ({
     currency: r.currency,
     cents: recoveryFeeCents(unrefundedCents(r.amountCents, r.refundedCents)),
   }));
 
   return {
-    activeFailedCount,
-    totalFailedCount,
-    recoveredCount,
-    recoveryRatePct,
+    ...recoveryFunnel(failures),
     revenueRecovered: groupSumByCurrency(
       recovered.map((r) => ({ currency: r.currency, cents: r.amountCents })),
     ),

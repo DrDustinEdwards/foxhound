@@ -40,7 +40,7 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
 }));
 
 const CONFIRMER = { stripeUserId: "usr_1", accountName: "Acme Co" };
-const { confirmLink, owningCaller, pendingClaim, planLink, requestLink } =
+const { confirmLink, deleteStaleClaims, owningCaller, pendingClaim, planLink, requestLink } =
   await import("~/lib/stripe-app/link.server");
 
 const env = {} as unknown as Env;
@@ -104,6 +104,7 @@ describe("the claim", () => {
     expect(await planLink(env, "u_owner", "a1", live)).toEqual({
       kind: "linked",
       accountId: "a1",
+      connectionId: expect.any(String),
     });
   });
 
@@ -123,6 +124,41 @@ describe("the claim", () => {
     });
     expect(await pendingClaim(env, live, Date.now() + 31 * 60_000)).toBeNull();
     expect(await confirmLink(env, live, CONFIRMER, new Date(Date.now() + 31 * 60_000))).toBeNull();
+  });
+
+  it("deletes stale claims in the sweep, and when another install's claim is written", async () => {
+    const tokens = () =>
+      sqlite.prepare("SELECT stripe_user_id AS u FROM stripe_app_link_claims ORDER BY u").all();
+    const age = (stripeUserId: string) =>
+      sqlite
+        .prepare("UPDATE stripe_app_link_claims SET created_at = ? WHERE stripe_user_id = ?")
+        .run(Date.now() - 31 * 60_000, stripeUserId);
+    await requestLink(env, "u_owner", "a1", live, SEALED);
+    await requestLink(env, "u_owner", "a1", sandbox, SEALED);
+    age("acct_live");
+    expect(await deleteStaleClaims(env)).toBe(1);
+    expect(tokens()).toEqual([{ u: "acct_sandbox" }]);
+
+    age("acct_sandbox");
+    await requestLink(env, "u_owner", "a1", live, SEALED);
+    expect(tokens()).toEqual([{ u: "acct_live" }]);
+  });
+
+  it("is no claim once the session that asked has signed out or expired", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO session (id, expires_at, token, updated_at, user_id, active_account_id) VALUES ('s_asked', ?, 't1', 1000, 'u_owner', 'a1')",
+      )
+      .run(Date.now() + 60 * 60_000);
+    await requestLink(env, "u_owner", "a1", live, SEALED, "s_asked");
+    expect(await pendingClaim(env, live)).not.toBeNull();
+
+    sqlite.prepare("UPDATE session SET expires_at = ?").run(Date.now() - 1);
+    expect(await pendingClaim(env, live)).toBeNull();
+    sqlite.prepare("DELETE FROM session").run();
+    expect(await pendingClaim(env, live)).toBeNull();
+    expect(await confirmLink(env, live, CONFIRMER)).toBeNull();
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
   });
 
   it("records no claim for a live install by a member who is not an owner, or by a person with no account", async () => {
@@ -213,6 +249,46 @@ describe("linking", () => {
         .prepare("SELECT user_id, role FROM account_members WHERE account_id = ?")
         .get(accountId),
     ).toEqual({ user_id: "u_owner", role: "owner" });
+  });
+
+  it("never joins a live install to a test account, and never a test install to a live one", async () => {
+    const test = (await linkInstall("u_owner", "a1", sandbox)) as { accountId: string };
+    // The session now sits on the test account, and the person presses Connect Stripe for live mode.
+    expect(await requestLink(env, "u_owner", test.accountId, live, SEALED)).toEqual({
+      kind: "test_account",
+    });
+    expect(await pendingClaim(env, live)).toBeNull();
+    // Still a test account once its test install is gone.
+    sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 2000").run();
+    expect(await planLink(env, "u_owner", test.accountId, live)).toEqual({ kind: "test_account" });
+
+    // A claim made on a live account is refused at the confirm when the account has become a test one.
+    await requestLink(env, "u_owner", "a1", live, SEALED);
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_t', 'a1', 'acct_t', 'app', 0, 1, 1000, 1000)",
+      )
+      .run();
+    expect(await confirmLink(env, live, CONFIRMER)).toEqual({
+      ok: false,
+      plan: { kind: "test_account" },
+    });
+    sqlite.prepare("DELETE FROM stripe_connections WHERE id = 'c_t'").run();
+
+    // A test install from a live account gets an account of its own, whatever account is active.
+    expect(
+      await planLink(env, "u_owner", "a1", { ...sandbox, stripeAccountId: "acct_s2" }),
+    ).toEqual({ kind: "create" });
+  });
+
+  it("joins a live install to a billing-exempt account whose connections are all live", async () => {
+    sqlite.prepare("UPDATE accounts SET billing_exempt = 1 WHERE id = 'a1'").run();
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_legacy', 'a1', 'acct_legacy', 'oauth', 1, 1, 1000, 1000)",
+      )
+      .run();
+    expect(await linkInstall("u_owner", "a1", live)).toEqual({ ok: true, accountId: "a1" });
   });
 
   it("moves the session that asked to the linked account, and no other session", async () => {

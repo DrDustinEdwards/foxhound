@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { accounts, stripeConnections } from "~/db";
-import { disconnectConnection } from "~/lib/admin/merchant-cancel.server";
+import { cancelMerchant, disconnectConnection } from "~/lib/admin/merchant-cancel.server";
 import {
   describeDeauthorizeRetry,
   retryFailedDeauthorizations,
@@ -118,6 +118,51 @@ describe("the Stripe deauthorize retry", () => {
     expect(describeDeauthorizeRetry(result)).toContain("1 app install(s) cleared");
     expect(await pendingOf("sc_a")).toBeNull();
     expect(calls).toEqual([]);
+  });
+
+  it("clears an app install's sealed tokens on disconnect or cancel, and keeps a Connect token", async () => {
+    const tokenOf = async (id: string) =>
+      (await db.select().from(stripeConnections).where(eq(stripeConnections.id, id)))[0]
+        .stripeAccessToken;
+    const ok = async () => ({ ok: true });
+    await db
+      .update(stripeConnections)
+      .set({ stripeAccessToken: "connect-token" })
+      .where(eq(stripeConnections.id, "sc_a"));
+    await db.insert(stripeConnections).values(
+      ["sc_app", "sc_app_2"].map((id) => ({
+        id,
+        accountId: "acct_b",
+        stripeUserId: `acct_${id}`,
+        kind: "app" as const,
+        stripeAccessToken: "sealed",
+        createdAt: CREATED,
+      })),
+    );
+
+    await disconnectConnection(
+      ENV,
+      "acct_a",
+      { id: "sc_a", stripeUserId: "acct_1Sample" },
+      {
+        deauthorize: ok,
+      },
+    );
+    expect(await tokenOf("sc_a")).toBe("connect-token");
+
+    await disconnectConnection(
+      ENV,
+      "acct_b",
+      { id: "sc_app", stripeUserId: "acct_sc_app" },
+      {
+        deauthorize: ok,
+      },
+    );
+    expect(await tokenOf("sc_app")).toBeNull();
+    expect(await tokenOf("sc_app_2")).toBe("sealed");
+
+    await cancelMerchant(ENV, "acct_b", { deauthorize: ok });
+    expect(await tokenOf("sc_app_2")).toBeNull();
   });
 
   it("reports a failed revoke whose retry stamp matched no row as not queued", async () => {

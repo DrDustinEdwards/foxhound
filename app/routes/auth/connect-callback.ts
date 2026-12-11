@@ -21,7 +21,11 @@ import {
 } from "~/lib/stripe/connect";
 import { ADD_ACCOUNT_ACTION, AUDIT_ACTION, verifyConnectState } from "~/lib/stripe/connect-state";
 import { encryptToken } from "~/lib/stripe/encryption";
-import { findLiveAttachment, isLiveAttachmentConflict } from "~/lib/stripe/connections.server";
+import {
+  findLiveAttachment,
+  isLiveAttachmentConflict,
+  isTestAccount,
+} from "~/lib/stripe/connections.server";
 import { clearOAuthStateCookie, readOAuthStateCookie } from "~/lib/stripe/state-cookie";
 
 import type { Route } from "./+types/connect-callback";
@@ -76,6 +80,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // No account to attach to; back to setup, where /connect creates one.
     if (!target) return bounce("no_code");
     if (target.role !== MEMBER_ROLE.OWNER) return bounce("owner_required");
+    // Connect grants are live only, and a test account is billing exempt: a live connection on it would never be billed.
+    if (await isTestAccount(db, target.accountId)) return bounce("test_account");
   }
 
   // First Intelligence sync so the dashboard has data on the first visit. waitUntil, never fatal: the daily sync covers a miss.
