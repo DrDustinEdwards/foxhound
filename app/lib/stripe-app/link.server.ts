@@ -8,6 +8,7 @@
 // account, which they must own and which must not be a test account. An install in test mode or a sandbox gets its
 // own new account, billing exempt with customer emails off, so test data never sits beside a live merchant's.
 
+import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { and, desc, eq, exists, gt, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 
 import {
@@ -47,14 +48,6 @@ function newClaimCode(): string {
   do crypto.getRandomValues(draw);
   while (draw[0] >= limit);
   return String(draw[0] % 1_000_000).padStart(6, "0");
-}
-
-/** Whether two codes are the same, in time that does not depend on where they differ. */
-function sameCode(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 export interface AppInstall {
@@ -364,7 +357,7 @@ async function tryClaimCode(
       ),
     )
     .returning({ attempts: stripeAppLinkClaims.codeAttempts });
-  if (counted && claim.code !== null && sameCode(claim.code, code)) return { right: true };
+  if (counted && claim.code !== null && (await safeEqual(claim.code, code))) return { right: true };
   const left = counted ? CLAIM_CODE_MAX_ATTEMPTS - counted.attempts : 0;
   // Out of tries: the claim and its sealed tokens go, and the person starts again from foxhoundapp.com.
   if (left <= 0) await db.delete(stripeAppLinkClaims).where(eq(stripeAppLinkClaims.id, claim.id));
