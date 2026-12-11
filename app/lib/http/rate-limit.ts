@@ -1,3 +1,4 @@
+import { rateLimiterOf } from "~/lib/bindings.server";
 import { logEvent, OWASP_EVENTS, requestFields } from "@dustinedwards/site-runtime/log";
 import { limit } from "@dustinedwards/site-runtime/rate-limit";
 import { clientIp } from "@dustinedwards/site-runtime/http";
@@ -78,7 +79,7 @@ async function check(
 ) {
   const onUnavailable = failClosed ? "refuse" : "allow";
   const verdict = await limit(
-    env.RATE_LIMITER,
+    rateLimiterOf(env),
     `${bucket}:${key}`,
     [{ limit: max, windowSeconds: periodMs / 1000 }],
     {

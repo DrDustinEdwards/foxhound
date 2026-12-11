@@ -1,3 +1,4 @@
+import { rateLimiterOf } from "~/lib/bindings.server";
 import { clientIp, jsonResponse } from "@dustinedwards/site-runtime/http";
 import {
   errorMessage,
@@ -95,7 +96,11 @@ async function authenticate(
   const ip = clientIp(request);
   const refuse = async (reason: string) => {
     // site-runtime's checkRateLimit fails closed: a limiter that cannot answer is a 429, never a free guess.
-    const limit = await checkRateLimit(env.RATE_LIMITER, `mcp-anon:${ip}`, RATE_LIMIT_MCP_ANON.max);
+    const limit = await checkRateLimit(
+      rateLimiterOf(env),
+      `mcp-anon:${ip}`,
+      RATE_LIMIT_MCP_ANON.max,
+    );
     // The reason is logged, never returned, so the response stays byte-stable. At log level: a refused connect is expected traffic.
     logEvent(OWASP_EVENTS.signInFailure, { ...requestFields(request), door: "mcp", reason });
     if (!limit.allowed) {
@@ -170,7 +175,7 @@ export async function handleMcpRequest(
   // or a list before the SDK runs; the key holds no scope. No key, or no secret set, is null: on to the merchant keys.
   const probed = await probeDoor(request, env, {
     server: MCP_SERVER,
-    limiter: env.RATE_LIMITER,
+    limiter: rateLimiterOf(env),
     serve: (req, caller) => {
       const now = new Date();
       return serveAdminMcp(
@@ -201,7 +206,7 @@ export async function handleMcpRequest(
     apiKeyId: authenticated.auth.keyId,
     clientId: authenticated.auth.clientId,
   };
-  const limit = await checkRateLimit(env.RATE_LIMITER, `mcp:${authenticated.auth.keyId}`);
+  const limit = await checkRateLimit(rateLimiterOf(env), `mcp:${authenticated.auth.keyId}`);
   if (!limit.allowed) {
     logEvent(
       OWASP_EVENTS.rateLimitExceeded,

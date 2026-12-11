@@ -1,3 +1,4 @@
+import { rateLimiterOf } from "~/lib/bindings.server";
 import { standardSiteApi, type MaintenanceRun, type SiteApi } from "@dustinedwards/site-api";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 
@@ -31,7 +32,7 @@ export function carrelSiteApi(env: Env, renderDocument?: RenderDocument): SiteAp
       insight: { notFound: (options) => notFoundReport(env.DB, options) },
     },
     key: env.CARREL_SITE_KEY,
-    limiter: env.RATE_LIMITER,
+    limiter: rateLimiterOf(env),
     indexNow: { origin: "https://foxhoundapp.com", key: INDEXNOW_KEY },
     hooks: (standard) => [standard.indexNow, standard.webmention],
   });

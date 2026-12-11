@@ -185,12 +185,12 @@ export const ONE_TIME_EMAILS_TOGGLE_LABEL = "Email customers about failed one-ti
 /** The Settings > Email switch for that alert; the docs name it the same way. */
 export const EXPIRING_CARD_TOGGLE_LABEL = `Email customers ${EXPIRING_CARD_DAYS_AHEAD} days before their card expires`;
 
-/** Cron schedules (UTC). MUST match wrangler.jsonc triggers.crons exactly. */
+/** Cron schedules (UTC). MUST match cloudflare.config.ts triggers.crons exactly. */
 export const CRON_SCHEDULE_DAILY = "0 3 * * *"; // 03:00 UTC, retention sweeps
 export const CRON_SCHEDULE_MONTHLY = "0 4 1 * *"; // 04:00 UTC on the 1st, billing run
 // Monday 08:00 UTC. MON, not 1: Cloudflare numbers weekdays 1 = Sunday.
 export const CRON_SCHEDULE_WEEKLY = "0 8 * * MON";
-/** Monthly audit: an hour after billing. A new cron expression also goes in wrangler.jsonc triggers and alerts.server.ts's SCHEDULE_PERIOD_MS. */
+/** Monthly audit: an hour after billing. A new cron expression also goes in cloudflare.config.ts triggers and alerts.server.ts's SCHEDULE_PERIOD_MS. */
 export const CRON_SCHEDULE_MONTHLY_AUDIT = "0 9 1 * *";
 /** Expiring-card alert: daily 09:00 UTC. Same sites as the audit's, plus CADENCE_LABEL. */
 export const CRON_SCHEDULE_EXPIRING_CARDS = "0 9 * * *";

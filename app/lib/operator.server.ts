@@ -3,6 +3,7 @@
 // backing up now and running a scheduled job now are Capsid Admin's, for every site in one place,
 // so they are not admin API routes here. run_job runs only RUN_NOW_JOBS (app/lib/cron/registry.ts):
 // no job that moves money, submits a dispute or mails a merchant is runnable now.
+import { rateLimiterOf } from "~/lib/bindings.server";
 import { operatorJobTools } from "@dustinedwards/site-runtime/cron";
 import { operatorResponse } from "@dustinedwards/site-runtime/operator";
 
@@ -14,7 +15,7 @@ import { CRON_HISTORY, runJobNowList } from "~/lib/cron/run";
 export function operatorReply(request: Request, env: Env): Promise<Response> {
   return operatorResponse(request, {
     token: env.OPERATOR_TOKEN,
-    limiter: env.RATE_LIMITER,
+    limiter: rateLimiterOf(env),
     tools: operatorJobTools({
       db: env.DB,
       jobs: () => runJobNowList(env, RUN_NOW_JOBS),

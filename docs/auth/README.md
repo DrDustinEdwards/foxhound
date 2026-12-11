@@ -139,18 +139,18 @@ Owners can remove members (not the owner) at `/settings/team`.
 
 ## Environment variables
 
-| name                                                                    | kind                        | purpose                                                                      |
-| ----------------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`                                                    | secret (`wrangler secret`)  | session/cookie signing key. Required in staging/production.                  |
-| `BETTER_AUTH_URL`                                                       | var (`wrangler.jsonc`)      | canonical origin for callbacks/redirects.                                    |
-| `GOOGLE_CLIENT_ID`                                                      | secret/ambient              | Google OAuth client id (public value; kept ambient for typing).              |
-| `GOOGLE_CLIENT_SECRET`                                                  | secret (`wrangler secret`)  | Google OAuth client secret.                                                  |
-| `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | secrets (`wrangler secret`) | Sign in with Apple: the Services ID, the team, and the key's id and PEM.     |
-| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`                           | var / secret                | the check on the emailed link.                                               |
-| `ADMIN_EMAIL`, `CO_OWNER_EMAILS`                                        | secrets (`wrangler secret`) | the main admin; the comma-separated co-owners. `ADMIN_EMAIL` unset => none.  |
-| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`                                      | secrets (`wrangler secret`) | the Access team and the admin app's audience tag. Either unset => no admins. |
+| name                                                                    | kind                           | purpose                                                                      |
+| ----------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`                                                    | secret (`cf workers secrets`)  | session/cookie signing key. Required in staging/production.                  |
+| `BETTER_AUTH_URL`                                                       | var (`cloudflare.config.ts`)   | canonical origin for callbacks/redirects.                                    |
+| `GOOGLE_CLIENT_ID`                                                      | secret/ambient                 | Google OAuth client id (public value; kept ambient for typing).              |
+| `GOOGLE_CLIENT_SECRET`                                                  | secret (`cf workers secrets`)  | Google OAuth client secret.                                                  |
+| `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | secrets (`cf workers secrets`) | Sign in with Apple: the Services ID, the team, and the key's id and PEM.     |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`                           | var / secret                   | the check on the emailed link.                                               |
+| `ADMIN_EMAIL`, `CO_OWNER_EMAILS`                                        | secrets (`cf workers secrets`) | the main admin; the comma-separated co-owners. `ADMIN_EMAIL` unset => none.  |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`                                      | secrets (`cf workers secrets`) | the Access team and the admin app's audience tag. Either unset => no admins. |
 
-Never commit secret values; they live only in `wrangler secret`.
+Never commit secret values; they live only in `cf workers secrets`.
 
 ## MCP tokens
 

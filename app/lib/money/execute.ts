@@ -1,3 +1,4 @@
+import { moneyWriterOf } from "~/lib/bindings.server";
 import { getDb } from "~/db";
 import type { MoneyWrite } from "~/db/money-write";
 
@@ -19,7 +20,7 @@ export async function executeMoneyWrite(env: Env, write: MoneyWrite): Promise<Co
     return { sql, params };
   });
 
-  const ns = env.MONEY_WRITER;
+  const ns = moneyWriterOf(env);
   if (!ns) {
     throw new Error("Durable Object binding 'MONEY_WRITER' is not available in this environment");
   }

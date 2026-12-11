@@ -2,6 +2,7 @@
 // D1 cap telemetry, env sanity and migration status: D1 size and per-table
 // growth, with an alert at 50% of the 10GB cap.
 
+import { cronLockOf } from "~/lib/bindings.server";
 import { and, count, eq, isNotNull, isNull, min } from "drizzle-orm";
 
 // drizzle-kit writes this on every `generate`, so it cannot fall behind the
@@ -182,7 +183,7 @@ function stripeKeyProblem(key: unknown): string | null {
  * Every configured-or-configurable binding/var/secret this Worker uses, by NAME
  * ONLY - values are never rendered here, and the one value
  * read at all is the Stripe key's mode prefix (stripeKeyProblem). Static list
- * mirrors wrangler.jsonc + env.d.ts; kept in sync by hand since there is no
+ * mirrors cloudflare.config.ts + env.d.ts; kept in sync by hand since there is no
  * runtime introspection of "what secrets exist" on Workers.
  */
 export function getEnvSanity(env: Env): EnvSanityRow[] {
@@ -324,7 +325,7 @@ export interface CronLockRow {
 }
 
 export async function readCronLocks(env: Env, now: number = Date.now()): Promise<CronLockRow[]> {
-  const ns = env.CRON_LOCK;
+  const ns = cronLockOf(env);
   const reads = await Promise.allSettled(
     CRON_JOBS.map((job) =>
       withTimeout(ns.get(ns.idFromName(job.name)).peek(), CRON_LOCK_PEEK_TIMEOUT_MS),

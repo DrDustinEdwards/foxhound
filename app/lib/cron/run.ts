@@ -1,3 +1,4 @@
+import { cronLockOf } from "~/lib/bindings.server";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import {
   runJobs,
@@ -135,7 +136,7 @@ function gatedJob(env: Env, job: CronJob, { now = false }: { now?: boolean } = {
           )
         )
           return { outcome: "skipped", reason: "not_due" };
-        return await withLease(env.CRON_LOCK, job.name, CRON_LOCK_LEASE_MS, async () => ({
+        return await withLease(cronLockOf(env), job.name, CRON_LOCK_LEASE_MS, async () => ({
           outcome: "ok" as const,
           reason: reasonOf(await job.handler(env, { runId })),
         }));

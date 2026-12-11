@@ -160,7 +160,7 @@ const alertsEvaluate: CronHandler = async (env) => {
 /**
  * Intelligence's nightly run (health scoring -> predictions -> the month's
  * narrative), wrapped as a cron handler on the daily schedule, reusing
- * CRON_SCHEDULE_DAILY rather than a new wrangler.jsonc trigger. No model call:
+ * CRON_SCHEDULE_DAILY rather than a new cloudflare.config.ts trigger. No model call:
  * the narrative is a template (narrative.ts).
  */
 const intelligenceAi: CronHandler = async (env) => {
@@ -335,7 +335,7 @@ const stripeDeauthorizeRetry: CronHandler = async (env, ctx) => {
  * The missed-event sweep (Stripe's process-undelivered-events advice): the last
  * four days of each live connection's events that webhook_events never claimed,
  * replayed through the webhook route's own processor. Reuses the daily
- * schedule, so no new wrangler.jsonc trigger.
+ * schedule, so no new cloudflare.config.ts trigger.
  */
 const stripeMissedEvents: CronHandler = async (env) => {
   const result = await sweepMissedStripeEvents(env, new Date());

@@ -55,6 +55,13 @@
     ],
     "ask": [
       "Bash(npm run deploy*)",
+      "Bash(npx cf deploy*)",
+      "Bash(cf deploy*)",
+      "Bash(npx cf workers secrets*)",
+      "Bash(npx cf d1 migrations apply*)",
+      "Bash(cf d1 migrations apply*)",
+      "Bash(npx cf d1 raw *DELETE*)",
+      "Bash(npx cf d1 raw *DROP*)",
       "Bash(npx wrangler deploy*)",
       "Bash(npx wrangler secret*)",
       "Bash(npx wrangler d1 migrations apply*)",

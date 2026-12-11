@@ -6,7 +6,7 @@ export const EMAIL_EVENTS_QUEUE_NAME = "foxhound-email-events";
  */
 export const AUDIT_QUEUE_NAME = "foxhound-audit";
 /**
- * Mirrors max_retries on the foxhound-audit consumer in wrangler.jsonc; the
+ * Mirrors max_retries on the foxhound-audit consumer in cloudflare.config.ts; the
  * delivery whose attempts exceed this is the last one and raises the alert.
  */
 export const AUDIT_QUEUE_MAX_RETRIES = 3;

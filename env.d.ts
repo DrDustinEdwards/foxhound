@@ -1,7 +1,7 @@
-// Ambient secrets not declared in wrangler.jsonc (never committed as real
-// values; set via `wrangler secret put`). Declaration-merges with the generated
-// Env interface in worker-configuration.d.ts. Non-secret config (BETTER_AUTH_URL,
-// GOOGLE_CLIENT_ID) lives in wrangler.jsonc `vars` and is typed by `wrangler types`.
+// Ambient secrets not declared in cloudflare.config.ts (never committed as real
+// values; set with `cf workers secrets`). Declaration-merges with the generated
+// Env interface in .cloudflare/types. Non-secret config (BETTER_AUTH_URL,
+// TURNSTILE_SITE_KEY) lives in cloudflare.config.ts `env` and is typed by `cf workers types`.
 // The family's own (maintenance, admins, Access, the admin idle key, the operator
 // and Carrel keys, Anthropic, Turnstile, and the Stripe App reviewer's sign-in code
 // REVIEW_SIGN_IN_EMAIL, REVIEW_SIGN_IN_CODE, REVIEW_SIGN_IN_UNTIL) are site-runtime's SiteSecrets.
@@ -141,4 +141,11 @@ declare module "virtual:islands" {
     integrity?: string;
     crossOrigin?: "anonymous";
   }>;
+}
+
+// The Worker carries the share card's fonts as binary modules (Vite plugin 2 and cf bundle a `.bin` import as the
+// file's bytes, the way wrangler's Data rule did).
+declare module "*.bin" {
+  const bytes: ArrayBuffer;
+  export default bytes;
 }

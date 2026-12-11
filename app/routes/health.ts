@@ -1,3 +1,10 @@
+import {
+  authRateLimiterOf,
+  cronLockOf,
+  cronTickerOf,
+  moneyWriterOf,
+  rateLimiterOf,
+} from "~/lib/bindings.server";
 import { auditLogCheck } from "@dustinedwards/site-runtime/audit-log";
 import {
   aiOutcomeCheck,
@@ -33,11 +40,11 @@ export async function loader({ context }: Route.LoaderArgs) {
       imagesCheck("images", env.IMAGES),
       emailCheck("email", env.EMAIL),
       queueCheck("audit-queue", env.AUDIT_QUEUE),
-      durableObjectCheck("money-writer", env.MONEY_WRITER),
-      durableObjectCheck("cron-lock", env.CRON_LOCK),
-      durableObjectCheck("cron-ticker", env.CRON_TICKER),
-      durableObjectCheck("rate-limiter", env.RATE_LIMITER),
-      durableObjectCheck("auth-rate-limiter", env.AUTH_RATE_LIMITER),
+      durableObjectCheck("money-writer", moneyWriterOf(env)),
+      durableObjectCheck("cron-lock", cronLockOf(env)),
+      durableObjectCheck("cron-ticker", cronTickerOf(env)),
+      durableObjectCheck("rate-limiter", rateLimiterOf(env)),
+      durableObjectCheck("auth-rate-limiter", authRateLimiterOf(env)),
       authSpikeCheck(env.DB),
       // The last real winback email call failed (a spend cap, a revoked key); no model is run here.
       aiOutcomeCheck("winback-email", d1FireStore(env.DB, "ai_outcomes")),

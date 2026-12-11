@@ -49,7 +49,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The env every request sees, dev and previews included: wrangler.jsonc sets
+/** The env every request sees, dev and previews included: cloudflare.config.ts sets
  *  BETTER_AUTH_URL to production, so the env cannot tell them apart. */
 function envFor(): Env {
   const stub = { hit: async () => ({ ok: true, retryAfterSeconds: 0 }) };
@@ -144,7 +144,7 @@ describe("a publish submits exactly Foxhound's changed URL", () => {
   });
 });
 
-// The guard is the request's origin, not the env. Every env here says https://foxhoundapp.com, as wrangler.jsonc does for dev
+// The guard is the request's origin, not the env. Every env here says https://foxhoundapp.com, as cloudflare.config.ts does for dev
 // and previews too; only the host the publish arrived on differs.
 const ELSEWHERE = ["http://localhost:5173", "https://foxhound-preview.example.workers.dev"];
 
