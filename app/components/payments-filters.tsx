@@ -21,9 +21,9 @@ import {
   paramsFor,
   SORTS,
   STATUS_PILLS,
-  type Filters,
   type PillCounts,
 } from "~/lib/recovery/payments-page";
+import type { PaymentFilterState } from "~/lib/recovery/payment-filters";
 import type { AmountBounds } from "~/lib/recovery/queries.server";
 
 export function PaymentsFilters({
@@ -32,7 +32,7 @@ export function PaymentsFilters({
   pillCounts,
   resultCount,
 }: {
-  filters: Filters;
+  filters: PaymentFilterState;
   bounds: AmountBounds;
   pillCounts: PillCounts;
   resultCount: number;

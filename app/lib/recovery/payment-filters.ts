@@ -3,18 +3,17 @@
 
 import type { Params } from "capsomer/behavior/filter-bar";
 
-import type { AmountBounds } from "./queries.server";
+import type { AmountBounds, FailedPaymentPageSize, FailedPaymentSort } from "./queries.server";
 import type { PaymentTimeRange } from "./time-range";
 
-/** The filter state a payments URL round-trips. Mirrors the loader's own
- *  `filters` return value. */
+/** The filter state a payments URL round-trips: the loader's own `filters` return value. */
 export interface PaymentFilterState {
   search: string;
   status: string;
   declineCategory: string;
   time: PaymentTimeRange;
-  sort: string;
-  pageSize: number | "all";
+  sort: FailedPaymentSort;
+  pageSize: FailedPaymentPageSize;
   amountMinCents: number;
   amountMaxCents: number;
 }
@@ -25,7 +24,7 @@ export interface BuildPaymentParamsOptions {
    *  links would carry a redundant full-width range on every navigation. */
   bounds: AmountBounds;
   /** The loader's default page size, omitted from the URL when unchanged. */
-  defaultPageSize: number | "all";
+  defaultPageSize: FailedPaymentPageSize;
   /** Set a param to a new value, or clear it by passing an empty string. */
   overrides?: Partial<Record<string, string>>;
 }

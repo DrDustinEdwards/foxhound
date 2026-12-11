@@ -28,7 +28,8 @@ import {
 import { customerLine } from "~/lib/recovery/payment-kind";
 import { PaymentSubLines } from "./payment-sub-lines";
 import { FailedPaymentStatusPill } from "./recovery-dashboard-payments";
-import { BASE, pageHref, type Filters } from "~/lib/recovery/payments-page";
+import { BASE, pageHref } from "~/lib/recovery/payments-page";
+import type { PaymentFilterState } from "~/lib/recovery/payment-filters";
 import type { loader } from "~/routes/app/recovery/payments/index";
 
 type PaymentRow = Awaited<ReturnType<typeof loader>>["result"]["payments"][number];
@@ -287,7 +288,7 @@ export function PaymentsPager({
   page: number;
   totalPages: number;
   showing: string;
-  filters: Filters;
+  filters: PaymentFilterState;
   bounds: AmountBounds;
 }) {
   return (
