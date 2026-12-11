@@ -108,9 +108,7 @@ export function EvidenceFiles({
   const canChange = editable && available;
 
   const resultError = (d: unknown) =>
-    d && typeof d === "object" && "fileOutcome" in d && "error" in d
-      ? String((d as { error: unknown }).error)
-      : null;
+    d && typeof d === "object" && "fileOutcome" in d && "error" in d ? String(d.error) : null;
 
   return (
     <Panel title="Evidence files">

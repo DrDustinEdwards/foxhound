@@ -7,8 +7,11 @@ import { deadlineClassName } from "~/lib/disputes/labels";
 import type { DisputesPreview, PreviewDisputeRow } from "~/lib/marketing/disputes-preview";
 import "capsomer/table.css";
 
-// The previews on /product/disputes: the disputes dashboard (five stat cards and the table), the stat cards on their own and the dispute table. Every figure and row is the demo seed read through Foxhound's own dispute code (app/lib/marketing/disputes-preview.server.ts), never a merchant's rows. No chart in any of the three.
-// The dashboard preview has the merchant /disputes dashboard's columns, without Mode (out for good) or Fee: a "fee owed" cell would be untrue beside a Fees owed card that reads $0.00. The Triage column: fight in green, accept as a plain label, each with its confidence. The cards are the merchant dashboard's five: Open disputes, At stake, Submitted by Foxhound, Fees owed and Win rate.
+// The previews on /product/disputes: the disputes dashboard (five stat cards and the table), the
+// stat cards on their own and the dispute table. Every figure and row is the demo seed read through
+// Foxhound's own dispute code (app/lib/marketing/disputes-preview.server.ts), never a merchant's.
+// The dashboard table has no Fee column: a "fee owed" cell would be untrue beside a Fees owed card
+// that reads $0.00.
 
 /** A dispute's status as Capsomer's badge: the dashboard's word
  *  (disputeListStatus), its tone's glyph and color. A status mid-review is
@@ -21,20 +24,16 @@ function StatePill({ row }: { row: PreviewDisputeRow }) {
 
 function TriagePill({ row }: { row: PreviewDisputeRow }) {
   if (!row.triage) return <span className="fh-small fh-quiet">-</span>;
-  const label = row.triage.recommendation === "fight" ? "Fight" : "Accept";
-  const confidence =
-    row.triage.confidence === null ? null : (
-      <span className="fh-mono">{row.triage.confidence}%</span>
-    );
-  return row.triage.recommendation === "fight" ? (
-    <Pill tone="ok">
-      {label} {confidence}
-    </Pill>
-  ) : (
-    <Pill variant="secondary">
-      {label} {confidence}
-    </Pill>
+  const fight = row.triage.recommendation === "fight";
+  const text = (
+    <>
+      {fight ? "Fight" : "Accept"}{" "}
+      {row.triage.confidence === null ? null : (
+        <span className="fh-mono">{row.triage.confidence}%</span>
+      )}
+    </>
   );
+  return fight ? <Pill tone="ok">{text}</Pill> : <Pill variant="secondary">{text}</Pill>;
 }
 
 /** The dashboard's five cards. `columns`: five across on the dashboard, three across in the numbers block. */

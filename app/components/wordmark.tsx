@@ -1,4 +1,6 @@
-// --color-wordmark is theme-aware (white in dark mode, near-black in light), correct on a theme-switching surface. On a surface that is always dark (--chrome: the app-shell header, the auth-ui.tsx brand panel) it goes near-invisible in light mode, so those callers pass tone="chrome". size="title" sets it on the title step of the five text sizes, for a page that shows the wordmark as a 20px page mark above its content (the unsubscribe page) rather than in a header.
+// --wordmark follows the theme, so on the always-dark chrome (the header band, the footer) it would
+// vanish in light mode: those callers pass tone="chrome". size="title" is for a page that shows the
+// wordmark as a 20px mark above its content rather than in a header.
 export function Wordmark({
   tone = "auto",
   size = "header",

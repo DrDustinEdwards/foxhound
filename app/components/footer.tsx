@@ -4,7 +4,6 @@ import { Link } from "capsomer/react/link";
 
 import { Wordmark } from "./wordmark";
 
-// The three social icons wait for Foxhound handles to exist.
 export const COLUMNS: { heading: string; links: { to: string; label: string }[] }[] = [
   {
     heading: "Product",
@@ -90,7 +89,7 @@ export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = 
         {variant === "marketing" ? (
           <nav aria-label="Footer" className="fh-footer-columns">
             <div className="cap-stack" data-gap="4">
-              <Link to="/" className="fh-footer-home">
+              <Link to="/">
                 <Wordmark tone="chrome" />
               </Link>
               <p className="cap-site-footer-note">The recovery layer for Stripe merchants.</p>

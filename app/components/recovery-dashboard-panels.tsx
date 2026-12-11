@@ -1,6 +1,6 @@
 // The recovery dashboard's panels (routes/app/recovery/index.tsx split): range
-// selector, onboarding steps, stat cards, ROI, win-back, queue,
-// deliverability and the payments table. Presentational.
+// selector, onboarding steps, stat cards, ROI, win-back, queue and
+// deliverability. Presentational.
 
 import { toMs, until } from "capsomer/behavior/time";
 import {
@@ -120,7 +120,6 @@ export const ONBOARDING_READY = {
 };
 
 /** An icon, the label, the figure and an optional line under it, as a small Capsomer panel (Capsomer's stat tile is always a link or a button, and these cards lead nowhere). */
-
 function StatCard({
   icon,
   label,
@@ -340,7 +339,7 @@ function DeliverabilityFigure({
   small?: boolean;
 }) {
   return (
-    <p className="">
+    <p>
       <span
         className={
           small

@@ -30,7 +30,8 @@ export function ErrorFooter() {
   );
 }
 
-// A 404 is "Page not found"; anything else is "Something went wrong" with the message a route threw with data() (the demo's read-only 405, DEMO_READ_ONLY_MESSAGE), else the status text, else "An unexpected error occurred." (lib/errors/boundary-message). The home link is "Go home".
+// Anything but a 404 shows the message a route threw with data() (the demo's read-only 405), else
+// the status text, else a generic line (lib/errors/boundary-message).
 export const HOME_LABEL = "Go home";
 export function errorWords(error: unknown, isDev: boolean): { title: string; text: string } {
   if (isRouteErrorResponse(error) && error.status === 404) {
@@ -48,10 +49,12 @@ export function errorActions() {
   return <ButtonLink href="/recovery/dashboard">Go to dashboard</ButtonLink>;
 }
 
-// 410 is a deleted post's tombstone (site-api's tombstoned() in workers/app.ts). It is a deliberate editorial act, so ErrorPage draws it as its gone page with its own heading: no alert and no retry, and one destination, the blog. Not "try again", which offers a retry of a URL that will never answer, and not "go to dashboard", an app link on an anonymous marketing page.
+// 410 is a deleted post's tombstone (site-api's tombstoned() in workers/app.ts): a deliberate
+// editorial act, so ErrorPage draws its gone page with one way out, the blog, and no retry.
 const GONE = { href: "/blog", label: "Read the blog" };
 
-// A missed address or a blog post's error, inside the marketing layout: its catch-all route (routes/not-found.tsx) and the blog post route use this as their ErrorBoundary, so the page keeps the site's own header, with the visitor's real signed-in state, and footer. The layout already renders the one main, so ErrorPage is a div. Anything thrown outside the marketing layout still reaches the root boundary's bar.
+// The ErrorBoundary of the marketing layout's catch-all route and the blog post route, so the page
+// keeps the site's header and footer. The layout already renders the one main, so ErrorPage is a div.
 export function MarketingError({ error }: { error: unknown }) {
   const status = isRouteErrorResponse(error) ? error.status : null;
   const words = status === 410 ? {} : errorWords(error, import.meta.env.DEV);

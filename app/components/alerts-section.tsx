@@ -69,9 +69,8 @@ export function AlertsSection({
               </div>
             ) : null}
 
-            {/* min-w-0 on each of the page's own blocks in Capsomer's panel
-                body, which is a grid: without it a wide table pushes the
-                card past the 800px column instead of scrolling inside it. */}
+            {/* Each block here has min-width 0: Capsomer's panel body is a grid,
+                and a wide table would push the card past the column. */}
             <div className="fh-alerts-banner-row fh-small">
               <p className="fh-soft">
                 {plural(alerts.length, "alert")} configured

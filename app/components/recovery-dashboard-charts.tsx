@@ -77,7 +77,6 @@ export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
         data: rows,
         x: "Day" as const,
         y: "rate" as const,
-        // The green line and fill.
         colors: { "Recovery rate (%)": "var(--green)" },
         xLabel: null,
         yLabel: "Recovery rate (%)",
@@ -235,7 +234,6 @@ export function EmailCategoryChart({ w }: { w: RecoveryDashboardWindow }) {
         series: "series" as const,
         layout: "grouped" as const,
         orientation: "horizontal" as const,
-        // Legend order and colors: Open rate green, Click rate blue.
         seriesDomain: ["Open rate", "Click rate"],
         colors: { "Open rate": "var(--green)", "Click rate": "var(--blue)" },
         xLabel: null,

@@ -11,11 +11,11 @@ import {
 import {
   signalPasskeys,
   signalUnknownCredential,
+  signInAgainIfStale,
 } from "@dustinedwards/site-runtime/sign-in-client";
 import { securityHistoryWords } from "@dustinedwards/site-runtime/sign-in-words";
 import type { AccountFormState } from "@dustinedwards/site-runtime/sign-in-form";
 
-import { signInAgainIfStale } from "@dustinedwards/site-runtime/sign-in-client";
 import { betterAuthClient, reauthHref, signInAgain } from "~/lib/auth/client.client";
 import { DEMO_READ_ONLY_MESSAGE } from "~/lib/demo/constants";
 
@@ -160,7 +160,7 @@ export function SignInMethodsPanel({
         ) : null}
         {needsSecondPasskey(initial.passkeys) ? (
           <div className="fh-mb-5">
-            {/* A9: one passkey is one device; losing it leaves only the email link. */}
+            {/* One passkey is one device; losing it leaves only the email link. */}
             <Alert tone="info" title="Add a second passkey">
               Your only passkey is on one device. Add one on another device too, such as your phone
               or a security key, so losing this one never leaves you waiting on an email.

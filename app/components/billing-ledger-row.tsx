@@ -3,12 +3,11 @@ import "capsomer/status.css";
 import { formatDate } from "capsomer/behavior/time";
 import { Link } from "capsomer/react/link";
 
-import { BADGE_PILL } from "~/lib/recovery/labels";
 import type { AttributionKind } from "~/lib/constants";
 import { BILLING_LINE_ITEM_TYPE_LABELS } from "~/lib/billing/labels";
 import type { EnrichedLineItem, FreeLedgerEntry } from "~/lib/billing/queries.server";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { ATTRIBUTION_KIND_LABELS, formatStepType } from "~/lib/recovery/labels";
+import { ATTRIBUTION_KIND_LABELS, BADGE_PILL, formatStepType } from "~/lib/recovery/labels";
 
 // The shared "action -> recovery -> fee" chain rendering (DESIGN.md flagship
 // surface 1), reused by /billing (the whole-account ledger) and

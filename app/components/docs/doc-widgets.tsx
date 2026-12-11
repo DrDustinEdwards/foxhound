@@ -147,7 +147,7 @@ function DeclineCategories() {
   );
 }
 
-/** One SequenceTimeline per category, from RECOVERY_SCHEDULES through the same part /product/recovery draws, so the guide and the product page cannot disagree. Silent retry first where the category allows a retry at all. */
+/** One SequenceSteps per category, from RECOVERY_SCHEDULES through the same part /product/recovery draws, so the guide and the product page cannot disagree. Silent retry first where the category allows a retry at all. */
 function SequenceTimelines() {
   return (
     <div className="cap-stack fh-my-6" data-gap="4">

@@ -1,5 +1,5 @@
-// Parts of the admin merchants page (routes/admin/merchants/index.tsx split):
-// the merchant list and rows, platform figures, undo posts and the posted result.
+// Parts of the admin merchants page: the merchant list and rows, platform figures, undo posts
+// and the posted result.
 
 import { useCallback, useEffect } from "react";
 import { useFetcherPromise, usePagePending } from "capsomer/react/route-hooks";

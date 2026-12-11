@@ -13,7 +13,7 @@ export function FeatureFilter({
   totalCount: number;
 }) {
   return (
-    // The mb-10 sits on a wrapper so the Capsomer group carries no Foxhound class.
+    // The margin sits on a wrapper so the Capsomer group carries no Foxhound class.
     <div className="fh-mb-7-5">
       <div
         className="fh-mk-chips cap-chips"
