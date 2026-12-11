@@ -303,7 +303,7 @@ const PAY = {
 } as const;
 
 describe("the page for a one-time payment", () => {
-  it("asks for the payment with the amount and the merchant, and a form with a labelled place for the card", () => {
+  it("asks for the payment with the amount and the merchant, and a form with a labeled place for the card", () => {
     const html = render(PAY);
     expect(html).toContain("Finish your payment");
     expect(html).toContain("Your payment of $42.00 to Teamflow did not go through.");

@@ -46,11 +46,11 @@ export function PaymentElementForm({
 
   useEffect(() => {
     let element: StripePaymentElement | null = null;
-    let cancelled = false;
+    let canceled = false;
     loadStripeJs().then(
       (Stripe) => {
         const target = mountRef.current;
-        if (cancelled || !target) return;
+        if (canceled || !target) return;
         const stripe = Stripe(publishableKey);
         const elements = stripe.elements({ clientSecret });
         element = elements.create("payment", { layout: "accordion" });
@@ -61,11 +61,11 @@ export function PaymentElementForm({
         elementsRef.current = elements;
       },
       () => {
-        if (!cancelled) setError(LOAD_ERROR);
+        if (!canceled) setError(LOAD_ERROR);
       },
     );
     return () => {
-      cancelled = true;
+      canceled = true;
       element?.destroy();
       stripeRef.current = null;
       elementsRef.current = null;
