@@ -1,8 +1,7 @@
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { Alert, Banner } from "capsomer/react/banner";
-import { Button } from "capsomer/react/button";
+import { ButtonLink } from "capsomer/react/link";
 import type { ReactNode } from "react";
-import { Form } from "react-router";
 
 import "capsomer/banner.css";
 import "capsomer/button.css";
@@ -23,12 +22,12 @@ function failedLine(amountCents: number, currency: string, merchantName: string 
 }
 
 /**
- * The title, the line under it and the body for one state. `busy` is a form navigation in flight; `error` is the
- * action's own message; `token` builds the address Stripe returns the customer to.
+ * The title, the line under it and the body for one state. `token` builds this page's own address, which the
+ * checkout button links to and Stripe returns the customer to.
  */
 export function oneTimeContent(
   loaded: OneTimeViewState,
-  options: { token: string; busy: boolean; error?: string },
+  options: { token: string },
 ): { title: string; subtitle?: string; body: ReactNode } {
   switch (loaded.state) {
     case "finish":
@@ -37,12 +36,12 @@ export function oneTimeContent(
         subtitle: failedLine(loaded.amountCents, loaded.currency, loaded.merchantName),
         body: (
           <>
-            {options.error ? <Alert tone="crit">{options.error}</Alert> : null}
-            <Form method="post">
-              <Button type="submit" variant="primary" pending={options.busy}>
-                {options.busy ? "Redirecting..." : "Continue to payment"}
-              </Button>
-            </Form>
+            {loaded.openFailed ? (
+              <Alert tone="crit">Could not open the payment page. Please try again.</Alert>
+            ) : null}
+            <ButtonLink href={`/p/${options.token}?go=1`} variant="primary">
+              Continue to payment
+            </ButtonLink>
           </>
         ),
       };

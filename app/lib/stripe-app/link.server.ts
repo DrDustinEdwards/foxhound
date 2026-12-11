@@ -120,7 +120,11 @@ async function linkInstall(
   if (plan.kind !== "join" && plan.kind !== "create") return { ok: false, plan };
 
   const stripeName = await stripeAccountName(env, install, claim.stripeToken);
-  const publishableKey = (await openTokens(env, claim.stripeToken)).publishableKey ?? null;
+  // Read like the name: a token that will not open still links, and the next token refresh fills the key in.
+  const publishableKey = await openTokens(env, claim.stripeToken).then(
+    (tokens) => tokens.publishableKey ?? null,
+    () => null,
+  );
   const accountId = plan.kind === "join" ? plan.accountId : crypto.randomUUID();
   const connection = {
     id: crypto.randomUUID(),

@@ -50,7 +50,7 @@ vi.mock("~/lib/stripe-app/tokens.server", async (importOriginal) => ({
   },
 }));
 
-const { oneTimeLoader, oneTimeAction } = await import("~/lib/card-update/one-time.server");
+const { oneTimeLoader } = await import("~/lib/card-update/one-time.server");
 const schema = await import("~/db/schema");
 
 const env = {} as Env;
@@ -245,28 +245,41 @@ describe("the loader and action for kind: checkout", () => {
     });
   });
 
-  it("redirects the POST to where the payment can be finished, and back to the page when it cannot", async () => {
+  it("sends the pressed button (?go=1) to where the payment can be finished, and shows the page when it cannot", async () => {
     await seed();
     const t = target(KIND_CHECKOUT) as never;
     world.sessions = [{ status: "open", url: "https://checkout.stripe.com/c/pay/cs_1" }];
-    const to = await oneTimeAction(env, "tok", t);
-    expect((to as Response).headers.get("Location")).toBe("https://checkout.stripe.com/c/pay/cs_1");
-    world.sessions = [{ status: "expired", url: null, cancel_url: null }];
-    expect(((await oneTimeAction(env, "tok", t)) as Response).headers.get("Location")).toBe(
-      "/p/tok",
+    const thrown = await oneTimeLoader(env, get("?go=1"), "tok", t).catch((r: Response) => r);
+    expect((thrown as Response).status).toBe(302);
+    expect((thrown as Response).headers.get("Location")).toBe(
+      "https://checkout.stripe.com/c/pay/cs_1",
     );
+    world.sessions = [{ status: "expired", url: null, cancel_url: null }];
+    expect(await oneTimeLoader(env, get("?go=1"), "tok", t)).toEqual({
+      state: "unavailable",
+      merchantName: "Teamflow",
+    });
   });
 
-  it("has no POST for a payment the Payment Element takes, and none on a demo account", async () => {
+  it("says so when the pressed button cannot reach Stripe, and opens nothing on a demo account", async () => {
     await seed();
-    const refused = await oneTimeAction(env, "tok", target(KIND_PAYMENT) as never);
-    expect((refused as { init?: { status: number } }).init?.status).toBe(400);
-    const demo = await oneTimeAction(
+    world.sessions = null as never;
+    expect(await oneTimeLoader(env, get("?go=1"), "tok", target(KIND_CHECKOUT) as never)).toEqual({
+      state: "finish",
+      amountCents: 4200,
+      currency: "usd",
+      merchantName: "Teamflow",
+      openFailed: true,
+    });
+    world.sessions = [{ status: "open", url: "https://checkout.stripe.com/c/pay/cs_1" }];
+    world.stripeCalls = [];
+    const demo = await oneTimeLoader(
       env,
+      get("?go=1"),
       "tok",
       target(KIND_CHECKOUT, { accountId: "demo_x" }) as never,
     );
-    expect((demo as { init?: { status: number } }).init?.status).toBe(400);
+    expect(demo).toMatchObject({ state: "finish", openFailed: true });
     expect(world.stripeCalls).toEqual([]);
   });
 });
@@ -320,7 +333,18 @@ describe("the page for a one-time payment", () => {
     });
     expect(html).toContain("Continue to payment");
     expect(html).toContain("Your payment of $42.00 to the merchant did not go through.");
-    expect(html).toContain('method="post"');
+    // A link to this page, not a form: the way back can be any https address, which form-action would refuse.
+    expect(html).toContain('href="/p/tok?go=1"');
+    expect(html).not.toContain("<form");
+    expect(
+      render({
+        state: "finish",
+        amountCents: 4200,
+        currency: "usd",
+        merchantName: null,
+        openFailed: true,
+      }),
+    ).toContain("Could not open the payment page.");
   });
 
   it("renders the done, processing, canceled and unavailable states, and the existing resolved one", () => {

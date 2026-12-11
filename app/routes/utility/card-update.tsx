@@ -1,6 +1,7 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
+import { ButtonLink } from "capsomer/react/link";
 import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 
@@ -19,7 +20,7 @@ import {
   createResubscribeSession,
   finalizeCardUpdateSession,
 } from "~/lib/card-update/service";
-import { oneTimeAction, oneTimeLoader } from "~/lib/card-update/one-time.server";
+import { oneTimeLoader } from "~/lib/card-update/one-time.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
@@ -27,7 +28,11 @@ import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { KIND_HAND_PAID_INVOICE, isOneTimePayment } from "~/lib/recovery/payment-kind";
 import { isWinbackResubscribable } from "~/lib/recovery/winback";
-import { loadResubscribeTarget, resolveTarget } from "~/lib/card-update/target.server";
+import {
+  hostedInvoiceUrl,
+  loadResubscribeTarget,
+  resolveTarget,
+} from "~/lib/card-update/target.server";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 
 import type { Route } from "./+types/card-update";
@@ -50,7 +55,14 @@ type LoaderState =
   | { state: "setup_failed" }
   // `amountCents`/`currency` are ABSENT in alert mode: nothing has failed, so there is no amount to name and the subtitle is omitted. Every other string on the page is unchanged between the two modes.
   // `payInvoice` is the hand-paid invoice's mode: the one button opens Stripe's own page for paying that invoice, and no card is collected here.
-  | { state: "ready"; amountCents?: number; currency?: string; payInvoice?: boolean }
+  // `openFailed`: that button was pressed and the invoice's page could not be opened.
+  | {
+      state: "ready";
+      amountCents?: number;
+      currency?: string;
+      payInvoice?: boolean;
+      openFailed?: boolean;
+    }
   | { state: "done" }
   // RESUBSCRIBE MODE: a separate set of states, because nothing has failed and no card is being collected: the customer canceled, and the one button restarts the subscription on Stripe.
   | { state: "resubscribe"; planName: string | null }
@@ -188,12 +200,21 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
   const done = url.searchParams.get("done") === "1";
   if (done) return data<LoaderState>({ state: "done" });
-  return data<LoaderState>({
+  const ready = {
     state: "ready",
     amountCents: target.amountCents,
     currency: target.currency,
-    payInvoice: target.kind === KIND_HAND_PAID_INVOICE,
-  });
+  } as const;
+  if (target.kind !== KIND_HAND_PAID_INVOICE) return data<LoaderState>(ready);
+  // AN INVOICE THE CUSTOMER PAYS BY HAND: the button is a link to this page with ?go=1, answered with a redirect to
+  // Stripe's own page for that invoice. A link and not a form, because a form may only go where form-action names
+  // and a merchant's invoice page can be on the merchant's own domain.
+  if (url.searchParams.get("go") !== "1") return data<LoaderState>({ ...ready, payInvoice: true });
+  const hosted = target.invoiceId
+    ? await hostedInvoiceUrl(env, connection, target.invoiceId)
+    : null;
+  if (hosted) throw redirect(hosted);
+  return data<LoaderState>({ ...ready, payInvoice: true, openFailed: true });
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -219,24 +240,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return data({ error: "This payment method link is no longer active." }, { status: 400 });
   }
 
-  if (isOneTimePayment(target.kind ?? "")) {
-    return oneTimeAction(env, token as string, { ...target, connection });
-  }
-
-  // AN INVOICE THE CUSTOMER PAYS BY HAND goes to Stripe's own page for that invoice, where they pay it with any method
-  // the merchant accepts. No card is collected or stored here and Foxhound charges nothing: the payment is the
-  // customer's own act on Stripe, and invoice.payment_succeeded records the recovery.
-  if (target.kind === KIND_HAND_PAID_INVOICE && target.invoiceId) {
-    try {
-      const stripe = await reachConnection(env, connection);
-      const invoice = await stripe.invoices.retrieve(target.invoiceId);
-      if (invoice.status === "open" && invoice.hosted_invoice_url) {
-        return redirect(invoice.hosted_invoice_url);
-      }
-    } catch {
-      // Never log the error object: it can carry request/token context.
-    }
-    return data({ error: "Could not open the invoice. Please try again." }, { status: 502 });
+  // Both are links answered by the loader (?go=1), never this form: Foxhound opens no card session for them.
+  if (isOneTimePayment(target.kind ?? "") || target.kind === KIND_HAND_PAID_INVOICE) {
+    return data({ error: "Use the button on this page." }, { status: 400 });
   }
 
   try {
@@ -287,18 +293,8 @@ function CardUpdateFrame({
   );
 }
 
-function OneTimeFrame({
-  loaded,
-  token,
-  busy,
-  error,
-}: {
-  loaded: OneTimeViewState;
-  token: string;
-  busy: boolean;
-  error?: string;
-}) {
-  const { title, subtitle, body } = oneTimeContent(loaded, { token, busy, error });
+function OneTimeFrame({ loaded, token }: { loaded: OneTimeViewState; token: string }) {
+  const { title, subtitle, body } = oneTimeContent(loaded, { token });
   return (
     <CardUpdateFrame title={title} subtitle={subtitle}>
       {body}
@@ -358,12 +354,7 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
         state === "processing" ||
         state === "canceled" ||
         state === "unavailable" ? (
-        <OneTimeFrame
-          loaded={loaderData as OneTimeViewState}
-          token={params.token}
-          busy={busy}
-          error={actionData?.error}
-        />
+        <OneTimeFrame loaded={loaderData as OneTimeViewState} token={params.token} />
       ) : state === "resubscribe" ? (
         <CardUpdateFrame title="Reactivate your subscription" subtitle={resubscribeLine}>
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
@@ -384,11 +375,22 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
             </Alert>
           ) : null}
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
-          <Form method="post">
-            <Button type="submit" variant="primary" pending={busy}>
-              {busy ? "Redirecting..." : payInvoice ? "Pay invoice" : "Update payment method"}
-            </Button>
-          </Form>
+          {payInvoice ? (
+            <>
+              {loaderData.state === "ready" && loaderData.openFailed ? (
+                <Alert tone="crit">Could not open the invoice. Please try again.</Alert>
+              ) : null}
+              <ButtonLink href={`/p/${params.token}?go=1`} variant="primary">
+                Pay invoice
+              </ButtonLink>
+            </>
+          ) : (
+            <Form method="post">
+              <Button type="submit" variant="primary" pending={busy}>
+                {busy ? "Redirecting..." : "Update payment method"}
+              </Button>
+            </Form>
+          )}
         </CardUpdateFrame>
       )}
     </>

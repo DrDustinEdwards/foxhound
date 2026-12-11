@@ -88,6 +88,17 @@ function invoiceClosed(status: string | null): boolean {
   return status === "paid" || status === "void";
 }
 
+/** What every new failed payment's intake carries from the event that reported it. */
+export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
+  return {
+    claim: ctx.claim,
+    failedPaymentId,
+    accountId: ctx.accountId,
+    stripeConnectionId: ctx.connectionId,
+    stripeEventId: ctx.event.id,
+  };
+}
+
 /**
  * Starts the sequence for a payment parked in stripe_retrying, anchored on this moment rather than
  * the original failure. KEYED ON THE PAYMENT, NOT THE EVENT, so the payment_failed promotion and
@@ -118,7 +129,7 @@ export async function handleIntake(
   ctx: WebhookContext,
   intent: IntentOf<"intake">,
 ): Promise<WebhookOutcome> {
-  const { env, event, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, receivedAt, accountId, connectionId, idempotencyKey } = ctx;
   // Per-invoice dedupe: Stripe emits one payment_failed per collection
   // attempt. The FIRST creates the row; a later one either promotes it out
   // of stripe_retrying or is a no-op claim.
@@ -149,11 +160,7 @@ export async function handleIntake(
     idempotencyKey,
     build: (db) =>
       buildIntakeBatch(db, {
-        claim,
-        failedPaymentId,
-        accountId,
-        stripeConnectionId: connectionId,
-        stripeEventId: event.id,
+        ...intakeIdentity(ctx, failedPaymentId),
         invoiceId: intent.invoiceId,
         customerId: intent.customerId,
         subscriptionId: intent.subscriptionId,

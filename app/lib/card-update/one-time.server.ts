@@ -1,9 +1,12 @@
 import { and, eq } from "drizzle-orm";
-import { data, redirect } from "react-router";
+import { redirect } from "react-router";
 
 import { accounts, getDb, stripeConnections } from "~/db";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
-import { resolveCheckoutDestination } from "~/lib/card-update/checkout-destination";
+import {
+  type CheckoutDestination,
+  resolveCheckoutDestination,
+} from "~/lib/card-update/checkout-destination";
 import { payViewFor } from "~/lib/card-update/payment-intent-state";
 import type { CardUpdateTarget, ConnectionCandidate } from "~/lib/card-update/target.server";
 import { KIND_CHECKOUT } from "~/lib/recovery/payment-kind";
@@ -18,7 +21,14 @@ import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
 
 export type OneTimeState =
   /** kind checkout: one button back to where the payment can be finished. */
-  | { state: "finish"; amountCents: number; currency: string; merchantName: string | null }
+  | {
+      state: "finish";
+      amountCents: number;
+      currency: string;
+      merchantName: string | null;
+      /** The button was pressed and the payment page could not be opened. */
+      openFailed?: true;
+    }
   /** kind payment: the Payment Element on the original PaymentIntent. `clientSecret` goes to this page and nowhere else. */
   | {
       state: "pay";
@@ -132,19 +142,31 @@ export async function oneTimeLoader(
   const intentId = target.invoiceId;
   if (!intentId) return unavailable;
 
-  try {
-    const stripe = await reachConnection(env, connection);
-    if (isCheckout) {
-      const destination = await resolveCheckoutDestination({
-        stripe,
+  if (isCheckout) {
+    // THE BUTTON IS A LINK to this page with ?go=1, answered here with a redirect to where the payment can be
+    // finished. It is a link and not a form because the way back can be any https address (Stripe's Checkout, a
+    // Payment Link, the merchant's own page), and a form may only go where the page's form-action names.
+    const go = url.searchParams.get("go") === "1";
+    let destination: CheckoutDestination;
+    try {
+      if (go && target.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) throw new Error("demo");
+      destination = await resolveCheckoutDestination({
+        stripe: await reachConnection(env, connection),
         paymentIntentId: intentId,
         customerEmail: target.customerEmail,
       });
-      if (destination.kind === "paid") return { state: "resolved" };
-      if (destination.kind === "unavailable") return unavailable;
-      return finish;
+    } catch {
+      // Never log the error object: it can carry request/token context. The button stays, and says so when pressed.
+      return go ? { ...finish, openFailed: true } : finish;
     }
+    if (destination.kind === "paid") return { state: "resolved" };
+    if (destination.kind === "unavailable") return unavailable;
+    if (go) throw redirect(destination.url);
+    return finish;
+  }
 
+  try {
+    const stripe = await reachConnection(env, connection);
     const intent = await stripe.paymentIntents.retrieve(intentId);
     const { view, declined } = payViewFor(intent.status, returned);
     if (view === "paid" || view === "processing" || view === "resolved") return { state: view };
@@ -160,31 +182,8 @@ export async function oneTimeLoader(
       declined,
     };
   } catch {
-    // Never log the error object: it can carry request/token context. A checkout's button tries again on the POST
-    // and says so if it cannot; the Payment Element cannot be mounted without the PaymentIntent.
-    return isCheckout ? finish : unavailable;
-  }
-}
-
-/** The POST for a one-time payment: only a checkout has one (the button back to where it can be paid). */
-export async function oneTimeAction(env: Env, token: string, target: OneTimeTarget) {
-  if (target.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) {
-    return data({ error: "This link is not available on a demo account." }, { status: 400 });
-  }
-  if (target.kind !== KIND_CHECKOUT || !target.invoiceId) {
-    return data({ error: "Use the payment form on this page." }, { status: 400 });
-  }
-  try {
-    const destination = await resolveCheckoutDestination({
-      stripe: await reachConnection(env, target.connection),
-      paymentIntentId: target.invoiceId,
-      customerEmail: target.customerEmail,
-    });
-    if (destination.kind === "redirect") return redirect(destination.url);
-    // Paid, or no way back: the page itself says which.
-    return redirect(`/p/${token}`);
-  } catch {
-    // Never log the error object: it can carry request/token context.
-    return data({ error: "Could not open the payment page. Please try again." }, { status: 502 });
+    // Never log the error object: it can carry request/token context. The Payment Element cannot be mounted
+    // without the PaymentIntent.
+    return unavailable;
   }
 }

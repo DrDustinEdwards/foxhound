@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import { expiringCardAlerts, failedPayments, getDb, winBackSequences } from "~/db";
 import { listActiveConnections } from "~/lib/stripe/connections.server";
-import type { ConnectionCredential } from "~/lib/stripe/connection-client";
+import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
 // What a /p/:token link points at: the failed payment, the expiring-card alert or the win-back sequence, each
 // with the connection its Stripe calls go through (app/routes/utility/card-update.tsx).
@@ -182,4 +182,26 @@ export async function resolveTarget(
     return loadAlertTarget(env, payload.expiringCardAlertId, payload.accountId);
   }
   return null;
+}
+
+/**
+ * Stripe's own page for paying an invoice the customer pays by hand, or null when the invoice is no longer open,
+ * has no page, or Stripe cannot be read. The customer pays there with any method the merchant accepts; no card is
+ * collected or stored by Foxhound, and invoice.payment_succeeded records the recovery.
+ */
+export async function hostedInvoiceUrl(
+  env: Env,
+  connection: ConnectionCandidate,
+  invoiceId: string,
+): Promise<string | null> {
+  try {
+    const stripe = await reachConnection(env, connection);
+    const invoice = await stripe.invoices.retrieve(invoiceId);
+    return invoice.status === "open" && invoice.hosted_invoice_url
+      ? invoice.hosted_invoice_url
+      : null;
+  } catch {
+    // Never log the error object: it can carry request/token context.
+    return null;
+  }
 }

@@ -4,7 +4,7 @@ import {
   reachConnection,
   type ConnectionCredential,
 } from "~/lib/stripe/connection-client";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
 /**
  * Whether an email about a failed one-time payment must wait this tick. Read from Stripe just before the send, so a
@@ -25,7 +25,7 @@ export async function holdOneTimeEmail(
     const paymentIntent = await stripe.paymentIntents.retrieve(row.invoiceId);
     return paymentIntent.status === "succeeded" || paymentIntent.status === "processing";
   } catch (err) {
-    console.error("one-time payment status read failed:", errorMessage(err));
+    logEvent("one_time_status_read_failed", { error: errorMessage(err) }, { level: "error" });
     return true;
   }
 }

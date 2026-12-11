@@ -1,7 +1,7 @@
 {
   "$schema": "https://stripe.com/stripe-app.schema.json",
   "id": "foxhound",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Foxhound",
   "icon": "./icon.png",
   "permissions": [
@@ -23,7 +23,7 @@
     },
     {
       "permission": "checkout_session_write",
-      "purpose": "Create the secure page where a customer updates their card"
+      "purpose": "Create the secure page where a customer updates their card, and find the checkout a failed payment came from"
     },
     {
       "permission": "setup_intent_read",
@@ -35,7 +35,11 @@
     },
     {
       "permission": "payment_intent_read",
-      "purpose": "Match a dispute to its payment"
+      "purpose": "See a failed one-time payment and whether it was paid later, and match a dispute to its payment"
+    },
+    {
+      "permission": "payment_links_read",
+      "purpose": "Send a customer whose Payment Link payment failed back to that same link"
     },
     {
       "permission": "charge_write",

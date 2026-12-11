@@ -12,7 +12,7 @@ import {
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
 import { buildClaimOnlyBatch, buildIntakeBatch, buildInvoluntaryStopBatch } from "./batches";
 import type { IntentOf, WebhookContext, WebhookOutcome } from "./handler-context";
@@ -22,7 +22,7 @@ import {
   pickSamePurchase,
 } from "./one-time-lookups";
 import { readOneTimeFailure, readOneTimePayment } from "./one-time-reads";
-import { bestDecline, recordRecovery } from "./recovery-handlers";
+import { bestDecline, intakeIdentity, recordRecovery } from "./recovery-handlers";
 
 /** How old a one-time failure can be when Foxhound first sees it and still be emailed about. */
 const ONE_TIME_FRESH_MS = 7 * DAY_MS;
@@ -57,7 +57,7 @@ export async function handleOneTimeFailed(
   ctx: WebhookContext,
   intent: IntentOf<"one_time_failed">,
 ): Promise<WebhookOutcome> {
-  const { env, event, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, event, receivedAt, accountId, connectionId, idempotencyKey } = ctx;
   if (await findOneTimeByPaymentIntent(env, accountId, intent.paymentIntentId)) {
     return notOurs(ctx, "duplicate_attempt");
   }
@@ -75,11 +75,7 @@ export async function handleOneTimeFailed(
     idempotencyKey,
     build: (db) =>
       buildIntakeBatch(db, {
-        claim,
-        failedPaymentId,
-        accountId,
-        stripeConnectionId: connectionId,
-        stripeEventId: event.id,
+        ...intakeIdentity(ctx, failedPaymentId),
         // The id the row is unique on while active: for a one-time payment, its PaymentIntent.
         invoiceId: intent.paymentIntentId,
         customerId: failure.customerId ?? "",
@@ -107,7 +103,7 @@ async function chargeFeeOrNull(
   try {
     return (await readOneTimePayment(env, connectionId, paymentIntentId)).chargeFee;
   } catch (err) {
-    console.error("one-time charge fee read failed:", errorMessage(err));
+    logEvent("one_time_fee_read_failed", { error: errorMessage(err) }, { level: "error" });
     return null;
   }
 }
