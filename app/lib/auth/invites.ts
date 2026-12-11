@@ -15,16 +15,6 @@ export interface InviteView {
   invitedEmail: string | null;
 }
 
-/**
- * The stored forms that match a link's token: its SHA-256 (every invite from
- * createInvite) or the raw token of an invite made before the hash. A raw token
- * is a uuid and never 64 hex characters, so the two cannot collide. The raw
- * form can go once INVITE_TTL_MS has passed since the hash shipped.
- */
-async function storedTokenForms(token: string): Promise<string[]> {
-  return [await sha256Hex(token), token];
-}
-
 export async function getInviteByToken(db: Db, token: string): Promise<InviteView | null> {
   const rows = await db
     .select({
@@ -37,7 +27,7 @@ export async function getInviteByToken(db: Db, token: string): Promise<InviteVie
     })
     .from(accountMembers)
     .innerJoin(accounts, eq(accountMembers.accountId, accounts.id))
-    .where(inArray(accountMembers.inviteToken, await storedTokenForms(token)))
+    .where(eq(accountMembers.inviteToken, await sha256Hex(token)))
     .limit(1);
 
   const row = rows[0];
@@ -158,7 +148,7 @@ export async function acceptInvite(
         and(
           eq(accountMembers.id, invite.memberId),
           eq(accountMembers.status, MEMBER_STATUS.PENDING),
-          inArray(accountMembers.inviteToken, await storedTokenForms(token)),
+          eq(accountMembers.inviteToken, await sha256Hex(token)),
         ),
       )
       .returning({ id: accountMembers.id });

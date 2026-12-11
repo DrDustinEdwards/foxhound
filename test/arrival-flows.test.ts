@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
+
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({ db: null as unknown, session: null as unknown }));
@@ -19,6 +21,7 @@ const welcome = await import("~/routes/app/welcome");
 const { authOptions } = await import("~/lib/auth/options");
 
 const TOKEN = "tok_invite_1";
+const TOKEN_HASH = await sha256Hex(TOKEN);
 let sqlite: Database.Database;
 
 beforeEach(() => {
@@ -33,7 +36,7 @@ beforeEach(() => {
     .prepare(
       "INSERT INTO account_members (id, account_id, user_id, role, status, invited_email, invite_token, invite_expires_at, created_at) VALUES ('m_1', 'acc_1', NULL, 'member', 'pending', 'mate@acme.test', ?, ?, 1000)",
     )
-    .run(TOKEN, Date.now() + 3_600_000);
+    .run(TOKEN_HASH, Date.now() + 3_600_000);
 });
 
 function signIn(userId: string, email: string): void {
