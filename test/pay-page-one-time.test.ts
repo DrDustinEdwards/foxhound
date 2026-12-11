@@ -10,7 +10,11 @@ import { withSecurityHeaders } from "~/lib/http/content-security-policy";
 import { KIND_CHECKOUT, KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import { isStripeJsScriptUrl, STRIPE_JS_URL } from "~/lib/stripe/stripe-js";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import CardUpdate, { loader as pageLoader, meta } from "~/routes/utility/card-update";
+import CardUpdate, {
+  action as pageAction,
+  loader as pageLoader,
+  meta,
+} from "~/routes/utility/card-update";
 
 // /p/:token for a failed one-time payment: what the PaymentIntent's status makes the page show, where the loader
 // gets the publishable key, that the client secret and the retrieved states reach only this page, and the page's
@@ -20,6 +24,11 @@ const world = vi.hoisted(() => ({
   db: null as unknown,
   intent: {} as Record<string, unknown>,
   retrieveError: null as unknown,
+  confirmed: {} as Record<string, unknown>,
+  confirmError: null as unknown,
+  confirms: [] as unknown[],
+  within: true,
+  limited: [] as unknown[],
   stripeCalls: [] as string[],
   refreshed: [] as unknown[],
   refreshWrites: null as null | (() => void),
@@ -48,9 +57,21 @@ vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
           if (world.retrieveError) throw world.retrieveError;
           return world.intent;
         },
+        confirm: async (id: string, params: unknown) => {
+          world.confirms.push({ id, params });
+          if (world.confirmError) throw world.confirmError;
+          return world.confirmed;
+        },
       },
       checkout: { sessions: { list: async () => ({ data: world.sessions }) } },
     } as unknown as Stripe;
+  },
+}));
+vi.mock("~/lib/http/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/http/rate-limit")>()),
+  isWithinRateLimit: async (...args: unknown[]) => {
+    world.limited.push(args.slice(1));
+    return world.within;
   },
 }));
 vi.mock("~/lib/stripe-app/tokens.server", async (importOriginal) => ({
@@ -62,7 +83,8 @@ vi.mock("~/lib/stripe-app/tokens.server", async (importOriginal) => ({
   },
 }));
 
-const { oneTimeLoader } = await import("~/lib/card-update/one-time.server");
+const { elementsOptionsFor, oneTimeLoader, payOneTimePayment } =
+  await import("~/lib/card-update/one-time.server");
 const schema = await import("~/db/schema");
 
 const env = {} as Env;
@@ -112,11 +134,17 @@ const get = (query = "") => new Request(`https://foxhoundapp.com/p/tok${query}`)
 beforeEach(() => {
   world.intent = {
     status: "requires_payment_method",
-    client_secret: "pi_1_secret_x",
+    client_secret: null,
     amount: 4200,
     currency: "usd",
+    payment_method_types: ["card", "link"],
   };
   world.retrieveError = null;
+  world.confirmed = { status: "succeeded" };
+  world.confirmError = null;
+  world.confirms = [];
+  world.within = true;
+  world.limited = [];
   world.stripeCalls = [];
   world.refreshed = [];
   world.refreshWrites = null;
@@ -144,16 +172,26 @@ describe("what a PaymentIntent's status makes the page show", () => {
 });
 
 describe("the loader for a one-time payment kind: payment", () => {
-  it("gives the page the client secret and the connected account's publishable key", async () => {
+  it("gives the page the connected account's publishable key and the PaymentIntent's payment method types, and needs no client secret", async () => {
     await seed();
+    // Stripe gives a Stripe App's token the PaymentIntent with client_secret null (seen live 2026-12-11).
     expect(await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never)).toEqual({
       state: "pay",
       amountCents: 4200,
       currency: "usd",
       merchantName: "Teamflow",
       publishableKey: "pk_live_m",
-      clientSecret: "pi_1_secret_x",
+      elements: { amount: 4200, currency: "usd", allowedPaymentMethodTypes: ["card", "link"] },
       declined: false,
+    });
+  });
+
+  it("says to contact the merchant when the PaymentIntent offers only methods this page cannot finish", async () => {
+    await seed();
+    world.intent = { ...world.intent, payment_method_types: ["oxxo", "customer_balance"] };
+    expect(await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never)).toEqual({
+      state: "unavailable",
+      merchantName: "Teamflow",
     });
   });
 
@@ -233,7 +271,7 @@ describe("the loader for a one-time payment kind: payment", () => {
     expect(world.stripeCalls).toEqual(["sealed_2"]);
   });
 
-  it("says to contact the merchant when no publishable key can be had, or the PaymentIntent has no secret", async () => {
+  it("says to contact the merchant when no publishable key can be had", async () => {
     await seed({ publishableKey: null });
     const none = await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never);
     expect(none).toEqual({ state: "unavailable", merchantName: "Teamflow" });
@@ -247,12 +285,6 @@ describe("the loader for a one-time payment kind: payment", () => {
       state: "unavailable",
     });
     expect(world.refreshed).toEqual([]);
-
-    await seed();
-    world.intent = { status: "requires_payment_method", client_secret: null };
-    expect(await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never)).toMatchObject({
-      state: "unavailable",
-    });
   });
 });
 
@@ -265,8 +297,6 @@ describe("the log line for a page that cannot take the payment", () => {
     await seed({ publishableKey: null });
     await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never);
     await seed();
-    world.intent = { status: "requires_payment_method", client_secret: null };
-    await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never);
     await oneTimeLoader(env, get(), target(KIND_PAYMENT, { invoiceId: "" }) as never);
     world.sessions = [{ status: "expired", url: null, cancel_url: null }];
     await oneTimeLoader(env, get(), target(KIND_CHECKOUT) as never);
@@ -277,7 +307,6 @@ describe("the log line for a page that cannot take the payment", () => {
         kind: "payment",
         stripe: null,
       },
-      { event: "pay_page_unavailable", reason: "no_client_secret", kind: "payment", stripe: null },
       { event: "pay_page_unavailable", reason: "no_payment_id", kind: "payment", stripe: null },
       {
         event: "pay_page_unavailable",
@@ -414,7 +443,11 @@ const PAY = {
   currency: "usd",
   merchantName: "Teamflow",
   publishableKey: "pk_live_m",
-  clientSecret: "pi_1_secret_x",
+  elements: {
+    amount: 4200,
+    currency: "usd",
+    allowedPaymentMethodTypes: ["card", "link"] as string[],
+  },
   declined: false,
 } as const;
 
@@ -426,8 +459,6 @@ describe("the page for a one-time payment", () => {
     expect(html).toContain("Pay $42.00");
     expect(html).toContain('aria-label="Payment details"');
     expect(html).toContain("fh-pay-element");
-    // The secret is Stripe.js's alone: it is not in the server-rendered HTML as text or an attribute.
-    expect(html).not.toContain("pi_1_secret_x");
     expect(html).not.toContain("—");
   });
 
@@ -583,5 +614,175 @@ describe("the Content-Security-Policy of the customer page", () => {
       expect(csp, path).not.toContain("api.stripe.com");
       expect(csp, path).not.toContain("hooks.stripe.com");
     }
+  });
+});
+
+describe("Pay on a one-time payment (kind payment), with no client secret", () => {
+  const PAGE = "https://foxhoundapp.com/p/tok";
+  const pay = (token = "ctoken_1Abc", over: Record<string, unknown> = {}) =>
+    payOneTimePayment(env, target(KIND_PAYMENT, over) as never, token, PAGE);
+
+  it("confirms the SAME PaymentIntent with the browser's ConfirmationToken, asking for a redirect for any step", async () => {
+    expect(await pay()).toEqual({ kind: "redirect", url: `${PAGE}?returned=1` });
+    expect(world.confirms).toEqual([
+      {
+        id: "pi_1",
+        params: { confirmation_token: "ctoken_1Abc", return_url: PAGE, use_stripe_sdk: false },
+      },
+    ]);
+  });
+
+  it("sends the customer to Stripe's page for 3D Secure or a bank, and back here once it is processing", async () => {
+    world.confirmed = {
+      status: "requires_action",
+      next_action: {
+        type: "redirect_to_url",
+        redirect_to_url: { url: "https://hooks.stripe.com/3d" },
+      },
+    };
+    expect(await pay()).toEqual({ kind: "redirect", url: "https://hooks.stripe.com/3d" });
+    world.confirmed = { status: "processing" };
+    expect(await pay()).toEqual({ kind: "redirect", url: `${PAGE}?returned=1` });
+  });
+
+  it("says a step it cannot send the customer to is not supported here, and logs only its type", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    world.confirmed = { status: "requires_action", next_action: { type: "display_qr_code" } };
+    expect(await pay()).toMatchObject({ kind: "error", status: 409 });
+    world.confirmed = {
+      status: "requires_action",
+      next_action: { type: "redirect_to_url", redirect_to_url: { url: "http://plain" } },
+    };
+    expect(await pay()).toMatchObject({ kind: "error", status: 409 });
+    expect(JSON.parse(String(warn.mock.calls[0][0]))).toEqual({
+      event: "pay_confirm_unsupported_action",
+      kind: "payment",
+      action: "display_qr_code",
+    });
+  });
+
+  it("shows Stripe's own words for a refused card, and a plain line for anything else, logging only type and code", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    world.confirmError = { type: "StripeCardError", message: "Your card was declined." };
+    expect(await pay()).toEqual({ kind: "error", message: "Your card was declined.", status: 402 });
+    world.confirmError = null;
+    world.confirmed = { status: "requires_payment_method" };
+    expect(await pay()).toMatchObject({ kind: "error", status: 402 });
+    world.confirmError = {
+      type: "StripePermissionError",
+      code: "more_permissions_required",
+      message: "The key rk_live_x cannot",
+    };
+    expect(await pay()).toEqual({
+      kind: "error",
+      message: "We could not process your payment. Please try again.",
+      status: 502,
+    });
+    expect(String(warn.mock.calls[0][0])).not.toContain("rk_live_x");
+  });
+
+  it("refuses a token that is not a ConfirmationToken id, a row with no PaymentIntent and a demo account, calling Stripe for none", async () => {
+    expect(await pay("pm_card_visa")).toMatchObject({ kind: "error", status: 400 });
+    expect(await pay("")).toMatchObject({ kind: "error", status: 400 });
+    expect(await pay("ctoken_1", { invoiceId: "" })).toMatchObject({ kind: "error", status: 400 });
+    expect(await pay("ctoken_1", { accountId: "demo_1" })).toMatchObject({
+      kind: "error",
+      status: 400,
+    });
+    expect(world.confirms).toEqual([]);
+  });
+});
+
+describe("the page's action for Pay", () => {
+  const post = (fields: Record<string, string>) =>
+    pageAction({
+      request: new Request("https://foxhoundapp.com/p/tok", {
+        method: "POST",
+        body: new URLSearchParams(fields),
+      }),
+      params: { token: "tok" },
+      context: { get: (key: unknown) => (key === cloudflareContext ? { env, ctx: {} } : null) },
+    } as never) as Promise<Response | { data: unknown; init: { status: number } }>;
+
+  it("confirms with the posted token and redirects, counting the try against the failed payment, closed if the limiter fails", async () => {
+    world.target = target(KIND_PAYMENT);
+    const answer = (await post({ confirmation_token: "ctoken_1Abc" })) as Response;
+    expect(answer.headers.get("Location")).toBe("https://foxhoundapp.com/p/tok?returned=1");
+    expect(world.confirms).toHaveLength(1);
+    expect(world.limited).toEqual([
+      ["pay-attempt", "fp_1", 10, 3_600_000, { failClosed: true }],
+      ["pay-attempt-day", "fp_1", 25, 86_400_000, { failClosed: true }],
+    ]);
+  });
+
+  it("answers the form with the reason, and refuses past the limit without calling Stripe", async () => {
+    world.target = target(KIND_PAYMENT);
+    world.confirmError = { type: "StripeCardError", message: "Your card was declined." };
+    const refused = (await post({ confirmation_token: "ctoken_1Abc" })) as {
+      data: unknown;
+      init: { status: number };
+    };
+    expect(refused.data).toEqual({ error: "Your card was declined." });
+    expect(refused.init.status).toBe(402);
+    world.within = false;
+    world.confirms = [];
+    const limited = (await post({ confirmation_token: "ctoken_1Abc" })) as {
+      init: { status: number };
+    };
+    expect(limited.init.status).toBe(429);
+    expect(world.confirms).toEqual([]);
+  });
+
+  it("still takes no form for a Checkout payment: its button is a link", async () => {
+    world.target = target(KIND_CHECKOUT);
+    const answer = (await post({ confirmation_token: "ctoken_1Abc" })) as {
+      init: { status: number };
+    };
+    expect(answer.init.status).toBe(400);
+    expect(world.confirms).toEqual([]);
+  });
+});
+
+describe("the Payment Element's options, read off the PaymentIntent it pays", () => {
+  const intent = (over: Record<string, unknown>) =>
+    ({
+      amount: 5700,
+      currency: "usd",
+      payment_method_types: ["card", "klarna", "link", "cashapp", "amazon_pay"],
+      capture_method: "automatic_async",
+      setup_future_usage: null,
+      payment_method_options: {},
+      ...over,
+    }) as unknown as Stripe.PaymentIntent;
+
+  it("allows the PaymentIntent's types this page can finish, never Stripe's removed paymentMethodTypes option", () => {
+    const options = elementsOptionsFor(intent({}));
+    expect(options).toEqual({
+      amount: 5700,
+      currency: "usd",
+      allowedPaymentMethodTypes: ["card", "klarna", "link", "amazon_pay"],
+      captureMethod: "automatic_async",
+    });
+    expect(options).not.toHaveProperty("paymentMethodTypes");
+  });
+
+  it("matches the PaymentIntent's capture, future use and per-method future use, as Stripe asks", () => {
+    expect(
+      elementsOptionsFor(
+        intent({
+          capture_method: "manual",
+          setup_future_usage: "off_session",
+          payment_method_options: {
+            card: { setup_future_usage: "on_session" },
+            cashapp: { setup_future_usage: "off_session" },
+            link: { persistent_token: null },
+          },
+        }),
+      ),
+    ).toMatchObject({
+      captureMethod: "manual",
+      setupFutureUsage: "off_session",
+      paymentMethodOptions: { card: { setup_future_usage: "on_session" } },
+    });
   });
 });

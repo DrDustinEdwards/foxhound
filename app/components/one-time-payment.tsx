@@ -52,7 +52,7 @@ export function oneTimeContent(
         body: (
           <PaymentElementForm
             publishableKey={loaded.publishableKey}
-            clientSecret={loaded.clientSecret}
+            options={loaded.elements}
             returnUrl={`/p/${token}`}
             buttonLabel={`Pay ${formatMoney(loaded.amountCents, loaded.currency)}`}
             notice={

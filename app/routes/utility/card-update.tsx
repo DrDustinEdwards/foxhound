@@ -20,19 +20,28 @@ import {
   createResubscribeSession,
   finalizeCardUpdateSession,
 } from "~/lib/card-update/service";
-import { oneTimeLoader } from "~/lib/card-update/one-time.server";
+import { oneTimeLoader, payOneTimePayment } from "~/lib/card-update/one-time.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { KIND_HAND_PAID_INVOICE, isOneTimePayment } from "~/lib/recovery/payment-kind";
+import {
+  KIND_HAND_PAID_INVOICE,
+  KIND_PAYMENT,
+  isOneTimePayment,
+} from "~/lib/recovery/payment-kind";
 import { isWinbackResubscribable } from "~/lib/recovery/winback";
 import {
   hostedInvoiceUrl,
   loadResubscribeTarget,
   resolveTarget,
 } from "~/lib/card-update/target.server";
+import { isWithinRateLimit } from "~/lib/http/rate-limit";
+import {
+  RATE_LIMIT_PAY_ATTEMPT,
+  RATE_LIMIT_PAY_ATTEMPT_DAILY,
+} from "~/lib/http/rate-limit-buckets";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 
 import type { Route } from "./+types/card-update";
@@ -68,7 +77,7 @@ type LoaderState =
   | { state: "resubscribe"; planName: string | null }
   | { state: "handled" }
   | { state: "resubscribed" }
-  // A failed ONE-TIME payment (a Checkout or Payment Link payment, or any other PaymentIntent): nothing is charged here, and `pay` carries the PaymentIntent's client secret to this page alone (app/lib/card-update/one-time.server.ts).
+  // A failed ONE-TIME payment (a Checkout or Payment Link payment, or any other PaymentIntent): nothing is charged here except by the customer pressing Pay, whose ConfirmationToken the action confirms the PaymentIntent with (app/lib/card-update/one-time.server.ts).
   | OneTimeViewState;
 
 /** The tab's title: each state's own heading, and "Update payment method" where a card is asked for. */
@@ -181,7 +190,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (!target || !canReachConnection(connection)) {
     return data<LoaderState>({ state: "invalid" });
   }
-  // Stripe.js returns the customer with the PaymentIntent's client secret in the query. It is dropped before anything
+  // Stripe returns the customer from a 3D Secure or bank page with the PaymentIntent's client secret in the query. It is dropped before anything
   // else answers, the already-paid page included, so it is never left in the address bar, history or a Referer;
   // `returned` stands in for it.
   if (new URL(request.url).searchParams.has("payment_intent_client_secret")) {
@@ -278,6 +287,45 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const connection = target?.connection;
   if (!target || target.resolved || !canReachConnection(connection)) {
     return data({ error: "This payment method link is no longer active." }, { status: 400 });
+  }
+
+  // A one-time payment's Pay: the Payment Element's ConfirmationToken confirms the same PaymentIntent. Capped per
+  // failed payment, not per address, so a stolen link cannot be used to test cards from many addresses.
+  if (target.kind === KIND_PAYMENT) {
+    const attemptKey = target.failedPaymentId ?? target.linkRef;
+    const within =
+      (await isWithinRateLimit(
+        env,
+        "pay-attempt",
+        attemptKey,
+        RATE_LIMIT_PAY_ATTEMPT.max,
+        RATE_LIMIT_PAY_ATTEMPT.windowMs,
+        { failClosed: true },
+      )) &&
+      (await isWithinRateLimit(
+        env,
+        "pay-attempt-day",
+        attemptKey,
+        RATE_LIMIT_PAY_ATTEMPT_DAILY.max,
+        RATE_LIMIT_PAY_ATTEMPT_DAILY.windowMs,
+        { failClosed: true },
+      ));
+    if (!within) {
+      return data(
+        { error: "Too many tries on this payment. Please try again later." },
+        { status: 429 },
+      );
+    }
+    const form = await request.formData();
+    const confirmationToken = form.get("confirmation_token");
+    const outcome = await payOneTimePayment(
+      env,
+      { ...target, connection },
+      typeof confirmationToken === "string" ? confirmationToken : "",
+      `${new URL(request.url).origin}/p/${token}`,
+    );
+    if (outcome.kind === "redirect") return redirect(outcome.url);
+    return data({ error: outcome.message }, { status: outcome.status });
   }
 
   // Both are links answered by the loader (?go=1), never this form: Foxhound opens no card session for them.
