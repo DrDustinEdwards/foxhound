@@ -1,7 +1,5 @@
-/**
- * CLIENT-SAFE BY CONSTRUCTION: the route component calls these, so this module imports nothing from
- * a `.server` file.
- */
+// The payment detail page's client-safe pieces: the route component calls these, so nothing here may import a
+// `.server` module.
 
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import type { Tone as StatusTone } from "capsomer/react/status";
@@ -31,14 +29,18 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   retry_card_declined: "Card declined",
   retry_failed: "Retry failed",
   retry_error: "Retry error",
+  retry_no_connection: "Not retried: Stripe is not connected",
   // An expired card's day 21 retry that did not charge (card-change.ts).
   retry_skipped_card_unchanged: "Skipped: card not updated",
   retry_skipped_unverified: "Skipped: card update not confirmed",
   // A customer who won a dispute against the merchant is not charged again.
   retry_skipped_dispute_lost: "Skipped: lost dispute on record",
+  retry_skipped_do_not_try_again: "Skipped: the card network said not to retry",
+  retry_skipped_hard_decline: "Skipped: a retry cannot fix this decline",
+  retry_skipped_invoice_closed: "Skipped: the invoice was no longer open",
+  retry_skipped_stripe_retrying: "Skipped: Stripe is still retrying",
+  retry_skipped_hand_paid: "Skipped: the customer pays this invoice by hand",
   cancelled: "Canceled",
-  skipped_inactive: "Skipped",
-  error: "Error",
 };
 
 /** How a step went. One that has not run is pending while its payment is open, and not needed once it is settled. */
@@ -80,7 +82,6 @@ export function recoveredViaWords(kind: AttributionKind): string {
   return kind === "manual" ? "manually marked" : ATTRIBUTION_KIND_LABELS[kind];
 }
 
-/** Stop recovery keeps its approved word. */
 export const ACTION_LABELS = {
   trigger: "Step triggered",
   mark_recovered: "Marked recovered",
@@ -126,8 +127,6 @@ export function visibleActionResult(input: {
   return null;
 }
 
-// Manual per-payment actions: all five commit through the per-account money-write DO. Mark as recovered enters through the spine's buildRecoveryBatch and is never a second writer of recovered_payments.
-
 /** The hold on a success message before it clears. An error stays until the next action. */
 export const ACTION_SUCCESS_CLEAR_MS = 2000;
 
@@ -139,16 +138,13 @@ export function isNotice(result: object): boolean {
   return "notice" in result;
 }
 
-// The action set: trigger the next step, mark recovered, stop the sequence, resend the last email. "Stop recovery", not "Cancel recovery".
+// The action row. "Stop recovery", not "Cancel recovery".
 export const MANUAL_ACTIONS = [
   { intent: "trigger", label: "Trigger next step now", variant: "primary", needs: "nextStep" },
   { intent: "mark_recovered", label: "Mark as recovered", variant: "default", needs: null },
   { intent: "cancel", label: "Stop recovery", variant: "danger", needs: null },
   { intent: "resend", label: "Resend last email", variant: "default", needs: "lastEmail" },
 ] as const;
-
-// NO action buttons render in a terminal state; the gate is `payment.status === 'active'`.
-export const ACTIONS_VISIBLE_STATUS = "active";
 
 export const BACK_LINK_REAL = { href: "/recovery/dashboard", label: "Back to dashboard" };
 export const BACK_LINK_DEMO = { href: "/recovery/payments", label: "Back to payments" };

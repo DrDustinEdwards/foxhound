@@ -25,7 +25,6 @@ import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/rec
 import {
   ACTION_LABELS,
   ACTION_SUCCESS_CLEAR_MS,
-  ACTIONS_VISIBLE_STATUS,
   BACK_LINK_DEMO,
   BACK_LINK_REAL,
   MANUAL_ACTIONS,
@@ -45,7 +44,7 @@ import { resendDepsFor, triggerDepsFor } from "~/lib/recovery/manual-action-deps
 import { sanitizeEmailPreviewHtml } from "~/lib/recovery/email-preview.server";
 import { recommendOneCustomer } from "~/lib/intelligence/recommendations.server";
 import { RecommendationBanner } from "~/components/recommendation-banner";
-import type { AttributionKind } from "~/lib/constants";
+import { FAILED_PAYMENT_STATUS_ACTIVE, type AttributionKind } from "~/lib/constants";
 import type { loader as appShellLoader } from "~/layouts/app-shell";
 
 import type { Route } from "./+types/detail";
@@ -68,8 +67,8 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 export const meta = noindexMeta("Payment detail - Foxhound");
 
 export async function loader({ context, params }: Route.LoaderArgs) {
-  const { env, auth, db } = accountScope(context);
-  const detail = await getFailedPaymentDetail(db, auth.membership.accountId, params.id);
+  const { env, auth, db, accountId } = accountScope(context);
+  const detail = await getFailedPaymentDetail(db, accountId, params.id);
   if (!detail) throw new Response("Not Found", { status: 404 });
   const category = detail.failedPayment.declineCategory;
   // The two action gates, computed from the same selectors the server dispatcher gates on (step-state.ts), so the buttons offered and the POSTs accepted cannot drift. The trigger button names the step it will fire (paymentStepLabel).
@@ -91,12 +90,9 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const nowMs = Date.now();
   // A read failure leaves the recommendation banner out rather than failing the page. A guest has no customer to recommend for.
   const prediction = detail.failedPayment.stripeCustomerId
-    ? await recommendOneCustomer(
-        db,
-        auth.membership.accountId,
-        detail.failedPayment.stripeCustomerId,
-        nowMs,
-      ).catch(() => null)
+    ? await recommendOneCustomer(db, accountId, detail.failedPayment.stripeCustomerId, nowMs).catch(
+        () => null,
+      )
     : null;
   // The link Foxhound's emails carry, for the merchant to send by hand or to see what the customer sees: a test
   // account mails no one, so this is the only way to that page there. The demo's payments are not real.
@@ -104,14 +100,14 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     detail.failedPayment.status === "active" && !auth.isDemo
       ? `${appOrigin(env)}${CARD_UPDATE_PATH}/${await signCardUpdateToken(env, {
           failedPaymentId: detail.failedPayment.id,
-          accountId: auth.membership.accountId,
+          accountId,
         })}`
       : null;
   return { ...detail, steps, nextStepLabel, canResend, nowMs, prediction, customerLink };
 }
 
 export async function action({ context, params, request }: Route.ActionArgs) {
-  const { env, auth, db } = accountScope(context);
+  const { env, db, accountId } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
   const intent = form.get("intent");
 
@@ -120,7 +116,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   try {
     outcome = await dispatchManualAction({
       db,
-      accountId: auth.membership.accountId,
+      accountId,
       failedPaymentId: params.id,
       intent,
       note: form.get("note"),
@@ -278,7 +274,8 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
   const noteSaved = Boolean(shownNote && isNotice(shownNote));
   const noteError = noteResult && "error" in noteResult;
 
-  const actionsVisible = failedPayment.status === ACTIONS_VISIBLE_STATUS;
+  // No action renders in a terminal state.
+  const actionsVisible = failedPayment.status === FAILED_PAYMENT_STATUS_ACTIVE;
   const visibleActions = MANUAL_ACTIONS.filter(
     (a) => a.needs === null || (a.needs === "nextStep" ? nextStepLabel !== null : canResend),
   ).map((a) => ({
