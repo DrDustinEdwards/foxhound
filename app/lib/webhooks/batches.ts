@@ -106,6 +106,8 @@ export interface IntakeBatchInput {
   currency: string;
   declineCode: string | null;
   declineCategory: DeclineCategory;
+  /** The customer pays this invoice by hand: recorded on the row, and its sequence is planned without retries. */
+  handPaid?: boolean;
   /** When Foxhound first saw this payment fail. Recorded once and never moved,
    *  including when the sequence is planned later: the dashboard measures
    *  days-to-recover and failures-per-day from it, so moving it would rewrite
@@ -147,6 +149,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     processor: "stripe",
     processorPaymentId: input.invoiceId,
     processorCustomerId: input.customerId,
+    handPaid: input.handPaid ?? false,
     ...input.chargeFacts,
   });
   if (!input.startSequence) return [claim, fpInsert];
@@ -158,6 +161,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
       accountId: input.accountId,
       declineCategory: input.declineCategory,
       detectedAt: input.detectedAt,
+      emailsOnly: input.handPaid ?? false,
     }),
   );
   return [claim, fpInsert, ...stepInserts];

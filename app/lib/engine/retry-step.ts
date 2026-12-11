@@ -113,6 +113,9 @@ export async function payInvoiceWithClient(
       return { invoiceClosedStatus: current.status ?? "unknown" };
     }
     if (current.next_payment_attempt != null) return { stripeRetrying: true };
+    // The backstop for every path that reaches a charge (a planned retry, a card the network updated): an invoice
+    // the customer pays by hand is never charged by Foxhound, whatever card the customer has on file.
+    if (current.collection_method === "send_invoice") return { handPaid: true };
     const invoice = await stripe.invoices.pay(
       ctx.invoiceId,
       {},
@@ -240,6 +243,7 @@ export async function executeRetryStep(
     return { action: "retry", executed: false, recovered: false, retryResult: "retry_in_progress" };
   }
   if (attempt.stripeRetrying) return skip("retry_skipped_stripe_retrying");
+  if (attempt.handPaid) return skip("retry_skipped_hand_paid");
   if (attempt.invoiceClosedStatus !== undefined) {
     const result = await skip("retry_skipped_invoice_closed");
     // A void invoice can never be paid, so recovery ends. A paid one is left to invoice.payment_succeeded.

@@ -39,6 +39,8 @@ export const failedPayments = sqliteTable(
     accountId: accountRef(),
     stripeConnectionId: text("stripe_connection_id").references(() => stripeConnections.id),
     isRenewalNoise: bool("is_renewal_noise").notNull().default(false),
+    /** The invoice is one the customer pays by hand (collection_method send_invoice): Stripe charges no card for it by itself, and neither does Foxhound. Its sequence is emails only, and its link opens Stripe's own page for paying that invoice (app/routes/utility/card-update.tsx). */
+    handPaid: bool("hand_paid").notNull().default(false),
     /** When a charge.refunded arrived for this payment: the ORDER-INDEPENDENT half of refund handling. recovered_payments.refunded_at can only be stamped once that row exists, so a refund processed BEFORE invoice.payment_succeeded would update zero rows, commit its claim anyway, and be lost, leaving a refunded recovery fully billable. This column is written on every refund regardless, and buildRecoveryBatch reads it so a recovery recorded afterwards is born with refunded_at already set. First refund wins (app/lib/recovery/record-recovery.ts). */
     refundSignalAt: ts("refund_signal_at"),
     /** How much of the paying charge has been refunded, cumulative, as Stripe reports it (charge.amount_refunded), from the largest charge.refunded seen. The order-independent half of refunded_cents, read by buildRecoveryBatch like refund_signal_at, which is set only once the charge is FULLY refunded. */

@@ -117,7 +117,10 @@ export type RetryResult =
   | "retry_skipped_invoice_closed"
   /** A retry not attempted because Stripe still has its own attempt scheduled
    *  on the invoice: Foxhound's retries wait for Stripe to stop. Terminal. */
-  | "retry_skipped_stripe_retrying";
+  | "retry_skipped_stripe_retrying"
+  /** A retry not attempted because the customer pays the invoice by hand
+   *  (collection_method send_invoice): no stored card is charged. Terminal. */
+  | "retry_skipped_hand_paid";
 
 /** Classify a completed invoices.pay call by the resulting invoice status. */
 export function classifyRetryStatus(invoiceStatus: string | null | undefined): RetryResult {

@@ -1,0 +1,1 @@
+ALTER TABLE `failed_payments` ADD `hand_paid` integer DEFAULT false NOT NULL;

@@ -48,11 +48,9 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
       if (!invoice.id) return { kind: "ignore", reason: "no_invoice_id" };
-      // An invoice the customer pays by hand (send_invoice) has no card to
-      // retry and no Smart Retries; its "failure" is not a decline.
-      if (invoice.collection_method !== "charge_automatically") {
-        return { kind: "ignore", reason: "not_charged_automatically" };
-      }
+      // An invoice the customer pays by hand (send_invoice) fails when the card they try on Stripe's invoice page
+      // is declined. Stripe schedules no retry for it, so it is Foxhound's from the first failure, by email alone.
+      const handPaid = invoice.collection_method !== "charge_automatically";
       // $0 invoices are not recoverable revenue; skip.
       if ((invoice.amount_due ?? 0) === 0) return { kind: "ignore", reason: "zero_amount" };
       // Only what the event carries, which on the pinned API version is a finalization failure at
@@ -63,7 +61,8 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         // Stripe sends `next_payment_attempt` as a unix timestamp while it
         // still intends to retry, and null once it has stopped. Absent is
         // treated as null, which is the same thing Stripe means by it.
-        stripeGaveUp: (invoice.next_payment_attempt ?? null) === null,
+        stripeGaveUp: handPaid || (invoice.next_payment_attempt ?? null) === null,
+        handPaid,
         invoiceId: invoice.id,
         customerId: asId(invoice.customer) ?? "",
         subscriptionId: asId(invoice.parent?.subscription_details?.subscription),

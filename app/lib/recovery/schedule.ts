@@ -100,6 +100,8 @@ export interface PlanRecoveryInput {
   declineCategory: DeclineCategory;
   /** When the failure was detected; step scheduledAt = detectedAt + offset. */
   detectedAt: Date;
+  /** Leave the silent retries out: for an invoice the customer pays by hand, where no stored card may be charged. */
+  emailsOnly?: boolean;
 }
 
 /** A recovery_steps insert row (subset of columns the planner sets). */
@@ -113,7 +115,9 @@ export interface PlannedRecoveryStep {
 
 /** Plan the full recovery_steps sequence for a failed payment. */
 export function planRecoverySteps(input: PlanRecoveryInput): PlannedRecoveryStep[] {
-  const schedule = RECOVERY_SCHEDULES[input.declineCategory];
+  const schedule = RECOVERY_SCHEDULES[input.declineCategory].filter(
+    (step) => !input.emailsOnly || !isRetryStep(step.stepType),
+  );
   return schedule.map((step, i) => ({
     failedPaymentId: input.failedPaymentId,
     accountId: input.accountId,

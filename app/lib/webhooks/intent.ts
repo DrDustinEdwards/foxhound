@@ -27,6 +27,9 @@ export type WebhookIntent =
        * starts on the first failure.
        */
       stripeGaveUp: boolean;
+      /** The customer pays this invoice by hand (collection_method send_invoice): a card they tried on Stripe's
+       *  invoice page was declined. Nobody agreed to a stored card being charged, so its sequence has no retry. */
+      handPaid: boolean;
     }
   | {
       /** invoice.marked_uncollectible: Stripe has written the invoice off, so

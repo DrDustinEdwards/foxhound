@@ -160,6 +160,7 @@ export async function handleIntake(
         customerName: intent.customerName,
         amountCents: intent.amountCents,
         currency: intent.currency,
+        handPaid: intent.handPaid,
         ...decline,
         detectedAt: receivedAt,
         startSequence,
