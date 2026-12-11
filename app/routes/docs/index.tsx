@@ -16,7 +16,7 @@ import type { Route } from "./+types/index";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import "~/docs.css";
 
-// The /docs index: the shared page header, the 720px column with px-6 and pb-16, Platform as a full-width card above a two-column grid at sm, the four product guides (Audit, Recovery, Disputes, Intelligence), then the two cross-links. Each card is Capsomer's panel in the amber family. Guide titles and descriptions come from app/lib/marketing/docs-content.ts.
+// The /docs index: the shared page header, Platform as a full-width card above a two-column grid at sm, the four product guides (Audit, Recovery, Disputes, Intelligence), then the two cross-links. Each card is Capsomer's panel in the amber family. Guide titles and descriptions come from app/lib/marketing/docs-content.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // The hub as a LIST, so a crawler reading /docs gets the set rather than five pages it has to discover by link-following. Derived from DOC_GUIDES in render order, so a sixth guide joins it by construction.

@@ -45,7 +45,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-// Layout: one left-aligned column at 1100px (px-5, sm:px-8, py-16), the "All posts" back link (mb-8), the tag's label as the h1 (mb-2), the "N articles" count line (mb-10), then the card grid (1, 2, 3 columns, gap-6). The empty line is kept only for a post unpublished between the loader's two reads. Sizes: the 1.75rem h1, the 0.8125rem back link and count line. Cards are Capsomer's panel (BlogPostCard), the color amber, and the back link a 24px target.
+// The empty line is kept only for a post unpublished between the loader's two reads.
 export default function BlogTagPage({ loaderData }: Route.ComponentProps) {
   const { tag, posts } = loaderData;
   const label = labelForTag(tag);

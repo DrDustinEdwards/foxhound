@@ -6,15 +6,14 @@ import "capsomer/status.css";
 // Capsomer's tokens and the amber family (capbase layer), which the panel, the badge, the field, the select, the alert, the button and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
 import { AUDIT_ACCESS_CHIP, AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
-import { siteUrl } from "~/lib/seo/jsonld";
+import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 
 import type { Route } from "./+types/audit";
 import "~/audit-tool.css";
 
-// The audit marketing page. No fabricated recovery-rate stat and no bare "2 to 3% of MRR fails every month" figure. Every card is Capsomer's panel and each call to action its primary button; the hero h1 clamp and the covers card's 40px padding are set through the parts' own variables.
+// The audit marketing page. It shows no recovery-rate statistic Foxhound has not measured. Every card is Capsomer's panel and each call to action its primary button; the hero h1 clamp and the covers card's 40px padding are set through the parts' own variables.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [
@@ -28,10 +27,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-export function loader({ context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  return { siteUrl: siteUrl(env) };
-}
+export const loader = siteUrlLoader;
 
 // The covers card's five lines. The expiring-cards line says what the engine's predicate actually does, which includes already-expired cards. Five lines, not seven: the engine computes seven scopes; past-due subscriptions and the Card Updater advisory are folded into the run itself and render on the results page. There is no "historical win rate" line: it is a platform figure Foxhound does not render.
 const COVERS: ReadonlyArray<readonly [string, string]> = [
@@ -56,7 +52,7 @@ const COVERS: ReadonlyArray<readonly [string, string]> = [
 
 export default function AuditPage() {
   return (
-    // A 680px column, centered, px-4 md:px-8, py-10 md:py-20, in Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /demos and /pricing), comfortable density so each panel takes Capsomer's roomier padding.
+    // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /demos and /pricing).
     <div
       className="fh-audit-wrap fh-cap fh-center"
       data-cap-site="foxhound"
@@ -124,7 +120,7 @@ export default function AuditPage() {
         </div>
       </div>
 
-      {/* A 24px target (min-h-6) for a link that stands alone. */}
+      {/* A 24px target for a link that stands alone. */}
       <a href="/demos/recovery" rel="nofollow" className="fh-audit-link-2 fh-copy fh-brand">
         View live demo &rarr;
       </a>

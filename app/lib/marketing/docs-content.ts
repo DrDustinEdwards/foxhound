@@ -39,7 +39,7 @@ export interface DocGuide {
   description: string;
   /** The page's h1. */
   heading: string;
-  /** ISO date the guide first shipped, for the TechArticle JSON-LD (measured from git: commit `5478d6b`). There is no
+  /** ISO date the guide first shipped, for the TechArticle JSON-LD. There is no
    *  `dateModified`: the content module tracks no per-guide revision and the Worker has no git at runtime. */
   datePublished: string;
   sections: { heading: string; body: DocBlock[] }[];

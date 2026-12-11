@@ -178,7 +178,7 @@ export function buildDisputesSeed(
 type EarlyFraudWarningInsert = typeof earlyFraudWarnings.$inferInsert;
 
 /**
- * Four early fraud warnings on Teamflow customers: three still open, one the
+ * Four early fraud warnings on the business's customers: three still open, one the
  * merchant refunded. No stripe connection is referenced, as with the disputes.
  */
 export function buildEarlyFraudWarningsSeed(

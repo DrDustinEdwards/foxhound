@@ -44,7 +44,7 @@ export const DISALLOW_PATHS = [
   "/mcp",
 ];
 
-// The bot set is the family's one policy, Prelum's default (Dustin): the search engines, the AI
+// The bot set is the family's one policy, Prelum's default: the search engines, the AI
 // search and citation agents, and the training crawlers are allowed (the training crawlers so they
 // reach Cloudflare's Pay Per Crawl price, where AI Crawl Control charges or blocks them), and
 // Bytespider is denied. Every named group repeats DISALLOW_PATHS: a crawler that matches a named

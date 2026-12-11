@@ -1,5 +1,4 @@
-// The 8 canonical blog tags (Blog Roadmap Part 5, already decided, not this
-// pass's call). Every place a tag list or label map appears (tag archive page,
+// The canonical blog tags. Every place a tag list or label map appears (tag archive page,
 // sitemap, llms.txt) reads from here, not a re-typed literal.
 export const CANONICAL_TAGS = [
   "payment-recovery",

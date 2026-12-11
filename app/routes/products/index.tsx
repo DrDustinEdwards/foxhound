@@ -16,7 +16,7 @@ import "~/site-header.css";
 import type { Route } from "./+types/index";
 import "~/products.css";
 
-// The /products hub: the shared page header, the 720px column, the two-column grid at sm, and the four cards. Each card is Capsomer's linked panel in the amber family (p-5, 8px corners, the 4px lift and amber edge under the pointer). Every number is read from Foxhound's pricing constants (lib/marketing/products-hub.ts). Spoke hrefs come from lib/marketing/products.ts (/product/*).
+// The /products hub: four cards, each Capsomer's linked panel in the amber family. Every number is read from Foxhound's pricing constants (lib/marketing/products-hub.ts). Spoke hrefs come from lib/marketing/products.ts (/product/*).
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return marketingMeta({

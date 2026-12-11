@@ -54,10 +54,8 @@ export function softwareApplicationJsonLd(url: string) {
     url,
     description: `Recover failed Stripe subscription, invoice and one-time payments with silent retries and AI-drafted email sequences. ${RECOVERY_FEE_PERCENT}% of Foxhound-attributed recoveries only, nothing Stripe would have recovered anyway.`,
     publisher: { "@id": `${url}/#organization` },
-    // NO `offers` BLOCK, DELIBERATELY. Recovery is a percentage of money it creates and
-    // Recovery and disputes are billed as a percentage of what they win, so "0" told search engines
-    // there is no fee at all. Intelligence is free (INTELLIGENCE_FREE_SENTENCE), and says so in the
-    // description above.
+    // No `offers` block, deliberately: Recovery and Disputes are billed as a percentage of what they
+    // win, which an Offer cannot state, and a price of "0" would tell search engines there is no fee.
   });
 }
 
@@ -73,9 +71,8 @@ export function speakableWebPageJsonLd(url: string, opts: { path: string; select
   });
 }
 
-// NO sitelinks-searchbox SearchAction here, deliberately. A SearchAction is a machine-readable
-// promise that the URL template resolves to a working search, so this was a structured-data claim
-// for a feature that was never built.
+// No sitelinks-searchbox SearchAction, deliberately: it promises that a search URL template works,
+// and the site has no search.
 export function websiteJsonLd(url: string) {
   return website({
     origin: url,

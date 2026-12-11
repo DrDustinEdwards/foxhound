@@ -13,7 +13,7 @@ import "~/site-header.css";
 import type { Route } from "./+types/demos";
 import "~/products.css";
 
-// The demo ENTRY point: each card is a real anchor into the REAL app surface for that product, each its own GET route under /demos/* (app/routes/demos/) that seeds and sets the demo cookie server-side before redirecting to a seeded, read-only demo account (the app-shell middleware injects a demo membership and blocks every write). A real <Link>, so the served HTML carries anchors into the demo (reachable by crawlers, bookmarkable); no <Form> fallback beside it. One row of four entry links: no product appears twice.
+// The demo ENTRY point: each card is a real anchor into the REAL app surface for that product, each its own GET route under /demos/* (app/routes/demos/) that seeds and sets the demo cookie server-side before redirecting to a seeded, read-only demo account (the app-shell middleware injects a demo membership and blocks every write). A real <Link>, so the served HTML carries bookmarkable anchors into the demo (nofollow, and /demos/ is disallowed in robots.txt); no <Form> fallback beside it. One row of four entry links: no product appears twice.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return marketingMeta({

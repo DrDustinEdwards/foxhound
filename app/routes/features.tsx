@@ -36,7 +36,7 @@ import "~/site-header.css";
 import type { Route } from "./+types/features";
 import "~/features.css";
 
-// /features. Content is lib/marketing/features-content.ts: each entry a capability Foxhound ships, every number read from the engine. Layout: the shared page header, one 1100px column, the filter row, the 220px sticky section nav beside the sections at lg, each section's h2 and intro, the per-section inline example, the two-column card grid, and the closing line and audit link. The page sits in the amber family with Foxhound's neutrals (.fh-cap), the filter is Capsomer's chips, each card is Capsomer's panel, each product tag a Capsomer badge. Text: the h2 1.25rem, the intro and card name 0.875rem, card description, nav links and the band line 0.8125rem, the closing line 0.9375rem. No third inline example in Visibility (two stat tiles): which numbers, if any, Foxhound shows there is open.
+// /features. Content is lib/marketing/features-content.ts: each entry a capability Foxhound ships, every number read from the engine. The filter is Capsomer's chips, each card Capsomer's panel, each product tag a Capsomer badge.
 
 // Inline examples, keyed by section id. The automation timeline reads RECOVERY_SCHEDULES and the badges read healthScoreBand; the sentence states the same bands, from the same constants.
 function SectionInlineExample({ id }: { id: string }) {

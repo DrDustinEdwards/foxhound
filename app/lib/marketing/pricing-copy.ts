@@ -14,9 +14,8 @@ import {
 
 import type { ProductKey } from "./products";
 
-// /pricing's card, FAQ and meta copy, out of the route so tests can import it. The wording is frozen for the claims pass; every
-// number is read from the engine constants, never typed (the Recovery bullet reads DECLINE_CATEGORY_COUNT, as the card
-// description does).
+// /pricing's card, FAQ and meta copy, out of the route so tests can import it. Every number is read from the engine
+// constants, never typed (the Recovery bullet reads DECLINE_CATEGORY_COUNT, as the card description does).
 
 export interface PricingCard {
   id: ProductKey;
@@ -87,9 +86,8 @@ export const PRICING_CARDS: PricingCard[] = [
     features: [
       "MRR, movements, churn, and cohorts",
       "Health scores, churn risk, alerts, and a nightly plain-English summary",
-      // "Health signals feed Recovery timing and Disputes triage" is removed: failed-payment retries and emails follow the decline
-      // category alone, Disputes computes no triage (APPROVED-DIFFERENCES, Intelligence entry), and the one timing Intelligence changes,
-      // win-back step 1, is a delay (winback-copy.ts).
+      // No bullet says health signals feed Recovery or Disputes: retries and emails follow the decline category alone, dispute
+      // triage reads no health signal, and the one timing Intelligence changes, win-back step 1, is a delay (winback-copy.ts).
       "Every account, no subscription",
     ],
   },
@@ -100,7 +98,6 @@ export interface PricingFaq {
   answer: string;
 }
 
-// The third, "When am I actually billed?", is ratified (m4.txt): it discloses the maturity window.
 export const PRICING_FAQS: PricingFaq[] = [
   {
     question: "Is there a free trial?",
@@ -119,7 +116,6 @@ export const PRICING_FAQS: PricingFaq[] = [
     question: "Can I use multiple products together?",
     answer:
       "Yes. Each product works standalone and its pricing is independent. Used together, Recovery data improves Disputes evidence.",
-    // "Intelligence signals improve Recovery timing" is removed as untrue (APPROVED-DIFFERENCES, Intelligence entry).
   },
 ];
 

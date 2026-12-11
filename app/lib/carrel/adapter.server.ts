@@ -41,9 +41,8 @@ import { findBacklinks, listPostRevisions, revisionSourceOf } from "./post-reads
 import { renderPreview, type RenderDocument } from "./post-preview.server";
 
 // The Carrel site adapter over Foxhound's blog. Posts live in D1 (blog_posts,
-// blog_post_versions) and are edited in Carrel, which replaced Foxhound's own
-// /admin/blog editor; the adapter writes through admin-queries, the one write
-// path.
+// blog_post_versions) and are edited in Carrel; the adapter writes through
+// admin-queries, the one write path.
 
 /**
  * `renderDocument` draws the preview through the post's own route; the cron has
