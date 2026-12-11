@@ -68,7 +68,8 @@ describe("the payment detail loader", () => {
     const data = await route.loader({
       context: {
         get(key: unknown) {
-          if (key === cloudflareContext) return { env: {}, ctx: { waitUntil() {} } };
+          if (key === cloudflareContext)
+            return { env: { ENCRYPTION_KEY: "ab".repeat(32) }, ctx: { waitUntil() {} } };
           if (key === authContext) return { membership: { accountId: A } };
           throw new Error("unexpected context key");
         },

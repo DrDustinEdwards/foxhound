@@ -7,6 +7,7 @@ import type { Db } from "~/db";
 import { accounts, failedPayments, recoverySteps, stripeConnections } from "~/db/schema";
 import { estimateCustomerLtvCents, getFailedPaymentDetail } from "~/lib/recovery/queries.server";
 import { authContext } from "~/lib/auth/context";
+import { verifyCardUpdateToken } from "~/lib/card-update/token";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
@@ -43,12 +44,14 @@ const B = "acct_beta";
 
 type LoaderData = Awaited<ReturnType<typeof route.loader>>;
 
+const ENV = { ENCRYPTION_KEY: "ab".repeat(32) } as Env;
+
 function contextFor(accountId: string): unknown {
   return {
     get(key: unknown) {
       if (key === cloudflareContext) {
         return {
-          env: {} as Env,
+          env: ENV,
           ctx: { waitUntil() {} } as unknown as ExecutionContext,
         };
       }
@@ -179,6 +182,24 @@ describe("the action row", () => {
     });
     seedStep({ id: "s2", stepType: "email_day3", stepNumber: 2, scheduledAt: new Date(NOW + DAY) });
     expect(render(await load())).toContain("Trigger Day 3 email now");
+  });
+});
+
+describe("the customer's payment link", () => {
+  it("is the link Foxhound's emails carry, offered while the payment is open", async () => {
+    seedPayment();
+    const { customerLink } = await load();
+    const token = customerLink?.split("/p/")[1] ?? "";
+    expect(await verifyCardUpdateToken(ENV, token)).toMatchObject({
+      failedPaymentId: "fp_1",
+      accountId: A,
+    });
+    expect(render(await load())).toContain("Copy the customer&#x27;s payment link");
+  });
+
+  it("is not offered once the payment is settled", async () => {
+    seedPayment({ status: "recovered" });
+    expect((await load()).customerLink).toBeNull();
   });
 });
 
