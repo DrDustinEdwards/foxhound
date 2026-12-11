@@ -320,7 +320,7 @@ describe("the customer pays", () => {
     expect(recovery.attributionKind).toBe("email_engaged");
     expect(recovery.amountCents).toBe(2000);
     // That kind is on the billing allow-list; a payment nobody clicked for is not.
-    expect(isBillableAttribution(recovery.attributionKind)).toBe(true);
+    expect(isBillableAttribution("email_engaged")).toBe(true);
     expect(isBillableAttribution("stripe_baseline")).toBe(false);
   });
 
