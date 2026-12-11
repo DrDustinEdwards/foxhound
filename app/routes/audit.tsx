@@ -13,7 +13,7 @@ import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import type { Route } from "./+types/audit";
 import "~/audit-tool.css";
 
-// The audit marketing page. It shows no recovery-rate statistic Foxhound has not measured. Every card is Capsomer's panel and each call to action its primary button; the hero h1 clamp and the covers card's 40px padding are set through the parts' own variables.
+// The audit marketing page. No unsourced statistics: every figure on it is the audit's own.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [
@@ -29,7 +29,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export const loader = siteUrlLoader;
 
-// The covers card's five lines. The expiring-cards line says what the engine's predicate actually does, which includes already-expired cards. Five lines, not seven: the engine computes seven scopes; past-due subscriptions and the Card Updater advisory are folded into the run itself and render on the results page. There is no "historical win rate" line: it is a platform figure Foxhound does not render.
+// The covers card's five lines. The expiring-cards line includes already-expired cards, as the engine does. Past-due subscriptions and the Card Updater advisory render on the results page, not here.
 const COVERS: ReadonlyArray<readonly [string, string]> = [
   [
     "Failed invoices",
