@@ -25,8 +25,11 @@ vi.mock("~/lib/stripe/client", () => ({
         harness.listArgs.push(args);
         // Stripe filters by type, so the events (ignored-type fixtures) come back once, not per chunk.
         const first = (args as { types: string[] }).types.includes("invoice.payment_failed");
+        const types = (args as { types: string[] }).types;
         return (async function* () {
-          if (first) yield* harness.events;
+          for (const e of harness.events) {
+            if (e.type === "customer.created" ? first : types.includes(e.type)) yield e;
+          }
         })();
       },
     },
@@ -130,6 +133,34 @@ describe("missed-event sweep", () => {
     const second = await sweepMissedStripeEvents({} as Env, NOW);
     expect(second).toMatchObject({ listed: 3, replayed: 0 });
     expect(claims()).toHaveLength(3);
+  });
+
+  it("lists successful payments last and alone, and keeps only those that could settle a failed one-time payment", async () => {
+    const paymentIntent = (id: string, type: string, amount: number, created: number) =>
+      ({
+        id,
+        type: `payment_intent.${type}`,
+        created,
+        livemode: true,
+        data: { object: { id: `pi_${id}`, amount, currency: "usd" } },
+      }) as unknown as Stripe.Event;
+    // Newest first: the payment that settles the failure is listed before it would be in one mixed listing.
+    harness.events = [
+      paymentIntent("evt_paid_other", "succeeded", 2500, 310),
+      paymentIntent("evt_paid_owed", "succeeded", 2000, 300),
+      paymentIntent("evt_failed", "payment_failed", 2000, 200),
+    ];
+
+    const result = await sweepMissedStripeEvents({} as Env, NOW);
+
+    const listings = (harness.listArgs as { types: string[] }[]).map((a) => a.types);
+    expect(listings[listings.length - 1]).toEqual(["payment_intent.succeeded"]);
+    expect(listings.slice(0, -1).flat()).not.toContain("payment_intent.succeeded");
+    expect(listings.flat()).toEqual(
+      expect.arrayContaining(["payment_intent.payment_failed", "payment_intent.canceled"]),
+    );
+    // The 2500 payment matches nothing owed: not listed, not replayed.
+    expect(result).toMatchObject({ listed: 2, replayed: 2 });
   });
 
   it("reads a newly linked account's last 30 days once, and says nothing when it cannot", async () => {

@@ -190,4 +190,30 @@ describe("finishing a Stripe App install", () => {
     );
     expect(claims()).toEqual([]);
   });
+
+  it("keeps the publishable key of the install's grant on the connection it renews, and a grant without one leaves it", async () => {
+    signIn("u_owner", "a1");
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token, stripe_publishable_key) VALUES ('c1','a1','acct_x','app',1,1,1000,1000,'old','pk_live_old')",
+      )
+      .run();
+    const key = () =>
+      (
+        sqlite.prepare("SELECT stripe_publishable_key AS k FROM stripe_connections").get() as {
+          k: string;
+        }
+      ).k;
+
+    expect(where(await installed())).toBe("/console");
+    expect(key()).toBe("pk_live_old");
+
+    harness.grant = {
+      stripeUserId: "acct_x",
+      livemode: true,
+      tokens: { access: "at", refresh: "rt", expiresAt: 1, publishableKey: "pk_live_new" },
+    };
+    expect(where(await installed())).toBe("/console");
+    expect(key()).toBe("pk_live_new");
+  });
 });

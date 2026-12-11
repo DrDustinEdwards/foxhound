@@ -1,7 +1,7 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
-import { and, eq } from "drizzle-orm";
+import { ButtonLink } from "capsomer/react/link";
 import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 
@@ -11,26 +11,29 @@ import "capsomer/panel.css";
 import "~/site-header.css";
 
 import { Header } from "~/components/header";
+import { oneTimeContent, type OneTimeViewState } from "~/components/one-time-payment";
 import { Wordmark } from "~/components/wordmark";
-import { expiringCardAlerts, failedPayments, getDb, winBackSequences } from "~/db";
+import { getDb } from "~/db";
 import { buildCardUpdateSignal, hasCardUpdateSignal } from "~/lib/card-update/signal";
 import {
   createCardUpdateSession,
   createResubscribeSession,
   finalizeCardUpdateSession,
 } from "~/lib/card-update/service";
+import { oneTimeLoader } from "~/lib/card-update/one-time.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { KIND_HAND_PAID_INVOICE, isOneTimePayment } from "~/lib/recovery/payment-kind";
 import { isWinbackResubscribable } from "~/lib/recovery/winback";
-import { listActiveConnections } from "~/lib/stripe/connections.server";
 import {
-  type ConnectionCredential,
-  canReachConnection,
-  reachConnection,
-} from "~/lib/stripe/connection-client";
+  hostedInvoiceUrl,
+  loadResubscribeTarget,
+  resolveTarget,
+} from "~/lib/card-update/target.server";
+import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 
 import type { Route } from "./+types/card-update";
 import "~/auth.css";
@@ -51,178 +54,22 @@ type LoaderState =
   | { state: "resolved" }
   | { state: "setup_failed" }
   // `amountCents`/`currency` are ABSENT in alert mode: nothing has failed, so there is no amount to name and the subtitle is omitted. Every other string on the page is unchanged between the two modes.
-  | { state: "ready"; amountCents?: number; currency?: string }
+  // `payInvoice` is the hand-paid invoice's mode: the one button opens Stripe's own page for paying that invoice, and no card is collected here.
+  // `openFailed`: that button was pressed and the invoice's page could not be opened.
+  | {
+      state: "ready";
+      amountCents?: number;
+      currency?: string;
+      payInvoice?: boolean;
+      openFailed?: boolean;
+    }
   | { state: "done" }
   // RESUBSCRIBE MODE: a separate set of states, because nothing has failed and no card is being collected: the customer canceled, and the one button restarts the subscription on Stripe.
   | { state: "resubscribe"; planName: string | null }
   | { state: "handled" }
-  | { state: "resubscribed" };
-
-export interface ConnectionCandidate extends ConnectionCredential {
-  id: string;
-}
-
-/** Resolve which stripe_connections row a failed payment's card-update flow should use. An account can have more than one active connection (connect-callback.ts inserts a new row with isPrimary:true whenever a DIFFERENT stripeUserId connects), and picking an arbitrary one risked calling Stripe with a customerId that belongs to a DIFFERENT connected account. Prefers the connection the failed payment was recorded against (failed_payments.stripe_connection_id, set at intake, webhooks/batches.ts buildIntakeBatch); falls back to the single active connection only for older rows recorded before that column was populated, and never guesses among multiple. */
-export function resolveConnectionForFailedPayment(
-  candidates: ConnectionCandidate[],
-  stripeConnectionId: string | null,
-): ConnectionCandidate | null {
-  if (stripeConnectionId) {
-    return candidates.find((c) => c.id === stripeConnectionId) ?? null;
-  }
-  return candidates.length === 1 ? candidates[0] : null;
-}
-
-interface CardUpdateTarget {
-  /** The link's own row: the failed payment, or the alert. A Checkout session
-   *  carries it, so the return leg accepts only a session made for this link. */
-  linkRef: string;
-  /** Present in recovery mode only; alert mode records no attribution signal. */
-  failedPaymentId: string | null;
-  stripeCustomerId: string;
-  /** Recovery mode may pin the subscription; an alert has none, and
-   *  finalizeCardUpdateSession already updates the CUSTOMER default either way. */
-  subscriptionId: string | null;
-  /** The failed invoice, so a payment recorded before its subscription was
-   *  stored can still find the subscription at finalize time. */
-  invoiceId?: string | null;
-  connection: ConnectionCandidate | null;
-  resolved: boolean;
-  amountCents?: number;
-  currency?: string;
-}
-
-/** ALERT MODE's target. The alert row carries the customer and the connection the scan found it on, so nothing here depends on a failed payment existing. A soft-deleted alert resolves to nothing and the page renders "invalid", rather than inviting a customer to update a card against a withdrawn warning. */
-async function loadAlertTarget(
-  env: Env,
-  alertId: string,
-  accountId: string,
-): Promise<CardUpdateTarget | null> {
-  const db = getDb(env);
-  const [alertRows, connectionRows] = await Promise.all([
-    db
-      .select({
-        id: expiringCardAlerts.id,
-        stripeCustomerId: expiringCardAlerts.stripeCustomerId,
-        stripeConnectionId: expiringCardAlerts.stripeConnectionId,
-        deletedAt: expiringCardAlerts.deletedAt,
-      })
-      .from(expiringCardAlerts)
-      .where(and(eq(expiringCardAlerts.id, alertId), eq(expiringCardAlerts.accountId, accountId)))
-      .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const alert = alertRows[0];
-  if (!alert || alert.deletedAt) return null;
-  return {
-    linkRef: alert.id,
-    failedPaymentId: null,
-    stripeCustomerId: alert.stripeCustomerId,
-    subscriptionId: null,
-    connection: resolveConnectionForFailedPayment(connectionRows, alert.stripeConnectionId),
-    resolved: false,
-  };
-}
-
-/** What resubscribe mode resolves to. Deliberately NOT a CardUpdateTarget: there is no failed payment, no amount and no card to collect. */
-export interface ResubscribeTarget {
-  sequenceId: string;
-  stripeCustomerId: string;
-  stripeSubscriptionId: string;
-  planName: string | null;
-  status: string;
-  connection: ConnectionCandidate | null;
-}
-
-/** RESUBSCRIBE MODE's target, read off `win_back_sequences`. The sequence carries the canceled subscription id, which is what the price is re-read from at click time: neither side stores a price id. */
-async function loadResubscribeTarget(
-  env: Env,
-  sequenceId: string,
-  accountId: string,
-): Promise<ResubscribeTarget | null> {
-  const db = getDb(env);
-  const [sequenceRows, connectionRows] = await Promise.all([
-    db
-      .select({
-        id: winBackSequences.id,
-        stripeCustomerId: winBackSequences.stripeCustomerId,
-        stripeSubscriptionId: winBackSequences.stripeSubscriptionId,
-        planName: winBackSequences.planName,
-        status: winBackSequences.status,
-        stripeConnectionId: winBackSequences.stripeConnectionId,
-      })
-      .from(winBackSequences)
-      .where(and(eq(winBackSequences.id, sequenceId), eq(winBackSequences.accountId, accountId)))
-      .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const sequence = sequenceRows[0];
-  if (!sequence) return null;
-  return {
-    sequenceId: sequence.id,
-    stripeCustomerId: sequence.stripeCustomerId,
-    stripeSubscriptionId: sequence.stripeSubscriptionId,
-    planName: sequence.planName,
-    status: sequence.status,
-    connection: resolveConnectionForFailedPayment(connectionRows, sequence.stripeConnectionId),
-  };
-}
-
-async function loadTarget(env: Env, failedPaymentId: string, accountId: string) {
-  const db = getDb(env);
-  const [failedPaymentRows, connectionRows] = await Promise.all([
-    db
-      .select({
-        id: failedPayments.id,
-        status: failedPayments.status,
-        stripeCustomerId: failedPayments.stripeCustomerId,
-        subscriptionId: failedPayments.subscriptionId,
-        stripeInvoiceId: failedPayments.stripeInvoiceId,
-        amountCents: failedPayments.amountCents,
-        currency: failedPayments.currency,
-        stripeConnectionId: failedPayments.stripeConnectionId,
-      })
-      .from(failedPayments)
-      .where(and(eq(failedPayments.id, failedPaymentId), eq(failedPayments.accountId, accountId)))
-      .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const failedPayment = failedPaymentRows[0] ?? null;
-  const connection = failedPayment
-    ? resolveConnectionForFailedPayment(connectionRows, failedPayment.stripeConnectionId)
-    : null;
-  return { failedPayment, connection };
-}
-
-/** Dispatch on which id the token carries. A token with NEITHER resolves to null and the page renders "invalid", so the optional `failedPaymentId` can never become a way to reach a live Checkout session with no target. */
-async function resolveTarget(
-  env: Env,
-  payload: { failedPaymentId?: string; expiringCardAlertId?: string; accountId: string },
-): Promise<CardUpdateTarget | null> {
-  if (payload.failedPaymentId) {
-    const { failedPayment, connection } = await loadTarget(
-      env,
-      payload.failedPaymentId,
-      payload.accountId,
-    );
-    if (!failedPayment) return null;
-    return {
-      linkRef: failedPayment.id,
-      failedPaymentId: failedPayment.id,
-      stripeCustomerId: failedPayment.stripeCustomerId,
-      subscriptionId: failedPayment.subscriptionId,
-      invoiceId: failedPayment.stripeInvoiceId,
-      connection,
-      resolved: failedPayment.status !== "active",
-      amountCents: failedPayment.amountCents,
-      currency: failedPayment.currency,
-    };
-  }
-  if (payload.expiringCardAlertId) {
-    return loadAlertTarget(env, payload.expiringCardAlertId, payload.accountId);
-  }
-  return null;
-}
+  | { state: "resubscribed" }
+  // A failed ONE-TIME payment (a Checkout or Payment Link payment, or any other PaymentIntent): nothing is charged here, and `pay` carries the PaymentIntent's client secret to this page alone (app/lib/card-update/one-time.server.ts).
+  | OneTimeViewState;
 
 /** RESUBSCRIBE MODE's loader. Renders one of three states and reads nothing it does not render: no Stripe call happens here, because the Checkout Session is created on the CLICK and not on the render. */
 async function resubscribeLoader(
@@ -306,6 +153,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     return data<LoaderState>({ state: "resolved" });
   }
 
+  if (isOneTimePayment(target.kind ?? "")) {
+    return data<LoaderState>(
+      await oneTimeLoader(env, request, token as string, { ...target, connection }),
+    );
+  }
+
   const url = new URL(request.url);
   const sessionId = url.searchParams.get("session_id");
   if (sessionId) {
@@ -347,11 +200,21 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
   const done = url.searchParams.get("done") === "1";
   if (done) return data<LoaderState>({ state: "done" });
-  return data<LoaderState>({
+  const ready = {
     state: "ready",
     amountCents: target.amountCents,
     currency: target.currency,
-  });
+  } as const;
+  if (target.kind !== KIND_HAND_PAID_INVOICE) return data<LoaderState>(ready);
+  // AN INVOICE THE CUSTOMER PAYS BY HAND: the button is a link to this page with ?go=1, answered with a redirect to
+  // Stripe's own page for that invoice. A link and not a form, because a form may only go where form-action names
+  // and a merchant's invoice page can be on the merchant's own domain.
+  if (url.searchParams.get("go") !== "1") return data<LoaderState>({ ...ready, payInvoice: true });
+  const hosted = target.invoiceId
+    ? await hostedInvoiceUrl(env, connection, target.invoiceId)
+    : null;
+  if (hosted) throw redirect(hosted);
+  return data<LoaderState>({ ...ready, payInvoice: true, openFailed: true });
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -375,6 +238,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const connection = target?.connection;
   if (!target || target.resolved || !canReachConnection(connection)) {
     return data({ error: "This payment method link is no longer active." }, { status: 400 });
+  }
+
+  // Both are links answered by the loader (?go=1), never this form: Foxhound opens no card session for them.
+  if (isOneTimePayment(target.kind ?? "") || target.kind === KIND_HAND_PAID_INVOICE) {
+    return data({ error: "Use the button on this page." }, { status: 400 });
   }
 
   try {
@@ -425,14 +293,26 @@ function CardUpdateFrame({
   );
 }
 
-export default function CardUpdate({ loaderData, actionData }: Route.ComponentProps) {
+function OneTimeFrame({ loaded, token }: { loaded: OneTimeViewState; token: string }) {
+  const { title, subtitle, body } = oneTimeContent(loaded, { token });
+  return (
+    <CardUpdateFrame title={title} subtitle={subtitle}>
+      {body}
+    </CardUpdateFrame>
+  );
+}
+
+export default function CardUpdate({ loaderData, actionData, params }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   const state = loaderData.state;
+  const payInvoice = loaderData.state === "ready" && loaderData.payInvoice === true;
   const amountLine =
     loaderData.state === "ready" &&
     loaderData.amountCents !== undefined &&
     loaderData.currency !== undefined
-      ? `A recent payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through.`
+      ? payInvoice
+        ? `Your payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through, so the invoice is still open.`
+        : `A recent payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through.`
       : undefined;
   const resubscribeLine =
     loaderData.state === "resubscribe" && loaderData.planName
@@ -468,6 +348,13 @@ export default function CardUpdate({ loaderData, actionData }: Route.ComponentPr
         <CardUpdateFrame title="Welcome back">
           <Banner tone="ok">Your subscription has been restarted. Thank you.</Banner>
         </CardUpdateFrame>
+      ) : state === "finish" ||
+        state === "pay" ||
+        state === "paid" ||
+        state === "processing" ||
+        state === "canceled" ||
+        state === "unavailable" ? (
+        <OneTimeFrame loaded={loaderData as OneTimeViewState} token={params.token} />
       ) : state === "resubscribe" ? (
         <CardUpdateFrame title="Reactivate your subscription" subtitle={resubscribeLine}>
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
@@ -478,18 +365,32 @@ export default function CardUpdate({ loaderData, actionData }: Route.ComponentPr
           </Form>
         </CardUpdateFrame>
       ) : (
-        <CardUpdateFrame title="Update your payment method" subtitle={amountLine}>
+        <CardUpdateFrame
+          title={payInvoice ? "Pay your invoice" : "Update your payment method"}
+          subtitle={amountLine}
+        >
           {state === "setup_failed" ? (
             <Alert tone="crit">
               We could not confirm your payment method update. Please try again.
             </Alert>
           ) : null}
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
-          <Form method="post">
-            <Button type="submit" variant="primary" pending={busy}>
-              {busy ? "Redirecting..." : "Update payment method"}
-            </Button>
-          </Form>
+          {payInvoice ? (
+            <>
+              {loaderData.state === "ready" && loaderData.openFailed ? (
+                <Alert tone="crit">Could not open the invoice. Please try again.</Alert>
+              ) : null}
+              <ButtonLink href={`/p/${params.token}?go=1`} variant="primary">
+                Pay invoice
+              </ButtonLink>
+            </>
+          ) : (
+            <Form method="post">
+              <Button type="submit" variant="primary" pending={busy}>
+                {busy ? "Redirecting..." : "Update payment method"}
+              </Button>
+            </Form>
+          )}
         </CardUpdateFrame>
       )}
     </>

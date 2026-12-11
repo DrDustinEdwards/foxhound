@@ -4,7 +4,7 @@ import { Outlet, createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "~/db";
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
+import { accounts, failedPayments, recoverySteps, stripeConnections } from "~/db/schema";
 import { estimateCustomerLtvCents, getFailedPaymentDetail } from "~/lib/recovery/queries.server";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -290,5 +290,66 @@ describe("previous failures", () => {
     );
     const detail = await getFailedPaymentDetail(db, A, "fp_now");
     expect(detail?.previousFailures.map((p) => p.id)).toEqual(["fp_before"]);
+  });
+});
+
+describe("a one-time payment's detail", () => {
+  const payment = (id: string, o: Record<string, unknown> = {}) => ({
+    id,
+    accountId: A,
+    stripeEventId: `evt_${id}`,
+    stripeInvoiceId: `pi_${id}`,
+    stripeCustomerId: "",
+    customerEmail: "",
+    kind: "payment",
+    amountCents: 4200,
+    currency: "usd",
+    declineCategory: "soft",
+    status: "active",
+    detectedAt: new Date(Date.UTC(2026, 9, 10)),
+    ...o,
+  });
+
+  it("gives a guest no history, since every guest's customer id is the same empty string", async () => {
+    runStatement(
+      sqlite,
+      db.insert(failedPayments).values([payment("fp_g1"), payment("fp_g2"), payment("fp_g3")]),
+    );
+    const detail = await getFailedPaymentDetail(db, A, "fp_g1");
+    expect(detail?.previousFailures).toEqual([]);
+    expect(detail?.estimatedLtvCents).toBeNull();
+    expect(detail?.openDisputes).toEqual([]);
+  });
+
+  it("says whether its Stripe connection is live: a test one links to Stripe's /test/ pages", async () => {
+    const connection = (id: string, livemode: boolean) => ({
+      id,
+      accountId: A,
+      stripeUserId: `acct_${id}`,
+      stripeAccessToken: "tok",
+      livemode,
+      isPrimary: false,
+      connectedAt: new Date(Date.UTC(2026, 9, 1)),
+      createdAt: new Date(Date.UTC(2026, 9, 1)),
+    });
+    runStatement(
+      sqlite,
+      db
+        .insert(stripeConnections)
+        .values([connection("sc_test", false), connection("sc_live", true)]),
+    );
+    runStatement(
+      sqlite,
+      db
+        .insert(failedPayments)
+        .values([
+          payment("fp_t", { stripeConnectionId: "sc_test" }),
+          payment("fp_l", { stripeConnectionId: "sc_live" }),
+          payment("fp_n"),
+        ]),
+    );
+    expect((await getFailedPaymentDetail(db, A, "fp_t"))?.livemode).toBe(false);
+    expect((await getFailedPaymentDetail(db, A, "fp_l"))?.livemode).toBe(true);
+    expect((await getFailedPaymentDetail(db, A, "fp_n"))?.livemode).toBe(true);
   });
 });

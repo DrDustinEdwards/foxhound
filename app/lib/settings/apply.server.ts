@@ -94,6 +94,7 @@ export interface FeatureSettingsState {
   winbackNotificationsEnabled: boolean;
   expiringCardNotificationsEnabled: boolean;
   liveSendsEnabled?: boolean;
+  oneTimeEmailsEnabled?: boolean;
 }
 
 /** The email toggles, and nothing else. The builder names the columns, so a
@@ -105,6 +106,7 @@ export async function applyFeatureSettings(
     winbackNotificationsEnabled: unknown;
     expiringCardNotificationsEnabled: unknown;
     liveSendsEnabled?: unknown;
+    oneTimeEmailsEnabled?: unknown;
   },
   trace?: WriteTrace,
 ): Promise<ApplyResult<FeatureSettingsState>> {
@@ -116,6 +118,10 @@ export async function applyFeatureSettings(
   if (input.liveSendsEnabled !== undefined) {
     state.liveSendsEnabled = asBoolean(input.liveSendsEnabled);
     fields.push("live_sends_enabled");
+  }
+  if (input.oneTimeEmailsEnabled !== undefined) {
+    state.oneTimeEmailsEnabled = asBoolean(input.oneTimeEmailsEnabled);
+    fields.push("one_time_emails_enabled");
   }
   await commit(db, accountId, fields, buildFeatureSettingsUpdate(db, accountId, state), trace);
   return { ok: true, fields, state };

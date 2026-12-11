@@ -42,6 +42,7 @@ function fakeRow(overrides: Partial<FailedPaymentRow> = {}): FailedPaymentRow {
     accountId: "acc_1",
     stripeConnectionId: null,
     isRenewalNoise: false,
+    kind: "invoice",
     refundSignalAt: null,
     refundSignalCents: null,
     disputeSignalAt: null,
@@ -50,21 +51,32 @@ function fakeRow(overrides: Partial<FailedPaymentRow> = {}): FailedPaymentRow {
 }
 
 const EXPORT_HEADER =
-  "Customer Name,Email,Plan,Amount,Currency,Decline Category,Decline Code,Status,Steps Executed,Total Steps,Detected At,Resolved At,Notes";
+  "Customer Name,Email,Plan,Type,Amount,Currency,Decline Category,Decline Code,Status,Steps Executed,Total Steps,Detected At,Resolved At,Notes";
 
 describe("buildPaymentsCsv", () => {
-  it("writes the 13 columns in the export's order", () => {
+  it("writes the 14 columns in the export's order", () => {
     const csv = buildPaymentsCsv([fakeRow()]);
     const lines = csv.split("\r\n");
     expect(lines).toEqual([expect.any(String), expect.any(String), ""]);
     expect(lines[0]).toBe(EXPORT_HEADER);
-    expect(lines[0].split(",")).toHaveLength(13);
+    expect(lines[0].split(",")).toHaveLength(14);
   });
 
   it("writes 0 and 0 for a payment with no steps, and blanks for no resolution or notes", () => {
     const csv = buildPaymentsCsv([fakeRow()]);
     expect(csv.split("\r\n")[1]).toBe(
-      "Jordan Lee,jordan@example.com,Growth,49.99,USD,soft,insufficient_funds,active,0,0,2026-07-01T00:00:00.000Z,,",
+      "Jordan Lee,jordan@example.com,Growth,Subscription or invoice,49.99,USD,soft,insufficient_funds,active,0,0,2026-07-01T00:00:00.000Z,,",
+    );
+  });
+});
+
+describe("buildPaymentsCsv for one-time payments", () => {
+  it("names the kind, and says so in the Email column when the payment has no customer email", () => {
+    const csv = buildPaymentsCsv([
+      fakeRow({ kind: "checkout", customerEmail: "", customerName: null, planName: null }),
+    ]);
+    expect(csv.split("\r\n")[1]).toBe(
+      ",No customer email,,Checkout payment,49.99,USD,soft,insufficient_funds,active,0,0,2026-07-01T00:00:00.000Z,,",
     );
   });
 });

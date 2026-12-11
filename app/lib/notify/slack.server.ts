@@ -33,7 +33,7 @@ export function buildSlackPayload(event: SlackEvent): { text: string } {
       ? `Payment recovered: ${event.amount}`
       : `Recovery email sent: ${event.stepType}`;
   return {
-    text: `${emoji} *${title}*\nCustomer: ${event.customerName} (${event.customerEmail})\nAmount: ${event.amount}`,
+    text: `${emoji} *${title}*\nCustomer: ${event.customerName}${event.customerEmail ? ` (${event.customerEmail})` : ""}\nAmount: ${event.amount}`,
   };
 }
 

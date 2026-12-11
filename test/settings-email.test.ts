@@ -8,7 +8,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
-import { EXPIRING_CARD_DAYS_AHEAD } from "~/lib/constants";
+import {
+  CUSTOMER_EMAILS_TOGGLE_LABEL,
+  EXPIRING_CARD_DAYS_AHEAD,
+  ONE_TIME_EMAILS_TOGGLE_LABEL,
+} from "~/lib/constants";
 import { PLATFORM_GUIDE } from "~/lib/marketing/docs-platform";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -339,5 +343,78 @@ describe("the Email your customers switch", () => {
 
     await post({ _action: "features" });
     expect(liveSends(ACCOUNT)).toBe(0);
+  });
+});
+
+describe("the failed one-time payments switch", () => {
+  function liveSendsOf(id: string): number {
+    return (
+      sqlite.prepare("SELECT live_sends_enabled AS v FROM accounts WHERE id = ?").get(id) as {
+        v: number;
+      }
+    ).v;
+  }
+
+  function oneTime(id: string): number {
+    return (
+      sqlite.prepare("SELECT one_time_emails_enabled AS v FROM accounts WHERE id = ?").get(id) as {
+        v: number;
+      }
+    ).v;
+  }
+
+  function load() {
+    return loader({
+      context: ctx,
+      request: new Request(`${BASE}/settings/email`),
+      params: {},
+    } as never);
+  }
+
+  it("is on for a new account, and the page shows it on", async () => {
+    expect(oneTime(ACCOUNT)).toBe(1);
+    const loaderData = await load();
+    expect(loaderData.oneTimeEmailsEnabled).toBe(true);
+
+    const Page = emailRoute.default as unknown as (props: {
+      loaderData: Awaited<ReturnType<typeof loader>>;
+      actionData: undefined;
+    }) => ReactElement;
+    const Stub = createRoutesStub([
+      {
+        path: "/settings/email",
+        Component: () => createElement(Page, { loaderData, actionData: undefined }),
+      },
+    ]);
+    const html = renderToStaticMarkup(createElement(Stub, { initialEntries: ["/settings/email"] }));
+    expect(html).toContain(ONE_TIME_EMAILS_TOGGLE_LABEL);
+    expect(html).toContain("Failed one-time payments still show in your dashboard either way.");
+    expect(html).toContain(
+      `Nothing is sent while &quot;${CUSTOMER_EMAILS_TOGGLE_LABEL}&quot; is off.`,
+    );
+  });
+
+  it("reads an absent field as off, then turns back on, for this account only", async () => {
+    const off = await post({ _action: "features", liveSendsEnabled: "on" });
+    expect(off.body.ok).toBe(true);
+    expect(oneTime(ACCOUNT)).toBe(0);
+    expect(oneTime(OTHER)).toBe(1);
+    expect((await load()).oneTimeEmailsEnabled).toBe(false);
+
+    const on = await post({ _action: "features", oneTimeEmailsEnabled: "on" });
+    expect(on.body.ok).toBe(true);
+    expect(oneTime(ACCOUNT)).toBe(1);
+    expect(oneTime(OTHER)).toBe(1);
+    expect((await load()).oneTimeEmailsEnabled).toBe(true);
+  });
+
+  it("leaves the live sends switch alone in both directions", async () => {
+    await post({ _action: "features", liveSendsEnabled: "on", oneTimeEmailsEnabled: "on" });
+    expect(oneTime(ACCOUNT)).toBe(1);
+    expect(liveSendsOf(ACCOUNT)).toBe(1);
+
+    await post({ _action: "features", liveSendsEnabled: "on" });
+    expect(oneTime(ACCOUNT)).toBe(0);
+    expect(liveSendsOf(ACCOUNT)).toBe(1);
   });
 });

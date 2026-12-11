@@ -8,6 +8,7 @@ import fetchStripeSignature from "@stripe/ui-extension-sdk/signature";
 import type {
   PanelDispute,
   PanelDisputeReview,
+  PanelPayment,
   PanelRecovery,
   PanelStep,
 } from "../../../app/lib/stripe-app/panel-types";
@@ -93,9 +94,10 @@ export const fetchCustomer = (context: ExtensionContextValue) =>
     object_id: objectId(context),
   });
 
-/** The disputes on this payment, by the payment intent or charge the payment page is open on. */
+/** What Foxhound has on this payment: its failed payment, found by the payment intent the page is open on, and its
+ *  disputes, by that payment intent or the charge. */
 export const fetchPayment = (context: ExtensionContextValue) =>
-  call<{ disputes: PanelDispute[] }>("payment", context, { object_id: objectId(context) });
+  call<PanelPayment>("payment", context, { object_id: objectId(context) });
 
 /** One dispute's saved evidence, and whether this Stripe user may approve it. */
 export const fetchDispute = (context: ExtensionContextValue, disputeId: string) =>

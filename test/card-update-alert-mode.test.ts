@@ -11,6 +11,22 @@ const harness = vi.hoisted(() => ({
   db: null as unknown,
   sessions: [] as { customerId: string; successUrl: string }[],
   finalized: [] as { sessionId: string; subscriptionId: string | null | undefined }[],
+  // What Stripe answers for an invoice read; null makes the read throw.
+  invoice: null as { status: string; hosted_invoice_url: string | null } | null,
+  invoiceReads: [] as string[],
+}));
+
+vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/stripe/connection-client")>()),
+  reachConnection: async () => ({
+    invoices: {
+      retrieve: async (id: string) => {
+        harness.invoiceReads.push(id);
+        if (!harness.invoice) throw new Error("stripe is down");
+        return harness.invoice;
+      },
+    },
+  }),
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -57,6 +73,8 @@ beforeEach(() => {
   harness.db = db;
   harness.sessions = [];
   harness.finalized = [];
+  harness.invoice = null;
+  harness.invoiceReads = [];
   sqlite
     .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
     .run(ACCOUNT);
@@ -184,5 +202,47 @@ describe("the failed-payment mode", () => {
     seedFailedPayment("fp_1", "recovered");
     const token = await signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
     expect(await load(token)).toEqual({ state: "resolved" });
+  });
+});
+
+describe("an invoice the customer pays by hand", () => {
+  async function handPaidToken(): Promise<string> {
+    seedFailedPayment();
+    sqlite.prepare("UPDATE failed_payments SET kind = 'hand_paid_invoice' WHERE id = 'fp_1'").run();
+    return signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
+  }
+
+  it("shows the pay button without reading Stripe, and the form opens no card session for it", async () => {
+    const token = await handPaidToken();
+    expect(await load(token)).toMatchObject({ state: "ready", payInvoice: true });
+    expect(harness.invoiceReads).toEqual([]);
+
+    const res = (await action({
+      context: ctx,
+      request: new Request(`https://foxhoundapp.test/p/${token}`, { method: "POST" }),
+      params: { token },
+    } as never)) as unknown as { init?: { status?: number } };
+    expect(res.init?.status).toBe(400);
+    expect(harness.sessions).toEqual([]);
+  });
+
+  it("sends the pressed button to Stripe's own page for that invoice", async () => {
+    harness.invoice = { status: "open", hosted_invoice_url: "https://invoice.stripe.test/i/in_1" };
+    const token = await handPaidToken();
+    const thrown = (await load(token, "?go=1").catch((r: unknown) => r)) as Response;
+    expect(thrown.status).toBe(302);
+    expect(thrown.headers.get("Location")).toBe("https://invoice.stripe.test/i/in_1");
+    expect(harness.invoiceReads).toEqual(["in_1"]);
+    expect(harness.sessions).toEqual([]);
+  });
+
+  it.each([
+    ["the invoice is no longer open", { status: "paid", hosted_invoice_url: "https://x.test" }],
+    ["Stripe gives no page for it", { status: "open", hosted_invoice_url: null }],
+    ["Stripe cannot be read", null],
+  ])("says the invoice could not be opened when %s", async (_name, invoice) => {
+    harness.invoice = invoice;
+    const state = await load(await handPaidToken(), "?go=1");
+    expect(state).toMatchObject({ state: "ready", payInvoice: true, openFailed: true });
   });
 });

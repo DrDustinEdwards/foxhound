@@ -9,6 +9,7 @@ import {
 import { detectSubscriptionChanges } from "~/lib/intelligence/subscription-change";
 import { readWinbackSequenceId } from "~/lib/recovery/winback-metadata";
 import { classifyDecline } from "~/lib/recovery/decline";
+import { KIND_HAND_PAID_INVOICE, KIND_INVOICE } from "~/lib/recovery/payment-kind";
 import { readAccountHealth } from "~/lib/stripe/account-health";
 import { asId } from "~/lib/stripe/ids";
 import { stripeDate } from "~/lib/stripe/time";
@@ -48,9 +49,11 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
       if (!invoice.id) return { kind: "ignore", reason: "no_invoice_id" };
-      // An invoice the customer pays by hand (send_invoice) has no card to
-      // retry and no Smart Retries; its "failure" is not a decline.
-      if (invoice.collection_method !== "charge_automatically") {
+      // An invoice the customer pays by hand (send_invoice) fails when the card they try on Stripe's invoice page
+      // is declined. Stripe schedules no retry for it, so it is Foxhound's from the first failure, by email alone.
+      const handPaid = invoice.collection_method === "send_invoice";
+      // Neither kind Stripe documents: not a failure Foxhound knows how to collect.
+      if (!handPaid && invoice.collection_method !== "charge_automatically") {
         return { kind: "ignore", reason: "not_charged_automatically" };
       }
       // $0 invoices are not recoverable revenue; skip.
@@ -63,7 +66,8 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         // Stripe sends `next_payment_attempt` as a unix timestamp while it
         // still intends to retry, and null once it has stopped. Absent is
         // treated as null, which is the same thing Stripe means by it.
-        stripeGaveUp: (invoice.next_payment_attempt ?? null) === null,
+        stripeGaveUp: handPaid || (invoice.next_payment_attempt ?? null) === null,
+        paymentKind: handPaid ? KIND_HAND_PAID_INVOICE : KIND_INVOICE,
         invoiceId: invoice.id,
         customerId: asId(invoice.customer) ?? "",
         subscriptionId: asId(invoice.parent?.subscription_details?.subscription),
@@ -89,6 +93,43 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         amountPaidCents: invoice.amount_paid ?? 0,
         currency: invoice.currency ?? "usd",
       };
+    }
+    case "payment_intent.payment_failed": {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      if (!pi.id) return { kind: "ignore", reason: "no_payment_intent" };
+      if ((pi.amount ?? 0) === 0) return { kind: "ignore", reason: "zero_amount" };
+      const error = pi.last_payment_error;
+      const billing = error?.payment_method?.billing_details;
+      return {
+        kind: "one_time_failed",
+        paymentIntentId: pi.id,
+        customerId: asId(pi.customer),
+        customerEmail: pi.receipt_email ?? billing?.email ?? null,
+        customerName: billing?.name ?? null,
+        amountCents: pi.amount,
+        currency: pi.currency ?? "usd",
+        // A card decline carries decline_code; any other failure (an authentication the customer did not
+        // finish, a wallet error) carries only the error code.
+        declineCode: error?.decline_code ?? error?.code ?? null,
+      };
+    }
+    case "payment_intent.succeeded": {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      if (!pi.id) return { kind: "ignore", reason: "no_payment_intent" };
+      return {
+        kind: "one_time_paid",
+        paymentIntentId: pi.id,
+        customerId: asId(pi.customer),
+        customerEmail: pi.receipt_email ?? null,
+        amountCents: pi.amount_received || pi.amount,
+        currency: pi.currency ?? "usd",
+        paidAt: stripeDate(event.created),
+      };
+    }
+    case "payment_intent.canceled": {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      if (!pi.id) return { kind: "ignore", reason: "no_payment_intent" };
+      return { kind: "one_time_canceled", paymentIntentId: pi.id };
     }
     case "charge.refunded": {
       const charge = event.data.object as Stripe.Charge;

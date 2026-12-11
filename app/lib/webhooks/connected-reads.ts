@@ -129,29 +129,48 @@ export async function resolveFailureFacts(
   return { decline: await readDeclineFacts(stripe, invoiceId), invoiceStatus };
 }
 
+/** What a declined charge and its PaymentIntent say about the decline. Pure. */
+export function declineFactsOf(
+  paymentIntent: Stripe.PaymentIntent,
+  charge: Stripe.Charge,
+): DeclineFacts {
+  const outcome = charge.outcome;
+  const card = charge.payment_method_details?.card;
+  return {
+    declineCode: pickDeclineCode([
+      paymentIntent.last_payment_error?.decline_code,
+      outcome?.type === "issuer_declined" ? outcome.reason : null,
+      charge.failure_code,
+    ]),
+    networkAdviceCode: outcome?.network_advice_code ?? null,
+    networkDeclineCode: outcome?.network_decline_code ?? null,
+    cardFunding: card?.funding ?? null,
+    cardBrand: card?.brand ?? null,
+    cardCountry: card?.country ?? null,
+  };
+}
+
 async function readDeclineFacts(stripe: Stripe, invoiceId: string): Promise<DeclineFacts | null> {
   try {
     const latest = await latestInvoiceCharge(stripe, invoiceId);
     if (!latest) return null;
-    const { paymentIntent, charge } = latest;
-    const outcome = charge.outcome;
-    const card = charge.payment_method_details?.card;
-    return {
-      declineCode: pickDeclineCode([
-        paymentIntent.last_payment_error?.decline_code,
-        outcome?.type === "issuer_declined" ? outcome.reason : null,
-        charge.failure_code,
-      ]),
-      networkAdviceCode: outcome?.network_advice_code ?? null,
-      networkDeclineCode: outcome?.network_decline_code ?? null,
-      cardFunding: card?.funding ?? null,
-      cardBrand: card?.brand ?? null,
-      cardCountry: card?.country ?? null,
-    };
+    return declineFactsOf(latest.paymentIntent, latest.charge);
   } catch (err) {
     console.error("intake decline facts read failed:", errorMessage(err));
     return null;
   }
+}
+
+/** The fee and net of a charge whose balance transaction was expanded, null while Stripe has not created it. Pure. */
+export function chargeFeeOf(charge: Stripe.Charge): RecoveredChargeFee | null {
+  const bt = charge.balance_transaction;
+  if (!bt || typeof bt === "string") return null;
+  return {
+    stripeBalanceTransactionId: bt.id,
+    stripeFeeCents: bt.fee,
+    netAmountCents: bt.net,
+    netCurrency: bt.currency,
+  };
 }
 
 /**
@@ -169,14 +188,7 @@ export async function resolveRecoveredChargeFee(
     const stripe = await connectedStripeFor(env, connectionId);
     if (!stripe) return null;
     const latest = await latestInvoiceCharge(stripe, invoiceId, { balanceTransaction: true });
-    const bt = latest?.charge.balance_transaction;
-    if (!bt || typeof bt === "string") return null;
-    return {
-      stripeBalanceTransactionId: bt.id,
-      stripeFeeCents: bt.fee,
-      netAmountCents: bt.net,
-      netCurrency: bt.currency,
-    };
+    return latest ? chargeFeeOf(latest.charge) : null;
   } catch (err) {
     console.error("recovered charge fee read failed:", errorMessage(err));
     return null;

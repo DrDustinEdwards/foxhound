@@ -12,12 +12,19 @@ import {
 import {
   FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
+  FAILED_PAYMENT_STATUS_UNRECOVERED,
   RECOVERABLE_FAILED_PAYMENT_STATUSES,
 } from "~/lib/constants";
 import type { DeclineCategory } from "~/lib/constants";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { buildRecoveryStepInserts } from "~/lib/engine/intake";
 import type { ResolvedAttribution } from "~/lib/recovery/attribution";
+import {
+  chargedByFoxhound,
+  isOneTimePayment,
+  KIND_INVOICE,
+  type PaymentKind,
+} from "~/lib/recovery/payment-kind";
 import { buildRecoveryBatch, type RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { planRecoverySteps } from "~/lib/recovery/schedule";
 import { buildStopRecoveryBatch } from "~/lib/recovery/manual-action-batches.server";
@@ -106,6 +113,8 @@ export interface IntakeBatchInput {
   currency: string;
   declineCode: string | null;
   declineCategory: DeclineCategory;
+  /** What failed (failed_payments.kind), "invoice" when absent. Any other kind is planned without retries. */
+  paymentKind?: PaymentKind;
   /** When Foxhound first saw this payment fail. Recorded once and never moved,
    *  including when the sequence is planned later: the dashboard measures
    *  days-to-recover and failures-per-day from it, so moving it would rewrite
@@ -118,6 +127,9 @@ export interface IntakeBatchInput {
   startSequence: boolean;
   /** Absent or null when the charge could not be read; the columns stay null. */
   chargeFacts?: ChargeFacts | null;
+  /** A one-time payment nobody can be emailed about (no address on it, or the merchant turned those emails off):
+   *  it is recorded as not recovered from the start, with no step. A later payment can still recover it. */
+  noSequence?: boolean;
 }
 
 /**
@@ -140,16 +152,20 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     currency: input.currency,
     declineCode: input.declineCode,
     declineCategory: input.declineCategory,
-    status: input.startSequence
-      ? FAILED_PAYMENT_STATUS_ACTIVE
-      : FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
+    status: input.noSequence
+      ? FAILED_PAYMENT_STATUS_UNRECOVERED
+      : input.startSequence
+        ? FAILED_PAYMENT_STATUS_ACTIVE
+        : FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
     detectedAt: input.detectedAt,
+    resolvedAt: input.noSequence ? input.detectedAt : null,
     processor: "stripe",
     processorPaymentId: input.invoiceId,
     processorCustomerId: input.customerId,
+    kind: input.paymentKind ?? KIND_INVOICE,
     ...input.chargeFacts,
   });
-  if (!input.startSequence) return [claim, fpInsert];
+  if (!input.startSequence || input.noSequence) return [claim, fpInsert];
 
   const stepInserts = buildRecoveryStepInserts(
     db,
@@ -158,6 +174,8 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
       accountId: input.accountId,
       declineCategory: input.declineCategory,
       detectedAt: input.detectedAt,
+      emailsOnly: !chargedByFoxhound(input.paymentKind ?? KIND_INVOICE),
+      oneTime: isOneTimePayment(input.paymentKind ?? KIND_INVOICE),
     }),
   );
   return [claim, fpInsert, ...stepInserts];
@@ -265,6 +283,9 @@ export interface RecoverBatchInput {
   recoveryMethod: string;
   idempotencyKey: string;
   chargeFee?: RecoveredChargeFee | null;
+  /** A one-time payment paid by a DIFFERENT PaymentIntent than the one that failed: that PaymentIntent's id, kept on
+   *  the row (processor_payment_id) so a later refund or dispute of it finds this recovery. */
+  paidByPaymentIntentId?: string;
 }
 
 /**
@@ -277,7 +298,11 @@ export function buildRecoverBatch(db: Db, input: RecoverBatchInput): MoneyWriteB
   // Conditional so a replay or concurrent event touches zero rows.
   const statusFlip = db
     .update(failedPayments)
-    .set({ status: "recovered", resolvedAt: input.recoveredAt })
+    .set({
+      status: "recovered",
+      resolvedAt: input.recoveredAt,
+      ...(input.paidByPaymentIntentId ? { processorPaymentId: input.paidByPaymentIntentId } : {}),
+    })
     .where(
       and(
         eq(failedPayments.id, input.failedPaymentId),

@@ -39,6 +39,7 @@ import { formatAmounts } from "~/lib/money/totals";
 import { recoveryRateBand, recoveryRateClassName } from "~/lib/dashboard/recovery-rate";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { DECLINE_CATEGORY_LABELS, formatStepType } from "~/lib/recovery/labels";
+import { customerLine } from "~/lib/recovery/payment-kind";
 
 export const WEBHOOK_TONE: Record<WebhookHealthTone, StatusTone> = {
   success: "ok",
@@ -317,7 +318,7 @@ export function RecoveryQueue({
           <Row
             variant="outline"
             key={s.id}
-            title={s.customerName ?? s.customerEmail}
+            title={customerLine(s.customerName, s.customerEmail)}
             detail={`${formatStepType(s.stepType)} · ${formatMoney(s.amountCents, s.currency)}`}
             meta={
               <span className="fh-mono fh-tiny fh-brand">{until(toMs(s.scheduledAt), nowMs)}</span>

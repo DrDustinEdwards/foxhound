@@ -3,7 +3,7 @@
 // is linked to, so an object id from the body can only ever name that account's own rows.
 
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, isNull, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNull, or, type SQL } from "drizzle-orm";
 
 import { disputes, failedPayments, recoveredPayments, type Db } from "~/db";
 import { canApproveDispute } from "~/lib/disputes/approval";
@@ -12,12 +12,19 @@ import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-f
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail } from "~/lib/disputes/queries.server";
 import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
+import { paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import type { DisputeState } from "~/lib/constants";
 
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
 
-import type { PanelDispute, PanelDisputeReview, PanelRecovery, PanelStep } from "./panel-types";
+import type {
+  PanelDispute,
+  PanelDisputeReview,
+  PanelPayment,
+  PanelRecovery,
+  PanelStep,
+} from "./panel-types";
 
 /** How many of a customer's recoveries and disputes a panel lists, newest first. */
 const PANEL_ROWS = 10;
@@ -60,6 +67,8 @@ async function recoveriesWhere(
     .select({
       id: failedPayments.id,
       invoiceId: failedPayments.stripeInvoiceId,
+      kind: failedPayments.kind,
+      customerEmail: failedPayments.customerEmail,
       status: failedPayments.status,
       amountCents: failedPayments.amountCents,
       currency: failedPayments.currency,
@@ -100,6 +109,9 @@ async function recoveriesWhere(
     return {
       id: r.id,
       invoiceId: r.invoiceId,
+      kind: r.kind,
+      kindLabel: paymentKindLabel(r.kind),
+      hasCustomerEmail: r.customerEmail !== "",
       status: r.status,
       statusLabel: FAILED_PAYMENT_STATUS_LABELS[r.status] ?? r.status,
       amountCents: r.amountCents,
@@ -171,18 +183,31 @@ export async function customerPanel(
   return { recoveries, disputes: found };
 }
 
-/** The disputes on one payment, by the id Stripe's payment page names: its payment intent, or its charge when there is none. */
+/** What Foxhound knows of the payment Stripe's payment page names: its failed payment (the newest), found by the
+ *  PaymentIntent id on the row itself (a one-time payment) or on the row it was paid by (processor_payment_id), and
+ *  its disputes, by that payment intent, or by its charge when there is none. */
 export async function paymentPanel(
   db: Db,
   accountId: string,
   paymentId: string,
-): Promise<{ disputes: PanelDispute[] }> {
-  const column = paymentId.startsWith("pi_")
-    ? disputes.stripePaymentIntentId
-    : disputes.stripeChargeId;
-  return {
-    disputes: await disputesWhere(db, accountId, eq(column, paymentId)),
-  };
+): Promise<PanelPayment> {
+  const isIntent = paymentId.startsWith("pi_");
+  const column = isIntent ? disputes.stripePaymentIntentId : disputes.stripeChargeId;
+  const [recoveries, found] = await Promise.all([
+    isIntent
+      ? recoveriesWhere(
+          db,
+          accountId,
+          or(
+            eq(failedPayments.stripeInvoiceId, paymentId),
+            eq(failedPayments.processorPaymentId, paymentId),
+          )!,
+          1,
+        )
+      : [],
+    disputesWhere(db, accountId, eq(column, paymentId)),
+  ]);
+  return { recovery: recoveries[0] ?? null, disputes: found };
 }
 
 /** One dispute's saved evidence as the owner would approve it; null when the dispute is not this account's. */

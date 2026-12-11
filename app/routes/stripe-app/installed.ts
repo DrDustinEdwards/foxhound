@@ -61,7 +61,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       // Approved again: the new tokens replace the old, which Stripe stopped honoring.
       await db
         .update(stripeConnections)
-        .set({ stripeAccessToken: sealed })
+        .set({
+          stripeAccessToken: sealed,
+          ...(grant.tokens.publishableKey
+            ? { stripePublishableKey: grant.tokens.publishableKey }
+            : {}),
+        })
         .where(
           and(
             eq(stripeConnections.stripeUserId, grant.stripeUserId),

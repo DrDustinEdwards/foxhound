@@ -1,0 +1,1 @@
+ALTER TABLE `failed_payments` ADD `kind` text DEFAULT 'invoice' NOT NULL;

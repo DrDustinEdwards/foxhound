@@ -2,7 +2,7 @@
 // connection resolution, failed-payment and win-back finds, and the Stripe
 // reads that map a payment intent back to our rows. None of them writes money.
 
-import { and, desc, eq, gte, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, notInArray, type SQL } from "drizzle-orm";
 import {
   customerContext,
   disputes,
@@ -25,6 +25,8 @@ import {
 } from "~/lib/recovery/winback-reactivation.server";
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
 import { connectedStripeFor } from "./connected-reads";
+import { KIND_CHECKOUT, KIND_PAYMENT } from "~/lib/recovery/payment-kind";
+import { findOneTimeByPaymentIntent } from "./one-time-lookups";
 
 /**
  * Map a connected Stripe account id to our account id AND the specific stripe_connections row it
@@ -148,6 +150,10 @@ export async function findRecoverableFailedPayment(
   return rows[0]?.id ?? null;
 }
 
+/** Not a one-time payment. A subscription ending says nothing about a one-time purchase that failed, so the churn
+ *  questions below (was this cancellation involuntary, did the customer just come back) never read one. */
+const billedPayment = notInArray(failedPayments.kind, [KIND_CHECKOUT, KIND_PAYMENT]);
+
 export async function listActiveFailedPaymentIds(
   env: Env,
   accountId: string,
@@ -157,6 +163,7 @@ export async function listActiveFailedPaymentIds(
     env,
     accountId,
     eq(failedPayments.stripeCustomerId, stripeCustomerId),
+    billedPayment,
     // LIVE, not just active.
     inArray(failedPayments.status, LIVE_FAILED_PAYMENT_STATUSES),
   );
@@ -202,6 +209,7 @@ export async function hasRecentlyResolvedFailedPayment(
     env,
     accountId,
     eq(failedPayments.stripeCustomerId, stripeCustomerId),
+    billedPayment,
     inArray(failedPayments.status, ["cancelled", "recovered"]),
     gte(failedPayments.resolvedAt, new Date(cutoffMs)),
   ).limit(1);
@@ -261,6 +269,9 @@ export async function resolveRefundedFailedPayment(
   connectionId: string,
   paymentIntentId: string,
 ): Promise<string | null> {
+  // A one-time payment is found by the PaymentIntent itself: there is no invoice to go through.
+  const oneTime = await findOneTimeByPaymentIntent(env, accountId, paymentIntentId);
+  if (oneTime) return oneTime.id;
   const invoiceId = await resolveInvoiceIdForPaymentIntent(env, connectionId, paymentIntentId);
   if (!invoiceId) return null;
   const rows = await failedPaymentIds(env, accountId, eq(failedPayments.stripeInvoiceId, invoiceId))
@@ -301,8 +312,12 @@ export async function resolveDisputedRecovery(
 ): Promise<DisputedRecoveryLink | null> {
   if (!paymentIntentId) return null;
   const db = getDb(env);
-  const invoiceId = await resolveInvoiceIdForPaymentIntent(env, connectionId, paymentIntentId);
-  if (!invoiceId) return null;
+  // A one-time payment is found by the PaymentIntent itself; anything else through its invoice.
+  const oneTime = await findOneTimeByPaymentIntent(env, accountId, paymentIntentId);
+  const invoiceId = oneTime
+    ? null
+    : await resolveInvoiceIdForPaymentIntent(env, connectionId, paymentIntentId);
+  if (!oneTime && !invoiceId) return null;
 
   const [failedPayment] = await db
     .select({
@@ -316,7 +331,12 @@ export async function resolveDisputedRecovery(
     })
     .from(failedPayments)
     .where(
-      and(eq(failedPayments.accountId, accountId), eq(failedPayments.stripeInvoiceId, invoiceId)),
+      and(
+        eq(failedPayments.accountId, accountId),
+        oneTime
+          ? eq(failedPayments.id, oneTime.id)
+          : eq(failedPayments.stripeInvoiceId, invoiceId ?? ""),
+      ),
     )
     .orderBy(desc(failedPayments.detectedAt))
     .limit(1);

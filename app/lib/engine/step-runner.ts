@@ -28,6 +28,8 @@ export interface RetryAttempt {
   /** Not charged: the invoice read just before the charge was not payable; its status. */
   invoiceClosedStatus?: string;
   stripeRetrying?: boolean;
+  /** Not charged: the customer pays this invoice by hand, so no stored card is Foxhound's to charge. */
+  handPaid?: boolean;
 }
 
 export interface RetryStepDecision {

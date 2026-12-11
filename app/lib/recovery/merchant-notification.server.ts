@@ -7,6 +7,7 @@ import { processEmailJob } from "~/lib/email/dispatch";
 import type { EmailJobResult } from "~/lib/email/dispatch";
 import { recoveryFooterNote, type EmailNotice } from "~/lib/email/templates";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { customerLine } from "~/lib/recovery/payment-kind";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 // THE MERCHANT RECOVERY NOTIFICATION. TRIGGER: the same event, at the same point. The caller passes
@@ -138,7 +139,7 @@ async function loadNotificationData(
 
   return {
     notificationEmail: account.notificationEmail,
-    customerLabel: payment.customerName || payment.customerEmail,
+    customerLabel: customerLine(payment.customerName, payment.customerEmail),
     amountCents: payment.amountCents,
     currency: payment.currency,
     declineCategory: payment.declineCategory,

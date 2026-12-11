@@ -31,6 +31,12 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
         product: "Recovery",
       },
       {
+        name: "One-time payment emails",
+        description:
+          "A failed Checkout, Payment Link or other one-time payment gets up to three emails, about 1 hour, 3 days and 7 days after the failure, with a link to finish paying. Foxhound never retries the card, and sends nothing when a payment has no customer email.",
+        product: "Recovery",
+      },
+      {
         name: "AI-written subject lines",
         description:
           "Each email gets an AI-generated subject line, written with its body for the decline category.",

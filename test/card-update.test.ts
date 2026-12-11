@@ -7,10 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { finalizeCardUpdateSession } from "~/lib/card-update/service";
 import { signCardUpdateToken, verifyCardUpdateToken } from "~/lib/card-update/token";
-import CardUpdate, {
+import {
   resolveConnectionForFailedPayment,
   type ConnectionCandidate,
-} from "~/routes/utility/card-update";
+} from "~/lib/card-update/target.server";
+import CardUpdate from "~/routes/utility/card-update";
 
 // Capsomer's real Button, wrapped only to capture the click handler its <button> carries.
 const clicks = vi.hoisted(() => ({ handlers: [] as ((e: unknown) => void)[] }));
@@ -141,4 +142,14 @@ describe("the pay button while the Checkout redirect starts", () => {
       expect(prevented).toHaveBeenCalledTimes(1);
     });
   }
+});
+
+describe("an invoice the customer pays by hand", () => {
+  it("asks the customer to pay the invoice, not to update a card", async () => {
+    const html = await renderSubmitting({ ...READY, payInvoice: true } as LoaderData);
+    expect(html).toContain("Pay your invoice");
+    expect(html).toContain("the invoice is still open");
+    const card = await renderSubmitting(READY);
+    expect(card).not.toContain("Pay your invoice");
+  });
 });

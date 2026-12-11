@@ -11,6 +11,12 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/recovery/labels";
 import { PILL_TONE } from "~/lib/recovery/payment-detail";
+import {
+  KIND_INVOICE,
+  NO_CUSTOMER_EMAIL,
+  customerLine,
+  paymentKindLabel,
+} from "~/lib/recovery/payment-kind";
 
 export function PaymentsTable({
   w,
@@ -47,7 +53,7 @@ export function PaymentsTable({
               <Row
                 variant="outline"
                 key={p.id}
-                title={p.customerName ?? p.customerEmail}
+                title={customerLine(p.customerName, p.customerEmail)}
                 detail={
                   <span className="cap-cluster" data-gap="3">
                     <Pill variant="outline">{declineLabel(p.declineCategory)}</Pill>
@@ -64,7 +70,7 @@ export function PaymentsTable({
                 actions={
                   <Link
                     to={`/recovery/payments/${p.id}`}
-                    aria-label={`View payment from ${p.customerName ?? p.customerEmail}`}
+                    aria-label={`View payment from ${customerLine(p.customerName, p.customerEmail)}`}
                     className="fh-tiny fh-brand"
                   >
                     View
@@ -98,13 +104,22 @@ export function PaymentsTable({
                       <th scope="row">
                         <span className="cap-cluster" data-gap="3">
                           <span className="fh-medium fh-text">
-                            {p.customerName ?? p.customerEmail}
+                            {customerLine(p.customerName, p.customerEmail)}
                           </span>
                           {prior > 0 ? <Pill tone="warn">{prior + 1}x failure</Pill> : null}
                         </span>
-                        {p.customerName ? (
+                        {p.customerEmail === "" ? (
+                          <span className="fh-line fh-tiny fh-regular fh-quiet">
+                            {NO_CUSTOMER_EMAIL}
+                          </span>
+                        ) : p.customerName ? (
                           <span className="fh-line fh-tiny fh-regular fh-quiet">
                             {p.customerEmail}
+                          </span>
+                        ) : null}
+                        {p.kind !== KIND_INVOICE ? (
+                          <span className="fh-line fh-tiny fh-regular fh-quiet">
+                            {paymentKindLabel(p.kind)}
                           </span>
                         ) : null}
                         {p.planName ? (
@@ -146,7 +161,7 @@ export function PaymentsTable({
                       <td data-label="Actions">
                         <Link
                           to={`/recovery/payments/${p.id}`}
-                          aria-label={`View payment from ${p.customerName ?? p.customerEmail}`}
+                          aria-label={`View payment from ${customerLine(p.customerName, p.customerEmail)}`}
                           className="fh-nowrap fh-tiny fh-brand"
                         >
                           View

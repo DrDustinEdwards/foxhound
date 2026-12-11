@@ -694,6 +694,20 @@
       "when": 1796917741507,
       "tag": "0102_stripe_app_claim_token",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "6",
+      "when": 1796963804600,
+      "tag": "0103_payment_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "6",
+      "when": 1796964376195,
+      "tag": "0104_one_time_emails_switch",
+      "breakpoints": true
     }
   ]
 }

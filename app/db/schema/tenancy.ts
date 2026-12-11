@@ -26,6 +26,8 @@ export const accounts = sqliteTable("accounts", {
   billingExempt: bool("billing_exempt").notNull().default(false),
   /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit send kill switch for customer mail. */
   liveSendsEnabled: bool("live_sends_enabled").notNull().default(false),
+  /** The "Email customers about failed one-time payments" switch on /settings/email. On by default. While off, a failed one-time payment (failed_payments.kind checkout or payment) is still recorded and shown, and no email is planned for it. Subscription and invoice recovery do not read it. */
+  oneTimeEmailsEnabled: bool("one_time_emails_enabled").notNull().default(true),
   processingPaused: bool("processing_paused").notNull().default(false),
   // WHY this account is paused, so the global emergency brake can be released safely. 'brake' means the global brake paused it; null means a human paused it individually, or it is not paused at all. Engage and release are deliberately ASYMMETRIC: engage skips accounts already paused, so the brake never takes ownership of a merchant an operator paused on purpose, and release unpauses ONLY rows carrying this marker, so lifting the brake cannot silently resume a merchant who was paused for their own reason.
   pauseReason: text("pause_reason"),

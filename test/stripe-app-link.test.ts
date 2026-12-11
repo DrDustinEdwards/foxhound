@@ -39,7 +39,12 @@ vi.mock("~/lib/stripe/client", async (importOriginal) => ({
   }),
 }));
 vi.mock("~/lib/stripe-app/tokens.server", () => ({
-  openTokens: async () => ({ access: "at", refresh: "rt", expiresAt: 0 }),
+  openTokens: async () => ({
+    access: "at",
+    refresh: "rt",
+    expiresAt: 0,
+    publishableKey: "pk_live_install",
+  }),
 }));
 
 const { confirmLink, owningCaller, pendingClaim, planLink, requestLink } =
@@ -88,8 +93,12 @@ describe("the claim", () => {
     expect(await confirmLink(env, live, "usr_1")).toEqual({ ok: true, accountId: "a1" });
     // The connection carries the install's sealed tokens, moved from the claim.
     expect(
-      sqlite.prepare("SELECT kind, stripe_access_token AS token FROM stripe_connections").get(),
-    ).toEqual({ kind: "app", token: SEALED });
+      sqlite
+        .prepare(
+          "SELECT kind, stripe_access_token AS token, stripe_publishable_key AS pk FROM stripe_connections",
+        )
+        .get(),
+    ).toEqual({ kind: "app", token: SEALED, pk: "pk_live_install" });
     expect(await pendingClaim(env, live)).toBeNull();
     expect(await confirmLink(env, live, "usr_1")).toBeNull();
   });

@@ -6,6 +6,7 @@ import { executeEmailStep, type EmailStepContext } from "~/lib/engine/execute-st
 import { executeRetryStep, type RetryStepContext } from "~/lib/engine/retry-step";
 import { stepAction } from "~/lib/engine/step-runner";
 import { sendSequenceCompleteNotification } from "~/lib/recovery/sequence-complete-notification.server";
+import { holdOneTimeEmail } from "./one-time-guard";
 import type { CronJobResult } from "./run";
 import {
   type DueStepRow,
@@ -66,6 +67,8 @@ export interface RecoveryTickDeps {
   query: (env: Env, now: Date) => Promise<DueStepRow[]>;
   runRetry: (env: Env, ctx: RetryStepContext) => Promise<{ recovered: boolean }>;
   runEmail: (env: Env, ctx: EmailStepContext) => Promise<unknown>;
+  /** Whether this email step must wait a tick. Default: the one-time payment "already paid" check. */
+  holdEmail: (env: Env, row: DueStepRow) => Promise<boolean>;
   /** Find and flip sequences that have run out. Default: the real sweep. */
   flipExhausted: (env: Env, now: Date) => Promise<ClaimedSequence[]>;
   /**
@@ -226,6 +229,7 @@ export async function runRecoveryTick(
   const query = deps.query ?? queryDueRecoverySteps;
   const runRetry = deps.runRetry ?? executeRetryStep;
   const runEmail = deps.runEmail ?? executeEmailStep;
+  const holdEmail = deps.holdEmail ?? holdOneTimeEmail;
   const flipExhausted = deps.flipExhausted ?? flipExhaustedSequences;
   const recordMissingToken = deps.recordMissingToken ?? recordMissingTokenAttempt;
   const checkGuards = deps.checkGuards ?? checkTickGuards;
@@ -315,6 +319,10 @@ export async function runRecoveryTick(
         tally.retries += 1;
         if (result.recovered) tally.recovered += 1;
       } else if (action === "email") {
+        if (await holdEmail(env, row)) {
+          tally.skipped += 1;
+          continue;
+        }
         await runEmail(env, { ...toEmailContext(row), cronRunId });
         tally.emails += 1;
       } else {

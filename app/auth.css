@@ -77,6 +77,14 @@
     flex-direction: column;
     gap: var(--space-2);
   }
+  /* The Payment Element's height is reserved before Stripe's frame arrives, so the page does not shift. */
+  .fh-pay-element {
+    min-block-size: 11rem;
+    margin-block: var(--space-4);
+  }
+  .fh-pay-message:focus {
+    outline: none;
+  }
   .fh-unsubscribe {
     display: flex;
     min-height: 100vh;

@@ -5,6 +5,12 @@ import { startTransition, StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
 
+import { installStripeTrustedTypes } from "~/lib/stripe/stripe-js";
+
+// First, because startPage() keeps a default policy that is already there: the policy site-runtime makes, with
+// Stripe.js's own origins allowed for script addresses, which /p/:token's Payment Element needs. The page's
+// Content-Security-Policy still names js.stripe.com only on that route.
+installStripeTrustedTypes();
 startPage();
 
 startTransition(() => {

@@ -1,4 +1,5 @@
 import type { DeclineCategory } from "~/lib/constants";
+import type { PaymentKind } from "~/lib/recovery/payment-kind";
 import type { DisputeFundsMovement, DisputeLiveFields } from "~/lib/disputes/stripe-dispute";
 import type { SubscriptionChange } from "~/lib/intelligence/subscription-change";
 import type { AccountHealth } from "~/lib/stripe/account-health";
@@ -27,6 +28,39 @@ export type WebhookIntent =
        * starts on the first failure.
        */
       stripeGaveUp: boolean;
+      /** What failed (failed_payments.kind). Only "invoice" is retried on a stored card; every other kind is
+       *  emails with a link to pay. */
+      paymentKind: PaymentKind;
+    }
+  | {
+      /** payment_intent.payment_failed: a payment failed. Whether it is a one-time payment (no invoice behind it)
+       *  is the handler's question, because the event does not say. */
+      kind: "one_time_failed";
+      paymentIntentId: string;
+      customerId: string | null;
+      /** The email the event itself carries (the receipt address, or the declined payment method's billing
+       *  email), null when it carries none. */
+      customerEmail: string | null;
+      customerName: string | null;
+      amountCents: number;
+      currency: string;
+      declineCode: string | null;
+    }
+  | {
+      /** payment_intent.succeeded: a payment went through. It recovers a failed one-time payment when it is that
+       *  same PaymentIntent, or the same customer paying the same amount another way. */
+      kind: "one_time_paid";
+      paymentIntentId: string;
+      customerId: string | null;
+      customerEmail: string | null;
+      amountCents: number;
+      currency: string;
+      paidAt: Date | null;
+    }
+  | {
+      /** payment_intent.canceled: the PaymentIntent can never be paid now. */
+      kind: "one_time_canceled";
+      paymentIntentId: string;
     }
   | {
       /** invoice.marked_uncollectible: Stripe has written the invoice off, so

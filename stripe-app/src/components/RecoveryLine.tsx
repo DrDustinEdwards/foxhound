@@ -20,14 +20,17 @@ export function RecoveryLine({
   const where =
     r.recoveredCents !== null && r.recoveredAt
       ? `Recovered ${formatAmount({ currency: r.currency, cents: r.recoveredCents }, locale)} on ${formatDate(r.recoveredAt)}`
-      : r.nextStepAt
-        ? `${plural(r.stepsSent, "step", "steps")} of ${r.stepsTotal} sent; next on ${formatDate(r.nextStepAt)}`
-        : `${plural(r.stepsSent, "step", "steps")} sent`;
+      : !r.hasCustomerEmail
+        ? "No customer email on this payment, so no email can be sent."
+        : r.nextStepAt
+          ? `${plural(r.stepsSent, "step", "steps")} of ${r.stepsTotal} sent; next on ${formatDate(r.nextStepAt)}`
+          : `${plural(r.stepsSent, "step", "steps")} sent`;
   return (
     <Box css={{ stack: "y", rowGap: "xxsmall" }}>
       <Box css={{ font: "bodyEmphasized" }}>
         {amount} failed on {formatDate(r.detectedAt)}: {r.statusLabel}
       </Box>
+      <Box css={{ color: "secondary" }}>{r.kindLabel}</Box>
       <Box css={{ color: "secondary" }}>{where}</Box>
       <Link href={`${FOXHOUND_ORIGIN}${r.path}`} target="_blank" external>
         Open in Foxhound

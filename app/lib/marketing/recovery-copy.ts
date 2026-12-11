@@ -50,7 +50,7 @@ export const RECOVERY_HERO = {
 export const RECOVERY_STEPS = [
   {
     title: "Payment fails on Stripe",
-    body: `Foxhound receives the webhook within seconds. The decline code is classified into one of ${DECLINE_CATEGORY_COUNT_WORD_LOWER} categories: ${DECLINE_CATEGORY_PHRASE}.`,
+    body: `Foxhound receives the webhook within seconds. For a subscription or invoice, the decline code is classified into one of ${DECLINE_CATEGORY_COUNT_WORD_LOWER} categories: ${DECLINE_CATEGORY_PHRASE}. A failed Checkout, Payment Link or other one-time payment gets up to three emails with a link to finish paying.`,
   },
   {
     title: "Foxhound starts a sequence",
@@ -82,7 +82,7 @@ export const RECOVERY_BLOCKS = {
   },
   payments: {
     title: "Your failed payments, classified and in sequence.",
-    body: "Every failed invoice appears in the payments table with the customer, amount, decline category and code, sequence progress, status, and detection date. Filter by status, search by customer, export to CSV.",
+    body: "Every failed payment, whether a subscription, an invoice or a one-time payment, appears in the payments table with the customer, amount, decline category and code, sequence progress, status, and detection date. Filter by status, search by customer, export to CSV.",
   },
 };
 
@@ -95,6 +95,7 @@ export const RECOVERY_PRICING = {
     // passesQualityGate (app/lib/recovery/email-generation.ts) is a deterministic brand-voice check, not an AI audit.
     "AI-written emails with a quality check pass",
     "Retry timing per decline category",
+    "One-time payments too: Checkout, Payment Links and your own checkout get up to three emails and never a retry",
     `Win-back sequences on cancellation (${WINBACK_STEPS} steps over ${WINBACK_DAYS} days)`,
     `Expiring card alerts (daily, ${EXPIRING_CARD_DAYS_AHEAD}-day window)`,
     "Open and click tracking per email step",
@@ -105,9 +106,15 @@ export const RECOVERY_PRICING = {
 
 export const RECOVERY_FAQS = [
   {
+    question: "Which failed payments does Foxhound recover?",
+    // The four kinds in app/lib/recovery/payment-kind.ts; /docs/recovery has the rules for one-time payments.
+    answer:
+      "Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customers pay by hand, Checkout and Payment Link payments, and other one-time payments. Foxhound retries the card only for the first kind. For the others it emails the customer a link to finish paying, three emails at most, and sends nothing when a payment has no customer email. The fee works the same for all four.",
+  },
+  {
     question: "What counts as a recovered payment?",
     answer:
-      "A payment is recovered when Foxhound's sequence results in the invoice being paid. Attribution is tracked per step. Payments that Stripe's Smart Retries recover independently are not counted as Foxhound recoveries.",
+      "A payment is recovered when Foxhound's sequence results in the payment being made. Attribution is tracked per step. Payments that Stripe's Smart Retries recover independently are not counted as Foxhound recoveries.",
   },
   {
     question: "What happens if a customer replies to a recovery email?",
