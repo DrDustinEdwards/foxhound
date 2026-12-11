@@ -8,8 +8,14 @@ import type Stripe from "stripe";
 export type CheckoutDestination =
   /** Nothing to do: the PaymentIntent has succeeded or its session is complete. */
   | { kind: "paid" }
-  /** Send the customer to `url`; `via` says which of the four ways was open. */
-  | { kind: "redirect"; url: string; via: "session" | "recovery" | "payment_link" | "cancel_url" }
+  /** Send the customer to `url`; `via` says which of the four ways was open. `total` is what the session asks for
+   *  now, when Stripe gives it. */
+  | {
+      kind: "redirect";
+      url: string;
+      via: "session" | "recovery" | "payment_link" | "cancel_url";
+      total?: { amountCents: number; currency: string };
+    }
   /** No way back to a payment from here: the page says to contact the merchant. */
   | { kind: "unavailable" };
 
@@ -67,21 +73,25 @@ export async function resolveCheckoutDestination(input: {
   if (intent.status === "succeeded" || session?.status === "complete") return { kind: "paid" };
   if (!session) return { kind: "unavailable" };
 
+  const total =
+    session.amount_total != null && session.currency
+      ? { amountCents: session.amount_total, currency: session.currency }
+      : undefined;
   const open = session.status === "open" ? httpsUrl(session.url) : null;
-  if (open) return { kind: "redirect", url: open.toString(), via: "session" };
+  if (open) return { kind: "redirect", url: open.toString(), via: "session", total };
 
   const recovery = session.after_expiration?.recovery;
   const recoveryUrl = httpsUrl(recovery?.url);
   if (recoveryUrl && (recovery?.expires_at ?? 0) * 1000 > now) {
-    return { kind: "redirect", url: recoveryUrl.toString(), via: "recovery" };
+    return { kind: "redirect", url: recoveryUrl.toString(), via: "recovery", total };
   }
 
   if (session.payment_link) {
     const url = await paymentLinkUrl(stripe, session.payment_link, input.customerEmail ?? null);
-    if (url) return { kind: "redirect", url, via: "payment_link" };
+    if (url) return { kind: "redirect", url, via: "payment_link", total };
   }
 
   const cancel = httpsUrl(session.cancel_url);
-  if (cancel) return { kind: "redirect", url: cancel.toString(), via: "cancel_url" };
+  if (cancel) return { kind: "redirect", url: cancel.toString(), via: "cancel_url", total };
   return { kind: "unavailable" };
 }

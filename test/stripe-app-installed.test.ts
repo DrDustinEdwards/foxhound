@@ -186,6 +186,54 @@ describe("finishing a Stripe App install", () => {
     expect(claims()).toEqual([]);
   });
 
+  const token = () =>
+    (
+      sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get() as {
+        t: string;
+      }
+    ).t;
+
+  it("leaves a Connect connection's token alone when the same Stripe account approves the app", async () => {
+    signIn("u_owner", "a1");
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c1','a1','acct_x','oauth',1,1,1000,1000,'connect-token')",
+      )
+      .run();
+    expect(where(await installed())).toBe("/connect?error=already_connected");
+    expect(token()).toBe("connect-token");
+    expect(claims()).toEqual([]);
+  });
+
+  it("renews nothing for a member of the account that holds the connection, owner of another or not", async () => {
+    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2','Own',1000)").run();
+    sqlite
+      .prepare(
+        "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m3','a2','u_member','owner','active',1000)",
+      )
+      .run();
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c1','a1','acct_x','app',1,1,1000,1000,'old')",
+      )
+      .run();
+    // Owner of the active account, only a member of the one that holds the Stripe account.
+    signIn("u_member", "a2");
+    expect(where(await installed())).toBe("/connect?error=owner_required");
+    expect(token()).toBe("old");
+  });
+
+  it("sends a live install started from a test account back to /connect, with no claim", async () => {
+    signIn("u_owner", "a1");
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c_test','a1','acct_t','app',0,1,1000,1000,'old')",
+      )
+      .run();
+    expect(where(await installed())).toBe("/connect?error=test_account");
+    expect(claims()).toEqual([]);
+  });
+
   it("keeps the publishable key of the install's grant on the connection it renews, and a grant without one leaves it", async () => {
     signIn("u_owner", "a1");
     sqlite

@@ -7,8 +7,9 @@ import type { PlannedRecoveryStep } from "~/lib/recovery/schedule";
 // money DO), linked to the failed_payments row the webhook wrote. The webhook owns dedup on the Stripe
 // event id, so a caller must not invoke intake twice for one failed payment.
 
-/** Build the recovery_steps inserts for a planned sequence; extracted so the batch is compile-testable without D1. */
-export function buildRecoveryStepInserts(db: Db, planned: PlannedRecoveryStep[]) {
+/** Build the recovery_steps inserts for a planned sequence; extracted so the batch is compile-testable without D1.
+ *  `result` records steps that will never run, with why. */
+export function buildRecoveryStepInserts(db: Db, planned: PlannedRecoveryStep[], result?: string) {
   return planned.map((step) =>
     db.insert(recoverySteps).values({
       failedPaymentId: step.failedPaymentId,
@@ -16,6 +17,7 @@ export function buildRecoveryStepInserts(db: Db, planned: PlannedRecoveryStep[])
       stepType: step.stepType,
       stepNumber: step.stepNumber,
       scheduledAt: step.scheduledAt,
+      result,
     }),
   );
 }

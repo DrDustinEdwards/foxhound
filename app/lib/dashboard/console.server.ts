@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { accounts, auditRuns, customerContext, disputes, recoveredPayments, type Db } from "~/db";
 import { countRows } from "~/db/scope";
@@ -121,6 +121,23 @@ function auditLeaking(audit: {
   return totals.length > 0 ? totals : [{ currency, cents: 0 }];
 }
 
+/** The account's disputes that are not resolved. */
+export function openDisputesWhere(accountId: string): SQL {
+  return and(
+    eq(disputes.accountId, accountId),
+    notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
+  ) as SQL;
+}
+
+/** The open disputes whose evidence is due within DISPUTE_URGENT_HOURS. */
+export function disputesDueSoonWhere(accountId: string, nowMs: number): SQL {
+  return and(
+    openDisputesWhere(accountId),
+    sql`${disputes.evidenceDeadline} is not null`,
+    lte(disputes.evidenceDeadline, new Date(nowMs + DISPUTE_URGENT_HOURS * HOUR_MS)),
+  ) as SQL;
+}
+
 export async function getConsoleView(
   db: Db,
   accountId: string,
@@ -130,13 +147,7 @@ export async function getConsoleView(
   // UTC month boundary, so "this month" is stable regardless of server zone and
   // matches what the billing run considers a month.
   const startOfMonth = new Date(startOfUtcMonthMs(nowMs));
-  const urgentBefore = new Date(nowMs + DISPUTE_URGENT_HOURS * HOUR_MS);
-  const dueSoon = and(
-    eq(disputes.accountId, accountId),
-    notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
-    sql`${disputes.evidenceDeadline} is not null`,
-    lte(disputes.evidenceDeadline, urgentBefore),
-  );
+  const dueSoon = disputesDueSoonWhere(accountId, nowMs);
 
   const [
     monthRecovered,
@@ -168,14 +179,7 @@ export async function getConsoleView(
       and(eq(recoveredPayments.accountId, accountId), isNull(recoveredPayments.deletedAt)),
     ),
     listActiveFailedPayments(db, accountId),
-    countRows(
-      db,
-      disputes,
-      and(
-        eq(disputes.accountId, accountId),
-        notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
-      ),
-    ),
+    countRows(db, disputes, openDisputesWhere(accountId)),
     countRows(db, disputes, dueSoon),
     db
       .select({

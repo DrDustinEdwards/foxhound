@@ -37,6 +37,7 @@ import {
   describeDeauthorizeRetry,
   retryFailedDeauthorizations,
 } from "~/lib/stripe/deauthorize-retry.server";
+import { deleteStaleClaims } from "~/lib/stripe-app/link.server";
 import {
   describeDisputeReminderRun,
   DISPUTE_REMINDERS_CRON_NAME,
@@ -376,6 +377,11 @@ const retentionDisputeFiles: CronHandler = async (env) => ({
   rowsProcessed: await sweepClosedDisputeFiles(getDb(env), env.EVIDENCE, new Date()),
 });
 
+/** Stripe App link claims past their 30 minutes, each holding an install's sealed tokens (link.server.ts). */
+const retentionStripeAppClaims: CronHandler = async (env) => ({
+  rowsProcessed: await deleteStaleClaims(env),
+});
+
 const retention = cronSteps([
   { name: "engagement-events", handler: sweepEngagementEvents },
   { name: "email-sends", handler: sweepEmailSends },
@@ -388,6 +394,7 @@ const retention = cronSteps([
   { name: "auth-events", handler: retentionAuthEvents },
   { name: "dispute-files", handler: retentionDisputeFiles },
   { name: "tool-call-log", handler: toolCallLogExport },
+  { name: "stripe-app-claims", handler: retentionStripeAppClaims },
 ]);
 
 /** Sync first: the AI run reads the snapshot it writes. */

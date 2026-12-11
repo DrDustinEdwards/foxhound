@@ -26,7 +26,11 @@ import {
 } from "~/lib/recovery/email-generation";
 import { buildTemplateEmail } from "~/lib/recovery/email-template";
 import { linksTo, storedCopyCarriesRecoveryLink } from "~/lib/recovery/update-link";
-import { EMAIL_SKIPPED_SENDS_OFF, type StepStatePatch } from "~/lib/recovery/step-state";
+import {
+  EMAIL_SKIPPED_ONE_TIME_OFF,
+  EMAIL_SKIPPED_SENDS_OFF,
+  type StepStatePatch,
+} from "~/lib/recovery/step-state";
 import { loadSlackCustomer, postToSlack, resolveSlackTarget } from "~/lib/notify/slack.server";
 import { alertEmailFailed } from "~/lib/cron/alerts.server";
 import { decideEmailStep } from "./step-runner";
@@ -57,6 +61,8 @@ export interface EmailStepContext {
   attemptCount: number;
   declineCategory: string;
   liveSendsEnabled: boolean;
+  /** A one-time payment's email on an account whose one-time payment emails are off. */
+  oneTimeEmailsOff?: boolean;
   customerEmail: string;
   /** failed_payments.customer_name, raw; templates greet with it, falling back to "there". */
   customerName?: string | null;
@@ -395,18 +401,24 @@ export async function executeEmailStep(
 
   const now = new Date();
   // Customer emails off: skipped before any AI copy is paid for; not a send failure, so no backoff and no alert.
-  if (!ctx.liveSendsEnabled) {
+  // With both switches off the account's own is the reason given: it is the wider one, and the one to turn on first.
+  const skipped = !ctx.liveSendsEnabled
+    ? EMAIL_SKIPPED_SENDS_OFF
+    : ctx.oneTimeEmailsOff
+      ? EMAIL_SKIPPED_ONE_TIME_OFF
+      : null;
+  if (skipped) {
     await persistPatch(env, ctx.stepId, {
       attemptCount: ctx.attemptCount,
       lastAttemptError: null,
       nextRetryAt: null,
       executedAt: now,
-      result: EMAIL_SKIPPED_SENDS_OFF,
+      result: skipped,
     });
     return {
       action: "email",
       sent: false,
-      result: EMAIL_SKIPPED_SENDS_OFF,
+      result: skipped,
       usedTemplate: false,
       templateReason: null,
       suppressed: false,

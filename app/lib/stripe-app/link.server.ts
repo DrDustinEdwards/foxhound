@@ -3,10 +3,10 @@
 // code; that exchange is the first half (requestLink): it records a claim holding the install's tokens. Nothing is
 // attached yet. The attach happens when the app, back in the Dashboard, confirms the claim with a signed call from
 // that Stripe account, after showing whose sign-in asked (confirmLink). A live install joins the person's active
-// account, which they must own. An install in test mode or a sandbox gets its own new account, billing exempt with
-// customer emails off, so test data never sits beside a live merchant's.
+// account, which they must own and which must not be a test account. An install in test mode or a sandbox gets its
+// own new account, billing exempt with customer emails off, so test data never sits beside a live merchant's.
 
-import { and, desc, eq, gt, isNotNull } from "drizzle-orm";
+import { and, desc, eq, exists, gt, isNotNull, isNull, lte, or } from "drizzle-orm";
 
 import {
   accountMembers,
@@ -27,7 +27,7 @@ import {
 import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { openTokens } from "./tokens.server";
-import { isLiveAttachmentConflict } from "~/lib/stripe/connections.server";
+import { isLiveAttachmentConflict, isTestAccount } from "~/lib/stripe/connections.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
 /** A claim is good for 30 minutes: long enough to open the app and confirm, short enough that a forgotten one goes
@@ -39,12 +39,14 @@ export interface AppInstall {
   livemode: boolean;
 }
 
-/** What confirming this install would do for this person: `create` is a test install's own new account, and
- *  `not_owner` a live install by someone who does not own their active account, or has none. */
+/** What confirming this install would do for this person: `create` is a test install's own new account,
+ *  `not_owner` a live install by someone who does not own their active account, or has none, and `test_account` a
+ *  live install by someone whose active account is a test account. */
 type LinkPlan =
-  | { kind: "linked"; accountId: string }
+  | { kind: "linked"; accountId: string; connectionId: string }
   | { kind: "held_elsewhere" }
   | { kind: "not_owner"; accountName: string | null }
+  | { kind: "test_account" }
   | { kind: "join"; accountId: string; accountName: string | null }
   | { kind: "create" };
 
@@ -102,7 +104,7 @@ export async function planLink(
   if (existing) {
     // Held elsewhere is reported without naming the account, which would leak another merchant's tenancy.
     return memberships.some((m) => m.accountId === existing.accountId)
-      ? { kind: "linked", accountId: existing.accountId }
+      ? { kind: "linked", ...existing }
       : { kind: "held_elsewhere" };
   }
   if (!install.livemode) {
@@ -114,6 +116,8 @@ export async function planLink(
   const active = resolveActiveMembershipFrom(memberships, activeAccountId);
   if (active?.role !== MEMBER_ROLE.OWNER)
     return { kind: "not_owner", accountName: active?.accountName ?? null };
+  // A test account is billing exempt, so a live connection on it would never be billed.
+  if (await isTestAccount(getDb(env), active.accountId)) return { kind: "test_account" };
   return {
     kind: "join",
     accountId: active.accountId,
@@ -234,6 +238,8 @@ export async function requestLink(
     stripeToken,
     createdAt: new Date(),
   };
+  // Other installs' expired claims go now, not at the nightly sweep.
+  await deleteStaleClaims(env);
   await getDb(env)
     .insert(stripeAppLinkClaims)
     .values(claim)
@@ -251,9 +257,20 @@ const claimFor = (install: AppInstall) =>
     eq(stripeAppLinkClaims.livemode, install.livemode),
   );
 
-/** The install's fresh claim, with the email of the sign-in that made it, for the app to show before confirming. */
+/** Delete every claim too old to confirm, so its sealed tokens do not outlive it. Returns how many went. */
+export async function deleteStaleClaims(env: Env, now = Date.now()): Promise<number> {
+  const gone = await getDb(env)
+    .delete(stripeAppLinkClaims)
+    .where(lte(stripeAppLinkClaims.createdAt, new Date(now - CLAIM_MAX_AGE_MS)))
+    .returning({ id: stripeAppLinkClaims.id });
+  return gone.length;
+}
+
+/** The install's fresh claim, with the email of the sign-in that made it, for the app to show before confirming. A
+ *  claim whose session has ended (signed out, or expired) is no claim: the person who asked is no longer there. */
 export async function pendingClaim(env: Env, install: AppInstall, now = Date.now()) {
-  const [row] = await getDb(env)
+  const db = getDb(env);
+  const [row] = await db
     .select({
       id: stripeAppLinkClaims.id,
       userId: stripeAppLinkClaims.userId,
@@ -265,7 +282,25 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
     .from(stripeAppLinkClaims)
     .innerJoin(user, eq(user.id, stripeAppLinkClaims.userId))
     .where(
-      and(claimFor(install), gt(stripeAppLinkClaims.createdAt, new Date(now - CLAIM_MAX_AGE_MS))),
+      and(
+        claimFor(install),
+        gt(stripeAppLinkClaims.createdAt, new Date(now - CLAIM_MAX_AGE_MS)),
+        or(
+          isNull(stripeAppLinkClaims.sessionId),
+          exists(
+            db
+              .select({ id: session.id })
+              .from(session)
+              .where(
+                and(
+                  eq(session.id, stripeAppLinkClaims.sessionId),
+                  eq(session.userId, stripeAppLinkClaims.userId),
+                  gt(session.expiresAt, new Date(now)),
+                ),
+              ),
+          ),
+        ),
+      ),
     )
     .limit(1);
   return row ?? null;

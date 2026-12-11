@@ -36,6 +36,14 @@ export interface WebhookClaimInput {
   payload: unknown;
 }
 
+/** The event as it is stored: without any client_secret, at any depth. A PaymentIntent's or SetupIntent's secret can
+ *  still confirm it, and nothing reads a stored event to act on it. */
+function withoutClientSecrets(payload: unknown): unknown {
+  return JSON.parse(
+    JSON.stringify(payload ?? {}, (key, value) => (key === "client_secret" ? undefined : value)),
+  );
+}
+
 /** The webhook_events claim insert. `processed: true` because it commits atomically with the side effects. */
 export function buildWebhookClaim(db: Db, claim: WebhookClaimInput) {
   return db.insert(webhookEvents).values({
@@ -45,7 +53,7 @@ export function buildWebhookClaim(db: Db, claim: WebhookClaimInput) {
     accountId: claim.accountId,
     processed: true,
     processingStartedAt: claim.receivedAt,
-    payload: claim.payload ?? {},
+    payload: withoutClientSecrets(claim.payload),
   });
 }
 
@@ -122,6 +130,9 @@ export interface IntakeBatchInput {
    * not recovered from the start, with no step. A later payment can still recover it.
    */
   sequence: "start" | "wait" | "none";
+  /** With "none": why a payment that has an address is not emailed (step-state.ts NOT_STARTED_RESULTS). The emails
+   *  it would have had are recorded as steps that never run, with this as their result, so the merchant sees why. */
+  notEmailed?: string;
   /** Absent or null when the charge could not be read; the columns stay null. */
   chargeFacts?: ChargeFacts | null;
 }
@@ -161,7 +172,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     kind: input.paymentKind,
     ...input.chargeFacts,
   });
-  if (input.sequence !== "start") return [claim, fpInsert];
+  if (input.sequence !== "start" && !input.notEmailed) return [claim, fpInsert];
 
   const stepInserts = buildRecoveryStepInserts(
     db,
@@ -172,6 +183,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
       detectedAt: input.detectedAt,
       kind: input.paymentKind,
     }),
+    input.notEmailed,
   );
   return [claim, fpInsert, ...stepInserts];
 }
@@ -267,7 +279,8 @@ export function buildDeclineRefreshBatch(db: Db, input: DeclineRefreshInput): Mo
 }
 
 export interface RecoverBatchInput {
-  claim: WebhookClaimInput;
+  /** Absent when the payment was read from Stripe with no event behind it (recovery-write.ts). */
+  claim?: WebhookClaimInput;
   accountId: string;
   failedPaymentId: string;
   amountPaidCents: number;
@@ -289,7 +302,6 @@ export interface RecoverBatchInput {
  * or free baseline). All atomic.
  */
 export function buildRecoverBatch(db: Db, input: RecoverBatchInput): MoneyWriteBatch {
-  const claim = buildWebhookClaim(db, input.claim);
   // Conditional so a replay or concurrent event touches zero rows.
   const statusFlip = db
     .update(failedPayments)
@@ -317,7 +329,8 @@ export function buildRecoverBatch(db: Db, input: RecoverBatchInput): MoneyWriteB
     idempotencyKey: input.idempotencyKey,
     chargeFee: input.chargeFee,
   });
-  return [claim, statusFlip, ...recovery];
+  const writes: MoneyWriteBatch = [statusFlip, ...recovery];
+  return input.claim ? [buildWebhookClaim(db, input.claim), ...writes] : writes;
 }
 
 /**

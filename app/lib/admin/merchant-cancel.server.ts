@@ -11,7 +11,7 @@ import {
   type LogAdminActionInput,
 } from "~/lib/admin/audit.server";
 import { deauthorizeConnectedAccount } from "~/lib/stripe/connect";
-import { activeConnectionWhere } from "~/lib/stripe/connections.server";
+import { activeConnectionWhere, disconnectedColumns } from "~/lib/stripe/connections.server";
 import { revokeDisconnectedGrants } from "~/lib/stripe/deauthorize-retry.server";
 
 interface CancelledConnection {
@@ -56,7 +56,7 @@ function buildCancelMerchantBatch(
     ...connections.map((c) =>
       db
         .update(stripeConnections)
-        .set({ disconnectedAt: now })
+        .set(disconnectedColumns(now))
         .where(
           and(
             eq(stripeConnections.id, c.id),
@@ -181,7 +181,7 @@ function buildDisconnectConnectionBatch(
   return [
     db
       .update(stripeConnections)
-      .set({ disconnectedAt: now })
+      .set(disconnectedColumns(now))
       .where(
         and(
           eq(stripeConnections.id, connectionId),

@@ -5,6 +5,7 @@ import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { KIND_CHECKOUT, KIND_PAYMENT, type PaymentKind } from "~/lib/recovery/payment-kind";
 import { asId } from "~/lib/stripe/ids";
 import { paysAnInvoice } from "~/lib/stripe/reads";
+import { stripeDate } from "~/lib/stripe/time";
 
 import {
   chargeFeeOf,
@@ -12,10 +13,16 @@ import {
   requireConnectedStripe,
   type DeclineFacts,
 } from "./connected-reads";
+import { paidCents } from "./events";
+import { amountKey, pickSamePurchase, SAME_PURCHASE_WINDOW_MS } from "./one-time-lookups";
+import type { PaidPayment } from "./recovery-write";
 
 // The Stripe-side reads of one-time payment recovery. UNLIKE the invoice reads these THROW on any failure: whether a
 // PaymentIntent has an invoice behind it is not in the event, and taking in an invoice's payment as a one-time one
 // would run two recoveries for one debt. A throw leaves the event unclaimed, and Stripe delivers it again.
+
+/** The expansion that carries the paying charge and what Stripe took from it. */
+export const PAYING_CHARGE = "latest_charge.balance_transaction";
 
 function expandedCharge(paymentIntent: Stripe.PaymentIntent): Stripe.Charge | null {
   const charge = paymentIntent.latest_charge;
@@ -31,6 +38,8 @@ type OneTimeFailure =
       email: string | null;
       name: string | null;
       decline: DeclineFacts | null;
+      /** Stripe itself refused the attempt (Radar or a block rule): no bank ever saw it. */
+      blocked: boolean;
     };
 
 /**
@@ -79,6 +88,7 @@ export async function readOneTimeFailure(
     email,
     name,
     decline: charge ? declineFactsOf(paymentIntent, charge) : null,
+    blocked: charge?.outcome?.type === "blocked",
   };
 }
 
@@ -101,7 +111,7 @@ export async function readOneTimePayment(
     return { paysInvoice: true, email: null, chargeFee: null };
   }
   const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
-    expand: ["latest_charge", "latest_charge.balance_transaction"],
+    expand: [PAYING_CHARGE],
   });
   const charge = expandedCharge(paymentIntent);
   return {
@@ -109,4 +119,76 @@ export async function readOneTimePayment(
     email: charge?.billing_details?.email ?? paymentIntent.receipt_email ?? null,
     chargeFee: charge ? chargeFeeOf(charge) : null,
   };
+}
+
+/** A succeeded PaymentIntent read with PAYING_CHARGE expanded, as a recovery. Pure. */
+export function settlementOf(paymentIntent: Stripe.PaymentIntent, readAt: Date): PaidPayment {
+  const charge = expandedCharge(paymentIntent);
+  return {
+    amountPaidCents: paidCents(paymentIntent),
+    currency: paymentIntent.currency,
+    recoveredAt: stripeDate(charge?.created) ?? readAt,
+    chargeFee: charge ? chargeFeeOf(charge) : null,
+  };
+}
+
+/** PaymentIntents read in one listing when looking for the payment that settled a failure. */
+const SETTLING_PAYMENTS_READ = 100;
+
+/**
+ * The customer paying a failed one-time payment another way, found on Stripe rather than by its event: a succeeded
+ * PaymentIntent made after the failure, for the same amount, by the same person (pickSamePurchase, the rule
+ * handleOneTimePaid matches on), that pays no invoice. One listing of the newest SETTLING_PAYMENTS_READ
+ * PaymentIntents since the failure, the customer's own when the failure has a Stripe customer. Throws on a Stripe
+ * failure.
+ */
+export async function findSettlingPayment(
+  stripe: Stripe,
+  failure: {
+    paymentIntentId: string;
+    amountCents: number;
+    currency: string;
+    customerId: string | null;
+    email: string;
+    failedAt: Date;
+  },
+  readAt: Date,
+): Promise<PaidPayment | null> {
+  const page = await stripe.paymentIntents.list({
+    created: {
+      gte: Math.floor(failure.failedAt.getTime() / 1000),
+      lte: Math.floor((failure.failedAt.getTime() + SAME_PURCHASE_WINDOW_MS) / 1000),
+    },
+    ...(failure.customerId ? { customer: failure.customerId } : {}),
+    limit: SETTLING_PAYMENTS_READ,
+    expand: [`data.${PAYING_CHARGE}`],
+  });
+  const owed = [
+    {
+      id: failure.paymentIntentId,
+      stripeCustomerId: failure.customerId ?? "",
+      customerEmail: failure.email,
+    },
+  ];
+  for (const paymentIntent of page.data) {
+    if (paymentIntent.id === failure.paymentIntentId || paymentIntent.status !== "succeeded")
+      continue;
+    if (
+      amountKey(paidCents(paymentIntent), paymentIntent.currency) !==
+      amountKey(failure.amountCents, failure.currency)
+    ) {
+      continue;
+    }
+    const payer = {
+      customerId: asId(paymentIntent.customer),
+      email:
+        paymentIntent.receipt_email ??
+        expandedCharge(paymentIntent)?.billing_details?.email ??
+        null,
+    };
+    if (!pickSamePurchase(owed, payer)) continue;
+    if (await paysAnInvoice(stripe, paymentIntent.id)) continue;
+    return { ...settlementOf(paymentIntent, readAt), paidByPaymentIntentId: paymentIntent.id };
+  }
+  return null;
 }

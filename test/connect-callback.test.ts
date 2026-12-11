@@ -213,6 +213,38 @@ describe("a Stripe account live on another person's account is refused in the co
   });
 });
 
+describe("a live Stripe account never attaches to a test account", () => {
+  const seedTestConnection = (accountId: string) =>
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, disconnected_at, created_at) VALUES ('conn_test', ?, 'acct_sandbox', 'app', 0, 1, 1000, 2000, 1000)",
+      )
+      .run(accountId);
+
+  it("refuses the connect branch on an account that held a test connection, before any Stripe call", async () => {
+    seedTestConnection(ACCOUNT_B);
+    signIn(SESSION_B, OTHER, ACCOUNT_B);
+
+    const response = await callback(CONNECT_ACTION);
+
+    expect(errorParam(response)).toBe("test_account");
+    expect(harness.writes).toEqual([]);
+    expect(harness.nameFetches).toBe(0);
+    expect(connections().map((c) => c.id)).toEqual(["conn_test"]);
+  });
+
+  it("still attaches to a billing-exempt account whose connections are all live", async () => {
+    sqlite.prepare("UPDATE accounts SET billing_exempt = 1 WHERE id = ?").run(ACCOUNT_B);
+    seedConnection({ id: "conn_live", accountId: ACCOUNT_B, stripeUserId: "acct_other" });
+    signIn(SESSION_B, OTHER, ACCOUNT_B);
+
+    const response = await callback(CONNECT_ACTION);
+
+    expect(errorParam(response)).toBeNull();
+    expect(connections().map((c) => c.stripeUserId)).toEqual(["acct_other", STRIPE_X]);
+  });
+});
+
 describe("the same refusal in the add_account branch", () => {
   it("refuses user 2 adding an account around a Stripe account live on user 1's", async () => {
     seedConnection({ id: "conn_a", accountId: ACCOUNT_A, stripeUserId: STRIPE_X });

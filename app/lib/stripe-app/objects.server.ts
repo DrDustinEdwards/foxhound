@@ -1,17 +1,24 @@
-// What Foxhound knows about one Stripe object, for the app's detail panels in the Stripe Dashboard: an invoice's
-// recovery, a customer's recoveries and disputes, a payment's recovery and disputes, and one dispute's evidence for
-// review. Every read is scoped to the Foxhound account the signed caller
-// is linked to, so an object id from the body can only ever name that account's own rows.
+// What Foxhound knows about one Stripe object, for the app's panels in the Stripe Dashboard: the home view's figures,
+// an invoice's recovery, a customer's recoveries and disputes, a payment's recovery and disputes, and one dispute's
+// evidence for review. Every read is scoped to the Stripe connection the signed caller resolves to (PanelScope), so
+// an object id from the body can only ever name that connection's own rows: a Foxhound account can hold several
+// Stripe connections, and a Stripe user of one must not read another's.
 
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, isNull, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, or, type SQL } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
-import { disputes, failedPayments, recoveredPayments, type Db } from "~/db";
+import { disputes, failedPayments, recoveredPayments, stripeConnections, type Db } from "~/db";
+import { byAccountActive, countRows } from "~/db/scope";
+import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
+import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
+import { recoveryFunnel } from "~/lib/dashboard/stats.server";
 import { canApproveDispute } from "~/lib/disputes/approval";
 import { NARRATIVE_FIELD, evidenceFieldLabel } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
-import { getDisputeDetail } from "~/lib/disputes/queries.server";
+import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
+import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
 import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
 import { paymentKindLabel } from "~/lib/recovery/payment-kind";
@@ -33,6 +40,88 @@ import type {
 const PANEL_ROWS = 10;
 
 const iso = (at: Date | null) => (at ? at.toISOString() : null);
+
+/** Whose rows a signed caller reads: one Stripe connection, on the Foxhound account that holds it. */
+export interface PanelScope {
+  accountId: string;
+  connectionId: string;
+  /** True when this is the only connection the account has ever had. A row with no connection on record can then
+   *  only be this connection's. With more than one it could be any of theirs, so no app caller is shown it. */
+  sole: boolean;
+}
+
+/** The scope of a resolved connection (resolveConnection). */
+export async function panelScope(
+  db: Db,
+  resolved: { accountId: string; connectionId: string },
+): Promise<PanelScope> {
+  const connections = await countRows(
+    db,
+    stripeConnections,
+    eq(stripeConnections.accountId, resolved.accountId),
+  );
+  return { ...resolved, sole: connections === 1 };
+}
+
+/** Whether a row recorded against `connectionId` is the scope's to read. */
+const inScope = (scope: PanelScope, connectionId: string | null) =>
+  connectionId === scope.connectionId || (connectionId === null && scope.sole);
+
+/** inScope as a condition on a table's stripe_connection_id column. */
+const ofConnection = (column: SQLiteColumn, scope: PanelScope): SQL =>
+  scope.sole ? or(eq(column, scope.connectionId), isNull(column))! : eq(column, scope.connectionId);
+
+/** The home view's figures for the caller's connection, by the console's own rules: the recovery rate is
+ *  recoveryFunnel's, the dispute counts openDisputesWhere and disputesDueSoonWhere. Money is one entry per currency. */
+export async function summaryFigures(db: Db, scope: PanelScope, nowMs: number) {
+  const { accountId } = scope;
+  const [failures, recoveredThisMonth, openDisputeCount, disputesDueSoonCount] = await Promise.all([
+    db
+      .select({
+        status: failedPayments.status,
+        isRenewalNoise: failedPayments.isRenewalNoise,
+        cents: failedPayments.amountCents,
+        currency: failedPayments.currency,
+      })
+      .from(failedPayments)
+      .where(
+        and(
+          byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
+          ofConnection(failedPayments.stripeConnectionId, scope),
+        ),
+      ),
+    db
+      .select({ cents: recoveredPayments.amountCents, currency: recoveredPayments.currency })
+      .from(recoveredPayments)
+      .innerJoin(failedPayments, eq(failedPayments.id, recoveredPayments.failedPaymentId))
+      .where(
+        and(
+          byAccountActive(recoveredPayments.accountId, recoveredPayments.deletedAt, accountId),
+          gte(recoveredPayments.recoveredAt, new Date(startOfUtcMonthMs(nowMs))),
+          ofConnection(failedPayments.stripeConnectionId, scope),
+        ),
+      ),
+    countRows(
+      db,
+      disputes,
+      and(openDisputesWhere(accountId), ofConnection(disputes.stripeConnectionId, scope)),
+    ),
+    countRows(
+      db,
+      disputes,
+      and(disputesDueSoonWhere(accountId, nowMs), ofConnection(disputes.stripeConnectionId, scope)),
+    ),
+  ]);
+  const active = failures.filter((f) => f.status === "active" && !f.isRenewalNoise);
+  return {
+    recoveredThisMonth: groupSumByCurrency(recoveredThisMonth),
+    recoveryRatePct: recoveryFunnel(failures).recoveryRatePct,
+    atRisk: groupSumByCurrency(active),
+    activeSequenceCount: active.length,
+    openDisputeCount,
+    disputesDueSoonCount,
+  };
+}
 
 /** A step as the panel lists it: retries and emails by what happened, and one that has not run as scheduled while
  *  the payment is still open (`open`) and as not needed once it is settled. A click the scanner check doubted reads
@@ -69,10 +158,11 @@ export function panelStep(s: RecoveryStepRow, open: boolean): PanelStep {
 
 async function recoveriesWhere(
   db: Db,
-  accountId: string,
+  scope: PanelScope,
   match: SQL,
   limit: number,
 ): Promise<PanelRecovery[]> {
+  const { accountId } = scope;
   const rows = await db
     .select({
       id: failedPayments.id,
@@ -85,7 +175,13 @@ async function recoveriesWhere(
       detectedAt: failedPayments.detectedAt,
     })
     .from(failedPayments)
-    .where(and(eq(failedPayments.accountId, accountId), isNull(failedPayments.deletedAt), match))
+    .where(
+      and(
+        byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
+        ofConnection(failedPayments.stripeConnectionId, scope),
+        match,
+      ),
+    )
     .orderBy(desc(failedPayments.detectedAt))
     .limit(limit);
   const ids = rows.map((r) => r.id);
@@ -144,12 +240,12 @@ async function recoveriesWhere(
 /** An invoice's recovery, its newest when Foxhound worked it more than once; null when Foxhound never saw it fail. */
 export async function invoicePanel(
   db: Db,
-  accountId: string,
+  scope: PanelScope,
   invoiceId: string,
 ): Promise<PanelRecovery | null> {
   const [recovery] = await recoveriesWhere(
     db,
-    accountId,
+    scope,
     eq(failedPayments.stripeInvoiceId, invoiceId),
     1,
   );
@@ -182,25 +278,31 @@ function panelDispute(
   };
 }
 
-async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<PanelDispute[]> {
+async function disputesWhere(db: Db, scope: PanelScope, match: SQL): Promise<PanelDispute[]> {
   const rows = await db
     .select(panelDisputeColumns)
     .from(disputes)
-    .where(and(eq(disputes.accountId, accountId), match))
+    .where(
+      and(
+        eq(disputes.accountId, scope.accountId),
+        ofConnection(disputes.stripeConnectionId, scope),
+        match,
+      ),
+    )
     .orderBy(desc(disputes.createdAt))
     .limit(PANEL_ROWS);
-  return rows.map((d) => panelDispute(accountId, d));
+  return rows.map((d) => panelDispute(scope.accountId, d));
 }
 
 /** A customer's recoveries and disputes, newest first, at most PANEL_ROWS of each. */
 export async function customerPanel(
   db: Db,
-  accountId: string,
+  scope: PanelScope,
   customerId: string,
 ): Promise<{ recoveries: PanelRecovery[]; disputes: PanelDispute[] }> {
   const [recoveries, found] = await Promise.all([
-    recoveriesWhere(db, accountId, eq(failedPayments.stripeCustomerId, customerId), PANEL_ROWS),
-    disputesWhere(db, accountId, eq(disputes.stripeCustomerId, customerId)),
+    recoveriesWhere(db, scope, eq(failedPayments.stripeCustomerId, customerId), PANEL_ROWS),
+    disputesWhere(db, scope, eq(disputes.stripeCustomerId, customerId)),
   ]);
   return { recoveries, disputes: found };
 }
@@ -210,7 +312,7 @@ export async function customerPanel(
  *  its disputes, by that payment intent, or by its charge when there is none. */
 export async function paymentPanel(
   db: Db,
-  accountId: string,
+  scope: PanelScope,
   paymentId: string,
 ): Promise<PanelPayment> {
   const isIntent = paymentId.startsWith("pi_");
@@ -219,7 +321,7 @@ export async function paymentPanel(
     isIntent
       ? recoveriesWhere(
           db,
-          accountId,
+          scope,
           or(
             eq(failedPayments.stripeInvoiceId, paymentId),
             eq(failedPayments.processorPaymentId, paymentId),
@@ -227,21 +329,32 @@ export async function paymentPanel(
           1,
         )
       : [],
-    disputesWhere(db, accountId, eq(column, paymentId)),
+    disputesWhere(db, scope, eq(column, paymentId)),
   ]);
   return { recovery: recoveries[0] ?? null, disputes: found };
 }
 
-/** One dispute's saved evidence as the owner would approve it; null when the dispute is not this account's. */
+/** The dispute as the dispute page reads it; null when it is not the caller's connection's. */
+export async function scopedDisputeDetail(
+  db: Db,
+  scope: PanelScope,
+  disputeId: string,
+): Promise<DisputeDetail | null> {
+  const detail = await getDisputeDetail(db, scope.accountId, disputeId);
+  return detail && inScope(scope, detail.dispute.stripeConnectionId) ? detail : null;
+}
+
+/** One dispute's saved evidence as the owner would approve it; null when the dispute is not the caller's
+ *  connection's. */
 export async function disputeReview(
   db: Db,
-  accountId: string,
+  scope: PanelScope,
   disputeId: string,
   canApprove: boolean,
 ): Promise<PanelDisputeReview | null> {
-  const detail = await getDisputeDetail(db, accountId, disputeId);
+  const detail = await scopedDisputeDetail(db, scope, disputeId);
   if (!detail) return null;
-  const dispute = panelDispute(accountId, detail.dispute);
+  const dispute = panelDispute(scope.accountId, detail.dispute);
   const filled = detail.evidence.filter((e) => e.fieldValue.trim() !== "");
   const approvable = !detail.approval && canApproveDispute(dispute.state as DisputeState);
   return {

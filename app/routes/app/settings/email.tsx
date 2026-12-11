@@ -42,7 +42,7 @@ export const meta = noindexMeta("Email settings - Foxhound");
 const NULL_IS_ON = true;
 
 /** What the one-time switch does, and that it works inside the customer emails switch: with that off nothing is sent at all. */
-const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${CUSTOMER_EMAILS_TOGGLE_LABEL}" is off.`;
+const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${CUSTOMER_EMAILS_TOGGLE_LABEL}" is off.`;
 
 /** The failure sentence, said when the write itself threw. */
 const SAVE_FAILED = "Failed to save. Please try again.";

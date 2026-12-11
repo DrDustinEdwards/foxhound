@@ -1,175 +1,31 @@
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import {
+  ACCOUNT_ID,
+  NOW,
+  NOW_S,
+  failed,
+  harness,
+  paidLater,
+  payments,
+  piEvent,
+  pis,
+  processConnectedWebhook,
+  recoveries,
+  schema,
+  seed,
+  steps,
+} from "./helpers/one-time";
 import { HOUR_MS } from "~/lib/constants";
 import { isEmailStep } from "~/lib/recovery/schedule";
-
-import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // One-time payments (no invoice behind them): taken in when they fail, recovered when the customer pays, by the same
 // PaymentIntent or another way, and never chased once paid.
 
-const ACCOUNT_ID = "acc_one_time";
-const CONNECTION_ID = "conn_one_time";
-const NOW = new Date("2026-12-10T12:00:00.000Z");
-const NOW_S = Math.floor(NOW.getTime() / 1000);
-
-interface FakePi {
-  status: string;
-  customer?: string | null;
-  receipt_email?: string | null;
-  billingEmail?: string | null;
-  /** The PaymentIntent pays this invoice. */
-  invoice?: string;
-  session?: { customer_details?: { email?: string; name?: string } } | null;
-}
-
-const harness = vi.hoisted(() => ({
-  db: null as unknown,
-  seen: new Set<string>(),
-  pis: {} as Record<string, unknown>,
-  customers: {} as Record<string, { email: string | null; name: string | null }>,
-  stripeDown: false,
-}));
-const pis = harness.pis as Record<string, FakePi>;
-
-vi.mock("~/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/db")>()),
-  getDb: () => harness.db,
-}));
-
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { build: (db: unknown) => unknown[]; idempotencyKey: string },
-  ): Promise<{ applied: boolean }> => {
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    harness.seen.add(write.idempotencyKey);
-    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-      write.build(harness.db),
-    );
-    return { applied: true };
-  },
-}));
-
-vi.mock("~/lib/recovery/merchant-notification.server", () => ({
-  sendRecoveryNotification: async () => {},
-}));
-
-function fakePi(id: string): FakePi {
-  if (harness.stripeDown) throw new Error("stripe is down");
-  const pi = pis[id];
-  if (!pi) throw new Error(`no such payment_intent ${id}`);
-  return pi;
-}
-
-vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
-vi.mock("~/lib/stripe/client", () => ({
-  getConnectedStripe: () => ({
-    invoicePayments: {
-      list: async (params: { payment?: { payment_intent?: string } }) => {
-        const invoice = fakePi(params.payment?.payment_intent ?? "").invoice;
-        return { data: invoice ? [{ invoice }] : [] };
-      },
-    },
-    paymentIntents: {
-      retrieve: async (id: string) => {
-        const pi = fakePi(id);
-        return {
-          id,
-          status: pi.status,
-          customer: pi.customer ?? null,
-          receipt_email: pi.receipt_email ?? null,
-          latest_charge: {
-            billing_details: { email: pi.billingEmail ?? null, name: null },
-            outcome: { type: "issuer_declined", reason: "insufficient_funds" },
-            balance_transaction: { id: "txn_1", fee: 59, net: 1941, currency: "usd" },
-          },
-        };
-      },
-    },
-    checkout: {
-      sessions: {
-        list: async (params: { payment_intent: string }) => {
-          const session = fakePi(params.payment_intent).session;
-          return { data: session ? [session] : [] };
-        },
-      },
-    },
-    customers: {
-      retrieve: async (id: string) => harness.customers[id] ?? { deleted: true },
-    },
-  }),
-  getStripe: () => {
-    throw new Error("platform stripe must not be used here");
-  },
-}));
-
-const { processConnectedWebhook } = await import("~/lib/webhooks/process");
 const { classifyStripeEvent } = await import("~/lib/webhooks/events");
 const { pickSamePurchase } = await import("~/lib/webhooks/one-time-lookups");
-const { holdOneTimeEmail } = await import("~/lib/cron/one-time-guard");
-const schema = await import("~/db/schema");
-
-let eventSeq = 0;
-function piEvent(
-  type: "payment_failed" | "succeeded" | "canceled",
-  id: string,
-  object: Record<string, unknown> = {},
-  createdS = NOW_S,
-): Stripe.Event {
-  eventSeq += 1;
-  return {
-    id: `evt_${eventSeq}`,
-    type: `payment_intent.${type}`,
-    account: "acct_connected_1",
-    created: createdS,
-    data: { object: { id, amount: 2000, amount_received: 2000, currency: "usd", ...object } },
-  } as unknown as Stripe.Event;
-}
-
-const failed = (id: string, object: Record<string, unknown> = {}, createdS = NOW_S) =>
-  processConnectedWebhook({} as Env, piEvent("payment_failed", id, object, createdS), NOW);
-const paidLater = (id: string, object: Record<string, unknown> = {}) =>
-  processConnectedWebhook(
-    {} as Env,
-    piEvent("succeeded", id, object, NOW_S + 600),
-    new Date(NOW.getTime() + 600_000),
-  );
-
-async function seed(account: Partial<typeof schema.accounts.$inferInsert> = {}) {
-  const { db } = createInMemoryDb();
-  harness.db = db;
-  await db.insert(schema.accounts).values({
-    id: ACCOUNT_ID,
-    name: "One Time Co",
-    createdAt: NOW,
-    ...account,
-  });
-  await db.insert(schema.stripeConnections).values({
-    id: CONNECTION_ID,
-    accountId: ACCOUNT_ID,
-    stripeUserId: "acct_connected_1",
-    isPrimary: true,
-    stripeAccessToken: "cipher",
-    connectedAt: NOW,
-    createdAt: NOW,
-  });
-  return db;
-}
-type Db = Awaited<ReturnType<typeof seed>>;
-const payments = (db: Db) => db.select().from(schema.failedPayments);
-const steps = (db: Db) => db.select().from(schema.recoverySteps);
-const recoveries = (db: Db) => db.select().from(schema.recoveredPayments);
-
-beforeEach(() => {
-  harness.db = null;
-  harness.seen = new Set<string>();
-  harness.stripeDown = false;
-  for (const key of Object.keys(pis)) delete pis[key];
-  harness.customers = {};
-});
 
 describe("a one-time payment fails", () => {
   it("is recorded on its PaymentIntent with three emails, the first an hour out, and no retry", async () => {
@@ -495,30 +351,49 @@ describe("classifying PaymentIntent events", () => {
   });
 });
 
-describe("the check before a one-time payment email is sent", () => {
-  const connection = {
-    kind: "oauth",
-    stripeUserId: "acct_connected_1",
-    stripeAccessToken: "c",
-    livemode: true,
-  };
-  const row = (kind: string) => ({ kind, invoiceId: "pi_1", connection }) as never;
-
-  it("holds the email once the payment is paid, settling, authorized or canceled, and sends while it is still owed", async () => {
-    // requires_capture is a merchant who captures by hand: the customer's second card authorized it, and no
-    // succeeded event comes yet.
-    for (const status of ["succeeded", "processing", "canceled", "requires_capture"]) {
-      pis.pi_1 = { status };
-      expect(await holdOneTimeEmail({} as Env, row("payment")), status).toBe(true);
-    }
-    pis.pi_1.status = "requires_payment_method";
-    expect(await holdOneTimeEmail({} as Env, row("checkout"))).toBe(false);
+describe("a failure whose customer has already paid another way", () => {
+  it("is recorded as recovered by that payment, with no email, when its event came first or never came", async () => {
+    const db = await seed();
+    pis.pi_2 = { status: "succeeded", billingEmail: "buyer@example.com" };
+    // The payment's own event arrives before the failure's and matches nothing.
+    expect(await paidLater("pi_2")).toEqual({ status: "ignored", reason: "no_failed_payment" });
+    pis.pi_1 = { status: "requires_payment_method" };
+    expect(await failed("pi_1", { receipt_email: "buyer@example.com" })).toEqual({
+      status: "applied",
+    });
+    const [row] = await payments(db);
+    expect(row.status).toBe("recovered");
+    expect(row.processorPaymentId).toBe("pi_2");
+    expect(await steps(db)).toHaveLength(0);
+    const [recovery] = await recoveries(db);
+    expect(recovery.amountCents).toBe(2000);
+    expect(recovery.attributionKind).toBe("stripe_baseline");
   });
 
-  it("holds when Stripe cannot be read, and never holds an invoice's email", async () => {
-    harness.stripeDown = true;
-    expect(await holdOneTimeEmail({} as Env, row("payment"))).toBe(true);
-    expect(await holdOneTimeEmail({} as Env, row("invoice"))).toBe(false);
-    expect(await holdOneTimeEmail({} as Env, row("hand_paid_invoice"))).toBe(false);
+  it("still opens a sequence when the other payment is someone else's, another amount, or an invoice's", async () => {
+    const db = await seed();
+    pis.pi_other = { status: "succeeded", billingEmail: "someone.else@example.com" };
+    pis.pi_more = { status: "succeeded", billingEmail: "buyer@example.com", amount: 2500 };
+    pis.pi_sub = { status: "succeeded", billingEmail: "buyer@example.com", invoice: "in_9" };
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    expect((await payments(db))[0].status).toBe("active");
+    expect(await recoveries(db)).toHaveLength(0);
+  });
+});
+
+describe("what is kept of an event", () => {
+  it("never includes a client secret, at any depth", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", {
+      receipt_email: "buyer@example.com",
+      client_secret: "pi_1_secret_top",
+      latest_charge: { payment_intent: { id: "pi_1", client_secret: "pi_1_secret_nested" } },
+    });
+    const [claimed] = await db.select().from(schema.webhookEvents);
+    const stored = JSON.stringify(claimed.payload);
+    expect(stored).toContain("buyer@example.com");
+    expect(stored).not.toContain("secret");
   });
 });

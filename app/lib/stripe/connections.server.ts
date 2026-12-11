@@ -28,6 +28,30 @@ export function activeStripeAccountWhere(stripeUserId: string, livemode: boolean
   ) as SQL;
 }
 
+/** What a disconnect writes on a connection row. A Stripe App install's sealed tokens go with it: Foxhound cannot
+ *  uninstall the app at Stripe, so they would stay usable; a reinstall writes new ones. A Connect token stays, because
+ *  its grant is revoked at Stripe instead (deauthorize-retry.server.ts). */
+export function disconnectedColumns(now: Date) {
+  return {
+    disconnectedAt: now,
+    stripeAccessToken: sql<
+      string | null
+    >`case when ${stripeConnections.kind} = 'app' then null else ${stripeConnections.stripeAccessToken} end`,
+  };
+}
+
+/** True for a test account: one that has ever held a test-mode connection. Only a test or sandbox install of the
+ *  Stripe App makes one, on an account of its own that bills nothing and mails no customer (link.server.ts), so a live
+ *  connection must never join it. Not accounts.billing_exempt, which an admin also grants to a live account. */
+export async function isTestAccount(db: Db, accountId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: stripeConnections.id })
+    .from(stripeConnections)
+    .where(and(eq(stripeConnections.accountId, accountId), eq(stripeConnections.livemode, false)))
+    .limit(1);
+  return rows.length > 0;
+}
+
 /** The account's live primary connection: activeConnectionWhere plus
  *  is_primary, the row sender settings and brand voice are read from.
  *  `accountId` may be an outer query's column, for a correlated subquery. */

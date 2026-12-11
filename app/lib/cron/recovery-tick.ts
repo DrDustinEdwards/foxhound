@@ -67,8 +67,9 @@ export interface RecoveryTickDeps {
   query: (env: Env, now: Date) => Promise<DueStepRow[]>;
   runRetry: (env: Env, ctx: RetryStepContext) => Promise<{ recovered: boolean }>;
   runEmail: (env: Env, ctx: EmailStepContext) => Promise<unknown>;
-  /** Whether this email step must wait a tick. Default: the one-time payment "already paid" check. */
-  holdEmail: (env: Env, row: DueStepRow) => Promise<boolean>;
+  /** Whether this email step is not sent this tick. Default: the one-time payment check, which writes whenever it
+   *  answers true, so a held step is never selected unchanged again. */
+  holdEmail: (env: Env, row: DueStepRow, now: Date) => Promise<boolean>;
   /** Find and flip sequences that have run out. Default: the real sweep. */
   flipExhausted: (env: Env, now: Date) => Promise<ClaimedSequence[]>;
   /**
@@ -319,7 +320,7 @@ export async function runRecoveryTick(
         tally.retries += 1;
         if (result.recovered) tally.recovered += 1;
       } else if (action === "email") {
-        if (await holdEmail(env, row)) {
+        if (await holdEmail(env, row, now)) {
           tally.skipped += 1;
           continue;
         }

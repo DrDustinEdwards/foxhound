@@ -128,6 +128,10 @@ export interface DueStepRow {
   /** failed_payments.kind. */
   kind: string;
   liveSendsEnabled: boolean;
+  /** accounts.one_time_emails_enabled: off skips a one-time payment's emails still to come. */
+  oneTimeEmailsEnabled: boolean;
+  /** failed_payments.detected_at. */
+  detectedAt: Date;
   /** The payment's connection, null when it has none. */
   connection: ConnectionCredential | null;
   merchantName: string | null;
@@ -183,6 +187,8 @@ function selectStepRows(db: Db) {
       declineCategory: failedPayments.declineCategory,
       kind: failedPayments.kind,
       liveSendsEnabled: accounts.liveSendsEnabled,
+      oneTimeEmailsEnabled: accounts.oneTimeEmailsEnabled,
+      detectedAt: failedPayments.detectedAt,
       connection: connectionCredentialColumns,
       merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
       brandVoice: stripeConnections.brandVoice,
@@ -313,6 +319,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     declineCategory: copyCategory(row),
     // A test install (test-mode connection) never mails a customer, whatever the account switch says.
     liveSendsEnabled: row.liveSendsEnabled && row.connection?.livemode !== false,
+    oneTimeEmailsOff: isOneTimePayment(row.kind) && row.oneTimeEmailsEnabled === false,
     customerEmail: row.customerEmail,
     customerName: row.customerName,
     amountCents: row.amountCents,
