@@ -27,7 +27,7 @@ function failedLine(amountCents: number, currency: string, merchantName: string 
  */
 export function oneTimeContent(
   loaded: OneTimeViewState,
-  options: { token: string },
+  token: string,
 ): { title: string; subtitle?: string; body: ReactNode } {
   switch (loaded.state) {
     case "finish":
@@ -39,7 +39,7 @@ export function oneTimeContent(
             {loaded.openFailed ? (
               <Alert tone="crit">Could not open the payment page. Please try again.</Alert>
             ) : null}
-            <ButtonLink href={`/p/${options.token}?go=1`} variant="primary">
+            <ButtonLink href={`/p/${token}?go=1`} variant="primary">
               Continue to payment
             </ButtonLink>
           </>
@@ -53,7 +53,7 @@ export function oneTimeContent(
           <PaymentElementForm
             publishableKey={loaded.publishableKey}
             clientSecret={loaded.clientSecret}
-            returnUrl={`/p/${options.token}`}
+            returnUrl={`/p/${token}`}
             buttonLabel={`Pay ${formatMoney(loaded.amountCents, loaded.currency)}`}
             notice={
               loaded.declined

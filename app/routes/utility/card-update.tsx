@@ -300,7 +300,7 @@ function CardUpdateFrame({
 }
 
 function OneTimeFrame({ loaded, token }: { loaded: OneTimeViewState; token: string }) {
-  const { title, subtitle, body } = oneTimeContent(loaded, { token });
+  const { title, subtitle, body } = oneTimeContent(loaded, token);
   return (
     <CardUpdateFrame title={title} subtitle={subtitle}>
       {body}
