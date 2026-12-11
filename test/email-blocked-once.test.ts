@@ -13,7 +13,6 @@ vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
-vi.mock("~/lib/email/suppression", () => ({ isSuppressed: async () => false }));
 
 const { processEmailJob } = await import("~/lib/email/dispatch");
 

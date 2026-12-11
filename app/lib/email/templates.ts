@@ -18,9 +18,8 @@ import {
 } from "capsomer/email";
 
 // The one email templates module: every mail is rendered here on Capsomer's shared email component, which
-// writes the HTML and text parts from the same blocks and escapes every value. send.ts calls
-// renderFoxhoundEmail for both send paths. Generated dunning bodies arrive as HTML (cached as ai_body_html
-// and re-sent), so they are converted at this one seam, reading text and links only. A link must be https:
+// writes the HTML and text parts from the same blocks and escapes every value. Generated dunning bodies
+// arrive as HTML (cached as ai_body_html and re-sent), so they are converted here, reading text and links only. A link must be https:
 // or mailto:; inside a body a refused link is kept as its words (a throw would fail the cached step on
 // every retry), but a refused URL Foxhound supplies (unsubscribe, tracking) throws and propagates to
 // processEmailJob, which records it on the claim.
@@ -117,8 +116,6 @@ export function footerSenderName(senderName: string | null | undefined): string 
 export function manageEmailSettingsLine(baseUrl: string): FooterLine {
   return { text: "Manage email settings", url: `${baseUrl}/settings` };
 }
-
-// Capsomer's own `magicLink` template as it stands. Its expiry line is true here: Better Auth consumes each on use.
 
 export interface SignInLinkRenderInput {
   to: string;

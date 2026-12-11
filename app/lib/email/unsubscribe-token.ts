@@ -1,7 +1,7 @@
 import { readSignedToken, signToken } from "@dustinedwards/site-runtime/signed-token";
 import { linkKeys } from "~/lib/http/signed-token";
 
-// Stateless HMAC-signed token for the CAN-SPAM one-click unsubscribe link (/u/:token), keyed on ENCRYPTION_KEY.
+// Stateless HMAC-signed token for the CAN-SPAM one-click unsubscribe link (/u/:token), keyed by linkKeys.
 // The payload carries only the address and account. It does not expire: an opt-out link must work indefinitely.
 
 export interface UnsubscribeTokenPayload {

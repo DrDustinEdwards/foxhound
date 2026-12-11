@@ -27,8 +27,6 @@ vi.mock("~/lib/email/send", async (importOriginal) => ({
   },
 }));
 
-vi.mock("~/lib/email/suppression", () => ({ isSuppressed: async () => false }));
-
 const { processEmailJob, buildEmailSendRow } = await import("~/lib/email/dispatch");
 const { sendResultToAttempt } = await import("~/lib/engine/execute-step");
 
