@@ -21,7 +21,6 @@ import "~/site-header.css";
 
 import { accountScope } from "~/lib/auth/context";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/recovery/labels";
 import {
   ACTION_LABELS,
   ACTION_SUCCESS_CLEAR_MS,
@@ -30,7 +29,6 @@ import {
   MANUAL_ACTIONS,
   NOTE_SAVED_CLEAR_MS,
   isNotice,
-  PILL_TONE,
   actionSuccessNotice,
   isDetailActionIntent,
   recoveredViaWords,
@@ -56,6 +54,7 @@ import {
 } from "~/components/payment-detail-parts";
 import { NO_CUSTOMER_EMAIL, customerLine, paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { RecoveryTimeline } from "~/components/payment-timeline";
+import { FailedPaymentStatusPill } from "~/components/recovery-dashboard-payments";
 import { noindexMeta } from "~/lib/seo/meta";
 import { appOrigin } from "~/lib/app-origin";
 import { signCardUpdateToken } from "~/lib/card-update/token";
@@ -328,9 +327,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
               {failedPayment.planName ? <span>&middot; {failedPayment.planName}</span> : null}
             </div>
           </div>
-          <Pill tone={PILL_TONE[failedPaymentStatusTone(failedPayment.status)]}>
-            {FAILED_PAYMENT_STATUS_LABELS[failedPayment.status] ?? failedPayment.status}
-          </Pill>
+          <FailedPaymentStatusPill status={failedPayment.status} />
         </div>
       </header>
 
