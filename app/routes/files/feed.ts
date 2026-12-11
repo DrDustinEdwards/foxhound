@@ -16,7 +16,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   const posts = await getAllPublishedPosts(db);
 
-  // lastBuildDate is "the last time the content of the channel changed" (RSS 2.0): when a post last published, NOT when this request happened. An always-now stamp would contradict the sitemap, which serves the same crawler audience. getAllPublishedPosts orders by publishedAt DESC, so the first post with a date is the newest. An item's pubDate is likewise OMITTED rather than defaulted to now (rssItem leaves it out when publishAt is null): an item whose pubDate reads "now" on every fetch re-surfaces forever in any reader that sorts by date.
+  // lastBuildDate is "the last time the content of the channel changed" (RSS 2.0): when a post last published, never this request's time. Posts come newest first, so the first with a date is the newest.
   const newestPublishedAt = posts.find((post) => post.publishedAt)?.publishedAt;
 
   const rss = rssDocument({

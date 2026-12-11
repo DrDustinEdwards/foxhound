@@ -94,12 +94,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="text-scale" content="scale" />
-        {/* DEV ONLY. style-src has no 'unsafe-inline' for elements,
-            and Vite's dev client injects every stylesheet as an inline style
-            element, which the policy then blocks (measured: an unstyled page
-            under `npm run dev`). Vite's client copies the nonce from this meta
-            onto each style element it injects. Production serves CSS as <link>
-            files and never renders this element. */}
+        {/* DEV ONLY. style-src has no 'unsafe-inline' for elements, and Vite's dev client injects every
+            stylesheet as an inline style element; it copies the nonce from this meta onto each. Production
+            serves CSS as <link> files. */}
         {import.meta.env.DEV ? <meta property="csp-nonce" nonce={nonce} /> : null}
         {/* The feed, advertised site-wide. Relative, since this element has no env access; it resolves the same for every feed reader. */}
         <link rel="alternate" type="application/rss+xml" href="/feed.rss" />

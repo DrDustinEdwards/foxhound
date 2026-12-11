@@ -13,12 +13,12 @@ import { siteUrl } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/sitemap";
 
-// The ONE /sitemap.xml resource route (no sitemap-index pattern). Sources concatenated into one <urlset>: STATIC_PAGES (every hand-listed route); docEntries (one per DOC_GUIDES slug); one entry per published blog post (D1, lastModified from updated_at ?? published_at); one entry per canonical tag with >=1 published post; declineCodeEntries (one per DECLINE_CODES slug). A new dynamic-route source maps its existing source of truth into a SitemapEntry[] here, never hand-listing URLs that already exist as data elsewhere.
+// The one /sitemap.xml: STATIC_PAGES, one entry per DOC_GUIDES slug, per published blog post, per tag with a published post, and per DECLINE_CODES slug. A new dynamic source maps its own data into entries here, never hand-listing URLs that already exist as data.
 
 // Prelum's entry, with a path where Prelum takes the absolute loc (the origin comes from env at request time).
 type SitemapEntry = Omit<PrelumEntry, "loc"> & { path: string };
 
-// Every static (non-parameterized) public marketing route belongs here. test/sitemap.test.ts walks the real route tree (app/routes.ts) and asserts every one of them, MINUS the documented EXCLUDED_PREFIXES list, appears in this array, so a new static marketing route never added here fails CI instead of silently missing from search indexing. Priorities and changeFrequency are format hints with no truth content. lastModified is deliberately NOT `new Date()` on every entry (which tells crawlers every page changed on this request, false and harmful to crawl scheduling): a static entry's lastmod is the day its text last changed, which the daily page-dates job keeps (app/lib/page-dates.server.ts). The product pages are /product/* (singular); the old /products/<name> addresses answer a 301 to them.
+// Every static public marketing route belongs here: test/sitemap.test.ts walks app/routes.ts and fails on one that is missing. A static entry's lastmod is the day its text last changed, which the daily page-dates job keeps (app/lib/page-dates.server.ts), never this request's time.
 export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: 1.0 },
   { path: "/pricing", changefreq: "monthly", priority: 0.8 },
@@ -28,7 +28,6 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/product/disputes", changefreq: "monthly", priority: 0.9 },
   { path: "/product/intelligence", changefreq: "monthly", priority: 0.9 },
   { path: "/features", changefreq: "monthly", priority: 0.8 },
-  // /about, /decline-codes and their children list themselves.
   { path: "/about", changefreq: "monthly", priority: 0.5 },
   { path: "/contact", changefreq: "yearly", priority: 0.4 },
   { path: "/demos", changefreq: "monthly", priority: 0.7 },
@@ -40,12 +39,10 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/accessibility", changefreq: "yearly", priority: 0.3 },
   { path: "/blog", changefreq: "weekly", priority: 0.8 },
   { path: "/blog/archive", changefreq: "weekly", priority: 0.7 },
-  // The decline-codes hub + its templated per-code pages are added below via DECLINE_CODES rather than hand-listed here.
+  // The per-code pages come from DECLINE_CODES below.
   { path: DECLINE_CODES_PATH, changefreq: "monthly", priority: 0.8 },
 ];
 
-// /docs/:slug pages, mapped the same way DECLINE_CODES is
-// below (a static list already in the repo, not hand-duplicated here).
 const docEntries: SitemapEntry[] = DOC_GUIDES.map((g) => ({
   path: `/docs/${g.slug}`,
   changefreq: "weekly",
@@ -94,7 +91,6 @@ export async function loader({ context }: Route.LoaderArgs) {
     }
   }
   const tagsWithPosts = new Set<string>(posts.flatMap((post) => post.tags));
-  // All tags take one priority (0.7): a generator cannot reproduce a per-tag exception without hand-listing the very data it derives from.
   const tagEntries: SitemapEntry[] = [...tagsWithPosts].map((tag) => ({
     path: `/blog/tag/${tag}`,
     lastmod: tagNewest.get(tag),

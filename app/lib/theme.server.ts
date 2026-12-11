@@ -46,12 +46,7 @@ export async function resolveThemeForRequest(env: Env, request: Request): Promis
   return resolveThemePreference({ accountTheme: row?.theme ?? null, cookieTheme });
 }
 
-/**
- * Persist a merchant's theme to their account so it follows them across devices and sessions.
- * ACTION ONLY. Loaders must not mutate, and that includes helpers they call: a nav-context write
- * once hid outside the routes tree for weeks (core.md standing rules). The only caller is the
- * action in routes/api/theme.ts.
- */
+/** Persist a merchant's theme to their account so it follows them across devices. ACTION ONLY: loaders never write. */
 export async function setAccountTheme(db: Db, accountId: string, theme: Theme): Promise<void> {
   await db.update(accounts).set({ theme }).where(eq(accounts.id, accountId));
 }

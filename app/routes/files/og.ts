@@ -1,7 +1,8 @@
 import { cardText, shareCardResponse, titleFontSize } from "@dustinedwards/site-runtime/share-card";
 import { drawShareCard } from "@dustinedwards/site-runtime/share-card-draw";
 
-// The card draws static per-weight TTFs, stored as .bin so the Worker carries them as binary modules (dm-sans-{400,500,600}.bin, derived by scripts/build-og-fonts.py from the variable woff2 the app ships; dm-mono-500.bin). The card is sans throughout; DM Mono is the wordmark only. They stay as they are so the card's pixels do not move.
+// The renderer takes raw font bytes (it cannot read a CSS @font-face), so the card's static per-weight TTFs are .bin
+// Worker data modules (dm-sans-{400,500,600}.bin from scripts/build-og-fonts.py; dm-mono-500.bin, the wordmark's).
 import dmMono500 from "~/assets/fonts/dm-mono-500.bin";
 import dmSans400 from "~/assets/fonts/dm-sans-400.bin";
 import dmSans500 from "~/assets/fonts/dm-sans-500.bin";
@@ -12,9 +13,9 @@ import { siteUrl } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/og";
 
-// Dynamic Open Graph image generation, drawn by site-runtime's share-card-draw (Takumi, WebAssembly), NOT next/og: next/og compiles its WASM dynamically at request time, which Cloudflare Workers blocks outright. share-card-draw imports its .wasm statically, which @cloudflare/vite-plugin handles like any other .wasm import.
-// Registered twice. `og/:params` (a path segment) is the form Foxhound's own meta tags use: `:params` carries the card TYPE ("default" | "blog") and the query string carries the per-card text ("title", "description"). `og` alone takes the type as the `type` query parameter, so an older /og URL maps to itself.
-// Colors are hardcoded hex (not var(--*) tokens): the renderer works in total isolation from this app's CSS pipeline, so there is no token mechanism it could read from. Values are copied from the dark theme's tokens (--ground, --wordmark, --accent, etc.); DESIGN.md sanctions this as an exception beside email HTML, for the same reason. If app.css's dark-theme values change, update these seven constants in the same commit.
+// Open Graph images, drawn by site-runtime's share-card-draw (Takumi, WebAssembly imported statically, which Workers allows).
+// Registered twice: `og/:params` carries the card type ("default" | "blog") in the path, as Foxhound's own meta tags use it; `og` alone takes it as the `type` query parameter, so an older /og URL keeps drawing its card.
+// Colors are hex, not var(--*) tokens: the renderer never sees the app's CSS. They copy the dark theme's tokens (DESIGN.md allows this, as for email HTML); if app.css's dark-theme values change, update these seven constants in the same commit.
 const COLOR_BG = "#111210";
 const COLOR_WORDMARK = "#f5f5f3";
 // The card text color (#f0ede8), which app.css keeps as --chrome-text, the value for text on the dark band. The blog title uses it; the wordmark keeps --wordmark, which is Foxhound branding.
@@ -71,22 +72,20 @@ function blogCardHtml(title: string, description: string, host: string): string 
   </div>`;
 }
 
-// The renderer needs the raw font bytes passed in explicitly (it cannot read a CSS @font-face), and no local-filesystem or ASSETS-binding fetch is available at this call site, so the fonts are .bin Worker data modules, imported above and passed to the renderer as they are.
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const url = new URL(request.url);
-  // Two URL shapes reach this loader: the path form, /og/default and /og/blog, and /og with the type in the query (?type=blog), so a card URL already embedded in a shared link keeps drawing the same card. Any type but "blog" is the default card.
+  // Any type but "blog" is the default card.
   const requested = params.params ?? url.searchParams.get("type");
   const type = requested === "blog" ? "blog" : "default";
   const title = url.searchParams.get("title") ?? "Foxhound";
   // `description` is the post excerpt.
   const description = url.searchParams.get("description") ?? "";
-  // Derived from SITE_URL, never hardcoded.
   const host = new URL(siteUrl(env)).host;
 
   const html = type === "blog" ? blogCardHtml(title, description, host) : defaultCardHtml();
 
-  // site-runtime's shareCardResponse (renderShareCard underneath) removes the whitespace between tags (a text child of the flex box: on the blog card it pulled the footer's host and pill in from the edges and the footer up off the 72px bottom padding) and reads the whole PNG, so a failed render is a 503 rather than an empty image, and sends the card with Cross-Origin-Resource-Policy: cross-origin, which the Worker's merge keeps.
+  // shareCardResponse strips the whitespace between tags (a text child of a flex box would shift the layout), turns a failed render into a 503 rather than an empty image, and sends Cross-Origin-Resource-Policy: cross-origin.
   return shareCardResponse(drawShareCard, {
     html,
     fonts: () => [

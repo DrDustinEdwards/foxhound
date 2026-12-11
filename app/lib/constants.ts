@@ -51,24 +51,23 @@ export const LIVE_FAILED_PAYMENT_STATUSES = [
 
 /** Statuses a late invoice.payment_succeeded may still recover from: a customer who pays after exhaustion or "Stop recovery" has genuinely paid. */
 export const RECOVERABLE_FAILED_PAYMENT_STATUSES = [
-  "active",
+  FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
   FAILED_PAYMENT_STATUS_CANCELLED,
   FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
 ] as const;
+
+/** Merchant-asserted attribution kind (also a recovery_method value). Never billable. */
+export const MANUAL_ATTRIBUTION_KIND = "manual";
 
 export const ATTRIBUTION_KINDS = [
   "foxhound_retry",
   "email_engaged",
   "card_update",
   "stripe_baseline",
-  // Merchant-asserted; never billable.
-  "manual",
+  MANUAL_ATTRIBUTION_KIND,
 ] as const;
 export type AttributionKind = (typeof ATTRIBUTION_KINDS)[number];
-
-/** Merchant-asserted attribution kind (also a recovery_method value). Never billable. */
-export const MANUAL_ATTRIBUTION_KIND = "manual";
 
 /** Attribution kinds that make a recovery billable. */
 export const BILLABLE_ATTRIBUTION_KINDS = [
@@ -171,7 +170,7 @@ export type DeclineCategory = (typeof DECLINE_CATEGORIES)[number];
 /** Max age of a /p/:token card-update link; matches the longest step schedule (EMAIL_DAY30). */
 export const CARD_UPDATE_TOKEN_MAX_AGE_MS = 30 * DAY_MS;
 /** Per-cron DO lock lease: outlives the tick period and Cloudflare's 15-minute invocation cap, so an expired lease means a dead holder. */
-export const CRON_LOCK_LEASE_MS = 16 * 60 * 1000;
+export const CRON_LOCK_LEASE_MS = 16 * MINUTE_MS;
 /** How long /admin/operations waits for one lock peek before "Could not read". */
 export const CRON_LOCK_PEEK_TIMEOUT_MS = 2000;
 /** Expiring-card alert lookahead in days; already-expired cards belong to dunning. */
@@ -255,9 +254,7 @@ export const INTELLIGENCE_MAX_INVOICES_PER_CUSTOMER = 24;
 /** Bounded charge history read per customer for refund/dispute counts. */
 export const INTELLIGENCE_MAX_CHARGES_PER_CUSTOMER = 100;
 
-/**
- * A customer is "at risk" below this health score (0-100, higher is healthier).
- */
+/** A customer is "at risk" below this health score (0-100, higher is healthier). */
 export const HEALTH_SCORE_AT_RISK_THRESHOLD = 40;
 
 /**
@@ -294,9 +291,7 @@ export const ALERT_METRICS = [
   "audit_leaking_delta_cents",
 ] as const;
 export type AlertMetric = (typeof ALERT_METRICS)[number];
-/**
- * Canonical alert direction values (alerts.direction is unconstrained text).
- */
+/** Canonical alert direction values (alerts.direction is unconstrained text). */
 export const ALERT_DIRECTIONS = ["above", "below"] as const;
 export type AlertDirection = (typeof ALERT_DIRECTIONS)[number];
 

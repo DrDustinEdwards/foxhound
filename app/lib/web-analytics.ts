@@ -1,5 +1,5 @@
-// The two things Cloudflare used to add to a page at the edge, which a public page now writes itself (app/root.tsx):
-// every page leaves with no-transform so its ETag survives. Written out, not built with site-runtime ./csp, because
+// Two things a public page writes itself (app/root.tsx) rather than letting Cloudflare inject them, since every page
+// leaves with no-transform so its ETag survives. Written out, not built with site-runtime ./csp, because
 // root.tsx is in the browser's bundle on every hydrating page and that module is not worth its bytes there;
 // test/web-analytics.test.ts holds these to what site-runtime builds.
 

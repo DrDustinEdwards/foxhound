@@ -1,4 +1,3 @@
-// Pure theme primitives (task Appendix A: "light exists as a first-class mode via [data-theme]").
 import { isThemeChoice, type ThemeChoice } from "capsomer/theme-server";
 
 export type Theme = ThemeChoice;
@@ -6,8 +5,7 @@ export const THEMES: readonly Theme[] = ["dark", "light"];
 
 export const DEFAULT_THEME: Theme = "dark";
 
-// Shared with theme.server.ts (read) and theme-toggle.tsx (client write); lives
-// here, not in the .server module, since the client component needs it too.
+// Here, not in theme.server.ts, because the client's theme-toggle.tsx writes it too.
 export const THEME_COOKIE = "fh_theme";
 
 /** Which theme a request should render under. */
