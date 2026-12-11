@@ -10,7 +10,6 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  applied: true,
   // The keys the money Durable Object has stored for good: a key it has seen is a replay, applied false.
   keys: new Set<string>(),
 }));
@@ -23,7 +22,7 @@ vi.mock("~/lib/money/execute", () => ({
     _env: Env,
     write: { idempotencyKey: string; build: (db: unknown) => unknown[] },
   ) => {
-    if (!harness.applied || harness.keys.has(write.idempotencyKey)) return { applied: false };
+    if (harness.keys.has(write.idempotencyKey)) return { applied: false };
     harness.keys.add(write.idempotencyKey);
     await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
       write.build(harness.db),
@@ -87,7 +86,6 @@ beforeEach(() => {
   let db;
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
-  harness.applied = true;
   harness.keys.clear();
   sqlite
     .prepare(
