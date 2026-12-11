@@ -17,7 +17,11 @@ import {
 import { PAUSE_REASON_BRAKE, PAUSE_REASON_MANUAL } from "~/lib/admin/brake";
 import { adminContext } from "~/lib/admin/context";
 import { toggleMessage } from "~/lib/admin/merchants";
-import { getMerchantFigures, listAdminMerchants } from "~/lib/admin/merchants.server";
+import {
+  getMerchantDetail,
+  getMerchantFigures,
+  listAdminMerchants,
+} from "~/lib/admin/merchants.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
@@ -414,6 +418,14 @@ describe("getMerchantFigures: demo accounts not counted", () => {
     expect(f.connectedCount).toBe(2);
     expect(f.merchantCount).toBe(4);
     expect(f.recoveryFeesThisMonth).toEqual([{ currency: "usd", cents: 800 }]);
+  });
+});
+
+describe("getMerchantDetail", () => {
+  it("counts the same active recoveries as the list, deleted payments left out", async () => {
+    const { db } = await seed();
+    const detail = await getMerchantDetail(db as never, "acct_north");
+    expect(detail?.recoveryActivity).toEqual({ activeCount: 2, recoveredCount: 2 });
   });
 });
 

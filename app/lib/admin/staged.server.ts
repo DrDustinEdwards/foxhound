@@ -1,10 +1,7 @@
-// STAGED CHANGES.
-//
-// The Foxhound Admin API pauses directly, because pausing stops money moving.
-// Everything that starts or changes money is STAGED here instead, and applied
-// only when an admin confirms it in /admin/staged, signed in:
-//
-// CONFIRMING RUNS THE SAME HELPER THE MATCHING /admin SCREEN RUNS, and asks for
+// Staged changes. The Foxhound Admin API pauses directly, because pausing stops
+// money moving. Everything that starts or changes money is staged here instead,
+// and applied only when a signed-in admin confirms it in /admin/staged.
+// Confirming runs the same helper the matching /admin screen runs, and asks for
 // the same typed phrase where that screen does (enabling a cron, releasing the
 // brake), so staging adds a person and never a second, weaker path.
 
@@ -13,18 +10,20 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { accounts, getDb, stagedChanges } from "~/db";
 
-import { logAdminAction } from "./audit.server";
+import { buildAdminAuditLogInsert, logAdminAction } from "./audit.server";
 import { BRAKE_CONFIRM_PHRASES, cronEnableConfirmPhrase } from "./brake";
 import { releaseBrake } from "./brake.server";
 import { isKnownCronName, setCronEnabled } from "./crons.server";
 import { setBillingExempt, setProcessingPaused } from "./merchant-controls.server";
 import { DAY_MS } from "~/lib/constants";
-
 import { errorMessage } from "@dustinedwards/site-runtime/log";
+
 const STAGED_KINDS = ["resume_account", "release_brake", "cron_enable", "billing_exempt"] as const;
 type StagedKind = (typeof STAGED_KINDS)[number];
 
 const STAGED_TTL_MS = 7 * DAY_MS;
+
+const ANOTHER_ADMIN = "Another admin decided this change first.";
 
 export type StagedRow = typeof stagedChanges.$inferSelect;
 
@@ -137,12 +136,15 @@ export async function stageChange(db: Db, input: StageInput): Promise<StagedOutc
     decidedAt: null,
     result: null,
   };
-  await logAdminAction(db, {
-    actorEmail: input.requestedBy,
-    action: "staged.create",
-    metadata: { stagedId: id, kind, via: input.requestedVia, summary: describeStaged(row) },
-  });
-  await db.insert(stagedChanges).values(row);
+  // The row and its audit entry commit together.
+  await db.batch([
+    db.insert(stagedChanges).values(row),
+    buildAdminAuditLogInsert(db, {
+      actorEmail: input.requestedBy,
+      action: "staged.create",
+      metadata: { stagedId: id, kind, via: input.requestedVia, summary: describeStaged(row) },
+    }).statement,
+  ]);
   return { ok: true, value: row };
 }
 
@@ -152,18 +154,23 @@ export async function listStagedChanges(
   limit = 200,
 ): Promise<StagedRow[]> {
   const query = db.select().from(stagedChanges);
-  const rows = await (status ? query.where(eq(stagedChanges.status, status)) : query)
+  return (status ? query.where(eq(stagedChanges.status, status)) : query)
     .orderBy(desc(stagedChanges.requestedAt))
     .limit(limit);
-  return rows;
 }
 
-async function loadPending(db: Db, id: string, now: Date): Promise<StagedOutcome<StagedRow>> {
+/** A pending row, or why it cannot be decided. An expired row can still be rejected. */
+async function loadPending(
+  db: Db,
+  id: string,
+  now: Date,
+  { allowExpired = false } = {},
+): Promise<StagedOutcome<StagedRow>> {
   const [row] = await db.select().from(stagedChanges).where(eq(stagedChanges.id, id)).limit(1);
   if (!row) return { ok: false, error: "No such staged change." };
   if (row.status !== "pending")
     return { ok: false, error: `This change is already ${row.status}.` };
-  if (now.getTime() - row.requestedAt.getTime() > STAGED_TTL_MS) {
+  if (!allowExpired && now.getTime() - row.requestedAt.getTime() > STAGED_TTL_MS) {
     return {
       ok: false,
       error: "This change is more than seven days old. Ask for it again if it is still wanted.",
@@ -174,7 +181,8 @@ async function loadPending(db: Db, id: string, now: Date): Promise<StagedOutcome
 
 /**
  * Move a pending row to a decided status, only if it is still pending. False
- * when another admin decided it first, so a change is never applied twice.
+ * when another admin decided it first, so a change is never applied or
+ * audited twice.
  */
 async function claim(
   db: Db,
@@ -233,6 +241,9 @@ export async function confirmStagedChange(
     return { ok: false, error: `Type ${phrase} exactly to confirm. Nothing was changed.` };
   }
 
+  if (!(await claim(db, row.id, "confirmed", input.actorEmail, input.now))) {
+    return { ok: false, error: ANOTHER_ADMIN };
+  }
   await logAdminAction(db, {
     actorEmail: input.actorEmail,
     action: "staged.confirm",
@@ -243,9 +254,6 @@ export async function confirmStagedChange(
       summary: describeStaged(row),
     },
   });
-  if (!(await claim(db, row.id, "confirmed", input.actorEmail, input.now))) {
-    return { ok: false, error: "Another admin decided this change first." };
-  }
   try {
     const result = await apply(env, row, input.actorEmail, input.now);
     await db.update(stagedChanges).set({ result }).where(eq(stagedChanges.id, row.id));
@@ -278,16 +286,23 @@ export async function rejectStagedChange(
   db: Db,
   input: { id: string; actorEmail: string; now: Date },
 ): Promise<StagedOutcome<StagedRow>> {
-  const loaded = await loadPending(db, input.id, input.now);
-  if (!loaded.ok && !loaded.error.startsWith("This change is more than")) return loaded;
+  const loaded = await loadPending(db, input.id, input.now, { allowExpired: true });
+  if (!loaded.ok) return loaded;
+  if (!(await claim(db, input.id, "rejected", input.actorEmail, input.now))) {
+    return { ok: false, error: ANOTHER_ADMIN };
+  }
   await logAdminAction(db, {
     actorEmail: input.actorEmail,
     action: "staged.reject",
     metadata: { stagedId: input.id },
   });
-  if (!(await claim(db, input.id, "rejected", input.actorEmail, input.now))) {
-    return { ok: false, error: "Another admin decided this change first." };
-  }
-  const [row] = await db.select().from(stagedChanges).where(eq(stagedChanges.id, input.id));
-  return { ok: true, value: row };
+  return {
+    ok: true,
+    value: {
+      ...loaded.value,
+      status: "rejected",
+      decidedBy: input.actorEmail,
+      decidedAt: input.now,
+    },
+  };
 }
