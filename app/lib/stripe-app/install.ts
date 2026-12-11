@@ -14,6 +14,11 @@ export function isInstallPlace(value: unknown): value is InstallPlace {
   return (INSTALL_PLACES as readonly unknown[]).includes(value);
 }
 
+/** Test mode or a sandbox: an install that gets a Foxhound test account of its own, so it needs no account first. */
+export function isTestPlace(value: unknown): value is Exclude<InstallPlace, "live"> {
+  return value === "test" || value === "sandbox";
+}
+
 function installLink(env: Env, place: InstallPlace): string | undefined {
   if (place === "live") return env.STRIPE_APP_INSTALL_URL;
   if (place === "test") return env.STRIPE_APP_TEST_INSTALL_URL;

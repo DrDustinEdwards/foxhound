@@ -26,7 +26,7 @@ type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 // allowed_redirect_uris), with a one-time code. The code is exchanged for the install's tokens, which are recorded as
 // the signed-in person's ask to link (requestLink); nothing is attached until the merchant confirms in the app in
 // Stripe as that person (app/lib/stripe-app/link.server.ts).
-// - A state (/connect minted it) must match the HttpOnly cookie and name the signed-in owner, as before.
+// - A state (/connect minted it) must match the HttpOnly cookie and name the signed-in person.
 // - No state (an install that did not start on /connect): the code is exchanged and becomes the signed-in person's ask.
 // - Nobody signed in: the code is exchanged and held for this browser (held-install.server.ts) until someone signs in
 //   or signs up here and comes back to this address, which then takes it as theirs.
@@ -47,41 +47,27 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         (tokens) => tokens.publishableKey,
         () => undefined,
       );
-      return withoutState(env, session, held.install, held.stripeToken, publishableKey);
+      return forPerson(env, session, held.install, held.stripeToken, publishableKey);
     }
     return bounce("no_code");
   }
 
-  let grant: Awaited<ReturnType<typeof exchangeAppCode>>;
-  let sealed: string;
+  // Started on /connect: the state must be the one minted for this person in this browser, before the code is spent.
   if (session && state !== null) {
-    // Started on /connect: the state and the owner are checked before the code is spent.
     const minted = verifyConnectState(state, readOAuthStateCookie(request));
     if (minted?.action !== CONNECT_ACTION || minted.userId !== session.user.id) {
       return bounce("invalid_state");
     }
-    const memberships = await listMemberships(getDb(env), session.user.id);
-    const active = resolveActiveMembershipFrom(
-      memberships,
-      session.session.activeAccountId ?? null,
-    );
-    if (!active) return bounce("no_account");
-    if (active.role !== MEMBER_ROLE.OWNER) return bounce("owner_required");
-    try {
-      grant = await exchangeAppCode(env, code);
-      sealed = await sealTokens(env, grant.tokens);
-    } catch (err) {
-      return exchangeFailed(err);
-    }
-    const install = { stripeAccountId: grant.stripeUserId, livemode: grant.livemode };
-    return askToLink(env, session, memberships, install, sealed, grant.tokens.publishableKey);
   }
-
+  let grant: Awaited<ReturnType<typeof exchangeAppCode>>;
+  let sealed: string;
   try {
     grant = await exchangeAppCode(env, code);
     sealed = await sealTokens(env, grant.tokens);
   } catch (err) {
-    return exchangeFailed(err);
+    // Only the message, never the error object: it can carry request context. The message holds no code or token.
+    console.error("stripe app install failed:", errorMessage(err));
+    return bounce("token_exchange_failed");
   }
   const install = { stripeAccountId: grant.stripeUserId, livemode: grant.livemode };
   if (!session) {
@@ -90,12 +76,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       await holdInstall(env, install, sealed),
     );
   }
-  return withoutState(env, session, install, sealed, grant.tokens.publishableKey);
+  return forPerson(env, session, install, sealed, grant.tokens.publishableKey);
 }
 
-/** An exchanged install with no /connect state behind it, for the signed-in person. A live install needs an account
- *  they own; with none yet it is held while they name one on /connect, which sends them back here. */
-async function withoutState(
+/** An exchanged install, for the signed-in person. A live install joins their active account, which they must own;
+ *  with no account yet it is held while they name one on /connect, which sends them back here. A test install makes
+ *  or rejoins a test account of their own. */
+async function forPerson(
   env: Env,
   session: Session,
   install: AppInstall,
@@ -157,12 +144,6 @@ async function askToLink(
   const where = new URLSearchParams({ installed: "1", stripe: install.stripeAccountId });
   if (!install.livemode) where.set("test", "1");
   return leave(`/connect?${where}`);
-}
-
-function exchangeFailed(err: unknown): Response {
-  // Only the message, never the error object: it can carry request context. The message holds no code or token.
-  console.error("stripe app install failed:", errorMessage(err));
-  return bounce("token_exchange_failed");
 }
 
 /** Every way out of here ends the install attempt, so each clears the state cookie, and the held-install cookie unless

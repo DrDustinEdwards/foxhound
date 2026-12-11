@@ -117,6 +117,20 @@ const claims = () =>
     )
     .all();
 
+/** The held-install cookie a response set, as a Cookie header's text, or null when it set none or cleared it. */
+const heldCookie = (res: Response) => {
+  const set = res.headers.getSetCookie().find((c) => c.startsWith("__Host-fh_held_install="));
+  const pair = set?.split(";")[0] ?? "";
+  return pair.endsWith("=") || !pair ? null : pair;
+};
+const held = () =>
+  sqlite
+    .prepare(
+      "SELECT stripe_user_id AS u, livemode AS l, stripe_token AS t FROM stripe_app_held_installs",
+    )
+    .all();
+const SIGN_IN_TO_TAKE = `/login?next=${encodeURIComponent("/stripe-app/installed")}`;
+
 describe("finishing a Stripe App install", () => {
   it("records the owner's ask with the install's sealed tokens, and attaches nothing", async () => {
     signIn("u_owner", "a1");
@@ -146,14 +160,16 @@ describe("finishing a Stripe App install", () => {
     expect(claims()).toEqual([]);
   });
 
-  it("sends Stripe's refusal, a missing code, a stranger, a member and a person with no account back to /connect", async () => {
+  it("sends Stripe's refusal, a missing code and a member's live install back to /connect, and holds a live install while a person with no account names one", async () => {
     signIn("u_owner", "a1");
     expect(where(await installed({ error: "access_denied" }))).toBe("/connect?error=denied");
     expect(where(await installed({ code: null }))).toBe("/connect?error=no_code");
     signIn("u_member", "a1");
     expect(where(await installed())).toBe("/connect?error=owner_required");
     signIn("u_none", null);
-    expect(where(await installed())).toBe("/connect?error=no_account");
+    expect(where(await installed())).toBe("/connect");
+    expect(held()).toHaveLength(1);
+    expect(claims()).toEqual([]);
   });
 
   it("reports a code Stripe refused, and another account's install, without recording a claim", async () => {
@@ -250,20 +266,6 @@ describe("finishing a Stripe App install", () => {
   });
 });
 
-/** The held-install cookie a response set, as a Cookie header's text, or null when it set none or cleared it. */
-const heldCookie = (res: Response) => {
-  const set = res.headers.getSetCookie().find((c) => c.startsWith("__Host-fh_held_install="));
-  const pair = set?.split(";")[0] ?? "";
-  return pair.endsWith("=") || !pair ? null : pair;
-};
-const held = () =>
-  sqlite
-    .prepare(
-      "SELECT stripe_user_id AS u, livemode AS l, stripe_token AS t FROM stripe_app_held_installs",
-    )
-    .all();
-const SIGN_IN_TO_TAKE = `/login?next=${encodeURIComponent("/stripe-app/installed")}`;
-
 describe("an install that did not start on /connect (a code with no state)", () => {
   it("is exchanged at once and held for the signed-out browser, and becomes the ask of whoever signs in there", async () => {
     const res = await installed({ state: null });
@@ -341,12 +343,20 @@ describe("an install that did not start on /connect (a code with no state)", () 
     expect(named.headers.get("location")).toBe("/stripe-app/installed");
   });
 
-  it("refuses a member's live install, and keeps a stranger's state from passing as none", async () => {
+  it("refuses a member's live install, takes a member's test install, and keeps a stranger's state from passing as none", async () => {
     signIn("u_member", "a1");
     expect(where(await installed({ state: null }))).toBe("/connect?error=owner_required");
     signIn("u_owner", "a1");
     expect(where(await installed({ state: "{}" }))).toBe("/connect?error=invalid_state");
     expect(claims()).toEqual([]);
+    // A test install gets a test account of the member's own, so it needs no ownership of theirs.
+    harness.grant = {
+      stripeUserId: "acct_t",
+      livemode: false,
+      tokens: { access: "a", refresh: "r", expiresAt: 1 },
+    };
+    signIn("u_member", "a1");
+    expect(where(await installed())).toBe("/connect?installed=1&stripe=acct_t&test=1");
   });
 });
 
