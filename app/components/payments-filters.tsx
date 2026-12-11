@@ -48,8 +48,16 @@ export function PaymentsFilters({
       setSearch(filters.search);
     }
   }, [filters.search]);
-  // The selects and radios show the address; the filter bar submits each change, so React's
-  // onChange has nothing to do.
+  // The status radio holds the pick until the address catches up: a controlled radio that ignored the
+  // click would snap back before the browser fires the change the filter bar submits on.
+  // A new address (the pick landing, Clear) resets it.
+  const [status, setStatus] = useState(filters.status);
+  const [statusAddress, setStatusAddress] = useState(filters.status);
+  if (statusAddress !== filters.status) {
+    setStatusAddress(filters.status);
+    setStatus(filters.status);
+  }
+  // The selects show the address; the filter bar submits each change, so React's onChange has nothing to do.
   const followsAddress = () => undefined;
   function onFilterSubmit(e: FormEvent<HTMLFormElement>) {
     sentSearch.current = search.trim();
@@ -115,8 +123,8 @@ export function PaymentsFilters({
                     legend="Filter by status"
                     hideLegend
                     name="status"
-                    value={filters.status}
-                    onChange={followsAddress}
+                    value={status}
+                    onChange={setStatus}
                     options={STATUS_PILLS.map((pill) => ({
                       value: pill.value,
                       label: (
