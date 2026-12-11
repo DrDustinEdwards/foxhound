@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { failedPayments, recoverySteps } from "~/db/schema";
@@ -7,6 +7,7 @@ import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
 import {
   listBillableRecoveredForRoi,
+  listExecutedEmailSteps,
   listUpcomingSteps,
   listRecoveredWithFailureContext,
 } from "~/lib/recovery/dashboard-queries.server";
@@ -32,6 +33,32 @@ describe("listBillableRecoveredForRoi", () => {
     // Billable is strictly a subset: every recovered payment exists in the
     // unfiltered set, but not every recovered payment clears the billable bar.
     expect(billable.length).toBeLessThan(allRecovered.length);
+  });
+});
+
+describe("listExecutedEmailSteps", () => {
+  it("counts an email only when it mailed the customer", async () => {
+    const db = await seededDb();
+    const sent = await listExecutedEmailSteps(db, DEMO_ACCOUNT_ID);
+    expect(sent.length).toBeGreaterThan(4);
+    // Four emails the count holds now, the same four on every run.
+    const steps = await db
+      .select({ id: recoverySteps.id })
+      .from(recoverySteps)
+      .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
+      .where(
+        sql`${recoverySteps.accountId} = ${DEMO_ACCOUNT_ID} and ${recoverySteps.stepType} like 'email_%' and ${recoverySteps.result} = 'email_sent' and ${failedPayments.isRenewalNoise} = 0`,
+      )
+      .orderBy(recoverySteps.id)
+      .limit(4);
+    expect(steps).toHaveLength(4);
+    // A failed send, one held because the account's emails are off, and a canceled one mailed no one. A step
+    // that ran and has no result yet still counts.
+    const results = ["email_failed", "email_skipped_sends_off", "cancelled", null];
+    for (const [i, result] of results.entries()) {
+      await db.update(recoverySteps).set({ result }).where(eq(recoverySteps.id, steps[i].id));
+    }
+    expect(await listExecutedEmailSteps(db, DEMO_ACCOUNT_ID)).toHaveLength(sent.length - 3);
   });
 });
 

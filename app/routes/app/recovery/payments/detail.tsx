@@ -58,6 +58,9 @@ import {
 import { NO_CUSTOMER_EMAIL, customerLine, paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { RecoveryTimeline } from "~/components/payment-timeline";
 import { noindexMeta } from "~/lib/seo/meta";
+import { appOrigin } from "~/lib/app-origin";
+import { signCardUpdateToken } from "~/lib/card-update/token";
+import { CARD_UPDATE_PATH } from "~/lib/email/constants";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
@@ -65,7 +68,7 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 export const meta = noindexMeta("Payment detail - Foxhound");
 
 export async function loader({ context, params }: Route.LoaderArgs) {
-  const { auth, db } = accountScope(context);
+  const { env, auth, db } = accountScope(context);
   const detail = await getFailedPaymentDetail(db, auth.membership.accountId, params.id);
   if (!detail) throw new Response("Not Found", { status: 404 });
   const category = detail.failedPayment.declineCategory;
@@ -95,7 +98,16 @@ export async function loader({ context, params }: Route.LoaderArgs) {
         nowMs,
       ).catch(() => null)
     : null;
-  return { ...detail, steps, nextStepLabel, canResend, nowMs, prediction };
+  // The link Foxhound's emails carry, for the merchant to send by hand or to see what the customer sees: a test
+  // account mails no one, so this is the only way to that page there. The demo's payments are not real.
+  const customerLink =
+    detail.failedPayment.status === "active" && !auth.isDemo
+      ? `${appOrigin(env)}${CARD_UPDATE_PATH}/${await signCardUpdateToken(env, {
+          failedPaymentId: detail.failedPayment.id,
+          accountId: auth.membership.accountId,
+        })}`
+      : null;
+  return { ...detail, steps, nextStepLabel, canResend, nowMs, prediction, customerLink };
 }
 
 export async function action({ context, params, request }: Route.ActionArgs) {
@@ -239,6 +251,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
     estimatedLtvCents,
     openDisputes,
     nextStepLabel,
+    customerLink,
     canResend,
     nowMs,
     prediction,
@@ -309,6 +322,11 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
                   </CopyButton>
                 </>
               )}
+              {customerLink ? (
+                <CopyButton text={customerLink} size="xs">
+                  Copy the customer's payment link
+                </CopyButton>
+              ) : null}
               <span>&middot; {paymentKindLabel(failedPayment.kind)}</span>
               {failedPayment.planName ? <span>&middot; {failedPayment.planName}</span> : null}
             </div>

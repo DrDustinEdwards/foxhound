@@ -25,6 +25,7 @@ import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 import { processEmailJob, type EmailSendStatus } from "~/lib/email/dispatch";
 import { signUnsubscribeToken } from "~/lib/email/unsubscribe-token";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
+import { tookEffectResult } from "~/lib/recovery/dashboard-queries.server";
 
 import {
   DIGEST_TEMPLATE,
@@ -188,6 +189,7 @@ export async function collectDigestNumbers(
         isNotNull(recoverySteps.executedAt),
         likeStartsWith(recoverySteps.stepType, "email_"),
         gte(recoverySteps.executedAt, windowStart),
+        tookEffectResult(),
       ),
     ),
     countRows(

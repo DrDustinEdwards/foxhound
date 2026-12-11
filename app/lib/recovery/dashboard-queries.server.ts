@@ -13,6 +13,7 @@ import {
   inArray,
   isNull,
   lte,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -20,6 +21,7 @@ import {
 import { inList, likeStartsWith } from "@dustinedwards/site-runtime/d1";
 import { byAccountActive } from "~/db/scope";
 import { stepPendingCondition } from "~/lib/cron/due-steps";
+import { NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
 import { activePrimaryConnectionWhere } from "~/lib/stripe/connections.server";
 import { billableRecoveryRowConditions, exemptionDidNotForgiveRecovery } from "~/db/billable";
 import {
@@ -170,16 +172,15 @@ export async function countFailuresByCustomer(
   return counts;
 }
 
-// `result != 'cancelled'` is NOT the same as "not canceled" in SQL: for a row whose result IS NULL
-// the comparison evaluates to NULL, which a WHERE clause treats as false, so the row is dropped. An
-// executed step that has not yet recorded a result is a legitimately counted send, so it must
-// survive.
-export function notCancelledResult(): SQL {
-  return sql`(${recoverySteps.result} is null or ${recoverySteps.result} != 'cancelled')`;
+// A step that ran and took effect (NO_EFFECT_RESULTS). A bare `result not in (...)` would drop a row whose result IS
+// NULL, because SQL reads that comparison as NULL: an executed step that has not yet recorded a result is a
+// legitimately counted send, so it must survive.
+export function tookEffectResult(): SQL {
+  return or(isNull(recoverySteps.result), notInArray(recoverySteps.result, NO_EFFECT_RESULTS))!;
 }
 
 /**
- * Executed, non-canceled email steps (renewal noise excluded), with the decline category of their
+ * Email steps that mailed the customer (renewal noise excluded), with the decline category of their
  * failed payment.
  */
 export async function listExecutedEmailSteps(
@@ -209,7 +210,7 @@ export async function listExecutedEmailSteps(
         eq(failedPayments.isRenewalNoise, false),
         likeStartsWith(recoverySteps.stepType, "email_"),
         sql`${recoverySteps.executedAt} is not null`,
-        notCancelledResult(),
+        tookEffectResult(),
       ),
     );
   return rows.map((r) => ({ ...r, declineCategory: r.declineCategory as DeclineCategory }));
