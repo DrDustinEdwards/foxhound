@@ -1,6 +1,6 @@
 import { Box } from "@stripe/ui-extension-sdk/ui";
 
-import type { Amount } from "../lib/foxhound";
+import type { Amount } from "../../../app/lib/stripe-app/panel-types";
 
 /** One currency's amount in its own minor unit (cents, or whole yen), formatted for the Dashboard's locale. */
 export function formatAmount({ currency, cents }: Amount, locale?: string): string {

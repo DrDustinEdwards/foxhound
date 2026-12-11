@@ -34,6 +34,7 @@ import type {
   PanelPayment,
   PanelRecovery,
   PanelStep,
+  PanelSummary,
 } from "./panel-types";
 
 /** How many of a customer's recoveries and disputes a panel lists, newest first. */
@@ -73,7 +74,11 @@ const ofConnection = (column: SQLiteColumn, scope: PanelScope): SQL =>
 
 /** The home view's figures for the caller's connection, by the console's own rules: the recovery rate is
  *  recoveryFunnel's, the dispute counts openDisputesWhere and disputesDueSoonWhere. Money is one entry per currency. */
-export async function summaryFigures(db: Db, scope: PanelScope, nowMs: number) {
+export async function summaryFigures(
+  db: Db,
+  scope: PanelScope,
+  nowMs: number,
+): Promise<Omit<PanelSummary, "livemode" | "disputesDueSoonHours">> {
   const { accountId } = scope;
   const [failures, recoveredThisMonth, openDisputeCount, disputesDueSoonCount] = await Promise.all([
     db

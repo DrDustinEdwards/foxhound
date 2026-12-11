@@ -330,8 +330,10 @@ describe("/api/stripe-app/*", () => {
   });
 
   it("answers 404 for a path it does not serve and 405 for a GET", async () => {
-    const other = "/api/stripe-app/nope";
-    expect((await stripeAppReply(post(body, ""), env, other)).status).toBe(404);
+    // An Object.prototype name is no route either.
+    for (const other of ["/api/stripe-app/nope", "/api/stripe-app/toString"]) {
+      expect((await stripeAppReply(post(body, ""), env, other)).status, other).toBe(404);
+    }
     expect(
       (await stripeAppReply(new Request(`https://foxhoundapp.com${PATH}`), env, PATH)).status,
     ).toBe(405);

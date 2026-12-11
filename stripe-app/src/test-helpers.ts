@@ -51,7 +51,6 @@ export const summary = {
   disputesDueSoonHours: 48,
 };
 
-/** Type the link code into the panel's field, as the person does before pressing Confirm. */
 /** The approve link the mocked createOAuthState (test-setup.ts) makes for the default mock context: test mode. */
 export const APPROVE_URL =
   "https://foxhoundapp.com/stripe-app/authorize?stripe_account=acct_1234&mode=test&state=st_1&code_challenge=ch_1&code_challenge_method=S256&redirect_uri=https%3A%2F%2Fdashboard.stripe.com%2Ftest%2Fapps-oauth%2Ffoxhound";

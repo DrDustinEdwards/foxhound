@@ -18,7 +18,6 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { backfillConnection } from "~/lib/webhooks/missed-events.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
-
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 
 import {
@@ -38,6 +37,7 @@ import {
   summaryFigures,
   type PanelScope,
 } from "./objects.server";
+import type { PanelErrorCode, PanelStatus, PanelSummary } from "./panel-types";
 
 const STRIPE_APP_PREFIX = "/api/stripe-app/";
 
@@ -57,6 +57,9 @@ function reply(body: unknown, status = 200): Response {
     headers: { ...CORS_HEADERS, "Cache-Control": "private, no-store" },
   });
 }
+
+const refuse = (error: PanelErrorCode, status: number, reason?: string) =>
+  reply({ error, reason }, status);
 
 /** Who a verified request speaks for: a Stripe user on a Stripe account, in one mode. */
 interface StripeAppCaller {
@@ -132,7 +135,7 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
       livemode: caller.livemode,
       linkUrl: CONNECT_URL,
       pendingEmail: claim?.email ?? null,
-    });
+    } satisfies PanelStatus);
   }
   const [account] = await getDb(env)
     .select({ name: accounts.name })
@@ -144,7 +147,7 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
     livemode: caller.livemode,
     accountName: account?.name ?? null,
     accountId: resolved.accountId,
-  });
+  } satisfies PanelStatus);
 }
 
 /** The Stripe account's display name as the Dashboard gave it to the app, from the body's account_name. Not signed:
@@ -170,24 +173,21 @@ function claimProof(body: unknown): ClaimProof {
 
 /** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim with the code they got by
  *  approving at /stripe-app/authorize. Only this signed call attaches a Stripe account, so a forwarded link alone
- *  never can. Once attached, the account's last 30 days of
- *  failed payments and disputes are read, so the app's panels have them on the first look. */
+ *  never can. */
 async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: Defer) {
   const result = await confirmLink(env, installOf(caller), {
     stripeUserId: caller.userId,
     accountName: accountName(body),
     proof: claimProof(body),
   });
-  if (!result) return reply({ error: "no_pending_link" }, 409);
-  if ("wrongCode" in result) {
-    return reply(result.left > 0 ? { error: "wrong_code" } : { error: "code_locked" }, 409);
-  }
-  if (!result.ok) return reply({ error: "link_refused", reason: result.plan.kind }, 409);
-  // The answer waits for that read, so the panels the merchant sees next already hold their failed payments and
-  // disputes rather than zeros; a long history stops holding the answer after BACKFILL_WAIT_MS and finishes behind it.
+  if (!result) return refuse("no_pending_link", 409);
+  if ("wrongCode" in result) return refuse(result.left > 0 ? "wrong_code" : "code_locked", 409);
+  if (!result.ok) return refuse("link_refused", 409, result.plan.kind);
+  // The answer waits for the account's history (its last 30 days of failed payments and disputes), so the panels the
+  // merchant sees next are not zeros. A long history stops holding the answer after BACKFILL_WAIT_MS and finishes
+  // behind it; the link stands whatever the read did.
   const history = backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date());
   defer(history);
-  // The wait gives up at its time limit and the answer goes out: the link stands whatever the read did.
   await withTimeout(history, BACKFILL_WAIT_MS).catch(() => {});
   return status(env, caller);
 }
@@ -195,11 +195,10 @@ async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: 
 /** The caller's own connection for a read, or the refusal to send instead. */
 async function linkedScope(env: Env, caller: StripeAppCaller): Promise<PanelScope | Response> {
   const resolved = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
-  return resolved ? panelScope(getDb(env), resolved) : reply({ error: "not_linked" }, 409);
+  return resolved ? panelScope(getDb(env), resolved) : refuse("not_linked", 409);
 }
 
-/** POST /api/stripe-app/summary: the headline figures of the caller's connection for the app's home view, by the
- *  console's rules (summaryFigures), money one entry per currency. */
+/** POST /api/stripe-app/summary: the headline figures of the caller's connection for the app's home view. */
 async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
   const scope = await linkedScope(env, caller);
   if (scope instanceof Response) return scope;
@@ -207,7 +206,7 @@ async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
     livemode: caller.livemode,
     ...(await summaryFigures(getDb(env), scope, Date.now())),
     disputesDueSoonHours: DISPUTE_URGENT_HOURS,
-  });
+  } satisfies PanelSummary);
 }
 
 /** The Stripe object a detail panel is open on, from the body's object_id. Every read under it is scoped to the
@@ -227,7 +226,7 @@ const panelRoute =
   ) =>
   async (env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> => {
     const id = objectId(body, prefixes);
-    if (!id) return reply({ error: "bad_request" }, 400);
+    if (!id) return refuse("bad_request", 400);
     const scope = await linkedScope(env, caller);
     if (scope instanceof Response) return scope;
     return reply(await read(getDb(env), scope, id));
@@ -243,7 +242,7 @@ function disputeIdOf(body: unknown): string | null {
  *  (null when the caller is not one), or the refusal to send instead. */
 async function disputeCall(env: Env, caller: StripeAppCaller, body: unknown) {
   const disputeId = disputeIdOf(body);
-  if (!disputeId) return reply({ error: "bad_request" }, 400);
+  if (!disputeId) return refuse("bad_request", 400);
   const scope = await linkedScope(env, caller);
   if (scope instanceof Response) return scope;
   const owner = await owningCaller(env, scope.accountId, {
@@ -258,7 +257,7 @@ async function dispute(env: Env, caller: StripeAppCaller, body: unknown): Promis
   const call = await disputeCall(env, caller, body);
   if (call instanceof Response) return call;
   const review = await disputeReview(getDb(env), call.scope, call.disputeId, call.owner !== null);
-  return review ? reply(review) : reply({ error: "not_found" }, 404);
+  return review ? reply(review) : refuse("not_found", 404);
 }
 
 /** POST /api/stripe-app/approve: the owner approves the dispute's saved evidence and Foxhound submits it to Stripe,
@@ -267,12 +266,12 @@ async function dispute(env: Env, caller: StripeAppCaller, body: unknown): Promis
 async function approve(env: Env, caller: StripeAppCaller, body: unknown): Promise<Response> {
   const call = await disputeCall(env, caller, body);
   if (call instanceof Response) return call;
-  if (!call.owner) return reply({ error: "not_owner" }, 403);
+  if (!call.owner) return refuse("not_owner", 403);
   const db = getDb(env);
   const detail = await scopedDisputeDetail(db, call.scope, call.disputeId);
-  if (!detail) return reply({ error: "not_found" }, 404);
+  if (!detail) return refuse("not_found", 404);
   const result = await submitOwnerApproval(db, env, call.scope.accountId, detail, call.owner);
-  if (!result.ok) return reply({ error: "approve_failed", reason: result.error }, result.status);
+  if (!result.ok) return refuse("approve_failed", result.status, result.error);
   return reply(await disputeReview(db, call.scope, call.disputeId, true));
 }
 
@@ -289,8 +288,8 @@ const ROUTES: Record<
   })),
   // POST /api/stripe-app/customer: the customer's recoveries and disputes, newest first.
   customer: panelRoute(["cus_"], customerPanel),
-  // POST /api/stripe-app/payment: the disputes on this payment. The page is a payment intent's, or a bare charge's
-  // when the payment was made with the Charges API.
+  // POST /api/stripe-app/payment: this payment's recovery and disputes. The page is a payment intent's, or a bare
+  // charge's when the payment was made with the Charges API.
   payment: panelRoute(["pi_", "ch_", "py_"], paymentPanel),
   dispute,
   approve,
@@ -306,26 +305,26 @@ export async function stripeAppReply(
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   const route = pathname.slice(STRIPE_APP_PREFIX.length);
-  const handler = ROUTES[route];
-  if (!handler) return reply({ error: "not_found" }, 404);
-  if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  // Own keys only: an inherited name such as toString is no route.
+  const handler = Object.hasOwn(ROUTES, route) ? ROUTES[route] : undefined;
+  if (!handler) return refuse("not_found", 404);
+  if (request.method !== "POST") return refuse("method_not_allowed", 405);
   // Fail closed until the app's signing secret is set: nothing here answers an unsigned caller.
   const secret = env.STRIPE_APP_SECRET;
-  if (!secret) return reply({ error: "not_configured" }, 503);
+  if (!secret) return refuse("not_configured", 503);
 
   let body: unknown;
   try {
     body = await readJson(request, BODY_MAX_BYTES);
   } catch (err) {
-    if (err instanceof Response) return reply({ error: "bad_request" }, err.status);
-    return reply({ error: "bad_request" }, 400);
+    return refuse("bad_request", err instanceof Response ? err.status : 400);
   }
   const caller = readSignedFields(body);
-  if (!caller) return reply({ error: "bad_request" }, 400);
+  if (!caller) return refuse("bad_request", 400);
   const signature = request.headers.get("stripe-signature") ?? "";
   const payload = signedPayload(caller, route, objectOf(body));
   if (!(await verifyStripeAppSignature(payload, signature, secret))) {
-    return reply({ error: "invalid_signature" }, 401);
+    return refuse("invalid_signature", 401);
   }
   return handler(env, caller, body, defer);
 }

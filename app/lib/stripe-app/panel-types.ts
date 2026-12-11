@@ -1,6 +1,44 @@
-// The shapes of the Stripe App's detail panels: what /api/stripe-app/invoice, /customer, /payment and /dispute
-// answer. The app in stripe-app/ imports these types as they are, so the two sides cannot drift; this file imports
-// nothing for that reason.
+// What /api/stripe-app/* answers, and the error codes it refuses with. The app in stripe-app/ imports these types as
+// they are, so the two sides cannot drift; this file imports nothing for that reason.
+
+/** Money as the backend sends it: one entry per currency, in the currency's minor unit. */
+export interface Amount {
+  currency: string;
+  cents: number;
+}
+
+/** What /api/stripe-app/status and /confirm answer: whether this Stripe account, in this mode, is linked. */
+export type PanelStatus =
+  | { linked: true; livemode: boolean; accountName: string | null; accountId: string }
+  | { linked: false; livemode: boolean; linkUrl: string; pendingEmail: string | null };
+
+/** What /api/stripe-app/summary answers: the linked connection's headline figures, as the console counts them. */
+export interface PanelSummary {
+  livemode: boolean;
+  recoveredThisMonth: Amount[];
+  recoveryRatePct: number | null;
+  atRisk: Amount[];
+  activeSequenceCount: number;
+  openDisputeCount: number;
+  disputesDueSoonCount: number;
+  /** How near a deadline counts as due soon. */
+  disputesDueSoonHours: number;
+}
+
+/** The `error` of a refusal. link_refused carries the plan's kind as its `reason`, approve_failed Stripe's words. */
+export type PanelErrorCode =
+  | "bad_request"
+  | "invalid_signature"
+  | "method_not_allowed"
+  | "not_found"
+  | "not_configured"
+  | "no_pending_link"
+  | "wrong_code"
+  | "code_locked"
+  | "link_refused"
+  | "not_linked"
+  | "not_owner"
+  | "approve_failed";
 
 export interface PanelRecovery {
   id: string;
