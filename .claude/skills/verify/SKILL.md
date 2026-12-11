@@ -19,7 +19,7 @@ npm ci
 npm run db:migrate
 ```
 
-`db:migrate` applies `drizzle/migrations` to the local D1 under `.wrangler/state` and
+`db:migrate` applies `drizzle/migrations` to the local D1 under `.cloudflare/state` and
 refuses the remote database without `--remote-confirm`, which this skill never passes.
 The demo needs no `.dev.vars`.
 

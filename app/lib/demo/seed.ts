@@ -1,3 +1,4 @@
+import { cronLockOf } from "~/lib/bindings.server";
 import { chunked } from "@dustinedwards/site-runtime/d1";
 import { and, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -493,7 +494,7 @@ export async function ensureDemoSeededWithLock(db: Db, lock: DemoResetLock): Pro
  */
 export async function ensureDemoSeeded(env: Env): Promise<void> {
   const db = getDb(env);
-  const lockNs = env.CRON_LOCK;
+  const lockNs = cronLockOf(env);
   const lock = lockNs.get(lockNs.idFromName(DEMO_RESET_CRON_NAME));
   await ensureDemoSeededWithLock(db, lock);
 }

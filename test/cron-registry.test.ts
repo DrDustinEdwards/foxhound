@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readFileSync } from "node:fs";
-
-import { parseJsonc } from "@dustinedwards/devkit/node";
-
+import config from "../cloudflare.config";
 import { CRON_JOBS, jobsForSchedule } from "~/lib/cron/registry";
 
 import {
@@ -13,13 +10,10 @@ import {
   CRON_SCHEDULE_RECOVERY_TICK,
 } from "~/lib/constants";
 
-// Schedules are read from wrangler.jsonc triggers.crons, so the check fails in both directions.
-const WRANGLER_CRONS: string[] = (() => {
-  const config = parseJsonc(readFileSync("wrangler.jsonc", "utf8")) as {
-    triggers?: { crons?: string[] };
-  };
-  return config.triggers?.crons ?? [];
-})();
+// Schedules are read from the scheduled triggers in cloudflare.config.ts, so the check fails in both directions.
+const WRANGLER_CRONS: string[] = (config.worker.triggers ?? []).flatMap((t) =>
+  t.type === "scheduled" ? [t.schedule] : [],
+);
 
 describe("cron registry", () => {
   it("job names are unique", () => {
@@ -27,7 +21,7 @@ describe("cron registry", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("every job schedule is wired in wrangler triggers.crons", () => {
+  it("every job schedule is wired in the config triggers", () => {
     for (const job of CRON_JOBS) {
       expect(WRANGLER_CRONS, `${job.name} would never fire`).toContain(job.schedule);
     }

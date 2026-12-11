@@ -1,12 +1,11 @@
 import { readFileSync } from "node:fs";
 
-import { parseJsonc } from "@dustinedwards/devkit/node";
-
 import { describe, expect, it } from "vitest";
 
+import config from "../cloudflare.config";
 import * as constants from "~/lib/queue/constants";
 
-// The queue names the worker routes on match the queues wrangler.jsonc consumes; both sides are derived.
+// The queue names the worker routes on match the queues cloudflare.config.ts consumes; both sides are derived.
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
@@ -14,21 +13,10 @@ function read(relativePath: string): string {
   return readFileSync(`${ROOT}/${relativePath}`, "utf8");
 }
 
-const WRANGLER = parseJsonc(read("wrangler.jsonc")) as {
-  queues?: {
-    consumers?: {
-      queue: string;
-      max_retries?: number;
-      max_batch_size?: number;
-      retry_delay?: number;
-      dead_letter_queue?: string;
-    }[];
-    producers?: { queue: string; binding: string }[];
-  };
-};
-
-const WRANGLER_CONSUMERS = WRANGLER.queues?.consumers ?? [];
-const WRANGLER_QUEUES = WRANGLER_CONSUMERS.map((c) => c.queue);
+const WRANGLER_CONSUMERS = (config.worker.triggers ?? []).flatMap((t) =>
+  t.type === "queue" ? [t] : [],
+);
+const WRANGLER_QUEUES = WRANGLER_CONSUMERS.map((c) => c.name);
 
 /** Every queue name the worker routes on, derived from the `batch.queue === CONSTANT` comparisons
  *  in both files that route, with the constant resolved to its value. */
@@ -49,24 +37,24 @@ describe("queue consumers", () => {
     for (const queue of ROUTED_QUEUE_NAMES) {
       expect(
         WRANGLER_QUEUES,
-        `${queue} is routed in the worker and has no wrangler consumer, so that arm is unreachable`,
+        `${queue} is routed in the worker and has no consumer in cloudflare.config.ts, so that arm is unreachable`,
       ).toContain(queue);
     }
     for (const queue of WRANGLER_QUEUES) {
       expect(
         ROUTED_QUEUE_NAMES,
-        `${queue} has a wrangler consumer and nothing branches on it, so its messages are acked and dropped`,
+        `${queue} has a consumer in cloudflare.config.ts and nothing branches on it, so its messages are acked and dropped`,
       ).toContain(queue);
     }
   });
 
   it("a dead_letter_queue named on any consumer is itself consumed", () => {
     for (const consumer of WRANGLER_CONSUMERS) {
-      if (!consumer.dead_letter_queue) continue;
+      if (!consumer.deadLetterQueue) continue;
       expect(
         WRANGLER_QUEUES,
-        `${consumer.queue} dead-letters into ${consumer.dead_letter_queue}, which nothing consumes`,
-      ).toContain(consumer.dead_letter_queue);
+        `${consumer.name} dead-letters into ${consumer.deadLetterQueue}, which nothing consumes`,
+      ).toContain(consumer.deadLetterQueue);
     }
   });
 
@@ -74,7 +62,7 @@ describe("queue consumers", () => {
     for (const [queue, retries] of [
       [constants.AUDIT_QUEUE_NAME, constants.AUDIT_QUEUE_MAX_RETRIES],
     ] as const) {
-      expect(WRANGLER_CONSUMERS.find((c) => c.queue === queue)?.max_retries, queue).toBe(retries);
+      expect(WRANGLER_CONSUMERS.find((c) => c.name === queue)?.maxRetries, queue).toBe(retries);
     }
   });
 });

@@ -15,7 +15,7 @@ governed by `SCHEMA.md` in Capsid (namespace `foxhound`).
 | `app/db/index.ts`       | Data-layer entry point; import from `~/db`.                                                                                                                   |
 | `app/lib/constants.ts`  | Centralized fees, maturity window, canon enum value sets.                                                                                                     |
 | `drizzle.config.ts`     | drizzle-kit config (generate only).                                                                                                                           |
-| `drizzle/migrations/`   | Generated SQL migrations + drizzle meta. Applied by wrangler.                                                                                                 |
+| `drizzle/migrations/`   | Generated SQL migrations + drizzle meta. Applied by cf.                                                                                                       |
 
 ## Conventions (SCHEMA.md)
 
@@ -31,22 +31,22 @@ governed by `SCHEMA.md` in Capsid (namespace `foxhound`).
 
 ## Migrations
 
-Migrations are Drizzle-generated and applied with wrangler (which tracks applied
+Migrations are Drizzle-generated and applied with cf (which tracks applied
 state in a `d1_migrations` table; `migrations_dir` is set per-database in
-`wrangler.jsonc`).
+`cloudflare.config.ts`).
 
 ```bash
 # 1. regenerate after any app/db/schema/ change
 npm run db:generate
 
-# 2. apply (idempotent; wrangler skips already-applied migrations)
+# 2. apply (idempotent; cf skips already-applied migrations)
 npm run db:migrate                        # LOCAL database only. Safe default.
 npm run db:migrate -- --remote-confirm    # REMOTE, i.e. PRODUCTION. Deliberate.
 ```
 
 Corrected 2026-08-11. This section previously named `db:migrate:staging` and
 `db:migrate:production`, and passed `--env staging` / `--env production`.
-**Neither script exists, and neither `--env` does either**: `wrangler.jsonc`
+**Neither script exists, and neither `--env` does either**: `cloudflare.config.ts`
 declares a single environment with no `env.*` blocks. Following the old
 instructions produced a script-not-found error, and the natural recovery was to
 reach for the one script that did exist, which was an unguarded `--remote`
@@ -54,7 +54,7 @@ against live data.
 
 **Read this before running the remote form.** The database bound as `DB` is
 named `foxhound` and **is the production database**. The single-environment
-`wrangler.jsonc` binds it to the Worker serving foxhoundapp.com. Since ruling 301
+`cloudflare.config.ts` binds it to the Worker serving foxhoundapp.com. Since ruling 301
 the name simply matches the thing: there is no leftover label to read past and no
 second database to confuse it with. Every `--remote` command naming `foxhound`
 writes to production.
@@ -80,7 +80,7 @@ line item per recovery/dispute (structural no-double-billing); FKs are declared 
 - Code binding: `DB`.
 - D1 databases: `foxhound` (`3ad240ed-de30-4684-a181-1da33ea08b65`), the live
   one. Every earlier database is GONE, measured unreachable by id 2026-08-15
-  (see the D1 comment in `wrangler.jsonc`): `foxhound-production`
+  (see the D1 comment in `cloudflare.config.ts`): `foxhound-production`
   (`7469d599-8556-4958-aad2-39bddf79b4de`, the pre-rename copy, deleted under
   ruling 303), `foxhound-staging` (`4aa23f57-244e-4e24-850c-66486e7ba92d`) and an
   old empty `foxhound-production` (`ae406c63-ede5-4031-b5fc-2e821565ac19`).
@@ -90,7 +90,7 @@ line item per recovery/dispute (structural no-double-billing); FKs are declared 
   it with, so the doc briefly asserted that the live database was also bound
   nowhere.
 - **`foxhound` is the live production database.** It is the only D1 bound
-  in `wrangler.jsonc`, which declares a single environment, and that Worker
+  in `cloudflare.config.ts`, which declares a single environment, and that Worker
   serves foxhoundapp.com. The name no longer needs reading past: the inversion
   this section used to warn about is what ruling 301 removed. Treat the
   truth.

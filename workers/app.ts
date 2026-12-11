@@ -31,7 +31,7 @@ import { handleQueueBatch } from "~/lib/queue/consumer";
 import { FONT_PRELOADS } from "~/lib/preloads";
 import { THEME_COOKIE } from "~/lib/theme";
 
-// Durable Objects exported from the worker entry so wrangler can bind them.
+// Durable Objects exported from the worker entry so cloudflare.config.ts can bind them.
 export { MoneyWriteDurableObject } from "./money-writer";
 export { CronLockDurableObject } from "./cron-lock";
 // The five-minute ticker: runs the "*/5 * * * *" jobs from an alarm, so they
@@ -164,7 +164,7 @@ setPageRenderer(async (path, env) => {
 });
 
 /**
- * THE CACHEABLE ENTRYPOINT (site-runtime ./worker; wrangler.jsonc `exports`). The gateway sends it only an anonymous
+ * THE CACHEABLE ENTRYPOINT (site-runtime ./worker; cloudflare.config.ts `exports`). The gateway sends it only an anonymous
  * read; what a public route answers is stored by the Workers cache under the key the gateway names, with the nonce it
  * was rendered with, which the gateway renews for every reader. Anything else leaves with an edge no-store.
  */
@@ -197,7 +197,7 @@ export class Renderer extends siteRenderer(WorkerEntrypoint<Env>, site) {
 
 // Under Sentry (site-runtime ./sentry) with the shared fetch: the queue consumer and Foxhound's own cron.
 export default siteWorker(site, {
-  // Queue consumer for every queue wrangler.jsonc registers: foxhound-audit and foxhound-email-events (bounces and complaints). Mail itself is sent directly by the job that sends it, not through a queue.
+  // Queue consumer for every queue cloudflare.config.ts registers: foxhound-audit and foxhound-email-events (bounces and complaints). Mail itself is sent directly by the job that sends it, not through a queue.
   async queue(batch, env, ctx) {
     // Arms the five-minute ticker if its alarm is not set (a no-op once it is). The queues run whenever mail is sent or an email event arrives, so this arms the ticker soon after a deploy rather than at the next 03:00 UTC daily run. Off the batch's path: it never throws and is not awaited.
     ctx.waitUntil(ensureCronTickerArmed(env));

@@ -15,9 +15,9 @@ export default defineConfig({
       postcss: fileURLToPath(new URL("./app/lib/recovery/postcss-stub.ts", import.meta.url)),
     },
   },
-  // The Worker bundle (wrangler deploys it unbundled, so wrangler's own minify
-  // does not apply): minified, names kept for stack traces and
-  // err.constructor.name, with source maps for wrangler to upload.
+  // The Worker bundle (cf deploys it unbundled, so no minify of its own
+  // applies): minified, names kept for stack traces and
+  // err.constructor.name, with source maps for cf to upload.
   environments: {
     ssr: {
       build: { minify: true, sourcemap: true, rolldownOptions: { output: { keepNames: true } } },

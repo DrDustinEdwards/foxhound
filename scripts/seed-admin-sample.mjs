@@ -219,7 +219,16 @@ writeFileSync(file, sql);
 try {
   const result = spawnSync(
     "npx",
-    ["wrangler", "d1", "execute", "foxhound", "--local", `--file=${file}`],
+    [
+      "--no-install",
+      "cf",
+      "d1",
+      "raw",
+      "3ad240ed-de30-4684-a181-1da33ea08b65",
+      "--local",
+      "--sql",
+      sql,
+    ],
     {
       stdio: "inherit",
     },

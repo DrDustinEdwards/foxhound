@@ -1,3 +1,4 @@
+import { authRateLimiterOf } from "~/lib/bindings.server";
 import { EMAIL_CONFIRM_PATH, signInOptions } from "@dustinedwards/site-runtime/sign-in";
 import { accountOptions } from "@dustinedwards/site-runtime/sign-in-form";
 // The minimal build: the database is the Drizzle adapter, so Kysely and the
@@ -44,7 +45,7 @@ async function buildAuth(env: Env) {
     },
     // Five sign-in links an hour per address; wrong codes three an hour and ten
     // a day, counted across links.
-    emailLimiter: env.AUTH_RATE_LIMITER,
+    emailLimiter: authRateLimiterOf(env),
     // Each auth event is also a row in auth_events (migration 0068): the
     // security history on /settings/account, /health's spike check and the
     // new-device and recovery notices read it.

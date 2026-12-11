@@ -428,7 +428,7 @@ describe("a client known by its metadata document (CIMD)", () => {
   beforeEach(() => {
     served = doc();
     fetched.length = 0;
-    // The library fetches only under global_fetch_strictly_public (wrangler.jsonc).
+    // The library fetches only under global_fetch_strictly_public (cloudflare.config.ts).
     vi.stubGlobal("Cloudflare", { compatibilityFlags: { global_fetch_strictly_public: true } });
     vi.stubGlobal("fetch", async (url: string) => {
       fetched.push(String(url));

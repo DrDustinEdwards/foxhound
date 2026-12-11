@@ -1,3 +1,4 @@
+import { cronTickerOf } from "~/lib/bindings.server";
 import { ensureTickerArmed } from "@dustinedwards/site-runtime/cron-lock";
 
 import {
@@ -39,5 +40,5 @@ export async function runTickerJobs(env: Env): Promise<void> {
  * logs).
  */
 export function ensureCronTickerArmed(env: Env): Promise<void> {
-  return ensureTickerArmed(env.CRON_TICKER, CRON_TICKER_INSTANCE_NAME);
+  return ensureTickerArmed(cronTickerOf(env), CRON_TICKER_INSTANCE_NAME);
 }

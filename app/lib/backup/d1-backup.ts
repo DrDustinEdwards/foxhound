@@ -59,7 +59,7 @@ const BACKUP_REQUIRED_TABLES = ["accounts", "stripe_connections", "failed_paymen
 function requireBucket(env: Env) {
   if (!env.BACKUPS) {
     throw new Error(
-      "BACKUPS R2 binding is not configured (wrangler.jsonc r2_buckets should bind foxhound-backups)",
+      "BACKUPS R2 binding is not configured (cloudflare.config.ts r2_buckets should bind foxhound-backups)",
     );
   }
   return env.BACKUPS;

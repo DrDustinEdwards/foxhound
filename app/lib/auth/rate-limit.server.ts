@@ -1,3 +1,4 @@
+import { authRateLimiterOf } from "~/lib/bindings.server";
 import { ipKey, limit, mustStop } from "@dustinedwards/site-runtime/rate-limit";
 import { data } from "react-router";
 
@@ -34,13 +35,13 @@ export async function checkAuthLimit(
   request: Request,
   attempt: AuthAttempt,
 ): Promise<AuthLimitRefusal | null> {
-  const shared = await limit(env.AUTH_RATE_LIMITER, ipKey("auth", request).key, AUTH_RULES, {
+  const shared = await limit(authRateLimiterOf(env), ipKey("auth", request).key, AUTH_RULES, {
     onUnavailable: ON_UNAVAILABLE,
   });
   if (mustStop(shared, ON_UNAVAILABLE)) return shared;
   if (attempt !== "signup") return null;
 
-  const signup = await limit(env.AUTH_RATE_LIMITER, ipKey("signup", request).key, SIGNUP_RULES, {
+  const signup = await limit(authRateLimiterOf(env), ipKey("signup", request).key, SIGNUP_RULES, {
     onUnavailable: ON_UNAVAILABLE,
   });
   if (mustStop(signup, ON_UNAVAILABLE)) return signup;

@@ -1,30 +1,22 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
+import config from "../cloudflare.config";
 import { getEnvSanity } from "~/lib/admin/operations.server";
 
-// Derives the truth from wrangler.jsonc so the sanity list can neither claim a binding that is not
+// Derives the truth from cloudflare.config.ts so the sanity list can neither claim a binding that is not
 // declared nor omit one that is.
 
-const WRANGLER = readFileSync("wrangler.jsonc", "utf8");
-
-/** Every binding name wrangler.jsonc actually declares.
- *  D1/KV/queues use `"binding"`, Durable Objects and the email send binding use
- *  `"name"`, so both spellings are collected. Comments are stripped first: this
- *  file is JSONC and its comments discuss binding names at length, which a bare
- *  match would read as declarations. */
+/** Every resource binding cloudflare.config.ts declares: the entries of `worker.env` that are not plain text vars. */
 function declaredBindings(): Set<string> {
-  const withoutComments = WRANGLER.replace(/\/\/[^\n]*/g, "");
-  const names = new Set<string>();
-  for (const m of withoutComments.matchAll(/"(?:binding|name)"\s*:\s*"([A-Z][A-Z0-9_]*)"/g)) {
-    names.add(m[1]);
-  }
-  return names;
+  return new Set(
+    Object.entries(config.worker.env ?? {}).flatMap(([name, binding]) =>
+      binding.type === "text" ? [] : [name],
+    ),
+  );
 }
 
 describe("env sanity: no phantom bindings", () => {
-  it("every row getEnvSanity calls a binding is declared in wrangler.jsonc", () => {
+  it("every row getEnvSanity calls a binding is declared in cloudflare.config.ts", () => {
     const declared = declaredBindings();
     const claimed = getEnvSanity({} as Env)
       .filter((r) => r.kind === "binding")
@@ -33,7 +25,7 @@ describe("env sanity: no phantom bindings", () => {
     expect(phantoms).toEqual([]);
   });
 
-  it("every binding wrangler.jsonc declares appears in the sanity list", () => {
+  it("every binding cloudflare.config.ts declares appears in the sanity list", () => {
     const declared = declaredBindings();
     const claimed = new Set(
       getEnvSanity({} as Env)

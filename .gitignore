@@ -187,3 +187,5 @@ scripts/out/
 # StrykerJS mutation runs (stryker.config.mjs): sandbox and reports, never committed
 .stryker-tmp/
 reports/
+
+.cloudflare/
