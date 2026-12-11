@@ -51,7 +51,8 @@ type LoaderState =
   | { state: "resolved" }
   | { state: "setup_failed" }
   // `amountCents`/`currency` are ABSENT in alert mode: nothing has failed, so there is no amount to name and the subtitle is omitted. Every other string on the page is unchanged between the two modes.
-  | { state: "ready"; amountCents?: number; currency?: string }
+  // `payInvoice` is the hand-paid invoice's mode: the one button opens Stripe's own page for paying that invoice, and no card is collected here.
+  | { state: "ready"; amountCents?: number; currency?: string; payInvoice?: boolean }
   | { state: "done" }
   // RESUBSCRIBE MODE: a separate set of states, because nothing has failed and no card is being collected: the customer canceled, and the one button restarts the subscription on Stripe.
   | { state: "resubscribe"; planName: string | null }
@@ -90,6 +91,8 @@ interface CardUpdateTarget {
   resolved: boolean;
   amountCents?: number;
   currency?: string;
+  /** The invoice is one the customer pays by hand (failed_payments.hand_paid). */
+  handPaid?: boolean;
 }
 
 /** ALERT MODE's target. The alert row carries the customer and the connection the scan found it on, so nothing here depends on a failed payment existing. A soft-deleted alert resolves to nothing and the page renders "invalid", rather than inviting a customer to update a card against a withdrawn warning. */
@@ -180,6 +183,7 @@ async function loadTarget(env: Env, failedPaymentId: string, accountId: string) 
         stripeInvoiceId: failedPayments.stripeInvoiceId,
         amountCents: failedPayments.amountCents,
         currency: failedPayments.currency,
+        handPaid: failedPayments.handPaid,
         stripeConnectionId: failedPayments.stripeConnectionId,
       })
       .from(failedPayments)
@@ -216,6 +220,7 @@ async function resolveTarget(
       resolved: failedPayment.status !== "active",
       amountCents: failedPayment.amountCents,
       currency: failedPayment.currency,
+      handPaid: failedPayment.handPaid,
     };
   }
   if (payload.expiringCardAlertId) {
@@ -351,6 +356,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     state: "ready",
     amountCents: target.amountCents,
     currency: target.currency,
+    payInvoice: target.handPaid === true,
   });
 }
 
@@ -375,6 +381,22 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const connection = target?.connection;
   if (!target || target.resolved || !canReachConnection(connection)) {
     return data({ error: "This payment method link is no longer active." }, { status: 400 });
+  }
+
+  // AN INVOICE THE CUSTOMER PAYS BY HAND goes to Stripe's own page for that invoice, where they pay it with any method
+  // the merchant accepts. No card is collected or stored here and Foxhound charges nothing: the payment is the
+  // customer's own act on Stripe, and invoice.payment_succeeded records the recovery.
+  if (target.handPaid && target.invoiceId) {
+    try {
+      const stripe = await reachConnection(env, connection);
+      const invoice = await stripe.invoices.retrieve(target.invoiceId);
+      if (invoice.status === "open" && invoice.hosted_invoice_url) {
+        return redirect(invoice.hosted_invoice_url);
+      }
+    } catch {
+      // Never log the error object: it can carry request/token context.
+    }
+    return data({ error: "Could not open the invoice. Please try again." }, { status: 502 });
   }
 
   try {
@@ -428,11 +450,14 @@ function CardUpdateFrame({
 export default function CardUpdate({ loaderData, actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   const state = loaderData.state;
+  const payInvoice = loaderData.state === "ready" && loaderData.payInvoice === true;
   const amountLine =
     loaderData.state === "ready" &&
     loaderData.amountCents !== undefined &&
     loaderData.currency !== undefined
-      ? `A recent payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through.`
+      ? payInvoice
+        ? `Your payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through, so the invoice is still open.`
+        : `A recent payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through.`
       : undefined;
   const resubscribeLine =
     loaderData.state === "resubscribe" && loaderData.planName
@@ -478,7 +503,10 @@ export default function CardUpdate({ loaderData, actionData }: Route.ComponentPr
           </Form>
         </CardUpdateFrame>
       ) : (
-        <CardUpdateFrame title="Update your payment method" subtitle={amountLine}>
+        <CardUpdateFrame
+          title={payInvoice ? "Pay your invoice" : "Update your payment method"}
+          subtitle={amountLine}
+        >
           {state === "setup_failed" ? (
             <Alert tone="crit">
               We could not confirm your payment method update. Please try again.
@@ -487,7 +515,7 @@ export default function CardUpdate({ loaderData, actionData }: Route.ComponentPr
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
           <Form method="post">
             <Button type="submit" variant="primary" pending={busy}>
-              {busy ? "Redirecting..." : "Update payment method"}
+              {busy ? "Redirecting..." : payInvoice ? "Pay invoice" : "Update payment method"}
             </Button>
           </Form>
         </CardUpdateFrame>

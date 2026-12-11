@@ -10,6 +10,7 @@ import {
 } from "~/lib/ai/plain-writing";
 import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
 
+import { HAND_PAID_COPY } from "./email-template";
 import { strayContent, voiceSampleLines } from "./voice-samples";
 
 // AI dunning copy in the MERCHANT's brand voice, with no AI tells and no em dashes. The Claude call (`generateDunningEmail`) is inert until ANTHROPIC_API_KEY is set; the rest is pure.
@@ -342,6 +343,15 @@ function categoryGuidance(declineCategory: string): string | null {
       "that the subscription will end, and offer a clean choice: they can let it stop,",
       "or, only if they meant to keep it, add a new payment method using the link.",
       "Keep the tone respectful, brief, and low pressure.",
+    ].join(" ");
+  }
+  if (declineCategory === HAND_PAID_COPY) {
+    return [
+      "IMPORTANT FRAMING: this is an invoice the customer pays themselves. The card they",
+      "tried on the invoice page was declined, so the invoice is still open. Ask them to",
+      "pay the invoice using the link, with another card or payment method. Never say the",
+      "payment will be retried or charged automatically, because it will not be, and do",
+      "not ask them to update a payment method on file, because none is kept.",
     ].join(" ");
   }
   return null;
