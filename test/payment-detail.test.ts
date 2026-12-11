@@ -186,17 +186,34 @@ describe("the action row", () => {
 });
 
 describe("the timeline of a settled payment", () => {
+  // The words of each step's result pill, in order.
+  const pills = (html: string) =>
+    [...html.matchAll(/class="[^"]*cap-pill[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]);
+  const subtitles = (html: string) =>
+    [...html.matchAll(/>(Scheduled|Was scheduled for|Executed) /g)].map((m) => m[1]);
+
   it("says a step that never ran is not needed, where an open payment's is pending", async () => {
     seedPayment({ status: "recovered" });
     seedStep({ id: "s1", scheduledAt: new Date(NOW + DAY) });
     const settled = render(await load());
-    expect(settled).toContain("Not needed");
-    expect(settled).toContain("Was scheduled for");
-    expect(settled).not.toContain("Pending");
+    expect(pills(settled)).toContain("Not needed");
+    expect(pills(settled)).not.toContain("Pending");
+    expect(subtitles(settled)).toEqual(["Was scheduled for"]);
 
     seedPayment({ id: "fp_2" });
     seedStep({ id: "s2", failedPaymentId: "fp_2", scheduledAt: new Date(NOW + DAY) });
-    expect(render(await load("fp_2"))).toContain("Pending");
+    const open = render(await load("fp_2"));
+    expect(pills(open)).toContain("Pending");
+    expect(pills(open)).not.toContain("Not needed");
+    expect(subtitles(open)).toEqual(["Scheduled"]);
+  });
+
+  it("says a canceled step was scheduled, never that it still is", async () => {
+    seedPayment({ status: "recovered" });
+    seedStep({ id: "s1", result: "cancelled", scheduledAt: new Date(NOW + DAY) });
+    const html = render(await load());
+    expect(pills(html)).toContain("Canceled");
+    expect(subtitles(html)).toEqual(["Was scheduled for"]);
   });
 });
 

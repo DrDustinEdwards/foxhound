@@ -19,6 +19,7 @@ import CardUpdate, { loader as pageLoader } from "~/routes/utility/card-update";
 const world = vi.hoisted(() => ({
   db: null as unknown,
   intent: {} as Record<string, unknown>,
+  retrieveError: null as unknown,
   stripeCalls: [] as string[],
   refreshed: [] as unknown[],
   refreshWrites: null as null | (() => void),
@@ -42,7 +43,12 @@ vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
   reachConnection: async (_env: unknown, c: { stripeAccessToken: string }) => {
     world.stripeCalls.push(c.stripeAccessToken);
     return {
-      paymentIntents: { retrieve: async () => world.intent },
+      paymentIntents: {
+        retrieve: async () => {
+          if (world.retrieveError) throw world.retrieveError;
+          return world.intent;
+        },
+      },
       checkout: { sessions: { list: async () => ({ data: world.sessions }) } },
     } as unknown as Stripe;
   },
@@ -105,10 +111,12 @@ const get = (query = "") => new Request(`https://foxhoundapp.com/p/tok${query}`)
 
 beforeEach(() => {
   world.intent = { status: "requires_payment_method", client_secret: "pi_1_secret_x" };
+  world.retrieveError = null;
   world.stripeCalls = [];
   world.refreshed = [];
   world.refreshWrites = null;
   world.sessions = [];
+  vi.restoreAllMocks();
 });
 
 describe("what a PaymentIntent's status makes the page show", () => {
@@ -216,6 +224,59 @@ describe("the loader for a one-time payment kind: payment", () => {
     expect(await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never)).toMatchObject({
       state: "unavailable",
     });
+  });
+});
+
+describe("the log line for a page that cannot take the payment", () => {
+  const reasons = (warn: { mock: { calls: unknown[][] } }) =>
+    warn.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+
+  it("names which thing was missing, with the payment's kind", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await seed({ publishableKey: null });
+    await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never);
+    await seed();
+    world.intent = { status: "requires_payment_method", client_secret: null };
+    await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never);
+    await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT, { invoiceId: "" }) as never);
+    world.sessions = [{ status: "expired", url: null, cancel_url: null }];
+    await oneTimeLoader(env, get(), "tok", target(KIND_CHECKOUT) as never);
+    expect(reasons(warn)).toEqual([
+      {
+        event: "pay_page_unavailable",
+        reason: "no_publishable_key",
+        kind: "payment",
+        stripe: null,
+      },
+      { event: "pay_page_unavailable", reason: "no_client_secret", kind: "payment", stripe: null },
+      { event: "pay_page_unavailable", reason: "no_payment_id", kind: "payment", stripe: null },
+      {
+        event: "pay_page_unavailable",
+        reason: "no_checkout_destination",
+        kind: "checkout",
+        stripe: null,
+      },
+    ]);
+  });
+
+  it("keeps only Stripe's error type and code when Stripe refuses, never its message", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await seed();
+    world.retrieveError = {
+      type: "StripePermissionError",
+      code: "more_permissions_required",
+      message: "The key rk_live_x does not have access to pi_1",
+    };
+    const answer = await oneTimeLoader(env, get(), "tok", target(KIND_PAYMENT) as never);
+    expect(answer).toEqual({ state: "unavailable", merchantName: "Teamflow" });
+    expect(reasons(warn)).toEqual([
+      {
+        event: "pay_page_unavailable",
+        reason: "stripe_error",
+        kind: "payment",
+        stripe: "StripePermissionError (more_permissions_required)",
+      },
+    ]);
   });
 });
 

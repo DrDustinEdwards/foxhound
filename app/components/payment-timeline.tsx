@@ -74,7 +74,7 @@ export function RecoveryTimeline({
                     <p className="fh-tiny fh-quiet">
                       {executed
                         ? `Executed ${formatDate(step.executedAt, { style: "medium" }) ?? ""}`
-                        : `${pending || step.result ? "Scheduled" : "Was scheduled for"} ${formatDate(step.scheduledAt, { style: "medium" }) ?? ""}`}
+                        : `${pending ? "Scheduled" : "Was scheduled for"} ${formatDate(step.scheduledAt, { style: "medium" }) ?? ""}`}
                     </p>
 
                     {showEngagement || showExpander ? (
