@@ -6,6 +6,7 @@
 // body, so the payload is rebuilt from them here and never from the raw body.
 
 import { readJson } from "@dustinedwards/site-runtime/body";
+import { withTimeout } from "@dustinedwards/site-runtime/time";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 
@@ -150,14 +151,7 @@ async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: 
   const history = backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date());
   defer(history);
   // backfillConnection never throws, so neither does the wait: the link stands whatever the read did.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    history,
-    new Promise((done) => {
-      timer = setTimeout(done, BACKFILL_WAIT_MS);
-    }),
-  ]);
-  clearTimeout(timer);
+  await withTimeout(history, BACKFILL_WAIT_MS).catch(() => {});
   return status(env, caller);
 }
 

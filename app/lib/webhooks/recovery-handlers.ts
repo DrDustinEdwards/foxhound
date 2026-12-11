@@ -100,7 +100,7 @@ export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
 }
 
 /**
- * Starts the sequence for a payment parked in stripe_retrying, anchored on this moment rather than
+ * Starts the sequence for a payment parked in stripe_retrying (only ever an invoice Stripe charges itself), anchored on this moment rather than
  * the original failure. KEYED ON THE PAYMENT, NOT THE EVENT, so the payment_failed promotion and
  * the later event that also finds the payment parked cannot each start a sequence for one invoice.
  */
@@ -171,7 +171,7 @@ export async function handleIntake(
         paymentKind: intent.paymentKind,
         ...decline,
         detectedAt: receivedAt,
-        startSequence,
+        sequence: startSequence ? "start" : "wait",
       }),
   });
   return applied ? { status: "applied" } : { status: "duplicate" };

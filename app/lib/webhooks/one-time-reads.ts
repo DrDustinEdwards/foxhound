@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 
+import { CLOSED_STATUSES } from "~/lib/card-update/payment-intent-state";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { KIND_CHECKOUT, KIND_PAYMENT, type PaymentKind } from "~/lib/recovery/payment-kind";
 import { asId } from "~/lib/stripe/ids";
@@ -26,9 +27,6 @@ function expandedCharge(paymentIntent: Stripe.PaymentIntent): Stripe.Charge | nu
   const charge = paymentIntent.latest_charge;
   return charge && typeof charge !== "string" ? charge : null;
 }
-
-/** PaymentIntent statuses with nothing left for a customer to pay. */
-const CLOSED_STATUSES = new Set(["succeeded", "canceled", "processing", "requires_capture"]);
 
 export type OneTimeFailure =
   | { skip: "invoice_payment" | "payment_closed" }

@@ -121,11 +121,6 @@ export async function oneTimeLoader(
   target: OneTimeTarget,
 ): Promise<OneTimeState> {
   const url = new URL(request.url);
-  // Stripe.js returns the customer with the PaymentIntent's client secret in the query. It is dropped here, so it
-  // is never left in the address bar, history or a Referer; `returned` stands in for it.
-  if (url.searchParams.has("payment_intent_client_secret")) {
-    throw redirect(`/p/${token}?returned=1`);
-  }
   const returned = url.searchParams.get("returned") === "1";
   const amountCents = target.amountCents ?? 0;
   const currency = target.currency ?? "usd";

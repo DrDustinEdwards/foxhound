@@ -102,18 +102,13 @@ function amountOf(cents: number, currency: string | null | undefined, runCurrenc
   return { currency: (currency ?? runCurrency).toLowerCase(), cents };
 }
 
-/** Totals per currency through the one money-total path, in code order; a zero total adds no line. */
-function totalsOf(amounts: Amount[]): MoneyTotals {
-  return nonZeroTotals(amounts);
-}
-
 /** The figure in one currency, for the single-number columns. */
 function inCurrency(totals: MoneyTotals, currency: string): number {
   return totals.find((t) => t.currency === currency)?.cents ?? 0;
 }
 
 function counted(count: number, amounts: Amount[], runCurrency: string): CountedMoney {
-  const totals = totalsOf(amounts);
+  const totals = nonZeroTotals(amounts);
   return { count, totalCents: inCurrency(totals, runCurrency), totals };
 }
 
@@ -154,7 +149,7 @@ function computeFailedPayments(failed: FailedPayment[], runCurrency: string): Fa
   const byCategory = zeroByCategory();
   const byCategoryTotals = {} as Record<DeclineCategory, MoneyTotals>;
   for (const key of Object.keys(byCategory) as DeclineCategory[]) {
-    byCategoryTotals[key] = totalsOf(byCategoryAmounts[key]);
+    byCategoryTotals[key] = nonZeroTotals(byCategoryAmounts[key]);
     byCategory[key] = inCurrency(byCategoryTotals[key], runCurrency);
   }
   const { totalCents, totals } = counted(failed.length, amounts, runCurrency);
@@ -179,7 +174,7 @@ function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): Fai
 }
 
 /** A one-time payment's decline code: the issuer's reason, else Stripe's error code (pickDeclineCode). */
-export function oneTimeDeclineCode(payment: AuditOneTimePayment): string | null {
+function oneTimeDeclineCode(payment: AuditOneTimePayment): string | null {
   const error = payment.last_payment_error;
   return pickDeclineCode([error?.decline_code, error?.code]);
 }
@@ -339,7 +334,7 @@ function computeHealth(
   }
 
   const denominator = subscriptions.length > 0 ? subscriptions.length : 1;
-  const mrrTotals = totalsOf(mrr);
+  const mrrTotals = nonZeroTotals(mrr);
   const arrTotals = mrrTotals.map((t) => ({
     currency: t.currency,
     cents: t.cents * 12,

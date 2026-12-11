@@ -19,12 +19,7 @@ import type { DeclineCategory } from "~/lib/constants";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { buildRecoveryStepInserts } from "~/lib/engine/intake";
 import type { ResolvedAttribution } from "~/lib/recovery/attribution";
-import {
-  chargedByFoxhound,
-  isOneTimePayment,
-  KIND_INVOICE,
-  type PaymentKind,
-} from "~/lib/recovery/payment-kind";
+import type { PaymentKind } from "~/lib/recovery/payment-kind";
 import { buildRecoveryBatch, type RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { planRecoverySteps } from "~/lib/recovery/schedule";
 import { buildStopRecoveryBatch } from "~/lib/recovery/manual-action-batches.server";
@@ -113,23 +108,22 @@ export interface IntakeBatchInput {
   currency: string;
   declineCode: string | null;
   declineCategory: DeclineCategory;
-  /** What failed (failed_payments.kind), "invoice" when absent. Any other kind is planned without retries. */
-  paymentKind?: PaymentKind;
+  /** What failed (failed_payments.kind). Only an invoice Stripe charges itself is planned with retries. */
+  paymentKind: PaymentKind;
   /** When Foxhound first saw this payment fail. Recorded once and never moved,
    *  including when the sequence is planned later: the dashboard measures
    *  days-to-recover and failures-per-day from it, so moving it would rewrite
    *  history to say the payment failed on the day Stripe gave up. */
   detectedAt: Date;
   /**
-   * Whether the sequence starts now: Stripe has stopped retrying, or the decline is hard and
-   * Stripe will not retry it on this card (decline.ts isHardDecline).
+   * "start": the sequence starts now, because Stripe has stopped retrying or the decline is hard and Stripe will
+   * not retry it on this card (decline.ts isHardDecline). "wait": Stripe is still retrying. "none": a one-time
+   * payment nobody can be emailed about (no address on it, or the merchant turned those emails off), recorded as
+   * not recovered from the start, with no step. A later payment can still recover it.
    */
-  startSequence: boolean;
+  sequence: "start" | "wait" | "none";
   /** Absent or null when the charge could not be read; the columns stay null. */
   chargeFacts?: ChargeFacts | null;
-  /** A one-time payment nobody can be emailed about (no address on it, or the merchant turned those emails off):
-   *  it is recorded as not recovered from the start, with no step. A later payment can still recover it. */
-  noSequence?: boolean;
 }
 
 /**
@@ -137,6 +131,12 @@ export interface IntakeBatchInput {
  * extra Stripe reads is a deferred seam) and, only when Stripe has given up, the silent-first
  * recovery_steps sequence. All atomic.
  */
+const INTAKE_STATUS = {
+  start: FAILED_PAYMENT_STATUS_ACTIVE,
+  wait: FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
+  none: FAILED_PAYMENT_STATUS_UNRECOVERED,
+} as const;
+
 export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBatch {
   const claim = buildWebhookClaim(db, input.claim);
   const fpInsert = db.insert(failedPayments).values({
@@ -152,20 +152,16 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     currency: input.currency,
     declineCode: input.declineCode,
     declineCategory: input.declineCategory,
-    status: input.noSequence
-      ? FAILED_PAYMENT_STATUS_UNRECOVERED
-      : input.startSequence
-        ? FAILED_PAYMENT_STATUS_ACTIVE
-        : FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
+    status: INTAKE_STATUS[input.sequence],
     detectedAt: input.detectedAt,
-    resolvedAt: input.noSequence ? input.detectedAt : null,
+    resolvedAt: input.sequence === "none" ? input.detectedAt : null,
     processor: "stripe",
     processorPaymentId: input.invoiceId,
     processorCustomerId: input.customerId,
-    kind: input.paymentKind ?? KIND_INVOICE,
+    kind: input.paymentKind,
     ...input.chargeFacts,
   });
-  if (!input.startSequence || input.noSequence) return [claim, fpInsert];
+  if (input.sequence !== "start") return [claim, fpInsert];
 
   const stepInserts = buildRecoveryStepInserts(
     db,
@@ -174,8 +170,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
       accountId: input.accountId,
       declineCategory: input.declineCategory,
       detectedAt: input.detectedAt,
-      emailsOnly: !chargedByFoxhound(input.paymentKind ?? KIND_INVOICE),
-      oneTime: isOneTimePayment(input.paymentKind ?? KIND_INVOICE),
+      kind: input.paymentKind,
     }),
   );
   return [claim, fpInsert, ...stepInserts];

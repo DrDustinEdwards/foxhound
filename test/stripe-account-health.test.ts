@@ -151,6 +151,7 @@ describe("the recovery tick holds retry steps while Stripe has charges off", () 
           customerEmail: "c@example.com",
           customerName: null,
           declineCategory: "soft",
+          kind: "invoice",
           liveSendsEnabled: true,
           connection: oauthConnection("iv:cipher"),
           merchantName: null,

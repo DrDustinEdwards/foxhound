@@ -14,8 +14,13 @@ import { KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
-import { buildClaimOnlyBatch, buildIntakeBatch, buildInvoluntaryStopBatch } from "./batches";
-import type { IntentOf, WebhookContext, WebhookOutcome } from "./handler-context";
+import { buildIntakeBatch, buildInvoluntaryStopBatch } from "./batches";
+import {
+  claimOnly,
+  type IntentOf,
+  type WebhookContext,
+  type WebhookOutcome,
+} from "./handler-context";
 import {
   findOneTimeByPaymentIntent,
   findSameAmountOneTimes,
@@ -27,18 +32,10 @@ import { bestDecline, intakeIdentity, recordRecovery } from "./recovery-handlers
 /** How old a one-time failure can be when Foxhound first sees it and still be emailed about. */
 const ONE_TIME_FRESH_MS = 7 * DAY_MS;
 
-/**
- * Claim an event that turned out not to be a one-time payment Foxhound holds, WITHOUT its payload: these events
- * arrive for every payment on the merchant's account, and a stranger's payment details are not kept for nothing.
- */
-async function notOurs(ctx: WebhookContext, reason: string): Promise<WebhookOutcome> {
-  const { applied } = await executeMoneyWrite(ctx.env, {
-    accountId: ctx.accountId,
-    idempotencyKey: ctx.idempotencyKey,
-    build: (db) => buildClaimOnlyBatch(db, { ...ctx.claim, payload: {} }),
-  });
-  return applied ? { status: "ignored", reason } : { status: "duplicate" };
-}
+/** An event that turned out not to be a one-time payment Foxhound holds is claimed WITHOUT its payload: these events
+ *  arrive for every payment on the merchant's account, and a stranger's payment details are not kept for nothing. */
+const notOurs = (ctx: WebhookContext, reason: string) =>
+  claimOnly(ctx, reason, { keepPayload: false });
 
 /** The account's "Email customers about failed one-time payments" switch. */
 async function oneTimeEmailsEnabled(env: Env, accountId: string): Promise<boolean> {
@@ -87,8 +84,7 @@ export async function handleOneTimeFailed(
         paymentKind: failure.kind,
         ...bestDecline(intent.declineCode, failure.decline),
         detectedAt: receivedAt,
-        startSequence: true,
-        noSequence,
+        sequence: noSequence ? "none" : "start",
       }),
   });
   return applied ? { status: "applied" } : { status: "duplicate" };

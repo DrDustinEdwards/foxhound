@@ -19,6 +19,7 @@ import {
   WINBACK_STEP2_HOURS,
   WINBACK_STEP3_HOURS,
 } from "~/lib/constants";
+import { chargedByFoxhound, isOneTimePayment, KIND_INVOICE } from "./payment-kind";
 
 // Recovery schedules: the ordered steps run after a failed payment, per decline category. Fraud
 // never retries (a 21-day retry risks the issuer's fraud counter -> higher fees).
@@ -109,10 +110,9 @@ export interface PlanRecoveryInput {
   declineCategory: DeclineCategory;
   /** When the failure was detected; step scheduledAt = detectedAt + offset. */
   detectedAt: Date;
-  /** Leave the silent retries out: for an invoice the customer pays by hand, where no stored card may be charged. */
-  emailsOnly?: boolean;
-  /** Plan the one-time payment schedule instead of the decline category's. */
-  oneTime?: boolean;
+  /** failed_payments.kind, an invoice Stripe charges itself when absent. A one-time payment gets its own schedule,
+   *  and any kind Foxhound may not charge a stored card for gets the category's schedule without its retries. */
+  kind?: string;
 }
 
 /** A recovery_steps insert row (subset of columns the planner sets). */
@@ -126,10 +126,11 @@ export interface PlannedRecoveryStep {
 
 /** Plan the full recovery_steps sequence for a failed payment. */
 export function planRecoverySteps(input: PlanRecoveryInput): PlannedRecoveryStep[] {
-  const schedule = input.oneTime
+  const kind = input.kind ?? KIND_INVOICE;
+  const schedule = isOneTimePayment(kind)
     ? ONE_TIME_SCHEDULE
     : RECOVERY_SCHEDULES[input.declineCategory].filter(
-        (step) => !input.emailsOnly || !isRetryStep(step.stepType),
+        (step) => chargedByFoxhound(kind) || !isRetryStep(step.stepType),
       );
   return schedule.map((step, i) => ({
     failedPaymentId: input.failedPaymentId,

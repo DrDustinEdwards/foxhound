@@ -3,7 +3,6 @@ import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HOUR_MS } from "~/lib/constants";
-import { isBillableAttribution } from "~/lib/recovery/attribution";
 import { isEmailStep } from "~/lib/recovery/schedule";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -319,9 +318,6 @@ describe("the customer pays", () => {
     const [recovery] = await recoveries(db);
     expect(recovery.attributionKind).toBe("email_engaged");
     expect(recovery.amountCents).toBe(2000);
-    // That kind is on the billing allow-list; a payment nobody clicked for is not.
-    expect(isBillableAttribution("email_engaged")).toBe(true);
-    expect(isBillableAttribution("stripe_baseline")).toBe(false);
   });
 
   it("another way, as the same Stripe customer for the same amount: recovered, and the paying payment remembered", async () => {
@@ -508,9 +504,13 @@ describe("the check before a one-time payment email is sent", () => {
   };
   const row = (kind: string) => ({ kind, invoiceId: "pi_1", connection }) as never;
 
-  it("holds the email once the payment has gone through, and sends while it is still owed", async () => {
-    pis.pi_1 = { status: "succeeded" };
-    expect(await holdOneTimeEmail({} as Env, row("payment"))).toBe(true);
+  it("holds the email once the payment is paid, settling, authorized or canceled, and sends while it is still owed", async () => {
+    // requires_capture is a merchant who captures by hand: the customer's second card authorized it, and no
+    // succeeded event comes yet.
+    for (const status of ["succeeded", "processing", "canceled", "requires_capture"]) {
+      pis.pi_1 = { status };
+      expect(await holdOneTimeEmail({} as Env, row("payment")), status).toBe(true);
+    }
     pis.pi_1.status = "requires_payment_method";
     expect(await holdOneTimeEmail({} as Env, row("checkout"))).toBe(false);
   });

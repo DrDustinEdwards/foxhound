@@ -25,14 +25,14 @@ import {
 } from "~/lib/recovery/winback-reactivation.server";
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
 import { connectedStripeFor } from "./connected-reads";
-import { KIND_CHECKOUT, KIND_PAYMENT } from "~/lib/recovery/payment-kind";
+import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 import { findOneTimeByPaymentIntent } from "./one-time-lookups";
 
 /**
  * Map a connected Stripe account id to our account id AND the specific stripe_connections row it
  * resolved through: an account can have more than one active connection, so failed_payments intake
  * records which one a payment actually belongs to, not just which account. LIVE ROWS ONLY, IN THE
- * EVENT'S MODE: a test-mode event reaches only a sandbox install, never a live connection. This is
+ * EVENT'S MODE: a test-mode event reaches only a test install, never a live connection. This is
  * the ONE reader that routes money: whichever row it returns decides whose ledger every failed
  * payment, recovered payment, outcome and billing line item for this Stripe account lands on.
  */
@@ -152,7 +152,7 @@ export async function findRecoverableFailedPayment(
 
 /** Not a one-time payment. A subscription ending says nothing about a one-time purchase that failed, so the churn
  *  questions below (was this cancellation involuntary, did the customer just come back) never read one. */
-const billedPayment = notInArray(failedPayments.kind, [KIND_CHECKOUT, KIND_PAYMENT]);
+const billedPayment = notInArray(failedPayments.kind, ONE_TIME_KINDS);
 
 export async function listActiveFailedPaymentIds(
   env: Env,

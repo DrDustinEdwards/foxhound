@@ -125,8 +125,8 @@ export interface DueStepRow {
   /** failed_payments.customer_name, for the day 1, 3 and 7 greeting. */
   customerName: string | null;
   declineCategory: string;
-  /** failed_payments.kind; absent on a row built before the column, which is an invoice. */
-  kind?: string;
+  /** failed_payments.kind. */
+  kind: string;
   liveSendsEnabled: boolean;
   /** The payment's connection, null when it has none. */
   connection: ConnectionCredential | null;
@@ -299,7 +299,7 @@ export function toRetryContext(row: DueStepRow): RetryStepContext | null {
  *  neither is ever asked to update a card on file. Everything else is written from its decline category. */
 function copyCategory(row: DueStepRow): string {
   if (row.kind === KIND_HAND_PAID_INVOICE) return HAND_PAID_COPY;
-  if (row.kind && isOneTimePayment(row.kind)) return ONE_TIME_COPY;
+  if (isOneTimePayment(row.kind)) return ONE_TIME_COPY;
   return row.declineCategory;
 }
 
@@ -311,7 +311,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     stepType: row.stepType,
     attemptCount: row.attemptCount,
     declineCategory: copyCategory(row),
-    // A sandbox install (test-mode connection) never mails a customer, whatever the account switch says.
+    // A test install (test-mode connection) never mails a customer, whatever the account switch says.
     liveSendsEnabled: row.liveSendsEnabled && row.connection?.livemode !== false,
     customerEmail: row.customerEmail,
     customerName: row.customerName,

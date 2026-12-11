@@ -8,7 +8,7 @@ import {
 
 import { detectSubscriptionChanges } from "~/lib/intelligence/subscription-change";
 import { readWinbackSequenceId } from "~/lib/recovery/winback-metadata";
-import { classifyDecline } from "~/lib/recovery/decline";
+import { classifyDecline, pickDeclineCode } from "~/lib/recovery/decline";
 import { KIND_HAND_PAID_INVOICE, KIND_INVOICE } from "~/lib/recovery/payment-kind";
 import { readAccountHealth } from "~/lib/stripe/account-health";
 import { asId } from "~/lib/stripe/ids";
@@ -36,6 +36,11 @@ function subscriptionRefs(
   const customerId = asId(subscription.customer);
   if (!customerId) return { kind: "ignore", reason: "no_customer" };
   return { id: subscription.id, customerId };
+}
+
+/** What a successful PaymentIntent took: the captured amount, which a partial capture makes less than the amount asked. */
+export function paidCents(pi: Stripe.PaymentIntent): number {
+  return pi.amount_received || pi.amount;
 }
 
 /** Classify a verified Stripe event into the processor intent. Pure. */
@@ -110,7 +115,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         currency: pi.currency ?? "usd",
         // A card decline carries decline_code; any other failure (an authentication the customer did not
         // finish, a wallet error) carries only the error code.
-        declineCode: error?.decline_code ?? error?.code ?? null,
+        declineCode: pickDeclineCode([error?.decline_code, error?.code]),
       };
     }
     case "payment_intent.succeeded": {
@@ -121,7 +126,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         paymentIntentId: pi.id,
         customerId: asId(pi.customer),
         customerEmail: pi.receipt_email ?? null,
-        amountCents: pi.amount_received || pi.amount,
+        amountCents: paidCents(pi),
         currency: pi.currency ?? "usd",
         paidAt: stripeDate(event.created),
       };

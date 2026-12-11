@@ -21,9 +21,11 @@ export function chargedByFoxhound(kind: string): boolean {
   return kind === KIND_INVOICE;
 }
 
-/** A one-time payment: no invoice behind it, and failed_payments.stripe_invoice_id holds its PaymentIntent id. */
+/** The one-time kinds: no invoice behind them, and failed_payments.stripe_invoice_id holds the PaymentIntent id. */
+export const ONE_TIME_KINDS: string[] = [KIND_CHECKOUT, KIND_PAYMENT];
+
 export function isOneTimePayment(kind: string): boolean {
-  return kind === KIND_CHECKOUT || kind === KIND_PAYMENT;
+  return ONE_TIME_KINDS.includes(kind);
 }
 
 /** What each kind is called on every screen, in a merchant's words. */

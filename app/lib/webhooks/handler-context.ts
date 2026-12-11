@@ -25,12 +25,18 @@ export interface WebhookContext {
 export type IntentOf<K extends WebhookIntent["kind"]> = Extract<WebhookIntent, { kind: K }>;
 
 /** Commit the claim alone, with no other write: the event is recorded and ignored for
- *  `reason`, or comes back a duplicate when it was already claimed. */
-export async function claimOnly(ctx: WebhookContext, reason: string): Promise<WebhookOutcome> {
+ *  `reason`, or comes back a duplicate when it was already claimed. `keepPayload: false` records it without the
+ *  event's body. */
+export async function claimOnly(
+  ctx: WebhookContext,
+  reason: string,
+  { keepPayload = true } = {},
+): Promise<WebhookOutcome> {
+  const claim = keepPayload ? ctx.claim : { ...ctx.claim, payload: {} };
   const { applied } = await executeMoneyWrite(ctx.env, {
     accountId: ctx.accountId,
     idempotencyKey: ctx.idempotencyKey,
-    build: (db) => buildClaimOnlyBatch(db, ctx.claim),
+    build: (db) => buildClaimOnlyBatch(db, claim),
   });
   return applied ? { status: "ignored", reason } : { status: "duplicate" };
 }

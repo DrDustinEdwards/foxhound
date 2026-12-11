@@ -214,7 +214,6 @@ function narrowPaymentIntent(paymentIntent: Stripe.PaymentIntent): {
       id: paymentIntent.id,
       amount: paymentIntent.amount,
       currency: paymentIntent.currency,
-      created: paymentIntent.created,
       last_payment_error: error ? { code: error.code, decline_code: error.decline_code } : null,
     },
   };

@@ -174,16 +174,24 @@ describe("missed-event sweep", () => {
   });
 
   it("lists successful payments last and alone, and keeps only those that could settle a failed one-time payment", async () => {
-    const paymentIntent = (id: string, type: string, amount: number, created: number) =>
+    const paymentIntent = (
+      id: string,
+      type: string,
+      amount: number,
+      created: number,
+      amount_received?: number,
+    ) =>
       ({
         id,
         type: `payment_intent.${type}`,
         created,
         livemode: true,
-        data: { object: { id: `pi_${id}`, amount, currency: "usd" } },
+        data: { object: { id: `pi_${id}`, amount, amount_received, currency: "usd" } },
       }) as unknown as Stripe.Event;
     // Newest first: the payment that settles the failure is listed before it would be in one mixed listing.
     harness.events = [
+      // Captured in part: what it took, 2000, is what could settle the failure, not the 5000 it asked for.
+      paymentIntent("evt_paid_part", "succeeded", 5000, 320, 2000),
       paymentIntent("evt_paid_other", "succeeded", 2500, 310),
       paymentIntent("evt_paid_owed", "succeeded", 2000, 300),
       paymentIntent("evt_failed", "payment_failed", 2000, 200),
@@ -198,7 +206,7 @@ describe("missed-event sweep", () => {
       expect.arrayContaining(["payment_intent.payment_failed", "payment_intent.canceled"]),
     );
     // The 2500 payment matches nothing owed: not listed, not replayed.
-    expect(result).toMatchObject({ listed: 2, replayed: 2 });
+    expect(result).toMatchObject({ listed: 3, replayed: 3 });
   });
 
   it("reads a newly linked account's last 30 days once, and says nothing when it cannot", async () => {

@@ -2,11 +2,9 @@ import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
 
 import { failedPayments, getDb } from "~/db";
 import { DAY_MS, RECOVERABLE_FAILED_PAYMENT_STATUSES } from "~/lib/constants";
-import { KIND_CHECKOUT, KIND_PAYMENT } from "~/lib/recovery/payment-kind";
+import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 
 // The database side of one-time payment recovery: which failed_payments row a PaymentIntent belongs to.
-
-const ONE_TIME_KINDS = [KIND_CHECKOUT, KIND_PAYMENT];
 
 /** How long after a one-time payment failed a payment of the same amount by the same customer still counts as that
  *  payment being made: the week the three emails run, and one more for a customer acting on the last. Past it, an

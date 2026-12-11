@@ -15,6 +15,14 @@ export type PayView =
   /** The merchant canceled it: nothing is owed here. */
   | "canceled";
 
+/** PaymentIntent statuses with nothing left for a customer to pay. */
+export const CLOSED_STATUSES: ReadonlySet<string> = new Set([
+  "succeeded",
+  "canceled",
+  "processing",
+  "requires_capture",
+]);
+
 /**
  * The page's view of a PaymentIntent. `returned` is true when Stripe.js sent the customer back from confirming, so
  * a PaymentIntent that is still payable then means the attempt was declined (the page says so above the form).

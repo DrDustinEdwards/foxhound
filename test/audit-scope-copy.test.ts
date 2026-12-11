@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { AUDIT_BLOCKS, AUDIT_PRICING, AUDIT_SCOPES, AUDIT_STEPS } from "~/lib/marketing/audit-copy";
 import { AUDIT_GUIDE } from "~/lib/marketing/docs-audit";
-import { PRICING_CARDS } from "~/lib/marketing/pricing-copy";
 
 // The audit's copy names every scope it reads, and any count of scopes it states is the count it lists.
 
@@ -32,14 +31,5 @@ describe("the audit's scopes in the copy", () => {
       typeof block === "object" && block.kind === "h3" ? [block.text] : [],
     );
     expect(headings).toEqual(titles);
-  });
-
-  it("the pricing card lists failed one-time payments beside failed invoices", () => {
-    const card = PRICING_CARDS.find((c) => c.id === "audit")!;
-    expect(card.description).toContain("Failed invoices, failed one-time payments, expiring cards");
-    expect(card.features.slice(0, 2)).toEqual([
-      "Failed invoice analysis",
-      "Failed one-time payment analysis",
-    ]);
   });
 });

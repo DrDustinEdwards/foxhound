@@ -196,6 +196,20 @@ describe("linking", () => {
     ).toEqual({ user_id: "u_owner", role: "owner" });
   });
 
+  it("brings a reinstalled test install back to the test account it left, and never to another person's", async () => {
+    const first = (await linkInstall("u_owner", "a1", sandbox)) as { accountId: string };
+    sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 2000").run();
+    expect(await linkInstall("u_owner", "a1", sandbox)).toEqual({
+      ok: true,
+      accountId: first.accountId,
+    });
+    expect(sqlite.prepare("SELECT count(*) AS n FROM accounts").get()).toEqual({ n: 2 });
+
+    sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 3000").run();
+    const other = (await linkInstall("u_new", null, sandbox)) as { accountId: string };
+    expect(other.accountId).not.toBe(first.accountId);
+  });
+
   it("creates a new account for a live install when the person has none", async () => {
     const result = await linkInstall("u_new", null, live);
     expect(result?.ok).toBe(true);

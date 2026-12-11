@@ -35,6 +35,7 @@ function row(overrides: Partial<DueStepRow> = {}): DueStepRow {
     customerEmail: "c@example.com",
     customerName: null,
     declineCategory: "soft",
+    kind: "invoice",
     liveSendsEnabled: true,
     connection: oauthConnection("iv:cipher"),
     merchantName: "Acme",

@@ -71,24 +71,18 @@ interface TrustedTypesFactory {
 
 /** The part of Stripe.js this page calls. */
 export interface StripeJs {
-  elements(options: {
-    clientSecret: string;
-    appearance?: { theme?: "stripe" | "flat" };
-  }): StripeElements;
+  elements(options: { clientSecret: string }): StripeElements;
   confirmPayment(options: {
     elements: StripeElements;
     confirmParams: { return_url: string };
-  }): Promise<{ error?: { type?: string; message?: string } }>;
+  }): Promise<{ error?: { message?: string } }>;
 }
 export interface StripeElements {
   create(type: "payment", options?: { layout?: "accordion" | "tabs" }): StripePaymentElement;
 }
 export interface StripePaymentElement {
   mount(target: HTMLElement): void;
-  on(
-    event: "ready" | "loaderror",
-    handler: (event?: { error?: { message?: string } }) => void,
-  ): void;
+  on(event: "ready" | "loaderror", handler: () => void): void;
   destroy(): void;
 }
 type StripeFactory = (publishableKey: string) => StripeJs;

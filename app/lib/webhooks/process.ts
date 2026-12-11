@@ -61,7 +61,7 @@ export async function processConnectedWebhook(
       // Unknown account: claim via a plain insert (not a money write) so replays
       // short-circuit, then ignore. The unique index makes the claim idempotent.
       const claimed = await claimEventWithoutPayload(env, event, receivedAt);
-      // Stripe sends a live Connect endpoint the connected accounts' test-mode events too. One with no sandbox
+      // Stripe sends a live Connect endpoint the connected accounts' test-mode events too. One with no test
       // install to route to is claimed and ignored, so it never mails a real customer or bills a recovery.
       if (!livemode)
         return claimed ? { status: "ignored", reason: "test_mode" } : { status: "duplicate" };
@@ -82,7 +82,7 @@ export async function processConnectedWebhook(
     receivedAt,
     payload: event,
   };
-  // The connection was resolved in the event's mode, so a test-mode event here belongs to a sandbox install.
+  // The connection was resolved in the event's mode, so a test-mode event here belongs to a test install.
   const intent = classifyStripeEvent(event);
   const idempotencyKey = `webhook:${event.id}`;
   const ctx: WebhookContext = {
