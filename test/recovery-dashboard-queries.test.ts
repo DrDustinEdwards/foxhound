@@ -41,14 +41,17 @@ describe("listExecutedEmailSteps", () => {
     const db = await seededDb();
     const sent = await listExecutedEmailSteps(db, DEMO_ACCOUNT_ID);
     expect(sent.length).toBeGreaterThan(4);
+    // Four emails the count holds now, the same four on every run.
     const steps = await db
       .select({ id: recoverySteps.id })
       .from(recoverySteps)
       .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
       .where(
-        sql`${recoverySteps.stepType} like 'email_%' and ${recoverySteps.executedAt} is not null and ${failedPayments.isRenewalNoise} = 0`,
+        sql`${recoverySteps.accountId} = ${DEMO_ACCOUNT_ID} and ${recoverySteps.stepType} like 'email_%' and ${recoverySteps.result} = 'email_sent' and ${failedPayments.isRenewalNoise} = 0`,
       )
+      .orderBy(recoverySteps.id)
       .limit(4);
+    expect(steps).toHaveLength(4);
     // A failed send, one held because the account's emails are off, and a canceled one mailed no one. A step
     // that ran and has no result yet still counts.
     const results = ["email_failed", "email_skipped_sends_off", "cancelled", null];
