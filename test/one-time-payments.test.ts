@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HOUR_MS } from "~/lib/constants";
+import { isBillableAttribution } from "~/lib/recovery/attribution";
 import { isEmailStep } from "~/lib/recovery/schedule";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -318,6 +319,9 @@ describe("the customer pays", () => {
     const [recovery] = await recoveries(db);
     expect(recovery.attributionKind).toBe("email_engaged");
     expect(recovery.amountCents).toBe(2000);
+    // That kind is on the billing allow-list; a payment nobody clicked for is not.
+    expect(isBillableAttribution(recovery.attributionKind)).toBe(true);
+    expect(isBillableAttribution("stripe_baseline")).toBe(false);
   });
 
   it("another way, as the same Stripe customer for the same amount: recovered, and the paying payment remembered", async () => {
