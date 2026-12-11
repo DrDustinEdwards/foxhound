@@ -37,6 +37,8 @@ function row(overrides: Partial<DueStepRow> = {}): DueStepRow {
     declineCategory: "soft",
     kind: "invoice",
     liveSendsEnabled: true,
+    oneTimeEmailsEnabled: true,
+    detectedAt: new Date("2026-06-30T00:00:00.000Z"),
     connection: oauthConnection("iv:cipher"),
     merchantName: "Acme",
     brandVoice: null,

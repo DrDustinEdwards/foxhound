@@ -12,9 +12,11 @@ import {
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
+import { EMAIL_SKIPPED_BLOCKED, EMAIL_SKIPPED_FRAUD_DECLINE } from "~/lib/recovery/step-state";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
 import { buildIntakeBatch } from "./batches";
+import { requireConnectedStripe } from "./connected-reads";
 import {
   claimOnly,
   type IntentOf,
@@ -26,8 +28,10 @@ import {
   findSameAmountOneTimes,
   pickSamePurchase,
 } from "./one-time-lookups";
-import { readOneTimeFailure, readOneTimePayment } from "./one-time-reads";
-import { bestDecline, intakeIdentity, recordRecovery, stopRecovery } from "./recovery-handlers";
+import { buildOneTimeEmailCaps } from "./one-time-caps";
+import { findSettlingPayment, readOneTimeFailure, readOneTimePayment } from "./one-time-reads";
+import { bestDecline, intakeIdentity, stopRecovery } from "./recovery-handlers";
+import { recordRecovery, recordSettlement } from "./recovery-write";
 
 /** How old a one-time failure can be when Foxhound first sees it and still be emailed about. */
 const ONE_TIME_FRESH_MS = 7 * DAY_MS;
@@ -47,6 +51,13 @@ async function oneTimeEmailsEnabled(env: Env, accountId: string): Promise<boolea
   return row?.enabled ?? true;
 }
 
+/** Why a failed payment with an address gets no emails: an attempt Stripe blocked, or a decline that reads as fraud.
+ *  Neither is a customer who meant to pay and could not, and the address on it need not be the payer's own. */
+function refusedReason(blocked: boolean, declineCategory: string): string | undefined {
+  if (blocked) return EMAIL_SKIPPED_BLOCKED;
+  return declineCategory === "fraud" ? EMAIL_SKIPPED_FRAUD_DECLINE : undefined;
+}
+
 // payment_intent.payment_failed. ONE ROW PER PAYMENTINTENT, EVER: a customer who tries a second card on the same
 // payment, at the checkout or later from Foxhound's own page, fails the same PaymentIntent again, and that is the
 // same debt, not a new one.
@@ -61,17 +72,37 @@ export async function handleOneTimeFailed(
   const failure = await readOneTimeFailure(env, connectionId, intent);
   if (failure.skip) return notOurs(ctx, failure.skip);
   const email = failure.email ?? "";
+  const decline = bestDecline(intent.declineCode, failure.decline);
   // Recorded either way, so the merchant sees it. No sequence runs with nobody to write to, with the emails
   // switched off, or for a failure that is already old when Foxhound first hears of it (the 30 days of history
   // read when an account is linked): a customer is not written to about a purchase they gave up weeks ago.
   const stale = receivedAt.getTime() - event.created * 1000 > ONE_TIME_FRESH_MS;
-  const noSequence = email === "" || stale || !(await oneTimeEmailsEnabled(env, accountId));
+  const silent = email === "" || stale || !(await oneTimeEmailsEnabled(env, accountId));
+  const notEmailed = silent ? undefined : refusedReason(failure.blocked, decline.declineCategory);
+  // Paid another way already, read from Stripe because that payment's event may have come first (and matched
+  // nothing) or never come. Throws on a Stripe failure, so the event is redelivered.
+  const settled =
+    silent || notEmailed
+      ? null
+      : await findSettlingPayment(
+          await requireConnectedStripe(env, connectionId),
+          {
+            paymentIntentId: intent.paymentIntentId,
+            amountCents: intent.amountCents,
+            currency: intent.currency,
+            customerId: failure.customerId,
+            email,
+            failedAt: new Date(event.created * 1000),
+          },
+          receivedAt,
+        );
+  const start = !silent && !notEmailed && !settled;
   const failedPaymentId = crypto.randomUUID();
   const { applied } = await executeMoneyWrite(env, {
     accountId,
     idempotencyKey,
-    build: (db) =>
-      buildIntakeBatch(db, {
+    build: (db) => [
+      ...buildIntakeBatch(db, {
         ...intakeIdentity(ctx, failedPaymentId),
         // The id the row is unique on while active: for a one-time payment, its PaymentIntent.
         invoiceId: intent.paymentIntentId,
@@ -82,11 +113,17 @@ export async function handleOneTimeFailed(
         amountCents: intent.amountCents,
         currency: intent.currency,
         paymentKind: failure.kind,
-        ...bestDecline(intent.declineCode, failure.decline),
+        ...decline,
         detectedAt: receivedAt,
-        sequence: noSequence ? "none" : "start",
+        sequence: start ? "start" : "none",
+        notEmailed,
       }),
+      ...(start
+        ? buildOneTimeEmailCaps(db, { accountId, failedPaymentId, email, now: receivedAt })
+        : []),
+    ],
   });
+  if (applied && settled) await recordSettlement(env, { accountId, failedPaymentId }, settled);
   return applied ? { status: "applied" } : { status: "duplicate" };
 }
 

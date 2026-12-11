@@ -207,6 +207,16 @@ describe("missed-event sweep", () => {
     );
     // The 2500 payment matches nothing owed: not listed, not replayed.
     expect(result).toMatchObject({ listed: 3, replayed: 3 });
+
+    // A full earlier listing does not crowd out the failure or the payment that settles it.
+    harness.events = [
+      ...Array.from({ length: 500 }, (_, i) => event(`evt_noise_${i}`, 9_000 - i)),
+      ...harness.events,
+    ];
+    expect(await sweepMissedStripeEvents({} as Env, NOW)).toMatchObject({
+      listed: 503,
+      overLimit: 0,
+    });
   });
 
   it("reads a newly linked account's last 30 days once, and says nothing when it cannot", async () => {

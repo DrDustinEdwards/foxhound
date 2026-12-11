@@ -10,7 +10,7 @@ import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
  *  payment being made: the week the three emails run, and one more for a customer acting on the last. Past it, an
  *  equal amount from the same customer is read as a new purchase, so a regular buyer's next order is never taken
  *  for the failed one being paid. The PaymentIntent that failed still recovers its own row at any time. */
-const SAME_PURCHASE_WINDOW_MS = 14 * DAY_MS;
+export const SAME_PURCHASE_WINDOW_MS = 14 * DAY_MS;
 
 /**
  * The failed one-time payment a PaymentIntent belongs to, in any status: the PaymentIntent that failed

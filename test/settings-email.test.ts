@@ -380,6 +380,9 @@ describe("the failed one-time payments switch", () => {
     ]);
     const html = renderToStaticMarkup(createElement(Stub, { initialEntries: ["/settings/email"] }));
     expect(html).toContain(ONE_TIME_EMAILS_TOGGLE_LABEL);
+    expect(html).toContain(
+      "Turning it off also stops the emails still to come for one-time payments that have already failed.",
+    );
     expect(html).toContain("Failed one-time payments still show in your dashboard either way.");
     expect(html).toContain(
       `Nothing is sent while &quot;${CUSTOMER_EMAILS_TOGGLE_LABEL}&quot; is off.`,

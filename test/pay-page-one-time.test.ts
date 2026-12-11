@@ -110,7 +110,12 @@ const target = (kind: string, over: Record<string, unknown> = {}) => ({
 const get = (query = "") => new Request(`https://foxhoundapp.com/p/tok${query}`);
 
 beforeEach(() => {
-  world.intent = { status: "requires_payment_method", client_secret: "pi_1_secret_x" };
+  world.intent = {
+    status: "requires_payment_method",
+    client_secret: "pi_1_secret_x",
+    amount: 4200,
+    currency: "usd",
+  };
   world.retrieveError = null;
   world.stripeCalls = [];
   world.refreshed = [];
@@ -301,6 +306,36 @@ describe("the log line for a page that cannot take the payment", () => {
         stripe: "StripePermissionError (more_permissions_required)",
       },
     ]);
+  });
+});
+
+describe("the amount the page shows", () => {
+  it("is what the PaymentIntent charges now, not what it was when the payment first failed", async () => {
+    await seed();
+    world.intent = { ...world.intent, amount: 5500, currency: "eur" };
+    expect(await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never)).toMatchObject({
+      state: "pay",
+      amountCents: 5500,
+      currency: "eur",
+    });
+  });
+
+  it("is the Checkout session's own total when Stripe gives one, else the amount that failed", async () => {
+    await seed();
+    const t = target(KIND_CHECKOUT) as never;
+    const open = { status: "open", url: "https://checkout.stripe.com/c/pay/cs_1" };
+    world.sessions = [{ ...open, amount_total: 4725, currency: "cad" }];
+    expect(await oneTimeLoader(env, get(), t)).toMatchObject({
+      state: "finish",
+      amountCents: 4725,
+      currency: "cad",
+    });
+    world.sessions = [open];
+    expect(await oneTimeLoader(env, get(), t)).toMatchObject({
+      state: "finish",
+      amountCents: 4200,
+      currency: "usd",
+    });
   });
 });
 

@@ -72,10 +72,38 @@ export function afterTransientFailure(
 }
 
 export const EMAIL_SKIPPED_SENDS_OFF = "email_skipped_sends_off";
+/** The merchant turned one-time payment emails off after this payment's emails were planned. */
+export const EMAIL_SKIPPED_ONE_TIME_OFF = "email_skipped_one_time_off";
+/** A one-time payment's email given up on: Stripe could not confirm, over a bounded wait, that it was still owed. */
+export const EMAIL_SKIPPED_UNCONFIRMED = "email_skipped_unconfirmed";
+/** A Checkout payment's emails ended: the checkout expired and nothing is left to send the customer back to. */
+export const EMAIL_SKIPPED_CHECKOUT_CLOSED = "email_skipped_checkout_closed";
+
+/** Why a failed one-time payment's emails never started, kept as the result of the steps it would have had. Its
+ *  recipient is whatever the payer typed, so these are the guards against mailing a stranger. */
+export const EMAIL_SKIPPED_BLOCKED = "email_skipped_blocked";
+export const EMAIL_SKIPPED_FRAUD_DECLINE = "email_skipped_fraud_decline";
+export const EMAIL_SKIPPED_RECIPIENT_LIMIT = "email_skipped_recipient_limit";
+export const EMAIL_SKIPPED_ACCOUNT_LIMIT = "email_skipped_account_limit";
+export const NOT_STARTED_RESULTS: string[] = [
+  EMAIL_SKIPPED_BLOCKED,
+  EMAIL_SKIPPED_FRAUD_DECLINE,
+  EMAIL_SKIPPED_RECIPIENT_LIMIT,
+  EMAIL_SKIPPED_ACCOUNT_LIMIT,
+];
 
 /** What an executed step's result reads when it did nothing: it was canceled, its send failed, or it was held
- *  because the account's customer emails are off (every test account's are). No count of emails sent includes one. */
-export const NO_EFFECT_RESULTS: string[] = ["cancelled", "email_failed", EMAIL_SKIPPED_SENDS_OFF];
+ *  because the account's customer emails are off (every test account's are) or because of a one-time payment guard.
+ *  No count of emails sent includes one. */
+export const NO_EFFECT_RESULTS: string[] = [
+  "cancelled",
+  "email_failed",
+  EMAIL_SKIPPED_SENDS_OFF,
+  EMAIL_SKIPPED_ONE_TIME_OFF,
+  EMAIL_SKIPPED_UNCONFIRMED,
+  EMAIL_SKIPPED_CHECKOUT_CLOSED,
+  ...NOT_STARTED_RESULTS,
+];
 
 /** Whether a step ran and took effect: for an email, it mailed the customer. A step that ran and has no result yet
  *  counts. */

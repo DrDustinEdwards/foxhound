@@ -19,8 +19,9 @@ import { processConnectedWebhook } from "./process";
 // so "not handled for an account here" is the test that cannot be wrong.
 
 const MISSED_EVENT_LOOKBACK_DAYS = 4;
-/** Events listed per account per run; past it the account is reported, not hidden. */
-const MISSED_EVENT_LIST_LIMIT_PER_ACCOUNT = 500;
+/** Events kept from each of an account's listings per run; past it the account is reported, not hidden. Per listing,
+ *  not per account, so a full earlier listing cannot crowd out the successful payments, which are listed last. */
+const MISSED_EVENT_LIST_LIMIT_PER_LISTING = 500;
 /** Unclaimed events processed per run across all accounts, a subrequest budget. */
 const MISSED_EVENT_PROCESS_LIMIT = 200;
 /** Stripe's limit on `types` in one events listing. */
@@ -151,7 +152,8 @@ async function replayConnectionEvents(
     [PAYMENT_SUCCEEDED],
   ];
   for (const types of listings) {
-    // Only what the processor acts on, so noise events cannot fill the per-account cap first.
+    let kept = 0;
+    // Only what the processor acts on, so noise events cannot fill the cap first.
     for await (const event of stripe.events.list({ created: { gte: since }, types, limit: 100 })) {
       const paymentIntent = event.data.object as Stripe.PaymentIntent;
       if (event.type === "payment_intent.payment_failed") {
@@ -164,10 +166,11 @@ async function replayConnectionEvents(
       ) {
         continue;
       }
-      if (out.listed >= MISSED_EVENT_LIST_LIMIT_PER_ACCOUNT) {
+      if (kept >= MISSED_EVENT_LIST_LIMIT_PER_LISTING) {
         out.overLimit = true;
         break;
       }
+      kept += 1;
       out.listed += 1;
       page.push(event);
       if (page.length === 100) await flush();

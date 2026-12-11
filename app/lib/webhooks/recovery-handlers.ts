@@ -15,8 +15,6 @@ import {
   isHardDecline,
   pickDeclineCode,
 } from "~/lib/recovery/decline";
-import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
-import { sendRecoveryNotification } from "~/lib/recovery/merchant-notification.server";
 import { buildCandidateUpsert, isInsideLeadWindow } from "~/lib/cron/expiring-cards";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
 
@@ -24,7 +22,6 @@ import {
   buildClaimOnlyBatch,
   buildIntakeBatch,
   buildInvoluntaryStopBatch,
-  buildRecoverBatch,
   buildRefundStampBatch,
   buildSequenceStartBatch,
   type ChargeFacts,
@@ -41,10 +38,10 @@ import {
   type DeclineFacts,
   resolveFailureFacts,
 } from "./connected-reads";
+import { recordRecovery } from "./recovery-write";
 import {
   findActiveFailedPayment,
   findRecoverableFailedPayment,
-  resolveRecoveryAttribution,
   resolveRefundedFailedPayment,
   tryWinbackReactivationFromInvoice,
 } from "./lookups";
@@ -265,54 +262,6 @@ export async function handleRecover(
     recoveredAt,
     chargeFee,
   });
-}
-
-/**
- * Record a failed payment as recovered: attribution from its steps as of the moment the customer paid, the money
- * write, then the merchant's notification. Shared by an invoice's payment and a one-time payment's.
- */
-export async function recordRecovery(
-  ctx: WebhookContext,
-  paid: {
-    failedPaymentId: string;
-    amountPaidCents: number;
-    currency: string;
-    recoveredAt: Date;
-    chargeFee: RecoveredChargeFee | null;
-    paidByPaymentIntentId?: string;
-  },
-): Promise<WebhookOutcome> {
-  const { env, accountId, claim, idempotencyKey } = ctx;
-  const { failedPaymentId } = paid;
-  const { attribution, recoveredByStepId, recoveryMethod } = await resolveRecoveryAttribution(
-    env,
-    failedPaymentId,
-    paid.recoveredAt,
-  );
-  const { applied } = await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey,
-    build: (db) =>
-      buildRecoverBatch(db, {
-        claim,
-        accountId,
-        failedPaymentId,
-        amountPaidCents: paid.amountPaidCents,
-        currency: paid.currency,
-        recoveredAt: paid.recoveredAt,
-        attribution,
-        recoveredByStepId,
-        recoveryMethod,
-        idempotencyKey: failedPaymentId,
-        chargeFee: paid.chargeFee,
-        paidByPaymentIntentId: paid.paidByPaymentIntentId,
-      }),
-  });
-  // THE MERCHANT NOTIFICATION, after the money write has committed and changing nothing about it.
-  if (applied) {
-    await sendRecoveryNotification(env, { accountId, failedPaymentId });
-  }
-  return applied ? { status: "applied" } : { status: "duplicate" };
 }
 
 export async function handleRecordExpiringCard(

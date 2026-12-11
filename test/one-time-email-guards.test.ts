@@ -1,0 +1,294 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  ACCOUNT_ID,
+  CONNECTION_ID,
+  type Db,
+  NOW,
+  failed,
+  harness,
+  payments,
+  pis,
+  recoveries,
+  schema,
+  seed,
+  steps,
+} from "./helpers/one-time";
+import { HOUR_MS, RECOVERY_TICK_LIMIT, SEND_MAX_ATTEMPTS } from "~/lib/constants";
+import { stepTookEffect } from "~/lib/recovery/step-state";
+
+// Who a failed one-time payment's emails go to, and when they stop: the limits at intake (the recipient is whatever
+// the payer typed), the read of Stripe before each email, and the merchant's switch.
+
+const { holdOneTimeEmail } = await import("~/lib/cron/one-time-guard");
+const { queryDueRecoverySteps, toEmailContext } = await import("~/lib/cron/due-steps");
+const { flipExhaustedSequences, runRecoveryTick } = await import("~/lib/cron/recovery-tick");
+const { executeEmailStep } = await import("~/lib/engine/execute-step");
+const { ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR } = await import("~/lib/webhooks/one-time-caps");
+
+describe("who is never emailed about a failed one-time payment", () => {
+  const notEmailed = async (db: Db, id: string) => {
+    const [row] = await payments(db).where(eq(schema.failedPayments.stripeInvoiceId, id));
+    const results = (await steps(db))
+      .filter((s) => s.failedPaymentId === row.id)
+      .map((s) => s.result);
+    return { status: row.status, results: [...new Set(results)] };
+  };
+
+  it("an attempt Stripe blocked, or a decline that reads as fraud: recorded with the reason, no email planned", async () => {
+    const db = await seed();
+    pis.pi_blocked = { status: "requires_payment_method", blocked: true };
+    await failed("pi_blocked", { receipt_email: "victim@example.com" });
+    expect(await notEmailed(db, "pi_blocked")).toEqual({
+      status: "failed_unrecovered",
+      results: ["email_skipped_blocked"],
+    });
+    pis.pi_stolen = { status: "requires_payment_method", declined: "stolen_card" };
+    await failed("pi_stolen", {
+      receipt_email: "victim2@example.com",
+      last_payment_error: { decline_code: "stolen_card" },
+    });
+    expect(await notEmailed(db, "pi_stolen")).toEqual({
+      status: "failed_unrecovered",
+      results: ["email_skipped_fraud_decline"],
+    });
+    expect((await steps(db)).some((s) => s.result === null)).toBe(false);
+  });
+
+  it("a recipient already being emailed about another one-time payment", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    pis.pi_2 = { status: "requires_payment_method", amount: 3100 };
+    await failed("pi_1", { receipt_email: "victim@example.com" });
+    await failed("pi_2", { receipt_email: " Victim@Example.com", amount: 3100 });
+    expect(await notEmailed(db, "pi_1")).toEqual({ status: "active", results: [null] });
+    expect(await notEmailed(db, "pi_2")).toEqual({
+      status: "failed_unrecovered",
+      results: ["email_skipped_recipient_limit"],
+    });
+  });
+
+  it("a recipient already sent two one-time payment emails in the last day", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "victim@example.com" });
+    // The first payment's recovery ended after two of its emails went out.
+    await db.update(schema.failedPayments).set({ status: "cancelled" });
+    const sent = { executedAt: new Date(NOW.getTime() - HOUR_MS), result: "email_sent" };
+    await db.update(schema.recoverySteps).set(sent).where(eq(schema.recoverySteps.stepNumber, 1));
+    pis.pi_2 = { status: "requires_payment_method", amount: 3100 };
+    await failed("pi_2", { receipt_email: "victim@example.com", amount: 3100 });
+    expect((await notEmailed(db, "pi_2")).status).toBe("active");
+    await db.update(schema.failedPayments).set({ status: "cancelled" });
+    await db.update(schema.recoverySteps).set(sent).where(eq(schema.recoverySteps.stepNumber, 1));
+    pis.pi_3 = { status: "requires_payment_method", amount: 4200 };
+    await failed("pi_3", { receipt_email: "victim@example.com", amount: 4200 });
+    expect(await notEmailed(db, "pi_3")).toEqual({
+      status: "failed_unrecovered",
+      results: ["email_skipped_recipient_limit"],
+    });
+  });
+
+  it("anyone, once the account has started its hour's worth of sequences", async () => {
+    const db = await seed();
+    for (let i = 0; i <= ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR; i += 1) {
+      pis[`pi_${i}`] = { status: "requires_payment_method" };
+      await failed(`pi_${i}`, { receipt_email: `buyer${i}@example.com` });
+    }
+    const rows = await payments(db);
+    expect(rows.filter((r) => r.status === "active")).toHaveLength(
+      ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR,
+    );
+    expect(await notEmailed(db, `pi_${ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR}`)).toEqual({
+      status: "failed_unrecovered",
+      results: ["email_skipped_account_limit"],
+    });
+  });
+});
+
+describe("the check before a one-time payment email is sent", () => {
+  const dueAt = new Date(NOW.getTime() + 2 * HOUR_MS);
+  const dueRow = async () => (await queryDueRecoverySteps({} as Env, dueAt))[0];
+  const held = async () => holdOneTimeEmail({} as Env, await dueRow(), dueAt);
+  const checkoutSession = (cancel_url: string | null) => ({
+    customer_details: { email: "shopper@example.com" },
+    status: "expired",
+    cancel_url,
+  });
+
+  it("sends while the payment is still owed, and never holds an invoice's email", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    expect(await held()).toBe(false);
+    harness.stripeDown = true;
+    for (const kind of ["invoice", "hand_paid_invoice"]) {
+      expect(await holdOneTimeEmail({} as Env, { ...(await dueRow()), kind }, dueAt)).toBe(false);
+    }
+    expect((await steps(db)).every((s) => s.attemptCount === 0)).toBe(true);
+  });
+
+  it("records the recovery when the payment has succeeded and its event never arrived", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    pis.pi_1.status = "succeeded";
+    expect(await held()).toBe(true);
+    expect((await payments(db))[0].status).toBe("recovered");
+    expect((await recoveries(db))[0]).toMatchObject({ amountCents: 2000, stripeFeeCents: 59 });
+    expect(await dueRow()).toBeUndefined();
+  });
+
+  it("records the recovery when the customer has paid another way since the failure", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    pis.pi_2 = { status: "succeeded", billingEmail: "buyer@example.com" };
+    expect(await held()).toBe(true);
+    const [row] = await payments(db);
+    expect(row.status).toBe("recovered");
+    expect(row.processorPaymentId).toBe("pi_2");
+  });
+
+  it("stops the recovery of a payment the merchant canceled, when that event never arrived", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    pis.pi_1.status = "canceled";
+    expect(await held()).toBe(true);
+    expect((await payments(db))[0].status).toBe("cancelled");
+    expect((await steps(db)).map((s) => s.result)).toEqual(["cancelled", "cancelled", "cancelled"]);
+  });
+
+  it("still writes to a Checkout customer whose session expired while there is somewhere to send them", async () => {
+    const db = await seed();
+    pis.pi_co = { status: "requires_payment_method", session: checkoutSession(null) };
+    await failed("pi_co");
+    pis.pi_co = { status: "canceled", session: checkoutSession("https://shop.example/cart") };
+    expect(await held()).toBe(false);
+    expect((await payments(db))[0].status).toBe("active");
+  });
+
+  it("ends a Checkout payment's emails once nothing is left to send the customer to, and settles it as not recovered", async () => {
+    const db = await seed();
+    pis.pi_co = { status: "requires_payment_method", session: checkoutSession(null) };
+    await failed("pi_co");
+    pis.pi_co.status = "canceled";
+    expect(await held()).toBe(true);
+    expect([...new Set((await steps(db)).map((s) => s.result))]).toEqual([
+      "email_skipped_checkout_closed",
+    ]);
+    const [fp] = await payments(db);
+    expect(await flipExhaustedSequences({} as Env, dueAt)).toEqual([
+      { failedPaymentId: fp.id, accountId: ACCOUNT_ID },
+    ]);
+    expect((await payments(db))[0].status).toBe("failed_unrecovered");
+  });
+
+  it("waits out a backoff while the payment cannot be confirmed owed, and gives the step up after five waits", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    const first = (await dueRow()).stepId;
+    const step = async () => (await steps(db).where(eq(schema.recoverySteps.id, first)))[0];
+    const makeDue = () =>
+      db
+        .update(schema.recoverySteps)
+        .set({ nextRetryAt: dueAt })
+        .where(eq(schema.recoverySteps.id, first));
+    // Settling, authorized, and Stripe unreadable are all "not known to be owed".
+    for (const status of ["processing", "requires_capture"]) {
+      pis.pi_1.status = status;
+      const row = await dueRow();
+      expect(await holdOneTimeEmail({} as Env, row, dueAt), status).toBe(true);
+      // Not due again until the backoff has passed.
+      expect(await dueRow()).toBeUndefined();
+      await makeDue();
+    }
+    expect(await step()).toMatchObject({ attemptCount: 2, executedAt: null, result: null });
+    harness.stripeDown = true;
+    for (let wait = 3; wait <= SEND_MAX_ATTEMPTS; wait += 1) {
+      expect(await held()).toBe(true);
+      await makeDue();
+    }
+    expect(await step()).toMatchObject({
+      attemptCount: SEND_MAX_ATTEMPTS,
+      executedAt: dueAt,
+      result: "email_skipped_unconfirmed",
+    });
+    // The payment's later emails are still to come.
+    expect((await payments(db))[0].status).toBe("active");
+    expect((await steps(db)).filter((s) => s.result === null)).toHaveLength(2);
+  });
+
+  it("a hundred held emails do not keep another payment's due step from running on the next tick", async () => {
+    const db = await seed();
+    const tickAt = new Date(NOW.getTime() + 3 * HOUR_MS);
+    const payment = (i: number, kind: string) => ({
+      id: `fp_${i}`,
+      accountId: ACCOUNT_ID,
+      stripeConnectionId: CONNECTION_ID,
+      stripeEventId: `evt_seed_${i}`,
+      stripeInvoiceId: `pi_held_${i}`,
+      stripeCustomerId: "",
+      customerEmail: `buyer${i}@example.com`,
+      amountCents: 2000,
+      currency: "usd",
+      declineCategory: "soft",
+      status: "active",
+      detectedAt: NOW,
+      kind,
+    });
+    const step = (i: number, scheduledAt: Date) => ({
+      id: `step_${i}`,
+      failedPaymentId: `fp_${i}`,
+      accountId: ACCOUNT_ID,
+      stepType: "email_day1",
+      stepNumber: 1,
+      scheduledAt,
+    });
+    for (let i = 0; i < RECOVERY_TICK_LIMIT; i += 1) {
+      await db.insert(schema.failedPayments).values(payment(i, "payment"));
+      await db.insert(schema.recoverySteps).values(step(i, new Date(NOW.getTime() + HOUR_MS)));
+    }
+    // Due later than every held step, so the tick's oldest-first hundred never reaches it while they stay due.
+    await db.insert(schema.failedPayments).values(payment(999, "invoice"));
+    await db.insert(schema.recoverySteps).values(step(999, new Date(NOW.getTime() + 2 * HOUR_MS)));
+    harness.stripeDown = true;
+    const runEmail = vi.fn(async () => ({}));
+    const tick = () =>
+      runRecoveryTick({} as Env, {
+        runEmail,
+        checkGuards: async () => ({ tickEnabled: true, accountEligible: true }),
+        flipExhausted: async () => [],
+      });
+    vi.useFakeTimers({ now: tickAt, toFake: ["Date"] });
+    try {
+      await tick();
+      expect(runEmail).not.toHaveBeenCalled();
+      await tick();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(runEmail).toHaveBeenCalledTimes(1);
+    expect(runEmail.mock.calls[0]).toMatchObject([{}, { stepId: "step_999" }]);
+  });
+});
+
+describe("the merchant turns one-time payment emails off after a payment has failed", () => {
+  it("skips the emails still to come, and says why", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    await db.update(schema.accounts).set({ liveSendsEnabled: true, oneTimeEmailsEnabled: false });
+    const [row] = await queryDueRecoverySteps({} as Env, new Date(NOW.getTime() + 2 * HOUR_MS));
+    const send = vi.fn();
+    const result = await executeEmailStep({} as Env, toEmailContext(row), { send });
+    expect(result).toMatchObject({ sent: false, result: "email_skipped_one_time_off" });
+    expect(send).not.toHaveBeenCalled();
+    const [step] = await steps(db).where(eq(schema.recoverySteps.id, row.stepId));
+    expect(step.result).toBe("email_skipped_one_time_off");
+    expect(stepTookEffect(step)).toBe(false);
+  });
+});

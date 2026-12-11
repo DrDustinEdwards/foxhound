@@ -166,7 +166,8 @@ export async function oneTimeLoader(
     if (destination.kind === "paid") return { state: "resolved" };
     if (destination.kind === "unavailable") return unavailable("no_checkout_destination");
     if (go) throw redirect(destination.url);
-    return finish;
+    // The session's own total over the amount stored when the payment first failed: it is what the customer is asked for.
+    return destination.total ? { ...finish, ...destination.total } : finish;
   }
 
   try {
@@ -182,8 +183,9 @@ export async function oneTimeLoader(
     if (!intent.client_secret) return unavailable("no_client_secret");
     return {
       state: "pay",
-      amountCents,
-      currency,
+      // What confirming this PaymentIntent charges now, which a merchant can change after the first failure.
+      amountCents: intent.amount,
+      currency: intent.currency,
       merchantName,
       publishableKey,
       clientSecret: intent.client_secret,
