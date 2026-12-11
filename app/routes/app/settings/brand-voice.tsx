@@ -9,7 +9,6 @@ import "capsomer/select.css";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
-import { getDb } from "~/db";
 import { accountScope } from "~/lib/auth/context";
 import { applyBrandVoice } from "~/lib/settings/apply-sender-voice.server";
 import { getPrimaryBrandVoices } from "~/lib/settings/queries.server";
@@ -43,8 +42,8 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 export const meta = noindexMeta("Brand voice - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { env, auth } = accountScope(context);
-  const voices = await getPrimaryBrandVoices(getDb(env), auth.membership.accountId);
+  const { db, accountId } = accountScope(context);
+  const voices = await getPrimaryBrandVoices(db, accountId);
   return {
     connectionId: voices?.id ?? null,
     stored: {
@@ -64,7 +63,7 @@ interface ActionResult {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth } = accountScope(context);
+  const { db, accountId } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
 
   // FOUR NAMED FIELDS, read here and validated nowhere here. A form posting `voice_revoked`, `brandVoice` or any other column name contributes nothing: the input is built by naming each key, and `applyBrandVoice` names each column. `general` is never named, so the main voice is left as it is.
@@ -73,7 +72,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   // A refusal (no connection, or one on another account) says its own sentence rather than "Saved". A write that throws says the SaveBar failure line on this page instead of an error page.
   let result: Awaited<ReturnType<typeof applyBrandVoice>>;
   try {
-    result = await applyBrandVoice(getDb(env), auth.membership.accountId, {
+    result = await applyBrandVoice(db, accountId, {
       connectionId: form.get("connectionId"),
       soft: read("soft"),
       expired: read("expired"),

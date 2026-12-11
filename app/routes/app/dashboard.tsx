@@ -38,7 +38,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   const nowMs = Date.now();
   const [stats, mrr] = await Promise.all([
     getRecoveryStats(db, accountId, nowMs),
-    getMrrAnalytics(db, accountId),
+    getMrrAnalytics(db, accountId, nowMs),
   ]);
 
   // "Platform health" is handed the rate getRecoveryStats already computed rather than deriving its own, so adjacent screens never show two different recovery rates.

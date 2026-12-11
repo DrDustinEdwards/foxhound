@@ -255,7 +255,7 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
                 error={inviteResult?.error}
                 action={
                   <Button type="submit" variant="primary" pending={pending.invite}>
-                    {pending.invite ? "Sending\u2026" : "Send invite"}
+                    {pending.invite ? "Sending..." : "Send invite"}
                   </Button>
                 }
               />

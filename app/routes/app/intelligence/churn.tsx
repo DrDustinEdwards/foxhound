@@ -64,7 +64,7 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
     (p) => (p.voluntaryPct ?? 0) > 0 || (p.involuntaryPct ?? 0) > 0,
   );
 
-  // max-w-[1280px] mx-auto px-4 md:px-8 py-8. The shell owns the page's one <main>, so this is a plain wrapper.
+  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
     <div className="fh-intel-page cap-admin-page" data-width="page">
       <div className="fh-mb-6">
@@ -174,6 +174,6 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
   );
 }
 
-export function ChurnRateChart({ points }: { points: readonly ChurnRatePointLike[] }) {
+function ChurnRateChart({ points }: { points: readonly ChurnRatePointLike[] }) {
   return <ChartFrame gridlines="none" draw={(width, fit) => drawChurnRate(points, width, fit)} />;
 }

@@ -19,11 +19,9 @@ import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { SYNC_RESULT_MESSAGES, SyncDisputeLink } from "~/components/sync-dispute-link";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/stat-tile.css";
-import { getDb } from "~/db";
 import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { authContext } from "~/lib/auth/context";
+import { accountScope } from "~/lib/auth/context";
 import {
   daysUntilDeadline,
   deadlineClassName,
@@ -65,10 +63,7 @@ export const meta = noindexMeta("Disputes - Foxhound");
 const DISPUTES_PAGE_SIZE = 25;
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const accountId = auth.membership.accountId;
-  const db = getDb(env);
+  const { auth, db, accountId } = accountScope(context);
 
   // The cards count every dispute in SQL; the table reads one page, newest first (created_at descending).
   const nowMs = Date.now();
@@ -133,8 +128,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
   }
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
+  const { env, auth, accountId } = accountScope(context);
 
   const form = await readForm(request, BODY_MAX_BYTES);
   const intent = String(form.get("intent") ?? "");
@@ -148,7 +142,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
     const result = await runWarningAction(
       env,
-      auth.membership.accountId,
+      accountId,
       intent,
       String(form.get("warning_id") ?? ""),
     );
@@ -158,7 +152,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   try {
     const result = await importDisputeFromStripe(
       env,
-      auth.membership.accountId,
+      accountId,
       typeof posted === "string" ? posted : "",
       new Date(),
     );

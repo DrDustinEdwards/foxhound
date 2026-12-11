@@ -6,10 +6,8 @@ import { Pill } from "capsomer/react/status";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
-import { getDb } from "~/db";
 import { MEMBER_ROLE } from "~/lib/auth";
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { accountScope } from "~/lib/auth/context";
 import { readDisputeSettings } from "~/lib/disputes/queries.server";
 import { applyDisputeSettings, applyDisputesEnabled } from "~/lib/settings/apply.server";
 import { DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH } from "~/lib/settings/dispute-description";
@@ -26,22 +24,20 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 export const meta = noindexMeta("Dispute settings - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const settings = await readDisputeSettings(getDb(env), auth.membership.accountId);
+  const { auth, db, accountId } = accountScope(context);
+  const settings = await readDisputeSettings(db, accountId);
   return { ...settings, isOwner: auth.membership.role === MEMBER_ROLE.OWNER };
 }
 
 type ActionResult = { ok: true; toggled?: true } | { ok: false; error?: string };
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
+  const { auth, db, accountId } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
   if (form.get("_action") === "toggle_disputes") {
     const enabled = form.get("enabled") === "true";
     try {
-      await applyDisputesEnabled(getDb(env), auth.membership.accountId, {
+      await applyDisputesEnabled(db, accountId, {
         enabled,
       });
     } catch (err) {
@@ -60,7 +56,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const autoSubmit = form.get("dispute_auto_submit") === "on";
   // Auto-submit sends responses to Stripe without anyone pressing Approve, so only the account owner turns it on or off. A member may still save the other fields, with auto-submit posted as it stands.
   if (auth.membership.role !== MEMBER_ROLE.OWNER) {
-    const current = await readDisputeSettings(getDb(env), auth.membership.accountId);
+    const current = await readDisputeSettings(db, accountId);
     if (current.autoSubmit !== autoSubmit) {
       return data<ActionResult>(
         { ok: false, error: "Only the account owner can do this." },
@@ -70,8 +66,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   try {
     const result = await applyDisputeSettings(
-      getDb(env),
-      auth.membership.accountId,
+      db,
+      accountId,
       {
         productDescription: form.get("dispute_product_description"),
         // A checkbox posts its name only when checked, so an absent key is OFF.
@@ -94,7 +90,7 @@ export default function DisputeSettings({ loaderData, actionData }: Route.Compon
   const toggling =
     navigation.state !== "idle" && navigation.formData?.get("_action") === "toggle_disputes";
   const saving = navigation.state === "submitting" && !toggling;
-  const result = actionData as ActionResult | undefined;
+  const result = actionData;
   const { enabled } = loaderData;
   const id = useId();
   const descriptionHelpId = `${id}-description-help`;

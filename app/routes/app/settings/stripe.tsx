@@ -8,7 +8,6 @@ import "capsomer/banner.css";
 
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout } from "capsomer/react/settings-row";
-import { getDb } from "~/db";
 import { MEMBER_ROLE } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { listAccountConnections, listConnectionHealth } from "~/lib/settings/queries.server";
@@ -61,7 +60,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth, accountId } = accountScope(context);
+  const { env, auth, db, accountId } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
   const intent = String(form.get("_action") ?? "");
 
@@ -91,7 +90,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   let warning: string | undefined;
   try {
     // Scoped to the ACTIVE account from the session marker (auth.membership), never the earliest membership. A connection under another account the caller holds is refused exactly like one they do not hold at all.
-    const db = getDb(env);
     const live = await findLiveConnection(db, accountId, connectionId);
     if (!live) {
       return data<DisconnectResult>(

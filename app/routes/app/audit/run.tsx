@@ -93,7 +93,7 @@ export default function AuditRunPage({ loaderData }: Route.ComponentProps) {
     <AuditHealthSection key="health" run={run} recoveryRatePct={recoveryRatePct} />,
   ].filter(Boolean);
 
-  // max-w-[1280px] mx-auto px-4 md:px-8 py-10. The shell owns the page's one <main>.
+  // The shell owns the page's one <main>.
   return (
     <div className="fh-auditd-page cap-admin-page" data-width="page">
       <div className="fh-mb-5-5">

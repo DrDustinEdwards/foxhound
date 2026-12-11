@@ -6,7 +6,7 @@ import { AlertsSection } from "~/components/alerts-section";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
-import { accounts, getDb } from "~/db";
+import { accounts } from "~/db";
 import { eq } from "drizzle-orm";
 import { accountScope } from "~/lib/auth/context";
 import { syncPlatformCustomerEmail } from "~/lib/billing/platform-customer";
@@ -75,7 +75,6 @@ interface ActionResult {
   /** A refusal with a field of its own, said beside that field. */
   error?: string;
   field?: "slackWebhookUrl";
-  failed?: boolean;
 }
 
 /** A checkbox posts its name only when checked, so an absent key is OFF. */
@@ -84,13 +83,13 @@ function checked(form: FormData, name: string): boolean {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, auth } = accountScope(context);
+  const { env, auth, db } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
 
   // The alerts' own forms carry an intent; the delivery form carries none.
   const intent = String(form.get("_action") ?? "");
   if ((ALERT_INTENTS as readonly string[]).includes(intent)) {
-    return answerAlertsAction(getDb(env), auth.membership.accountId, form, intent);
+    return answerAlertsAction(db, auth.membership.accountId, form, intent);
   }
 
   // THE WEBHOOK RULE AND THE SIX COLUMNS live in apply.server.ts, shared with the MCP `set_notification_settings` tool, so an agent sees the same refusal sentence a person does.
@@ -102,7 +101,6 @@ export async function action({ request, context }: Route.ActionArgs) {
       }
     | undefined;
   try {
-    const db = getDb(env);
     // Read before the write, so a changed address can be pushed to the billing customer below.
     [before] = await db
       .select({
@@ -123,7 +121,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   } catch (err) {
     // A failed update answers with the SaveBar sentence, not an error page. The whole error is logged, stack included, so a D1 failure can be traced; it carries no form values.
     console.error("notification settings write failed:", scrubText(errorMessage(err)));
-    return data<ActionResult>({ ok: false, failed: true }, { status: 500 });
+    return data<ActionResult>({ ok: false }, { status: 500 });
   }
   if (!result.ok) {
     return data<ActionResult>(
