@@ -416,6 +416,18 @@ describe("the payment is canceled", () => {
   });
 });
 
+describe("a subscription ends while a one-time payment is being recovered", () => {
+  it("is not read as involuntary churn, and the one-time recovery keeps running", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", customer: "cus_1" };
+    harness.customers.cus_1 = { email: "known@example.com", name: null };
+    await failed("pi_1", { customer: "cus_1" });
+    const { listActiveFailedPaymentIds } = await import("~/lib/webhooks/lookups");
+    expect(await listActiveFailedPaymentIds({} as Env, ACCOUNT_ID, "cus_1")).toEqual([]);
+    expect((await payments(db))[0].status).toBe("active");
+  });
+});
+
 describe("classifying PaymentIntent events", () => {
   it("reads the failure's email from the receipt address, then the declined card's billing email", () => {
     const withBilling = classifyStripeEvent(
