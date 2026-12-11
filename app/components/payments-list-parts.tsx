@@ -28,6 +28,12 @@ import {
   bulkCopy,
 } from "~/lib/recovery/bulk-copy";
 import { PILL_TONE } from "~/lib/recovery/payment-detail";
+import {
+  KIND_INVOICE,
+  NO_CUSTOMER_EMAIL,
+  customerLine,
+  paymentKindLabel,
+} from "~/lib/recovery/payment-kind";
 import { BASE, pageHref } from "~/lib/recovery/payments-page";
 import type { loader } from "~/routes/app/recovery/payments/index";
 
@@ -156,7 +162,7 @@ export function PaymentsTable({
           </thead>
           <tbody>
             {rows.map((p) => {
-              const name = p.customerName ?? p.customerEmail;
+              const name = customerLine(p.customerName, p.customerEmail);
               const isSelected = selected.has(p.id);
               return (
                 <tr key={p.id} data-state={isSelected ? "selected" : undefined}>
@@ -189,9 +195,18 @@ export function PaymentsTable({
                       ) : null}
                       {p.hasNote ? <Pill>note</Pill> : null}
                     </span>
-                    {p.customerName ? (
+                    {p.customerEmail === "" ? (
+                      <span className="fh-mt-1 fh-line fh-tiny fh-regular fh-break fh-quiet">
+                        {NO_CUSTOMER_EMAIL}
+                      </span>
+                    ) : p.customerName ? (
                       <span className="fh-mt-1 fh-line fh-tiny fh-regular fh-break fh-quiet">
                         {p.customerEmail}
+                      </span>
+                    ) : null}
+                    {p.kind !== KIND_INVOICE ? (
+                      <span className="fh-mt-1 fh-line fh-tiny fh-regular fh-quiet">
+                        {paymentKindLabel(p.kind)}
                       </span>
                     ) : null}
                     {p.planName ? (

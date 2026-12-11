@@ -4,7 +4,13 @@
 
 export interface PanelRecovery {
   id: string;
+  /** The invoice id (in_...), or for a one-time payment its PaymentIntent id (pi_...). */
   invoiceId: string;
+  /** What failed (failed_payments.kind) and its plain label: "Subscription or invoice", "Invoice paid by hand", "Checkout payment" or "One-time payment". */
+  kind: string;
+  kindLabel: string;
+  /** False when the payment carries no customer email, so no email can be sent and there are no steps. */
+  hasCustomerEmail: boolean;
   status: string;
   statusLabel: string;
   amountCents: number;
@@ -29,6 +35,12 @@ export interface PanelStep {
   at: string;
   /** "Scheduled", "Paid", "Declined", "Skipped", "Sent", "Opened", "Clicked", "Not sent" or "Done". */
   outcome: string;
+}
+
+/** What /api/stripe-app/payment answers: the failed payment Foxhound has for this PaymentIntent, and its disputes. */
+export interface PanelPayment {
+  recovery: PanelRecovery | null;
+  disputes: PanelDispute[];
 }
 
 export interface PanelDispute {

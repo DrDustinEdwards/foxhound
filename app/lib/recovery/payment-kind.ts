@@ -25,3 +25,63 @@ export function chargedByFoxhound(kind: string): boolean {
 export function isOneTimePayment(kind: string): boolean {
   return kind === KIND_CHECKOUT || kind === KIND_PAYMENT;
 }
+
+/** What each kind is called on every screen, in a merchant's words. */
+const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
+  [KIND_INVOICE]: "Subscription or invoice",
+  [KIND_HAND_PAID_INVOICE]: "Invoice paid by hand",
+  [KIND_CHECKOUT]: "Checkout payment",
+  [KIND_PAYMENT]: "One-time payment",
+};
+
+/** The kind's plain label; an unknown value reads as itself rather than as a wrong kind. */
+export function paymentKindLabel(kind: string): string {
+  return PAYMENT_KIND_LABELS[kind as PaymentKind] ?? kind;
+}
+
+/** What Foxhound does about a failure of this kind: only an invoice Stripe charges itself has a card to retry. */
+export function recoveryPlanWords(kind: string): string {
+  return chargedByFoxhound(kind)
+    ? "Retries the card and emails the customer"
+    : "Emails the customer a link to pay";
+}
+
+/** Said wherever a payment's email would show and the payment has none. */
+export const NO_CUSTOMER_EMAIL = "No customer email on this payment, so no email can be sent";
+
+/** The same, as a spreadsheet cell. */
+export const NO_CUSTOMER_EMAIL_CELL = "No customer email";
+
+/** A payment's customer as one line: the name, else the email, else plainly that neither is known. */
+export function customerLine(name: string | null, email: string): string {
+  return name || email || "Unknown customer";
+}
+
+/** Where a payment's id goes in the Stripe Dashboard: /test/ ahead of the path for a test-mode connection. */
+function dashboardUrl(path: string, livemode: boolean): string {
+  return `https://dashboard.stripe.com/${livemode ? "" : "test/"}${path}`;
+}
+
+/** What "View ... in Stripe" is called: an invoice, or the one-time payment. */
+export function stripePaymentLinkLabel(kind: string): string {
+  return isOneTimePayment(kind) ? "View payment in Stripe" : "View invoice in Stripe";
+}
+
+/** The label for the id failed_payments.stripe_invoice_id holds. */
+export function stripePaymentIdLabel(kind: string): string {
+  return isOneTimePayment(kind) ? "Payment ID" : "Invoice ID";
+}
+
+/** The failed payment in the Stripe Dashboard: its invoice (in_...) or, for a one-time payment, its PaymentIntent (pi_...). */
+export function stripePaymentUrl(
+  payment: { kind: string; stripeInvoiceId: string },
+  livemode: boolean,
+): string {
+  const path = isOneTimePayment(payment.kind) ? "payments" : "invoices";
+  return dashboardUrl(`${path}/${encodeURIComponent(payment.stripeInvoiceId)}`, livemode);
+}
+
+/** The customer in the Stripe Dashboard; null for a guest (no customer id), who has no page there. */
+export function stripeCustomerUrl(customerId: string, livemode: boolean): string | null {
+  return customerId ? dashboardUrl(`customers/${encodeURIComponent(customerId)}`, livemode) : null;
+}

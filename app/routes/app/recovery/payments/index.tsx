@@ -57,6 +57,7 @@ import { moneyWriteCommit } from "~/lib/recovery/manual-actions.server";
 import { resendDepsFor, triggerDepsFor } from "~/lib/recovery/manual-action-deps.server";
 import { BULK_ACTION_CONFIRM_THRESHOLD, BULK_ACTION_MAX_PER_SUBMISSION } from "~/lib/constants";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
+import { customerLine } from "~/lib/recovery/payment-kind";
 
 import type { Route } from "./+types/index";
 import {
@@ -109,6 +110,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     id: p.id,
     customerName: p.customerName,
     customerEmail: p.customerEmail,
+    kind: p.kind,
     planName: p.planName,
     amountCents: p.amountCents,
     currency: p.currency,
@@ -223,12 +225,12 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
   const needsConfirm = actionable.length > BULK_ACTION_CONFIRM_THRESHOLD;
   const rowLabel = (id: string) => {
     const r = rows.find((p) => p.id === id);
-    return r ? (r.customerName ?? r.customerEmail) : id;
+    return r ? customerLine(r.customerName, r.customerEmail) : id;
   };
   const confirmLine = (id: string) => {
     const r = rows.find((p) => p.id === id);
     return r
-      ? `${r.customerName ?? r.customerEmail}, ${formatMoney(r.amountCents, r.currency)}, detected ${formatDate(r.detectedAt, { style: "medium" })}`
+      ? `${customerLine(r.customerName, r.customerEmail)}, ${formatMoney(r.amountCents, r.currency)}, detected ${formatDate(r.detectedAt, { style: "medium" })}`
       : id;
   };
 

@@ -70,6 +70,9 @@ export async function settle(update: () => Promise<void>) {
 export const recovery = {
   id: "fp_1",
   invoiceId: "in_1",
+  kind: "invoice",
+  kindLabel: "Subscription or invoice",
+  hasCustomerEmail: true,
   status: "active",
   statusLabel: "Active",
   amountCents: 2_500,

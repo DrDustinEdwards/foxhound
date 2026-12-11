@@ -19,6 +19,16 @@ import {
 } from "~/lib/recovery/payment-detail";
 import { declineWord } from "~/lib/recovery/payments-list";
 import { isEmailStep } from "~/lib/recovery/schedule";
+import {
+  NO_CUSTOMER_EMAIL,
+  isOneTimePayment,
+  paymentKindLabel,
+  recoveryPlanWords,
+  stripeCustomerUrl,
+  stripePaymentIdLabel,
+  stripePaymentLinkLabel,
+  stripePaymentUrl,
+} from "~/lib/recovery/payment-kind";
 import type { AttributionKind } from "~/lib/constants";
 import type { loader } from "~/routes/app/recovery/payments/detail";
 
@@ -35,6 +45,7 @@ export function PaymentActionBar({
   pressedIntent,
   demoReasonId,
   failedPayment,
+  livemode,
 }: {
   isDemo: boolean;
   actionsVisible: boolean;
@@ -43,7 +54,9 @@ export function PaymentActionBar({
   pressedIntent: FormDataEntryValue | null;
   demoReasonId: string;
   failedPayment: FailedPayment;
+  livemode: boolean;
 }) {
+  const customerUrl = stripeCustomerUrl(failedPayment.stripeCustomerId, livemode);
   return (
     <>
       {actionsVisible && !isDemo ? (
@@ -98,37 +111,31 @@ export function PaymentActionBar({
               aria-describedby={demoReasonId}
               title={DEMO_DISABLED_REASON}
             >
-              View invoice in Stripe
+              {stripePaymentLinkLabel(failedPayment.kind)}
             </button>
-            <button
-              type="button"
-              className="cap-btn"
-              data-size="sm"
-              aria-disabled="true"
-              aria-describedby={demoReasonId}
-              title={DEMO_DISABLED_REASON}
-            >
-              View customer in Stripe
-            </button>
+            {customerUrl ? (
+              <button
+                type="button"
+                className="cap-btn"
+                data-size="sm"
+                aria-disabled="true"
+                aria-describedby={demoReasonId}
+                title={DEMO_DISABLED_REASON}
+              >
+                View customer in Stripe
+              </button>
+            ) : null}
           </>
         ) : (
           <>
-            <ButtonLink
-              size="sm"
-              href={`https://dashboard.stripe.com/invoices/${failedPayment.stripeInvoiceId}`}
-              away
-              newTab
-            >
-              View invoice in Stripe
+            <ButtonLink size="sm" href={stripePaymentUrl(failedPayment, livemode)} away newTab>
+              {stripePaymentLinkLabel(failedPayment.kind)}
             </ButtonLink>
-            <ButtonLink
-              size="sm"
-              href={`https://dashboard.stripe.com/customers/${failedPayment.stripeCustomerId}`}
-              away
-              newTab
-            >
-              View customer in Stripe
-            </ButtonLink>
+            {customerUrl ? (
+              <ButtonLink size="sm" href={customerUrl} away newTab>
+                View customer in Stripe
+              </ButtonLink>
+            ) : null}
           </>
         )}
       </div>
@@ -216,8 +223,29 @@ export function PaymentFactPanels({
           {failedPayment.declineCode ? (
             <DetailRow label="Code" value={failedPayment.declineCode} mono />
           ) : null}
-          <DetailRow label="Invoice ID" value={failedPayment.stripeInvoiceId} mono small />
-          <DetailRow label="Customer ID" value={failedPayment.stripeCustomerId} mono small />
+          <DetailRow label="Type" value={paymentKindLabel(failedPayment.kind)} />
+          <DetailRow label="Recovery" value={recoveryPlanWords(failedPayment.kind)} />
+          <DetailRow
+            label={stripePaymentIdLabel(failedPayment.kind)}
+            value={failedPayment.stripeInvoiceId}
+            mono
+            small
+          />
+          {isOneTimePayment(failedPayment.kind) &&
+          failedPayment.processorPaymentId &&
+          failedPayment.processorPaymentId !== failedPayment.stripeInvoiceId ? (
+            <DetailRow
+              label="Paid by payment"
+              value={failedPayment.processorPaymentId}
+              mono
+              small
+            />
+          ) : null}
+          {failedPayment.stripeCustomerId ? (
+            <DetailRow label="Customer ID" value={failedPayment.stripeCustomerId} mono small />
+          ) : (
+            <DetailRow label="Customer" value="Guest, no Stripe customer" />
+          )}
           {failedPayment.customerSince ? (
             <DetailRow
               label="Customer since"
@@ -235,7 +263,9 @@ export function PaymentFactPanels({
 
       <Panel title="Email engagement">
         {emailSteps.length === 0 ? (
-          <p className="fh-small fh-quiet">No emails sent yet</p>
+          <p className="fh-small fh-quiet">
+            {failedPayment.customerEmail === "" ? `${NO_CUSTOMER_EMAIL}.` : "No emails sent yet"}
+          </p>
         ) : (
           <dl className="">
             <DetailRow label="Emails sent" value={String(emailSteps.length)} />

@@ -152,7 +152,9 @@ export async function countFailuresByCustomer(
   accountId: string,
   stripeCustomerIds: string[],
 ): Promise<Record<string, number>> {
-  if (stripeCustomerIds.length === 0) return {};
+  // A guest one-time payment has no customer id; "" would count every guest as one customer's repeat failures.
+  const known = stripeCustomerIds.filter(Boolean);
+  if (known.length === 0) return {};
   const rows = await db
     .select({ stripeCustomerId: failedPayments.stripeCustomerId })
     .from(failedPayments)
@@ -160,7 +162,7 @@ export async function countFailuresByCustomer(
       and(
         byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
         eq(failedPayments.isRenewalNoise, false),
-        inList(failedPayments.stripeCustomerId, stripeCustomerIds),
+        inList(failedPayments.stripeCustomerId, known),
       ),
     );
   const counts: Record<string, number> = {};

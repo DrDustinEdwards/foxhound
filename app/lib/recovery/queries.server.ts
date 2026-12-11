@@ -9,6 +9,7 @@ import {
   failedPayments,
   recoveredPayments,
   recoverySteps,
+  stripeConnections,
   winBackSequences,
 } from "~/db";
 import {
@@ -364,6 +365,8 @@ export interface FailedPaymentDetail {
   /** LTV" label would put a wrong number on a money surface. */
   estimatedLtvCents: number | null;
   openDisputes: { id: string }[];
+  /** Whether the payment's Stripe connection is live: a test-mode one links to Stripe's /test/ pages. A payment with no connection on record reads as live. */
+  livemode: boolean;
 }
 
 /** The full timeline for one failed payment, scoped to the account. Null when
@@ -402,51 +405,66 @@ export async function getFailedPaymentDetail(
       ),
   ]);
 
-  const [previousFailures, customerRecovered, openDisputes] = await Promise.all([
-    db
-      .select({
-        id: failedPayments.id,
-        detectedAt: failedPayments.detectedAt,
-        declineCategory: failedPayments.declineCategory,
-        status: failedPayments.status,
-        amountCents: failedPayments.amountCents,
-        currency: failedPayments.currency,
-      })
-      .from(failedPayments)
-      .where(
-        and(
-          eq(failedPayments.accountId, accountId),
-          eq(failedPayments.stripeCustomerId, failedPayment.stripeCustomerId),
-          ne(failedPayments.id, failedPaymentId),
-          isNull(failedPayments.deletedAt),
-        ),
-      )
-      .orderBy(desc(failedPayments.detectedAt))
-      .limit(5),
-    db
-      .select({ amountCents: recoveredPayments.amountCents })
-      .from(recoveredPayments)
-      .innerJoin(failedPayments, eq(recoveredPayments.failedPaymentId, failedPayments.id))
-      .where(
-        and(
-          eq(recoveredPayments.accountId, accountId),
-          eq(failedPayments.stripeCustomerId, failedPayment.stripeCustomerId),
-        ),
-      ),
+  // A guest one-time payment has no customer id: "" would match every other guest, so it has no history to show.
+  const customerId = failedPayment.stripeCustomerId;
+  const [previousFailures, customerRecovered, openDisputes, connection] = await Promise.all([
+    customerId === ""
+      ? []
+      : db
+          .select({
+            id: failedPayments.id,
+            detectedAt: failedPayments.detectedAt,
+            declineCategory: failedPayments.declineCategory,
+            status: failedPayments.status,
+            amountCents: failedPayments.amountCents,
+            currency: failedPayments.currency,
+          })
+          .from(failedPayments)
+          .where(
+            and(
+              eq(failedPayments.accountId, accountId),
+              eq(failedPayments.stripeCustomerId, customerId),
+              ne(failedPayments.id, failedPaymentId),
+              isNull(failedPayments.deletedAt),
+            ),
+          )
+          .orderBy(desc(failedPayments.detectedAt))
+          .limit(5),
+    customerId === ""
+      ? []
+      : db
+          .select({ amountCents: recoveredPayments.amountCents })
+          .from(recoveredPayments)
+          .innerJoin(failedPayments, eq(recoveredPayments.failedPaymentId, failedPayments.id))
+          .where(
+            and(
+              eq(recoveredPayments.accountId, accountId),
+              eq(failedPayments.stripeCustomerId, customerId),
+            ),
+          ),
     // Open disputes for THIS customer. "Open" is derived from
     // RESOLVED_DISPUTE_STATES, the same constant isDisputeResolved reads, so the
     // SQL and the helper cannot drift: adding a resolved state updates both.
-    db
-      .select({ id: disputes.id })
-      .from(disputes)
-      .where(
-        and(
-          eq(disputes.accountId, accountId),
-          eq(disputes.stripeCustomerId, failedPayment.stripeCustomerId),
-          notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
-        ),
-      )
-      .orderBy(desc(disputes.createdAt)),
+    customerId === ""
+      ? []
+      : db
+          .select({ id: disputes.id })
+          .from(disputes)
+          .where(
+            and(
+              eq(disputes.accountId, accountId),
+              eq(disputes.stripeCustomerId, customerId),
+              notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
+            ),
+          )
+          .orderBy(desc(disputes.createdAt)),
+    failedPayment.stripeConnectionId
+      ? db
+          .select({ livemode: stripeConnections.livemode })
+          .from(stripeConnections)
+          .where(eq(stripeConnections.id, failedPayment.stripeConnectionId))
+          .limit(1)
+      : [],
   ]);
 
   return {
@@ -456,6 +474,7 @@ export async function getFailedPaymentDetail(
     previousFailures,
     estimatedLtvCents: estimateCustomerLtvCents(customerRecovered.map((r) => r.amountCents)),
     openDisputes,
+    livemode: connection[0]?.livemode ?? true,
   };
 }
 

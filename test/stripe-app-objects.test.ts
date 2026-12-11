@@ -99,6 +99,9 @@ describe("the Stripe App's detail panels", () => {
     expect(await invoicePanel(db, "acc_1", "in_1")).toEqual({
       id: "fp_new",
       invoiceId: "in_1",
+      kind: "invoice",
+      kindLabel: "Subscription or invoice",
+      hasCustomerEmail: true,
       status: "active",
       statusLabel: "Active",
       amountCents: 2_500,
@@ -194,13 +197,85 @@ describe("the Stripe App's detail panels", () => {
     const db = await seeded();
     const { disputes: found } = await paymentPanel(db, "acc_1", "pi_a");
     expect(found.map((d) => d.id)).toEqual(["d_1"]);
-    expect(await paymentPanel(db, "acc_1", "pi_none")).toEqual({ disputes: [] });
+    expect(await paymentPanel(db, "acc_1", "pi_none")).toEqual({ recovery: null, disputes: [] });
   });
 
   it("finds the disputes on a Charges API payment by its charge, the account's own only", async () => {
     const db = await seeded();
     const { disputes: found } = await paymentPanel(db, "acc_1", "ch_d_1");
     expect(found.map((d) => d.id)).toEqual(["d_1"]);
-    expect(await paymentPanel(db, "acc_1", "ch_d_2")).toEqual({ disputes: [] });
+    expect(await paymentPanel(db, "acc_1", "ch_d_2")).toEqual({ recovery: null, disputes: [] });
+  });
+
+  describe("one-time payments", () => {
+    async function withOneTime() {
+      const db = await seeded();
+      const oneTime = (id: string, o: Record<string, unknown>) => ({
+        id,
+        accountId: "acc_1",
+        stripeEventId: `evt_${id}`,
+        stripeInvoiceId: `pi_${id}`,
+        stripeCustomerId: "",
+        customerEmail: "",
+        kind: "payment",
+        amountCents: 4_000,
+        currency: "usd",
+        declineCategory: "soft",
+        status: "active",
+        detectedAt: AT,
+        isRenewalNoise: false,
+        ...o,
+      });
+      await db.insert(failedPayments).values([
+        oneTime("guest", {}),
+        oneTime("co", {
+          kind: "checkout",
+          customerEmail: "c@example.com",
+          stripeCustomerId: "cus_a",
+        }),
+        oneTime("paidby", {
+          customerEmail: "c@example.com",
+          processorPaymentId: "pi_second",
+          status: "recovered",
+        }),
+        oneTime("other", { accountId: "acc_2", stripeInvoiceId: "pi_guest", status: "recovered" }),
+      ]);
+      return db;
+    }
+
+    it("finds a failed payment by its own PaymentIntent id, with no email to send to", async () => {
+      const db = await withOneTime();
+      const { recovery } = await paymentPanel(db, "acc_1", "pi_guest");
+      expect(recovery).toMatchObject({
+        id: "guest",
+        invoiceId: "pi_guest",
+        kind: "payment",
+        kindLabel: "One-time payment",
+        hasCustomerEmail: false,
+        stepsTotal: 0,
+        nextStepAt: null,
+      });
+    });
+
+    it("finds it by the PaymentIntent that paid it, and never by another account's row", async () => {
+      const db = await withOneTime();
+      expect((await paymentPanel(db, "acc_1", "pi_second")).recovery).toMatchObject({
+        id: "paidby",
+        statusLabel: "Recovered",
+      });
+      expect((await paymentPanel(db, "acc_2", "pi_guest")).recovery?.id).toBe("other");
+      expect((await paymentPanel(db, "acc_1", "ch_guest")).recovery).toBeNull();
+    });
+
+    it("lists a customer's one-time payments with its invoice failures", async () => {
+      const db = await withOneTime();
+      const { recoveries } = await customerPanel(db, "acc_1", "cus_a");
+      expect(recoveries.map((r) => [r.id, r.kindLabel])).toEqual(
+        expect.arrayContaining([
+          ["co", "Checkout payment"],
+          ["fp_new", "Subscription or invoice"],
+        ]),
+      );
+    });
   });
 });

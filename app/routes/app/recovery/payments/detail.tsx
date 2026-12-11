@@ -55,6 +55,7 @@ import {
   PaymentTiles,
   OutcomePanel,
 } from "~/components/payment-detail-parts";
+import { NO_CUSTOMER_EMAIL, customerLine, paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { RecoveryTimeline } from "~/components/payment-timeline";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
@@ -85,13 +86,15 @@ export async function loader({ context, params }: Route.LoaderArgs) {
       previewHtml: aiBodyHtml ? sanitizeEmailPreviewHtml(aiBodyHtml) : null,
     }));
   const nowMs = Date.now();
-  // A read failure leaves the recommendation banner out rather than failing the page.
-  const prediction = await recommendOneCustomer(
-    db,
-    auth.membership.accountId,
-    detail.failedPayment.stripeCustomerId,
-    nowMs,
-  ).catch(() => null);
+  // A read failure leaves the recommendation banner out rather than failing the page. A guest has no customer to recommend for.
+  const prediction = detail.failedPayment.stripeCustomerId
+    ? await recommendOneCustomer(
+        db,
+        auth.membership.accountId,
+        detail.failedPayment.stripeCustomerId,
+        nowMs,
+      ).catch(() => null)
+    : null;
   return { ...detail, steps, nextStepLabel, canResend, nowMs, prediction };
 }
 
@@ -239,6 +242,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
     canResend,
     nowMs,
     prediction,
+    livemode,
   } = loaderData;
   const shell = useRouteLoaderData<typeof appShellLoader>("app-shell");
   const isDemo = Boolean(shell?.isDemo);
@@ -279,7 +283,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
           <div className="cap-shrink">
             <div className="cap-cluster fh-mb-2" data-gap="3">
               <h1 className="fh-title fh-medium fh-text">
-                {failedPayment.customerName ?? failedPayment.customerEmail}
+                {customerLine(failedPayment.customerName, failedPayment.customerEmail)}
               </h1>
               {/* The open-dispute badge, gated on the live dispute predicate
                   alone. */}
@@ -295,10 +299,17 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
             </div>
             <div className="cap-cluster fh-small fh-quiet" data-gap="4">
               {/* The email shows here only when a name took the heading. */}
-              {failedPayment.customerName ? <span>{failedPayment.customerEmail}</span> : null}
-              <CopyButton text={failedPayment.customerEmail} size="xs">
-                Copy email
-              </CopyButton>
+              {failedPayment.customerEmail === "" ? (
+                <span>{NO_CUSTOMER_EMAIL}</span>
+              ) : (
+                <>
+                  {failedPayment.customerName ? <span>{failedPayment.customerEmail}</span> : null}
+                  <CopyButton text={failedPayment.customerEmail} size="xs">
+                    Copy email
+                  </CopyButton>
+                </>
+              )}
+              <span>&middot; {paymentKindLabel(failedPayment.kind)}</span>
               {failedPayment.planName ? <span>&middot; {failedPayment.planName}</span> : null}
             </div>
           </div>
@@ -324,6 +335,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
         pressedIntent={pressedIntent}
         demoReasonId={demoReasonId}
         failedPayment={failedPayment}
+        livemode={livemode}
       />
 
       <PaymentTiles
