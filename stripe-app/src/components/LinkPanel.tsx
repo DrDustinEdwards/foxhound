@@ -19,7 +19,7 @@ export function refusalMessage(error: FoxhoundError): string {
     case "no_pending_link":
       return "That request has expired. Sign in to Foxhound again to make a new one.";
     case "access_denied":
-      return "The link was cancelled on foxhoundapp.com. Press Confirm to try again.";
+      return "The link was canceled on foxhoundapp.com. Press Confirm to try again.";
     case "wrong_code":
       return "Foxhound couldn't check that approval. Press Confirm to approve again.";
     case "code_locked":

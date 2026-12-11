@@ -107,7 +107,7 @@ export function useFoxhound(context: ExtensionContextValue) {
     void createOAuthState().then((pkce) => setApproveUrl(authorizeUrl(latest.current, pkce)));
   }, [key]);
 
-  // Back from foxhoundapp.com: confirm with the answer, once. A person who cancelled there is told so.
+  // Back from foxhoundapp.com: confirm with the answer, once. A person who canceled there is told so.
   const { code, verifier, error } = context.oauthContext ?? {};
   const answered = useRef<string | null>(null);
   useEffect(() => {
@@ -115,7 +115,7 @@ export function useFoxhound(context: ExtensionContextValue) {
     answered.current = code;
     void confirm({ code, verifier });
   }, [code, verifier, confirm]);
-  const cancelled = error && !code ? new FoxhoundError("access_denied") : null;
+  const canceled = error && !code ? new FoxhoundError("access_denied") : null;
 
   return {
     state,
@@ -124,6 +124,6 @@ export function useFoxhound(context: ExtensionContextValue) {
     checkedEmpty,
     approveUrl,
     confirming,
-    confirmError: confirmError ?? cancelled,
+    confirmError: confirmError ?? canceled,
   };
 }

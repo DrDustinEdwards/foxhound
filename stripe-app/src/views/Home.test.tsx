@@ -141,12 +141,12 @@ describe("the home view", () => {
     expect(link(wrapper, "Sign in to Foxhound")).not.toBeNull();
   });
 
-  it("says so when the person cancelled on foxhoundapp.com, and confirms nothing", async () => {
+  it("says so when the person canceled on foxhoundapp.com, and confirms nothing", async () => {
     const calls = mockBackend({ status: [{ body: unlinked("d@example.com") }] });
     const { wrapper, update } = render(<Home {...backFromApproving({ error: "access_denied" })} />);
     await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status"]);
-    expect(bannerWords(wrapper.find(Banner))).toContain("cancelled on foxhoundapp.com");
+    expect(bannerWords(wrapper.find(Banner))).toContain("canceled on foxhoundapp.com");
   });
 
   it("says when Foxhound is not ready, and when it cannot be reached", async () => {
