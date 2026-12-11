@@ -28,7 +28,9 @@ import type { CurrencyAmount } from "~/lib/money/totals";
 import { BILLING_RUN_DAY_OF_MONTH, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
-// /billing's five sections: each a Panel, each list a row list, each status a Pill. Every number is Foxhound's own engine: rates from the fee constants, the day from the run's cron fields, amounts from the billing preview and the stored invoices. Read-only, apart from the one existing action the payment method button posts to. Text is on the five sizes (0.8125rem is label, 0.6875rem micro, 0.9375rem body).
+// /billing's sections: each a Panel, each list a row list, each status a Pill. Every number is
+// Foxhound's own engine: rates from the fee constants, the day from the run's cron fields, amounts
+// from the billing preview and the stored invoices. Read-only, apart from the payment method button.
 
 const INVOICE_DAY = ordinal(BILLING_RUN_DAY_OF_MONTH);
 
@@ -214,10 +216,9 @@ export function DisputeFeesSection({
   rows: DisputeFeeRow[];
 }) {
   const stateNote = billingStateNote(accountBillingState);
-  // Disputes needs no enabling in Foxhound (every account has it, app/lib/nav/manifest.ts), so the active branch is always the one shown.
   return (
     <Panel
-      title="Dispute Fees"
+      title="Dispute fees"
       meta={`${DISPUTE_FEE_PERCENT}% of disputes won, capped at ${DISPUTE_FEE_CAP_LABEL} each`}
       footer={
         // PRICING.md: "$500, converted at Stripe's rate on the day the dispute resolves".

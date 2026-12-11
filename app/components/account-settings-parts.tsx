@@ -85,7 +85,6 @@ export function ProfileForm({
     <DemoForm method="post">
       <input type="hidden" name="intent" value="profile" />
 
-      {/* AccountNameSection */}
       <section className="cap-panel">
         <div className="cap-panel-body">
           <TextField
@@ -117,7 +116,7 @@ export function ProfileForm({
 
             <div className="fh-mb-5-5">
               <fieldset className="cap-field">
-                <legend className="cap-field-label">Customer Type</legend>
+                <legend className="cap-field-label">Customer type</legend>
                 <div className="fh-account-pair">
                   {CUSTOMER_TYPES.map((option) => (
                     <label key={option} className="cap-check">
@@ -136,7 +135,7 @@ export function ProfileForm({
 
             <Field
               announce
-              label="Monthly Recurring Revenue"
+              label="Monthly recurring revenue"
               error={fieldError("merchantMrrSelfReported")}
             >
               {(p) => (
@@ -207,8 +206,8 @@ export function Appearance({ initial, isDemo }: { initial: Theme; isDemo: boolea
     <section className="cap-panel">
       <div className="cap-panel-body">
         <Segmented
-          // The group is named "Theme" (aria-label) with no visible label. The name is visually hidden inside the legend, not with Capsomer's hideLegend: that sets .cap-sr-only, which lives in capsomer/base.css, and the merchant app does not load base.css (app/site-header.css).
-          legend={<span className="cap-sr-only">Theme</span>}
+          legend="Theme"
+          hideLegend
           options={THEMES.map((t) => ({ value: t, label: THEME_LABEL[t] }))}
           value={theme}
           onChange={(next) => void select(next)}
