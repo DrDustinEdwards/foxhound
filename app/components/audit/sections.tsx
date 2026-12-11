@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useCountUp } from "capsomer/react/count-up";
 import { ButtonLink } from "capsomer/react/link";
 import { Banner } from "capsomer/react/banner";
@@ -17,7 +18,14 @@ import {
   Unread,
   type CtaState,
 } from "~/components/audit/section-parts";
-import { anyAbove, formatTotals, type AuditRunView } from "~/lib/audit/render";
+import {
+  anyAbove,
+  failedPaymentTotals,
+  formatTotals,
+  SCOPE_UNMEASURED,
+  type AuditRunView,
+  type FailedPaymentsView,
+} from "~/lib/audit/render";
 import type { MoneyTotals } from "~/lib/audit/types";
 import { drawExpiringCardsTimeline, expiringCardsMonths } from "~/lib/audit/timeline";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
@@ -28,11 +36,12 @@ import {
 } from "~/lib/constants";
 import { recoveryRateClassName } from "~/lib/dashboard/recovery-rate";
 import { plural } from "@drdustinedwards/site-helpers/text";
+import { listText } from "capsomer/behavior/hooks";
 
 // The audit's render sections, shared by the live /audit/results and a saved run at /audit/results/:id.
 // ONE LINE PER CURRENCY: each money figure is its totals per currency, stacked as /billing stacks its totals.
 // THE NULL: every figure is number | null and says "could not be read" rather than a zero, so a failed Stripe read never reads as a merchant with no disputes.
-// THE RECOVERABLE ESTIMATE is a fixed share (30%) of the failed invoices with its count-up; the line under the figure names it as an assumption and quotes no outside range, which would need a sourced page and date.
+// THE RECOVERABLE ESTIMATE is a fixed share (30%) of the failed invoices and failed one-time payments the run read, with its count-up; the line under the figure names it as an assumption and quotes no outside range, which would need a sourced page and date.
 // Not rendered: "Platform median" churn figures, which have no source and no Foxhound ledger behind them.
 
 /** A labeled card holding one paragraph. Renders nothing when there is no summary. Shared with /audit/dashboard. */
@@ -98,6 +107,53 @@ function ExpiringCardsTimeline({ expiresByMonth }: { expiresByMonth: Record<stri
   );
 }
 
+/**
+ * One kind of failed payment: its total and count, whatever the caller puts under them, then the decline breakdown.
+ * Unread says so, and a run stored before the audit measured the kind says that instead: neither is ever a zero.
+ */
+function FailedPayments({
+  label,
+  unit,
+  failed,
+  measured = true,
+  currency,
+  children,
+}: {
+  label: string;
+  unit: string;
+  failed: FailedPaymentsView | null;
+  measured?: boolean;
+  currency: string;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      {failed === null ? (
+        <Unread label={label} text={measured ? undefined : SCOPE_UNMEASURED} />
+      ) : (
+        <StatRow
+          label={label}
+          primary={formatTotals(failed.totals, currency)}
+          secondary={plural(failed.count, unit)}
+        />
+      )}
+      {children}
+      {failed !== null && failed.count > 0 ? (
+        <div className="fh-auditsec-block-8">
+          {BREAKDOWN_ORDER.map((key) => (
+            <div key={key} className="fh-auditsec-row-2 fh-tiny">
+              <span className="fh-quiet">{BREAKDOWN_ROWS[key]}</span>
+              <span className="fh-nowrap fh-mono fh-soft">
+                <Lines lines={formatTotals(failed.byCategory[key] ?? [], currency)} />
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function RecoveryCta({ state }: { state: CtaState }) {
   if (state === "unauthenticated") {
     return (
@@ -129,13 +185,23 @@ export function AuditRecoverySection({
 }) {
   const cur = run.currency;
   const failed = run.failedInvoices;
+  const oneTime = run.failedOneTimePayments;
   const expiring = run.expiringCards;
   const pastDue = run.pastDueSubscriptions;
 
   // A scope that was not read is not "none": it is shown as unread in its own place.
-  const anyUnread = failed === null || expiring === null || pastDue === null;
+  // One-time payments a run never measured count as unread here, so the panel never says "none detected" for them.
+  const anyUnread = failed === null || oneTime === null || expiring === null || pastDue === null;
   const anyData =
-    (failed?.count ?? 0) > 0 || (expiring?.count ?? 0) > 0 || (pastDue?.count ?? 0) > 0;
+    (failed?.count ?? 0) > 0 ||
+    (oneTime?.count ?? 0) > 0 ||
+    (expiring?.count ?? 0) > 0 ||
+    (pastDue?.count ?? 0) > 0;
+  // The estimate covers the failed payments this run read, and its line names exactly those.
+  const estimated = [
+    ...(failed !== null ? ["failed invoices"] : []),
+    ...(oneTime !== null ? ["failed one-time payments"] : []),
+  ];
 
   return (
     <div className="fh-mb-5-5">
@@ -144,40 +210,27 @@ export function AuditRecoverySection({
           <NoneDetected />
         ) : (
           <>
-            {failed === null ? (
-              <Unread label="Failed invoices" />
-            ) : (
-              <StatRow
-                label="Failed invoices"
-                primary={formatTotals(failed.totals, cur)}
-                secondary={plural(failed.count, "invoice")}
-              />
-            )}
-
-            {activeSequences !== null && activeSequences > 0 ? (
-              <div className="fh-auditsec-block-7">
-                <ButtonLink to="/recovery/payments?status=active" variant="link" size="sm">
-                  {activeSequences} {activeSequences === 1 ? "is" : "are"} in active recovery
-                  sequences
-                  <span aria-hidden="true"> →</span>
-                </ButtonLink>
-              </div>
-            ) : null}
-
-            {failed !== null && failed.count > 0 ? (
-              <div className="fh-auditsec-block-8">
-                {BREAKDOWN_ORDER.map((key) => (
-                  <div key={key} className="fh-auditsec-row-2 fh-tiny">
-                    <span className="fh-quiet">{BREAKDOWN_ROWS[key]}</span>
-                    <span className="fh-nowrap fh-mono fh-soft">
-                      <Lines lines={formatTotals(failed.byCategory[key] ?? [], cur)} />
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
+            <FailedPayments label="Failed invoices" unit="invoice" failed={failed} currency={cur}>
+              {activeSequences !== null && activeSequences > 0 ? (
+                <div className="fh-auditsec-block-7">
+                  <ButtonLink to="/recovery/payments?status=active" variant="link" size="sm">
+                    {activeSequences} {activeSequences === 1 ? "is" : "are"} in active recovery
+                    sequences
+                    <span aria-hidden="true"> →</span>
+                  </ButtonLink>
+                </div>
+              ) : null}
+            </FailedPayments>
 
             <CardUpdaterRow cardUpdater={run.cardUpdater} />
+
+            <FailedPayments
+              label="Failed one-time payments"
+              unit="payment"
+              failed={oneTime}
+              measured={run.oneTimePaymentsMeasured}
+              currency={cur}
+            />
 
             {expiring === null ? (
               <Unread label="Expiring cards (through next month)" />
@@ -203,8 +256,12 @@ export function AuditRecoverySection({
               />
             )}
 
-            {failed !== null ? (
-              <RecoverableEstimate totals={recoverableTotals(failed.totals)} currency={cur} />
+            {estimated.length > 0 ? (
+              <RecoverableEstimate
+                totals={recoverableTotals(failedPaymentTotals(run))}
+                of={listText(estimated)}
+                currency={cur}
+              />
             ) : null}
           </>
         )}
@@ -214,7 +271,16 @@ export function AuditRecoverySection({
 }
 
 /** The figure counts up from zero over 600ms (Capsomer's count-up). The server renders the final figure. */
-function RecoverableEstimate({ totals, currency }: { totals: MoneyTotals; currency: string }) {
+function RecoverableEstimate({
+  totals,
+  of,
+  currency,
+}: {
+  totals: MoneyTotals;
+  /** What the estimate is a share of, as the sentence names it. */
+  of: string;
+  currency: string;
+}) {
   // Keyed on the figures, not the array, so a parent re-render does not
   // restart the count.
   const key = totals.map((t) => `${t.currency}:${t.cents}`).join(",");
@@ -233,14 +299,14 @@ function RecoverableEstimate({ totals, currency }: { totals: MoneyTotals; curren
         </div>
       </div>
       <p className="fh-tiny fh-quiet">
-        Assumes {AUDIT_RECOVERY_ESTIMATE_PCT}% of failed invoices are recovered. This is an
-        assumption, not a measured rate.
+        Assumes {AUDIT_RECOVERY_ESTIMATE_PCT}% of {of} are recovered. This is an assumption, not a
+        measured rate.
       </p>
     </>
   );
 }
 
-/** The estimate's totals: the assumed share of each currency's failed invoices. */
+/** The estimate's totals: the assumed share of each currency's failed payments. */
 function recoverableTotals(failed: MoneyTotals): MoneyTotals {
   return failed.map((t) => ({
     currency: t.currency,

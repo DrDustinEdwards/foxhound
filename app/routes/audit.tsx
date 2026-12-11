@@ -33,11 +33,15 @@ export function loader({ context }: Route.LoaderArgs) {
   return { siteUrl: siteUrl(env) };
 }
 
-// The covers card's four lines. The expiring-cards line says what the engine's predicate actually does, which includes already-expired cards. Four lines, not six: both engines compute six scopes; past-due subscriptions and the Card Updater advisory are folded into the run itself and render on the results page. There is no "historical win rate" line: it is a platform figure Foxhound does not render.
+// The covers card's five lines. The expiring-cards line says what the engine's predicate actually does, which includes already-expired cards. Five lines, not seven: the engine computes seven scopes; past-due subscriptions and the Card Updater advisory are folded into the run itself and render on the results page. There is no "historical win rate" line: it is a platform figure Foxhound does not render.
 const COVERS: ReadonlyArray<readonly [string, string]> = [
   [
     "Failed invoices",
     `Payments Stripe marked uncollectible in the last ${AUDIT_LOOKBACK_DAYS} days, the decline reason behind each one, and the estimated recoverable amount.`,
+  ],
+  [
+    "Failed one-time payments",
+    `Checkout and other one-time payments that failed in the last ${AUDIT_LOOKBACK_DAYS} days and are still unpaid, with the decline reason behind each one.`,
   ],
   [
     "Expiring cards",
@@ -106,7 +110,7 @@ export default function AuditPage() {
               <p className="fh-mb-2 fh-mono fh-display fh-bold fh-green">
                 {AUDIT_LOOKBACK_DAYS} days
               </p>
-              <p className="fh-caption fh-quiet">of failed invoices the audit reads</p>
+              <p className="fh-caption fh-quiet">of failed payments the audit reads</p>
             </div>
           </div>
         </div>

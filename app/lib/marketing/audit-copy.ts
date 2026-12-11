@@ -36,32 +36,6 @@ const summaryPlan = listText(
   }),
 );
 
-export const AUDIT_META_DESCRIPTION =
-  "Free Stripe diagnostic. See failed invoices, expiring cards, open disputes, and business health in 30 seconds. No account required.";
-
-export const AUDIT_HERO = {
-  headline: "See what your Stripe account is leaking. Free.",
-  sub: `A full diagnostic across failed invoices, expiring cards, open disputes, and business health. AI summary. No signup, no credit card. Foxhound only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
-  pricing: `Always free · No account required · Disconnects after ${AUDIT_GRANT_MINUTES} minutes`,
-};
-
-export const AUDIT_STEPS = [
-  {
-    title: "Connect Stripe",
-    body: `Stripe OAuth connection. Stripe asks for ${AUDIT_SCOPE_WORDS} access, because it no longer offers read-only to platforms. Foxhound only reads and never touches your billing configuration. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. Takes 30 seconds.`,
-  },
-  {
-    title: "Foxhound runs the diagnostic",
-    // Only the uncollectible-invoice read is bounded by the lookback; open invoices, subscriptions and disputes are read whole
-    // (app/lib/stripe/reads.ts), the dispute win rate is all time, expiring cards and business health are the account today.
-    body: `Four scopes read your account, going back ${AUDIT_LOOKBACK_DAYS} days for failed invoices: failed invoices, expiring cards, open disputes, and business health. AI generates a plain-English summary.`,
-  },
-  {
-    title: "See your results",
-    body: "Results are immediate. Save them to your account for persistent history and monthly auto-run.",
-  },
-];
-
 export const AUDIT_SECTION_LABEL = "What you get";
 
 /** A glyph, a title and one line per scope. */
@@ -69,7 +43,12 @@ export const AUDIT_SCOPES = [
   {
     icon: "↯",
     title: "Failed invoices",
-    desc: "Unrecovered failed payments and their total value",
+    desc: "Unpaid invoices that failed, their total value, and the decline behind each",
+  },
+  {
+    icon: "¤",
+    title: "Failed one-time payments",
+    desc: "Checkout and other one-time payments that failed and are still unpaid",
   },
   {
     icon: "⊘",
@@ -85,10 +64,39 @@ export const AUDIT_SCOPES = [
   { icon: "◎", title: "Business health", desc: "MRR, ARR, active subscriptions, and churn rate" },
 ];
 
+/** How many scopes the audit reads, as a word ("Five"): counted from the cards above, never typed. */
+export const AUDIT_SCOPE_COUNT_WORD = countWord(AUDIT_SCOPES.length);
+
+export const AUDIT_META_DESCRIPTION =
+  "Free Stripe diagnostic. See failed invoices, failed one-time payments, expiring cards, open disputes, and business health in 30 seconds. No account required.";
+
+export const AUDIT_HERO = {
+  headline: "See what your Stripe account is leaking. Free.",
+  sub: `A full diagnostic across failed invoices, failed one-time payments, expiring cards, open disputes, and business health. AI summary. No signup, no credit card. Foxhound only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+  pricing: `Always free · No account required · Disconnects after ${AUDIT_GRANT_MINUTES} minutes`,
+};
+
+export const AUDIT_STEPS = [
+  {
+    title: "Connect Stripe",
+    body: `Stripe OAuth connection. Stripe asks for ${AUDIT_SCOPE_WORDS} access, because it no longer offers read-only to platforms. Foxhound only reads and never touches your billing configuration. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. Takes 30 seconds.`,
+  },
+  {
+    title: "Foxhound runs the diagnostic",
+    // Only the uncollectible-invoice and failed one-time payment reads are bounded by the lookback; open invoices, subscriptions and disputes are read whole
+    // (app/lib/stripe/reads.ts), the dispute win rate is all time, expiring cards and business health are the account today.
+    body: `${AUDIT_SCOPE_COUNT_WORD} scopes read your account, going back ${AUDIT_LOOKBACK_DAYS} days for failed invoices and failed one-time payments: failed invoices, failed one-time payments, expiring cards, open disputes, and business health. AI generates a plain-English summary.`,
+  },
+  {
+    title: "See your results",
+    body: "Results are immediate. Save them to your account for persistent history and monthly auto-run.",
+  },
+];
+
 export const AUDIT_BLOCKS = {
   scopes: {
-    title: "Four scopes. One diagnostic.",
-    body: "Failed invoices show what is unrecovered. Expiring cards show MRR at risk before the failure happens. Open disputes show the amount at stake and historical win rates. Business health shows MRR, ARR, and voluntary vs involuntary churn rate.",
+    title: `${AUDIT_SCOPE_COUNT_WORD} scopes. One diagnostic.`,
+    body: "Failed invoices show what is unrecovered. Failed one-time payments show the checkout and other payments that failed with no invoice behind them. Expiring cards show MRR at risk before the failure happens. Open disputes show the amount at stake and historical win rates. Business health shows MRR, ARR, and voluntary vs involuntary churn rate.",
   },
   summary: {
     title: "A summary that tells you what matters.",
@@ -107,7 +115,7 @@ export const AUDIT_PRICING = {
   price: "Free",
   priceLabel: "Always. No strings.",
   points: [
-    "Four diagnostic scopes: failed invoices, expiring cards, disputes, business health",
+    `${AUDIT_SCOPE_COUNT_WORD} diagnostic scopes: failed invoices, failed one-time payments, expiring cards, disputes, business health`,
     "AI-generated plain-English summary",
     "No account required, results are not saved without one",
     "Persistent history with a Foxhound account",
@@ -124,12 +132,12 @@ export const AUDIT_FAQS = [
   },
   {
     question: "What Stripe access does the audit request?",
-    answer: `${AUDIT_ACCESS_ASK} The audit reads your invoices, subscriptions, disputes, and customer data. It never modifies payment methods, subscription logic, or any other Stripe settings. ${AUDIT_ACCESS_PROMISE} You can also disconnect from your Stripe dashboard at any time.`,
+    answer: `${AUDIT_ACCESS_ASK} The audit reads your invoices, payments, subscriptions, disputes, and customer data. It never modifies payment methods, subscription logic, or any other Stripe settings. ${AUDIT_ACCESS_PROMISE} You can also disconnect from your Stripe dashboard at any time.`,
   },
   {
     question: "How accurate is the recovery estimate?",
     // The baseline is read from the constant the results page uses; there is no platform rate.
-    answer: `It is an assumption, not a measurement. The estimate is ${AUDIT_RECOVERY_ESTIMATE_PCT}% of your unrecovered failed invoices. Foxhound does not yet have a recovery rate of its own to base it on, so your real result may be higher or lower. The other figures in the audit are what your account actually shows.`,
+    answer: `It is an assumption, not a measurement. The estimate is ${AUDIT_RECOVERY_ESTIMATE_PCT}% of your unrecovered failed invoices and failed one-time payments. Foxhound does not yet have a recovery rate of its own to base it on, so your real result may be higher or lower. The other figures in the audit are what your account actually shows.`,
   },
 ];
 

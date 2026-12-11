@@ -121,10 +121,10 @@ export default function PricingPage() {
         title="See what your Stripe account is leaking"
         actions={<ConnectStripeAction />}
       >
-        Connect Stripe for a free diagnostic. Failed invoices, expiring cards, open disputes, and
-        business health. Results in <span className="fh-mono">30</span> seconds. The audit has
-        Stripe grant {AUDIT_SCOPE_WORDS} access, which Foxhound only reads and drops after{" "}
-        {AUDIT_GRANT_MINUTES} minutes.
+        Connect Stripe for a free diagnostic. Failed invoices, failed one-time payments, expiring
+        cards, open disputes, and business health. Results in <span className="fh-mono">30</span>{" "}
+        seconds. The audit has Stripe grant {AUDIT_SCOPE_WORDS} access, which Foxhound only reads
+        and drops after {AUDIT_GRANT_MINUTES} minutes.
       </CtaBand>
     </div>
   );

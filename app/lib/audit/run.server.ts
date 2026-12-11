@@ -5,6 +5,7 @@ import { latestInvoiceCharge } from "~/lib/stripe/invoice-charge";
 import {
   readCardUpdaterEvents,
   readDisputes,
+  readFailedOneTimePayments,
   readOpenInvoices,
   readSubscriptions,
   readUncollectibleInvoices,
@@ -14,7 +15,7 @@ import { auditWindows, runAudit } from "./engine";
 import { type AuditInputs, type AuditInvoice, type AuditResult, type ReadOutcome } from "./types";
 import { generateAuditSummary, type AuditSummaryOutcome } from "./summary.server";
 
-// The five live reads, the pure engine and the one AI call, joined.
+// The six live reads, the pure engine and the one AI call, joined.
 //
 // `Promise.all` is safe here only because `read()` never rejects: every reader
 // returns a ScopeOutcome, so one Stripe failure yields `{ok:false, reason}` for
@@ -25,7 +26,7 @@ export interface AuditRunOutcome {
   summary: AuditSummaryOutcome;
 }
 
-/** The five reads for one account, as the engine consumes them. */
+/** The six reads for one account, as the engine consumes them. */
 export async function collectAuditInputs(
   stripe: Stripe,
   lookbackDays: number,
@@ -35,18 +36,26 @@ export async function collectAuditInputs(
   // same one runAudit computes its denominator over.
   const { lookbackStartSeconds, cauWindowStartSeconds } = auditWindows(ranAt, lookbackDays);
 
-  const [uncollectibleInvoices, openInvoices, subscriptions, disputes, cardUpdaterEvents] =
-    await Promise.all([
-      readUncollectibleInvoices(stripe, lookbackStartSeconds),
-      readOpenInvoices(stripe),
-      readSubscriptions(stripe),
-      readDisputes(stripe),
-      readCardUpdaterEvents(stripe, cauWindowStartSeconds),
-    ]);
+  const [
+    uncollectibleInvoices,
+    openInvoices,
+    failedOneTimePayments,
+    subscriptions,
+    disputes,
+    cardUpdaterEvents,
+  ] = await Promise.all([
+    readUncollectibleInvoices(stripe, lookbackStartSeconds),
+    readOpenInvoices(stripe),
+    readFailedOneTimePayments(stripe, lookbackStartSeconds),
+    readSubscriptions(stripe),
+    readDisputes(stripe),
+    readCardUpdaterEvents(stripe, cauWindowStartSeconds),
+  ]);
 
   return {
     uncollectibleInvoices: await withDeclineCodes(stripe, uncollectibleInvoices),
     openInvoices: await withDeclineCodes(stripe, openInvoices),
+    failedOneTimePayments,
     subscriptions,
     disputes,
     cardUpdaterEvents,

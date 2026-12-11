@@ -33,3 +33,10 @@ export function formatAmounts(
 export function byCurrencyCode(a: { currency: string }, b: { currency: string }): number {
   return a.currency.localeCompare(b.currency);
 }
+
+/** Totals per currency in currency-code order, a zero total left out. Empty when there is no money at all. */
+export function nonZeroTotals(rows: readonly CurrencyAmount[]): CurrencyAmount[] {
+  return groupSumByCurrency(rows)
+    .filter((t) => t.cents !== 0)
+    .sort(byCurrencyCode);
+}

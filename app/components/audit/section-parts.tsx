@@ -4,12 +4,12 @@ import { SCOPE_UNREAD } from "~/lib/audit/render";
 export type CtaState = "unauthenticated" | "active";
 
 /** The one treatment for a scope that was not read, named so a merchant
- *  knows which figure is missing. */
-export function Unread({ label }: { label: string }) {
+ *  knows which figure is missing. `text` says why when the reason is not a failed read. */
+export function Unread({ label, text = SCOPE_UNREAD }: { label: string; text?: string }) {
   return (
     <div className="fh-auditsec-block">
       <div className="fh-small fh-text">{label}</div>
-      <p className="fh-auditsec-text fh-tiny fh-quiet">{SCOPE_UNREAD}</p>
+      <p className="fh-auditsec-text fh-tiny fh-quiet">{text}</p>
     </div>
   );
 }

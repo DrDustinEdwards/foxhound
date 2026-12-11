@@ -126,7 +126,12 @@ async function computeAlertMetrics(
       .where(highRisk)
       .groupBy(customerContext.currency),
     db
-      .select({ failed: auditRuns.failedInvoicesCents, disputed: auditRuns.openDisputesCents })
+      .select({
+        failed: auditRuns.failedInvoicesCents,
+        disputed: auditRuns.openDisputesCents,
+        currency: auditRuns.currency,
+        money: auditRuns.moneyByCurrency,
+      })
       .from(auditRuns)
       .where(eq(auditRuns.accountId, accountId))
       .orderBy(desc(auditRuns.runAt))
@@ -138,8 +143,6 @@ async function computeAlertMetrics(
   const totalCount = (rows: { n: number }[]) => rows.reduce((sum, r) => sum + r.n, 0);
   const largestCents = (rows: { cents: number }[]) =>
     Math.max(0, ...rows.map((r) => Number(r.cents)));
-  const leaking = (r: { failed: number | null; disputed: number | null } | undefined) =>
-    r ? (r.failed ?? 0) + (r.disputed ?? 0) : 0;
   return {
     recovery_rate_pct: stats.recoveryRatePct ?? 0,
     mrr_at_risk_cents: largestCents(active),
@@ -150,10 +153,51 @@ async function computeAlertMetrics(
     dispute_amount_at_stake_cents: largestCents(openDisputes),
     high_risk_customers_count: totalCount(highRiskRow),
     intelligence_mrr_at_risk_cents: largestCents(highRiskRow),
-    audit_leaking_cents: leaking(auditRows[0]),
-    // 0 without a prior run, so "above 0" cannot fire on the first.
-    audit_leaking_delta_cents:
-      auditRows.length >= 2 ? leaking(auditRows[0]) - leaking(auditRows[1]) : 0,
+    ...auditLeakMetrics(auditRows),
+  };
+}
+
+/** One stored audit run, as the leak metrics read it. */
+export interface AuditLeakRow {
+  failed: number | null;
+  disputed: number | null;
+  currency: string | null;
+  money: {
+    failedOneTimePayments?: { totals: { currency: string; cents: number }[] } | null;
+  } | null;
+}
+
+/** A run's failed one-time payments in the run's own currency, as its single-number columns are. Null when the
+ *  run did not measure them (stored before the audit read them) or could not read them. */
+function oneTimeLeakCents(row: AuditLeakRow): number | null {
+  const oneTime = row.money?.failedOneTimePayments;
+  if (!oneTime) return null;
+  const currency = row.currency ?? "usd";
+  return oneTime.totals.find((t) => t.currency === currency)?.cents ?? 0;
+}
+
+/**
+ * The two audit leak metrics from the newest runs, newest first: failed invoices, failed one-time payments and open
+ * disputes. THE CHANGE COMPARES LIKE WITH LIKE: one-time payments count in it only when both runs measured them, so
+ * the first run that reads them does not look like a rise nobody had. 0 without a prior run, so "above 0" cannot
+ * fire on the first.
+ */
+export function auditLeakMetrics(rows: AuditLeakRow[]): {
+  audit_leaking_cents: number;
+  audit_leaking_delta_cents: number;
+} {
+  const [last, previous] = rows;
+  const leaking = (row: AuditLeakRow | undefined, withOneTime: boolean) =>
+    row
+      ? (row.failed ?? 0) + (row.disputed ?? 0) + (withOneTime ? (oneTimeLeakCents(row) ?? 0) : 0)
+      : 0;
+  const bothMeasured =
+    !!last && !!previous && oneTimeLeakCents(last) !== null && oneTimeLeakCents(previous) !== null;
+  return {
+    audit_leaking_cents: leaking(last, true),
+    audit_leaking_delta_cents: previous
+      ? leaking(last, bothMeasured) - leaking(previous, bothMeasured)
+      : 0,
   };
 }
 

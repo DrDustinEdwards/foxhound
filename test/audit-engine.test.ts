@@ -6,10 +6,15 @@ import {
   buildCardUpdaterAdvisory,
   extractDeclineCode,
   monthlyPlanCents,
+  oneTimeDeclineCode,
   runAudit,
 } from "~/lib/audit/engine";
-import { type AuditInputs, type ScopeOutcome } from "~/lib/audit/types";
-import { AUDIT_SUMMARY_FALLBACK, sanitizeSummary } from "~/lib/audit/summary";
+import { type AuditInputs, type AuditOneTimePayment, type ScopeOutcome } from "~/lib/audit/types";
+import {
+  AUDIT_SUMMARY_FALLBACK,
+  buildAuditSummaryPrompt,
+  sanitizeSummary,
+} from "~/lib/audit/summary";
 
 // The pure audit engine: each scope has the case just inside and just outside its rule.
 
@@ -24,6 +29,7 @@ function reads(over: Partial<AuditInputs> = {}): AuditInputs {
   return {
     uncollectibleInvoices: ok<Stripe.Invoice>([]),
     openInvoices: ok<Stripe.Invoice>([]),
+    failedOneTimePayments: ok<AuditOneTimePayment>([]),
     subscriptions: ok<Stripe.Subscription>([]),
     disputes: ok<Stripe.Dispute>([]),
     cardUpdaterEvents: ok<Stripe.Event>([]),
@@ -69,6 +75,114 @@ function data<T>(scope: ScopeOutcome<T>): T {
   if (!scope.ok) throw new Error(`scope failed: ${scope.reason}`);
   return scope.data;
 }
+
+describe("failed one-time payments", () => {
+  const payment = (o: Partial<AuditOneTimePayment>): AuditOneTimePayment => ({
+    amount: 0,
+    currency: "usd",
+    created: secondsAt(DAY),
+    last_payment_error: { code: "card_declined" },
+    ...o,
+  });
+
+  it("totals them per currency and files each under its decline, apart from the failed invoices", () => {
+    const result = audit({
+      uncollectibleInvoices: ok<Stripe.Invoice>([invoice({ amount_due: 7_000 })]),
+      failedOneTimePayments: ok([
+        payment({
+          amount: 4_000,
+          last_payment_error: { code: "card_declined", decline_code: "insufficient_funds" },
+        }),
+        payment({ amount: 2_500, last_payment_error: { code: "expired_card" } }),
+        payment({ amount: 1_200, currency: "EUR", last_payment_error: { code: "card_declined" } }),
+        payment({ amount: 300, last_payment_error: { code: "something_new" } }),
+      ]),
+    });
+    const oneTime = data(result.failedOneTimePayments);
+    expect(oneTime.count).toBe(4);
+    expect(oneTime.totalCents).toBe(6_800);
+    expect(oneTime.totals).toEqual([
+      { currency: "eur", cents: 1_200 },
+      { currency: "usd", cents: 6_800 },
+    ]);
+    // The issuer's reason wins over the generic card_declined; with only card_declined, that is what is classified.
+    expect(oneTime.byCategory).toMatchObject({ soft: 4_000, expired: 2_500, unknown: 300 });
+    expect(oneTime.byCategoryTotals.expired).toEqual([{ currency: "usd", cents: 2_500 }]);
+    const categorized = Object.values(oneTime.byCategoryTotals).flat();
+    expect(categorized.reduce((sum, t) => sum + t.cents, 0)).toBe(8_000);
+    // The invoice scope holds the invoice and nothing of the one-time payments.
+    expect(data(result.failedInvoices)).toMatchObject({ count: 1, totalCents: 7_000 });
+  });
+
+  it("reads the decline code from decline_code, then code, then nothing", () => {
+    expect(
+      oneTimeDeclineCode(
+        payment({ last_payment_error: { code: "card_declined", decline_code: "lost_card" } }),
+      ),
+    ).toBe("lost_card");
+    expect(oneTimeDeclineCode(payment({ last_payment_error: { code: "expired_card" } }))).toBe(
+      "expired_card",
+    );
+    expect(oneTimeDeclineCode(payment({ last_payment_error: null }))).toBeNull();
+  });
+
+  it("a failed read fails this scope only, and none is a real zero", () => {
+    const unread = audit({ failedOneTimePayments: failed("Could not read payments") });
+    expect(unread.failedOneTimePayments).toEqual({ ok: false, reason: "Could not read payments" });
+    expect(unread.failedInvoices.ok).toBe(true);
+    expect(unread.cardUpdater.ok).toBe(true);
+    expect(data(audit().failedOneTimePayments)).toMatchObject({
+      count: 0,
+      totalCents: 0,
+      totals: [],
+    });
+  });
+
+  it("gives the run its currency when nothing else has one, and names a truncated read", () => {
+    const result = audit({
+      failedOneTimePayments: {
+        ok: true,
+        data: [payment({ amount: 500, currency: "gbp" })],
+        truncated: true,
+        what: "failed one-time payments",
+      },
+    });
+    expect(result.meta.currency).toBe("gbp");
+    expect(data(result.failedOneTimePayments).totalCents).toBe(500);
+    expect(result.meta.truncatedReads).toEqual(["failed one-time payments"]);
+  });
+});
+
+describe("failed one-time payments in the summary prompt", () => {
+  it("the prompt gives the model the one-time figure on its own line, or says it was not read", () => {
+    const prompt = buildAuditSummaryPrompt(
+      audit({
+        uncollectibleInvoices: ok<Stripe.Invoice>([invoice({ amount_due: 7_000 })]),
+        failedOneTimePayments: ok([
+          {
+            amount: 4_000,
+            currency: "usd",
+            created: 1,
+            last_payment_error: { code: "expired_card" },
+          },
+          {
+            amount: 1_500,
+            currency: "eur",
+            created: 1,
+            last_payment_error: { code: "expired_card" },
+          },
+        ]),
+      }),
+    );
+    expect(prompt).toContain("Failed invoices (last 90 days): $70.00 across 1 invoices");
+    expect(prompt).toContain(
+      "Failed one-time payments, with no invoice (last 90 days): 15.00 EUR and $40.00 across 2 payments",
+    );
+    expect(buildAuditSummaryPrompt(audit({ failedOneTimePayments: failed("down") }))).toContain(
+      "Failed one-time payments, with no invoice (last 90 days): could not be read",
+    );
+  });
+});
 
 describe("failed invoices", () => {
   it("takes every uncollectible, and ONLY the open invoices whose due date has passed", () => {

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuditHealthSection, AuditRecoverySection } from "~/components/audit/sections";
 import { AuditDisputesSection } from "~/components/audit/disputes-section";
 import { runAudit } from "~/lib/audit/engine";
-import { type ScopeOutcome } from "~/lib/audit/types";
+import { type AuditInputs, type AuditOneTimePayment, type ScopeOutcome } from "~/lib/audit/types";
 import { buildMonthlyAuditEmail } from "~/lib/audit/monthly-email";
 import { toAuditRunView, type AuditRunView } from "~/lib/audit/render";
 import { authContext } from "~/lib/auth/context";
@@ -27,6 +27,7 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const RAN_AT = new Date("2026-10-10T09:00:00.000Z");
+const EARLIER = new Date("2026-09-10T09:00:00.000Z");
 const ok = <T>(data: T[]): ScopeOutcome<T[]> => ({ ok: true, data });
 
 const invoice = (amount: number, currency: string) =>
@@ -65,6 +66,7 @@ const twoCurrencies = (
     reads: {
       uncollectibleInvoices: ok(failed),
       openInvoices: ok<Stripe.Invoice>([]),
+      failedOneTimePayments: ok<AuditOneTimePayment>([]),
       subscriptions: ok([
         subscription(100_000, "usd", "cus_1"),
         subscription(50_000, "eur", "cus_2"),
@@ -171,6 +173,102 @@ describe("audit money figures, one line per currency", () => {
     expectPerCurrency(renderRun(await loadRun(id)));
   });
 
+  const payment = (amount: number, currency: string): AuditOneTimePayment => ({
+    amount,
+    currency,
+    created: 1,
+    last_payment_error: { code: "expired_card" },
+  });
+  /** $1,000 of failed invoices beside the given read of one-time payments. */
+  const withOneTime = (
+    failedOneTimePayments: AuditInputs["failedOneTimePayments"],
+    ranAt = RAN_AT,
+  ) =>
+    runAudit({
+      stripeAccountId: "acct_stripe_x",
+      lookbackDays: 90,
+      ranAt,
+      reads: {
+        uncollectibleInvoices: ok([invoice(100_000, "usd")]),
+        openInvoices: ok<Stripe.Invoice>([]),
+        failedOneTimePayments,
+        subscriptions: ok<Stripe.Subscription>([]),
+        disputes: ok<Stripe.Dispute>([]),
+        cardUpdaterEvents: ok<Stripe.Event>([]),
+      },
+    });
+  const oneTimeRun = (ranAt = RAN_AT) =>
+    withOneTime(ok([payment(40_000, "usd"), payment(20_000, "usd"), payment(9_000, "eur")]), ranAt);
+  /** The part of the page from the one-time row to the next scope's row. */
+  const oneTimeBlock = (html: string) =>
+    html.slice(html.indexOf("Failed one-time payments"), html.indexOf("Expiring cards"));
+
+  it("failed one-time payments have their own row beside failed invoices, live and saved", async () => {
+    const id = await save(oneTimeRun(), RAN_AT);
+    for (const html of [
+      renderRun(toAuditRunView(oneTimeRun(), null)),
+      renderRun(await loadRun(id)),
+    ]) {
+      const block = oneTimeBlock(html);
+      expect(block).toContain(">3 payments<");
+      expect(block).toContain(">€90<");
+      expect(block).toContain(">$600<");
+      expect(block).toContain("Expired cards");
+      expect(block).not.toContain(">$1,000<");
+      expect(html).toContain(">1 invoice<");
+      // The estimate is 30% of both kinds, per currency: $1,600 and EUR 90.
+      expect(html).toContain("% of failed invoices and failed one-time payments are recovered.");
+      expect(html).toMatch(/Recoverable estimate.*>€27<.*>\$480</s);
+    }
+  });
+
+  it("an unread one-time read says so and leaves the estimate to the invoices, named as such", () => {
+    const html = renderRun(toAuditRunView(withOneTime({ ok: false, reason: "x" }), null));
+    expect(oneTimeBlock(html)).toContain("Could not be read on this run.");
+    expect(oneTimeBlock(html)).not.toMatch(/>\$0<|\d payments?</);
+    expect(html).toContain("% of failed invoices are recovered.");
+    expect(html).toMatch(/Recoverable estimate.*\$300/s);
+  });
+
+  it("a run saved before one-time payments were read says not measured, on its page and in the history", async () => {
+    const old = await save(oneTimeRun(EARLIER), EARLIER);
+    sqlite
+      .prepare(
+        "UPDATE audit_runs SET money_by_currency = json_remove(money_by_currency, '$.failedOneTimePayments') WHERE id = ?",
+      )
+      .run(old);
+    const html = renderRun(await loadRun(old));
+    expect(oneTimeBlock(html)).toContain("Not measured on this run.");
+    expect(oneTimeBlock(html)).not.toMatch(/Could not be read|>\$0<|\d payments?</);
+    expect(html).toContain("% of failed invoices are recovered.");
+    // With nothing else to show, the panel still names the unmeasured scope rather than "none detected".
+    const emptyOld = { ...toAuditRunView(withOneTime(ok([])), null) };
+    const bare: AuditRunView = {
+      ...emptyOld,
+      failedInvoices: { count: 0, totals: [], byCategory: {} },
+      failedOneTimePayments: null,
+      oneTimePaymentsMeasured: false,
+    };
+    const bareHtml = renderRun(bare);
+    expect(bareHtml).toContain("Not measured on this run.");
+    expect(bareHtml.slice(0, bareHtml.indexOf("Business snapshot"))).not.toContain("None detected");
+
+    await save(oneTimeRun(), RAN_AT);
+    const history = await renderHistory();
+    expect(history).toContain("Failed one-time payments");
+    expect(history).toContain(">Not measured<");
+    expect(history).toMatch(/Failed one-time payments.*€90.*\$600.*vs.*Not measured/s);
+    expect(history).not.toContain("Not read");
+  });
+
+  it("the history compares one-time payments run over run once both measured them", async () => {
+    await save(withOneTime(ok([payment(30_000, "usd")]), EARLIER), EARLIER);
+    await save(withOneTime(ok([payment(60_000, "usd")])), RAN_AT);
+    const history = await renderHistory();
+    expect(history).toMatch(/Failed one-time payments.*\$600<.*vs.*\$300<.*100%/s);
+    expect(history).not.toContain("Not measured");
+  });
+
   it("the monthly audit email gives each currency its own line", () => {
     const { blocks } = buildMonthlyAuditEmail({
       result: twoCurrencies(),
@@ -183,7 +281,7 @@ describe("audit money figures, one line per currency", () => {
     const after = (first: string) => lines[lines.indexOf(first) + 1];
     expect(after("MRR: €500")).toBe("$1,000");
     expect(after("ARR: €6,000")).toBe("$12,000");
-    expect(after("Failed payments detected: 3, €310")).toBe("$1,240");
+    expect(after("Failed invoices: 3, €310")).toBe("$1,240");
     expect(after("Expiring cards: 2, €500 MRR at risk")).toBe("$1,000 MRR at risk");
     expect(after("Open disputes: 2, €50")).toBe("$200");
     expect(lines.join("\n")).not.toMatch(/\$1,550|\$1,500|\$18,000|\$250/);
@@ -208,8 +306,6 @@ describe("audit money figures, one line per currency", () => {
     } as never);
     return render(createElement(page.default, { loaderData, actionData: undefined } as never));
   }
-
-  const EARLIER = new Date("2026-09-10T09:00:00.000Z");
 
   it("/audit/dashboard shows each currency on its own line, compared like with like", async () => {
     // A month earlier: $1,000 and EUR 200 failed.

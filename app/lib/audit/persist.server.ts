@@ -70,6 +70,12 @@ function buildAuditRunRow(result: AuditResult, context: SaveAuditRunContext) {
       disputesAccepted: value(result.disputes, (d) => d.acceptedWithoutFighting.totals),
       mrr: value(result.health, (d) => d.mrrTotals),
       arr: value(result.health, (d) => d.arrTotals),
+      // The whole scope lives here: it has no columns of its own (schema/audit.ts).
+      failedOneTimePayments: value(result.failedOneTimePayments, (d) => ({
+        count: d.count,
+        totals: d.totals,
+        byCategory: d.byCategoryTotals,
+      })),
       truncatedReads: result.meta.truncatedReads,
     },
 

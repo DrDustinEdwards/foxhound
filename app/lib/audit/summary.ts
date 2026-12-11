@@ -52,6 +52,10 @@ export function buildAuditSummaryPrompt(result: AuditResult): string {
     result.failedInvoices,
     (d) => `${money(d.totals)} across ${d.count} invoices`,
   );
+  const oneTime = line(
+    result.failedOneTimePayments,
+    (d) => `${money(d.totals)} across ${d.count} payments`,
+  );
   const expiring = line(
     result.expiringCards,
     (d) => `${money(d.mrrAtRiskTotals)} MRR at risk across ${d.count} customers`,
@@ -94,6 +98,7 @@ ${PLAIN_WRITING_PROMPT}
 
 DATA:
 Failed invoices (last ${result.meta.lookbackDays} days): ${failed}
+Failed one-time payments, with no invoice (last ${result.meta.lookbackDays} days): ${oneTime}
 Expiring cards in next 30 days: ${expiring}
 Past-due subscriptions: ${pastDue}
 Open disputes: ${openDisputes}

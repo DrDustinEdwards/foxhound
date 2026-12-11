@@ -16,6 +16,15 @@ export interface AuditMoneyByCurrency {
   disputesAccepted: CurrencyTotals | null;
   mrr: CurrencyTotals | null;
   arr: CurrencyTotals | null;
+  /**
+   * Failed one-time payments: their count, totals and totals per decline category. Null when the read failed.
+   * ABSENT on a run stored before the audit read them, which is "not measured" and never a zero.
+   */
+  failedOneTimePayments?: {
+    count: number;
+    totals: CurrencyTotals;
+    byCategory: Record<string, CurrencyTotals>;
+  } | null;
   /** Stripe lists the run cut short at the row cap. Absent on an older run, which read every row. */
   truncatedReads?: string[];
 }

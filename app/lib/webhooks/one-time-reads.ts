@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { KIND_CHECKOUT, KIND_PAYMENT, type PaymentKind } from "~/lib/recovery/payment-kind";
 import { asId } from "~/lib/stripe/ids";
+import { paysAnInvoice } from "~/lib/stripe/reads";
 
 import {
   chargeFeeOf,
@@ -19,15 +20,6 @@ async function stripeFor(env: Env, connectionId: string): Promise<Stripe> {
   const stripe = await connectedStripeFor(env, connectionId);
   if (!stripe) throw new Error("no stored access token for connection");
   return stripe;
-}
-
-/** Whether the PaymentIntent pays an invoice. The invoice events own those. */
-async function paysAnInvoice(stripe: Stripe, paymentIntentId: string): Promise<boolean> {
-  const payments = await stripe.invoicePayments.list({
-    payment: { type: "payment_intent", payment_intent: paymentIntentId },
-    limit: 1,
-  });
-  return payments.data.length > 0;
 }
 
 function expandedCharge(paymentIntent: Stripe.PaymentIntent): Stripe.Charge | null {

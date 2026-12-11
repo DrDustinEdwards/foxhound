@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runAudit } from "~/lib/audit/engine";
-import { type AuditInputs, type ScopeOutcome } from "~/lib/audit/types";
+import { type AuditInputs, type AuditOneTimePayment, type ScopeOutcome } from "~/lib/audit/types";
 import { toStoredAuditRun } from "~/lib/audit/render";
 import { AUDIT_SUMMARY_FALLBACK } from "~/lib/audit/summary";
 import { authContext } from "~/lib/auth/context";
@@ -45,6 +45,7 @@ function auditWith(over: Partial<AuditInputs> = {}, ranAt = RAN_AT) {
     reads: {
       uncollectibleInvoices: ok<Stripe.Invoice>([]),
       openInvoices: ok<Stripe.Invoice>([]),
+      failedOneTimePayments: ok<AuditOneTimePayment>([]),
       subscriptions: ok<Stripe.Subscription>([]),
       disputes: ok<Stripe.Dispute>([]),
       cardUpdaterEvents: ok<Stripe.Event>([]),
@@ -183,6 +184,132 @@ describe("persistence", () => {
     expect(row.failedInvoicesCents).toBe(50_000);
     expect(row.openDisputesCount).toBeNull();
     expect(row.aiSummary).toBe(AUDIT_SUMMARY_FALLBACK);
+  });
+});
+
+describe("failed one-time payments in a saved run", () => {
+  type Stored = { run: ReturnType<typeof toStoredAuditRun> };
+  const payment = (amount: number, currency: string, code: string): AuditOneTimePayment => ({
+    amount,
+    currency,
+    created: 1,
+    last_payment_error: { code },
+  });
+  const withOneTime = (ranAt = RAN_AT) =>
+    auditWith(
+      {
+        uncollectibleInvoices: ok<Stripe.Invoice>([invoice({ amount_due: 50_000 })]),
+        failedOneTimePayments: ok([
+          payment(12_000, "usd", "expired_card"),
+          payment(3_000, "usd", "insufficient_funds"),
+          payment(4_000, "eur", "insufficient_funds"),
+        ]),
+        disputes: ok<Stripe.Dispute>([dispute({ status: "needs_response", amount: 2_000 })]),
+      },
+      ranAt,
+    );
+  /** Makes a saved run look as one stored before the audit read one-time payments. */
+  const forgetOneTime = (id: string) =>
+    sqlite
+      .prepare(
+        "UPDATE audit_runs SET money_by_currency = json_remove(money_by_currency, '$.failedOneTimePayments') WHERE id = ?",
+      )
+      .run(id);
+
+  it("round-trips the count, the totals per currency and the decline split, with no column of its own", async () => {
+    const id = await save(ACCOUNT_A, withOneTime());
+    const { run } = (await loadRun(ACCOUNT_A, id)) as Stored;
+    expect(run.oneTimePaymentsMeasured).toBe(true);
+    expect(run.failedOneTimePayments).toEqual({
+      count: 3,
+      totals: [
+        { currency: "eur", cents: 4_000 },
+        { currency: "usd", cents: 15_000 },
+      ],
+      byCategory: {
+        soft: [
+          { currency: "eur", cents: 4_000 },
+          { currency: "usd", cents: 3_000 },
+        ],
+        network: [],
+        expired: [{ currency: "usd", cents: 12_000 }],
+        fraud: [],
+        revoked: [],
+        unknown: [],
+      },
+    });
+    // The invoice figures are the invoices' alone.
+    expect(run.failedInvoices).toMatchObject({
+      count: 1,
+      totals: [{ currency: "usd", cents: 50_000 }],
+    });
+    const { getAuditRun } = await import("~/lib/audit/persist.server");
+    expect((await getAuditRun(db, ACCOUNT_A, id))!.failedInvoicesCents).toBe(50_000);
+  });
+
+  it("a read that failed is stored as null: unread, and still measured", async () => {
+    const id = await save(
+      ACCOUNT_A,
+      auditWith({ failedOneTimePayments: failedRead("Could not read failed one-time payments") }),
+    );
+    const { run } = (await loadRun(ACCOUNT_A, id)) as Stored;
+    expect(run.failedOneTimePayments).toBeNull();
+    expect(run.oneTimePaymentsMeasured).toBe(true);
+    expect(run.failedInvoices).toMatchObject({ count: 0 });
+  });
+
+  it("a run stored before the scope existed is not measured, never a zero and never a failed read", async () => {
+    const before = await save(ACCOUNT_A, withOneTime());
+    forgetOneTime(before);
+    const oldest = await save(ACCOUNT_A, withOneTime());
+    sqlite.prepare("UPDATE audit_runs SET money_by_currency = NULL WHERE id = ?").run(oldest);
+    for (const id of [before, oldest]) {
+      const { run } = (await loadRun(ACCOUNT_A, id)) as Stored;
+      expect(run.failedOneTimePayments).toBeNull();
+      expect(run.oneTimePaymentsMeasured).toBe(false);
+      expect(run.failedInvoices).toMatchObject({ count: 1 });
+    }
+  });
+
+  it("the console tile and the leak alerts count them, and the change compares like with like", async () => {
+    const { getConsoleView } = await import("~/lib/dashboard/console.server");
+    const { auditLeakMetrics } = await import("~/lib/intelligence/alert-run.server");
+    const { listAuditRuns } = await import("~/lib/audit/persist.server");
+    const EARLIER = new Date(RAN_AT.getTime() - 30 * 86_400_000);
+    const leakRows = async () =>
+      (await listAuditRuns(db, ACCOUNT_A)).map((row) => ({
+        failed: row.failedInvoicesCents,
+        disputed: row.openDisputesCents,
+        currency: row.currency,
+        money: row.moneyByCurrency,
+      }));
+
+    const old = await save(ACCOUNT_A, withOneTime(EARLIER));
+    forgetOneTime(old);
+    await save(ACCOUNT_A, withOneTime());
+    const view = await getConsoleView(db, ACCOUNT_A, RAN_AT.getTime(), null);
+    // $500 of invoices, $150 of one-time payments and a $20 dispute; the euros stay euros.
+    expect(view.tiles.auditLeaking).toEqual([
+      { currency: "eur", cents: 4_000 },
+      { currency: "usd", cents: 67_000 },
+    ]);
+    // The older run never measured one-time payments, so their first appearance is not a rise.
+    expect(auditLeakMetrics(await leakRows())).toEqual({
+      audit_leaking_cents: 67_000,
+      audit_leaking_delta_cents: 0,
+    });
+
+    // Once both runs measured them, a new failed one-time payment is a rise.
+    sqlite.prepare("DELETE FROM audit_runs WHERE id = ?").run(old);
+    await save(
+      ACCOUNT_A,
+      auditWith({ failedOneTimePayments: ok([payment(1_000, "usd", "expired_card")]) }, EARLIER),
+    );
+    expect(auditLeakMetrics(await leakRows())).toEqual({
+      audit_leaking_cents: 67_000,
+      audit_leaking_delta_cents: 66_000,
+    });
+    expect(auditLeakMetrics([])).toEqual({ audit_leaking_cents: 0, audit_leaking_delta_cents: 0 });
   });
 });
 

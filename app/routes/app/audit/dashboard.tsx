@@ -76,6 +76,9 @@ export async function loader({ context }: Route.LoaderArgs) {
         currency: row.currency,
         perCurrency: row.moneyByCurrency !== null,
         failedInvoices: run.failedInvoices?.totals ?? null,
+        failedOneTimePayments: run.failedOneTimePayments?.totals ?? null,
+        // False on a run stored before the audit read one-time payments: "Not measured", never "Not read".
+        oneTimePaymentsMeasured: run.oneTimePaymentsMeasured,
         openDisputes: run.disputes?.open.totals ?? null,
         mrr: run.health?.mrr ?? null,
         summary: run.summary,
@@ -118,6 +121,8 @@ interface TrendSide {
   totals: readonly { currency: string; cents: number }[] | null;
   currency: string | null;
   perCurrency: boolean;
+  /** False when the run was stored before the audit measured this figure. */
+  measured?: boolean;
 }
 
 /**
@@ -156,9 +161,14 @@ function compareTotals(
 
 type RunView = Route.ComponentProps["loaderData"]["runs"][number];
 
-/** A stored figure, one line per currency, or "Not read" when the scope was not read on that run: a zero that means unknown is forbidden. */
-function Amount({ totals, currency }: { totals: TrendSide["totals"]; currency: string | null }) {
-  if (totals === null) return <span className="fh-quiet">Not read</span>;
+/** A stored figure, one line per currency, or "Not read" when the scope was not read on that run and "Not measured" when the run predates the scope: a zero that means unknown is forbidden. */
+function Amount({
+  totals,
+  currency,
+  measured = true,
+}: Pick<TrendSide, "totals" | "currency" | "measured">) {
+  if (totals === null)
+    return <span className="fh-quiet">{measured ? "Not read" : "Not measured"}</span>;
   const lines = formatTotals(totals, currency ?? "usd");
   if (lines.length === 1) return <>{lines[0]}</>;
   return (
@@ -189,10 +199,10 @@ function TrendRow({
       {lines === null ? (
         <div className="fh-auditd-figures fh-mono fh-small">
           <span className="fh-text">
-            <Amount totals={current.totals} currency={current.currency} />
+            <Amount {...current} />
           </span>
           <span className="fh-quiet">
-            vs <Amount totals={previous.totals} currency={previous.currency} />
+            vs <Amount {...previous} />
           </span>
         </div>
       ) : (
@@ -369,10 +379,11 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
 
   const last: RunView = runs[0];
   const previous: RunView | undefined = runs[1];
-  const at = (run: RunView, totals: TrendSide["totals"]): TrendSide => ({
+  const at = (run: RunView, totals: TrendSide["totals"], measured = true): TrendSide => ({
     totals,
     currency: run.currency,
     perCurrency: run.perCurrency,
+    measured,
   });
 
   return (
@@ -390,6 +401,16 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
               label="Failed invoices"
               current={at(last, last.failedInvoices)}
               previous={at(previous, previous.failedInvoices)}
+              higherIsBetter={false}
+            />
+            <TrendRow
+              label="Failed one-time payments"
+              current={at(last, last.failedOneTimePayments, last.oneTimePaymentsMeasured)}
+              previous={at(
+                previous,
+                previous.failedOneTimePayments,
+                previous.oneTimePaymentsMeasured,
+              )}
               higherIsBetter={false}
             />
             <TrendRow
@@ -415,7 +436,10 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
               <tr>
                 <th scope="col">Date</th>
                 <th scope="col" data-num="">
-                  Failed
+                  Failed invoices
+                </th>
+                <th scope="col" data-num="">
+                  Failed one-time
                 </th>
                 <th scope="col" data-num="">
                   Disputes
@@ -432,8 +456,15 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
               {runs.map((run) => (
                 <tr key={run.id}>
                   <th scope="row">{formatDate(run.runAt, { style: "medium" }) ?? ""}</th>
-                  <td data-label="Failed" data-num="" className="fh-mono">
+                  <td data-label="Failed invoices" data-num="" className="fh-mono">
                     <Amount totals={run.failedInvoices} currency={run.currency} />
+                  </td>
+                  <td data-label="Failed one-time" data-num="" className="fh-mono">
+                    <Amount
+                      totals={run.failedOneTimePayments}
+                      currency={run.currency}
+                      measured={run.oneTimePaymentsMeasured}
+                    />
                   </td>
                   <td data-label="Disputes" data-num="" className="fh-mono">
                     <Amount totals={run.openDisputes} currency={run.currency} />
