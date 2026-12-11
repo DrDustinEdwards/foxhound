@@ -2,7 +2,7 @@
 // site-registry entry with reasons. Two places apply it: the Worker (content-security-policy.ts) on every
 // response it makes, and public/_headers for static assets, which Cloudflare serves WITHOUT running the Worker
 // (run_worker_first stays off); every build writes that file from the same registry entry, so it cannot drift.
-//
+
 import { TDM_RESERVATION_HEADERS } from "@drdustinedwards/site-helpers/robots";
 import { buildSecurityHeaders } from "@dustinedwards/site-runtime/headers";
 import { foxhound } from "@dustinedwards/site-runtime/sites";

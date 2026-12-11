@@ -3,7 +3,7 @@ import { moneyInputValue } from "@dustinedwards/site-runtime/money";
 import { PLAIN_WRITING_PROMPT } from "~/lib/ai/plain-writing";
 import { listText } from "capsomer/behavior/hooks";
 
-// Phase (c) of the audit port.
+// The prompt for the audit's three-sentence summary, its fallback, and the reply's cleanup.
 
 function amountIn(currency: string): (minor: number) => string {
   const code = currency.toLowerCase();
@@ -13,8 +13,7 @@ function amountIn(currency: string): (minor: number) => string {
 
 /**
  * A figure's amounts, each in its own currency, joined with "and": never one
- * sum across currencies. A single-currency run reads exactly as before, and no
- * money at all reads as a zero in the run's currency.
+ * sum across currencies. No money at all reads as a zero in the run's currency.
  */
 function amountsIn(currency: string): (totals: MoneyTotals) => string {
   return (totals) =>
@@ -30,8 +29,7 @@ function line<T>(scope: ScopeOutcome<T>, render: (data: T) => string): string {
 
 /**
  * The summary's sentence plan, in the prompt's order. Exported so the
- * /product/audit page describes the summary the model is asked for, read here
- * rather than retyped. The prompt text is unchanged by it.
+ * /product/audit page describes the summary the model is asked for.
  */
 export const AUDIT_SUMMARY_STRUCTURE = [
   "The biggest revenue leak with its dollar amount.",

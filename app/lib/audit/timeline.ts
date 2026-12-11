@@ -2,7 +2,7 @@ import { barChart } from "enarratio/lite/bar";
 import { formatShortMonth } from "~/lib/dates";
 import type { ChartFit } from "capsomer/react/chart-frame";
 
-export interface ExpiringMonth {
+interface ExpiringMonth {
   label: string;
   count: number;
 }

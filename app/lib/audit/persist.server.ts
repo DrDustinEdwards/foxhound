@@ -5,14 +5,12 @@ import type { Db } from "~/db";
 
 import type { AuditResult, ScopeOutcome } from "./types";
 
-// Phase (d) of the audit port.
-
 /** A scope's number, or NULL when the scope could not be read. */
 function value<T, V>(scope: ScopeOutcome<T>, pick: (data: T) => V): V | null {
   return scope.ok ? pick(scope.data) : null;
 }
 
-export interface SaveAuditRunContext {
+interface SaveAuditRunContext {
   accountId: string;
   isAuthenticated: boolean;
   summary: string;
@@ -86,11 +84,7 @@ function buildAuditRunRow(result: AuditResult, context: SaveAuditRunContext) {
   };
 }
 
-/**
- * Append one run. Returns its id for phase (e)'s link.
- *
- * A PLAIN INSERT, NOT A MONEY WRITE.
- */
+/** Append one run (a plain insert, not a money write) and return its id. */
 export async function saveAuditRun(
   env: Env,
   result: AuditResult,
@@ -108,11 +102,8 @@ export async function saveAuditRun(
 export type AuditRunRow = typeof auditRuns.$inferSelect;
 
 /**
- * One stored run, scoped to the account.
- *
- * The id reaches this from a URL on phase (e)'s shareable page, so a run
- * belonging to another merchant must return null rather than another merchant's
- * numbers.
+ * One stored run, scoped to the account. The id comes from a URL, so another
+ * merchant's run is null, never their numbers.
  */
 export async function getAuditRun(
   db: Db,
@@ -127,7 +118,7 @@ export async function getAuditRun(
   return rows[0] ?? null;
 }
 
-/** An account's runs, newest first, for phase (e)'s history. */
+/** An account's runs, newest first. */
 export async function listAuditRuns(db: Db, accountId: string, limit = 24): Promise<AuditRunRow[]> {
   return db
     .select()

@@ -450,6 +450,24 @@ describe("the summary", () => {
     vi.resetModules();
   });
 
+  it("the model is asked with the plain-writing rules once, not twice", async () => {
+    const { PLAIN_WRITING_PROMPT } = await import("~/lib/ai/plain-writing");
+    const sent: string[] = [];
+    vi.doMock("~/lib/ai/client", () => ({
+      REWRITE: { maxAttempts: 1 },
+      askModel: (_env: unknown, _meta: unknown, body: { messages: { content: string }[] }) => {
+        sent.push(body.messages[0]?.content ?? "");
+        return Promise.resolve({ ok: true, text: "Plain words." });
+      },
+    }));
+    vi.resetModules();
+    const env = { ANTHROPIC_API_KEY: "sk" } as unknown as Env;
+    await (await import("~/lib/audit/summary.server")).generateAuditSummary(env, audit());
+    vi.doUnmock("~/lib/ai/client");
+    vi.resetModules();
+    expect(sent[0]?.split(PLAIN_WRITING_PROMPT).length).toBe(2);
+  });
+
   it("wide dashes in the model's reply become commas before it is stored", () => {
     const EM = String.fromCharCode(0x2014);
     const EN = String.fromCharCode(0x2013);

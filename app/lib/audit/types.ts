@@ -3,13 +3,10 @@ import type Stripe from "stripe";
 import type { DeclineCategory } from "~/lib/constants";
 import type { CurrencyAmount } from "~/lib/money/totals";
 
-/**
- * One scope's answer. Never a bare value, so a caller cannot read a failure as
- * data (one subsystem over).
- */
+/** One scope's answer. Never a bare value, so a caller cannot read a failure as data. */
 export type ScopeOutcome<T> = { ok: true; data: T } | { ok: false; reason: string };
 
-/** A read that phase (b) performs, in the shape this module consumes. */
+/** One Stripe list as reads.ts returns it. */
 export type ReadOutcome<T> =
   | { ok: true; data: T[]; truncated?: true; what?: string }
   | { ok: false; reason: string };

@@ -1,5 +1,4 @@
-// Revoking the anonymous audit's Stripe grant when its window ends
-// (2026-10-29).
+// Revoking the anonymous audit's Stripe grant when its window ends.
 //
 // Stripe gives the read_only Connect scope only to Extensions
 // (https://docs.stripe.com/connect/oauth-changes-for-standard-platforms), so
@@ -18,7 +17,7 @@ import { findLiveAttachment } from "~/lib/stripe/connections.server";
  */
 const AUDIT_GRANT_REVOKE_KIND = "audit-grant-revoke";
 
-export interface AuditGrantRevokeMessage {
+interface AuditGrantRevokeMessage {
   kind: typeof AUDIT_GRANT_REVOKE_KIND;
   stripeAccountId: string;
 }
