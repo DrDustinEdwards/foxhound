@@ -17,8 +17,8 @@ import { DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH } from "./dispute-description";
 import { asBoolean, asLabel, asNotificationEmail, asOptionalText } from "./setting-input";
 import { normalizeSlackWebhookUrl } from "./slack-webhook";
 
-// THE ONE PLACE A SETTING IS VALIDATED AND WRITTEN. The settings forms and the MCP write tools must
-// agree exactly: same bounds, allowlist and refusal string. A DISCRIMINATED OUTCOME, never a throw.
+// THE ONE PLACE A SETTING IS VALIDATED AND WRITTEN, so the settings forms and the MCP write tools
+// agree exactly: same bounds, allowlist and refusal string. A refusal is an outcome, never a throw.
 
 /** What every apply function returns. `fields` is the column names touched,
  *  which is what the trace records and what a tool reports back. */
@@ -61,7 +61,7 @@ export async function commit(
   await db.batch(statements);
 }
 
-export interface AuditSettingsState {
+interface AuditSettingsState {
   lookbackDays: number;
   autoRun: boolean;
 }
@@ -90,7 +90,7 @@ export async function applyAuditSettings(
   return { ok: true, fields, state: { lookbackDays, autoRun } };
 }
 
-export interface FeatureSettingsState {
+interface FeatureSettingsState {
   winbackNotificationsEnabled: boolean;
   expiringCardNotificationsEnabled: boolean;
   liveSendsEnabled?: boolean;
@@ -127,7 +127,7 @@ export async function applyFeatureSettings(
   return { ok: true, fields, state };
 }
 
-export interface DisputeSettingsState {
+interface DisputeSettingsState {
   productDescription: string | null;
   shipsPhysical: boolean;
   autoSubmit: boolean;
@@ -135,7 +135,7 @@ export interface DisputeSettingsState {
 
 /** Who is saving the dispute settings: the signed-in user whose turning
  *  auto-submit on becomes the standing approval its submissions record. */
-export interface DisputeSettingsActor {
+interface DisputeSettingsActor {
   userId: string | null;
   email: string;
   now: Date;
@@ -223,10 +223,7 @@ export interface NotificationSettingsState {
   sequenceCompleteNotificationsEnabled: boolean;
 }
 
-/**
- * The six controls the notifications page renders. An agent pasting an attacker's URL gets the same
- * sentence a person would.
- */
+/** The six controls the notifications page renders. */
 export async function applyNotificationSettings(
   env: Env,
   db: Db,
@@ -270,22 +267,19 @@ export async function applyNotificationSettings(
   return { ok: true, fields, state };
 }
 
-export interface IntelligenceContextState {
+interface IntelligenceContextState {
   merchantIndustry: string | null;
   primaryCustomerType: string | null;
   merchantMrrSelfReportedCents: number | null;
 }
 
-/** The refusal for an amount that is neither blank nor a number. The form used
- *  to show none, because it did not have one. */
+/** The refusal for an amount that is neither blank nor a number. */
 export const MRR_ERROR = "Enter a monthly recurring revenue of zero or more, or leave it blank.";
 
 /**
- * The three merchant-context fields the Intelligence card writes. All three are set once and
- * forgotten, the form posts all three every time so nothing changes for it, and an agent updating
- * only the industry must not blank the other two. `alongside` is statements the CALLER builds and
- * wants committed in the same batch, after this write: the account page saves the name with these
- * three as one form, so a failed name write must not leave the context saved.
+ * The three merchant-context fields. An absent field is left alone, so an agent updating only the
+ * industry does not blank the other two. `alongside` is statements the caller wants committed in
+ * the same batch: the account page saves the name with these three as one form.
  */
 export async function applyIntelligenceContext(
   db: Db,

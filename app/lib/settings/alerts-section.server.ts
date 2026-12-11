@@ -7,7 +7,7 @@ import { loadAlertTarget } from "~/lib/intelligence/alert-notify.server";
 import { getAlertsView } from "~/lib/intelligence/views.server";
 import { applyAlertConfig, applyAlertCreate } from "~/lib/settings/apply-alerts.server";
 
-/** Where the alerts live now. A created alert redirects here. */
+/** Where the alerts live. A created alert redirects here. */
 const ALERTS_PAGE = "/settings/notifications";
 
 /** The form intents the alerts part answers. */
@@ -40,8 +40,6 @@ export async function answerAlertsAction(
   form: FormData,
   intent: string,
 ) {
-  // TWO BRANCHES, TWO APPLY FUNCTIONS, and the split below is the one this action always had:
-  // creating takes four fields and no id, changing takes an id and one verb.
   if (intent === "create") {
     const result = await applyAlertCreate(
       db,
@@ -67,9 +65,6 @@ export async function answerAlertsAction(
   }
 
   if (intent === "toggle" || intent === "delete") {
-    // An alert this account does not own now REFUSES rather than reporting a
-    // zero-row write as success. The pill and the delete button only ever offer
-    // the caller's own ids, so nothing about the page changes.
     const result = await applyAlertConfig(db, accountId, {
       alertId: form.get("alertId"),
       deleted: intent === "delete",

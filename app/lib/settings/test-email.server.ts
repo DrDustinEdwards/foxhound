@@ -6,10 +6,9 @@ import type { EmailJob } from "~/lib/email/types";
 import { buildTemplateEmail } from "~/lib/recovery/email-template";
 import { getPrimarySenderConnection } from "~/lib/settings/queries.server";
 
-// Your real recovery emails will look like this." No unsubscribe, no postal address, no tracking,
-// no retry. IT IS A REAL SEND. NO AI SAMPLE. Kept only while the generation path cannot run (no
-// Anthropic credit, core.md launch blockers). 2. A preview must not mint a card-update token or a
-// tracked click. 4.
+// The /settings/email preview: a real send of the first recovery email, from the template (no AI
+// sample), with a PREVIEW banner. No unsubscribe, no postal address, no tracking, no retry, and it
+// mints no card-update token or tracked click.
 
 const SAMPLE_AMOUNT_FORMATTED = "$99.00";
 const SAMPLE_DECLINE_CATEGORY = "soft";
@@ -76,7 +75,7 @@ export function buildTestEmailJob(input: {
   };
 }
 
-export interface SendTestEmailResult {
+interface SendTestEmailResult {
   /** A named outcome, never null: sent, suppressed or failed. */
   result: EmailJobResult;
   sentTo: string;

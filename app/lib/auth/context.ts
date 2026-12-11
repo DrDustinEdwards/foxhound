@@ -14,10 +14,8 @@ export interface AuthContext {
   membership: Membership;
   /**
    * Every account this caller actively belongs to, earliest first, with the
-   * resolved one among them. Ruling 326 phase (b).
-   *
-   * In the demo branch these are the demo businesses' memberships only, so a
-   * switcher can never offer a demo visitor a real account.
+   * resolved one among them. In the demo these are the demo businesses' only,
+   * so the switcher never offers a demo visitor a real account.
    */
   memberships: Membership[];
   /**

@@ -1,8 +1,4 @@
-/**
- * The reply-to address on a connection, in a CLIENT-SAFE module for the same reason as
- * ./sender-name.ts: the form renders `maxLength` from it, and a `.server` import would ship drizzle
- * into that route's client chunk.
- */
+/** Bound on the reply-to address, in a client-safe module because the form renders it as `maxLength`. */
 export const REPLY_TO_EMAIL_MAX_LENGTH = 254;
 
 /** One address, no whitespace or control characters, a dot in the domain. */

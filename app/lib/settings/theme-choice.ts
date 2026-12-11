@@ -3,7 +3,7 @@ import type { Theme } from "~/lib/theme";
 // The account page's theme save, apart from the component so it can be tested without a browser.
 // Client-safe.
 
-export type ThemeChoiceOutcome = "saved" | "failed" | "demo";
+type ThemeChoiceOutcome = "saved" | "failed" | "demo";
 
 /**
  * Save a theme choice to the account through /api/theme. IN THE DEMO IT SAVES NOTHING. /api/theme

@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { stripeConnections } from "~/db";
 import { readVoiceSamples, storeVoiceSamples } from "~/lib/recovery/voice-samples";
@@ -8,23 +7,21 @@ import {
   buildVoiceSamplesUpdate,
   buildCategoryVoicesUpdate,
   buildSenderSettingsUpdate,
+  ownConnection,
 } from "./persist.server";
 import { isValidReplyToEmail, REPLY_TO_EMAIL_MAX_LENGTH } from "./reply-to";
 import { SENDER_NAME_MAX_LENGTH } from "./sender-name";
 import { asOptionalText, asVoice } from "./setting-input";
 import { type ApplyResult, type WriteTrace, commit } from "./apply.server";
 
-export interface SenderNameState {
+interface SenderNameState {
   connectionId: string;
   senderName: string | null;
   /** Present only when the caller sent the field. */
   replyToEmail?: string | null;
 }
 
-/**
- * The sender name on one connection. TWO REFUSALS, both the form's own strings: no connection, and
- * over the bound. The bound is 80.
- */
+/** The sender name, and the reply-to address when the caller sends it, on one connection. */
 export async function applySenderName(
   db: Db,
   accountId: string,
@@ -59,7 +56,7 @@ export async function applySenderName(
   const owned = await db
     .select({ id: stripeConnections.id })
     .from(stripeConnections)
-    .where(and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId)))
+    .where(ownConnection(accountId, connectionId))
     .limit(1);
   if (owned.length === 0) {
     return { ok: false, error: "Connect Stripe before setting a sender name." };
@@ -78,7 +75,7 @@ export async function applySenderName(
   return { ok: true, fields, state };
 }
 
-export interface BrandVoiceState {
+interface BrandVoiceState {
   connectionId: string;
   general: string | null;
   soft: string | null;
@@ -106,8 +103,8 @@ const NO_CONNECTION_FOR_VOICE = "Connect Stripe before setting a brand voice.";
 
 /**
  * The general voice plus the four decline-category voices, on one connection. ABSENT MEANS LEAVE
- * ALONE; EMPTY MEANS CLEAR. A TOOL caller can omit a key, and omission must not wipe four
- * categories the merchant set in the UI. It only decides which columns are in the SET.
+ * ALONE; EMPTY MEANS CLEAR: a tool caller can omit a key, and omission must not wipe what the
+ * merchant set in the UI.
  */
 export async function applyBrandVoice(
   db: Db,
@@ -128,9 +125,7 @@ export async function applyBrandVoice(
   const connectionId = typeof input.connectionId === "string" ? input.connectionId.trim() : "";
   if (!connectionId) return { ok: false, error: NO_CONNECTION_FOR_VOICE };
 
-  // The ownership check and the read of the current voices are ONE query: the
-  // fallback below needs the stored values, and a separate existence check
-  // would be a second round trip for the same row.
+  // The ownership check and the read of the current voices are one query.
   const found = await db
     .select({
       general: stripeConnections.brandVoice,
@@ -141,7 +136,7 @@ export async function applyBrandVoice(
       samples: stripeConnections.brandVoiceSamples,
     })
     .from(stripeConnections)
-    .where(and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId)))
+    .where(ownConnection(accountId, connectionId))
     .limit(1);
   if (found.length === 0) return { ok: false, error: NO_CONNECTION_FOR_VOICE };
   const stored = found[0];

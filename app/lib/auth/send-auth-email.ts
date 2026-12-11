@@ -29,8 +29,7 @@ export type SignInLinkOutcome =
 /**
  * Send the sign-in link and code to `to`, carrying Better Auth's `url`
  * untouched. `token` and `code` are the ones site-runtime's sendMagicLink hook
- * hands over. Never throws;
- * every refusal comes back by name:
+ * hands over. Never throws; every refusal comes back by name:
  *   - link_refused: the link is not https:, which Capsomer refuses, so nothing
  *     is sent. Production's BETTER_AUTH_URL is https.
  *   - render_failed: any other throw from the render; nothing is sent.
@@ -76,12 +75,10 @@ export async function mailSecurityNotice(
     detail,
     `${env.BETTER_AUTH_URL}${SIGN_IN_SETTINGS_PATH}`,
   );
-  const sent = await sendRenderedTransactionalEmail(env, { to, rendered, redact: [to] });
-  if (sent.status !== "sent") {
-    throw new Error(
-      `security notice email not sent: ${sent.reason}${sent.error ? ` (${sent.error})` : ""}`,
-    );
-  }
+  throwUnlessSent(
+    "security notice email",
+    await sendRenderedTransactionalEmail(env, { to, rendered, redact: [to] }),
+  );
 }
 
 /**
@@ -126,28 +123,17 @@ export async function sendEmailChange(
     expiresIn: mail.expiresIn,
     copy,
   });
-  await sendOrThrow(env, mail.to, rendered, [
-    mail.link,
-    mail.token,
-    ...(mail.newEmail ? [mail.newEmail] : []),
-  ]);
+  const redact = [mail.link, mail.token, ...(mail.newEmail ? [mail.newEmail] : []), mail.to];
+  throwUnlessSent(
+    "email change mail",
+    await sendRenderedTransactionalEmail(env, { to: mail.to, rendered, redact }),
+  );
 }
 
-async function sendOrThrow(
-  env: Env,
-  to: string,
-  rendered: Rendered,
-  secrets: string[],
-): Promise<void> {
-  const sent = await sendRenderedTransactionalEmail(env, {
-    to,
-    rendered,
-    redact: [...secrets, to],
-  });
+/** Throws a refused send by name: its reason and the provider's words, which the send already redacted. */
+export function throwUnlessSent(what: string, sent: SignInLinkOutcome): void {
   if (sent.status !== "sent") {
-    throw new Error(
-      `email change mail not sent: ${sent.reason}${sent.error ? ` (${sent.error})` : ""}`,
-    );
+    throw new Error(`${what} not sent: ${sent.reason}${sent.error ? ` (${sent.error})` : ""}`);
   }
 }
 

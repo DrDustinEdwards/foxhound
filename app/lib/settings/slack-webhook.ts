@@ -1,6 +1,5 @@
-// Slack webhook URL validation. Foxhound then `fetch()`es that stored value from the Worker
-// on every dunning email, and nothing in this repo constrains outbound egress: `connect-src 'self'`
-// in content-security-policy.ts is a CSP RESPONSE header governing the browser, not the Worker.
+// Slack webhook URL validation. The Worker `fetch()`es the stored value and nothing constrains its
+// outbound requests (CSP governs the browser, not the Worker), so only hooks.slack.com is accepted.
 
 export const SLACK_WEBHOOK_PLACEHOLDER = "https://hooks.slack.com/services/...";
 

@@ -7,9 +7,9 @@ import { recoveryFooterNote } from "~/lib/email/templates";
 import type { EmailJob } from "~/lib/email/types";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// (c) {year}", then "Manage email settings" No heading, no unsubscribe, no postal address, no
-// tracking. Foxhound sends the same words with Foxhound's name, on Capsomer's email component in
-// amber with a text part beside the HTML, to the approved /invite/:token link.
+
+// The team invite: a short merchant mail to the /invite/:token link, with no unsubscribe, no postal
+// address and no tracking.
 
 const TEAM_INVITE_FROM_NAME = "Foxhound";
 const TEAM_INVITE_SUBJECT = "You've been invited to join Foxhound";

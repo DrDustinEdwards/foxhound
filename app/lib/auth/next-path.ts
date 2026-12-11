@@ -1,6 +1,4 @@
-// Where to land after signing in, for the OAuth authorize page's round trip
-// through /login.
-
+/** Where a sign-in lands when nothing named a destination. */
 export const DEFAULT_NEXT_PATH = "/console";
 
 /**

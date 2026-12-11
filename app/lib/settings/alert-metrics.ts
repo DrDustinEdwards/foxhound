@@ -95,4 +95,4 @@ export function alertFormMetric(requested: string | null): AlertMetric {
 }
 
 export { ALERT_METRICS };
-export type { AlertDirection, AlertMetric };
+export type { AlertDirection };

@@ -3,21 +3,17 @@ import { logEvent, OWASP_EVENTS, requestFields } from "@dustinedwards/site-runti
 import { limit } from "@dustinedwards/site-runtime/rate-limit";
 import { clientIp } from "@dustinedwards/site-runtime/http";
 
-// Rate-limit enforcement keyed on the caller's address (site-runtime clientIp), on site-runtime's RateLimiter
-// Durable Object (RATE_LIMITER, whose old class name is kept so no namespace is deleted). Auth limits live in
-// their actions (app/lib/auth/rate-limit.server.ts) because a hydrated form posts to "/login.data", which a
-// path matcher never matched; what is left here is the public bucket and the per-caller checks
-// (isWithinRateLimit). The same ".data" gap applies to POST /demos.data and /audit.data, so
-// resolveRateLimitBinding drops that suffix.
+import { pagePathname } from "~/lib/nav/paths";
+
+// Rate limits on site-runtime's RateLimiter Durable Object: the public bucket on POST /demos and /audit (their GET
+// is the marketing page), and the per-caller checks. Auth limits live in their actions
+// (app/lib/auth/rate-limit.server.ts).
 //
 // The matcher must normalize the way the router does or it is bypassable by spelling: React Router matches a
-// DECODED pathname, case-insensitively, tolerating trailing slashes, while this sees the raw URL.pathname.
-// routedPath mirrors decodePath exactly (%2F re-escaping included). resolveRateLimitBinding is a pure
-// path/method matcher, separate from the DO call, so both are unit-testable. Scope is POST only: GET on
-// /demos and /audit renders the marketing page and only the action is an abuse surface. Windows are
-// clock-aligned and a refused hit is not counted.
+// DECODED pathname, case-insensitively, tolerating trailing slashes and a ".data" suffix, while this sees the raw
+// URL.pathname.
 
-export interface RateLimitRule {
+interface RateLimitRule {
   bucket: "public";
   limit: number;
   periodMs: number;
@@ -44,24 +40,19 @@ function routedPath(rawPathname: string): string {
 export function resolveRateLimitBinding(request: Request): RateLimitRule | null {
   if (request.method !== "POST") return null;
   const routed = routedPath(new URL(request.url).pathname);
-  const pathname = routed.endsWith(".data") ? routed.slice(0, -".data".length) : routed;
-  if (PUBLIC_ACTION_PATHS.has(pathname)) return { bucket: "public", limit: 20, periodMs: 60_000 };
+  if (PUBLIC_ACTION_PATHS.has(pagePathname(routed))) {
+    return { bucket: "public", limit: 20, periodMs: 60_000 };
+  }
   return null;
 }
 
 function rateLimitedResponse(retryAfterSeconds: number): Response {
-  return new Response(JSON.stringify({ error: "Too many requests. Please try again shortly." }), {
-    status: 429,
-    headers: {
-      "Content-Type": "application/json",
-      "Retry-After": String(retryAfterSeconds),
-    },
-  });
+  return Response.json(
+    { error: "Too many requests. Please try again shortly." },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
 }
 
-/** Per-key check for a route action that reacts to "over limit" itself. Fails open unless { failClosed: true }:
- *  then a failed check throws RateLimiterUnavailableError, so a request that costs money refuses rather than
- *  calling it a rate limit. site-runtime logs the failure, naming the bucket and never the key. */
 class RateLimiterUnavailableError extends Error {
   constructor(cause: unknown) {
     super("Rate limiter check failed", { cause });
@@ -82,15 +73,17 @@ async function check(
     rateLimiterOf(env),
     `${bucket}:${key}`,
     [{ limit: max, windowSeconds: periodMs / 1000 }],
-    {
-      onUnavailable,
-    },
+    { onUnavailable },
   );
-  if (verdict.status === "unavailable" && failClosed)
+  if (verdict.status === "unavailable" && failClosed) {
     throw new RateLimiterUnavailableError(verdict.detail);
+  }
   return verdict;
 }
 
+/** Per-key check for a route action that reacts to "over limit" itself. Fails open unless { failClosed: true }:
+ *  then a failed check throws RateLimiterUnavailableError, so a request that costs money refuses rather than
+ *  calling it a rate limit. site-runtime logs the failure, naming the bucket and never the key. */
 export async function isWithinRateLimit(
   env: Env,
   bucket: string,

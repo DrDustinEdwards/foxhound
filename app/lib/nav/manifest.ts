@@ -1,6 +1,5 @@
-// Route manifest as DATA (task Part 2 rule 3): the nav renders from this, and
-// test/nav-manifest.test.ts asserts every href/to exists in the real route tree (app/routes.ts), so
-// nav and routes cannot silently drift.
+// The nav as data: it renders from this, and test/nav-manifest.test.ts asserts every href/to exists
+// in app/routes.ts, so nav and routes cannot drift.
 
 export type ProductKey = "dashboard" | "recovery" | "disputes" | "intelligence";
 
@@ -11,7 +10,7 @@ export interface ProductNavLink {
   requiresAccount?: boolean;
 }
 
-export interface ProductManifestEntry {
+interface ProductManifestEntry {
   key: ProductKey;
   label: string;
   href: string;
@@ -78,23 +77,14 @@ export const PLATFORM_LINKS: ProductNavLink[] = [
   { label: "Email settings", to: "/settings/email" },
   { label: "API keys", to: "/settings/api-keys" },
   { label: "Brand voice", to: "/settings/brand-voice" },
-  // Notifications. The writer five engines waited on: it sets digest_enabled, the Slack pair, and
-  // the two email toggles.
   { label: "Notifications", to: "/settings/notifications" },
-  // Dispute settings. Same mechanism as its siblings.
   { label: "Dispute settings", to: "/settings/disputes" },
   { label: "Stripe connections", to: "/settings/stripe" },
   { label: "My account", to: "/settings/account" },
 ];
 
-// Kept as its own data list beside the manifest rather than mutating PRODUCT_MANIFEST or renaming
-// its keys/labels.
-export interface MarketingPillItem {
-  label: string;
-  to: string;
-}
-
-export const MARKETING_PILL_ITEMS: MarketingPillItem[] = [
+/** The marketing header's product pills. */
+export const MARKETING_PILL_ITEMS: ProductNavLink[] = [
   { label: "Console", to: PRODUCT_MANIFEST.dashboard.href },
   { label: "Audit", to: "/audit" },
   { label: "Recovery", to: PRODUCT_MANIFEST.recovery.href },

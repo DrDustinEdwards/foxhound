@@ -3,13 +3,12 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { alertHistory, alerts } from "~/db";
 
-// The alert writers. This row is the surface that creates the rows those two have been reading an empty
-// table for. Plain account-state writes, not money writes: an alert threshold gates no billing,
-// claims no webhook and records no outcome. The id arrives from a client-POSTed form, so tenant
-// isolation is DB-enforced rather than caller-dependent, exactly as buildBrandVoiceUpdate and
-// findLiveConnection do.
+// The alert writers: plain account-state writes, not money writes (an alert gates no billing, claims
+// no webhook and records no outcome). The alert id arrives from a client-POSTed form, so every
+// statement pins account_id too: a foreign id matches zero rows.
 
-export interface CreateAlertInput {
+interface CreateAlertInput {
+  id: string;
   metric: string;
   direction: string;
   thresholdValue: number;
@@ -17,19 +16,10 @@ export interface CreateAlertInput {
   channel: string;
 }
 
-/**
- * THE STATEMENT, NOT THE AWAIT. The id is passed in rather than minted here, because the caller has
- * to know it to report it back.
- */
-export function buildAlertInsert(
-  db: Db,
-  accountId: string,
-  input: CreateAlertInput,
-  now: Date,
-  id: string,
-) {
+/** The insert, unexecuted. The caller mints the id, to report it back. */
+export function buildAlertInsert(db: Db, accountId: string, input: CreateAlertInput, now: Date) {
   return db.insert(alerts).values({
-    id,
+    id: input.id,
     accountId,
     metric: input.metric,
     direction: input.direction,

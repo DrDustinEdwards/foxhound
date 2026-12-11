@@ -1,5 +1,5 @@
-// Account invites (account.ts split): reading an invite by token, creating one,
-// and accepting it into a membership.
+// Account invites: reading one by token, creating one, and accepting it into a
+// membership.
 
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { and, eq, inArray } from "drizzle-orm";
@@ -97,7 +97,7 @@ export async function createInvite(
   return { token, memberId };
 }
 
-export type AcceptInviteResult =
+type AcceptInviteResult =
   | { ok: true; accountId: string; alreadyMember: boolean }
   | { ok: false; reason: "invalid" | "email_mismatch" };
 
@@ -116,19 +116,19 @@ export function evaluateAcceptInvite(
   if (!invite.invitedEmail || invite.invitedEmail !== normalizeInviteEmail(userEmail)) {
     return { ok: false, reason: "email_mismatch" };
   }
-  if (existingOnInvitedAccount) {
-    return { ok: true, accountId: invite.accountId, alreadyMember: true };
-  }
-  return { ok: true, accountId: invite.accountId, alreadyMember: false };
+  return {
+    ok: true,
+    accountId: invite.accountId,
+    alreadyMember: existingOnInvitedAccount !== null,
+  };
 }
 
 /**
  * Accept a pending invite for the signed-in user: fetch the invite and the
  * caller's membership ON THAT INVITE'S ACCOUNT, run the pure decision, and
  * unless they already hold it, activate the member row and clear the token.
- *
- * Returning an error there would make a double-click on Accept show a failure
- * over a membership that exists.
+ * A unique-index clash is a membership that already exists (a double-click on
+ * Accept), so it answers alreadyMember rather than a failure.
  */
 export async function acceptInvite(
   db: Db,

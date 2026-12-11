@@ -14,7 +14,7 @@ export const BRAND_VOICE_PRESETS = [
 /** Never stored: the form submits the textarea's contents instead. */
 export const CUSTOM_PRESET = "custom";
 
-export interface CategoryVoiceRow {
+interface CategoryVoiceRow {
   /** The decline category, which is also the form field suffix. */
   key: "soft" | "expired" | "network" | "fraud";
   label: string;
@@ -22,7 +22,7 @@ export interface CategoryVoiceRow {
   dot: "blue" | "brand" | "orange" | "red";
 }
 
-/** Foxhound's `DECLINE_CATEGORIES` has SIX keys. */
+/** The decline categories with a voice of their own: four of DECLINE_CATEGORIES' six. */
 export const CATEGORY_VOICE_ROWS: readonly CategoryVoiceRow[] = [
   {
     key: "soft",
