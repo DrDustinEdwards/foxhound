@@ -24,7 +24,7 @@ export interface DigestNumbers {
   expiringCardCount: number;
   openDisputeCount: number;
   openDisputeAmounts: CurrencyAmount[];
-  /** The account's main currency, shown when a total is empty. */
+  /** The account's currency: an empty total reads as zero in it, and a high-risk customer's MRR is in it. */
   currency: string;
 }
 
@@ -43,21 +43,6 @@ export interface DigestInput extends DigestNumbers {
 const DIGEST_SENDER_FALLBACK = "Foxhound";
 
 const DIGEST_FROM_NAME = "Foxhound";
-
-export function resolveDigestCurrency(
-  recovered: { currency: string | null }[],
-  failed: { currency: string | null }[],
-): string {
-  if (recovered.length > 0) {
-    const counts: Record<string, number> = {};
-    for (const p of recovered) {
-      if (p.currency) counts[p.currency] = (counts[p.currency] ?? 0) + 1;
-    }
-    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-    if (top) return top[0];
-  }
-  return failed[0]?.currency ?? "usd";
-}
 
 function digestSubject(now: Date): string {
   return `Your weekly platform report: ${formatDate(now, { year: false })}`;

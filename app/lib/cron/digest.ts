@@ -27,13 +27,9 @@ import { signUnsubscribeToken } from "~/lib/email/unsubscribe-token";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { tookEffectResult } from "~/lib/recovery/dashboard-queries.server";
 import { WINBACK_STATUS } from "~/lib/recovery/winback";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 
-import {
-  DIGEST_TEMPLATE,
-  digestContent,
-  resolveDigestCurrency,
-  type DigestNumbers,
-} from "~/lib/recovery/digest-email";
+import { DIGEST_TEMPLATE, digestContent, type DigestNumbers } from "~/lib/recovery/digest-email";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 export const DIGEST_WINDOW_MS = 7 * DAY_MS;
@@ -147,6 +143,7 @@ export async function collectDigestNumbers(
     winBackCount,
     expiringCardCount,
     disputeRows,
+    currency,
   ] = await Promise.all([
     db
       .select({ amountCents: failedPayments.amountCents, currency: failedPayments.currency })
@@ -218,6 +215,7 @@ export async function collectDigestNumbers(
           notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
         ),
       ),
+    accountMoneyCurrency(db, accountId),
   ]);
 
   const [highRisk, personalOutreachCount] = await Promise.all([
@@ -258,7 +256,7 @@ export async function collectDigestNumbers(
     expiringCardCount,
     openDisputeCount: disputeRows.length,
     openDisputeAmounts: totalsOf(disputeRows),
-    currency: resolveDigestCurrency(recoveredRows, failedRows),
+    currency,
     highRisk: highRisk.map((c) => ({
       name: c.name ?? "(unnamed)",
       mrrCents: c.mrrCents,
