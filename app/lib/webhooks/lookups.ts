@@ -94,14 +94,12 @@ export async function findActiveFailedPayment(
   status: string;
   declineCategory: string;
   networkAdviceCode: string | null;
-  kind: string;
 } | null> {
   const db = getDb(env);
   const rows = await db
     .select({
       id: failedPayments.id,
       status: failedPayments.status,
-      kind: failedPayments.kind,
       declineCategory: failedPayments.declineCategory,
       networkAdviceCode: failedPayments.networkAdviceCode,
     })

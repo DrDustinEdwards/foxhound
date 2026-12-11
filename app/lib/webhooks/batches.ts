@@ -181,8 +181,6 @@ export interface SequenceStartBatchInput {
   failedPaymentId: string;
   accountId: string;
   declineCategory: DeclineCategory;
-  /** failed_payments.kind, so a kind Foxhound may not charge is planned without retries here too. */
-  kind: string;
   /**
    * THE SCHEDULE ANCHOR, which is the moment Stripe gave up, not the moment the payment first
    * failed. schedule.ts:143 adds every offset to whatever it is handed and is untouched, as are
@@ -227,7 +225,6 @@ export function buildSequenceStartBatch(db: Db, input: SequenceStartBatchInput):
       accountId: input.accountId,
       declineCategory: input.declineCategory,
       detectedAt: input.startedAt,
-      kind: input.kind,
     }),
   );
   return [claim, flip, ...stepInserts];

@@ -100,24 +100,23 @@ export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
 }
 
 /**
- * Starts the sequence for a payment parked in stripe_retrying, anchored on this moment rather than
+ * Starts the sequence for a payment parked in stripe_retrying (only ever an invoice Stripe charges itself), anchored on this moment rather than
  * the original failure. KEYED ON THE PAYMENT, NOT THE EVENT, so the payment_failed promotion and
  * the later event that also finds the payment parked cannot each start a sequence for one invoice.
  */
 async function startSequenceNow(
   ctx: WebhookContext,
-  existing: { id: string; kind: string },
+  failedPaymentId: string,
   decline: ReturnType<typeof bestDecline>,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, claim } = ctx;
   const { applied } = await executeMoneyWrite(env, {
     accountId,
-    idempotencyKey: `sequence-start:${existing.id}`,
+    idempotencyKey: `sequence-start:${failedPaymentId}`,
     build: (db) =>
       buildSequenceStartBatch(db, {
         claim,
-        failedPaymentId: existing.id,
-        kind: existing.kind,
+        failedPaymentId,
         accountId,
         ...decline,
         startedAt: receivedAt,
@@ -153,7 +152,7 @@ export async function handleIntake(
     // Stripe has stopped retrying, or never will on this card. The sequence
     // starts NOW, anchored on this moment rather than on the original
     // failure, which is what makes "Foxhound starts when Stripe stops" true.
-    return startSequenceNow(ctx, existing, decline);
+    return startSequenceNow(ctx, existing.id, decline);
   }
   const failedPaymentId = crypto.randomUUID();
   const { applied } = await executeMoneyWrite(env, {
@@ -194,7 +193,7 @@ export async function handleStripeGaveUp(
     (await resolveFailureFacts(env, connectionId, intent.invoiceId)).decline,
     existing,
   );
-  return startSequenceNow(ctx, existing, decline);
+  return startSequenceNow(ctx, existing.id, decline);
 }
 
 // invoice.voided: the invoice can never be paid now, so a live recovery for it stops through the
