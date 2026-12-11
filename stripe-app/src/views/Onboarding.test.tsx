@@ -7,7 +7,8 @@ import {
   linked,
   mockBackend,
   settle,
-  typeCode,
+  APPROVE_URL,
+  backFromApproving,
   unlinked,
 } from "../test-helpers";
 import Onboarding from "./Onboarding";
@@ -39,18 +40,18 @@ describe("the onboarding view", () => {
   it("confirms from the step, and checks again on request", async () => {
     const calls = mockBackend({
       status: [{ body: unlinked() }, { body: unlinked("d@example.com") }],
-      confirm: [{ body: linked }],
     });
     const { wrapper, update } = render(<Onboarding {...getMockContextProps()} />);
     await settle(update);
     button(wrapper, "signed in")!.trigger("onPress");
     await settle(update);
-    typeCode(wrapper, "123456");
-    await settle(update);
-    button(wrapper, "Confirm")!.trigger("onPress");
-    await settle(update);
-    expect(calls.map((c) => c.path)).toEqual(["status", "status", "confirm"]);
-    expect(wrapper.find(OnboardingView)!.props.completed).toBe(true);
+    expect(calls.map((c) => c.path)).toEqual(["status", "status"]);
+    expect(button(wrapper, "Confirm")!.props.href).toBe(APPROVE_URL);
+    // Back from approving on foxhoundapp.com, the step confirms by itself.
+    mockBackend({ status: [{ body: unlinked("d@example.com") }], confirm: [{ body: linked }] });
+    const back = render(<Onboarding {...backFromApproving({ code: "co_1", verifier: "ve_1" })} />);
+    await settle(back.update);
+    expect(back.wrapper.find(OnboardingView)!.props.completed).toBe(true);
   });
 
   it("completes once linked", async () => {

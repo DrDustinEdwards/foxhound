@@ -82,3 +82,15 @@ export function isAcceptableRedirectUri(uri: string): boolean {
   // hyphen.
   return /^[a-z][a-z0-9+.-]*:$/.test(u.protocol);
 }
+
+/**
+ * ONLY THIS ORIGIN MAY APPROVE a code. A page elsewhere that posted to an approve form with a signed-in person's
+ * cookie would get a code for a challenge of its own choosing. The session cookie's SameSite=Lax already stops that
+ * in every current browser; this check does not rely on it. Used by /oauth/authorize and /stripe-app/authorize.
+ */
+export function isSameOriginPost(request: Request): boolean {
+  const self = new URL(request.url).origin;
+  const origin = request.headers.get("origin");
+  const site = request.headers.get("sec-fetch-site");
+  return !(origin && origin !== self) && !(site && site !== "same-origin");
+}

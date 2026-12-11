@@ -2,7 +2,16 @@ import fetchStripeSignature from "@stripe/ui-extension-sdk/signature";
 import { getMockContextProps } from "@stripe/ui-extension-sdk/testing";
 
 import { mockBackend, unlinked } from "../test-helpers";
-import { approveDispute, confirmLink, fetchInvoice, fetchStatus, FoxhoundError } from "./foxhound";
+import {
+  approveDispute,
+  authorizeUrl,
+  confirmLink,
+  fetchInvoice,
+  fetchStatus,
+  FoxhoundError,
+} from "./foxhound";
+
+const PROOF = { code: "co_1", verifier: "ve_1" };
 
 describe("the backend client", () => {
   it("sends exactly the signed fields, in the Dashboard's mode, with the signature", async () => {
@@ -38,19 +47,33 @@ describe("the backend client", () => {
     ]);
   });
 
-  it("sends the code and names the Stripe account on confirm, with an empty name when the Dashboard has none", async () => {
+  it("sends the code and verifier and names the Stripe account on confirm, with an empty name when the Dashboard has none", async () => {
     const calls = mockBackend({ confirm: [{ body: unlinked() }, { body: unlinked() }] });
-    await confirmLink(getMockContextProps(), "123456");
+    await confirmLink(getMockContextProps(), { code: "co_1", verifier: "ve_1" });
     const base = getMockContextProps();
     const unnamed = { ...base.userContext.account, name: null };
     await confirmLink(
       { ...base, userContext: { ...base.userContext, account: unnamed } },
-      "654321",
+      { code: "co_2", verifier: "ve_2" },
     );
     expect(calls.map((c) => c.body)).toMatchObject([
-      { account_name: "Test Business", code: "123456" },
-      { account_name: "", code: "654321" },
+      { account_name: "Test Business", code: "co_1", verifier: "ve_1" },
+      { account_name: "", code: "co_2", verifier: "ve_2" },
     ]);
+  });
+
+  it("sends a live Dashboard to approve with its own account, mode and return address", () => {
+    const live = getMockContextProps({ environment: { mode: "live" } });
+    const url = new URL(authorizeUrl(live, { state: "st", challenge: "ch" }));
+    expect(`${url.origin}${url.pathname}`).toBe("https://foxhoundapp.com/stripe-app/authorize");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      stripe_account: "acct_1234",
+      mode: "live",
+      state: "st",
+      code_challenge: "ch",
+      code_challenge_method: "S256",
+      redirect_uri: "https://dashboard.stripe.com/apps-oauth/foxhound",
+    });
   });
 
   it("reports a refusal by its code and reason, and an empty error body by its status", async () => {
@@ -61,11 +84,11 @@ describe("the backend client", () => {
       ],
     });
     const live = getMockContextProps({ environment: { mode: "live" } });
-    await expect(confirmLink(live, "123456")).rejects.toMatchObject({
+    await expect(confirmLink(live, PROOF)).rejects.toMatchObject({
       code: "link_refused",
       reason: "held_elsewhere",
     });
-    await expect(confirmLink(live, "123456")).rejects.toMatchObject({ code: "http_500" });
+    await expect(confirmLink(live, PROOF)).rejects.toMatchObject({ code: "http_500" });
   });
 
   it("reports an answer that is not JSON by its status", async () => {

@@ -1,12 +1,14 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
+import { createOAuthState } from "@stripe/ui-extension-sdk/oauth";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   asError,
+  authorizeUrl,
   callerKey,
   confirmLink,
   fetchStatus,
-  type FoxhoundError,
+  FoxhoundError,
   type FoxhoundStatus,
 } from "./foxhound";
 
@@ -20,8 +22,10 @@ type FoxhoundState =
 export const WAIT_POLL_MS = 4_000;
 export const WAIT_POLL_LIMIT_MS = 15 * 60_000;
 
-/** The account's link status, with the check a person asks for and the confirm action. A refused confirm leaves the
- *  last status and reports why in confirmError. */
+/** The account's link status, with the check a person asks for and the way to confirm: approveUrl opens
+ *  foxhoundapp.com for the person who asked to approve, and when the Dashboard brings them back with the answer
+ *  (oauthContext) the link is confirmed by itself. A refused confirm leaves the last status and reports why in
+ *  confirmError. */
 export function useFoxhound(context: ExtensionContextValue) {
   const [state, setState] = useState<FoxhoundState>({ kind: "loading" });
   const [confirming, setConfirming] = useState(false);
@@ -81,11 +85,11 @@ export function useFoxhound(context: ExtensionContextValue) {
 
   /** Confirm the waiting request with the code from foxhoundapp.com. */
   const confirm = useCallback(
-    async (code: string) => {
+    async (proof: { code: string; verifier: string }) => {
       setConfirming(true);
       setConfirmError(null);
       try {
-        setState({ kind: "ready", status: await confirmLink(latest.current, code) });
+        setState({ kind: "ready", status: await confirmLink(latest.current, proof) });
       } catch (err) {
         setConfirmError(asError(err));
         await refresh();
@@ -96,5 +100,30 @@ export function useFoxhound(context: ExtensionContextValue) {
     [refresh],
   );
 
-  return { state, check, checking, checkedEmpty, confirm, confirming, confirmError };
+  // A fresh PKCE pair for each caller: the Dashboard keeps its verifier, and hands it back with the code.
+  const [approveUrl, setApproveUrl] = useState<string | null>(null);
+  // The link is built from the latest caller, so a pair that lands after the caller changed is still theirs.
+  useEffect(() => {
+    void createOAuthState().then((pkce) => setApproveUrl(authorizeUrl(latest.current, pkce)));
+  }, [key]);
+
+  // Back from foxhoundapp.com: confirm with the answer, once. A person who canceled there is told so.
+  const { code, verifier, error } = context.oauthContext ?? {};
+  const answered = useRef<string | null>(null);
+  useEffect(() => {
+    if (!code || !verifier || answered.current === code) return;
+    answered.current = code;
+    void confirm({ code, verifier });
+  }, [code, verifier, confirm]);
+  const canceled = error && !code ? new FoxhoundError("access_denied") : null;
+
+  return {
+    state,
+    check,
+    checking,
+    checkedEmpty,
+    approveUrl,
+    confirming,
+    confirmError: confirmError ?? canceled,
+  };
 }

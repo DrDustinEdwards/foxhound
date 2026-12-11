@@ -202,10 +202,12 @@ export const stripeAppLinkClaims = sqliteTable(
     // The install's OAuth tokens, sealed (app/lib/stripe-app/tokens.server.ts), exchanged when the person approved the
     // app in Stripe. They move to the connection when the app confirms the claim, and go with the claim if it expires.
     stripeToken: text("stripe_token").notNull(),
-    // The six digits Foxhound shows the person who asked, which the app must send to confirm: it is what makes the
-    // Stripe user who confirms the person who asked, and not someone else on the Stripe account. Null on a claim
-    // made before codes, which can no longer be confirmed.
+    // The SHA-256 of the one-time authorization code /stripe-app/authorize gave the person who asked, when they
+    // approved there, and the PKCE challenge the app sent with it. The app's confirm must carry that code and the
+    // verifier behind the challenge: it is what makes the Stripe user who confirms the person who asked, and not
+    // someone else on the Stripe account (docs.stripe.com/stripe-apps/pkce-oauth-flow). Null until they approve.
     code: text("code"),
+    codeChallenge: text("code_challenge"),
     // Confirms tried against the code. The claim is deleted at CLAIM_CODE_MAX_ATTEMPTS (link.server.ts).
     codeAttempts: integer("code_attempts").notNull().default(0),
     createdAt: ts("created_at").notNull(),

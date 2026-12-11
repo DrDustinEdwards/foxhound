@@ -45,6 +45,8 @@ export default [
     route("connect/additional", "./routes/auth/connect-additional.ts"),
     // Where Stripe sends the browser after a person approves the Stripe App (app/routes/stripe-app/installed.ts).
     route("stripe-app/installed", "./routes/stripe-app/installed.ts"),
+    // Where the Stripe app's Confirm sends the person who asked, to approve the link (app/routes/stripe-app/authorize.tsx).
+    route("stripe-app/authorize", "./routes/stripe-app/authorize.tsx"),
     route("invite/:token", "./routes/auth/invite.tsx"),
 
     // Google or Apple start (POST /auth/google, /auth/apple): builds the

@@ -27,6 +27,7 @@ import {
   denyRedirect,
   issueAuthorizationCode,
 } from "~/lib/oauth/provider.server";
+import { isSameOriginPost } from "~/lib/oauth/redirects";
 
 import type { Route } from "./+types/authorize";
 import { noindexMeta, noindexHeader } from "~/lib/seo/meta";
@@ -142,16 +143,8 @@ const ACCOUNT_CHANGED =
 export async function action({ request, context }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
 
-  // ONLY THIS ORIGIN MAY APPROVE. A page elsewhere that posted here with a
-  // signed-in merchant's cookie would mint a code for a client and verifier of
-  // its own choosing. The session cookie's SameSite=Lax already stops that in
-  // every current browser; this check does not rely on it.
+  if (!isSameOriginPost(request)) return data({ error: EXPIRED_REQUEST }, { status: 403 });
   const self = new URL(request.url).origin;
-  const origin = request.headers.get("origin");
-  const site = request.headers.get("sec-fetch-site");
-  if ((origin && origin !== self) || (site && site !== "same-origin")) {
-    return data({ error: EXPIRED_REQUEST }, { status: 403 });
-  }
 
   const form = await readForm(request, BODY_MAX_BYTES);
   const params = new URLSearchParams();

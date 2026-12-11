@@ -30,7 +30,7 @@ const VERIFIER_SHAPE = /^[A-Za-z0-9._~-]{43,128}$/;
 
 /** base64url(SHA-256(verifier)) compared to the stored challenge in time that
  *  does not depend on where they first differ. */
-async function verifyPkceS256(verifier: string, challenge: string): Promise<boolean> {
+export async function verifyPkceS256(verifier: string, challenge: string): Promise<boolean> {
   if (!VERIFIER_SHAPE.test(verifier)) return false;
   return safeEqual(base64url(await sha256(verifier)), challenge);
 }

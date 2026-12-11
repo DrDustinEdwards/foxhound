@@ -37,7 +37,7 @@ export const MAX_FIELD = 2000;
  * RFC 7636: an S256 challenge is 43 base64url characters, and a verifier 43 to 128 unreserved
  * characters.
  */
-const CHALLENGE_SHAPE = /^[A-Za-z0-9_-]{43}$/;
+export const CHALLENGE_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
 /** What an endpoint answers: a status and a JSON body. */
 export interface OAuthResult {

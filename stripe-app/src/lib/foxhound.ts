@@ -90,12 +90,35 @@ async function call<T>(
 export const fetchStatus = (context: ExtensionContextValue) =>
   call<FoxhoundStatus>("status", context);
 
-/** Attach the waiting link request, with the code Foxhound showed the person who asked. Only this signed call can,
- *  so a forwarded link alone never does. */
-export const confirmLink = (context: ExtensionContextValue, code: string) =>
+/** Where Confirm sends the person who asked, to approve the link on foxhoundapp.com: Stripe's PKCE flow for apps
+ *  (docs.stripe.com/stripe-apps/pkce-oauth-flow), with the state and challenge from createOAuthState. Foxhound sends
+ *  the answer back to the Dashboard, which hands it to the app as oauthContext. */
+export function authorizeUrl(
+  context: ExtensionContextValue,
+  pkce: { state: string; challenge: string },
+): string {
+  const live = context.environment.mode === "live";
+  const query = new URLSearchParams({
+    stripe_account: context.userContext.account.id,
+    mode: live ? "live" : "test",
+    state: pkce.state,
+    code_challenge: pkce.challenge,
+    code_challenge_method: "S256",
+    redirect_uri: `https://dashboard.stripe.com/${live ? "" : "test/"}apps-oauth/foxhound`,
+  });
+  return `${FOXHOUND_ORIGIN}/stripe-app/authorize?${query}`;
+}
+
+/** Attach the waiting link request, with the code foxhoundapp.com sent back once the person who asked approved and
+ *  the PKCE verifier the Dashboard kept for it. Only this signed call can, so a forwarded link alone never does. */
+export const confirmLink = (
+  context: ExtensionContextValue,
+  proof: { code: string; verifier: string },
+) =>
   call<FoxhoundStatus>("confirm", context, {
     account_name: context.userContext.account.name ?? "",
-    code,
+    code: proof.code,
+    verifier: proof.verifier,
   });
 
 /** The linked account's headline figures; refused with not_linked when the account is not linked. */

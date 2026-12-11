@@ -33,16 +33,6 @@
     margin-top: var(--space-5);
     text-align: center;
   }
-  /* The six digits to type into the app in Stripe: large, evenly spaced and selectable in one go. */
-  .fh-connect-code {
-    margin-top: var(--space-5);
-    text-align: center;
-    font-family: var(--mono), monospace;
-    font-size: var(--fs-h2);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: var(--tracking-widest);
-    user-select: all;
-  }
   .fh-connect-try {
     margin-top: var(--space-6);
     display: grid;

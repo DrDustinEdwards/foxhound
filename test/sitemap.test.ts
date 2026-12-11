@@ -50,6 +50,7 @@ const EXCLUDED_PREFIXES = [
   "/sign-in/",
   "/email/confirm",
   "/stripe-app/installed",
+  "/stripe-app/authorize",
   "/connect",
   "/invite",
   "/auth/",

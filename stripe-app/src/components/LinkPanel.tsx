@@ -1,6 +1,6 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
-import { Banner, Box, Button, Inline, Link, Spinner, TextField } from "@stripe/ui-extension-sdk/ui";
-import { useState, type ReactNode } from "react";
+import { Banner, Box, Button, Inline, Link, Spinner } from "@stripe/ui-extension-sdk/ui";
+import type { ReactNode } from "react";
 
 import type { FoxhoundError, FoxhoundStatus } from "../lib/foxhound";
 import { useFoxhound } from "../lib/useFoxhound";
@@ -18,10 +18,12 @@ export function refusalMessage(error: FoxhoundError): string {
       return "Foxhound isn't ready to link accounts yet. Try again later.";
     case "no_pending_link":
       return "That request has expired. Sign in to Foxhound again to make a new one.";
+    case "access_denied":
+      return "The link was canceled on foxhoundapp.com. Press Confirm to try again.";
     case "wrong_code":
-      return "That code doesn't match. Check the code on foxhoundapp.com and try again.";
+      return "Foxhound couldn't check that approval. Press Confirm to approve again.";
     case "code_locked":
-      return "Too many wrong codes. Sign in to Foxhound again to get a new one.";
+      return "Too many tries. Sign in to Foxhound again to start over.";
     case "link_refused":
       if (error.reason === "held_elsewhere")
         return "This Stripe account is already linked to another Foxhound account.";
@@ -46,16 +48,11 @@ interface Props {
   link: Omit<ReturnType<typeof useFoxhound>, "state">;
 }
 
-/** The code as the backend takes it: its digits, whatever spaces it was typed or pasted with. */
-const digitsOf = (typed: string) => typed.replace(/\D/g, "");
-const CODE_LENGTH = 6;
-
 /** Linking, in the app: sign in on foxhoundapp.com and approve the app in Stripe, which only records a request, then
- *  confirm it here with the code that page shows, after seeing whose sign-in asked. The code is what makes the
- *  person confirming the person who asked. */
+ *  confirm it here, after seeing whose sign-in asked. Confirm opens foxhoundapp.com, where that sign-in approves, and
+ *  the Dashboard brings the answer back: it is what makes the person confirming the person who asked. */
 export function LinkPanel({ status, link }: Props) {
-  const { check, checking, checkedEmpty, confirm, confirming, confirmError } = link;
-  const [code, setCode] = useState("");
+  const { check, checking, checkedEmpty, approveUrl, confirming, confirmError } = link;
   return (
     <Box css={{ stack: "y", rowGap: "medium" }}>
       {confirmError ? <Banner type="critical" title={refusalMessage(confirmError)} /> : null}
@@ -63,21 +60,14 @@ export function LinkPanel({ status, link }: Props) {
         <Box css={{ stack: "y", rowGap: "small" }}>
           <Banner
             title="Confirm the link"
-            description={`${status.pendingEmail} asked to link this Stripe account to Foxhound. If that's you, type the 6-digit code foxhoundapp.com is showing you.`}
-          />
-          <TextField
-            label="Code from foxhoundapp.com"
-            placeholder="123 456"
-            autoComplete="one-time-code"
-            maxLength={12}
-            onChange={(event) => setCode(digitsOf(event.target.value))}
+            description={`${status.pendingEmail} asked to link this Stripe account to Foxhound. If that's you, press Confirm and approve on foxhoundapp.com, signed in as ${status.pendingEmail}.`}
           />
           <Inline css={{ columnGap: "small" }}>
             <Button
               type="primary"
-              onPress={() => void confirm(code)}
-              pending={confirming}
-              disabled={code.length !== CODE_LENGTH}
+              href={approveUrl ?? undefined}
+              target="_blank"
+              pending={confirming || approveUrl === null}
             >
               Confirm
             </Button>
