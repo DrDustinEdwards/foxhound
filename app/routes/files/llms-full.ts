@@ -32,7 +32,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 ## Company
 
-Foxhound is a failed-payment recovery, disputes, and subscription-intelligence platform built for subscription businesses on Stripe. It earns only when it creates money the merchant can verify, above what Stripe's own tools would have recovered on their own.
+Foxhound is a failed-payment recovery, disputes, and subscription-intelligence platform for businesses that take payments on Stripe, subscriptions and one-time payments alike. It earns only when it creates money the merchant can verify, above what Stripe's own tools would have recovered on their own.
 
 Website: ${url}
 Contact: ${SUPPORT_EMAIL}

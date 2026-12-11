@@ -42,7 +42,7 @@ export interface FeatureFacts {
 }
 
 export const FEATURES_META_DESCRIPTION =
-  "Features across automation, intelligence, email, visibility, control, integration, and security. Built for Stripe subscription businesses.";
+  "Features across automation, intelligence, email, visibility, control, integration, and security. Built for businesses that take payments on Stripe.";
 
 /** The three example scores beside the health-band sentence, one per band. Each default (20, 50, 82) is kept while it lands in
  *  its band under Foxhound's thresholds, else becomes the band's midpoint, so a badge never shows a score in the wrong band. */
