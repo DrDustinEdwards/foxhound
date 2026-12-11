@@ -2,7 +2,6 @@ import { Table } from "capsomer/react/table";
 import { relative, toMs, formatDate } from "capsomer/behavior/time";
 import { Icon, iconArrowRight, iconTrendingUp } from "capsomer/react/icons";
 import { Form } from "react-router";
-import type { Filters } from "~/lib/recovery/payments-page";
 import type { AmountBounds } from "~/lib/recovery/queries.server";
 import { Link } from "capsomer/react/link";
 import { dismissBanner } from "capsomer/behavior/banner";
@@ -10,7 +9,6 @@ import { Banner } from "capsomer/react/banner";
 import { Glyph, Pill } from "capsomer/react/status";
 import { toggleAllVisible, toggleOne } from "capsomer/behavior/bulk-bar";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/recovery/labels";
 import { declineWord, bulkResultLine } from "~/lib/recovery/payments-list";
 import {
   failedIds,
@@ -27,10 +25,10 @@ import {
   BULK_VARIANTS,
   bulkCopy,
 } from "~/lib/recovery/bulk-copy";
-import { PILL_TONE } from "~/lib/recovery/payment-detail";
 import { customerLine } from "~/lib/recovery/payment-kind";
 import { PaymentSubLines } from "./payment-sub-lines";
-import { BASE, pageHref } from "~/lib/recovery/payments-page";
+import { FailedPaymentStatusPill } from "./recovery-dashboard-payments";
+import { BASE, pageHref, type Filters } from "~/lib/recovery/payments-page";
 import type { loader } from "~/routes/app/recovery/payments/index";
 
 type PaymentRow = Awaited<ReturnType<typeof loader>>["result"]["payments"][number];
@@ -44,6 +42,7 @@ export function BulkResultBanner({
   rowLabel: (id: string) => string;
   dismissBulk: () => void;
 }) {
+  const allApplied = !isBulkRefusal(shownBulk) && failedIds(shownBulk.results).length === 0;
   return (
     <div className="fh-mb-5">
       {isBulkRefusal(shownBulk) ? (
@@ -58,10 +57,10 @@ export function BulkResultBanner({
         <div
           className="cap-banner"
           data-cap="banner"
-          data-tone={failedIds(shownBulk.results).length === 0 ? "ok" : "crit"}
-          role={failedIds(shownBulk.results).length === 0 ? "status" : "alert"}
+          data-tone={allApplied ? "ok" : "crit"}
+          role={allApplied ? "status" : "alert"}
         >
-          <Glyph name={failedIds(shownBulk.results).length === 0 ? "ok" : "crit"} />
+          <Glyph name={allApplied ? "ok" : "crit"} />
           <div className="cap-banner-body">
             <p className="cap-banner-title">
               {bulkResultLine(shownBulk.intent, shownBulk.results)}
@@ -85,7 +84,7 @@ export function BulkResultBanner({
                 ))}
               </ul>
             </div>
-            {failedIds(shownBulk.results).length > 0 ? (
+            {!allApplied ? (
               <p className="cap-banner-text">
                 The payments that did not take it are still selected, so the next attempt is exactly
                 those.
@@ -217,9 +216,7 @@ export function PaymentsTable({
                     ) : null}
                   </td>
                   <td data-label="Status">
-                    <Pill tone={PILL_TONE[failedPaymentStatusTone(p.status)]}>
-                      {FAILED_PAYMENT_STATUS_LABELS[p.status] ?? p.status}
-                    </Pill>
+                    <FailedPaymentStatusPill status={p.status} />
                   </td>
                   <td data-label="Detected">
                     <span className="fh-payments-amount">
@@ -255,6 +252,31 @@ export function PaymentsTable({
   );
 }
 
+/** A pager link, or with nowhere to go its disabled twin. */
+function PageLink({
+  kind,
+  to,
+  children,
+}: {
+  kind: "prev" | "next";
+  to: string | null;
+  children: string;
+}) {
+  if (to === null) {
+    return (
+      // oxlint-disable-next-line jsx-a11y/anchor-is-valid -- a disabled page link: no href, role="link" and aria-disabled keep it announced as a link
+      <a className="cap-page" data-kind={kind} role="link" aria-disabled="true">
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link className="cap-page" data-kind={kind} to={to} rel={kind}>
+      {children}
+    </Link>
+  );
+}
+
 export function PaymentsPager({
   page,
   totalPages,
@@ -274,38 +296,17 @@ export function PaymentsPager({
         <p className="cap-pagination-status">{showing}</p>
         <ul className="cap-pagination-list">
           <li>
-            {page > 1 ? (
-              <Link
-                className="cap-page"
-                data-kind="prev"
-                to={pageHref(filters, bounds, page - 1)}
-                rel="prev"
-              >
-                Previous
-              </Link>
-            ) : (
-              // oxlint-disable-next-line jsx-a11y/anchor-is-valid -- a disabled page link: no href, role="link" and aria-disabled keep it announced as a link
-              <a className="cap-page" data-kind="prev" role="link" aria-disabled="true">
-                Previous
-              </a>
-            )}
+            <PageLink kind="prev" to={page > 1 ? pageHref(filters, bounds, page - 1) : null}>
+              Previous
+            </PageLink>
           </li>
           <li>
-            {page < totalPages ? (
-              <Link
-                className="cap-page"
-                data-kind="next"
-                to={pageHref(filters, bounds, page + 1)}
-                rel="next"
-              >
-                Next
-              </Link>
-            ) : (
-              // oxlint-disable-next-line jsx-a11y/anchor-is-valid -- a disabled page link: no href, role="link" and aria-disabled keep it announced as a link
-              <a className="cap-page" data-kind="next" role="link" aria-disabled="true">
-                Next
-              </a>
-            )}
+            <PageLink
+              kind="next"
+              to={page < totalPages ? pageHref(filters, bounds, page + 1) : null}
+            >
+              Next
+            </PageLink>
           </li>
         </ul>
       </nav>

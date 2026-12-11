@@ -4,6 +4,7 @@ import { Form, useNavigate } from "react-router";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { FilterBar, isFiltered } from "capsomer/react/filter-bar";
 import { RangeSlider } from "capsomer/react/range-slider";
+import { Segmented } from "capsomer/react/segmented";
 import {
   amountSliderStep,
   DECLINE_CATEGORY_WORDS,
@@ -47,6 +48,8 @@ export function PaymentsFilters({
       setSearch(filters.search);
     }
   }, [filters.search]);
+  // The selects and radios show the address; the filter bar submits each change, so React's
+  // onChange has nothing to do.
   const followsAddress = () => undefined;
   function onFilterSubmit(e: FormEvent<HTMLFormElement>) {
     sentSearch.current = search.trim();
@@ -108,25 +111,22 @@ export function PaymentsFilters({
                   />
                 </div>
                 <div className="fh-payments-scroll">
-                  {/* Capsomer's segmented control, as its markup: its React wrapper hides the legend with cap-sr-only, which lives in Capsomer's base.css, which the app does not load. */}
-                  <fieldset className="cap-seg">
-                    <legend className="cap-sr-only">Filter by status</legend>
-                    <div className="cap-seg-options">
-                      {STATUS_PILLS.map((pill) => (
-                        <label key={pill.value}>
-                          <input
-                            type="radio"
-                            name="status"
-                            value={pill.value}
-                            checked={filters.status === pill.value}
-                            onChange={followsAddress}
-                          />{" "}
+                  <Segmented
+                    legend="Filter by status"
+                    hideLegend
+                    name="status"
+                    value={filters.status}
+                    onChange={followsAddress}
+                    options={STATUS_PILLS.map((pill) => ({
+                      value: pill.value,
+                      label: (
+                        <>
                           {pill.label}{" "}
                           <span className="fh-mono">{countFor(pillCounts, pill.value)}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                        </>
+                      ),
+                    }))}
+                  />
                 </div>
               </div>
 
