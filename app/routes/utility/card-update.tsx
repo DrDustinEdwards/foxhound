@@ -11,10 +11,14 @@ import "capsomer/panel.css";
 import "~/site-header.css";
 
 import { Header } from "~/components/header";
-import { oneTimeContent, type OneTimeViewState } from "~/components/one-time-payment";
+import {
+  ONE_TIME_TITLES,
+  oneTimeContent,
+  type OneTimeViewState,
+} from "~/components/one-time-payment";
 import { Wordmark } from "~/components/wordmark";
 import { getDb } from "~/db";
-import { buildCardUpdateSignal, hasCardUpdateSignal } from "~/lib/card-update/signal";
+import { hasCardUpdateSignal, insertCardUpdateSignal } from "~/lib/card-update/signal";
 import {
   createCardUpdateSession,
   createResubscribeSession,
@@ -49,22 +53,24 @@ import "~/auth.css";
 
 export const handle = { hydrate: true, privatePage: true };
 
-// Per-recipient, token-bearing, and it resolves to a specific failed payment and a Stripe Checkout session, so it is never cacheable by a shared intermediary (see the same note on unsubscribe.tsx).
+// Per-recipient and token-bearing, so never cacheable by a shared intermediary.
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: `${tabTitle(loaderData)} - Foxhound` }];
 }
 
-// Hosted no-login card-update page. The token is HMAC-signed and stateless (app/lib/card-update/token.ts, as the /e/* engagement token); verified before anything else runs, so a tampered or expired link renders a clean state, never a stack trace. Payment-method collection is a Stripe-hosted Checkout Session in `setup` mode on the CONNECTED account (the merchant's own Stripe, through the connection's stored credential, OAuth or app install, never the platform key, never logged). On a successful return, records the card_update attribution signal that resolveRecoveryAttribution (app/lib/webhooks/lookups.ts, called from recovery-handlers.ts) reads.
+// The no-login page every customer link opens. The token (card-update/token.ts) is verified before anything else
+// runs, so a tampered or expired link renders "invalid", never a stack trace. Every Stripe call is on the merchant's
+// connected account, never the platform key. A card update is a Stripe-hosted Checkout Session in `setup` mode, and
+// its successful return records the card_update attribution signal (card-update/signal.ts).
 
 type LoaderState =
   | { state: "invalid" }
   | { state: "resolved" }
   | { state: "setup_failed" }
-  // `amountCents`/`currency` are ABSENT in alert mode: nothing has failed, so there is no amount to name and the subtitle is omitted. Every other string on the page is unchanged between the two modes.
-  // `payInvoice` is the hand-paid invoice's mode: the one button opens Stripe's own page for paying that invoice, and no card is collected here.
-  // `openFailed`: that button was pressed and the invoice's page could not be opened.
+  // `amountCents`/`currency` are absent in alert mode, where nothing has failed. `payInvoice` is a hand-paid invoice:
+  // the button opens Stripe's page for it; `openFailed`: that page could not be opened.
   | {
       state: "ready";
       amountCents?: number;
@@ -73,46 +79,35 @@ type LoaderState =
       openFailed?: boolean;
     }
   | { state: "done" }
-  // RESUBSCRIBE MODE: a separate set of states, because nothing has failed and no card is being collected: the customer canceled, and the one button restarts the subscription on Stripe.
+  // Resubscribe mode: the customer canceled, and the one button restarts the subscription on Stripe.
   | { state: "resubscribe"; planName: string | null }
   | { state: "handled" }
   | { state: "resubscribed" }
-  // A failed ONE-TIME payment (a Checkout or Payment Link payment, or any other PaymentIntent): nothing is charged here except by the customer pressing Pay, whose ConfirmationToken the action confirms the PaymentIntent with (app/lib/card-update/one-time.server.ts).
+  // A failed one-time payment (app/lib/card-update/one-time.server.ts).
   | OneTimeViewState;
 
-/** The tab's title: each state's own heading, and "Update payment method" where a card is asked for. */
+/** The page's headings, which the tab's title repeats; the card form's is drawn where it is asked for. */
+const TITLES = {
+  invalid: "Link not found",
+  resolved: "Nothing to do here",
+  handled: "Nothing to do here",
+  done: "Payment method updated",
+  resubscribe: "Reactivate your subscription",
+  resubscribed: "Welcome back",
+  ...ONE_TIME_TITLES,
+} as const;
+
+/** The tab's title: the page's heading, and "Update payment method" where a card is asked for. */
 function tabTitle(loaded: LoaderState | undefined): string {
-  switch (loaded?.state) {
-    case "invalid":
-      return "Link not found";
-    case "resolved":
-    case "handled":
-      return "Nothing to do here";
-    case "done":
-      return "Payment method updated";
-    case "resubscribe":
-      return "Reactivate your subscription";
-    case "resubscribed":
-      return "Welcome back";
-    case "finish":
-    case "pay":
-      return "Finish your payment";
-    case "paid":
-      return "Payment received";
-    case "processing":
-      return "Payment processing";
-    case "canceled":
-      return "Nothing to pay here";
-    case "unavailable":
-      return "This payment can't be finished here";
-    case "ready":
-      return loaded.payInvoice ? "Pay your invoice" : "Update payment method";
-    default:
-      return "Update payment method";
+  if (!loaded || loaded.state === "ready" || loaded.state === "setup_failed") {
+    return loaded?.state === "ready" && loaded.payInvoice
+      ? "Pay your invoice"
+      : "Update payment method";
   }
+  return TITLES[loaded.state];
 }
 
-/** RESUBSCRIBE MODE's loader. Renders one of three states and reads nothing it does not render: no Stripe call happens here, because the Checkout Session is created on the CLICK and not on the render. */
+/** Resubscribe mode's loader. No Stripe call: the Checkout Session is created on the click, not on the render. */
 async function resubscribeLoader(
   env: Env,
   request: Request,
@@ -126,20 +121,22 @@ async function resubscribeLoader(
   if (!isWinbackResubscribable(target.status)) {
     return data<LoaderState>({ state: "handled" });
   }
-  // Stripe returns the customer here after a completed session. Foxhound writes NOTHING on this return: the reactivation is keyed off the metadata on the session Stripe reports back through the webhook, which is authoritative where a browser redirect is not.
+  // Back from a completed session. Nothing is written here: the webhook records the reactivation from the session's
+  // metadata, which a browser redirect cannot fake.
   if (new URL(request.url).searchParams.get("done") === "1") {
     return data<LoaderState>({ state: "resubscribed" });
   }
   return data<LoaderState>({ state: "resubscribe", planName: target.planName });
 }
 
-/** RESUBSCRIBE MODE's POST. Creates the Checkout Session on the CONNECTED account and redirects to Stripe. It records no outcome (`winback_reactivated` belongs to the completion, and a click is not a reactivation) and writes no row, because neither `win_back_sequences` nor `win_back_steps` carries a session id column, so THE METADATA IS THE LINK. */
+/** Resubscribe mode's POST: creates the Checkout Session on the connected account and redirects to Stripe. A click
+ *  is not a reactivation, so nothing is recorded; the session's metadata ties it back to the sequence. */
 async function resubscribeAction(
   env: Env,
   request: Request,
   input: { token: string; sequenceId: string; accountId: string; stepNumber: number },
 ) {
-  // Demo accounts refuse AT THE STRIPE-CALL GATE. The demo seed's connection carries no usable token, so this would fail anyway; refusing on the id makes the firewall the reason rather than an accident of seed data.
+  // A demo account never reaches Stripe.
   if (input.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) {
     return data({ error: "This link is not available on a demo account." }, { status: 400 });
   }
@@ -175,7 +172,7 @@ async function resubscribeAction(
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const token = params.token;
-  const payload = token ? await verifyCardUpdateToken(env, token) : null;
+  const payload = await verifyCardUpdateToken(env, token);
   if (!payload) {
     return data<LoaderState>({ state: "invalid" });
   }
@@ -190,8 +187,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (!target || !canReachConnection(connection)) {
     return data<LoaderState>({ state: "invalid" });
   }
-  // Stripe returns the customer from a 3D Secure or bank page with the PaymentIntent's client secret in the query. It is dropped before anything
-  // else answers, the already-paid page included, so it is never left in the address bar, history or a Referer;
+  // Stripe returns the customer from a 3D Secure or bank page with the PaymentIntent's client secret in the query.
+  // It is dropped before anything else answers, so it never stays in the address bar, history or a Referer;
   // `returned` stands in for it.
   if (new URL(request.url).searchParams.has("payment_intent_client_secret")) {
     throw redirect(`/p/${token}?returned=1`);
@@ -223,20 +220,18 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       if (!result.ok) {
         return data<LoaderState>({ state: "setup_failed" });
       }
-      // THE ATTRIBUTION SIGNAL IS RECOVERY MODE ONLY. It writes a recovery_steps row that findAttributionSignals reads as billable `card_update`, and an alert has no failed payment to attribute to. An alert-mode update therefore triggers no retry and records nothing here; the alert's own outcome row is its record.
+      // Recovery mode only: an alert has no failed payment to attribute to or retry.
       if (target.failedPaymentId) {
         const db = getDb(env);
         if (!(await hasCardUpdateSignal(db, target.failedPaymentId))) {
-          await buildCardUpdateSignal(db, {
+          await insertCardUpdateSignal(db, {
             failedPaymentId: target.failedPaymentId,
             accountId: payload.accountId,
             occurredAt: new Date(),
           });
         }
-        // The new card is charged now through the recovery tick's own guarded retry (the path the
-        // card updater takes), not on the next scheduled retry, which can be days away while the
-        // emails keep saying the payment failed. It never throws; a failed charge leaves the
-        // schedule as it was.
+        // Charge the new card now through the recovery tick's guarded retry rather than wait days for the next
+        // scheduled one. It never throws; a failed charge leaves the schedule as it was.
         await retryOnUpdatedCard(env, payload.accountId, target.stripeCustomerId);
       }
     } catch {
@@ -269,14 +264,14 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 export async function action({ request, params, context }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const token = params.token;
-  const payload = token ? await verifyCardUpdateToken(env, token) : null;
+  const payload = await verifyCardUpdateToken(env, token);
   if (!payload) {
     return data({ error: "This link is invalid or has expired." }, { status: 400 });
   }
 
   if (payload.winBackSequenceId) {
     return resubscribeAction(env, request, {
-      token: token as string,
+      token,
       sequenceId: payload.winBackSequenceId,
       accountId: payload.accountId,
       stepNumber: payload.winBackStepNumber ?? 0,
@@ -353,7 +348,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 }
 
-/** The page's frame. The reader is a merchant's customer, so the page leaves AuthShell, whose brand panel pitches Foxhound to merchants. The card is Capsomer's panel through its HTML contract, body only, because the React Panel always draws an h2 header band and this page's one heading must be its h1. */
+/** The page's frame: Capsomer's panel through its HTML contract, body only, because the React Panel always draws an
+ *  h2 header band and this page's one heading must be its h1. */
 function CardUpdateFrame({
   title,
   subtitle,
@@ -382,9 +378,9 @@ function CardUpdateFrame({
 }
 
 function OneTimeFrame({ loaded, token }: { loaded: OneTimeViewState; token: string }) {
-  const { title, subtitle, body } = oneTimeContent(loaded, token);
+  const { subtitle, body } = oneTimeContent(loaded, token);
   return (
-    <CardUpdateFrame title={title} subtitle={subtitle}>
+    <CardUpdateFrame title={ONE_TIME_TITLES[loaded.state]} subtitle={subtitle}>
       {body}
     </CardUpdateFrame>
   );
@@ -409,31 +405,27 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
 
   return (
     <>
-      {/* No Foxhound session concept applies to this public, no-login page
-          (the visitor is a merchant's customer, not a Foxhound account
-          holder). The header takes the root loader's theme, the one <html>
-          was drawn in, so its theme button never flips the page. */}
       <Header isAuthenticated={false} />
       {state === "invalid" ? (
-        <CardUpdateFrame title="Link not found">
+        <CardUpdateFrame title={TITLES.invalid}>
           <Banner tone="crit">This link is invalid or has expired.</Banner>
         </CardUpdateFrame>
       ) : state === "resolved" ? (
-        <CardUpdateFrame title="Nothing to do here">
+        <CardUpdateFrame title={TITLES.resolved}>
           <Banner tone="ok">This payment has already been resolved. No action is needed.</Banner>
         </CardUpdateFrame>
       ) : state === "done" ? (
-        <CardUpdateFrame title="Payment method updated">
+        <CardUpdateFrame title={TITLES.done}>
           <Banner tone="ok">Your payment method has been updated. Thank you.</Banner>
         </CardUpdateFrame>
       ) : state === "handled" ? (
-        <CardUpdateFrame title="Nothing to do here">
+        <CardUpdateFrame title={TITLES.handled}>
           <Banner tone="ok">
             This subscription has already been reactivated. No action is needed.
           </Banner>
         </CardUpdateFrame>
       ) : state === "resubscribed" ? (
-        <CardUpdateFrame title="Welcome back">
+        <CardUpdateFrame title={TITLES.resubscribed}>
           <Banner tone="ok">Your subscription has been restarted. Thank you.</Banner>
         </CardUpdateFrame>
       ) : state === "finish" ||
@@ -444,7 +436,7 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
         state === "unavailable" ? (
         <OneTimeFrame loaded={loaderData as OneTimeViewState} token={params.token} />
       ) : state === "resubscribe" ? (
-        <CardUpdateFrame title="Reactivate your subscription" subtitle={resubscribeLine}>
+        <CardUpdateFrame title={TITLES.resubscribe} subtitle={resubscribeLine}>
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
           <Form method="post">
             <Button type="submit" variant="primary" pending={busy}>

@@ -11,13 +11,8 @@ import {
 } from "~/lib/billing/platform-customer";
 import { asId } from "~/lib/stripe/ids";
 
-// Card-update payment-method collection (PRICING.md
-// card_update: "payment method updated through a Foxhound link/page"). Mirrors
-// billing-setup's Stripe-hosted Checkout Session in `setup` mode
-// (app/lib/billing/platform-customer.ts), but scoped to the CONNECTED account
-// (the merchant's own Stripe, through the connection's stored credential)
-// instead of Foxhound's platform account: this collects a payment method for
-// the merchant's customer, not for Foxhound's own billing.
+// Card-update payment-method collection: billing setup's Stripe-hosted Checkout Session in `setup` mode
+// (app/lib/billing/platform-customer.ts), but on the CONNECTED account, for the merchant's customer.
 
 interface CardUpdateSession {
   url: string;
@@ -33,20 +28,14 @@ async function customerCurrency(stripe: Stripe, customerId: string): Promise<str
   return ("deleted" in customer && customer.deleted ? null : customer.currency) ?? "usd";
 }
 
-/**
- * A Stripe-hosted Checkout Session in `setup` mode on the connected account:
- * collects a payment method for the given customer without us ever touching
- * card data or the merchant's Stripe secret key.
- */
+/** A Stripe-hosted Checkout Session in `setup` mode on the connected account, so Foxhound never touches card data. */
 export async function createCardUpdateSession(input: {
   /** The connected account's client (reachConnection). */
   stripe: Stripe;
   customerId: string;
   /** The link's own row (failed payment or alert id), checked on return. */
   linkRef: string;
-  /**
-   * The failed payment's currency; absent in alert mode, where nothing failed.
-   */
+  /** The failed payment's currency; absent in alert mode, where nothing failed. */
   currency?: string;
   successUrl: string;
   cancelUrl: string;
@@ -79,9 +68,7 @@ export async function finalizeCardUpdateSession(input: {
   /** The connected account's client (reachConnection). */
   stripe: Stripe;
   sessionId: string;
-  /**
-   * The link's customer and reference, as passed to createCardUpdateSession.
-   */
+  /** The link's customer and reference, as passed to createCardUpdateSession. */
   customerId: string;
   linkRef: string;
   subscriptionId?: string | null;
@@ -128,13 +115,11 @@ interface ResubscribePlan {
 }
 
 /** Read the canceled subscription's price back off Stripe. */
-async function loadResubscribePlan(input: {
-  /** The connected account's client (reachConnection). */
-  stripe: Stripe;
-  subscriptionId: string;
-}): Promise<ResubscribePlan | null> {
-  const { stripe } = input;
-  const subscription = await stripe.subscriptions.retrieve(input.subscriptionId);
+async function loadResubscribePlan(
+  stripe: Stripe,
+  subscriptionId: string,
+): Promise<ResubscribePlan | null> {
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
   const item = subscription.items?.data?.[0];
   const priceId = typeof item?.price === "object" ? item.price?.id : undefined;
   if (!priceId) return null;
@@ -156,12 +141,9 @@ export async function createResubscribeSession(input: {
   successUrl: string;
   cancelUrl: string;
 }): Promise<CardUpdateSession | null> {
-  const plan = await loadResubscribePlan({
-    stripe: input.stripe,
-    subscriptionId: input.subscriptionId,
-  });
-  if (!plan) return null;
   const { stripe } = input;
+  const plan = await loadResubscribePlan(stripe, input.subscriptionId);
+  if (!plan) return null;
   // The session and the subscription it creates both carry the sequence, so the webhook can tie either back.
   const metadata = {
     [WINBACK_SEQUENCE_METADATA_KEY]: input.winBackSequenceId,

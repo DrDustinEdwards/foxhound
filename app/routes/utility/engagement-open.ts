@@ -12,10 +12,9 @@ import type { Route } from "./+types/engagement-open";
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const payload = params.token ? await verifyEngagementToken(env, params.token) : null;
+  const payload = await verifyEngagementToken(env, params.token);
   if (payload && payload.kind === "open") {
     // Best-effort: a tracking write must never fail the pixel response.
-    // The pixel is returned identically either way; only the write is gated.
     const source = classifyEngagementRequest(request, "open");
     try {
       const result = await recordOpen(env, payload, source);

@@ -30,9 +30,9 @@ const CLOSED_VIEWS: ReadonlyMap<string, Exclude<PayView, "pay" | "paid">> = new 
 export const CLOSED_STATUSES: ReadonlySet<string> = new Set(CLOSED_VIEWS.keys());
 
 /**
- * The page's view of a PaymentIntent. `returned` is true when Stripe.js sent the customer back from confirming, so
- * a PaymentIntent that is still payable then means the attempt was declined (the page says so above the form), and
- * one that succeeded was paid on this visit.
+ * The page's view of a PaymentIntent. `returned` is true when the customer is back from paying on this page (the
+ * action's redirect, or Stripe's after 3D Secure), so a PaymentIntent that is still payable then means the attempt
+ * was declined (the page says so above the form), and one that succeeded was paid on this visit.
  */
 export function payViewFor(
   status: Stripe.PaymentIntent.Status,
