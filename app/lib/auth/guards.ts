@@ -25,6 +25,7 @@ import { isAdminPath } from "~/lib/nav/paths";
 import { listMemberships, resolveActiveMembershipFrom } from "./account";
 import { authContext } from "./context";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
+import { loginRedirectPath } from "./next-path";
 import { getSession } from "./session";
 
 /** Whether the demo cookie wins over the session for this request. */
@@ -157,5 +158,5 @@ const resolveSessionOrDemo: MiddlewareFunction<Response> = async ({ request, con
     return next();
   }
 
-  throw redirect("/login");
+  throw redirect(loginRedirectPath(new URL(request.url)));
 };
