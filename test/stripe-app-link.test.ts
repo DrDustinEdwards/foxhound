@@ -93,10 +93,12 @@ describe("the claim", () => {
     expect(
       sqlite
         .prepare(
-          "SELECT kind, stripe_access_token AS token, stripe_publishable_key AS pk FROM stripe_connections",
+          "SELECT account_id, kind, livemode, stripe_access_token AS token, stripe_publishable_key AS pk FROM stripe_connections",
         )
-        .get(),
-    ).toEqual({ kind: "app", token: SEALED, pk: "pk_live_install" });
+        .all(),
+    ).toEqual([
+      { account_id: "a1", kind: "app", livemode: 1, token: SEALED, pk: "pk_live_install" },
+    ]);
     expect(await pendingClaim(env, live)).toBeNull();
     expect(await confirmLink(env, live, CONFIRMER)).toBeNull();
     expect(await planLink(env, "u_owner", "a1", live)).toEqual({
