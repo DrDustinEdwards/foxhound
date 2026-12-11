@@ -22,6 +22,7 @@ const { buildSlackPayload, postToSlack, resolveSlackTarget } =
 const { normalizeSlackWebhookUrl, SLACK_WEBHOOK_ERROR } =
   await import("~/lib/settings/slack-webhook");
 const { buildNotificationSettingsUpdate } = await import("~/lib/settings/persist.server");
+const { notifySlack } = await import("~/lib/engine/step-runner");
 
 const ACCOUNT = "acct_1";
 const env = {
@@ -206,5 +207,28 @@ describe("a Slack failure is recorded and never thrown", () => {
 
     await postToSlack("https://hooks.slack.com/services/x", event);
     expect(signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe("a recovery step's Slack post", () => {
+  it("names a customer with no name as unknown, for an email sent and a recovery alike", async () => {
+    await save({
+      slackNotificationsEnabled: true,
+      slackWebhookUrl: "https://hooks.slack.com/services/T/B/x",
+    });
+    sqlite
+      .prepare(
+        "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES ('fp1', ?, 'evt', 'in_1', 'cus_1', 'c@acme.test', 4900, 'usd', 'soft', 'active', 1000)",
+      )
+      .run(ACCOUNT);
+    const ctx = { accountId: ACCOUNT, failedPaymentId: "fp1", amountCents: 4900, currency: "usd" };
+
+    await notifySlack(env, ctx, { type: "email_sent", stepType: "email_day1" });
+    await notifySlack(env, ctx, { type: "payment_recovered", stepType: "retry" });
+
+    expect(harness.posted.map((p) => (p.body as { text: string }).text)).toEqual([
+      "📧 *Recovery email sent: email_day1*\nCustomer: Unknown customer (c@acme.test)\nAmount: $49.00",
+      "✅ *Payment recovered: $49.00*\nCustomer: Unknown customer (c@acme.test)\nAmount: $49.00",
+    ]);
   });
 });
