@@ -80,13 +80,16 @@ export interface RecoveryStepFacts {
   executedAt: Date | null;
   openedAt: Date | null;
   clickedAt: Date | null;
+  /** Set when the click was a scanner's or the honeypot's, not the customer's. */
+  clickSuspectReason: string | null;
 }
 
 /**
  * Assemble grounding facts from real records only: the failed payment this
  * charge recovered from (if any) and the recovery_steps that were actually
  * executed. Pure. No record, no fact: a dispute on a charge with no matching
- * recovery yields an empty EvidenceFacts.
+ * recovery yields an empty EvidenceFacts. A suspect click is no click, as in
+ * billing and attribution.
  */
 export function buildEvidenceFacts(
   failedPayment: FailedPaymentFacts | null,
@@ -103,7 +106,7 @@ export function buildEvidenceFacts(
         stepType: s.stepType,
         sentAt: s.executedAt,
         openedAt: s.openedAt,
-        clickedAt: s.clickedAt,
+        clickedAt: s.clickSuspectReason ? null : s.clickedAt,
       })),
   };
 }

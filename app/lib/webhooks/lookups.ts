@@ -25,6 +25,7 @@ import {
   WINBACK_REACTIVATABLE_STATUSES,
 } from "~/lib/recovery/winback-reactivation.server";
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
+import type { RecoveryStepFacts } from "~/lib/disputes/evidence";
 import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
 import { connectedStripeFor, requireConnectedStripe } from "./connected-reads";
@@ -281,12 +282,7 @@ export interface DisputedRecoveryLink {
     subscriptionStart: Date | null;
     detectedAt: Date;
   };
-  steps: {
-    stepType: string;
-    executedAt: Date | null;
-    openedAt: Date | null;
-    clickedAt: Date | null;
-  }[];
+  steps: RecoveryStepFacts[];
 }
 
 /**
@@ -338,6 +334,7 @@ export async function resolveDisputedRecovery(
       executedAt: recoverySteps.executedAt,
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
+      clickSuspectReason: recoverySteps.clickSuspectReason,
     })
     .from(recoverySteps)
     .where(eq(recoverySteps.failedPaymentId, failedPayment.id));
