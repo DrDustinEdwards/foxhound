@@ -119,6 +119,33 @@ function stepResult(): string | null {
 }
 
 describe("the save writes its two columns and only those", () => {
+  it("writes the one-time switch only when it is given, and leaves live sends alone", async () => {
+    const read = () =>
+      sqlite
+        .prepare(
+          "SELECT one_time_emails_enabled AS oneTime, live_sends_enabled AS live FROM accounts WHERE id = ?",
+        )
+        .get(ACCOUNT) as { oneTime: number; live: number };
+    expect(read().oneTime).toBe(1);
+
+    await save(true, true);
+    expect(read().oneTime).toBe(1);
+
+    await buildFeatureSettingsUpdate(db, ACCOUNT, {
+      winbackNotificationsEnabled: true,
+      expiringCardNotificationsEnabled: true,
+      oneTimeEmailsEnabled: false,
+    });
+    expect(read()).toEqual({ oneTime: 0, live: 1 });
+
+    await buildFeatureSettingsUpdate(db, ACCOUNT, {
+      winbackNotificationsEnabled: true,
+      expiringCardNotificationsEnabled: true,
+      oneTimeEmailsEnabled: true,
+    });
+    expect(read()).toEqual({ oneTime: 1, live: 1 });
+  });
+
   it("writes no other notification column", async () => {
     sqlite
       .prepare(

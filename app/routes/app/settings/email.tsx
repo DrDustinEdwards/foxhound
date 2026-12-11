@@ -8,7 +8,11 @@ import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
 import { accounts, getDb } from "~/db";
-import { CUSTOMER_EMAILS_TOGGLE_LABEL, EXPIRING_CARD_TOGGLE_LABEL } from "~/lib/constants";
+import {
+  CUSTOMER_EMAILS_TOGGLE_LABEL,
+  EXPIRING_CARD_TOGGLE_LABEL,
+  ONE_TIME_EMAILS_TOGGLE_LABEL,
+} from "~/lib/constants";
 import { eq } from "drizzle-orm";
 import { accountScope } from "~/lib/auth/context";
 import { REPLY_TO_EMAIL_MAX_LENGTH } from "~/lib/settings/reply-to";
@@ -37,6 +41,9 @@ export const meta = noindexMeta("Email settings - Foxhound");
 
 const NULL_IS_ON = true;
 
+/** What the one-time switch does, and that it works inside the customer emails switch: with that off nothing is sent at all. */
+const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${CUSTOMER_EMAILS_TOGGLE_LABEL}" is off.`;
+
 /** The failure sentence, said when the write itself threw. */
 const SAVE_FAILED = "Failed to save. Please try again.";
 
@@ -60,6 +67,7 @@ export async function loader({ context }: Route.LoaderArgs) {
         winbackNotificationsEnabled: accounts.winbackNotificationsEnabled,
         expiringCardNotificationsEnabled: accounts.expiringCardNotificationsEnabled,
         liveSendsEnabled: accounts.liveSendsEnabled,
+        oneTimeEmailsEnabled: accounts.oneTimeEmailsEnabled,
       })
       .from(accounts)
       .where(eq(accounts.id, auth.membership.accountId))
@@ -72,6 +80,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     winbackNotificationsEnabled: features?.winbackNotificationsEnabled ?? NULL_IS_ON,
     expiringCardNotificationsEnabled: features?.expiringCardNotificationsEnabled ?? NULL_IS_ON,
     liveSendsEnabled: features?.liveSendsEnabled ?? false,
+    oneTimeEmailsEnabled: features?.oneTimeEmailsEnabled ?? true,
   };
 }
 
@@ -128,12 +137,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   if (intent === "features") {
-    // THREE columns, through the shared apply layer so this form and the MCP `set_feature_settings` tool cannot disagree. A checkbox posts its name only when checked, so an absent key is OFF.
+    // FOUR columns, through the shared apply layer so this form and the MCP `set_feature_settings` tool cannot disagree. A checkbox posts its name only when checked, so an absent key is OFF.
     try {
       await applyFeatureSettings(getDb(env), accountId, {
         winbackNotificationsEnabled: form.get("winbackNotificationsEnabled") === "on",
         expiringCardNotificationsEnabled: form.get("expiringCardNotificationsEnabled") === "on",
         liveSendsEnabled: form.get("liveSendsEnabled") === "on",
+        oneTimeEmailsEnabled: form.get("oneTimeEmailsEnabled") === "on",
       });
     } catch (err) {
       console.error("feature settings write failed:", scrubText(errorMessage(err)));
@@ -257,6 +267,12 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
               label={CUSTOMER_EMAILS_TOGGLE_LABEL}
               defaultChecked={loaderData.liveSendsEnabled}
             />
+            <SwitchRow
+              name="oneTimeEmailsEnabled"
+              label={ONE_TIME_EMAILS_TOGGLE_LABEL}
+              defaultChecked={loaderData.oneTimeEmailsEnabled}
+            />
+            <p className="fh-mb-3 fh-tiny fh-quiet">{ONE_TIME_EMAILS_HELP}</p>
             <SwitchRow
               name="winbackNotificationsEnabled"
               label="Win-back sequences"

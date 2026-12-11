@@ -37,6 +37,7 @@ export interface FeatureSettingsInput {
   winbackNotificationsEnabled: boolean;
   expiringCardNotificationsEnabled: boolean;
   liveSendsEnabled?: boolean;
+  oneTimeEmailsEnabled?: boolean;
 }
 
 export function buildFeatureSettingsUpdate(db: Db, accountId: string, input: FeatureSettingsInput) {
@@ -46,6 +47,9 @@ export function buildFeatureSettingsUpdate(db: Db, accountId: string, input: Fea
       winbackNotificationsEnabled: input.winbackNotificationsEnabled,
       expiringCardNotificationsEnabled: input.expiringCardNotificationsEnabled,
       ...(input.liveSendsEnabled === undefined ? {} : { liveSendsEnabled: input.liveSendsEnabled }),
+      ...(input.oneTimeEmailsEnabled === undefined
+        ? {}
+        : { oneTimeEmailsEnabled: input.oneTimeEmailsEnabled }),
     })
     .where(eq(accounts.id, accountId));
 }

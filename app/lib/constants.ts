@@ -180,6 +180,8 @@ export const INVOICE_DAYS_UNTIL_DUE = 30;
 
 /** The Settings > Email master switch (accounts.live_sends_enabled): off, no email reaches a merchant's customer. The docs and the setup checklist name it the same way. */
 export const CUSTOMER_EMAILS_TOGGLE_LABEL = "Email your customers";
+/** The switch for emailing about a failed one-time payment (accounts.one_time_emails_enabled). It sits under the customer emails switch, which still gates every send. */
+export const ONE_TIME_EMAILS_TOGGLE_LABEL = "Email customers about failed one-time payments";
 /** The Settings > Email switch for that alert; the docs name it the same way. */
 export const EXPIRING_CARD_TOGGLE_LABEL = `Email customers ${EXPIRING_CARD_DAYS_AHEAD} days before their card expires`;
 
