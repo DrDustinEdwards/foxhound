@@ -19,10 +19,12 @@ import { getDb, stripeConnections } from "~/db";
 import { HELD_INSTALL_PATH, loginRedirectPath } from "~/lib/auth/next-path";
 import {
   createAccountForUser,
+  createAdditionalAccount,
   getSession,
   MEMBER_ROLE,
   resolveActiveMembership,
   resolveMembership,
+  setSessionActiveAccount,
 } from "~/lib/auth";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
@@ -77,6 +79,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams;
   return {
     hasAccount: Boolean(membership),
+    // "+ Add account": name another account before connecting it.
+    adding: Boolean(membership) && params.get("add") === "1",
     accountName: membership?.accountName ?? null,
     userName: session.user.name,
     hasConnection,
@@ -105,6 +109,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   const chosen = form.get("place");
   // Only "does this user hold ANY account" is read here, the same under every resolution; the active account is resolved below where it matters.
   const membership = await resolveMembership(db, session.user.id);
+
+  // "+ Add account": another account, made active for this sign-in, then connected from this page.
+  if (membership && form.get("intent") === "add-account") {
+    const name = String(form.get("name") ?? "").trim();
+    if (!name) {
+      return data({ error: "Enter a name for your account." }, { status: 400 });
+    }
+    const accountId = await createAdditionalAccount(env, session.user.id, name);
+    await setSessionActiveAccount(db, session.session.id, accountId);
+    return redirect("/connect");
+  }
 
   // No account yet, and not a test install (which gets an account of its own): create it. A double-submit can pass the read above twice; createAccountForUser serializes both under one idempotency key, so the second is a no-op, and both redirect to /connect.
   if (!membership && !isTestPlace(chosen)) {
@@ -280,13 +295,22 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
     );
   }
 
-  // No account yet: name it. The account exists before a live connection does; a test install makes its own.
-  if (!loaderData.hasAccount) {
+  // No account yet, or another one: name it. The account exists before a live connection does; a test install makes
+  // its own.
+  if (!loaderData.hasAccount || loaderData.adding) {
     return (
       <ConnectFrame>
-        <ConnectHeading title="Name your account" />
+        <ConnectHeading
+          title={loaderData.adding ? "Add an account" : "Name your account"}
+          subtitle={
+            loaderData.adding
+              ? "A new Foxhound account, for another live Stripe account. You connect it next."
+              : undefined
+          }
+        />
         <Form method="post" className="fh-connect-form">
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
+          {loaderData.adding ? <input type="hidden" name="intent" value="add-account" /> : null}
           {/* The browser's required check, with no "Required" marker: this
               step has one field and never had one. */}
           <TextField
@@ -296,7 +320,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
             autoComplete="organization"
             required
             showRequired={false}
-            defaultValue={loaderData.userName ?? undefined}
+            defaultValue={loaderData.adding ? undefined : (loaderData.userName ?? undefined)}
           />
           <Button type="submit" variant="primary" pending={busy}>
             {busy ? "Creating..." : "Create account"}

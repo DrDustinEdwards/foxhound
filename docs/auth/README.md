@@ -102,10 +102,11 @@ A user can hold many accounts: one active `account_members` row per account
   which checks an active membership and then moves the marker
   (`setSessionActiveAccount`). The marker is per session row, so two browsers can
   sit on different accounts.
-- **Adding an account.** The connect callback's add-account branch (`addAccount`
-  in `app/routes/auth/connect-callback.ts`) creates a new account, its Stripe
-  connection and the caller's owner membership in one write, and moves the marker
-  to it. Attaching Stripe to the active account is owner-only.
+- **Adding an account.** The switcher's "+ Add account" opens `/connect?add=1`,
+  which creates a new account and the caller's owner membership in one write
+  (`createAdditionalAccount`) and moves the marker to it; its Stripe account is
+  then connected through the Stripe App install, never Connect onboarding.
+  Attaching live Stripe to the active account is owner-only.
 - One live Foxhound account per Stripe account: a Stripe account already
   connected elsewhere is refused (`stripe_account_already_connected`).
 

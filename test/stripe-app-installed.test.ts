@@ -33,7 +33,7 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
 const { loader } = await import("~/routes/stripe-app/installed");
 const authorize = await import("~/routes/stripe-app/authorize");
 const { requestLink } = await import("~/lib/stripe-app/link.server");
-const { buildConnectState, ADD_ACCOUNT_ACTION, CONNECT_ACTION } =
+const { buildConnectState, AUDIT_ACTION, CONNECT_ACTION } =
   await import("~/lib/stripe/connect-state");
 const { STRIPE_OAUTH_STATE_COOKIE } = await import("~/lib/stripe/constants");
 
@@ -145,7 +145,7 @@ describe("finishing a Stripe App install", () => {
     signIn("u_owner", "a1");
     for (const res of [
       await installed({ cookie: "forged" }),
-      await installed({ action: ADD_ACCOUNT_ACTION }),
+      await installed({ action: AUDIT_ACTION }),
       await installed({ state: "{}" }),
     ]) {
       expect(where(res)).toBe("/connect?error=invalid_state");

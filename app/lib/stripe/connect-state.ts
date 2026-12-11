@@ -1,19 +1,18 @@
-// The Stripe Connect OAuth `state` payload, and the one place that decides whether a callback's
+// The OAuth `state` payload for the Stripe App install (/connect) and the audit's Connect grant, and the one place that decides whether a callback's
 // state is trustworthy. The mint record is the flow's state cookie (state-cookie.ts: __Host-,
 // HttpOnly, Secure, SameSite=Lax, 600s), set server-side at flow start and never readable or
 // writable by a client.
 
-export const ADD_ACCOUNT_ACTION = "add_account";
 export const CONNECT_ACTION = "connect";
 /**
- * The ANONYMOUS AUDIT flow, minted in the same shape as the other two so both callbacks ask the same
- * question: the audit callback refuses anything that is not "audit", and /connect/callback refuses
- * "audit", so a short-lived audit grant can never reach the branch that attaches a connection or
- * mints an account.
+ * The ANONYMOUS AUDIT flow, minted in the same shape as the install's so both callbacks ask the same
+ * question: the audit callback refuses anything that is not "audit", and /stripe-app/installed
+ * anything that is not "connect", so a short-lived audit grant never reaches the code that asks to
+ * link an install.
  */
 export const AUDIT_ACTION = "audit";
 
-const CONNECT_ACTIONS = [CONNECT_ACTION, ADD_ACCOUNT_ACTION, AUDIT_ACTION] as const;
+const CONNECT_ACTIONS = [CONNECT_ACTION, AUDIT_ACTION] as const;
 export type ConnectAction = (typeof CONNECT_ACTIONS)[number];
 
 export interface ConnectState {

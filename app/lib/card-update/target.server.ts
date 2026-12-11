@@ -11,7 +11,7 @@ export interface ConnectionCandidate extends ConnectionCredential {
   id: string;
 }
 
-/** Resolve which stripe_connections row a failed payment's card-update flow should use. An account can have more than one active connection (connect-callback.ts inserts a new row with isPrimary:true whenever a DIFFERENT stripeUserId connects), and picking an arbitrary one risked calling Stripe with a customerId that belongs to a DIFFERENT connected account. Prefers the connection the failed payment was recorded against (failed_payments.stripe_connection_id, set at intake, webhooks/batches.ts buildIntakeBatch); falls back to the single active connection only for older rows recorded before that column was populated, and never guesses among multiple. */
+/** Resolve which stripe_connections row a failed payment's card-update flow should use. An account can have more than one active connection (each Stripe account linked to it is its own row, isPrimary:true), and picking an arbitrary one risked calling Stripe with a customerId that belongs to a DIFFERENT connected account. Prefers the connection the failed payment was recorded against (failed_payments.stripe_connection_id, set at intake, webhooks/batches.ts buildIntakeBatch); falls back to the single active connection only for older rows recorded before that column was populated, and never guesses among multiple. */
 export function resolveConnectionForFailedPayment(
   candidates: ConnectionCandidate[],
   stripeConnectionId: string | null,

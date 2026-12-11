@@ -16,7 +16,7 @@ import {
 import type { Route } from "./+types/callback";
 
 // WHAT THIS ROUTE WRITES: ONE COOKIE AND ONE DELAYED QUEUE MESSAGE, nothing in D1: the whole anonymous grant lives in a five-minute HttpOnly cookie scoped to /audit, so auditing a Stripe account already connected to some Foxhound account raises no conflict.
-// THE STATE MUST SAY "audit": `verifyConnectState` returns the action, and anything other than AUDIT_ACTION is refused here, as `/connect/callback` refuses AUDIT_ACTION on its side, so an audit grant and an onboarding grant can never be spent on each other's branch.
+// THE STATE MUST SAY "audit": `verifyConnectState` returns the action, and anything other than AUDIT_ACTION is refused here, as `/stripe-app/installed` refuses it on its side, so an audit grant and an install can never be spent on each other's branch.
 // THE GRANTED SCOPE IS CHECKED, NOT ASSUMED: the token response carries the scope Stripe actually granted, and anything but STRIPE_AUDIT_SCOPE is refused (read_write, because Stripe's live authorize page refuses read_only outside Extensions; see STRIPE_AUDIT_SCOPE in constants.ts).
 // FOXHOUND REVOKES THE GRANT ITSELF. Right after the exchange, before any check that could bounce, a revoke is queued for when the cookie's window (AUDIT_TOKEN_TTL_SECONDS) ends; at delivery it is skipped if any Foxhound account holds that Stripe account live (app/lib/audit/grant-revoke.server.ts). If the queue send fails the grant is revoked now, with the same live-connection check, and the run is refused, because a grant nobody will revoke is the one outcome this must not allow.
 

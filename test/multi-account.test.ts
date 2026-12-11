@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
-import { createInMemoryDb } from "./helpers/inmemory-db";
+import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 // Multi-account: the switch action, its membership check, and the switcher.
 
@@ -25,8 +25,8 @@ const { action } = await import("~/routes/api/account-switch");
 const { safeReturnPath } = await import("~/lib/auth/active-account");
 const { listMemberships, resolveActiveMembershipFrom } = await import("~/lib/auth/account");
 const { listSwitcherAccounts } = await import("~/lib/nav/accounts.server");
-const { ADD_ACCOUNT_ACTION, parseConnectState } = await import("~/lib/stripe/connect-state");
-const { loader: addAccountLoader } = await import("~/routes/auth/connect-additional");
+const connectRoute = await import("~/routes/auth/connect");
+const { ADD_ACCOUNT_PATH } = await import("~/lib/nav/paths");
 
 const USER = "user_1";
 const OTHER_USER = "user_2";
@@ -268,26 +268,29 @@ describe("the switcher", () => {
   });
 });
 
-describe("the add-account route marks its OAuth state", () => {
+describe("+ Add account", () => {
   const context = {
     get(key: unknown) {
       if (key === cloudflareContext) {
         return {
-          env: { STRIPE_CLIENT_ID: "ca_test", BETTER_AUTH_URL: "https://foxhoundapp.test" },
+          env: { MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding } as unknown as Env,
           ctx: {} as ExecutionContext,
         };
       }
       throw new Error("unexpected context key");
     },
-  } as unknown as Parameters<typeof addAccountLoader>[0]["context"];
+  };
 
-  async function run(): Promise<Response> {
+  async function run(kind: "loader" | "action", form?: Record<string, string>): Promise<unknown> {
+    const url = `https://foxhoundapp.test${ADD_ACCOUNT_PATH}`;
     try {
-      return (await addAccountLoader({
+      return await connectRoute[kind]({
         context,
-        request: new Request("https://foxhoundapp.test/connect/additional"),
+        request: form
+          ? new Request(url, { method: "POST", body: new URLSearchParams(form) })
+          : new Request(url),
         params: {},
-      } as never)) as unknown as Response;
+      } as never);
     } catch (thrown) {
       // React Router's redirect() is thrown from a loader.
       if (thrown instanceof Response) return thrown;
@@ -296,28 +299,29 @@ describe("the add-account route marks its OAuth state", () => {
   }
 
   it("sends a signed-out visitor to sign in and back to this page", async () => {
-    const res = await run();
-    expect(res.headers.get("location")).toBe(
-      `/login?next=${encodeURIComponent("/connect/additional")}`,
-    );
+    const res = (await run("loader")) as Response;
+    expect(res.headers.get("location")).toBe(`/login?next=${encodeURIComponent(ADD_ACCOUNT_PATH)}`);
   });
 
-  it("encodes action add_account into both the state param and the cookie", async () => {
+  it("names a new account owned by the person, makes it this sign-in's, and connects it through the app install", async () => {
     seedAccount("acct_a", "Acme");
     seedMembership({ id: "m1", accountId: "acct_a", userId: USER });
-    seedSession("sess_1", USER);
+    seedSession("sess_1", USER, "acct_a");
     signIn("sess_1");
+    expect(await run("loader")).toMatchObject({ adding: true, accountName: "Acme" });
 
-    const res = await run();
-
-    expect(res.status).toBe(302);
-    const state = new URL(res.headers.get("location")!).searchParams.get("state")!;
-    // Without the marker the callback's default branch upserts onto the existing
-    // account instead of creating a second one.
-    expect(parseConnectState(state)?.action).toBe(ADD_ACCOUNT_ACTION);
-    // The callback compares state and cookie by string equality.
-    const cookie = res.headers.get("set-cookie")!;
-    expect(cookie).toContain(encodeURIComponent(state));
-    expect(cookie).toContain("HttpOnly");
+    const res = (await run("action", { intent: "add-account", name: "Globex" })) as Response;
+    // /connect then offers the Stripe App install for it; Connect onboarding is never started.
+    expect(res.headers.get("location")).toBe("/connect");
+    const memberships = await listMemberships(db, USER);
+    expect(memberships.map((m) => [m.accountName, m.role])).toEqual([
+      ["Acme", "owner"],
+      ["Globex", "owner"],
+    ]);
+    expect(markerOf("sess_1")).toBe(memberships[1].accountId);
+    const refused = (await run("action", { intent: "add-account", name: " " })) as {
+      init: { status: number };
+    };
+    expect(refused.init.status).toBe(400);
   });
 });

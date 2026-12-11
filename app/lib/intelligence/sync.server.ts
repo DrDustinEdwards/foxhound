@@ -232,7 +232,7 @@ function noSyncResult(
 
 /** Runs the deterministic sync for one account: upserts every Stripe customer's customer_context row and
  *  writes one mrr_snapshots row. A no-op when the account has no active Stripe connection, never an error. */
-export async function runIntelligenceSyncForAccount(
+async function runIntelligenceSyncForAccount(
   env: Env,
   accountId: string,
   nowMs: number,

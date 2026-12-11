@@ -243,12 +243,12 @@ describe("the connect page", () => {
     const html = await page();
     expect(html).toContain("Stripe connected");
     expect(buttons(html)).toEqual(["test", "sandbox"]);
-    expect(html).toContain("/connect/additional");
+    expect(html).toContain("/connect?add=1");
     // And for a test account that holds its test install: the other test places, and no live account to add to it.
     sqlite.prepare("UPDATE stripe_connections SET livemode = 0").run();
     const test = await page();
     expect(buttons(test)).toEqual(["test", "sandbox"]);
-    expect(test).not.toContain("/connect/additional");
+    expect(test).not.toContain("/connect?add=1");
   });
 
   it("puts the place the visitor came for first, and says which to choose", async () => {

@@ -3,12 +3,7 @@ import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { encryptToken } from "~/lib/stripe/encryption";
-import {
-  ADD_ACCOUNT_ACTION,
-  AUDIT_ACTION,
-  CONNECT_ACTION,
-  buildConnectState,
-} from "~/lib/stripe/connect-state";
+import { AUDIT_ACTION, CONNECT_ACTION, buildConnectState } from "~/lib/stripe/connect-state";
 import { readAuditGrantCookie } from "~/lib/stripe/state-cookie";
 import {
   AUDIT_OAUTH_STATE_COOKIE,
@@ -59,7 +54,6 @@ vi.mock("~/lib/stripe/connect", async (importOriginal) => {
 const connectRoute = await import("~/routes/audit/connect");
 const callbackRoute = await import("~/routes/audit/callback");
 const resultsRoute = await import("~/routes/audit/results");
-const connectCallback = await import("~/routes/auth/connect-callback");
 
 const ACCOUNT_A = "acct_alpha";
 const ACCOUNT_B = "acct_beta";
@@ -368,7 +362,7 @@ describe("the callback refuses before it exchanges, and every exit clears the st
     expect(exchanged).toBe(false);
   });
 
-  it.each([CONNECT_ACTION, ADD_ACCOUNT_ACTION] as const)(
+  it.each([CONNECT_ACTION] as const)(
     "the audit callback refuses a %s state even when its cookie matches, and exchanges nothing",
     async (action) => {
       let exchanged = false;
@@ -382,18 +376,6 @@ describe("the callback refuses before it exchanges, and every exit clears the st
       expect(exchanged).toBe(false);
     },
   );
-
-  it("/connect/callback refuses the audit's state", async () => {
-    const state = buildConnectState(AUDIT_ACTION);
-    const response = (await connectCallback.loader({
-      request: new Request(`${ORIGIN}/connect/callback?code=ac_1&state=${state}`, {
-        headers: { Cookie: cookieHeader({ "__Host-stripe_oauth_state": state }) },
-      }),
-      context: routeContext(),
-      params: {},
-    } as never)) as Response;
-    expect(response.headers.get("Location")).toBe("/connect?error=invalid_state");
-  });
 
   it("a missing ENCRYPTION_KEY fails closed with one fixed log line and no secret", async () => {
     const logged: unknown[][] = [];

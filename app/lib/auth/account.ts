@@ -151,6 +151,28 @@ export async function createAccountForUser(
 }
 
 /**
+ * Another account for a person who already has one ("+ Add account"), owned by them, as one atomic batch keyed on
+ * the new account's id. Its Stripe account is connected after, from /connect, through the Stripe App install.
+ */
+export async function createAdditionalAccount(
+  env: Env,
+  userId: string,
+  name: string,
+): Promise<string> {
+  const accountId = crypto.randomUUID();
+  const now = new Date();
+  await executeMoneyWrite(env, {
+    accountId,
+    idempotencyKey: `add-account:${accountId}`,
+    build: (tx) => [
+      tx.insert(accounts).values({ id: accountId, name, createdAt: now }),
+      tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
+    ],
+  });
+  return accountId;
+}
+
+/**
  * The money-write partition for the one write that has no account to key on,
  * namespaced so it never collides with an account id (a UUID has no colon).
  */

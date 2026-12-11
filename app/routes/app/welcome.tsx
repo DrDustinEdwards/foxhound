@@ -12,7 +12,7 @@ import { accountScope } from "~/lib/auth/context";
 import type { Route } from "./+types/welcome";
 import { noindexMeta } from "~/lib/seo/meta";
 
-// /welcome: the landing after a NEW Stripe connection. The Stripe callback sends /welcome?connection=<id> (connect-callback.ts); without that id, or with one the account does not hold, the page goes to /console. It shows "You're connected.", the connection's name (or its Stripe id), one line, "Three quick steps" (sender name, notification email, customer emails on) and the way on to the Recovery dashboard, using the setup checklist the dashboard's getting-started panel uses.
+// /welcome: the landing after a NEW Stripe connection. Reached with /welcome?connection=<id>; without that id, or with one the account does not hold, the page goes to /console. It shows "You're connected.", the connection's name (or its Stripe id), one line, "Three quick steps" (sender name, notification email, customer emails on) and the way on to the Recovery dashboard, using the setup checklist the dashboard's getting-started panel uses.
 
 export const meta = noindexMeta("Welcome - Foxhound");
 
