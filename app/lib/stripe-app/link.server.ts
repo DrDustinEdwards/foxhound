@@ -6,7 +6,7 @@
 // account, or a new one when they have none. An install in test mode or a sandbox always gets its own new account, billing exempt with
 // customer emails off, so test data never sits beside a live merchant's.
 
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 
 import {
   accountMembers,
@@ -61,6 +61,27 @@ async function activeConnection(env: Env, install: AppInstall) {
   return row ?? null;
 }
 
+/** The test account this person owns that this Stripe account's test install was last attached to, if any: an
+ *  uninstall and reinstall comes back to it and its history, rather than to a new empty account each time. */
+async function earlierTestAccount(env: Env, install: AppInstall, memberships: Membership[]) {
+  const rows = await getDb(env)
+    .select({ accountId: stripeConnections.accountId })
+    .from(stripeConnections)
+    .where(
+      and(
+        eq(stripeConnections.stripeUserId, install.stripeAccountId),
+        eq(stripeConnections.livemode, false),
+        isNotNull(stripeConnections.disconnectedAt),
+      ),
+    )
+    .orderBy(desc(stripeConnections.disconnectedAt));
+  for (const row of rows) {
+    const mine = memberships.find((m) => m.accountId === row.accountId);
+    if (mine?.role === MEMBER_ROLE.OWNER) return mine;
+  }
+  return null;
+}
+
 export async function planLink(
   env: Env,
   userId: string,
@@ -76,7 +97,12 @@ export async function planLink(
       ? { kind: "linked", accountId: existing.accountId }
       : { kind: "held_elsewhere" };
   }
-  if (!install.livemode) return { kind: "create", test: true };
+  if (!install.livemode) {
+    const earlier = await earlierTestAccount(env, install, memberships);
+    return earlier
+      ? { kind: "join", accountId: earlier.accountId, accountName: earlier.accountName }
+      : { kind: "create", test: true };
+  }
   const active: Membership | null = resolveActiveMembershipFrom(memberships, activeAccountId);
   if (!active) return { kind: "create", test: false };
   if (active.role !== MEMBER_ROLE.OWNER)
