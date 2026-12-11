@@ -16,12 +16,9 @@ describe("safeCanonicalUrl", () => {
     ["a username alone", "https://user@example.com/x"],
     ["text that is not a URL", "not a url"],
     ["empty", ""],
+    ["null", null],
+    ["undefined", undefined],
   ])("refuses %s", (_name, value) => {
     expect(safeCanonicalUrl(value)).toBeNull();
-  });
-
-  it("refuses null and undefined", () => {
-    expect(safeCanonicalUrl(null)).toBeNull();
-    expect(safeCanonicalUrl(undefined)).toBeNull();
   });
 });
