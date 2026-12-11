@@ -135,8 +135,14 @@ export function buildMonthlyAuditEmail(input: MonthlyAuditEmailInput): {
     ),
 
     ...moneyRows(
-      "Failed payments detected",
+      "Failed invoices",
       result.failedInvoices,
+      (f) => ({ lead: `${f.count}, `, totals: f.totals }),
+      cur,
+    ),
+    ...moneyRows(
+      "Failed one-time payments",
+      result.failedOneTimePayments,
       (f) => ({ lead: `${f.count}, `, totals: f.totals }),
       cur,
     ),

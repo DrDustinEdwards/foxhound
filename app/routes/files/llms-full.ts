@@ -32,7 +32,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 ## Company
 
-Foxhound is a failed-payment recovery, disputes, and subscription-intelligence platform built for subscription businesses on Stripe. It earns only when it creates money the merchant can verify, above what Stripe's own tools would have recovered on their own.
+Foxhound is a failed-payment recovery, disputes, and subscription-intelligence platform for businesses that take payments on Stripe, subscriptions and one-time payments alike. It earns only when it creates money the merchant can verify, above what Stripe's own tools would have recovered on their own.
 
 Website: ${url}
 Contact: ${SUPPORT_EMAIL}
@@ -43,7 +43,7 @@ Contact: ${SUPPORT_EMAIL}
 
 ### Audit (free)
 
-A Stripe diagnostic that starts without creating an account. The free estimate connects to Stripe not at all: it runs on figures the merchant enters. The full report against a real Stripe account needs no Foxhound account either. ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} The grant is held in a short-lived cookie rather than stored. It produces a structured report: failed invoices, expiring cards, open disputes, and business health signals, split into what Stripe's own tools already recovered, what is still failing, and what Foxhound would add.
+A Stripe diagnostic that starts without creating an account. The free estimate connects to Stripe not at all: it runs on figures the merchant enters. The full report against a real Stripe account needs no Foxhound account either. ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} The grant is held in a short-lived cookie rather than stored. It produces a structured report: failed invoices, failed one-time payments, expiring cards, open disputes, and business health signals, split into what Stripe's own tools already recovered, what is still failing, and what Foxhound would add.
 
 URL: ${url}/product/audit
 Docs: ${url}/docs/audit

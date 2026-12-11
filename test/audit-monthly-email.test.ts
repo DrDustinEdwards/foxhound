@@ -57,7 +57,8 @@ describe("the email never turns an unread scope into a zero", () => {
         { health: unread("h") },
         ["MRR", "ARR", "Active subs", "Voluntary churn", "Involuntary churn"],
       ],
-      [{ failedInvoices: unread("f") }, ["Failed payments detected"]],
+      [{ failedInvoices: unread("f") }, ["Failed invoices"]],
+      [{ failedOneTimePayments: unread("o") }, ["Failed one-time payments"]],
       [{ expiringCards: unread("e") }, ["Expiring cards"]],
       [{ pastDueSubscriptions: unread("p") }, ["Past-due subscriptions"]],
     ];
@@ -69,6 +70,10 @@ describe("the email never turns an unread scope into a zero", () => {
       expect(body).not.toContain("Open disputes: 0");
       expect(body).not.toContain("Could not read disputes from Stripe");
     }
+    // Each kind of failed payment has its own row and its own figure.
+    const { body } = emailFor({ result: resultWith() });
+    expect(body).toContain("Failed invoices: 2, $42");
+    expect(body).toContain("Failed one-time payments: 1, $9");
     // A scope that did read is unaffected, so this is per scope.
     expect(emailFor({ result: resultWith({ disputes: unread("x") }) }).body).toContain(
       "MRR: $1,000",

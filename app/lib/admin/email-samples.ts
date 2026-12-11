@@ -38,6 +38,21 @@ export function sampleAuditResult(now: Date): AuditResult {
         },
       },
     },
+    failedOneTimePayments: {
+      ok: true,
+      data: {
+        ...counted(4, 39600),
+        byCategory: { soft: 19800, network: 0, expired: 9900, fraud: 0, revoked: 0, unknown: 9900 },
+        byCategoryTotals: {
+          soft: usd(19800),
+          network: [],
+          expired: usd(9900),
+          fraud: [],
+          revoked: [],
+          unknown: usd(9900),
+        },
+      },
+    },
     expiringCards: {
       ok: true,
       data: {

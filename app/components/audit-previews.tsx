@@ -6,7 +6,7 @@ import {
 
 // The previews on /product/audit: the scope card and two hand-written examples (the audit is a one-off diagnostic of the merchant's own Stripe account, and the demo seed carries no audit run to draw from). The copy module says where each example differs and why.
 
-/** Scope card: four bordered cards, two columns from the small breakpoint, each a glyph beside a title and its line. */
+/** Scope card: five bordered cards, two columns from the small breakpoint, each a glyph beside a title and its line. */
 export function AuditScopeCard() {
   return (
     <div className="fh-p-5-5">

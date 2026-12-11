@@ -35,6 +35,18 @@ export interface AuditInvoice {
 }
 
 /**
+ * A failed one-time payment as the engine reads it: a PaymentIntent that failed, is still unpaid and pays no
+ * invoice (reads.ts readFailedOneTimePayments keeps no other), with its amount and the decline behind it.
+ */
+export interface AuditOneTimePayment {
+  id?: string;
+  amount: number;
+  currency: string;
+  created: number;
+  last_payment_error: { code?: string; decline_code?: string } | null;
+}
+
+/**
  * A subscription as the engine reads it: status, currency, customer id, the
  * card's expiry, the items' prices and quantities, and the cancellation.
  */
@@ -75,6 +87,7 @@ export type AuditEvent = object;
 export interface AuditInputs {
   uncollectibleInvoices: ReadOutcome<AuditInvoice>;
   openInvoices: ReadOutcome<AuditInvoice>;
+  failedOneTimePayments: ReadOutcome<AuditOneTimePayment>;
   subscriptions: ReadOutcome<AuditSubscription>;
   disputes: ReadOutcome<AuditDispute>;
   cardUpdaterEvents: ReadOutcome<AuditEvent>;
@@ -86,7 +99,8 @@ export interface AuditInputs {
  */
 export type MoneyTotals = CurrencyAmount[];
 
-export interface FailedInvoicesScope {
+/** Failed payments of one kind: how many, their money, and how it splits across the decline categories. */
+export interface FailedPaymentsScope {
   count: number;
   /** In the run's currency only. */
   totalCents: number;
@@ -94,6 +108,8 @@ export interface FailedInvoicesScope {
   byCategory: Record<DeclineCategory, number>;
   byCategoryTotals: Record<DeclineCategory, MoneyTotals>;
 }
+
+export type FailedInvoicesScope = FailedPaymentsScope;
 
 export interface ExpiringCardsScope {
   count: number;
@@ -139,6 +155,8 @@ export interface HealthScope {
 
 export interface AuditResult {
   failedInvoices: ScopeOutcome<FailedInvoicesScope>;
+  /** Failed one-time payments: PaymentIntents that failed, are still unpaid and pay no invoice. */
+  failedOneTimePayments: ScopeOutcome<FailedPaymentsScope>;
   expiringCards: ScopeOutcome<ExpiringCardsScope>;
   pastDueSubscriptions: ScopeOutcome<PastDueScope>;
   cardUpdater: ScopeOutcome<CardUpdaterScope>;

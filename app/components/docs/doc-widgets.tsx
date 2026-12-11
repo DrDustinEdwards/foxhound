@@ -29,13 +29,18 @@ import "capsomer/table.css";
 
 // The docs preview widgets, on Capsomer's parts. Static markup, no loader, no DB. Where a widget shows a set Foxhound already defines (the decline categories, the payment statuses, the dispute states, the recovery schedules, the health bands), it derives that set from the constant rather than transcribing it, so a seventh decline category changes the picture the day it lands. Widgets that would print invented customers and money are not drawn: a guide page has no loader to read the demo seed through.
 
-/** The four audit scope cards, as Capsomer's feature cards in a two-column grid, saying what Foxhound's engine computes for each (app/lib/audit/engine.ts). */
+/** The five audit scope cards, as Capsomer's feature cards in a two-column grid, saying what Foxhound's engine computes for each (app/lib/audit/engine.ts). */
 function AuditScopes() {
   const scopes: [string, string, string][] = [
     [
       iconWarning,
       "Failed invoices",
       "Unrecovered failed invoices, their total, and the decline category behind each",
+    ],
+    [
+      iconWarning,
+      "Failed one-time payments",
+      "Checkout and other one-time payments that failed and are still unpaid, and their total",
     ],
     [
       iconCard,

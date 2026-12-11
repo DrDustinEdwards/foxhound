@@ -8,9 +8,8 @@ import {
 } from "~/lib/constants";
 import { churnReasonOf } from "~/lib/intelligence/mrr";
 import { monthlyEquivalentCents, type BillingInterval } from "~/lib/intelligence/signals";
-import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
-import { byCurrencyCode } from "~/lib/money/totals";
-import { classifyDecline } from "~/lib/recovery/decline";
+import { nonZeroTotals, type CurrencyAmount } from "~/lib/money/totals";
+import { classifyDecline, pickDeclineCode } from "~/lib/recovery/decline";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { stripeMs } from "~/lib/stripe/time";
 import type {
@@ -18,10 +17,12 @@ import type {
   AuditInvoice,
   AuditSubscription,
   AuditDispute,
+  AuditOneTimePayment,
   AuditInputs,
   MoneyTotals,
   AuditResult,
   FailedInvoicesScope,
+  FailedPaymentsScope,
   ExpiringCardsScope,
   CountedMoney,
   PastDueScope,
@@ -103,9 +104,7 @@ function amountOf(cents: number, currency: string | null | undefined, runCurrenc
 
 /** Totals per currency through the one money-total path, in code order; a zero total adds no line. */
 function totalsOf(amounts: Amount[]): MoneyTotals {
-  return groupSumByCurrency(amounts)
-    .filter((t) => t.cents !== 0)
-    .sort(byCurrencyCode);
+  return nonZeroTotals(amounts);
 }
 
 /** The figure in one currency, for the single-number columns. */
@@ -129,7 +128,14 @@ function resolveFailedInvoices(inputs: AuditInputs, nowMs: number): ScopeOutcome
   return { ok: true, data: [...inputs.uncollectibleInvoices.data, ...overdue] };
 }
 
-function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): FailedInvoicesScope {
+/** One failed payment of either kind: its amount and the decline code read for it. */
+interface FailedPayment {
+  cents: number;
+  currency: string;
+  declineCode: string | null;
+}
+
+function computeFailedPayments(failed: FailedPayment[], runCurrency: string): FailedPaymentsScope {
   const amounts: Amount[] = [];
   const byCategoryAmounts: Record<DeclineCategory, Amount[]> = {
     soft: [],
@@ -139,11 +145,11 @@ function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): Fai
     revoked: [],
     unknown: [],
   };
-  for (const invoice of failed) {
-    const amount = amountOf(invoice.amount_due ?? 0, invoice.currency, runCurrency);
+  for (const payment of failed) {
+    const amount = amountOf(payment.cents, payment.currency, runCurrency);
     amounts.push(amount);
     // SIX CATEGORIES, and the reshape is a DELETION rather than an addition.
-    byCategoryAmounts[classifyDecline(extractDeclineCode(invoice))].push(amount);
+    byCategoryAmounts[classifyDecline(payment.declineCode)].push(amount);
   }
   const byCategory = zeroByCategory();
   const byCategoryTotals = {} as Record<DeclineCategory, MoneyTotals>;
@@ -159,6 +165,37 @@ function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): Fai
     byCategory,
     byCategoryTotals,
   };
+}
+
+function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): FailedInvoicesScope {
+  return computeFailedPayments(
+    failed.map((invoice) => ({
+      cents: invoice.amount_due ?? 0,
+      currency: invoice.currency,
+      declineCode: extractDeclineCode(invoice),
+    })),
+    runCurrency,
+  );
+}
+
+/** A one-time payment's decline code: the issuer's reason, else Stripe's error code (pickDeclineCode). */
+export function oneTimeDeclineCode(payment: AuditOneTimePayment): string | null {
+  const error = payment.last_payment_error;
+  return pickDeclineCode([error?.decline_code, error?.code]);
+}
+
+function computeFailedOneTimePayments(
+  failed: AuditOneTimePayment[],
+  runCurrency: string,
+): FailedPaymentsScope {
+  return computeFailedPayments(
+    failed.map((payment) => ({
+      cents: payment.amount ?? 0,
+      currency: payment.currency,
+      declineCode: oneTimeDeclineCode(payment),
+    })),
+    runCurrency,
+  );
 }
 
 function computeExpiringCards(
@@ -324,6 +361,7 @@ function resolveCurrency(inputs: AuditInputs): string {
     (inputs.subscriptions.ok ? inputs.subscriptions.data[0]?.currency : null) ??
     (inputs.uncollectibleInvoices.ok ? inputs.uncollectibleInvoices.data[0]?.currency : null) ??
     (inputs.openInvoices.ok ? inputs.openInvoices.data[0]?.currency : null) ??
+    (inputs.failedOneTimePayments.ok ? inputs.failedOneTimePayments.data[0]?.currency : null) ??
     (inputs.disputes.ok ? inputs.disputes.data[0]?.currency : null) ??
     "usd";
   return first.toLowerCase();
@@ -363,6 +401,12 @@ export function runAudit(input: RunAuditInput): AuditResult {
   const failedInvoices: ScopeOutcome<FailedInvoicesScope> = failed.ok
     ? { ok: true, data: computeFailedInvoices(failed.data, currency) }
     : { ok: false, reason: failed.reason };
+
+  // A SCOPE OF ITS OWN: a failed one-time payment has no invoice, so it is never one of the failed invoices above
+  // and the two never count the same money. The Card Updater line stays on invoices, which are the stored cards.
+  const failedOneTimePayments: ScopeOutcome<FailedPaymentsScope> = reads.failedOneTimePayments.ok
+    ? { ok: true, data: computeFailedOneTimePayments(reads.failedOneTimePayments.data, currency) }
+    : { ok: false, reason: reads.failedOneTimePayments.reason };
 
   const expiringCards: ScopeOutcome<ExpiringCardsScope> = reads.subscriptions.ok
     ? {
@@ -418,6 +462,7 @@ export function runAudit(input: RunAuditInput): AuditResult {
   const truncatedReads = [
     reads.uncollectibleInvoices,
     reads.openInvoices,
+    reads.failedOneTimePayments,
     reads.subscriptions,
     reads.disputes,
     reads.cardUpdaterEvents,
@@ -425,6 +470,7 @@ export function runAudit(input: RunAuditInput): AuditResult {
 
   return {
     failedInvoices,
+    failedOneTimePayments,
     expiringCards,
     pastDueSubscriptions,
     cardUpdater,

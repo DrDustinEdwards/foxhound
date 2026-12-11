@@ -133,5 +133,5 @@ export const RECOVERY_FAQS = [
 
 export const RECOVERY_BOTTOM_CTA = {
   title: "See what is currently unrecovered.",
-  sub: `The free audit shows your failed invoices and estimates what recovery sequences would return. ${AUDIT_ACCESS_CHIP}.`,
+  sub: `The free audit shows your failed invoices and failed one-time payments and estimates what recovery sequences would return. ${AUDIT_ACCESS_CHIP}.`,
 };

@@ -259,6 +259,13 @@ export const resultWith = (over: Partial<EmailResult> = {}): EmailResult =>
       byCategory: {},
       byCategoryTotals: {},
     }),
+    failedOneTimePayments: ok({
+      count: 1,
+      totalCents: 900,
+      totals: [{ currency: "usd", cents: 900 }],
+      byCategory: {},
+      byCategoryTotals: {},
+    }),
     expiringCards: ok({
       count: 1,
       mrrAtRiskCents: 1500,

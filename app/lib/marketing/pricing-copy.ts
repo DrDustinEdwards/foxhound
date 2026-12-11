@@ -38,9 +38,10 @@ export const PRICING_CARDS: PricingCard[] = [
     name: "Audit",
     price: "Free",
     description:
-      "Full Stripe diagnostic. Failed invoices, expiring cards, open disputes, and business health. No account required.",
+      "Full Stripe diagnostic. Failed invoices, failed one-time payments, expiring cards, open disputes, and business health. No account required.",
     features: [
       "Failed invoice analysis",
+      "Failed one-time payment analysis",
       "Expiring cards timeline",
       "Open dispute summary",
       "Business health metrics",

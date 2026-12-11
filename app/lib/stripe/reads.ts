@@ -5,6 +5,7 @@ import type {
   AuditDispute,
   AuditEvent,
   AuditInvoice,
+  AuditOneTimePayment,
   AuditSubscription,
   ReadOutcome,
 } from "~/lib/audit/types";
@@ -181,6 +182,92 @@ export function readUncollectibleInvoices(
   );
 }
 
+/** Whether the PaymentIntent pays an invoice. The invoice reads and events own those. */
+export async function paysAnInvoice(stripe: Stripe, paymentIntentId: string): Promise<boolean> {
+  const payments = await stripe.invoicePayments.list({
+    payment: { type: "payment_intent", payment_intent: paymentIntentId },
+    limit: 1,
+  });
+  return payments.data.length > 0;
+}
+
+/**
+ * The most failed PaymentIntents one audit asks Stripe about: on the pinned API version a PaymentIntent names no
+ * invoice, so each one costs a call to learn whether it pays one. Past the cap the read says it was cut short.
+ */
+export const INVOICE_LINK_LOOKUP_CAP = 100;
+
+/** How many of those lookups run at once. */
+const INVOICE_LINK_LOOKUP_GROUP = 10;
+
+const ONE_TIME_PAYMENTS = "failed one-time payments";
+
+/** A PaymentIntent as listed: the engine's row, and the status this module filters on. */
+function narrowPaymentIntent(paymentIntent: Stripe.PaymentIntent): {
+  status: Stripe.PaymentIntent.Status;
+  payment: AuditOneTimePayment;
+} {
+  const error = paymentIntent.last_payment_error;
+  return {
+    status: paymentIntent.status,
+    payment: {
+      id: paymentIntent.id,
+      amount: paymentIntent.amount,
+      currency: paymentIntent.currency,
+      created: paymentIntent.created,
+      last_payment_error: error ? { code: error.code, decline_code: error.decline_code } : null,
+    },
+  };
+}
+
+/**
+ * Failed one-time payments created inside the lookback: PaymentIntents that failed and are still unpaid (status
+ * requires_payment_method with a last_payment_error, as the webhook reads one) and pay no invoice. A paid, canceled
+ * or never-attempted PaymentIntent is not a failure, and an invoice's PaymentIntent is the invoice reads' to count.
+ * THE READ FAILS WHOLE when an invoice lookup fails: a payment whose invoice is unknown is neither counted here,
+ * which could count one debt twice, nor dropped as if it were not there.
+ */
+export async function readFailedOneTimePayments(
+  stripe: Stripe,
+  lookbackStartSeconds: number,
+): Promise<ReadOutcome<AuditOneTimePayment>> {
+  const listed = await read(
+    ONE_TIME_PAYMENTS,
+    () =>
+      stripe.paymentIntents.list({
+        created: { gte: lookbackStartSeconds },
+        limit: 100,
+      }),
+    narrowPaymentIntent,
+  );
+  if (!listed.ok) return listed;
+  const failed = listed.data
+    .filter(
+      (row) => row.status === "requires_payment_method" && row.payment.last_payment_error !== null,
+    )
+    .map((row) => row.payment);
+  const checked = failed.slice(0, INVOICE_LINK_LOOKUP_CAP);
+  try {
+    // IN SMALL GROUPS: Stripe allows 25 read requests a second in test mode, and the audit's other reads run beside this.
+    const invoiced: boolean[] = [];
+    for (let start = 0; start < checked.length; start += INVOICE_LINK_LOOKUP_GROUP) {
+      const group = checked.slice(start, start + INVOICE_LINK_LOOKUP_GROUP);
+      invoiced.push(
+        ...(await Promise.all(
+          group.map(async (payment) => (payment.id ? paysAnInvoice(stripe, payment.id) : false)),
+        )),
+      );
+    }
+    const data = checked.filter((_, index) => !invoiced[index]);
+    const truncated = listed.truncated === true || failed.length > checked.length;
+    return truncated
+      ? { ok: true, data, truncated: true, what: ONE_TIME_PAYMENTS }
+      : { ok: true, data };
+  } catch (err) {
+    return { ok: false, reason: reasonFor(ONE_TIME_PAYMENTS, err) };
+  }
+}
+
 /** Open invoices. The overdue filter is the ENGINE's, not this module's: a read
  *  returns what Stripe has and the pure half decides what counts. */
 export function readOpenInvoices(stripe: Stripe): Promise<ReadOutcome<AuditInvoice>> {
@@ -194,7 +281,7 @@ export function readOpenInvoices(stripe: Stripe): Promise<ReadOutcome<AuditInvoi
 /**
  * Every subscription in any state, with the default payment method expanded. The cron narrows to
  * `status: "active"` because it only alerts on live subscriptions; the audit needs `"all"` because
- * past-due and canceled subscriptions are two of its six scopes.
+ * past-due and canceled subscriptions are in its past-due and business health scopes.
  */
 export function readSubscriptions(stripe: Stripe): Promise<ReadOutcome<AuditSubscription>> {
   return read(

@@ -105,7 +105,7 @@ export function visibilitySection({ nightly }: FeatureCadence): FeatureSection {
       {
         name: "Audit results page",
         description:
-          "Failed invoices, expiring cards, open disputes, and business health. AI summary at top.",
+          "Failed invoices, failed one-time payments, expiring cards, open disputes, and business health. AI summary at top.",
         product: "Audit",
       },
       {

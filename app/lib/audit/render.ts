@@ -1,7 +1,15 @@
-import type { AuditResult, MoneyTotals, ScopeOutcome } from "./types";
+import type { AuditResult, FailedPaymentsScope, MoneyTotals, ScopeOutcome } from "./types";
 
 import type { AuditRunRow } from "./persist.server";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import { nonZeroTotals } from "~/lib/money/totals";
+
+/** Failed payments of one kind, as a surface renders them. */
+export interface FailedPaymentsView {
+  count: number;
+  totals: MoneyTotals;
+  byCategory: Record<string, MoneyTotals>;
+}
 
 /**
  * What a surface renders, from EITHER source.
@@ -15,11 +23,11 @@ export interface AuditRunView {
   summary: string | null;
   /** Stripe lists cut short at the row cap: the figures drawn from them are a lower bound. */
   truncatedReads: string[];
-  failedInvoices: {
-    count: number;
-    totals: MoneyTotals;
-    byCategory: Record<string, MoneyTotals>;
-  } | null;
+  failedInvoices: FailedPaymentsView | null;
+  /** Null when the scope was not read, and also on a run that never measured it (oneTimePaymentsMeasured). */
+  failedOneTimePayments: FailedPaymentsView | null;
+  /** False on a run stored before the audit read one-time payments: "not measured", never a zero or a failed read. */
+  oneTimePaymentsMeasured: boolean;
   expiringCards: {
     count: number;
     mrrAtRisk: MoneyTotals;
@@ -58,10 +66,15 @@ function live<T>(scope: ScopeOutcome<T>): T | null {
   return scope.ok ? scope.data : null;
 }
 
+function failedView(scope: ScopeOutcome<FailedPaymentsScope>): FailedPaymentsView | null {
+  const failed = live(scope);
+  if (failed === null) return null;
+  return { count: failed.count, totals: failed.totals, byCategory: failed.byCategoryTotals };
+}
+
 /** Map an in-memory result to the render shape, for the live page. */
 export function toAuditRunView(result: AuditResult, summary: string | null): AuditRunView {
   const cardUpdater = live(result.cardUpdater);
-  const failed = live(result.failedInvoices);
   const expiring = live(result.expiringCards);
   const pastDue = live(result.pastDueSubscriptions);
   const disputes = live(result.disputes);
@@ -72,14 +85,9 @@ export function toAuditRunView(result: AuditResult, summary: string | null): Aud
     currency: result.meta.currency,
     summary,
     truncatedReads: result.meta.truncatedReads,
-    failedInvoices:
-      failed === null
-        ? null
-        : {
-            count: failed.count,
-            totals: failed.totals,
-            byCategory: failed.byCategoryTotals,
-          },
+    failedInvoices: failedView(result.failedInvoices),
+    failedOneTimePayments: failedView(result.failedOneTimePayments),
+    oneTimePaymentsMeasured: true,
     expiringCards:
       expiring === null
         ? null
@@ -159,6 +167,7 @@ export function toStoredAuditRun(row: AuditRunRow): StoredAuditRun {
   const currency = row.currency ?? "usd";
   const money = row.moneyByCurrency;
   const breakdown = money?.declineBreakdown ?? null;
+  const oneTime = money?.failedOneTimePayments;
   return {
     id: row.id,
     runAt: row.runAt,
@@ -180,6 +189,20 @@ export function toStoredAuditRun(row: AuditRunRow): StoredAuditRun {
               ]),
             ),
           },
+
+    failedOneTimePayments: oneTime
+      ? {
+          count: oneTime.count,
+          totals: totalsFrom(oneTime.totals) ?? [],
+          byCategory: Object.fromEntries(
+            Object.entries(oneTime.byCategory ?? {}).map(([key, totals]) => [
+              key,
+              totalsFrom(totals) ?? [],
+            ]),
+          ),
+        }
+      : null,
+    oneTimePaymentsMeasured: oneTime !== undefined,
 
     expiringCards:
       row.expiringCardsCount === null
@@ -244,6 +267,22 @@ export function toStoredAuditRun(row: AuditRunRow): StoredAuditRun {
 
 /** The one sentence every surface uses for a scope that was not read. */
 export const SCOPE_UNREAD = "Could not be read on this run.";
+
+/** The one sentence for a scope a run was stored before the audit measured. */
+export const SCOPE_UNMEASURED = "Not measured on this run.";
+
+/**
+ * The money a run counts as failed and unpaid, per currency: its failed invoices and its failed one-time payments,
+ * added within each currency only. A scope that was not read or not measured adds nothing.
+ */
+export function failedPaymentTotals(
+  run: Pick<AuditRunView, "failedInvoices" | "failedOneTimePayments">,
+): MoneyTotals {
+  return nonZeroTotals([
+    ...(run.failedInvoices?.totals ?? []),
+    ...(run.failedOneTimePayments?.totals ?? []),
+  ]);
+}
 
 /**
  * A figure's display lines, one per currency in its totals' order. No money at

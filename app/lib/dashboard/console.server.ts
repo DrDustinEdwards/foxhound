@@ -5,8 +5,7 @@ import { countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, HOUR_MS } from "~/lib/constants";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
-import { byCurrencyCode } from "~/lib/money/totals";
-import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
+import { groupSumByCurrency, nonZeroTotals, type CurrencyAmount } from "~/lib/money/totals";
 import {
   ATTENTION_ROWS_PER_CATEGORY,
   DISPUTE_ATTENTION_LIMIT,
@@ -51,7 +50,7 @@ export interface ConsoleTiles {
   highRiskCustomerCount: number;
   lastAuditAt: Date | null;
   /**
-   * The last audit run's failed invoices plus open disputes, per currency in
+   * The last audit run's failed invoices, failed one-time payments and open disputes, per currency in
    * currency-code order, as the run's own page shows them.
    */
   auditLeaking: CurrencyAmount[];
@@ -92,7 +91,8 @@ function subjectLabel(name: string | null, email: string | null): string {
 }
 
 /**
- * The audit tile's leak: the run's failed invoices plus its open disputes,
+ * The audit tile's leak: the run's failed invoices, its failed one-time payments
+ * (on a run that measured them) and its open disputes,
  * added within each currency only and shown one per currency. A run stored
  * before money_by_currency has one figure per scope in its one currency, and
  * shows that as it always did; one that recorded no currency reads as USD, the
@@ -104,17 +104,20 @@ function auditLeaking(audit: {
   currency: string | null;
   moneyByCurrency: {
     failedInvoices: CurrencyAmount[] | null;
+    failedOneTimePayments?: { totals: CurrencyAmount[] } | null;
     openDisputes: CurrencyAmount[] | null;
   } | null;
 }): CurrencyAmount[] {
   const currency = audit.currency ?? "usd";
   const money = audit.moneyByCurrency;
   const parts = money
-    ? [...(money.failedInvoices ?? []), ...(money.openDisputes ?? [])]
+    ? [
+        ...(money.failedInvoices ?? []),
+        ...(money.failedOneTimePayments?.totals ?? []),
+        ...(money.openDisputes ?? []),
+      ]
     : [{ currency, cents: (audit.failedInvoicesCents ?? 0) + (audit.openDisputesCents ?? 0) }];
-  const totals = groupSumByCurrency(parts)
-    .filter((t) => t.cents !== 0)
-    .sort(byCurrencyCode);
+  const totals = nonZeroTotals(parts);
   return totals.length > 0 ? totals : [{ currency, cents: 0 }];
 }
 
