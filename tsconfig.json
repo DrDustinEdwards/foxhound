@@ -1,5 +1,5 @@
 {
-  "include": ["**/*.ts", "**/*.tsx", ".react-router/types/**/*", "worker-configuration.d.ts"],
+  "include": ["**/*.ts", "**/*.tsx", ".react-router/types/**/*", "worker-configuration.d.ts", ".cloudflare/types"],
   // The Stripe App is its own package, with its own React 18 and tsconfig (stripe-app/package.json).
   "exclude": ["node_modules", "stripe-app"],
   "compilerOptions": {

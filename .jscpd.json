@@ -1,18 +1,5 @@
 {
-  "path": [
-    "app",
-    "workers",
-    "mcp",
-    "scripts",
-    "stripe-app",
-    "test",
-    "oxfmt.config.ts",
-    "oxlint.config.ts",
-    "stryker.config.mjs",
-    "vite.config.ts",
-    "vitest.config.ts",
-    "vitest.stryker.config.ts"
-  ],
+  "path": ["."],
   "format": ["typescript", "tsx", "javascript", "css"],
   "ignore": ["**/*.test.*", "**/*.d.ts", "**/+types/**", "app/assets/**"],
   "reporters": ["console"],
