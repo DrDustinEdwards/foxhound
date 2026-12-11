@@ -16,6 +16,7 @@ import {
 } from "~/db";
 import { byCurrencyCode, groupSumByCurrency } from "~/lib/money/totals";
 import { DAY_MS, FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
+import { accountMoneyCurrency } from "./directory.server";
 import { ENGAGEMENT_WINDOW_DAYS } from "./recommendations.server";
 import type { CustomerActivity } from "./customer-detail";
 import { healthScoreBand } from "./health-band";
@@ -40,7 +41,7 @@ export interface IntelligenceOverview {
   scoreDistribution: { healthy: number; watch: number; atRisk: number };
   mrrAtRiskCents: number;
   atRiskCustomerCount: number;
-  /** Worst-scoring customers first, bounded (a full list is a later pagination pass). */
+  /** Worst-scoring customers first, bounded. */
   topAtRisk: OverviewCustomerRow[];
   narrative: string | null;
   narrativeGeneratedAt: Date | null;
@@ -52,12 +53,8 @@ export async function getIntelligenceOverview(
   accountId: string,
   options: { forAgent?: boolean } = {},
 ): Promise<IntelligenceOverview> {
-  const [account, customers, latestReport] = await Promise.all([
-    db
-      .select({ currency: accounts.currency })
-      .from(accounts)
-      .where(eq(accounts.id, accountId))
-      .limit(1),
+  const [currency, customers, latestReport] = await Promise.all([
+    accountMoneyCurrency(db, accountId),
     db
       .select({
         stripeCustomerId: customerContext.stripeCustomerId,
@@ -83,13 +80,11 @@ export async function getIntelligenceOverview(
   );
   const distribution = { healthy: 0, watch: 0, atRisk: 0 };
   let mrrAtRiskCents = 0;
-  let atRiskCustomerCount = 0;
   for (const c of scored) {
     const band = healthScoreBand(c.healthScore);
     if (band === "at_risk") {
       distribution.atRisk += 1;
       mrrAtRiskCents += c.mrrContributionCents ?? 0;
-      atRiskCustomerCount += 1;
     } else if (band === "watch") {
       distribution.watch += 1;
     } else {
@@ -110,11 +105,11 @@ export async function getIntelligenceOverview(
 
   const narrative = latestReport[0]?.narrative ?? null;
   return {
-    currency: account[0]?.currency ?? "usd",
+    currency,
     scoredCustomerCount: scored.length,
     scoreDistribution: distribution,
     mrrAtRiskCents,
-    atRiskCustomerCount,
+    atRiskCustomerCount: distribution.atRisk,
     topAtRisk,
     narrative:
       narrative !== null && options.forAgent
@@ -432,7 +427,7 @@ export interface ReportArchiveRow {
 const REPORTS_ARCHIVE_LIMIT = 24;
 
 /** The narrative archive, most recent report month first. Account-scoped. For an agent, every narrative reads with
- *  Stripe customer ids in place of names (CLAUDE.md, Agent tools and demo). */
+ *  Stripe customer ids in place of names. */
 export async function getReportsArchive(
   db: Db,
   accountId: string,

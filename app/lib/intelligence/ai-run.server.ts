@@ -24,6 +24,7 @@ import type { CustomerRecommendation } from "./recommend";
 import { recommendForAccount } from "./recommendations.server";
 import { computeHealthScore, type HealthFactor } from "./risk";
 import { healthScoreInput, loadScoreExtras, scoreColumns } from "./score-inputs.server";
+import { accountMoneyCurrency } from "./directory.server";
 import { accountProcessingEligible } from "./sync.server";
 import { chunked } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
@@ -133,15 +134,6 @@ function buildCustomerScoringWrites(
 /** Customers whose scoring writes (up to three statements each) go into one D1 batch. */
 const SCORING_CUSTOMERS_PER_BATCH = 25;
 
-function buildScoringBatch(
-  db: Db,
-  accountId: string,
-  scored: ScoredCustomer[],
-  now: Date,
-): BatchItem<"sqlite">[] {
-  return scored.flatMap((c) => buildCustomerScoringWrites(db, accountId, c, now));
-}
-
 export interface AccountAiRunResult {
   accountId: string;
   customersScored: number;
@@ -158,22 +150,15 @@ export async function runIntelligenceAiForAccount(
 
   await gradeDuePredictions(db, accountId, nowMs);
 
-  const [account, scored] = await Promise.all([
-    db
-      .select({ currency: accounts.currency })
-      .from(accounts)
-      .where(eq(accounts.id, accountId))
-      .limit(1),
+  const [currency, scored] = await Promise.all([
+    accountMoneyCurrency(db, accountId),
     scoreAccountCustomers(db, accountId, nowMs),
   ]);
-  const currency = account[0]?.currency ?? "usd";
 
-  if (scored.length > 0) {
-    // A customer's writes stay in one batch; the account's go in slices, not one call of thousands.
-    for (const slice of chunked(scored, SCORING_CUSTOMERS_PER_BATCH)) {
-      const batch = buildScoringBatch(db, accountId, slice, now);
-      await db.batch([batch[0], ...batch.slice(1)]);
-    }
+  // A customer's writes stay in one batch; the account's go in slices, not one call of thousands.
+  for (const slice of chunked(scored, SCORING_CUSTOMERS_PER_BATCH)) {
+    const batch = slice.flatMap((c) => buildCustomerScoringWrites(db, accountId, c, now));
+    await db.batch([batch[0], ...batch.slice(1)]);
   }
 
   // Alerts are not evaluated here; alert-run.server.ts runs them on the recovery tick.
@@ -246,7 +231,7 @@ export async function runIntelligenceAiForAllAccounts(
       results.push({
         accountId: id,
         customersScored: 0,
-        error: err instanceof Error ? err.message : "run failed",
+        error: errorMessage(err),
       });
       console.error(`intelligence run failed for account ${id}:`, errorMessage(err));
     }

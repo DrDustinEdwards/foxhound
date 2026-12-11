@@ -39,7 +39,6 @@ export interface HealthScoreInput {
 
 /** The score for a customer with no signal away from baseline. Exported so copy that names it reads it. */
 export const HEALTH_SCORE_BASELINE = 70;
-const BASELINE_SCORE = HEALTH_SCORE_BASELINE;
 
 /** The signals the score weighs, keyed by the factor's `signal`, with the words a person reads. Marketing copy
  *  lists the signals from here, and test/product-intelligence.test.ts checks the two sets match. */
@@ -215,7 +214,7 @@ export function computeHealthScore(input: HealthScoreInput): HealthScoreResult {
   ].filter((f): f is HealthFactor => f !== null);
 
   const score = clamp(
-    Math.round(BASELINE_SCORE + factors.reduce((sum, f) => sum + f.deltaPoints, 0)),
+    Math.round(HEALTH_SCORE_BASELINE + factors.reduce((sum, f) => sum + f.deltaPoints, 0)),
     0,
     100,
   );

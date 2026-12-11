@@ -1,11 +1,12 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { accounts, customerContext, type Db } from "~/db";
+import { customerContext, type Db } from "~/db";
 import { getMrrAnalytics } from "~/lib/dashboard/stats.server";
 import { HOUR_MS, INTELLIGENCE_REPORT_HOURLY_LIMIT } from "~/lib/constants";
 import { isWithinRateLimit } from "~/lib/http/rate-limit";
 
 import { writeNarrativeReport } from "./ai-run.server";
+import { accountMoneyCurrency } from "./directory.server";
 import type { GenerateReportError } from "./dashboard";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { narrativeFactsFor, writeIntelligenceNarrative, type NarrativeCustomer } from "./narrative";
@@ -15,7 +16,7 @@ import type { HealthFactor } from "./risk";
 // (ai-run.server.ts), with the scores customer_context already holds rather than a fresh scoring pass. A
 // "YYYY-MM" month, five generations per account per hour, and error codes the page turns into sentences. Only the
 // current month (the facts are today's; a past month's report would describe this month under its name).
-// Regenerate regenerates. The limit is the RATE_LIMITER Durable Object keyed per account, failing open like its
+// The limit is the RATE_LIMITER Durable Object keyed per account, failing open like its
 // other callers: the report is a template and costs nothing to write.
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -48,12 +49,8 @@ export async function generateMonthlyReport(
     return { ok: false, error: "rate_limited" };
   }
 
-  const [account, rows, mrr] = await Promise.all([
-    db
-      .select({ currency: accounts.currency })
-      .from(accounts)
-      .where(eq(accounts.id, accountId))
-      .limit(1),
+  const [currency, rows, mrr] = await Promise.all([
+    accountMoneyCurrency(db, accountId),
     db
       .select({
         id: customerContext.id,
@@ -77,7 +74,7 @@ export async function generateMonthlyReport(
     factors: (r.healthFactors as HealthFactor[] | null) ?? [],
   }));
   const facts = narrativeFactsFor({
-    currency: account[0]?.currency ?? "usd",
+    currency,
     mrrLatest: mrr.latest,
     scored,
   });

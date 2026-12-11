@@ -1,3 +1,5 @@
+import { DAY_MS } from "~/lib/constants";
+
 export type EngagementBand = "green" | "yellow" | "red" | "unknown";
 export type RecoveryBand = "green" | "yellow" | "red" | "unknown";
 export type ValueBand = "high" | "medium" | "low";
@@ -16,7 +18,6 @@ export const ACTIONABLE_RECOMMENDATIONS = [
   "continue_automated_priority",
 ] as const;
 
-const DAY_MS = 86_400_000;
 const ANNUALIZE_MONTHS = 12;
 
 function nonNeg(n: number | null | undefined): number {

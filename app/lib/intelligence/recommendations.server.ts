@@ -30,8 +30,6 @@ export const ENGAGEMENT_WINDOW_DAYS = 30;
 /** A customer's currency, in any customer_context query. The sync leaves customer_context.currency null and reports MRR in the account's currency (signals.ts), so every view falls back to the account's, then USD. */
 export const customerCurrency = sql<string>`coalesce(${customerContext.currency}, (select ${accounts.currency} from ${accounts} where ${accounts.id} = ${customerContext.accountId}), 'usd')`;
 
-/** Named so a later rule change is told apart in the log. */
-
 export interface RecommendationSubject {
   stripeCustomerId: string;
   mrrContributionCents: number;
@@ -112,6 +110,24 @@ function signalCount(signals: unknown, key: "failedPaymentCount" | "recoveredCou
   return typeof v === "number" ? v : 0;
 }
 
+const NO_ENGAGEMENT: EngagementTally = { sent30d: 0, opened30d: 0, lastOpenAtMs: null };
+
+/** One customer's rules, from the account's engagement tallies and every customer's MRR, ascending. */
+function recommendFromTallies(
+  tallies: Map<string, EngagementTally>,
+  subject: RecommendationSubject,
+  accountMrrAscending: number[],
+  nowMs: number,
+): CustomerRecommendation {
+  return recommendCustomer({
+    engagement: { ...(tallies.get(subject.stripeCustomerId) ?? NO_ENGAGEMENT), nowMs },
+    failedPaymentCount: signalCount(subject.recoverySignals, "failedPaymentCount"),
+    recoveredCount: signalCount(subject.recoverySignals, "recoveredCount"),
+    mrrContributionCents: subject.mrrContributionCents,
+    accountMrrAscending,
+  });
+}
+
 /** The rules for every given customer of one account. `subjects` must be every customer on the account, because
  *  the value band is a percentile across all of them. */
 export async function recommendForAccount(
@@ -124,17 +140,7 @@ export async function recommendForAccount(
   const accountMrrAscending = subjects.map((s) => s.mrrContributionCents).sort((a, b) => a - b);
   const out = new Map<string, CustomerRecommendation>();
   for (const s of subjects) {
-    const t = tallies.get(s.stripeCustomerId) ?? { sent30d: 0, opened30d: 0, lastOpenAtMs: null };
-    out.set(
-      s.stripeCustomerId,
-      recommendCustomer({
-        engagement: { ...t, nowMs },
-        failedPaymentCount: signalCount(s.recoverySignals, "failedPaymentCount"),
-        recoveredCount: signalCount(s.recoverySignals, "recoveredCount"),
-        mrrContributionCents: s.mrrContributionCents,
-        accountMrrAscending,
-      }),
-    );
+    out.set(s.stripeCustomerId, recommendFromTallies(tallies, s, accountMrrAscending, nowMs));
   }
   return out;
 }
@@ -170,14 +176,16 @@ export async function recommendOneCustomer(
       .where(eq(customerContext.accountId, accountId)),
     loadEngagementTallies(db, accountId, nowMs, stripeCustomerId),
   ]);
-  const t = tallies.get(stripeCustomerId) ?? { sent30d: 0, opened30d: 0, lastOpenAtMs: null };
-  const result = recommendCustomer({
-    engagement: { ...t, nowMs },
-    failedPaymentCount: signalCount(subject.recoverySignals, "failedPaymentCount"),
-    recoveredCount: signalCount(subject.recoverySignals, "recoveredCount"),
-    mrrContributionCents: subject.mrrContributionCents ?? 0,
-    accountMrrAscending: everyMrr.map((r) => r.mrr ?? 0).sort((a, b) => a - b),
-  });
+  const result = recommendFromTallies(
+    tallies,
+    {
+      stripeCustomerId,
+      mrrContributionCents: subject.mrrContributionCents ?? 0,
+      recoverySignals: subject.recoverySignals,
+    },
+    everyMrr.map((r) => r.mrr ?? 0).sort((a, b) => a - b),
+    nowMs,
+  );
   return { result, currency: subject.currency };
 }
 

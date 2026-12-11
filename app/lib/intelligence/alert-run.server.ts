@@ -30,10 +30,10 @@ import {
   CRITICAL_HEALTH_SCORE_MAX,
   DAY_MS,
   FAILED_PAYMENT_STATUS_ACTIVE,
-  HOUR_MS,
   type AlertMetric,
 } from "~/lib/constants";
 import { getRecoveryStats } from "~/lib/dashboard/stats.server";
+import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 
 import {
@@ -66,11 +66,7 @@ async function computeAlertMetrics(
   nowMs: number,
 ): Promise<Record<AlertMetric, number>> {
   const sevenDaysAgo = new Date(nowMs - 7 * DAY_MS);
-  const fortyEightHoursOut = new Date(nowMs + 48 * HOUR_MS);
-  const openDispute = and(
-    eq(disputes.accountId, accountId),
-    notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
-  );
+  const openDispute = openDisputesWhere(accountId);
   const highRisk = and(
     eq(customerContext.accountId, accountId),
     isNotNull(customerContext.healthScore),
@@ -107,16 +103,7 @@ async function computeAlertMetrics(
       .from(disputes)
       .where(openDispute)
       .groupBy(disputes.currency),
-    db
-      .select({ n: count() })
-      .from(disputes)
-      .where(
-        and(
-          openDispute,
-          isNotNull(disputes.evidenceDeadline),
-          lte(disputes.evidenceDeadline, fortyEightHoursOut),
-        ),
-      ),
+    db.select({ n: count() }).from(disputes).where(disputesDueSoonWhere(accountId, nowMs)),
     db
       .select({
         n: count(),
@@ -138,7 +125,7 @@ async function computeAlertMetrics(
       .limit(2),
   ]);
 
-  // Counts add across currencies; amounts never do (CLAUDE.md, Money writes). A threshold is one number, so an amount alert
+  // Counts add across currencies; amounts never do. A threshold is one number, so an amount alert
   // fires when any one currency's largest total crosses it.
   const totalCount = (rows: { n: number }[]) => rows.reduce((sum, r) => sum + r.n, 0);
   const largestCents = (rows: { cents: number }[]) =>

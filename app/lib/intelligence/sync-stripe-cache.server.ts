@@ -32,9 +32,6 @@ export function cached<T>(
   return pending;
 }
 
-/** Coupons read once per sync run and shared across customers. Retrieved with applies_to and
- *  currency_options (Stripe includes them only on request). A coupon that cannot be retrieved (a deleted
- *  coupon still discounts its subscriptions) falls back to the embedded object. */
 function couponTermsIn(coupon: Stripe.Coupon, currency: string): CouponTerms {
   const amountOffCents =
     coupon.amount_off === null
@@ -56,6 +53,9 @@ function couponTermsIn(coupon: Stripe.Coupon, currency: string): CouponTerms {
   };
 }
 
+/** Coupons read once per sync run and shared across customers. Retrieved with applies_to and
+ *  currency_options (Stripe includes them only on request). A coupon that cannot be retrieved (a deleted
+ *  coupon still discounts its subscriptions) falls back to the embedded object. */
 export async function resolveDiscounts(
   stripe: Stripe,
   cache: ObjectCache<Stripe.Coupon>,

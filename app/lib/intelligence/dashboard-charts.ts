@@ -13,6 +13,9 @@ import {
   mrrTrendAlt,
   nrrAlt,
   planAlt,
+  type HealthDay,
+  type MovementWeek,
+  type MrrPoint,
   type PlanRow,
 } from "./dashboard";
 
@@ -29,13 +32,8 @@ const CHART_HEIGHTS = { trend: 220, nrr: 180, movement: 240, health: 240 } as co
 const whole = (minor: number, currency: string) => Math.round(toMajorUnits(minor, currency));
 const unit = (currency: string) => currency.toUpperCase();
 
-export interface TrendPoint {
-  at: Date;
-  totalMrrCents: number;
-}
-
 export function drawMrrTrend(
-  points: readonly TrendPoint[],
+  points: readonly MrrPoint[],
   currency: string,
   width: number,
   fit: ChartFit = {},
@@ -92,15 +90,6 @@ export function drawNrr(points: readonly NrrPoint[], width: number, fit: ChartFi
   });
 }
 
-export interface MovementPoint {
-  at: Date;
-  newMrrCents: number;
-  expansionMrrCents: number;
-  reactivationMrrCents: number;
-  contractionMrrCents: number;
-  churnMrrCents: number;
-}
-
 /** The five series in legend order. */
 const MOVEMENT_SERIES = ["New", "Expansion", "Reactivation", "Contraction", "Churn"] as const;
 const MOVEMENT_COLORS: Record<(typeof MOVEMENT_SERIES)[number], string> = {
@@ -112,7 +101,7 @@ const MOVEMENT_COLORS: Record<(typeof MOVEMENT_SERIES)[number], string> = {
 };
 
 /** Whole units of the account currency, contraction and churn as negatives. */
-function movementRows(points: readonly MovementPoint[], currency: string) {
+function movementRows(points: readonly MovementWeek[], currency: string) {
   return points.flatMap((p) => [
     { Week: p.at, series: "New", amount: whole(p.newMrrCents, currency) },
     { Week: p.at, series: "Expansion", amount: whole(p.expansionMrrCents, currency) },
@@ -123,7 +112,7 @@ function movementRows(points: readonly MovementPoint[], currency: string) {
 }
 
 export function drawMovement(
-  points: readonly MovementPoint[],
+  points: readonly MovementWeek[],
   currency: string,
   width: number,
   fit: ChartFit = {},
@@ -182,13 +171,6 @@ export function drawPlans(
     height: planChartHeight(rows.length),
     ...fit,
   });
-}
-
-export interface HealthDay {
-  date: string;
-  atRisk: number;
-  watch: number;
-  healthy: number;
 }
 
 const HEALTH_SERIES = ["High risk", "Medium risk", "Healthy"] as const;

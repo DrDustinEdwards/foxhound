@@ -4,6 +4,7 @@
 
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { DAY_MS } from "~/lib/constants";
 
 import type { CustomerRecommendation, RecommendedAction } from "./recommend";
 
@@ -67,8 +68,6 @@ export function bannerHeadline(action: RecommendedAction, surface: BannerSurface
         : "Continue automated recovery: signals worth knowing";
   }
 }
-
-const DAY_MS = 86_400_000;
 
 export function engagementEvidence(e: CustomerRecommendation["engagement"], nowMs: number): string {
   if (e.band === "unknown") return "Engagement: unknown (fewer than 3 emails sent in last 30 days)";

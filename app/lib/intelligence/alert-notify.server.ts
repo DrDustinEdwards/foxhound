@@ -81,7 +81,7 @@ function customerWord(count: number): string {
 }
 
 /** The critical customers alert's subject and body; the bold first line is the notice's title. "of 33 or below"
- *  matches the `health_score <= 33` check, and no em dash is used (monthly.server.ts). Pure. */
+ *  matches the `health_score <= 33` check. */
 export function criticalCustomersContent(
   count: number,
   baseUrl: string,
