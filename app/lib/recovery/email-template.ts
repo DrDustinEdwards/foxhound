@@ -72,6 +72,7 @@ const STEP_TEMPLATES: Record<string, { subject: string; body: (v: StepTemplateVa
         `<p>${v.senderName}</p>`,
       ].join("\n"),
   },
+  // Day 14 does not claim the update restores the account: finalizeCardUpdateSession only saves the new card as the default and charges nothing.
   email_day14: {
     subject: "Two weeks since your payment failed",
     body: (v) =>
@@ -82,7 +83,6 @@ const STEP_TEMPLATES: Record<string, { subject: string; body: (v: StepTemplateVa
         `<p>${v.senderName}</p>`,
       ].join("\n"),
   },
-  // Day 14 does not claim the update restores the account: finalizeCardUpdateSession only saves the new card as the default and charges nothing.
   email_day30: {
     subject: "Final notice on your account",
     body: (v) =>

@@ -44,12 +44,6 @@ const DIGEST_SENDER_FALLBACK = "Foxhound";
 
 const DIGEST_FROM_NAME = "Foxhound";
 
-/**
- * Whether the recommendations button is shown: true only while routes.ts serves the page it opens.
- * A test holds the two equal.
- */
-const DIGEST_RECOMMENDATIONS_LIVE = true;
-
 export function resolveDigestCurrency(
   recovered: { currency: string | null }[],
   failed: { currency: string | null }[],
@@ -65,12 +59,8 @@ export function resolveDigestCurrency(
   return failed[0]?.currency ?? "usd";
 }
 
-/**
- * Intelligence is on for every account, so it is always `platform`. The date is formatted in UTC.
- */
-function digestSubject(input: { now: Date }): string {
-  const date = formatDate(input.now, { year: false });
-  return `Your weekly platform report: ${date}`;
+function digestSubject(now: Date): string {
+  return `Your weekly platform report: ${formatDate(now, { year: false })}`;
 }
 
 function row(label: string, value: string): Block {
@@ -113,17 +103,14 @@ function intelligenceSection(input: DigestInput): Block[] {
       ),
     );
   }
-  if (DIGEST_RECOMMENDATIONS_LIVE) {
-    out.push({
-      type: "button",
-      label: "View recommendations \u2192",
-      url: `${input.baseUrl}/intelligence/recommendations`,
-    });
-  }
+  out.push({
+    type: "button",
+    label: "View recommendations \u2192",
+    url: `${input.baseUrl}/intelligence/recommendations`,
+  });
   return out;
 }
 
-/** Pure. */
 function buildDigestBlocks(input: DigestInput): Block[] {
   const rate = percent(input.totalRecovered, input.totalFailed);
   const weekEnding = formatDate(input.now, { style: "weekday" });
@@ -165,7 +152,7 @@ export function digestContent(input: DigestInput): {
 } {
   return {
     fromName: DIGEST_FROM_NAME,
-    subject: digestSubject(input),
+    subject: digestSubject(input.now),
     blocks: buildDigestBlocks(input),
     footerNote: recoveryFooterNote(
       input.senderName?.trim() || DIGEST_SENDER_FALLBACK,

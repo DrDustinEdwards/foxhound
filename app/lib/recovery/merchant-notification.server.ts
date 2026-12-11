@@ -8,12 +8,10 @@ import type { EmailJobResult } from "~/lib/email/dispatch";
 import { recoveryFooterNote, type EmailNotice } from "~/lib/email/templates";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { customerLine } from "~/lib/recovery/payment-kind";
-
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// THE MERCHANT RECOVERY NOTIFICATION. TRIGGER: the same event, at the same point. The caller passes
-// that flag; this module is only ever reached when the recovery genuinely just transitioned. IT
-// RUNS AFTER THE MONEY WRITE HAS COMMITTED AND CHANGES NOTHING ABOUT IT. recordOutcome and the
-// recovery batch are untouched: this reads three rows and sends mail.
+
+// The merchant's recovery notice, and the path every merchant notice takes. It is reached only once a recovery
+// has just been recorded, after the money write commits, and it only reads and sends.
 
 const RECOVERY_NOTIFY_TEMPLATE = "merchant_recovery_notify";
 
@@ -24,9 +22,7 @@ export interface RecoveryNotificationContext {
   failedPaymentId: string;
 }
 
-/**
- * Why nothing was sent, or what happened when something was. THE `skipped` REASONS ARE THE POINT.
- */
+/** Why nothing was sent, or what happened when something was. */
 export type RecoveryNotificationOutcome =
   | { kind: "sent"; result: EmailJobResult }
   | { kind: "skipped"; reason: "not_found" | "no_recipient" | "disabled" }
@@ -98,10 +94,7 @@ interface MerchantNoticeSpec {
   ) => ReturnType<typeof recoveryNotifyContent>;
 }
 
-/**
- * RECIPIENT: `accounts.notification_email` ONLY. Reproduced rather than improved, because inventing
- * a fallback would email an address the merchant never nominated for this.
- */
+/** The recipient is `accounts.notification_email` only: never an address the merchant did not name for this. */
 async function loadNotificationData(
   db: Db,
   ctx: RecoveryNotificationContext,

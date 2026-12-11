@@ -8,11 +8,8 @@ import {
   type RecoveryNotificationOutcome,
 } from "./merchant-notification.server";
 
-// THE SEQUENCE-COMPLETE NOTIFICATION. IT IS THE MIRROR OF THE RECOVERY NOTIFICATION and shares its
-// machinery deliberately: the same From identity, the same amount formatter, the same merchant
-// audience, the same discriminated outcome, the same "never throws". A payment the webhook already
-// flipped to `recovered` is therefore never a candidate here, so a sequence that ends by recovery
-// gets that notice and never this one.
+// The merchant's notice that a sequence ended unrecovered, sent through the recovery notice's path
+// (merchant-notification.server.ts). A sequence that ends by recovery gets that notice, never this one.
 
 const SEQUENCE_COMPLETE_TEMPLATE = "merchant_sequence_complete";
 
@@ -29,10 +26,7 @@ function sequenceCompleteSubject(data: {
   return `Recovery sequence ended: ${formatNotifyAmount(data.amountCents, data.currency)} from ${data.customerLabel} was not recovered`;
 }
 
-/**
- * Both sides plan steps out to `email_day30`, and Foxhound's `revoked` schedule is a single email.
- * PLAIN STRINGS, NOT MARKUP.
- */
+/** Plain strings, not markup. */
 function sequenceCompleteBody(data: {
   amountCents: number;
   currency: string;

@@ -2,8 +2,7 @@ import type { Block } from "capsomer/email";
 
 import type { ExpiringCardAlertReason } from "~/db/schema";
 
-// Pure: no env, no database, no clock. That is the opposite of the two merchant notices (sessions
-// 47 and 48), which carry none of them.
+// The customer's expiring-card and no-payment-method emails. Pure: no env, no database, no clock.
 
 export const EXPIRING_CARD_TEMPLATE = "expiring_card_alert";
 
@@ -34,11 +33,7 @@ export function expiringCardSubject(input: {
   return `Action required: Your ${brand} card ending in ${last4} is expiring`;
 }
 
-/**
- * The send seam renders them on Capsomer's email component, which writes the HTML part and the
- * plain-text part from the same blocks and escapes every value, so a customer name from Stripe is
- * shown exactly as written and never read as markup.
- */
+/** The email's blocks, which Capsomer's email component renders and escapes, so a name is never read as markup. */
 export function buildExpiringCardEmail(input: ExpiringCardCopyInput): Block[] {
   const customerName = input.customerName || EXPIRING_CARD_FALLBACKS.customerName;
   const brand = input.cardBrand || EXPIRING_CARD_FALLBACKS.cardBrand;
@@ -67,12 +62,9 @@ export function buildExpiringCardEmail(input: ExpiringCardCopyInput): Block[] {
   ];
 }
 
-// THE NO-PAYMENT-METHOD VARIANT, for a 'no_payment_method' row: a trialing customer with nothing
-// set up to pay when the trial converts. The card copy above would be untrue for it (there is no
-// card, and nothing is expiring), so this is the same letter with only the facts changed. "Set up
-// to pay for your subscription", not "on file": the check reads the defaults Stripe charges, so a
-// customer may have a saved card that is simply not the default, and the copy says only what was
-// checked.
+// The no-payment-method letter, for a trialing customer with nothing set up to pay when the trial converts. "Set
+// up to pay for your subscription", not "on file": the check reads the defaults Stripe charges, and a customer may
+// have a saved card that is not the default.
 
 export interface NoPaymentMethodCopyInput {
   customerName: string | null;

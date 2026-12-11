@@ -10,20 +10,12 @@ import {
   type BulkActionResult,
 } from "./bulk-results";
 
-// Bulk actions: THE WHOLE LAYER IS FAN-OUT AND
-// AGGREGATION. Every per-payment semantic, precondition, refusal reason, idempotency key and
-// money-path guarantee already belongs to dispatchManualAction and is left exactly where it is:
-// this module calls it once per id and collects what it says. One call per id rather than one
-// batched write, because ten payments are ten independent operations and a merchant does
-// not want nine good ones rolled back by the tenth.
+// Bulk actions are fan-out and aggregation only: every per-payment rule belongs to dispatchManualAction, called
+// once per id, so ten payments are ten independent operations and one failure rolls back none of the others.
 
 /**
- * Run `task` over `items` with at most `limit` in flight. The repo carries NO concurrency utility
- * (measured across app/: every "concurrent" occurrence is a comment about a database race, never a
- * limiter), so this is new rather than reused, and the number is reported for ratification rather
- * than claimed as convention. The per-account money-write DO already serializes the commits, so
- * raising concurrency buys nothing on the write path; what it would widen is the read phase and the
- * peak subrequest burst inside one Worker invocation.
+ * Run `task` over `items` with at most `limit` in flight. The money-write DO serializes the commits anyway; the
+ * limit bounds the reads and the subrequest burst inside one Worker invocation.
  */
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
@@ -55,10 +47,9 @@ export interface RunBulkActionInput {
 }
 
 /**
- * Fan one intent out over many payments and report what happened to each. THREE THINGS ARE REFUSED
- * WHOLE, before any payment is touched, and all three are enforced HERE and not only in the
- * browser, because a hand crafted POST is exactly the case a client-side control cannot cover. It
- * is never trimmed to the first hundred, which would mutate a set the merchant never chose.
+ * Fan one intent out over many payments and report what happened to each. An unknown intent, an empty set and a
+ * set over the ceiling are refused whole, here and not only in the browser, before any payment is touched; a set
+ * is never trimmed, which would act on payments the merchant never chose.
  */
 export async function runBulkAction(
   input: RunBulkActionInput,

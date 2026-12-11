@@ -7,20 +7,15 @@ import { PLAIN_WRITING_PROMPT } from "~/lib/ai/plain-writing";
 import { generateGuardedCopy, type EmailCopy } from "./email-generation";
 import { voiceSampleLines } from "./voice-samples";
 
-// THE WIN-BACK AI HALF. IT IS A SEPARATE BUILDER, NOT THE DUNNING SCAFFOLD. THE VOICE IS THE
-// GENERAL ONE, AND ONLY THAT.
+// The win-back emails' generated copy: its own prompt, not the dunning one, in the merchant's general voice only.
 
-/**
- * Step 3 is the "last chance, no pressure" line the brief asks about. THE DELAY IS THE STEP'S OWN,
- * not a typed literal (a truthfulness fix).
- */
+/** Each step's place and tone. The delay the prompt names is the step's scheduled one. */
 const STEP_DESCRIPTIONS: Record<number, { which: string; tone: string }> = {
   1: { which: "first", tone: "warm, empathetic, not pushy" },
   2: { which: "second", tone: "share value, mention improvements" },
   3: { which: "final", tone: "last chance, no pressure" },
 };
 
-/** Pure. */
 function describeWinbackDelay(offsetHours: number): string {
   const hours = Math.max(0, Math.round(offsetHours));
   if (hours >= 24 && hours % 24 === 0) {
@@ -54,10 +49,6 @@ export interface WinbackPromptInput {
   resubscribeUrl: string;
 }
 
-/**
- * The line is dropped rather than recoloured, because a style instruction naming colors Foxhound
- * does not have would ask the model for the wrong thing.
- */
 export function buildWinbackPrompt(input: WinbackPromptInput): string {
   const description = describeStep(input.stepNumber, input.offsetHours);
   return [

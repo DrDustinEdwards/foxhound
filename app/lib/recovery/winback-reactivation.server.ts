@@ -7,7 +7,7 @@ import { recordOutcome } from "~/lib/engine/outcomes";
 
 import { WINBACK_STATUS } from "./winback";
 
-// Class (c).
+// A win-back reactivation, recorded from the Checkout Session Stripe reports back through the webhook.
 
 /** The statuses a reactivation may claim FROM. `exhausted` is included because
  *  step 3's own send flips the sequence terminal, so the customer who acts on
@@ -43,9 +43,7 @@ async function loadReactivatableSequence(
     .from(winBackSequences)
     .where(and(eq(winBackSequences.id, sequenceId), eq(winBackSequences.accountId, accountId)))
     .limit(1);
-  const row = rows[0];
-  if (!row || row.accountId === null) return null;
-  return { ...row, accountId: row.accountId };
+  return rows[0] ?? null;
 }
 
 /** THE CLAIM. Returns whether this call took the claim. */
@@ -97,10 +95,7 @@ export type ReactivationOutcome =
   | { status: "already_handled"; sequenceId: string }
   | { status: "duplicate"; sequenceId: string };
 
-/**
- * A DISCRIMINATED OUTCOME, never null: a deliberate refusal and a swallowed failure must not look
- * alike.
- */
+/** Claim the sequence and record the outcome. Never null, so a refusal and a swallowed failure cannot look alike. */
 export async function reactivateWinbackSequence(
   env: Env,
   input: { accountId: string; sequenceId: string; now: Date },

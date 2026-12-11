@@ -42,7 +42,6 @@ import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import { countFailuresByCustomer } from "~/lib/recovery/dashboard-queries.server";
 import { BULK_RESULT_DISMISS_MS, bulkResultClearsItself } from "~/lib/recovery/payments-list";
 import { paymentStepLabel } from "~/lib/recovery/payments-list.server";
-import { showingCountFor } from "~/lib/recovery/payments-stats";
 import { recoveryRateClassNameOrNull } from "~/lib/dashboard/recovery-rate";
 import { allVisibleSelected, visibleSelection } from "capsomer/behavior/bulk-bar";
 import type { loader as appShellLoader } from "~/layouts/app-shell";
@@ -66,7 +65,7 @@ import {
   PaymentsPager,
   PaymentsTable,
 } from "~/components/payments-list-parts";
-import { exportHref } from "~/lib/recovery/payments-page";
+import { countFor, exportHref } from "~/lib/recovery/payments-page";
 import { BULK_INTENTS } from "~/lib/recovery/bulk-copy";
 import { PaymentsFilters } from "~/components/payments-filters";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -160,14 +159,14 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 /** The bulk POST target. Nothing the browser sends is trusted: every id is re-derived through dispatchManualAction's own account-scoped read and per-intent preconditions, one payment and one key at a time, so an unowned id answers not_found exactly as it would singly. A submission over the ceiling is refused whole. */
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env, auth, db } = accountScope(context);
+  const { env, db, accountId } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
   const intent = String(form.get("intent") ?? "");
   const ids = form.getAll("ids").map(String).filter(Boolean);
 
   const outcome = await runBulkAction({
     db,
-    accountId: auth.membership.accountId,
+    accountId,
     intent,
     ids,
     commit: moneyWriteCommit(env),
@@ -242,7 +241,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
   }
 
   const cards: { label: string; value: string; className?: string }[] = [
-    { label: "Showing", value: String(showingCountFor(globalCounts, filters.status)) },
+    { label: "Showing", value: String(countFor(globalCounts, filters.status)) },
     { label: "Active", value: String(globalCounts.active), className: "fh-brand" },
     { label: "Recovered", value: String(globalCounts.recovered), className: "fh-green" },
     { label: "Canceled", value: String(globalCounts.cancelled), className: "fh-quiet" },

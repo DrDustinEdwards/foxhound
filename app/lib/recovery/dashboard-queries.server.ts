@@ -1,6 +1,7 @@
-// Dashboard read models split out of queries.server.ts: recent failures and their outcomes,
-// win-back counts, onboarding and connection summaries, ROI, deliverability and upcoming steps.
-// Account-scoped and read-only, like the rest of the recovery queries.
+// Dashboard read models: recent failures and their outcomes, win-back counts, onboarding and connection summaries,
+// ROI, deliverability and upcoming steps. Account-scoped and read-only. A windowed query takes a cutoff (null is
+// all time), so the same functions serve the range the dashboard follows and its fixed 30 days
+// (app/lib/dashboard/recovery-window.server.ts composes them).
 
 import {
   and,
@@ -39,11 +40,6 @@ import {
 import { BILLABLE_ATTRIBUTION_KINDS, type DeclineCategory } from "~/lib/constants";
 import { SUPPRESSION_REASON } from "~/lib/email/events";
 import { type FailedPaymentRow } from "./queries.server";
-
-// Dashboard window read model. Every query here is called with an optional cutoff (null = all
-// time), so the SAME functions serve both the range-following and the always-30d call the dashboard
-// makes in parallel (app/lib/dashboard/recovery-window.server.ts composes them; this file only owns
-// the SQL).
 
 const RECENT_FAILED_PAYMENTS_LIMIT = 8;
 
@@ -200,7 +196,6 @@ export async function listExecutedEmailSteps(
       executedAt: recoverySteps.executedAt,
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
-      clickSuspectReason: recoverySteps.clickSuspectReason,
     })
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
@@ -294,20 +289,22 @@ export async function getConnectionSummary(
   db: Db,
   accountId: string,
 ): Promise<ConnectionSummary | null> {
-  const [account] = await db
-    .select({ name: accounts.name, mrrEstimateCents: accounts.mrrEstimateCents })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .limit(1);
-  const [connection] = await db
-    .select({
-      stripeUserId: stripeConnections.stripeUserId,
-      connectedAt: stripeConnections.connectedAt,
-      lastWebhookAt: stripeConnections.lastWebhookAt,
-    })
-    .from(stripeConnections)
-    .where(activePrimaryConnectionWhere(accountId))
-    .limit(1);
+  const [[account], [connection]] = await Promise.all([
+    db
+      .select({ name: accounts.name, mrrEstimateCents: accounts.mrrEstimateCents })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .limit(1),
+    db
+      .select({
+        stripeUserId: stripeConnections.stripeUserId,
+        connectedAt: stripeConnections.connectedAt,
+        lastWebhookAt: stripeConnections.lastWebhookAt,
+      })
+      .from(stripeConnections)
+      .where(activePrimaryConnectionWhere(accountId))
+      .limit(1),
+  ]);
   if (!connection) return null;
   return {
     name: account?.name ?? null,

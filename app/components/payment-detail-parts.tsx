@@ -215,7 +215,7 @@ export function PaymentFactPanels({
   return (
     <div className="fh-payment-panels">
       <Panel title="Decline details">
-        <dl className="">
+        <dl>
           <DetailRow
             label="Category"
             value={declineWord(failedPayment.declineCategory)}
@@ -268,7 +268,7 @@ export function PaymentFactPanels({
             {failedPayment.customerEmail === "" ? `${NO_CUSTOMER_EMAIL}.` : "No emails sent yet"}
           </p>
         ) : (
-          <dl className="">
+          <dl>
             <DetailRow label="Emails sent" value={String(emailSteps.length)} />
             <DetailRow
               label="Opened"
@@ -295,7 +295,7 @@ export function PaymentFactPanels({
             <p className="fh-payment-links-title fh-tiny fh-medium fh-quiet">
               Previous failures ({previousFailures.length})
             </p>
-            <ul className="">
+            <ul>
               {previousFailures.map((p) => (
                 <li key={p.id}>
                   <a href={`/recovery/payments/${p.id}`} className="fh-payment-link">

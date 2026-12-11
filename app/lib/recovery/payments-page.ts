@@ -3,6 +3,7 @@ import type {
   AmountBounds,
   FailedPaymentPageSize,
   FailedPaymentSort,
+  PaymentStatusCounts,
 } from "~/lib/recovery/queries.server";
 import { buildPaymentParams } from "~/lib/recovery/payment-filters";
 import { PAYMENTS_DEFAULT_PAGE_SIZE } from "~/lib/recovery/payments-list";
@@ -65,20 +66,15 @@ export const STATUS_PILLS = [
   { value: "failed_unrecovered", label: "Failed" },
 ] as const;
 
-export interface PillCounts {
-  all: number;
-  active: number;
-  recovered: number;
-  failedUnrecovered: number;
-  cancelled: number;
-}
+export type PillCounts = PaymentStatusCounts;
 
-export function countFor(pillCounts: PillCounts, value: string): number {
-  if (value === "") return pillCounts.all;
-  if (value === "active") return pillCounts.active;
-  if (value === "recovered") return pillCounts.recovered;
-  if (value === "cancelled") return pillCounts.cancelled;
-  return pillCounts.failedUnrecovered;
+/** The count for a status filter value; every payment for "" or a value that is not a status. */
+export function countFor(counts: PaymentStatusCounts, status: string): number {
+  if (status === "active") return counts.active;
+  if (status === "recovered") return counts.recovered;
+  if (status === "cancelled") return counts.cancelled;
+  if (status === "failed_unrecovered") return counts.failedUnrecovered;
+  return counts.all;
 }
 
 export const DATE_RANGES: { value: PaymentTimeRange; label: string }[] = [

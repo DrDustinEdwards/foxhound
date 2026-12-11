@@ -1,7 +1,5 @@
 import { dayKey } from "@dustinedwards/site-runtime/time";
-import { getDb } from "~/db";
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { accountScope } from "~/lib/auth/context";
 import { csvResponse } from "@dustinedwards/site-runtime/csv";
 import { buildPaymentsCsv } from "~/lib/recovery/payments-csv";
 import { listFilteredFailedPayments, readPaymentFilters } from "~/lib/recovery/queries.server";
@@ -12,10 +10,7 @@ import type { Route } from "./+types/export";
 // /recovery/payments/export.csv writes the rows on screen, so it re-runs the list's own filters, sort, page and page size, server side and scoped to the signed-in account. "All" as the page size exports every matching row. Columns: app/lib/recovery/payments-csv.ts.
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const auth = context.get(authContext);
-  const db = getDb(env);
-  const accountId = auth.membership.accountId;
+  const { db, accountId } = accountScope(context);
   const nowMs = Date.now();
 
   const { filters } = await readPaymentFilters(

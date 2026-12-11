@@ -1,6 +1,6 @@
 import type { Block } from "capsomer/email";
 
-// Pure: no env, no database, no clock. THESE ARE THE FALLBACK HALF.
+// The win-back emails' fixed copy, sent when generation cannot be used. Pure: no env, no database, no clock.
 
 export const WINBACK_TEMPLATE = "winback";
 
@@ -80,10 +80,8 @@ function applyWinbackTemplate(source: string, vars: Record<string, string>): str
 }
 
 /**
- * The send seam renders them on Capsomer's email component, which writes the HTML part and the
- * plain-text part from the same blocks and escapes every value, so a customer name from Stripe is
- * shown exactly as written and never read as markup. THE BUTTON'S TARGET is Foxhound's /p/:token
- * resubscribe page, which opens Stripe Checkout, rather than a billing portal session.
+ * The email's blocks, which Capsomer's email component renders and escapes, so a name is never read as markup.
+ * The button opens Foxhound's /p/:token resubscribe page, which opens Stripe Checkout.
  */
 export function buildWinbackEmail(input: WinbackCopyInput): Block[] {
   const template = templateFor(input.stepNumber);

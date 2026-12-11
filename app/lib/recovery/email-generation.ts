@@ -91,7 +91,7 @@ export function hardStripTimingWords(text: string): string {
   return parts.join("").trim();
 }
 
-/** Layers 3 and 4 for one generated email, shared by both seams; what still leaks is hard-stripped. */
+/** One rewrite when the subject has a timing word, then a hard strip of whatever timing word still leaks. */
 async function applyTimingWordGuard(
   first: EmailCopy,
   retry: (instruction: string) => Promise<EmailCopy>,
@@ -384,10 +384,6 @@ export function buildUserPrompt(input: GenerateEmailInput): string {
     .join("\n");
 }
 
-/**
- * Generate dunning copy via Sonnet. The caller is responsible for the quality gate and for
- * `applyCustomBody`.
- */
 /** The exact prompt pair `generateDunningEmail` sends. */
 export function buildPrompts(input: GenerateEmailInput): { system: string; user: string } {
   return {
@@ -442,6 +438,7 @@ export async function generateGuardedCopy(
   return finishCopy(copy, input.samples, input.url);
 }
 
+/** Generate dunning copy. The caller runs the quality gate and `applyCustomBody`. */
 export function generateDunningEmail(
   env: Env,
   input: GenerateEmailInput,

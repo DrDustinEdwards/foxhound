@@ -33,10 +33,6 @@ export interface TriggerDeps {
   runEmail: (ctx: EmailStepContext) => Promise<EmailStepResult>;
 }
 
-/**
- * The IO the resend intent needs. One seam, so the send path is drivable in
- * tests without a Workers runtime and the dispatcher never touches `Env`.
- */
 export interface ResendSendInput {
   accountId: string;
   recoveryStepId: string;
@@ -46,6 +42,7 @@ export interface ResendSendInput {
   now: Date;
 }
 
+/** The IO the resend intent needs, injected for the same reason. */
 export interface ResendDeps {
   send: (input: ResendSendInput) => Promise<EmailJobResult>;
 }
@@ -75,7 +72,6 @@ async function resendSender(
   return { senderName: rows[0]?.senderName ?? null, replyTo: rows[0]?.replyTo ?? null };
 }
 
-/** Pure. */
 export function resendFooterNote(senderName: string | null | undefined, year: number): string {
   return `\u00a9 ${year} ${footerSenderName(senderName)}`;
 }
