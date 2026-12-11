@@ -1,0 +1,1 @@
+ALTER TABLE `stripe_app_link_claims` ADD `session_id` text;

@@ -11,9 +11,11 @@ import { NARRATIVE_FIELD, evidenceFieldLabel } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail } from "~/lib/disputes/queries.server";
+import { openPath } from "~/lib/nav/open-path";
 import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
 import { paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
+import { EMAIL_SKIPPED_SENDS_OFF } from "~/lib/recovery/step-state";
 import type { DisputeState } from "~/lib/constants";
 
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
@@ -31,6 +33,10 @@ const PANEL_ROWS = 10;
 
 const iso = (at: Date | null) => (at ? at.toISOString() : null);
 
+/** An email step that ran and mailed nothing: the send failed, or the account's customer emails are off (every test
+ *  account's are). */
+const NOT_SENT: string[] = ["email_failed", EMAIL_SKIPPED_SENDS_OFF];
+
 /** A step as the panel lists it: retries and emails by what happened, a pending one as scheduled. A click the
  *  scanner check doubted reads as an open. */
 export function panelStep(s: RecoveryStepRow): PanelStep {
@@ -46,7 +52,7 @@ export function panelStep(s: RecoveryStepRow): PanelStep {
   if (r === "retry_succeeded") outcome = "Paid";
   else if (r.startsWith("retry_skipped_")) outcome = "Skipped";
   else if (r.startsWith("retry_")) outcome = "Declined";
-  else if (r === "email_failed") outcome = "Not sent";
+  else if (NOT_SENT.includes(r)) outcome = "Not sent";
   else if (r.startsWith("email_"))
     outcome =
       s.clickedAt && !s.clickSuspectReason
@@ -117,13 +123,14 @@ async function recoveriesWhere(
       amountCents: r.amountCents,
       currency: r.currency,
       detectedAt: r.detectedAt.toISOString(),
-      stepsSent: own.length - waiting.length,
+      stepsSent: own.filter((s) => s.executedAt !== null && !NOT_SENT.includes(s.result ?? ""))
+        .length,
       stepsTotal: own.length,
       nextStepAt:
         r.status === "active" && waiting.length > 0 ? new Date(waiting[0]!).toISOString() : null,
       recoveredCents: paid?.cents ?? null,
       recoveredAt: iso(paid?.at ?? null),
-      path: `/recovery/payments/${r.id}`,
+      path: openPath(accountId, `/recovery/payments/${r.id}`),
       steps: own.map(panelStep).sort((a, b) => a.at.localeCompare(b.at)),
     };
   });
@@ -166,7 +173,7 @@ async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<Pan
     currency: d.currency,
     reason: d.reason,
     evidenceDeadline: iso(d.evidenceDeadline),
-    path: `/disputes/${d.id}`,
+    path: openPath(accountId, `/disputes/${d.id}`),
   }));
 }
 

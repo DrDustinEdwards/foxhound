@@ -50,8 +50,13 @@ const sandbox = { stripeAccountId: "acct_sandbox", livemode: false };
 let sqlite: Database.Database;
 
 /** The whole link: the person asks on the page, then the app confirms. */
-async function linkInstall(userId: string, active: string | null, install: typeof live) {
-  await requestLink(env, userId, active, install, SEALED);
+async function linkInstall(
+  userId: string,
+  active: string | null,
+  install: typeof live,
+  sessionId: string | null = null,
+) {
+  await requestLink(env, userId, active, install, SEALED, sessionId);
   return confirmLink(env, install, CONFIRMER);
 }
 
@@ -194,6 +199,24 @@ describe("linking", () => {
         .prepare("SELECT user_id, role FROM account_members WHERE account_id = ?")
         .get(accountId),
     ).toEqual({ user_id: "u_owner", role: "owner" });
+  });
+
+  it("moves the session that asked to the linked account, and no other session", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO session (id, expires_at, token, updated_at, user_id, active_account_id) VALUES ('s_asked', 9e12, 't1', 1000, 'u_owner', 'a1'), ('s_phone', 9e12, 't2', 1000, 'u_owner', 'a1'), ('s_member', 9e12, 't3', 1000, 'u_member', 'a1')",
+      )
+      .run();
+    const { accountId } = (await linkInstall("u_owner", "a1", sandbox, "s_asked")) as {
+      accountId: string;
+    };
+    expect(
+      sqlite.prepare("SELECT id, active_account_id AS active FROM session ORDER BY id").all(),
+    ).toEqual([
+      { id: "s_asked", active: accountId },
+      { id: "s_member", active: "a1" },
+      { id: "s_phone", active: "a1" },
+    ]);
   });
 
   it("brings a reinstalled test install back to the test account it left, and never to another person's", async () => {

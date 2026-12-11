@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 
 import { accounts, disputes, failedPayments, recoveredPayments, recoverySteps } from "~/db";
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
@@ -112,7 +113,7 @@ describe("the Stripe App's detail panels", () => {
       nextStepAt: new Date(AT.getTime() + 2 * DAY).toISOString(),
       recoveredCents: null,
       recoveredAt: null,
-      path: "/recovery/payments/fp_new",
+      path: "/open?account=acc_1&to=%2Frecovery%2Fpayments%2Ffp_new",
       steps: [
         { label: "Card retry", at: AT.toISOString(), outcome: "Done" },
         {
@@ -127,6 +128,13 @@ describe("the Stripe App's detail panels", () => {
         },
       ],
     });
+
+    // A step that ran with the account's emails off is not counted as sent.
+    await db
+      .update(recoverySteps)
+      .set({ stepType: "email_day1", result: "email_skipped_sends_off" })
+      .where(eq(recoverySteps.id, "s1"));
+    expect(await invoicePanel(db, "acc_1", "in_1")).toMatchObject({ stepsSent: 0, stepsTotal: 3 });
   });
 
   it("says how each step went, and reads a doubted click as an open", () => {
@@ -154,6 +162,8 @@ describe("the Stripe App's detail panels", () => {
       outcome({ stepType: "retry_day2", result: "retry_skipped_stripe_retrying" }).outcome,
     ).toBe("Skipped");
     expect(outcome({ result: "email_failed" }).outcome).toBe("Not sent");
+    // A test account's emails are off: the step ran and mailed no one.
+    expect(outcome({ result: "email_skipped_sends_off" }).outcome).toBe("Not sent");
     expect(outcome({ result: "email_sent" }).outcome).toBe("Sent");
     expect(outcome({ result: "email_sent", openedAt: AT }).outcome).toBe("Opened");
     expect(outcome({ result: "email_sent", openedAt: AT, clickedAt: AT }).outcome).toBe("Clicked");
@@ -187,7 +197,7 @@ describe("the Stripe App's detail panels", () => {
         currency: "usd",
         reason: "fraudulent",
         evidenceDeadline: new Date(AT.getTime() + 3 * DAY).toISOString(),
-        path: "/disputes/d_1",
+        path: "/open?account=acc_1&to=%2Fdisputes%2Fd_1",
       },
     ]);
     expect(await customerPanel(db, "acc_1", "cus_none")).toEqual({ recoveries: [], disputes: [] });

@@ -71,6 +71,8 @@ export default [
   // The console is /console and each product's overview is /<product>/dashboard.
   layout("./layouts/app-shell.tsx", { id: "app-shell" }, [
     route("console", "./routes/app/dashboard.tsx"),
+    // A link about one account, from outside the site (app/lib/nav/open-path.ts).
+    route("open", "./routes/app/open.tsx"),
     ...prefix("recovery", [
       route("dashboard", "./routes/app/recovery/index.tsx"),
       ...prefix("payments", [

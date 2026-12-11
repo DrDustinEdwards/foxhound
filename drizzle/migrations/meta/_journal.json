@@ -708,6 +708,13 @@
       "when": 1796964376195,
       "tag": "0104_one_time_emails_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1796980890792,
+      "tag": "0105_link_claim_session",
+      "breakpoints": true
     }
   ]
 }

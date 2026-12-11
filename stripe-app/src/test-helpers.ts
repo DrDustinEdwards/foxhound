@@ -39,7 +39,7 @@ export const unlinked = (pendingEmail: string | null = null, livemode = true) =>
   pendingEmail,
 });
 
-export const linked = { linked: true, livemode: true, accountName: "Acme" };
+export const linked = { linked: true, livemode: true, accountName: "Acme", accountId: "acc_1" };
 
 export const summary = {
   livemode: true,

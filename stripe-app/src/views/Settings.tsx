@@ -2,7 +2,7 @@ import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Box, Link, SettingsView } from "@stripe/ui-extension-sdk/ui";
 
 import { LinkGate } from "../components/LinkPanel";
-import { FOXHOUND_ORIGIN } from "../lib/foxhound";
+import { accountPage } from "../lib/foxhound";
 
 /** Foxhound's own settings pages, where each of these is changed. The app shows the way there; it changes none. */
 export const SETTINGS_PAGES = [
@@ -31,7 +31,7 @@ const Settings = (context: ExtensionContextValue) => (
             {SETTINGS_PAGES.map((page) => (
               <Link
                 key={page.path}
-                href={`${FOXHOUND_ORIGIN}${page.path}`}
+                href={accountPage(status.accountId, page.path)}
                 target="_blank"
                 external
               >

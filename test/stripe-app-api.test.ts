@@ -135,6 +135,7 @@ describe("/api/stripe-app/*", () => {
       linked: true,
       livemode: true,
       accountName: "Acme",
+      accountId: "acc_1",
     });
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
@@ -198,6 +199,7 @@ describe("/api/stripe-app/*", () => {
       linked: true,
       livemode: false,
       accountName: "Acme Co (test)",
+      accountId: expect.any(String),
     });
   });
 
@@ -364,7 +366,11 @@ describe("reviewing and approving a dispute in Stripe", () => {
     const res = await ask("dispute", { dispute_id: "d_1" });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
-      dispute: { id: "d_1", stateLabel: "Pending review", path: "/disputes/d_1" },
+      dispute: {
+        id: "d_1",
+        stateLabel: "Pending review",
+        path: "/open?account=acc_1&to=%2Fdisputes%2Fd_1",
+      },
       narrative: "The customer received the order.",
       fields: [{ label: "Tracking number", value: "1Z999" }],
       files: ["receipt.pdf"],

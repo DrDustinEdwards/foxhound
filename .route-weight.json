@@ -131,6 +131,10 @@
       "budget_bytes": 221500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
+    "routes/app/open": {
+      "budget_bytes": 211000,
+      "reason": "one small panel inside the product console's shell, which is nearly all of its weight"
+    },
     "routes/app/welcome": {
       "budget_bytes": 211000,
       "reason": "product console page, open to visitors in the read-only demo"

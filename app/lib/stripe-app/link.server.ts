@@ -12,6 +12,7 @@ import {
   accountMembers,
   accounts,
   getDb,
+  session,
   stripeAppLinkClaims,
   stripeAppUsers,
   stripeConnections,
@@ -142,7 +143,7 @@ async function linkInstall(
   userId: string,
   activeAccountId: string | null,
   install: AppInstall,
-  claim: { id: string; stripeToken: string },
+  claim: { id: string; stripeToken: string; sessionId: string | null },
   stripeName: string | null,
   now = new Date(),
 ): Promise<LinkResult> {
@@ -219,6 +220,14 @@ async function linkInstall(
     if (isLiveAttachmentConflict(err)) return { ok: false, plan: { kind: "held_elsewhere" } };
     throw err;
   }
+  // The session that asked for this link lands in the account it was made on: a test install's account is new, and
+  // every page the person opens from Stripe next is about it. Their other sessions stay where they are.
+  if (claim.sessionId) {
+    await getDb(env)
+      .update(session)
+      .set({ activeAccountId: accountId })
+      .where(and(eq(session.id, claim.sessionId), eq(session.userId, userId)));
+  }
   return { ok: true, accountId };
 }
 
@@ -230,6 +239,7 @@ export async function requestLink(
   activeAccountId: string | null,
   install: AppInstall,
   stripeToken: string,
+  sessionId: string | null = null,
   now = new Date(),
 ): Promise<LinkPlan> {
   const plan = await planLink(env, userId, activeAccountId, install);
@@ -239,6 +249,7 @@ export async function requestLink(
     livemode: install.livemode,
     userId,
     activeAccountId,
+    sessionId,
     stripeToken,
     createdAt: now,
   };
@@ -248,7 +259,7 @@ export async function requestLink(
     .onConflictDoUpdate({
       target: [stripeAppLinkClaims.stripeUserId, stripeAppLinkClaims.livemode],
       // A new id per request: it is the claim's nonce in the money write's idempotency key.
-      set: { id: crypto.randomUUID(), userId, activeAccountId, stripeToken, createdAt: now },
+      set: { ...claim, id: crypto.randomUUID() },
     });
   return plan;
 }
@@ -266,6 +277,7 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
       id: stripeAppLinkClaims.id,
       userId: stripeAppLinkClaims.userId,
       activeAccountId: stripeAppLinkClaims.activeAccountId,
+      sessionId: stripeAppLinkClaims.sessionId,
       stripeToken: stripeAppLinkClaims.stripeToken,
       email: user.email,
     })

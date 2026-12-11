@@ -22,7 +22,7 @@ export interface PanelRecovery {
   nextStepAt: string | null;
   recoveredCents: number | null;
   recoveredAt: string | null;
-  /** The payment's page in Foxhound. */
+  /** The payment's page in Foxhound, by way of /open so it opens in this account whichever one the person is on. */
   path: string;
   /** Every step of the sequence in date order: what it is, when it ran or will run, and how it went. */
   steps: PanelStep[];

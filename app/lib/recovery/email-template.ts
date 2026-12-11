@@ -182,6 +182,20 @@ function subjectFor(input: TemplateEmailInput): string {
   }
 }
 
+/** The one email for a payment Foxhound never retries: the greeting, these paragraphs (already HTML) and the sign-off. */
+function didNotGoThrough(input: TemplateEmailInput, paragraphs: string[]): EmailCopy {
+  return {
+    subject: `Your payment to ${input.merchantName} did not go through`,
+    bodyHtml: [
+      `Hi ${escapeHtml(orFallback(input.customerName, "there"))},`,
+      ...paragraphs,
+      `Thanks,<br />${escapeHtml(input.merchantName)}`,
+    ]
+      .map((p) => `<p>${p}</p>`)
+      .join(""),
+  };
+}
+
 /**
  * Build the deterministic fallback email. Pure: no env, no model, no clock, so the same input
  * always yields the same copy and it can never fail the way the thing it is backing up fails.
@@ -190,26 +204,16 @@ export function buildTemplateEmail(input: TemplateEmailInput): EmailCopy {
   // An invoice the customer pays by hand: nothing is retried and no card is on file to update, so every step asks
   // for the one thing that settles it, paying the invoice.
   if (input.declineCategory === HAND_PAID_COPY) {
-    return {
-      subject: `Your payment to ${input.merchantName} did not go through`,
-      bodyHtml: [
-        `<p>Hi ${escapeHtml(orFallback(input.customerName, "there"))},</p>`,
-        `<p>The card you used to pay your invoice of ${escapeHtml(input.amountFormatted)} was declined, so the invoice is still open.</p>`,
-        `<p>You can ${link(input.updateUrl, "pay the invoice here")} with another card or payment method.</p>`,
-        `<p>Thanks,<br />${escapeHtml(input.merchantName)}</p>`,
-      ].join(""),
-    };
+    return didNotGoThrough(input, [
+      `The card you used to pay your invoice of ${escapeHtml(input.amountFormatted)} was declined, so the invoice is still open.`,
+      `You can ${link(input.updateUrl, "pay the invoice here")} with another card or payment method.`,
+    ]);
   }
   if (input.declineCategory === ONE_TIME_COPY) {
-    return {
-      subject: `Your payment to ${input.merchantName} did not go through`,
-      bodyHtml: [
-        `<p>Hi ${escapeHtml(orFallback(input.customerName, "there"))},</p>`,
-        `<p>Your payment of ${escapeHtml(input.amountFormatted)} to ${escapeHtml(input.merchantName)} did not go through, so you have not been charged.</p>`,
-        `<p>If you still want to complete it, you can ${link(input.updateUrl, "finish your payment here")}. If you have already paid another way, you can ignore this email.</p>`,
-        `<p>Thanks,<br />${escapeHtml(input.merchantName)}</p>`,
-      ].join(""),
-    };
+    return didNotGoThrough(input, [
+      `Your payment of ${escapeHtml(input.amountFormatted)} to ${escapeHtml(input.merchantName)} did not go through, so you have not been charged.`,
+      `If you still want to complete it, you can ${link(input.updateUrl, "finish your payment here")}. If you have already paid another way, you can ignore this email.`,
+    ]);
   }
   if (hasStepTemplate(input.stepType)) {
     const template = STEP_TEMPLATES[input.stepType as string];

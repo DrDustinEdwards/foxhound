@@ -24,7 +24,10 @@ describe("the settings view", () => {
     expect(wrapper.find(SettingsView)).toContainText("Linked to the Foxhound account “Acme”");
     const links = wrapper.findAll(Link);
     expect(links.map((l) => l.props.href)).toEqual(
-      SETTINGS_PAGES.map((p) => `https://foxhoundapp.com${p.path}`),
+      // Each goes by way of /open, naming the linked account, so it never opens another account's settings.
+      SETTINGS_PAGES.map(
+        (p) => `https://foxhoundapp.com/open?account=acc_1&to=${encodeURIComponent(p.path)}`,
+      ),
     );
     expect(links.every((l) => l.props.target === "_blank")).toBe(true);
     const unnamed = await shown({ status: [{ body: { ...linked, accountName: null } }] });
