@@ -73,6 +73,23 @@ export function afterTransientFailure(
 
 export const EMAIL_SKIPPED_SENDS_OFF = "email_skipped_sends_off";
 
+/** What an executed step's result reads when it did nothing: it was canceled or skipped, its send failed, or it was
+ *  held because the account's customer emails are off (every test account's are). No count of emails sent includes
+ *  one. */
+export const NO_EFFECT_RESULTS: string[] = [
+  "cancelled",
+  "skipped_inactive",
+  "error",
+  "email_failed",
+  EMAIL_SKIPPED_SENDS_OFF,
+];
+
+/** Whether a step ran and took effect: for an email, it mailed the customer. A step that ran and has no result yet
+ *  counts. */
+export function stepTookEffect(step: { executedAt: unknown; result: string | null }): boolean {
+  return step.executedAt !== null && !NO_EFFECT_RESULTS.includes(step.result ?? "");
+}
+
 /** Next state after a PERMANENT send failure: terminal immediately. */
 export function afterPermanentFailure(
   attemptCount: number,

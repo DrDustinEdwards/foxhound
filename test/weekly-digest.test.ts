@@ -153,6 +153,22 @@ describe("the numbers come from the week", () => {
     expect(n.recoveredRevenue).toEqual([{ currency: "usd", cents: 4000 }]);
   });
 
+  it("counts an email only when it mailed the customer", async () => {
+    seedFailed("f_mail", INSIDE);
+    const step = sqlite.prepare(
+      "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, executed_at, result, attempt_count) VALUES (?, ?, 'f_mail', 'email_day1', ?, 1000, ?, ?, 0)",
+    );
+    // A send that failed and one held because the account's emails are off mailed no one.
+    const results = ["email_sent", null, "email_failed", "email_skipped_sends_off"];
+    for (const [i, result] of results.entries()) {
+      step.run(`s_${i}`, ACCOUNT, i + 1, INSIDE.getTime(), result);
+    }
+
+    const n = await collectDigestNumbers(db, ACCOUNT, new Date(NOW.getTime() - DIGEST_WINDOW_MS));
+
+    expect(n.emailsSent).toBe(2);
+  });
+
   it("active sequences are current state, not this week's", async () => {
     seedFailed("f_old_active", OUTSIDE, 100, "active");
 

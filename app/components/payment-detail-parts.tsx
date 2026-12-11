@@ -19,6 +19,7 @@ import {
 } from "~/lib/recovery/payment-detail";
 import { declineWord } from "~/lib/recovery/payments-list";
 import { isEmailStep } from "~/lib/recovery/schedule";
+import { stepTookEffect } from "~/lib/recovery/step-state";
 import {
   NO_CUSTOMER_EMAIL,
   isOneTimePayment,
@@ -208,7 +209,7 @@ export function PaymentFactPanels({
   nowMs: number;
 }) {
   const attributionKind = recovery?.attributionKind as AttributionKind | undefined;
-  const emailSteps = steps.filter((s) => s.executedAt !== null && isEmailStep(s.stepType));
+  const emailSteps = steps.filter((s) => isEmailStep(s.stepType) && stepTookEffect(s));
   const openedEmails = emailSteps.filter((s) => s.openedAt);
   const clickedEmails = emailSteps.filter((s) => s.clickedAt);
   return (

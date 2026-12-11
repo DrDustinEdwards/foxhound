@@ -10,7 +10,7 @@ import {
   winBackSequences,
 } from "~/db";
 import type { DeclineCategory } from "~/lib/constants";
-import { notCancelledResult } from "./dashboard-queries.server";
+import { tookEffectResult } from "./dashboard-queries.server";
 import type { ExpiringCardAlertRow, RecoveryStepRow, WinBackSequenceRow } from "./queries.server";
 
 // Recovery-surface read models for the recovery_steps timeline, win-back sequences and
@@ -79,7 +79,7 @@ export interface ExecutedRecoveryStepRow {
   creditedRecovery: boolean;
 }
 
-/** Every executed (non-canceled) recovery_steps row for the account, across
+/** Every recovery_steps row that ran and took effect for the account, across
  *  every failed payment, joined to its decline category - the account-wide
  *  step-performance read model for /recovery/sequence. */
 export async function listExecutedRecoverySteps(
@@ -108,7 +108,7 @@ export async function listExecutedRecoverySteps(
         eq(recoverySteps.accountId, accountId),
         eq(failedPayments.isRenewalNoise, false),
         sql`${recoverySteps.executedAt} is not null`,
-        notCancelledResult(),
+        tookEffectResult(),
       ),
     );
   return rows.map((r) => ({
