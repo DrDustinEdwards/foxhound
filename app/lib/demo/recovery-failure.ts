@@ -22,10 +22,10 @@ interface BuiltFailure {
   recovered: RecoveredPaymentInsert | null;
 }
 
-function simulateOpenClick(seed: string): { openedAt: boolean; clickedAt: boolean } {
+function simulateOpenClick(seed: string): { opened: boolean; clicked: boolean } {
   const opened = seededInt(`${seed}:opened`, 100) < 30;
   const clicked = opened && seededInt(`${seed}:clicked`, 100) < 17;
-  return { openedAt: opened, clickedAt: clicked };
+  return { opened, clicked };
 }
 
 function demoStripeFeeCents(amountCents: number): number {
@@ -81,12 +81,12 @@ export function buildFailure(
   const ranWithoutRecovery = (planned: Planned): RecoveryStepInsert => {
     const ran = { ...stepFor(planned), executedAt: planned.scheduledAt, attemptCount: 1 };
     if (isRetryStep(planned.stepType)) return { ...ran, result: "retry_failed" };
-    const { openedAt, clickedAt } = simulateOpenClick(`${seed}:${planned.stepNumber}`);
+    const { opened, clicked } = simulateOpenClick(`${seed}:${planned.stepNumber}`);
     return {
       ...ran,
       result: "email_sent",
-      openedAt: openedAt ? new Date(planned.scheduledAt.getTime() + 2 * HOUR_MS) : null,
-      clickedAt: clickedAt ? new Date(planned.scheduledAt.getTime() + 3 * HOUR_MS) : null,
+      openedAt: opened ? new Date(planned.scheduledAt.getTime() + 2 * HOUR_MS) : null,
+      clickedAt: clicked ? new Date(planned.scheduledAt.getTime() + 3 * HOUR_MS) : null,
     };
   };
 
