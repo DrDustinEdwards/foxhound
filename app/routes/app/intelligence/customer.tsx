@@ -137,12 +137,12 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
         <div className="fh-customer-panels">
           <SignalCard
             title="Recovery signals"
-            fields={recoverySignalFields(activity.recovery)}
+            fields={recoverySignalFields(activity.recovery, customer.currency)}
             empty="No recovery events"
           />
           <SignalCard
             title="Dispute signals"
-            fields={disputeSignalFields(activity.disputes)}
+            fields={disputeSignalFields(activity.disputes, customer.currency)}
             empty="No dispute history"
           />
           <SignalCard

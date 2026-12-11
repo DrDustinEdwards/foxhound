@@ -5,7 +5,12 @@ import { countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, HOUR_MS } from "~/lib/constants";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
-import { groupSumByCurrency, nonZeroTotals, type CurrencyAmount } from "~/lib/money/totals";
+import {
+  accountCurrencyOf,
+  groupSumByCurrency,
+  nonZeroTotals,
+  type CurrencyAmount,
+} from "~/lib/money/totals";
 import {
   ATTENTION_ROWS_PER_CATEGORY,
   DISPUTE_ATTENTION_LIMIT,
@@ -76,6 +81,8 @@ export interface AttentionRow {
 }
 
 export interface ConsoleView {
+  /** The account's currency: a money figure with nothing in it reads as zero in it. */
+  currency: string;
   hero: ConsoleHero;
   tiles: ConsoleTiles;
   /**
@@ -237,7 +244,11 @@ export async function getConsoleView(
       .limit(1),
     getConnectionSummary(db, accountId),
     db
-      .select({ processingPaused: accounts.processingPaused, cancelledAt: accounts.cancelledAt })
+      .select({
+        processingPaused: accounts.processingPaused,
+        cancelledAt: accounts.cancelledAt,
+        currency: accounts.currency,
+      })
       .from(accounts)
       .where(eq(accounts.id, accountId))
       .limit(1),
@@ -370,6 +381,7 @@ export async function getConsoleView(
         : "eligible";
 
   return {
+    currency: accountCurrencyOf(account?.currency),
     hero: {
       protectedThisMonth,
       recoveredAllTimeCount,

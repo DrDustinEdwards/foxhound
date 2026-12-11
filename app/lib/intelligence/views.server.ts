@@ -17,6 +17,7 @@ import {
 import { byCurrencyCode, groupSumByCurrency } from "~/lib/money/totals";
 import { DAY_MS, FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import { accountMoneyCurrency } from "./directory.server";
+import { accountCurrencyOf } from "~/lib/money/totals";
 import { ENGAGEMENT_WINDOW_DAYS } from "./recommendations.server";
 import type { CustomerActivity } from "./customer-detail";
 import { healthScoreBand } from "./health-band";
@@ -229,7 +230,7 @@ export async function getCustomerHealthDetail(
     currentPlanTier: row.currentPlanTier,
     mrrContributionCents: row.mrrContributionCents,
     ltvCents: row.ltvCents,
-    currency: row.currency ?? "usd",
+    currency: accountCurrencyOf(row.currency),
     scheduledChangeKind: row.scheduledChangeKind,
     scheduledChangeAt: row.scheduledChangeAt,
     healthScore: row.healthScore,

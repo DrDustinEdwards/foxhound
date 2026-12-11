@@ -45,18 +45,18 @@ function HeroCard({
  *  no figure is ever added across currencies. */
 const anyAboveZero = (rows: readonly { cents: number }[]) => rows.some((r) => r.cents > 0);
 
-export function ConsoleHeroRow({ hero }: { hero: ConsoleHero }) {
+export function ConsoleHeroRow({ hero, currency }: { hero: ConsoleHero; currency: string }) {
   return (
     <div className="fh-console-tiles">
       <HeroCard
         label="Protected this month"
-        value={formatAmounts(hero.protectedThisMonth, { short: true })}
+        value={formatAmounts(hero.protectedThisMonth, { currency, short: true })}
         valueClassName={anyAboveZero(hero.protectedThisMonth) ? "fh-success" : null}
         sub={protectedSubtext(hero.recoveredAllTimeCount)}
       />
       <HeroCard
         label="At risk right now"
-        value={formatAmounts(hero.atRisk, { short: true })}
+        value={formatAmounts(hero.atRisk, { currency, short: true })}
         sub={atRiskSubtext(hero.activeSequenceCount, hero.openDisputeCount)}
       />
       <HeroCard
@@ -69,7 +69,15 @@ export function ConsoleHeroRow({ hero }: { hero: ConsoleHero }) {
   );
 }
 
-export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: number }) {
+export function ConsoleTileRow({
+  tiles,
+  nowMs,
+  currency,
+}: {
+  tiles: ConsoleTiles;
+  nowMs: number;
+  currency: string;
+}) {
   const recovered = anyAboveZero(tiles.recoveredThisMonth);
   const highRisk = anyAboveZero(tiles.highRiskMrr);
   return (
@@ -78,7 +86,7 @@ export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: n
         {tiles.stripeConnected ? (
           <StatTile
             label="Recovery"
-            figure={formatAmounts(tiles.recoveredThisMonth, { short: true })}
+            figure={formatAmounts(tiles.recoveredThisMonth, { currency, short: true })}
             unit="this month"
             tone={recovered ? "ok" : undefined}
             detail={
@@ -117,7 +125,7 @@ export function ConsoleTileRow({ tiles, nowMs }: { tiles: ConsoleTiles; nowMs: n
       <li className="fh-fill">
         <StatTile
           label="Intelligence"
-          figure={formatAmounts(tiles.highRiskMrr, { short: true })}
+          figure={formatAmounts(tiles.highRiskMrr, { currency, short: true })}
           unit="MRR at risk"
           tone={highRisk ? "warn" : "ok"}
           detail={

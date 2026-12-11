@@ -18,6 +18,7 @@ import {
   type ConnectionSummary,
   type UpcomingStepRow,
 } from "~/lib/recovery/dashboard-queries.server";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
 import {
   bestCategory,
@@ -42,6 +43,8 @@ export const UPCOMING_STEPS_WINDOW_MS = 48 * HOUR_MS;
 export interface RecoveryDashboardWindow {
   rangeLabel: string;
   rangeDays: number;
+  /** The account's currency: a money figure with nothing in it reads as zero in it. */
+  currency: string;
 
   // Stat cards, scoped to this call's range.
   totalFailedCount: number;
@@ -118,6 +121,7 @@ export async function getRecoveryDashboardWindow(
     lastRecoveryAt,
     upcomingSteps,
     recentPayments,
+    currency,
   ] = await Promise.all([
     listFailuresWithOutcome(db, accountId, cutoffMs),
     listFailuresWithOutcome(db, accountId, sparklineCutoffMs),
@@ -131,6 +135,7 @@ export async function getRecoveryDashboardWindow(
     getMostRecentRecoveryAt(db, accountId),
     listUpcomingSteps(db, accountId, nowMs, UPCOMING_STEPS_WINDOW_MS),
     listRecentFailedPayments(db, accountId, cutoffMs),
+    accountMoneyCurrency(db, accountId),
   ]);
 
   const previousFailureCounts = await countFailuresByCustomer(db, accountId, [
@@ -232,6 +237,7 @@ export async function getRecoveryDashboardWindow(
   return {
     rangeLabel,
     rangeDays,
+    currency,
     totalFailedCount: failuresWithOutcome.length,
     recoveredCount: recoveredInCohortCount,
     recoveryRatePct:

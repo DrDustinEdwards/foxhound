@@ -201,7 +201,7 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
       {/* ROW 2: ROI widget. */}
       {roi ? (
         <div className="fh-mb-5-5">
-          <RoiWidget roi={roi} />
+          <RoiWidget roi={roi} currency={data.currency} />
         </div>
       ) : null}
 

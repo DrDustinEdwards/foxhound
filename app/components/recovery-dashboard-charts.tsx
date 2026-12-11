@@ -93,7 +93,7 @@ export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
 export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: number }) {
   // 7, 30 or 90 days, and 90 for all time.
   const days = w.rangeDays;
-  const { rows, currencies } = dailyRecoveredRows(w.recoveredPayments, days, nowMs);
+  const { rows, currencies } = dailyRecoveredRows(w.recoveredPayments, days, nowMs, w.currency);
   const single = currencies.length === 1 ? currencies[0]! : null;
   const title = `Recovered revenue · ${w.rangeLabel}`;
   return (
@@ -102,7 +102,7 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
         title={title}
         more={
           <span className="fh-mono fh-body fh-semibold cap-num fh-text">
-            {formatAmounts(w.recoveredRevenue)}
+            {formatAmounts(w.recoveredRevenue, { currency: w.currency })}
           </span>
         }
         gridlines="none"

@@ -20,6 +20,7 @@ import { SYNC_RESULT_MESSAGES, SyncDisputeLink } from "~/components/sync-dispute
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/stat-tile.css";
 import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
+import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { MEMBER_ROLE } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import {
@@ -69,10 +70,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const nowMs = Date.now();
   const asked = Number(new URL(request.url).searchParams.get("page") ?? "1");
   const requestedPage = Number.isInteger(asked) && asked > 0 ? asked : 1;
-  const [groups, feesOwed, warnings] = await Promise.all([
+  const [groups, feesOwed, warnings, currency] = await Promise.all([
     disputeStatGroups(db, accountId),
     getDisputeFeesOwed(db, accountId, nowMs),
     listEarlyFraudWarnings(db, accountId),
+    accountMoneyCurrency(db, accountId),
   ]);
   const total = groups.reduce((n, g) => n + g.count, 0);
   const pageCount = Math.max(1, Math.ceil(total / DISPUTES_PAGE_SIZE));
@@ -88,6 +90,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     wonCount: parts.wonCount,
     lostCount: parts.lostCount,
     winRatePct: parts.winRatePct,
+    // The account's: a figure with nothing in it reads as zero in it.
+    currency,
   };
 
   // Each customer's Intelligence health score shows beside the name (Intelligence is free).
@@ -194,13 +198,21 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
       <div className="fh-disputes-tiles">
         <StatTiles layout="grid" label="Dispute figures">
           <StaticStatTile size="lg" label="Open disputes" figure={String(stats.openCount)} />
-          <StaticStatTile size="lg" label="At stake" figure={formatAmounts(stats.atStake)} />
+          <StaticStatTile
+            size="lg"
+            label="At stake"
+            figure={formatAmounts(stats.atStake, { currency: stats.currency })}
+          />
           <StaticStatTile
             size="lg"
             label="Submitted by Foxhound"
             figure={String(stats.submittedByFoxhoundCount)}
           />
-          <StaticStatTile size="lg" label="Fees owed" figure={formatAmounts(stats.feesOwed)} />
+          <StaticStatTile
+            size="lg"
+            label="Fees owed"
+            figure={formatAmounts(stats.feesOwed, { currency: stats.currency })}
+          />
           <WinRateTile stats={stats} />
         </StatTiles>
       </div>

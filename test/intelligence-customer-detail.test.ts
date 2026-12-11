@@ -13,7 +13,12 @@ import {
   recoverySteps,
 } from "~/db/schema";
 import CustomerPage from "~/routes/app/intelligence/customer";
-import { tenureFromSince, type CustomerActivity } from "~/lib/intelligence/customer-detail";
+import {
+  disputeSignalFields,
+  recoverySignalFields,
+  tenureFromSince,
+  type CustomerActivity,
+} from "~/lib/intelligence/customer-detail";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { authContext } from "~/lib/auth/context";
 import { getCustomerActivity } from "~/lib/intelligence/views.server";
@@ -412,5 +417,35 @@ describe("'Last seen' on rows shaped the way the sync writes them", () => {
     const t = text(await renderThroughLoader("cus_quiet"));
     expect(t).toContain("Last seen Not tracked");
     expect(t).not.toContain("Oct 15, 2026");
+  });
+});
+
+describe("the signal cards' amounts", () => {
+  it("read a figure with nothing in it as zero in the account's currency", () => {
+    const recovery = recoverySignalFields(
+      {
+        failedPaymentCount: 1,
+        recoveredCount: 0,
+        recoveredAmounts: [],
+        lastFailedAt: null,
+        lastRecoveredAt: null,
+        activeRecovery: true,
+      },
+      "jpy",
+    );
+    expect(recovery?.find((f) => f.label === "Recovered amount")?.value).toBe("¥0");
+    const disputes = disputeSignalFields(
+      {
+        count: 1,
+        openCount: 1,
+        wonCount: 0,
+        lostCount: 0,
+        totalDisputed: [],
+        lastDisputeAt: null,
+        lastOutcome: null,
+      },
+      "jpy",
+    );
+    expect(disputes?.find((f) => f.label === "Total disputed")?.value).toBe("¥0");
   });
 });

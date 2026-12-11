@@ -63,15 +63,15 @@ export default function Console({ loaderData }: Route.ComponentProps) {
         <PageHead title="Console" />
       </div>
 
-      <ConsoleHeroRow hero={consoleView.hero} />
-      <ConsoleTileRow tiles={consoleView.tiles} nowMs={nowMs} />
+      <ConsoleHeroRow hero={consoleView.hero} currency={consoleView.currency} />
+      <ConsoleTileRow tiles={consoleView.tiles} nowMs={nowMs} currency={consoleView.currency} />
       <ConsoleAttentionFeed rows={consoleView.attention} />
 
       <div className="fh-mt-7-5">
         <StatTiles layout="grid" label="Recovery figures">
           <StaticStatTile
             label="Revenue recovered"
-            figure={formatAmounts(stats.revenueRecovered)}
+            figure={formatAmounts(stats.revenueRecovered, { currency: consoleView.currency })}
           />
           <StaticStatTile
             label="Recovery rate"
@@ -94,7 +94,7 @@ export default function Console({ loaderData }: Route.ComponentProps) {
           />
           <StaticStatTile
             label="Fee owed"
-            figure={formatAmounts(stats.feeOwed)}
+            figure={formatAmounts(stats.feeOwed, { currency: consoleView.currency })}
             detail={
               stats.feeOwed.length > 0 && stats.billableRevenue.length > 0
                 ? `${RECOVERY_FEE_LABEL} of ${formatAmounts(stats.billableRevenue)} recovered`
