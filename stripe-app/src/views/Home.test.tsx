@@ -14,11 +14,6 @@ import {
 import { WAIT_POLL_LIMIT_MS, WAIT_POLL_MS } from "../lib/useFoxhound";
 import Home from "./Home";
 
-vi.mock("@stripe/ui-extension-sdk/signature", () => ({
-  __esModule: true,
-  default: vi.fn(async () => "t=1,v1=sig"),
-}));
-
 const props = getMockContextProps();
 
 async function shown(replies: Parameters<typeof mockBackend>[0]) {
@@ -174,7 +169,7 @@ describe("the home view", () => {
       status: [{ body: linked }],
       summary: [{ status: 409, body: { error: "not_linked" } }],
     });
-    expect(bannerWords(refused.wrapper.find(Banner))).toContain("couldn't be reached");
+    expect(bannerWords(refused.wrapper.find(Banner))).toContain("no longer linked");
   });
 
   it("says so when the figures' call fails on the network", async () => {

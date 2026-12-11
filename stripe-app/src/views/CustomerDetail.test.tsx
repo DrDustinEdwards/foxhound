@@ -4,11 +4,6 @@ import { ContextView, Link } from "@stripe/ui-extension-sdk/ui";
 import { dispute, linked, mockBackend, recovery, settle } from "../test-helpers";
 import CustomerDetail from "./CustomerDetail";
 
-vi.mock("@stripe/ui-extension-sdk/signature", () => ({
-  __esModule: true,
-  default: vi.fn(async () => "t=1,v1=sig"),
-}));
-
 const props = getMockContextProps({
   environment: { objectContext: { id: "cus_1", object: "customer" } },
   userContext: { locale: "en-US" },

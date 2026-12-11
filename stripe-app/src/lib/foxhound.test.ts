@@ -3,11 +3,6 @@ import { getMockContextProps } from "@stripe/ui-extension-sdk/testing";
 import { mockBackend, unlinked } from "../test-helpers";
 import { confirmLink, fetchStatus, FoxhoundError } from "./foxhound";
 
-vi.mock("@stripe/ui-extension-sdk/signature", () => ({
-  __esModule: true,
-  default: vi.fn(async () => "t=1,v1=sig"),
-}));
-
 describe("the backend client", () => {
   it("sends exactly the signed fields, in the Dashboard's mode, with the signature", async () => {
     const calls = mockBackend({ status: [{ body: unlinked() }] });

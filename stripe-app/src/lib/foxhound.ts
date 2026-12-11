@@ -11,10 +11,7 @@ import type {
   PanelDisputeReview,
   PanelPayment,
   PanelRecovery,
-  PanelStep,
 } from "../../../app/lib/stripe-app/panel-types";
-
-export type { PanelDispute, PanelRecovery, PanelStep };
 
 export const FOXHOUND_ORIGIN = "https://foxhoundapp.com";
 
@@ -32,7 +29,7 @@ export function accountPage(accountId: string, path: string): string {
 export type Amount = { currency: string; cents: number };
 
 /** The linked account's headline figures: the same numbers Foxhound's console shows. */
-export type FoxhoundSummary = {
+type FoxhoundSummary = {
   livemode: boolean;
   recoveredThisMonth: Amount[];
   recoveryRatePct: number | null;
@@ -53,6 +50,14 @@ export class FoxhoundError extends Error {
     super(code);
   }
 }
+
+/** What a failed call threw, as a refusal: the backend's own, or unreachable when no answer came. */
+export const asError = (err: unknown) =>
+  err instanceof FoxhoundError ? err : new FoxhoundError("unreachable");
+
+/** Who is asking and where: the Dashboard may hand a new context object on each render for the same caller. */
+export const callerKey = (context: ExtensionContextValue) =>
+  `${context.environment.mode}:${context.userContext.id}:${context.userContext.account.id}`;
 
 async function call<T>(
   path: string,

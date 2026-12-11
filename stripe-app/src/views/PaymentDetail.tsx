@@ -2,7 +2,7 @@ import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Box, Divider } from "@stripe/ui-extension-sdk/ui";
 
 import { DetailPanel, Disputes } from "../components/DetailPanel";
-import { RecoveryLine, StepList } from "../components/RecoveryLine";
+import { Recovery } from "../components/RecoveryLine";
 import { fetchPayment } from "../lib/foxhound";
 
 /** stripe.dashboard.payment.detail: the failed payment Foxhound has for this payment and the disputes on it, with the
@@ -13,10 +13,7 @@ const PaymentDetail = (context: ExtensionContextValue) => (
       <Box css={{ stack: "y", rowGap: "large" }}>
         {recovery ? (
           <>
-            <Box css={{ stack: "y", rowGap: "large" }}>
-              <RecoveryLine recovery={recovery} locale={context.userContext.locale} />
-              <StepList steps={recovery.steps} />
-            </Box>
+            <Recovery recovery={recovery} locale={context.userContext.locale} />
             <Divider />
           </>
         ) : null}

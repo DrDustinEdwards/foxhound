@@ -7,11 +7,6 @@ declare module "vitest" {
   interface Matchers<R, T> extends jest.Matchers<R, T> {}
 }
 
-// setInterval is fake, so a panel left waiting for a sign-in never outlives its test; the views' round trips
-// use setTimeout and promises, which stay real.
-beforeEach(() => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
-afterEach(() => vi.clearAllTimers());
-
 export type Reply = { status?: number; body: unknown };
 
 /** Mock fetch with one queue of replies per path; returns the calls made, by path. */
@@ -102,7 +97,6 @@ export const dispute = {
   path: "/disputes/d_1",
 };
 
-/** The rendered Button whose text holds the label, or null. */
 /** The link whose text includes `label`, or null: a link out of the Dashboard is a Link, so it carries Stripe's external-link icon. */
 export function link<N extends { text: string }>(
   wrapper: { findAll: (type: typeof Link) => N[] },
@@ -111,6 +105,7 @@ export function link<N extends { text: string }>(
   return wrapper.findAll(Link).find((node) => node.text.includes(label)) ?? null;
 }
 
+/** The rendered Button whose text holds the label, or null. */
 export function button<N extends { text: string }>(
   wrapper: { findAll: (type: typeof Button) => N[] },
   label: string,

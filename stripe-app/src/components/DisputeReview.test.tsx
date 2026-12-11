@@ -2,12 +2,16 @@ import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Banner, FocusView } from "@stripe/ui-extension-sdk/ui";
 
 import PaymentDetail from "../views/PaymentDetail";
-import { bannerWords, button, dispute, linked, mockBackend, review, settle } from "../test-helpers";
-
-vi.mock("@stripe/ui-extension-sdk/signature", () => ({
-  __esModule: true,
-  default: vi.fn(async () => "t=1,v1=sig"),
-}));
+import {
+  bannerWords,
+  button,
+  dispute,
+  linked,
+  mockBackend,
+  review,
+  settle,
+  type Reply,
+} from "../test-helpers";
 
 const props = getMockContextProps({
   environment: { objectContext: { id: "pi_1", object: "payment_intent" } },
@@ -15,10 +19,7 @@ const props = getMockContextProps({
 });
 
 /** The payment panel with one dispute, its response opened for review. */
-async function opened(
-  reviewed: unknown,
-  more: Record<string, { status?: number; body: unknown }[]> = {},
-) {
+async function opened(reviewed: unknown, more: Record<string, Reply[]> = {}) {
   const calls = mockBackend({
     status: [{ body: linked }],
     payment: [{ body: { disputes: [dispute] } }],

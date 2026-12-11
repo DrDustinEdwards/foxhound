@@ -5,16 +5,13 @@ import type { ReactNode } from "react";
 import type { PanelDispute } from "../../../app/lib/stripe-app/panel-types";
 import { BRAND_COLOR } from "../views/Home";
 import BrandIcon from "../views/brand_icon.svg";
-import { Fetched } from "./Fetched";
+import { Fetched, type FetchedProps } from "./Fetched";
 import { LinkGate } from "./LinkPanel";
 import { DisputeReview } from "./DisputeReview";
 import { DisputeLine } from "./RecoveryLine";
 
-interface Props<T> {
-  context: ExtensionContextValue;
+interface Props<T> extends FetchedProps<T> {
   title: string;
-  load: (context: ExtensionContextValue) => Promise<T>;
-  children: (data: T) => ReactNode;
 }
 
 /** A detail page's Foxhound panel: the link state, then one read about the object the page is open on. */

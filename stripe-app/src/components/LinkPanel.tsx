@@ -8,6 +8,9 @@ import { useFoxhound } from "../lib/useFoxhound";
 type Unlinked = Extract<FoxhoundStatus, { linked: false }>;
 type Linked = Extract<FoxhoundStatus, { linked: true }>;
 
+export const OWNER_ONLY =
+  "Only the account's owner can approve, signed in to Stripe as the user who linked Foxhound.";
+
 /** What a refusal means to the person, in plain words. */
 export function refusalMessage(error: FoxhoundError): string {
   switch (error.code) {
@@ -20,7 +23,9 @@ export function refusalMessage(error: FoxhoundError): string {
         ? "This Stripe account is already linked to another Foxhound account."
         : "Foxhound couldn't link this account. Sign in again, as an owner of the Foxhound account.";
     case "not_owner":
-      return "Only the account's owner can approve, signed in to Stripe as the user who linked Foxhound.";
+      return OWNER_ONLY;
+    case "not_linked":
+      return "This Stripe account is no longer linked to Foxhound. Reload the page to link it again.";
     case "approve_failed":
       return error.reason ?? "Foxhound couldn't submit this response.";
     default:
@@ -30,27 +35,15 @@ export function refusalMessage(error: FoxhoundError): string {
 
 interface Props {
   status: Unlinked;
-  onConfirm: () => void;
-  onRefresh: () => void;
-  /** A check the person asked for is under way. */
-  checking: boolean;
-  /** The person's last check found no sign-in yet. */
-  checkedEmpty: boolean;
-  confirming: boolean;
-  confirmError: FoxhoundError | null;
+  /** The hook's actions and flags: checking is a check the person asked for under way, checkedEmpty that their
+   *  last check found no sign-in yet. */
+  link: Omit<ReturnType<typeof useFoxhound>, "state">;
 }
 
 /** Linking, in the app: sign in on foxhoundapp.com and approve the app in Stripe, which only records a request, then
  *  confirm it here, after seeing whose sign-in asked. */
-export function LinkPanel({
-  status,
-  onConfirm,
-  onRefresh,
-  checking,
-  checkedEmpty,
-  confirming,
-  confirmError,
-}: Props) {
+export function LinkPanel({ status, link }: Props) {
+  const { check, checking, checkedEmpty, confirm, confirming, confirmError } = link;
   return (
     <Box css={{ stack: "y", rowGap: "medium" }}>
       {confirmError ? <Banner type="critical" title={refusalMessage(confirmError)} /> : null}
@@ -61,7 +54,7 @@ export function LinkPanel({
             description={`${status.pendingEmail} asked to link this Stripe account to Foxhound. Confirm only if that's you or someone on your team.`}
           />
           <Inline css={{ columnGap: "small" }}>
-            <Button type="primary" onPress={onConfirm} pending={confirming}>
+            <Button type="primary" onPress={() => void confirm()} pending={confirming}>
               Confirm
             </Button>
             <Link href={status.linkUrl} target="_blank" external>
@@ -79,7 +72,7 @@ export function LinkPanel({
             <Link href={status.linkUrl} target="_blank" external>
               Sign in to Foxhound
             </Link>
-            <Button onPress={onRefresh} pending={checking}>
+            <Button onPress={() => void check()} pending={checking}>
               {"I've signed in"}
             </Button>
           </Inline>
@@ -107,21 +100,10 @@ export function LinkGate({
   context: ExtensionContextValue;
   linked: (status: Linked) => ReactNode;
 }) {
-  const { state, check, checking, checkedEmpty, confirm, confirming, confirmError } =
-    useFoxhound(context);
+  const { state, ...link } = useFoxhound(context);
   if (state.kind === "loading") return <Spinner />;
   if (state.kind === "failed")
     return <Banner type="critical" title={refusalMessage(state.error)} />;
   if (state.status.linked) return linked(state.status);
-  return (
-    <LinkPanel
-      status={state.status}
-      onConfirm={() => void confirm()}
-      onRefresh={() => void check()}
-      checking={checking}
-      checkedEmpty={checkedEmpty}
-      confirming={confirming}
-      confirmError={confirmError}
-    />
-  );
+  return <LinkPanel status={state.status} link={link} />;
 }

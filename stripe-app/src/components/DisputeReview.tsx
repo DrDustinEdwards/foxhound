@@ -4,14 +4,14 @@ import { useState } from "react";
 
 import {
   FOXHOUND_ORIGIN,
-  FoxhoundError,
+  asError,
   approveDispute,
   fetchDispute,
-  type PanelDispute,
+  type FoxhoundError,
 } from "../lib/foxhound";
-import type { PanelDisputeReview } from "../../../app/lib/stripe-app/panel-types";
+import type { PanelDispute, PanelDisputeReview } from "../../../app/lib/stripe-app/panel-types";
 import { Fetched } from "./Fetched";
-import { refusalMessage } from "./LinkPanel";
+import { OWNER_ONLY, refusalMessage } from "./LinkPanel";
 
 /** A dispute's "Review response" button, opening its saved evidence in a focused drawer where the owner approves it. */
 export function DisputeReview({
@@ -55,7 +55,7 @@ function ReviewBody({
     try {
       setReview(await approveDispute(context, review.dispute.id));
     } catch (err) {
-      setError(err instanceof FoxhoundError ? err : new FoxhoundError("network"));
+      setError(asError(err));
     }
     setStep("review");
   };
@@ -111,10 +111,7 @@ function ReviewBody({
           </Box>
         )
       ) : review.approvable ? (
-        <Box css={{ color: "secondary" }}>
-          Only the account&apos;s owner can approve, signed in to Stripe as the user who linked
-          Foxhound.
-        </Box>
+        <Box css={{ color: "secondary" }}>{OWNER_ONLY}</Box>
       ) : null}
       <Link href={open} target="_blank" external>
         Edit in Foxhound

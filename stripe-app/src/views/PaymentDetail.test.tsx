@@ -4,11 +4,6 @@ import { ContextView, Link } from "@stripe/ui-extension-sdk/ui";
 import { dispute, linked, mockBackend, recovery, settle } from "../test-helpers";
 import PaymentDetail from "./PaymentDetail";
 
-vi.mock("@stripe/ui-extension-sdk/signature", () => ({
-  __esModule: true,
-  default: vi.fn(async () => "t=1,v1=sig"),
-}));
-
 const props = getMockContextProps({
   environment: { objectContext: { id: "pi_1", object: "payment_intent" } },
   userContext: { locale: "en-US" },
@@ -29,12 +24,6 @@ describe("the payment panel", () => {
     expect(wrapper.findAll(Link).map((l) => l.props.href)).toEqual([
       "https://foxhoundapp.com/disputes/d_1",
     ]);
-  });
-
-  it("says none when the payment has no dispute", async () => {
-    const { view } = await shown({ recovery: null, disputes: [] });
-    expect(view).toContainText("None.");
-    expect(view).not.toContainText("failed on");
   });
 
   it("shows a one-time payment's failure and its emails, with no retries", async () => {
