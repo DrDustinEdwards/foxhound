@@ -9,19 +9,9 @@ import type { RecoveryDashboardWindow } from "~/lib/dashboard/recovery-window.se
 import { declineLabel, type PaymentStepSummary } from "~/lib/dashboard/recovery-dashboard";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
-import { FAILED_PAYMENT_STATUS_LABELS, failedPaymentStatusTone } from "~/lib/recovery/labels";
-import { PILL_TONE } from "~/lib/recovery/payment-detail";
 import { customerLine } from "~/lib/recovery/payment-kind";
 import { PaymentSubLines } from "./payment-sub-lines";
-
-/** A failed payment's status as a Capsomer badge in its tone. */
-export function FailedPaymentStatusPill({ status }: { status: string }) {
-  return (
-    <Pill tone={PILL_TONE[failedPaymentStatusTone(status)]}>
-      {FAILED_PAYMENT_STATUS_LABELS[status] ?? status}
-    </Pill>
-  );
-}
+import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
 
 /** The failed-payments table's column heads, shared with the /product/recovery preview; `withActions` adds the visually hidden row-actions column. */
 export function FailedPaymentsHead({ withActions = false }: { withActions?: boolean }) {

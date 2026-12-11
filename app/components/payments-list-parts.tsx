@@ -27,7 +27,7 @@ import {
 } from "~/lib/recovery/bulk-copy";
 import { customerLine } from "~/lib/recovery/payment-kind";
 import { PaymentSubLines } from "./payment-sub-lines";
-import { FailedPaymentStatusPill } from "./recovery-dashboard-payments";
+import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
 import { BASE, pageHref } from "~/lib/recovery/payments-page";
 import type { PaymentFilterState } from "~/lib/recovery/payment-filters";
 import type { loader } from "~/routes/app/recovery/payments/index";
