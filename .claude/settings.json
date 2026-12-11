@@ -63,7 +63,10 @@
       "Bash(npx cf d1 raw *DELETE*)",
       "Bash(npx cf d1 raw *DROP*)",
       "Bash(npx wrangler deploy*)",
-      "Bash(npx wrangler secret*)"
+      "Bash(npx wrangler secret*)",
+      "Bash(npx wrangler d1 migrations apply*)",
+      "Bash(npx wrangler d1 execute *DELETE*)",
+      "Bash(npx wrangler d1 execute *DROP*)"
     ],
     "deny": ["Bash(rm -rf *)", "Read(**/.env*)", "Read(**/.dev.vars)"]
   }
