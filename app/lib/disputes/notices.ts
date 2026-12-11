@@ -1,10 +1,10 @@
-import { DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
+import { DISPUTE_FEE_CAP_LABEL, DISPUTE_FEE_PERCENT } from "~/lib/billing/page";
 import { plural, titleCase } from "@drdustinedwards/site-helpers/text";
 import { isoDay } from "@drdustinedwards/site-helpers/xml";
 
 import { DISPUTE_AUTO_SUBMIT_HOURS } from "~/lib/disputes/approval";
 import { disputeFeeCents } from "~/lib/billing/fees";
-import { CRON_SCHEDULE_MONTHLY, DISPUTE_FEE_BPS } from "~/lib/constants";
+import { CRON_SCHEDULE_MONTHLY } from "~/lib/constants";
 import { recoveryFooterNote, type EmailNotice } from "~/lib/email/templates";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
@@ -101,6 +101,7 @@ export function createdNotice(input: CreatedNoticeInput): NoticeMail {
   const deadlineLine = input.evidenceDeadline
     ? `Evidence deadline: ${isoDay(input.evidenceDeadline)}.`
     : "No evidence deadline set by Stripe.";
+  const triage = triageLine(input.triage);
   return {
     subject: `New dispute: ${amount} from ${input.customerLabel}`,
     notice: {
@@ -108,7 +109,7 @@ export function createdNotice(input: CreatedNoticeInput): NoticeMail {
       body: [
         `${input.customerLabel} disputed ${amount} for reason: ${titleCase(input.reason)}.`,
         deadlineLine,
-        ...(triageLine(input.triage) ? [triageLine(input.triage) as string] : []),
+        ...(triage ? [triage] : []),
         input.autoSubmit
           ? `Auto-submit is on. We will submit the response ${DISPUTE_AUTO_SUBMIT_HOURS} hours before the deadline unless you change it.`
           : `Auto-submit is off. We will remind you ${REMINDER_BANDS[0].daysLeft} days before the deadline.`,
@@ -135,8 +136,7 @@ export interface ReminderNoticeInput {
 
 const REMINDER_ACTION_LINE =
   "Auto-submit is off. You need to review and submit, or choose to accept.";
-const REMINDER_AUTO_LINE =
-  "Auto-submit is on. We will submit at the 24-hour mark using the staged evidence unless you cancel or override it.";
+const REMINDER_AUTO_LINE = `Auto-submit is on. We will submit at the ${DISPUTE_AUTO_SUBMIT_HOURS}-hour mark using the staged evidence unless you cancel or override it.`;
 
 const REMINDER_APPROVED_LINE =
   "Your evidence is approved, but Stripe has not confirmed the submission. Check this dispute in Stripe, or open it in Foxhound to submit it again.";
@@ -209,8 +209,7 @@ export interface OutcomeNoticeInput {
 }
 
 function wonFeeTerms(amountCents: number, feeCents: number): string {
-  const pct = DISPUTE_FEE_BPS / 100;
-  const terms = `${Number.isInteger(pct) ? pct : pct.toFixed(1)}% of the saved amount`;
+  const terms = `${DISPUTE_FEE_PERCENT}% of the saved amount`;
   const uncapped = disputeFeeCents(amountCents, Number.POSITIVE_INFINITY);
   return feeCents < uncapped ? `${terms}, capped at ${DISPUTE_FEE_CAP_LABEL}` : terms;
 }

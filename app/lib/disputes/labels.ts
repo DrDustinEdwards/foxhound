@@ -1,7 +1,6 @@
 import { humanize } from "@drdustinedwards/site-helpers/text";
-import type { DisputeState } from "~/lib/constants";
+import { DAY_MS, type DisputeState } from "~/lib/constants";
 import type { Tone } from "~/lib/recovery/labels";
-import { DAY_MS } from "~/lib/constants";
 
 export const DISPUTE_STATE_LABELS: Record<DisputeState, string> = {
   draft: "Draft",
@@ -85,9 +84,7 @@ export function isDisputeResolved(state: string): boolean {
   return (RESOLVED_DISPUTE_STATES as readonly string[]).includes(state);
 }
 
-// Stripe's dispute reason codes, as a merchant should read them. Without this
-// the surfaces rendered the raw enum, so a merchant reviewing a chargeback saw
-// "product_not_received" in a column headed Reason.
+// Stripe's dispute reason codes, as a merchant should read them.
 const DISPUTE_REASON_LABELS: Record<string, string> = {
   bank_cannot_process: "Bank cannot process",
   check_returned: "Check returned",

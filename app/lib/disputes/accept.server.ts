@@ -10,13 +10,9 @@ import { buildDisputeResolutionUpdate } from "~/lib/webhooks/dispute-batches";
 
 import { canApproveDispute } from "./approval";
 
-// ONE MONEY BATCH through the per-account Durable Object, keyed on the dispute:
-// the resolution and its outcome row commit together or not at all, and a
-// second Accept of the same dispute is a no-op.
-//
-// A STRIPE FAILURE WRITES NOTHING, AND ONLY STRIPE'S OWN "NO" IS CALLED ONE.
-// Here only a 4xx answer (Stripe read the request and refused it) says "Stripe
-// did not accept the dispute".
+// Accepting a dispute: one money batch through the per-account Durable Object, keyed on the dispute, so
+// the resolution and its outcome row commit together and a second Accept is a no-op. A Stripe failure
+// writes nothing, and only a 4xx answer (Stripe read the request and refused it) is called a refusal.
 
 export type AcceptDisputeResult = { status: "accepted" } | { status: "error"; message: string };
 
@@ -37,10 +33,9 @@ const ACCEPT_CLOSED_MESSAGE =
   "This dispute is already closed or submitted, so it cannot be accepted.";
 export const ACCEPT_APPROVED_MESSAGE =
   "This dispute's evidence has been approved for submission, so it cannot be accepted here.";
-// STRIPE REPLAYS ITS ANSWER. The close carries a stable key
-// (stripeCloseIdempotencyKey), and Stripe returns the stored result of a keyed
-// request for 24 hours, a 500 included (no result is stored for a 409, a 429, a
-// validation failure or a request that never arrived).
+// Stripe replays its answer: the close carries a stable key (stripeCloseIdempotencyKey), and Stripe
+// returns the stored result of a keyed request for 24 hours, a 500 included (no result is stored for a
+// 409, a 429, a validation failure or a request that never arrived).
 const ACCEPT_UNKNOWN_MESSAGE =
   "Something went wrong while accepting. Stripe may or may not have closed this dispute, so check it in Stripe before trying again. If Stripe returned a server error, trying again here within 24 hours gets the same answer.";
 
@@ -97,9 +92,9 @@ function buildDisputeAcceptBatch(
           and(
             eq(disputes.id, input.disputeId),
             eq(disputes.accountId, input.accountId),
-            // Joined to the resolution UPDATE above (CLAUDE.md, Money writes): only a
-            // dispute that statement just resolved as lost, at this moment,
-            // records "accepted". One already resolved records nothing.
+            // Joined to the resolution UPDATE above: only a dispute that statement
+            // just resolved as lost, at this moment, records "accepted". One
+            // already resolved records nothing.
             eq(disputes.state, "resolved_lost"),
             eq(disputes.resolvedAt, input.acceptedAt),
           ),

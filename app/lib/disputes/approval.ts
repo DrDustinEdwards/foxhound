@@ -2,26 +2,11 @@ import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import type { DisputeState } from "~/lib/constants";
 import type { DisputeSubmissionResult } from "~/lib/disputes/submission";
 
-// The dispute approve-and-submit flow.
-//
-//   Phase A (buildPendingApprovalBatch, BEFORE Stripe): write the
-//     dispute_approvals row. Its presence is the durable proof the merchant
-//     approved and a submission was attempted. The unique index on
-//     dispute_approvals.dispute_id lets one request insert; a request that
-//     finds the row already there resumes, and reads Stripe before submitting
-//     (see ApproveAndSubmitDeps.submittedAtStripe).
-//   Phase C (buildSubmissionConfirmationBatch, AFTER Stripe accepts): advance
-//     the dispute to `submitted` and set disputes.submitted_at. submitted_at is
-//     the marker billing keys off (app/db/billable.ts getBillableDisputes), so
-//     it is set ONLY once Stripe genuinely accepted the evidence. A win
-//     Foxhound never submitted has no submitted_at and is never billed.
+// The dispute approve-and-submit flow: the approval record (Phase A), the Stripe submission (Phase B),
+// then the submitted marker billing keys off (Phase C). A win Foxhound never submitted has no
+// submitted_at and is never billed. Client-safe; the SQL builders are approval.server.ts.
 
-/**
- * A dispute can be approved and submitted from any pre-submission state. Once
- * submitted or resolved, this is never true again (no re-approval, no reopen
- * via this path). Exported so approval.server.ts's SQL builders can exclude the
- * same states without redefining the list.
- */
+/** The states a dispute can no longer be approved from: no re-approval, no reopen. */
 export const SUBMITTED_OR_RESOLVED: readonly DisputeState[] = [
   "submitted",
   "resolved_won",
@@ -51,8 +36,6 @@ export async function hashEvidence(
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return sha256Hex(JSON.stringify(pairs));
 }
-
-// Approve -> submit orchestration
 
 /**
  * Outcome of the pre-submit durable write (Phase A):
@@ -88,13 +71,10 @@ export interface ApproveAndSubmitDeps {
 export type ApproveAndSubmitResult = { status: "submitted" } | { status: "error"; message: string };
 
 /**
- * Orchestrates approve-and-submit as three ordered phases so the durable
- * approval record and the actual Stripe submission can never diverge:
- *
- * The record is written before Stripe, so Stripe can never hold a submission
- * with no record on our side. The `submitted` marker (billing's signal) is
- * written only in Phase C, after Stripe accepts, so billing counts a dispute as
- * Foxhound-submitted iff Stripe genuinely took the evidence.
+ * Approve-and-submit in three ordered phases. The record is written before
+ * Stripe, so Stripe never holds a submission with no record on our side; the
+ * `submitted` marker is written only after Stripe accepts, so billing counts a
+ * dispute as Foxhound-submitted only when Stripe took the evidence.
  */
 export async function approveAndSubmit(
   deps: ApproveAndSubmitDeps,

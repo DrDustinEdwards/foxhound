@@ -219,8 +219,7 @@ export async function saveDisputeDraft(
  * What reaching a dispute's connection takes, or null if the connection row
  * does not exist or cannot be reached. `connectionId` is never
  * client-supplied directly: the caller resolves it from an account-scoped
- * dispute row first (see getDisputeDetail), so no additional accountId
- * predicate is added here (that would be a behavior change, not a refactor).
+ * dispute row first (see getDisputeDetail).
  */
 export async function getConnectionCredential(
   db: Db,
@@ -268,12 +267,8 @@ export interface ApproveAndSubmitDisputeInput {
 }
 
 /**
- * The whole approve-and-submit flow for one dispute, called flatly (a single
- * `await`) from detail.tsx's action. Owns the approveAndSubmit() closures
- * internally (Phase A write, Phase B Stripe submit, Phase C confirm) so nothing
- * in the route file itself constructs a closure over `db` and passes it into
- * another function; see the module comment above for why that distinction is
- * what keeps this out of the client bundle.
+ * The whole approve-and-submit flow for one dispute. It builds the
+ * approveAndSubmit() phases here, so no route constructs a closure over `db`.
  */
 export async function approveAndSubmitDispute(
   db: Db,
@@ -301,8 +296,8 @@ export async function approveAndSubmitDispute(
         return "created";
       } catch (err) {
         if (!isUniqueConstraintError(err)) throw err;
-        // A row already exists: a CONFIRMED submission (submitted_at set ->
-        // reject) or an unconfirmed one (a failed attempt or a concurrent request -> resume, reading Stripe first).
+        // A row already exists: a confirmed submission (submitted_at set: reject) or an
+        // unconfirmed one (a failed attempt or a concurrent request: resume, reading Stripe first).
         const submittedAt = await getDisputeSubmittedAt(db, input.accountId, input.disputeId);
         return submittedAt != null ? "already_submitted" : "resume";
       }
@@ -427,7 +422,7 @@ export async function readDisputeSettings(
  * Who turned dispute auto-submit on and when: the merchant's standing approval
  * that every automatic submission's dispute_approvals row stands on. Read only;
  * the toggle is written by applyDisputeSettings from the signed-in settings
- * page and by nothing else (no agent tool turns it on, CLAUDE.md, Agent tools and demo).
+ * page and by nothing else (no agent tool turns it on).
  */
 export async function readDisputeAutoSubmit(
   db: Db,

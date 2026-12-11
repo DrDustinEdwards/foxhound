@@ -24,13 +24,10 @@ import {
 } from "./notices";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// THE SENDERS for the merchant's dispute notices. The words and rules are in
-// ./notices.ts; this reads the rows and hands each notice to processEmailJob,
-// the one send path, so suppression, the per-account live-send gate and the
-// email_sends claim all apply.
-//
-// A redelivered webhook or a second cron tick finds the claim and sends
-// nothing.
+
+// The senders for the merchant's dispute notices; the words and rules are ./notices.ts. Each notice goes
+// through processEmailJob, so suppression, the live-send gate and the email_sends claim all apply, and a
+// redelivered webhook or a second cron tick finds the claim and sends nothing.
 
 type DisputeNoticeSkip = "not_found" | "no_recipient" | "paused" | "not_resolved";
 
@@ -126,23 +123,23 @@ export async function send(
   idempotencyKey: string,
   cronRunId: string | null,
 ): Promise<DisputeNoticeOutcome> {
-  const common = {
-    accountId,
-    to,
-    fromName: DISPUTE_NOTICE_FROM_NAME,
-    subject: content.subject,
-    template,
-    // Platform-to-merchant mail: no unsubscribe, no postal footer (see
-    // EmailAudience).
-    audience: "merchant" as const,
-    unsubscribeToken: "",
-    physicalAddress: "",
-    idempotencyKey,
-    cronRunId,
-  };
   const result = await processEmailJob(
     env,
-    { ...common, notice: content.notice, footerNote: content.footerNote },
+    {
+      accountId,
+      to,
+      fromName: DISPUTE_NOTICE_FROM_NAME,
+      subject: content.subject,
+      template,
+      // Platform-to-merchant mail: no unsubscribe, no postal footer (see EmailAudience).
+      audience: "merchant",
+      unsubscribeToken: "",
+      physicalAddress: "",
+      idempotencyKey,
+      cronRunId,
+      notice: content.notice,
+      footerNote: content.footerNote,
+    },
     null,
   );
   return { kind: "sent", result };
