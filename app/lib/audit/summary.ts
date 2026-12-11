@@ -32,7 +32,7 @@ function line<T>(scope: ScopeOutcome<T>, render: (data: T) => string): string {
  * /product/audit page describes the summary the model is asked for.
  */
 export const AUDIT_SUMMARY_STRUCTURE = [
-  "The biggest revenue leak with its dollar amount.",
+  "The biggest revenue leak and its amount.",
   "What Foxhound fixes automatically today.",
   "One forward-looking risk or opportunity.",
 ] as const;
@@ -90,7 +90,7 @@ export function buildAuditSummaryPrompt(result: AuditResult): string {
       `${d.eventsInWindow} updates fired across ${d.expiredCardDeclinesInWindow} expired-card declines. Advisory: ${d.advisory ?? "none"}.`,
   );
 
-  return `You are writing a 3-sentence audit summary for a SaaS merchant. Do not use bullet points. Reference specific dollar amounts from the data below. Where a line says it could not be read, say that scope is unavailable rather than reporting a number for it.${truncationNote(result)}
+  return `You are writing a 3-sentence audit summary for a SaaS merchant. Do not use bullet points. Reference specific amounts from the data below, each in its own currency. Where a line says it could not be read, say that scope is unavailable rather than reporting a number for it.${truncationNote(result)}
 
 ${PLAIN_WRITING_PROMPT}
 

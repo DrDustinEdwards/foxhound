@@ -168,6 +168,18 @@ describe("failed one-time payments in the summary prompt", () => {
       "Failed one-time payments, with no invoice (last 90 days): could not be read",
     );
   });
+
+  it("asks for amounts in their own currencies, never dollars", () => {
+    const prompt = buildAuditSummaryPrompt(
+      audit({
+        uncollectibleInvoices: ok<Stripe.Invoice>([
+          invoice({ amount_due: 7_000, currency: "jpy" }),
+        ]),
+      }),
+    );
+    expect(prompt).toContain("Failed invoices (last 90 days): 7000 JPY across 1 invoices");
+    expect(prompt).not.toMatch(/dollar/i);
+  });
 });
 
 describe("failed invoices", () => {

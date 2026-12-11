@@ -35,6 +35,8 @@ import {
 import { getRecoveryStats } from "~/lib/dashboard/stats.server";
 import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
+import type { AuditRunRow } from "~/lib/audit/persist.server";
+import { toStoredAuditRun } from "~/lib/audit/render";
 
 import {
   loadAlertTarget,
@@ -125,12 +127,7 @@ async function computeAlertMetrics(
         .where(highRisk)
         .groupBy(customerContext.currency),
       db
-        .select({
-          failed: auditRuns.failedInvoicesCents,
-          disputed: auditRuns.openDisputesCents,
-          currency: auditRuns.currency,
-          money: auditRuns.moneyByCurrency,
-        })
+        .select()
         .from(auditRuns)
         .where(eq(auditRuns.accountId, accountId))
         .orderBy(desc(auditRuns.runAt))
@@ -155,46 +152,40 @@ async function computeAlertMetrics(
     dispute_amount_at_stake_cents: accountCents(openDisputes),
     high_risk_customers_count: totalCount(highRiskRow),
     intelligence_mrr_at_risk_cents: accountCents(highRiskRow),
-    ...auditLeakMetrics(auditRows),
+    ...auditLeakMetrics(auditRows, currency),
   };
-}
-
-/** One stored audit run, as the leak metrics read it. */
-export interface AuditLeakRow {
-  failed: number | null;
-  disputed: number | null;
-  currency: string | null;
-  money: {
-    failedOneTimePayments?: { totals: { currency: string; cents: number }[] } | null;
-  } | null;
-}
-
-/** A run's failed one-time payments in the run's own currency, as its single-number columns are. Null when the
- *  run did not measure them (stored before the audit read them) or could not read them. */
-function oneTimeLeakCents(row: AuditLeakRow): number | null {
-  const oneTime = row.money?.failedOneTimePayments;
-  if (!oneTime) return null;
-  const currency = row.currency ?? "usd";
-  return oneTime.totals.find((t) => t.currency === currency)?.cents ?? 0;
 }
 
 /**
  * The two audit leak metrics from the newest runs, newest first: failed invoices, failed one-time payments and open
- * disputes. THE CHANGE COMPARES LIKE WITH LIKE: one-time payments count in it only when both runs measured them, so
- * the first run that reads them does not look like a rise nobody had. 0 without a prior run, so "above 0" cannot
- * fire on the first.
+ * disputes, in the account's currency only, the one its money thresholds are in. Read per currency, never from a run's
+ * single-number columns, which are in whichever currency that run read first. THE CHANGE COMPARES LIKE WITH LIKE:
+ * one-time payments count in it only when both runs measured them, so the first run that reads them does not look
+ * like a rise nobody had. 0 without a prior run, so "above 0" cannot fire on the first.
  */
-export function auditLeakMetrics(rows: AuditLeakRow[]): {
+export function auditLeakMetrics(
+  rows: AuditRunRow[],
+  currency: string,
+): {
   audit_leaking_cents: number;
   audit_leaking_delta_cents: number;
 } {
-  const [last, previous] = rows;
-  const leaking = (row: AuditLeakRow | undefined, withOneTime: boolean) =>
-    row
-      ? (row.failed ?? 0) + (row.disputed ?? 0) + (withOneTime ? (oneTimeLeakCents(row) ?? 0) : 0)
+  const [last, previous] = rows.map(toStoredAuditRun);
+  const leaking = (run: ReturnType<typeof toStoredAuditRun> | undefined, withOneTime: boolean) =>
+    run
+      ? [
+          ...(run.failedInvoices?.totals ?? []),
+          ...(withOneTime ? (run.failedOneTimePayments?.totals ?? []) : []),
+          ...(run.disputes?.open.totals ?? []),
+        ]
+          .filter((t) => t.currency === currency)
+          .reduce((sum, t) => sum + t.cents, 0)
       : 0;
   const bothMeasured =
-    !!last && !!previous && oneTimeLeakCents(last) !== null && oneTimeLeakCents(previous) !== null;
+    !!last &&
+    !!previous &&
+    last.failedOneTimePayments !== null &&
+    previous.failedOneTimePayments !== null;
   return {
     audit_leaking_cents: leaking(last, true),
     audit_leaking_delta_cents: previous
