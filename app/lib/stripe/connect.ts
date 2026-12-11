@@ -1,5 +1,3 @@
-import type Stripe from "stripe";
-
 import {
   STRIPE_AUDIT_SCOPE,
   STRIPE_CONNECT_AUTHORIZE_URL,
@@ -10,16 +8,10 @@ import { getStripe } from "./client";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-/** The redirect_uri registered with Stripe and sent on both authorize + token. */
-function connectRedirectUri(env: Env): string {
+/** A redirect_uri registered with Stripe: /connect/callback for a merchant, /audit/callback for the audit. */
+function redirectUri(env: Env, path: "/connect/callback" | "/audit/callback"): string {
   if (!env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is not set");
-  return `${env.BETTER_AUTH_URL}/connect/callback`;
-}
-
-/** The anonymous audit's redirect_uri. */
-function auditRedirectUri(env: Env): string {
-  if (!env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is not set");
-  return `${env.BETTER_AUTH_URL}/audit/callback`;
+  return `${env.BETTER_AUTH_URL}${path}`;
 }
 
 export function buildConnectAuthorizeUrl(
@@ -33,7 +25,7 @@ export function buildConnectAuthorizeUrl(
     scope: options.scope ?? STRIPE_CONNECT_SCOPE,
     response_type: "code",
     state,
-    redirect_uri: options.redirectUri ?? connectRedirectUri(env),
+    redirect_uri: options.redirectUri ?? redirectUri(env, "/connect/callback"),
   });
   return `${STRIPE_CONNECT_AUTHORIZE_URL}?${params.toString()}`;
 }
@@ -42,7 +34,7 @@ export function buildConnectAuthorizeUrl(
 export function buildAuditAuthorizeUrl(env: Env, state: string): string {
   return buildConnectAuthorizeUrl(env, state, {
     scope: STRIPE_AUDIT_SCOPE,
-    redirectUri: auditRedirectUri(env),
+    redirectUri: redirectUri(env, "/audit/callback"),
   });
 }
 
@@ -107,29 +99,9 @@ export interface DeauthorizeResult {
 }
 
 /**
- * Revoke a Standard Connect OAuth grant against an already-constructed Stripe client. Never throws:
- * a Stripe-side failure reports ok:false so the caller can log and retry later rather than
- * propagate.
- */
-async function deauthorizeConnectedAccountWithClient(
-  stripe: Stripe,
-  clientId: string,
-  stripeUserId: string,
-): Promise<DeauthorizeResult> {
-  try {
-    await stripe.oauth.deauthorize({ client_id: clientId, stripe_user_id: stripeUserId });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: errorMessage(err) };
-  }
-}
-
-/**
- * Default IO: build the platform client, deauthorize (merchant cancel). Callers MUST
- * commit the local cancel state (accounts.cancelledAt + stripe_connections.disconnectedAt) BEFORE
- * calling this, and must never roll that local state back on a deauthorize failure - the merchant
- * is canceled either way; a failed deauthorize only means the OAuth grant itself needs a retry, not
- * that processing should resume.
+ * Revoke a Standard Connect OAuth grant. Never throws: a failure reports ok:false so the caller can
+ * log it and retry later. Callers commit the local disconnect FIRST and never roll it back on a
+ * failure here: the merchant is disconnected either way, and only the grant needs a retry.
  */
 export async function deauthorizeConnectedAccount(
   env: Env,
@@ -138,5 +110,13 @@ export async function deauthorizeConnectedAccount(
   if (!env.STRIPE_CLIENT_ID) {
     return { ok: false, error: "STRIPE_CLIENT_ID is not set" };
   }
-  return deauthorizeConnectedAccountWithClient(getStripe(env), env.STRIPE_CLIENT_ID, stripeUserId);
+  try {
+    await getStripe(env).oauth.deauthorize({
+      client_id: env.STRIPE_CLIENT_ID,
+      stripe_user_id: stripeUserId,
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
 }

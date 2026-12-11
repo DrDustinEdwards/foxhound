@@ -6,7 +6,11 @@ import {
   type CommitResult,
 } from "~/lib/money/serializer";
 
-// Per-account money-write Durable Object. Addressed by idFromName(accountId): all money writes for one account hit the same instance and are committed one at a time as atomic D1 batches. Different accounts get different instances and run in parallel (docs/engine/money-writes.md). It receives already-compiled { sql, params } statements (the executor compiles Drizzle builders via .toSQL() in the calling Worker), so no closures or Drizzle internals cross the RPC boundary. The DO owns nothing but serialization, idempotency bookkeeping, and the atomic batch.
+// Per-account money-write Durable Object, addressed by idFromName(accountId): one account's money
+// writes are committed one at a time as atomic D1 batches, and different accounts run in parallel
+// (docs/engine/money-writes.md). It receives already-compiled { sql, params } statements, so no
+// closures or Drizzle internals cross the RPC boundary, and owns nothing but serialization,
+// idempotency bookkeeping and the atomic batch.
 export class MoneyWriteDurableObject extends DurableObject<Env> {
   private readonly committer: SerialMoneyCommitter;
 
@@ -18,13 +22,12 @@ export class MoneyWriteDurableObject extends DurableObject<Env> {
         await state.storage.put(seenKey(key), true);
       },
       runBatch: async (statements) => {
-        const db = env.DB;
-        if (!db) throw new Error("D1 binding 'DB' unavailable in MoneyWriteDurableObject");
-        const prepared = statements.map((s) => db.prepare(s.sql).bind(...s.params));
-        if (prepared.length === 0) return [];
+        if (statements.length === 0) return [];
         // D1 batch() runs the statements in a single implicit transaction: all
         // commit or none do.
-        const results = await db.batch(prepared as [D1PreparedStatement, ...D1PreparedStatement[]]);
+        const results = await env.DB.batch(
+          statements.map((s) => env.DB.prepare(s.sql).bind(...s.params)),
+        );
         return results.map((r) => (typeof r.meta?.changes === "number" ? r.meta.changes : 0));
       },
     });

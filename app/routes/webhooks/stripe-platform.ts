@@ -1,7 +1,11 @@
 import { processPlatformWebhook } from "~/lib/billing/platform-webhook";
 import { stripeWebhookRoute } from "~/lib/stripe/verified-event";
 
-// Platform Stripe webhook (/webhooks/stripe-platform). This is Foxhound's OWN Stripe account (billing our merchants), verified with STRIPE_PLATFORM_WEBHOOK_SECRET. The claim and the billing_invoices status update commit as ONE atomic per-account money-write batch, so a dispatch failure rolls the claim back too. Response codes: 200 applied/duplicate/ignored (Stripe stops retrying); 400 bad signature; 500 processing error (Stripe retries; nothing was claimed, so redelivery is a clean second attempt). Never claim first and swallow a dispatch failure: a dropped invoice.paid would be permanent, with this webhook the only reconciler for platform invoice status. A GET never reaches the action; without a loader it rendered as a 400 "Unexpected Server Error".
+// Platform Stripe webhook (/webhooks/stripe-platform): Foxhound's OWN Stripe account, which bills
+// the merchants. The claim and the billing_invoices status update commit as one atomic money-write
+// batch, so a dispatch failure rolls the claim back too and Stripe's redelivery is a clean second
+// attempt: this webhook is the only reconciler of platform invoice status, so a dropped invoice.paid
+// would be permanent. 200 applied/duplicate/ignored; 400 bad signature; 500 processing error.
 const route = stripeWebhookRoute({
   secretKey: "STRIPE_PLATFORM_WEBHOOK_SECRET",
   endpoint: "stripe-platform-webhook",

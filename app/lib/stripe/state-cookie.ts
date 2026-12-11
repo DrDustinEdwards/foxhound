@@ -94,7 +94,7 @@ export async function setAuditGrantCookie(
 
 /**
  * The grant the callback sealed, or null when there is none: no cookie, a cookie that does not open
- * under this environment's keys (edited, forged, or the bare token an older deploy set), a sealed
+ * under this environment's keys (edited or forged), a sealed
  * value that is not an audit grant or has the wrong shape, or one older than the cookie's five
  * minutes. The decrypt error is never logged: it carries nothing useful and the value it failed on
  * is a credential.

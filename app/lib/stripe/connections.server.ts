@@ -6,12 +6,12 @@ import type { Db } from "~/db";
 import { isConstraintOn } from "~/lib/money/serializer";
 import type { ConnectionCredential } from "~/lib/stripe/connection-client";
 
-// Where a Stripe account is attached, asked once for the whole repo. Server-only code lives in a `*.server.ts` and a route module never reaches the database directly.
+// Where a Stripe account is attached, asked once for the whole repo.
 
 /** account_id = :accountId AND disconnected_at IS NULL: the account's live
  *  connections. The one spelling of "active connection" for an account. */
 export function activeConnectionWhere(accountId: string): SQL {
-  // and() of two defined conditions is always defined
+  // and() of defined conditions is always defined, here and below.
   return and(
     eq(stripeConnections.accountId, accountId),
     isNull(stripeConnections.disconnectedAt),
@@ -91,29 +91,27 @@ export const connectionCredentialColumns = {
   livemode: stripeConnections.livemode,
 };
 
-/** Every live connection of the account, with what reaching it takes. */
-export function listActiveConnections(
-  db: Db,
-  accountId: string,
-): Promise<({ id: string } & ConnectionCredential)[]> {
+function selectActiveConnections(db: Db, accountId: string) {
   return db
     .select({ id: stripeConnections.id, ...connectionCredentialColumns })
     .from(stripeConnections)
     .where(activeConnectionWhere(accountId));
 }
 
-/**
- * The account's Stripe connection to read from: the earliest-connected still-active one (gotcha
- * #22).
- */
+/** Every live connection of the account, with what reaching it takes. */
+export function listActiveConnections(
+  db: Db,
+  accountId: string,
+): Promise<({ id: string } & ConnectionCredential)[]> {
+  return selectActiveConnections(db, accountId);
+}
+
+/** The account's Stripe connection to read from: the earliest-connected still-active one. */
 export async function findActiveConnection(
   db: Db,
   accountId: string,
 ): Promise<({ id: string } & ConnectionCredential) | null> {
-  const rows = await db
-    .select({ id: stripeConnections.id, ...connectionCredentialColumns })
-    .from(stripeConnections)
-    .where(activeConnectionWhere(accountId))
+  const rows = await selectActiveConnections(db, accountId)
     .orderBy(stripeConnections.connectedAt)
     .limit(1);
   return rows[0] ?? null;

@@ -2,10 +2,9 @@ import type Stripe from "stripe";
 
 import { getStripe } from "./client";
 
-// Stripe webhook signature verification: constructEvent() on every webhook with the correct
-// secret. Each endpoint passes ITS OWN signing secret:
-// /webhooks/stripe          -> STRIPE_WEBHOOK_SECRET /webhooks/stripe-platform ->
-// STRIPE_PLATFORM_WEBHOOK_SECRET
+// Stripe webhook signature verification. Each endpoint passes its own signing secret
+// (verified-event.ts): /webhooks/stripe signs with STRIPE_WEBHOOK_SECRET and the Stripe App's,
+// /webhooks/stripe-platform with STRIPE_PLATFORM_WEBHOOK_SECRET.
 export async function constructStripeEvent(
   env: Env,
   payload: string,

@@ -1,18 +1,19 @@
-// Revoking a disconnected Stripe grant, and retrying one that failed (Grok audit FH-7). Cancel,
-// disconnect and account deletion all commit the local disconnect first and then call
-// oauth.deauthorize, which never rolls the local state back.
+// Revoking a disconnected Stripe grant, and retrying one that failed. Cancel, disconnect and
+// account deletion all commit the local disconnect first and then call oauth.deauthorize, which
+// never rolls the local state back.
 //
 // ONLY A CONNECT GRANT IS REVOKED HERE. A Stripe App install (kind "app") is not a grant on Foxhound's Connect
 // platform, so oauth.deauthorize has nothing to revoke and Stripe refuses the call ("V2 Accounts cannot be
 // disconnected via this endpoint", 2026-12-10, a reviewer's install). The merchant ends an install by uninstalling
 // the app in Stripe, which sends apps.install.deleted; Foxhound's side of a disconnect is the local one alone.
 
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 
 import { type Db, getDb, stripeConnections } from "~/db";
 
 import { type DeauthorizeResult, deauthorizeConnectedAccount } from "./connect";
+import { findLiveAttachment } from "./connections.server";
 
 export type Deauthorize = (env: Env, stripeUserId: string) => Promise<DeauthorizeResult>;
 
@@ -30,7 +31,7 @@ export interface DeauthorizeFailure {
 const STAMP_ATTEMPTS = 2;
 
 /** Stamp deauthorize_failed_at, true only when a row took it. A throw or a
- *  zero-row UPDATE (CLAUDE.md, Money writes) is retried once, then reported. */
+ *  zero-row UPDATE is retried once, then reported. */
 async function stampRetry(env: Env, connectionId: string, now: Date): Promise<boolean> {
   for (let attempt = 0; attempt < STAMP_ATTEMPTS; attempt++) {
     try {
@@ -125,23 +126,13 @@ export async function retryFailedDeauthorizations(
 
   const result: DeauthorizeRetryResult = { revoked: 0, appInstalls: 0, superseded: 0, failed: [] };
   for (const row of pending) {
-    // Stamped before installs were told apart from grants: there is nothing to revoke, so the stamp is cleared.
+    // An install has no grant to revoke, so a stamp on one is cleared.
     if (row.kind === "app") {
       await clearPending(db, row.id);
       result.appInstalls += 1;
       continue;
     }
-    const live = await db
-      .select({ id: stripeConnections.id })
-      .from(stripeConnections)
-      .where(
-        and(
-          eq(stripeConnections.stripeUserId, row.stripeUserId),
-          isNull(stripeConnections.disconnectedAt),
-        ),
-      )
-      .limit(1);
-    if (live.length > 0) {
+    if ((await findLiveAttachment(db, row.stripeUserId, [])).status !== "unattached") {
       await clearPending(db, row.id);
       result.superseded += 1;
       continue;
