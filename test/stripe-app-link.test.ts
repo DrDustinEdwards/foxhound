@@ -204,6 +204,12 @@ describe("linking", () => {
       accountId: first.accountId,
     });
     expect(sqlite.prepare("SELECT count(*) AS n FROM accounts").get()).toEqual({ n: 2 });
+    // The connection it left is taken up again, so what was recorded against it reaches Stripe through the new install.
+    expect(
+      sqlite
+        .prepare("SELECT count(*) AS n, max(disconnected_at) AS left FROM stripe_connections")
+        .get(),
+    ).toEqual({ n: 1, left: null });
 
     sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 3000").run();
     const other = (await linkInstall("u_new", null, sandbox)) as { accountId: string };

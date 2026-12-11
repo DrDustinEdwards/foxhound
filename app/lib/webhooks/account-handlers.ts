@@ -86,7 +86,18 @@ export async function handleAccountHealth(
  * ignores it as unknown.
  */
 export async function handleConnectionDeauthorized(ctx: WebhookContext): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, event, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  // A grant revoked before this connection was made was an earlier connection's: the uninstall before a
+  // reinstall, read back with the new install's history. Stripe dates an event to the second, so the whole of
+  // that second has to fall before the connection.
+  const [connection] = await getDb(env)
+    .select({ connectedAt: stripeConnections.connectedAt })
+    .from(stripeConnections)
+    .where(eq(stripeConnections.id, connectionId))
+    .limit(1);
+  if (connection?.connectedAt && (event.created + 1) * 1000 <= connection.connectedAt.getTime()) {
+    return claimOnly(ctx, "revoked_before_this_connection", { keepPayload: false });
+  }
   // A connection already disconnected (Foxhound's own revoke raced this event)
   // keeps its first stamp; the event is still claimed.
   await disconnectConnectionLocal(getDb(env), accountId, connectionId, receivedAt);

@@ -82,6 +82,26 @@ async function earlierTestAccount(env: Env, install: AppInstall, memberships: Me
   return null;
 }
 
+/** The connection this account last held for this Stripe account in this mode, now disconnected. A reinstall takes
+ *  it up again rather than adding a row, as a reconnect on the website does (connect-callback.ts): the failed
+ *  payments, disputes and sequences recorded against it then reach Stripe through the new install. */
+async function earlierConnectionId(env: Env, accountId: string, install: AppInstall) {
+  const [row] = await getDb(env)
+    .select({ id: stripeConnections.id })
+    .from(stripeConnections)
+    .where(
+      and(
+        eq(stripeConnections.accountId, accountId),
+        eq(stripeConnections.stripeUserId, install.stripeAccountId),
+        eq(stripeConnections.livemode, install.livemode),
+        isNotNull(stripeConnections.disconnectedAt),
+      ),
+    )
+    .orderBy(desc(stripeConnections.disconnectedAt))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 export async function planLink(
   env: Env,
   userId: string,
@@ -136,6 +156,7 @@ async function linkInstall(
     () => null,
   );
   const accountId = plan.kind === "join" ? plan.accountId : crypto.randomUUID();
+  const earlier = plan.kind === "join" ? await earlierConnectionId(env, accountId, install) : null;
   const connection = {
     id: crypto.randomUUID(),
     accountId,
@@ -162,20 +183,34 @@ async function linkInstall(
       // repeated across claims would turn a join after a disconnect into a replay that attaches nothing.
       idempotencyKey: `stripe-app-link:${install.stripeAccountId}:${install.livemode}:${userId}:${claim.id}`,
       build: (tx) =>
-        plan.kind === "join"
-          ? [tx.insert(stripeConnections).values(connection)]
-          : [
-              tx.insert(accounts).values({
-                id: accountId,
-                name: name ?? "Stripe account",
-                createdAt: now,
-                // A test account bills nothing and mails no one.
-                billingExempt: install.livemode ? false : true,
-                liveSendsEnabled: false,
-              }),
-              tx.insert(stripeConnections).values(connection),
-              tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
-            ],
+        earlier
+          ? [
+              tx
+                .update(stripeConnections)
+                .set({
+                  kind: connection.kind,
+                  stripeAccessToken: connection.stripeAccessToken,
+                  stripePublishableKey: connection.stripePublishableKey,
+                  name: connection.name,
+                  connectedAt: now,
+                  disconnectedAt: null,
+                })
+                .where(eq(stripeConnections.id, earlier)),
+            ]
+          : plan.kind === "join"
+            ? [tx.insert(stripeConnections).values(connection)]
+            : [
+                tx.insert(accounts).values({
+                  id: accountId,
+                  name: name ?? "Stripe account",
+                  createdAt: now,
+                  // A test account bills nothing and mails no one.
+                  billingExempt: install.livemode ? false : true,
+                  liveSendsEnabled: false,
+                }),
+                tx.insert(stripeConnections).values(connection),
+                tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
+              ],
     });
     // Not applied means this very claim's write already ran (the key is the claim's): it is attached, not held elsewhere.
     // Another account holding the Stripe account is the unique index's conflict, caught below.
