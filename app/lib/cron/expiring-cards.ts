@@ -29,10 +29,9 @@ import {
 } from "~/lib/recovery/expiring-card-email";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// THE EXPIRING-CARD ALERT CRON.
-//
-// THE OTHER WRITER is the Stripe webhook's customer.updated handler, which
-// records candidates and never sends.
+// THE EXPIRING-CARD ALERT CRON: a nightly scan that records candidates, then
+// the sends. The webhook's customer.updated and renewal check handlers also
+// record candidates, and never send.
 
 export const EXPIRING_CARD_SCAN_SOFT_LIMIT = 1000;
 
@@ -106,11 +105,7 @@ export interface CandidateInput {
   reason?: ExpiringCardAlertReason;
 }
 
-/**
- * Record one candidate, or do nothing if this card-month is already recorded.
- *
- * Shared by BOTH writers so they cannot disagree.
- */
+/** Record one candidate, or do nothing if this card-month is already recorded. Shared by every writer. */
 export function buildCandidateUpsert(db: Db, input: CandidateInput, now: Date) {
   return db
     .insert(expiringCardAlerts)

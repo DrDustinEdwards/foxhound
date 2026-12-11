@@ -83,29 +83,38 @@ export interface CronJob {
 }
 
 /**
- * The monthly billing run, wrapped as a cron handler (reports invoices created
- * AND what the charge-retry sweep did).
- *
- * The sweep aborts rather than continuing when it cannot read the billing gate,
- * and until this line carried its status that abort was a console.error and
- * nothing else: the cron row said "success" with a count, and an operator could
- * not tell a sweep that found nothing from a sweep that never looked.
+ * Alert on a job's partial failure while its run still records ok: the run did
+ * its work, but something in it needs a person.
+ */
+async function alertOnFailure(
+  env: Env,
+  cronName: string,
+  ctx: Parameters<CronHandler>[1],
+  error: string | null,
+  now: Date,
+): Promise<void> {
+  if (!error) return;
+  await alertCronFailure(env, getDb(env), { cronName, runId: ctx?.runId ?? null, error }, now);
+}
+
+/**
+ * The monthly billing run, wrapped as a cron handler. Its message carries the
+ * charge-retry sweep's status, so a sweep that could not read the billing gate
+ * and stopped reads differently from one that found nothing.
  */
 const billingMonthly: CronHandler = async (env, ctx) => {
   const nowMs = Date.now();
   const { accounts, sweep } = await runMonthlyBilling(env, nowMs);
-  const failure = billingFailureError(
-    accounts.filter((r) => r.error !== undefined).map((r) => r.accountId),
-    computeBillingPeriod(nowMs).periodStart,
+  await alertOnFailure(
+    env,
+    "billing-monthly",
+    ctx,
+    billingFailureError(
+      accounts.filter((r) => r.error !== undefined).map((r) => r.accountId),
+      computeBillingPeriod(nowMs).periodStart,
+    ),
+    new Date(nowMs),
   );
-  if (failure) {
-    await alertCronFailure(
-      env,
-      getDb(env),
-      { cronName: "billing-monthly", runId: ctx?.runId ?? null, error: failure },
-      new Date(nowMs),
-    );
-  }
   const applied = accounts.flatMap((r) => r.invoices).filter((i) => i.applied);
   return {
     rowsProcessed: applied.length,
@@ -271,14 +280,7 @@ const creditNoteRetry: CronHandler = async (env, ctx) => {
       ? `${attribution.failed.length} retry attribution upgrade(s) failed: ${attribution.failed.map((f) => `${f.failedPaymentId}: ${f.error}`).join("; ")}`
       : null,
   ].filter((f): f is string => f !== null);
-  if (failures.length > 0) {
-    await alertCronFailure(
-      env,
-      getDb(env),
-      { cronName: "credit-note-retry", runId: ctx?.runId ?? null, error: failures.join(" | ") },
-      now,
-    );
-  }
+  await alertOnFailure(env, "credit-note-retry", ctx, failures.join(" | ") || null, now);
   return {
     rowsProcessed: result.credited + attribution.upgraded,
     message: `${describeCreditSweep(result)}; ${attribution.upgraded} retry attribution(s) upgraded`,
@@ -294,15 +296,7 @@ const creditNoteRetry: CronHandler = async (env, ctx) => {
 const disputeFeePricing: CronHandler = async (env, ctx) => {
   const now = new Date();
   const result = await priceUnpricedDisputeFees(env, now, ctx?.runId ?? null);
-  const failure = disputeFeePricingFailureError(result);
-  if (failure) {
-    await alertCronFailure(
-      env,
-      getDb(env),
-      { cronName: "dispute-fee-pricing", runId: ctx?.runId ?? null, error: failure },
-      now,
-    );
-  }
+  await alertOnFailure(env, "dispute-fee-pricing", ctx, disputeFeePricingFailureError(result), now);
   return { rowsProcessed: result.priced, message: describeDisputeFeePricing(result) };
 };
 
@@ -313,18 +307,14 @@ const disputeFeePricing: CronHandler = async (env, ctx) => {
  * while any grant is still in place.
  */
 const stripeDeauthorizeRetry: CronHandler = async (env, ctx) => {
-  const now = new Date();
-  const db = getDb(env);
-  const result = await retryFailedDeauthorizations(env, db);
-  const failure = deauthorizeRetryFailureError(result);
-  if (failure) {
-    await alertCronFailure(
-      env,
-      db,
-      { cronName: "stripe-deauthorize-retry", runId: ctx?.runId ?? null, error: failure },
-      now,
-    );
-  }
+  const result = await retryFailedDeauthorizations(env, getDb(env));
+  await alertOnFailure(
+    env,
+    "stripe-deauthorize-retry",
+    ctx,
+    deauthorizeRetryFailureError(result),
+    new Date(),
+  );
   return {
     rowsProcessed: result.revoked + result.superseded,
     message: describeDeauthorizeRetry(result),
@@ -343,9 +333,9 @@ const stripeMissedEvents: CronHandler = async (env) => {
 };
 
 /**
- * site-runtime's auth_events (migration 0068): rows with no user go after 30
- * days, the rest after a year. The package owns the table and its rule, so this
- * is its pruneAuthEvents, not a sweep in retention.ts.
+ * site-runtime's auth_events: rows with no user go after 30 days, the rest
+ * after a year. The package owns the table and its rule, so this is its
+ * pruneAuthEvents, not a sweep in retention.ts.
  */
 const retentionAuthEvents: CronHandler = async (env) => {
   await pruneAuthEvents(env.DB);
@@ -358,9 +348,9 @@ const retentionAuthEvents: CronHandler = async (env) => {
 
 /**
  * The merchant MCP's tool-call log (TOOL_CALL_LOG): new rows copied to
- * AUDIT_BUCKET, copied rows older than 90 days pruned (area 11, L6-L7). A
- * failed write throws, so the run is recorded failed and alerts; /health's
- * tool-call-log check warns once rows go uncopied for two days (L8).
+ * AUDIT_BUCKET, copied rows older than 90 days pruned. A failed write throws,
+ * so the run is recorded failed and alerts; /health's tool-call-log check
+ * warns once rows go uncopied for two days.
  */
 const toolCallLogExport: CronHandler = async (env) => {
   if (!env.AUDIT_BUCKET)
@@ -413,13 +403,10 @@ const cronHealth: CronHandler = async (env) =>
   runCronHealthCheck(env, getDb(env), CRON_JOBS, new Date());
 
 /**
- * THE MERGED MONTHLY AUDIT. It runs the real audit against each opted-in
- * merchant's live Stripe account, records the run, and sends the ONE monthly
- * email.
- *
- * This one walks live Stripe and calls the model per account, so putting it on
- * the hour that already carries billing-monthly and intelligence-sync would be
- * a self-inflicted collision.
+ * THE MONTHLY AUDIT: one queue message per opted-in merchant, each running the
+ * audit against their live Stripe account and sending the one monthly email.
+ * On its own hour, apart from billing-monthly, because it walks live Stripe
+ * and calls the model per account.
  */
 const monthlyAudit: CronHandler = async (env, ctx) => {
   const result = await enqueueMonthlyAudits(env, new Date(), ctx?.runId ?? null);
@@ -461,8 +448,7 @@ export function jobsForSchedule(cron: string): CronJob[] {
  * The jobs Capsid Admin may run now (the operator API's run_job,
  * app/lib/operator.server.ts). An allowlist, so a job added later is not
  * runnable now until someone decides it is safe: none of these moves money,
- * submits a dispute, sends a merchant or customer email or spends AI budget
- * (CLAUDE.md, Agent tools and demo).
+ * submits a dispute, sends a merchant or customer email or spends AI budget.
  */
 const RUN_NOW: Record<string, { backup?: boolean }> = {
   backup: { backup: true },

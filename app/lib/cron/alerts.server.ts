@@ -34,9 +34,8 @@ import type { Rendered } from "capsomer/email";
 import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 
 /**
- * Cron-failure alerting. A failing cron records a
- * failed run and notifies NOBODY, so a job that fails every run fails silently
- * until somebody opens /admin/operations.
+ * Cron alerting: a failing, stale or never-run job mails the support inbox,
+ * once per job and kind per day.
  *
  * FAIL-OPEN, ALWAYS: the alerting path must never take down the cron it
  * observes. Every send is caught, its outcome returned for the caller to
@@ -46,12 +45,7 @@ import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 type AlertKind = "failure" | "stale" | "email_failed";
 export type { AlertOutcome };
 
-/**
- * How long each schedule may go without a run before it is STALE.
- *
- * The JOBS come from the registry, never a hand list, which is what 313
- * required.
- */
+/** How long each schedule may go without a run before it is STALE. */
 export const SCHEDULE_PERIOD_MS: Record<string, number> = {
   [CRON_SCHEDULE_RECOVERY_TICK]: 5 * 60 * 1000,
   [CRON_SCHEDULE_WEEKLY]: 7 * DAY_MS,
@@ -288,10 +282,8 @@ async function lastFailedRun(
 /**
  * The failing, overdue and never-run detector, as a cron handler:
  * site-runtime's cronAlert over `cron_runs`, one Foxhound mail per job and kind
- * per day.
- *
- * The caller passes CRON_JOBS, so the expectations are still DERIVED from the
- * registry and never from a hand list, which is what 313 required.
+ * per day. The caller passes CRON_JOBS, so the expectations come from the
+ * registry, never a hand list.
  */
 export async function runCronHealthCheck(
   env: Env,
@@ -362,7 +354,7 @@ export async function alertCronFailure(
     return {
       sent: false,
       reason: "send_failed",
-      error: err instanceof Error ? err.message : "alert path failed",
+      error: errorMessage(err),
     };
   }
 }

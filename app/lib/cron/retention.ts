@@ -1,4 +1,3 @@
-import type { BatchItem } from "drizzle-orm/batch";
 import { and, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -39,12 +38,8 @@ export function cutoffFor(days: number, nowMs: number): Date {
 
 /**
  * Delete up to RETENTION_SWEEP_LIMIT rows older than the cutoff, returning the
- * count.
- *
- * Batching the id list would also have worked and is deliberately NOT what this
- * does: a predicate that needs no id list cannot regress if someone later
- * raises RETENTION_SWEEP_LIMIT or edits a chunk size, whereas a batched delete
- * stays one careless constant away from the same failure.
+ * count. The delete is by predicate, not a bound id list, so raising
+ * RETENTION_SWEEP_LIMIT can never exceed D1's bound-parameter limit.
  */
 async function deleteOlderThan(
   db: Db,
@@ -182,7 +177,7 @@ export function aggregateAiCalls(rows: AiCallRow[]): AiCallAggregate[] {
 export async function sweepAiCalls(env: Env): Promise<CronJobResult> {
   const db = getDb(env);
   const cutoff = cutoffFor(RETENTION_AI_CALLS_DAYS, Date.now());
-  const rows = (await db
+  const rows: AiCallRow[] = await db
     .select({
       id: aiCalls.id,
       accountId: aiCalls.accountId,
@@ -193,12 +188,12 @@ export async function sweepAiCalls(env: Env): Promise<CronJobResult> {
     })
     .from(aiCalls)
     .where(lt(aiCalls.createdAt, cutoff))
-    .limit(RETENTION_SWEEP_LIMIT)) as AiCallRow[];
+    .limit(RETENTION_SWEEP_LIMIT);
   if (rows.length === 0) return { rowsProcessed: 0 };
 
   const now = new Date();
   const groups = aggregateAiCalls(rows);
-  const upserts: BatchItem<"sqlite">[] = groups.map((g) =>
+  const upserts = groups.map((g) =>
     db
       .insert(aiCallsMonthly)
       .values({
@@ -221,25 +216,16 @@ export async function sweepAiCalls(env: Env): Promise<CronJobResult> {
       }),
   );
 
-  // THE ONE SITE WHERE AN ID LIST IS SEMANTICALLY REQUIRED, so this one keeps
-  // its ids rather than converting to a predicate.
-  //
-  // This one may not: it must delete EXACTLY the rows it just aggregated into
-  // ai_calls_monthly. A subquery re-evaluating `created_at < cutoff` inside the
-  // batch would also match rows written after the SELECT, and deleting those
-  // would drop AI calls that were never rolled into a monthly bucket.
-  const deletes = [
-    db.delete(aiCalls).where(
-      inList(
-        aiCalls.id,
-        rows.map((r) => r.id),
-      ),
+  // BY ID, NOT BY PREDICATE: it must delete EXACTLY the rows it just aggregated.
+  // Re-evaluating `created_at < cutoff` inside the batch would also match rows
+  // written after the SELECT and drop AI calls never rolled into a bucket.
+  const deleteAggregated = db.delete(aiCalls).where(
+    inList(
+      aiCalls.id,
+      rows.map((r) => r.id),
     ),
-  ];
-  await db.batch([upserts[0], ...upserts.slice(1), ...deletes] as [
-    BatchItem<"sqlite">,
-    ...BatchItem<"sqlite">[],
-  ]);
+  );
+  await db.batch([deleteAggregated, ...upserts]);
   return {
     rowsProcessed: rows.length,
     message: `${rows.length} calls into ${groups.length} monthly buckets`,

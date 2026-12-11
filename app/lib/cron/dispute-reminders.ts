@@ -57,7 +57,7 @@ async function dueInBand(env: Env, now: Date, band: (typeof REMINDER_BANDS)[numb
     .innerJoin(accounts, eq(accounts.id, disputes.accountId))
     .where(
       and(
-        notInArray(disputes.state, SUBMITTED_OR_RESOLVED as string[]),
+        notInArray(disputes.state, [...SUBMITTED_OR_RESOLVED]),
         isNull(disputes.submittedAt),
         isNotNull(disputes.evidenceDeadline),
         gte(disputes.evidenceDeadline, new Date(now.getTime() + band.fromHours * HOUR_MS)),

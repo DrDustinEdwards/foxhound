@@ -4,9 +4,10 @@ import { RECOVERY_TICK_CRON_NAME, RETRY_TOKEN_MAX_ATTEMPTS } from "~/lib/constan
 import { recordOutcome } from "~/lib/engine/outcomes";
 import { buildRetryAttemptPatch } from "~/lib/engine/retry-step";
 import { afterTransientFailureWith } from "~/lib/recovery/step-state";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
+
 import { accountProcessingEligibleCondition, type DueStepRow } from "./due-steps";
 
-import { errorMessage } from "@dustinedwards/site-runtime/log";
 /** What the loop re-checks before EACH step. */
 export interface TickGuards {
   /** recovery-tick's cron_config flag. A missing row means enabled. */
@@ -38,10 +39,8 @@ export async function checkTickGuards(env: Env, accountId: string): Promise<Tick
       .limit(1),
   ]);
 
-  // Both halves fail CLOSED, which they did not before. The account half
-  // meanwhile failed closed by accident (a non-array would throw on .length).
-  // One guard should not fail in two directions, so the shape is now checked
-  // and anything unexpected throws, which the caller treats as a halt.
+  // Both halves fail CLOSED: an unexpected shape throws, which the caller
+  // treats as a halt.
   const [cfgRows, acctRows] = results as [unknown, unknown];
   if (!Array.isArray(cfgRows) || !Array.isArray(acctRows)) {
     throw new Error("checkTickGuards: unexpected batch result shape");
@@ -67,12 +66,8 @@ export const RETRY_RESULT_NO_CONNECTION = "retry_no_connection";
 /**
  * Record one failed attempt to run a retry step that has no usable connected
  * token, with BOUNDED GRACE: reschedule with backoff until
- * RETRY_TOKEN_MAX_ATTEMPTS, then stamp terminal.
- *
- * Originally the tick did `continue` with no write at all, leaving the step
- * unexecuted with a null result, which is exactly what stepDueCondition
- * selects: the same step was re-read and re-skipped every five minutes forever,
- * and its sequence could never exhaust.
+ * RETRY_TOKEN_MAX_ATTEMPTS, then stamp terminal. A step left unwritten would be
+ * re-selected every tick forever, and its sequence could never exhaust.
  */
 export async function recordMissingTokenAttempt(
   env: Env,

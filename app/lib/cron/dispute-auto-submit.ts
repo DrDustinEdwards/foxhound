@@ -48,7 +48,7 @@ async function dueForAutoSubmit(env: Env, now: Date) {
     .innerJoin(accounts, eq(accounts.id, disputes.accountId))
     .where(
       and(
-        notInArray(disputes.state, SUBMITTED_OR_RESOLVED as string[]),
+        notInArray(disputes.state, [...SUBMITTED_OR_RESOLVED]),
         isNull(disputes.submittedAt),
         eq(disputes.status, "needs_response"),
         gt(disputes.evidenceDeadline, now),
