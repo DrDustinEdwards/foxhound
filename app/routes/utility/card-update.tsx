@@ -97,12 +97,12 @@ const TITLES = {
   ...ONE_TIME_TITLES,
 } as const;
 
-/** The tab's title: the page's heading, and "Update payment method" where a card is asked for. */
+/** The tab's title: the page's heading. */
 function tabTitle(loaded: LoaderState | undefined): string {
   if (!loaded || loaded.state === "ready" || loaded.state === "setup_failed") {
     return loaded?.state === "ready" && loaded.payInvoice
       ? "Pay your invoice"
-      : "Update payment method";
+      : "Update your payment method";
   }
   return TITLES[loaded.state];
 }

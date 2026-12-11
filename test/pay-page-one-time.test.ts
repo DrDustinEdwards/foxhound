@@ -525,10 +525,10 @@ describe("the tab's title", () => {
     expect(titleOf({ state: "resubscribe", planName: null })).toBe(
       "Reactivate your subscription - Foxhound",
     );
-    expect(titleOf({ state: "ready" })).toBe("Update payment method - Foxhound");
-    expect(titleOf({ state: "setup_failed" })).toBe("Update payment method - Foxhound");
+    expect(titleOf({ state: "ready" })).toBe("Update your payment method - Foxhound");
+    expect(titleOf({ state: "setup_failed" })).toBe("Update your payment method - Foxhound");
     // No loader data: the loader threw.
-    expect(titleOf(undefined)).toBe("Update payment method - Foxhound");
+    expect(titleOf(undefined)).toBe("Update your payment method - Foxhound");
   });
 
   it("is the page's own heading in every state that does not ask for a card", () => {
