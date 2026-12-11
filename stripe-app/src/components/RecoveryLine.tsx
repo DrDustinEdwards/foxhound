@@ -40,7 +40,7 @@ export function RecoveryLine({
 }
 
 /** A recovery's sequence, one line per step in date order: when, what, and how it went. */
-export function StepList({ steps }: { steps: PanelStep[] }) {
+function StepList({ steps }: { steps: PanelStep[] }) {
   if (steps.length === 0) return null;
   return (
     <Box css={{ stack: "y", rowGap: "small" }}>
