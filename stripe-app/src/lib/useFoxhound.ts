@@ -79,18 +79,22 @@ export function useFoxhound(context: ExtensionContextValue) {
     setChecking(false);
   }, [refresh]);
 
-  const confirm = useCallback(async () => {
-    setConfirming(true);
-    setConfirmError(null);
-    try {
-      setState({ kind: "ready", status: await confirmLink(latest.current) });
-    } catch (err) {
-      setConfirmError(asError(err));
-      await refresh();
-    } finally {
-      setConfirming(false);
-    }
-  }, [refresh]);
+  /** Confirm the waiting request with the code from foxhoundapp.com. */
+  const confirm = useCallback(
+    async (code: string) => {
+      setConfirming(true);
+      setConfirmError(null);
+      try {
+        setState({ kind: "ready", status: await confirmLink(latest.current, code) });
+      } catch (err) {
+        setConfirmError(asError(err));
+        await refresh();
+      } finally {
+        setConfirming(false);
+      }
+    },
+    [refresh],
+  );
 
   return { state, check, checking, checkedEmpty, confirm, confirming, confirmError };
 }

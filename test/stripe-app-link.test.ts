@@ -39,9 +39,27 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
   }),
 }));
 
+const link = await import("~/lib/stripe-app/link.server");
+const {
+  claimCodeFor,
+  CLAIM_CODE_MAX_ATTEMPTS,
+  deleteStaleClaims,
+  owningCaller,
+  pendingClaim,
+  planLink,
+  requestLink,
+} = link;
 const CONFIRMER = { stripeUserId: "usr_1", accountName: "Acme Co" };
-const { confirmLink, deleteStaleClaims, owningCaller, pendingClaim, planLink, requestLink } =
-  await import("~/lib/stripe-app/link.server");
+/** The code of the install's claim as the database holds it, at any age. */
+const codeOf = (install: { stripeAccountId: string; livemode: boolean }) =>
+  (
+    sqlite
+      .prepare("SELECT code FROM stripe_app_link_claims WHERE stripe_user_id = ? AND livemode = ?")
+      .get(install.stripeAccountId, install.livemode ? 1 : 0) as { code: string } | undefined
+  )?.code ?? "";
+/** The app's confirm, by a Stripe user who typed the claim's code. */
+const confirmLink = (e: Env, install: typeof live, who: typeof CONFIRMER, now?: Date) =>
+  link.confirmLink(e, install, { ...who, code: codeOf(install) }, now);
 
 const env = {} as unknown as Env;
 const SEALED = "sealed-tokens";
@@ -214,6 +232,74 @@ describe("the claim", () => {
         .prepare("SELECT count(*) AS n FROM stripe_connections WHERE disconnected_at IS NULL")
         .get(),
     ).toEqual({ n: 1 });
+  });
+});
+
+describe("the claim's code", () => {
+  const wrongFor = (code: string) => (code === "000000" ? "000001" : "000000");
+
+  it("is six digits, shown only to the sign-in session that asked", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO session (id, expires_at, token, updated_at, user_id) VALUES ('s_asked', 9e12, 't1', 1000, 'u_owner'), ('s_other', 9e12, 't2', 1000, 'u_owner')",
+      )
+      .run();
+    await requestLink(env, "u_owner", "a1", live, SEALED, "s_asked");
+    const code = codeOf(live);
+    expect(code).toMatch(/^\d{6}$/);
+    expect(await claimCodeFor(env, live, { userId: "u_owner", sessionId: "s_asked" })).toBe(code);
+    expect(await claimCodeFor(env, live, { userId: "u_owner", sessionId: "s_other" })).toBeNull();
+    expect(await claimCodeFor(env, live, { userId: "u_member", sessionId: "s_asked" })).toBeNull();
+    expect(
+      await claimCodeFor(env, sandbox, { userId: "u_owner", sessionId: "s_asked" }),
+    ).toBeNull();
+    // Asking again makes a new claim with its own count of tries.
+    await link.confirmLink(env, live, { ...CONFIRMER, code: wrongFor(code) });
+    await requestLink(env, "u_owner", "a1", live, SEALED, "s_asked");
+    expect(sqlite.prepare("SELECT code_attempts AS n FROM stripe_app_link_claims").get()).toEqual({
+      n: 0,
+    });
+  });
+
+  it("attaches nothing on a wrong code, and deletes the claim after five tries", async () => {
+    await requestLink(env, "u_owner", "a1", live, SEALED);
+    const code = codeOf(live);
+    for (let left = CLAIM_CODE_MAX_ATTEMPTS - 1; left >= 0; left -= 1) {
+      expect(
+        await link.confirmLink(env, live, { ...CONFIRMER, code: wrongFor(code) }),
+        `${left} left`,
+      ).toEqual({ ok: false, wrongCode: true, left });
+    }
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_app_link_claims").get()).toEqual({
+      n: 0,
+    });
+    // The right code is no use once the claim is gone.
+    expect(await link.confirmLink(env, live, { ...CONFIRMER, code })).toBeNull();
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_app_users").get()).toEqual({ n: 0 });
+  });
+
+  it("takes the right code after wrong ones, and counts guesses sent at once", async () => {
+    await requestLink(env, "u_owner", "a1", live, SEALED);
+    const code = codeOf(live);
+    const guesses = await Promise.all(
+      Array.from({ length: CLAIM_CODE_MAX_ATTEMPTS - 1 }, () =>
+        link.confirmLink(env, live, { ...CONFIRMER, code: wrongFor(code) }),
+      ),
+    );
+    expect(guesses.map((g) => (g && "left" in g ? g.left : null)).sort()).toEqual([1, 2, 3, 4]);
+    expect(await link.confirmLink(env, live, { ...CONFIRMER, code })).toEqual({
+      ok: true,
+      accountId: "a1",
+    });
+  });
+
+  it("never confirms a claim made before codes, whatever is sent", async () => {
+    await requestLink(env, "u_owner", "a1", live, SEALED);
+    sqlite.prepare("UPDATE stripe_app_link_claims SET code = NULL").run();
+    expect(await link.confirmLink(env, live, { ...CONFIRMER, code: "" })).toMatchObject({
+      wrongCode: true,
+    });
   });
 });
 

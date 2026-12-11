@@ -1,6 +1,6 @@
 // Test helpers: a stand-in for Foxhound's backend, answering each /api/stripe-app/* path in turn.
 
-import { Button, Link } from "@stripe/ui-extension-sdk/ui";
+import { Button, Link, TextField } from "@stripe/ui-extension-sdk/ui";
 
 // Stripe's SDK types its testing matchers on jest.Matchers; vitest's expect gets them here.
 declare module "vitest" {
@@ -49,6 +49,13 @@ export const summary = {
   disputesDueSoonCount: 2,
   disputesDueSoonHours: 48,
 };
+
+/** Type the link code into the panel's field, as the person does before pressing Confirm. */
+export const typeCode = (wrapper: { find: (type: typeof TextField) => unknown }, code: string) =>
+  (wrapper.find(TextField) as { trigger: (prop: "onChange", event: unknown) => void }).trigger(
+    "onChange",
+    { target: { value: code } },
+  );
 
 /** A Banner's words: its title and description are props, not text content. */
 export const bannerWords = (node: { props: { title?: unknown; description?: unknown } } | null) =>

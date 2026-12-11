@@ -9,6 +9,7 @@ import {
   mockBackend,
   settle,
   summary,
+  typeCode,
   unlinked,
 } from "../test-helpers";
 import { WAIT_POLL_LIMIT_MS, WAIT_POLL_MS } from "../lib/useFoxhound";
@@ -103,9 +104,18 @@ describe("the home view", () => {
       summary: [{ body: summary }],
     });
     expect(calls.map((c) => c.path)).toEqual(["status"]);
+    // Confirm waits for all six digits of the code foxhoundapp.com shows, however they are typed.
+    expect(button(wrapper, "Confirm")!.props.disabled).toBe(true);
+    typeCode(wrapper, "123 45");
+    await settle(update);
+    expect(button(wrapper, "Confirm")!.props.disabled).toBe(true);
+    typeCode(wrapper, " 123 456 ");
+    await settle(update);
+    expect(button(wrapper, "Confirm")!.props.disabled).toBe(false);
     button(wrapper, "Confirm")!.trigger("onPress");
     await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "confirm", "summary"]);
+    expect(calls[1].body).toMatchObject({ code: "123456" });
     expect(wrapper.find(ContextView)).toContainText("linked to the Foxhound account “Acme”");
   });
 
@@ -114,6 +124,8 @@ describe("the home view", () => {
       status: [{ body: unlinked("d@example.com") }, { body: unlinked() }],
       confirm: [{ status: 409, body: { error: "no_pending_link" } }],
     });
+    typeCode(wrapper, "123456");
+    await settle(update);
     button(wrapper, "Confirm")!.trigger("onPress");
     await settle(update);
     expect(bannerWords(wrapper.find(Banner))).toContain("That request has expired");

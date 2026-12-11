@@ -1,7 +1,15 @@
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Banner, OnboardingView } from "@stripe/ui-extension-sdk/ui";
 
-import { bannerWords, button, linked, mockBackend, settle, unlinked } from "../test-helpers";
+import {
+  bannerWords,
+  button,
+  linked,
+  mockBackend,
+  settle,
+  typeCode,
+  unlinked,
+} from "../test-helpers";
 import Onboarding from "./Onboarding";
 
 async function view(body: unknown, status = 200) {
@@ -36,6 +44,8 @@ describe("the onboarding view", () => {
     const { wrapper, update } = render(<Onboarding {...getMockContextProps()} />);
     await settle(update);
     button(wrapper, "signed in")!.trigger("onPress");
+    await settle(update);
+    typeCode(wrapper, "123456");
     await settle(update);
     button(wrapper, "Confirm")!.trigger("onPress");
     await settle(update);
