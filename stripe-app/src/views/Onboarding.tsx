@@ -8,8 +8,7 @@ type TaskStatus = "not-started" | "in-progress" | "complete";
 
 /** onboarding: the two steps to link Foxhound, shown right after install. Stripe closes it once linked. */
 const Onboarding = (context: ExtensionContextValue) => {
-  const { state, check, checking, checkedEmpty, confirm, confirming, confirmError } =
-    useFoxhound(context);
+  const { state, ...link } = useFoxhound(context);
   const status = state.kind === "ready" ? state.status : null;
   const linked = status?.linked === true;
   const asked = linked || (status?.linked === false && status.pendingEmail !== null);
@@ -28,17 +27,7 @@ const Onboarding = (context: ExtensionContextValue) => {
         { title: "Confirm the link here", status: confirmStep },
       ]}
     >
-      {status && !status.linked ? (
-        <LinkPanel
-          status={status}
-          onConfirm={() => void confirm()}
-          onRefresh={() => void check()}
-          checking={checking}
-          checkedEmpty={checkedEmpty}
-          confirming={confirming}
-          confirmError={confirmError}
-        />
-      ) : null}
+      {status && !status.linked ? <LinkPanel status={status} link={link} /> : null}
     </OnboardingView>
   );
 };

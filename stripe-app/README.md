@@ -1,6 +1,6 @@
 # Foxhound's Stripe App
 
-The views Stripe shows inside the Dashboard: the onboarding steps after install, and the home overview. Stripe hosts
+The views Stripe shows inside the Dashboard: the onboarding steps after install, the home overview, the settings page, and a panel on each invoice, customer and payment page. Stripe hosts
 them in a sandboxed iframe. Their backend is the Worker's `/api/stripe-app/*` (`app/lib/stripe-app/`), called with a
 Stripe signature for the Dashboard user and account.
 

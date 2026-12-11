@@ -1,13 +1,8 @@
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
-import { Banner, Button, OnboardingView } from "@stripe/ui-extension-sdk/ui";
+import { Banner, OnboardingView } from "@stripe/ui-extension-sdk/ui";
 
-import { bannerWords, linked, mockBackend, settle, unlinked } from "../test-helpers";
+import { bannerWords, button, linked, mockBackend, settle, unlinked } from "../test-helpers";
 import Onboarding from "./Onboarding";
-
-vi.mock("@stripe/ui-extension-sdk/signature", () => ({
-  __esModule: true,
-  default: vi.fn(async () => "t=1,v1=sig"),
-}));
 
 async function view(body: unknown, status = 200) {
   mockBackend({ status: [{ status, body }] });
@@ -40,15 +35,9 @@ describe("the onboarding view", () => {
     });
     const { wrapper, update } = render(<Onboarding {...getMockContextProps()} />);
     await settle(update);
-    wrapper
-      .findAll(Button)
-      .find((b) => b.text.includes("signed in"))!
-      .trigger("onPress");
+    button(wrapper, "signed in")!.trigger("onPress");
     await settle(update);
-    wrapper
-      .findAll(Button)
-      .find((b) => b.text.includes("Confirm"))!
-      .trigger("onPress");
+    button(wrapper, "Confirm")!.trigger("onPress");
     await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "status", "confirm"]);
     expect(wrapper.find(OnboardingView)!.props.completed).toBe(true);

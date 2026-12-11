@@ -1,9 +1,16 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { confirmLink, fetchStatus, FoxhoundError, type FoxhoundStatus } from "./foxhound";
+import {
+  asError,
+  callerKey,
+  confirmLink,
+  fetchStatus,
+  type FoxhoundError,
+  type FoxhoundStatus,
+} from "./foxhound";
 
-export type FoxhoundState =
+type FoxhoundState =
   | { kind: "loading" }
   | { kind: "ready"; status: FoxhoundStatus }
   | { kind: "failed"; error: FoxhoundError };
@@ -13,11 +20,8 @@ export type FoxhoundState =
 export const WAIT_POLL_MS = 4_000;
 export const WAIT_POLL_LIMIT_MS = 15 * 60_000;
 
-const asError = (err: unknown) =>
-  err instanceof FoxhoundError ? err : new FoxhoundError("unreachable");
-
-/** The account's link status, with a refresh and the confirm action. A refused confirm leaves the last status and
- *  reports why in confirmError. */
+/** The account's link status, with the check a person asks for and the confirm action. A refused confirm leaves the
+ *  last status and reports why in confirmError. */
 export function useFoxhound(context: ExtensionContextValue) {
   const [state, setState] = useState<FoxhoundState>({ kind: "loading" });
   const [confirming, setConfirming] = useState(false);
@@ -29,13 +33,17 @@ export function useFoxhound(context: ExtensionContextValue) {
   useEffect(() => {
     latest.current = context;
   });
-  const key = `${context.environment.mode}:${context.userContext.id}:${context.userContext.account.id}`;
+  const key = callerKey(context);
 
+  /** Reads the status into state; answers it, or null when the read failed. */
   const refresh = useCallback(async () => {
     try {
-      setState({ kind: "ready", status: await fetchStatus(latest.current) });
+      const status = await fetchStatus(latest.current);
+      setState({ kind: "ready", status });
+      return status;
     } catch (err) {
       setState({ kind: "failed", error: asError(err) });
+      return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key names the caller; latest holds its context.
   }, [key]);
@@ -66,16 +74,10 @@ export function useFoxhound(context: ExtensionContextValue) {
   const check = useCallback(async () => {
     setChecking(true);
     setCheckedEmpty(false);
-    try {
-      const status = await fetchStatus(latest.current);
-      setState({ kind: "ready", status });
-      setCheckedEmpty(!status.linked && !status.pendingEmail);
-    } catch (err) {
-      setState({ kind: "failed", error: asError(err) });
-    } finally {
-      setChecking(false);
-    }
-  }, []);
+    const status = await refresh();
+    setCheckedEmpty(status !== null && !status.linked && !status.pendingEmail);
+    setChecking(false);
+  }, [refresh]);
 
   const confirm = useCallback(async () => {
     setConfirming(true);
@@ -90,5 +92,5 @@ export function useFoxhound(context: ExtensionContextValue) {
     }
   }, [refresh]);
 
-  return { state, refresh, check, checking, checkedEmpty, confirm, confirming, confirmError };
+  return { state, check, checking, checkedEmpty, confirm, confirming, confirmError };
 }

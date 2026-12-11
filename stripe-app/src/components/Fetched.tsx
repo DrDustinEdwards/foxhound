@@ -2,7 +2,7 @@ import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Banner, Spinner } from "@stripe/ui-extension-sdk/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { FoxhoundError } from "../lib/foxhound";
+import { asError, callerKey, type FoxhoundError } from "../lib/foxhound";
 import { refusalMessage } from "./LinkPanel";
 
 type Loaded<T> =
@@ -10,7 +10,7 @@ type Loaded<T> =
   | { kind: "ready"; data: T }
   | { kind: "failed"; error: FoxhoundError };
 
-interface Props<T> {
+export interface FetchedProps<T> {
   context: ExtensionContextValue;
   load: (context: ExtensionContextValue) => Promise<T>;
   children: (data: T) => ReactNode;
@@ -18,24 +18,23 @@ interface Props<T> {
 
 /** One backend read for a linked account, made once per caller and object: a spinner, then what it shows, or the
  *  refusal in a caution banner so the link state above it stays. */
-export function Fetched<T>({ context, load, children }: Props<T>) {
-  const [loaded, setLoaded] = useState<Loaded<T>>({ kind: "loading" });
-  const key = [
-    context.environment.mode,
-    context.userContext.id,
-    context.userContext.account.id,
-    context.environment.objectContext?.id ?? "",
-  ].join(":");
+export function Fetched<T>({ context, load, children }: FetchedProps<T>) {
+  const key = `${callerKey(context)}:${context.environment.objectContext?.id ?? ""}`;
+  // What was read, kept with whom and what it was read for: a new caller or object shows the spinner again.
+  const [held, setHeld] = useState<{ key: string; loaded: Loaded<T> } | null>(null);
+  const loaded: Loaded<T> = held?.key === key ? held.loaded : { kind: "loading" };
 
   useEffect(() => {
+    // A late answer about the last caller or object is dropped.
+    let current = true;
     load(context).then(
-      (data) => setLoaded({ kind: "ready", data }),
+      (data) => current && setHeld({ key, loaded: { kind: "ready", data } }),
       (err: unknown) =>
-        setLoaded({
-          kind: "failed",
-          error: err instanceof FoxhoundError ? err : new FoxhoundError("unreachable"),
-        }),
+        current && setHeld({ key, loaded: { kind: "failed", error: asError(err) } }),
     );
+    return () => {
+      current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key names the caller and object; a new context object for the same ones is no new read.
   }, [key]);
 

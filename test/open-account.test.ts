@@ -33,10 +33,22 @@ describe("/open", () => {
   it("never leaves the site: a target that is not a path here becomes the console", () => {
     expect(safeOpenTarget("/settings/email?tab=1")).toBe("/settings/email?tab=1");
     // A browser drops a tab or newline from a Location, so "/\t/evil.example" would open //evil.example.
-    const elsewhere = ["//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example"];
+    // A dot segment collapses the same way: "/..//evil.example" resolves to //evil.example.
+    const elsewhere = [
+      "//evil.example",
+      "/\\evil.example",
+      "/\t/evil.example",
+      "/\n/evil.example",
+      "/..//evil.example",
+      "/.//evil.example",
+      "/%2e%2e//evil.example",
+    ];
     for (const to of [...elsewhere, "https://evil.example", "", null]) {
       expect(safeOpenTarget(to)).toBe("/console");
     }
     expect(open("?to=//evil.example").headers.get("Location")).toBe("/console");
+    expect(open(`?to=${encodeURIComponent("/..//evil.example")}`).headers.get("Location")).toBe(
+      "/console",
+    );
   });
 });

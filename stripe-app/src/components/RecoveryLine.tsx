@@ -1,11 +1,11 @@
 import { Box, Inline, Link } from "@stripe/ui-extension-sdk/ui";
 
-import {
-  FOXHOUND_ORIGIN,
-  type PanelDispute,
-  type PanelRecovery,
-  type PanelStep,
-} from "../lib/foxhound";
+import type {
+  PanelDispute,
+  PanelRecovery,
+  PanelStep,
+} from "../../../app/lib/stripe-app/panel-types";
+import { FOXHOUND_ORIGIN } from "../lib/foxhound";
 import { formatAmount, formatDate, plural } from "./figures";
 
 /** One recovery: what failed and when, where it stands, and the way to it in Foxhound. */
@@ -40,7 +40,7 @@ export function RecoveryLine({
 }
 
 /** A recovery's sequence, one line per step in date order: when, what, and how it went. */
-export function StepList({ steps }: { steps: PanelStep[] }) {
+function StepList({ steps }: { steps: PanelStep[] }) {
   if (steps.length === 0) return null;
   return (
     <Box css={{ stack: "y", rowGap: "small" }}>
@@ -73,3 +73,11 @@ export function DisputeLine({ dispute: d, locale }: { dispute: PanelDispute; loc
     </Box>
   );
 }
+
+/** One recovery with its steps: what the invoice and payment panels both show. */
+export const Recovery = ({ recovery, locale }: { recovery: PanelRecovery; locale?: string }) => (
+  <Box css={{ stack: "y", rowGap: "large" }}>
+    <RecoveryLine recovery={recovery} locale={locale} />
+    <StepList steps={recovery.steps} />
+  </Box>
+);
