@@ -58,7 +58,7 @@ export const PRICING_CARDS: PricingCard[] = [
       `Up to ${RECOVERY_SEQUENCE_DAYS}-day sequences across ${DECLINE_CATEGORY_COUNT} decline categories`,
       "Baseline recoveries Stripe would have gotten anyway are free",
       `No fee until the recovery has matured ${RECOVERY_MATURITY_DAYS} days`,
-      "Card-update link on every email",
+      "Card-update link on subscription and invoice emails, and a link to finish paying on one-time payment emails",
       "Open and click tracking",
       "No monthly fee",
     ],
@@ -108,7 +108,7 @@ export const PRICING_FAQS: PricingFaq[] = [
   },
   {
     question: 'What counts as a "recovered" payment?',
-    answer: `A payment is recovered when a Foxhound action provably preceded payment: a scheduled retry succeeded, a dunning email was clicked or otherwise engaged, or a card was updated through a Foxhound page. A click counts only if it came within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment, and a click Foxhound marks suspect, such as one from a mail scanner following links, is shown on the ledger and never billed. Payments Stripe's own Smart Retries recover independently are recorded as free and never billed.`,
+    answer: `A payment is recovered when a Foxhound action provably preceded payment: a scheduled retry succeeded, a dunning email was clicked or otherwise engaged, or a card was updated through a Foxhound page. The same rule applies to every kind of failed payment Foxhound recovers, and a customer who pays on their own is free. A click counts only if it came within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment, and a click Foxhound marks suspect, such as one from a mail scanner following links, is shown on the ledger and never billed. Payments Stripe's own Smart Retries recover independently are recorded as free and never billed.`,
   },
   {
     question: "When am I actually billed?",

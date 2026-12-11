@@ -32,7 +32,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     summary:
       "Foxhound is a failed-payment recovery, disputes, and subscription-intelligence platform for Stripe merchants. Outcome-based pricing: it earns only when it creates money the merchant can verify, above what Stripe's own tools would have recovered anyway.",
     intro: [
-      `Foxhound is built on Stripe Connect for subscription businesses. It sits on top of Stripe and acts after a payment fails, a dispute opens, or a subscription's billing signals change. For the free audit, ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} Connecting a merchant account at /connect also requests read and write, because retrying a failed invoice is a write. On a connected account the write half is used for these things and no others: ${STRIPE_WRITES}. Foxhound ${STRIPE_WRITES_LIMITS}.`,
+      `Foxhound is built on Stripe Connect for subscription businesses. It sits on top of Stripe and acts after a payment fails (a subscription, an invoice or a one-time payment), a dispute opens, or a subscription's billing signals change. For the free audit, ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} Connecting a merchant account at /connect also requests read and write, because retrying a failed invoice is a write. On a connected account the write half is used for these things and no others: ${STRIPE_WRITES}. Foxhound ${STRIPE_WRITES_LIMITS}.`,
     ],
     sections: [
       {

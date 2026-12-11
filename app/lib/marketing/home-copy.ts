@@ -154,6 +154,11 @@ export const FAQS: HomeFaq[] = [
   // Replies go to the merchant's own address through the reply-to setting (app/lib/email/send.ts); until one is saved a reply
   // goes to the From line, as /docs/platform says.
   {
+    question: "Which failed payments does Foxhound recover?",
+    answer:
+      "Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customer pays by hand, Checkout and Payment Link payments, and other one-time payments. For one-time payments Foxhound emails the customer a link to finish paying, three times at most, and never retries a card. The fee works the same for all four.",
+  },
+  {
     question: "What happens if a customer replies to a recovery email?",
     answer:
       "It goes to the reply-to address you set in Settings, under Email, so a customer who answers reaches your own inbox, not a no-reply address. Use an inbox somebody reads, because a customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
@@ -161,7 +166,7 @@ export const FAQS: HomeFaq[] = [
   {
     question: "What counts as a recovery Foxhound can bill for?",
     answer:
-      "Only recoveries where a Foxhound action provably preceded payment: a scheduled retry succeeded, a dunning email was clicked or otherwise engaged (not just opened), or a card was updated through a Foxhound page. Anything Stripe recovers on its own is recorded and shown to you as free, never billed.",
+      "Only recoveries where a Foxhound action provably preceded payment: a scheduled retry succeeded, a dunning email was clicked or otherwise engaged (not just opened), or a card was updated through a Foxhound page. Anything Stripe recovers on its own is recorded and shown to you as free, never billed. This holds for every kind of failed payment Foxhound recovers, and a customer who pays on their own is free.",
   },
   {
     question: BILLING_FAQ_QUESTION,

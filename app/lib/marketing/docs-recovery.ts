@@ -3,7 +3,9 @@ import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import {
   BULK_ACTION_CONFIRM_THRESHOLD,
   BULK_ACTION_MAX_PER_SUBMISSION,
+  CUSTOMER_EMAILS_TOGGLE_LABEL,
   EMAIL_ENGAGEMENT_WINDOW_DAYS,
+  ONE_TIME_EMAILS_TOGGLE_LABEL,
   RECOVERY_MATURITY_DAYS,
 } from "~/lib/constants";
 import { CLICK_SUSPECT_MIN_SECONDS } from "~/lib/email/constants";
@@ -19,9 +21,64 @@ const EXPIRED_RETRY_DAY =
 export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "recovery",
   title: "Recovery",
-  description: "Managing failed payments, reading sequences, and what each dashboard number means.",
+  description:
+    "What Foxhound recovers, managing failed payments, reading sequences, and what each dashboard number means.",
   heading: "Recovery sequences",
   sections: [
+    {
+      heading: "What Foxhound recovers",
+      body: [
+        "Foxhound recovers four kinds of failed payment. Subscriptions and invoices Stripe charges automatically are the main work, and the first kind below. The other three cover payments that are not charged by Stripe on its own schedule. Every payment in the list is labeled with its kind.",
+        {
+          kind: "table",
+          label: "What Foxhound recovers",
+          columns: ["Kind", "What it is", "What Foxhound does"],
+          rows: [
+            [
+              "Subscription or invoice",
+              "A subscription or invoice Stripe charges automatically.",
+              "Retries the stored card quietly where the decline allows it, and emails the customer a link to a page where they update their card.",
+            ],
+            [
+              "Invoice paid by hand",
+              "An invoice you send, which the customer pays themselves (Stripe's send_invoice).",
+              "When the card a customer tries on the invoice is declined, emails them a link that opens Stripe's own page for that invoice. Foxhound never charges a card for these.",
+            ],
+            [
+              "Checkout payment",
+              "A one-time payment in Stripe Checkout or a Payment Link.",
+              "When a card is declined and the customer leaves without paying, emails a link back to that checkout. It is the same session while it is open. Afterwards it is the Payment Link or your own return page.",
+            ],
+            [
+              "One-time payment",
+              "Any other one-time payment: your own checkout built on PaymentIntents, or a payment created in the Stripe Dashboard.",
+              "Emails a link to a page Foxhound hosts, with Stripe's own payment form on it. The form completes the original payment, so your systems see that same payment succeed.",
+            ],
+          ],
+        },
+        "Disputes are separate. They have their own guide.",
+        { kind: "h3", text: "How one-time payments are handled" },
+        "Checkout payments and one-time payments follow the same rules.",
+        {
+          kind: "list",
+          items: [
+            "Foxhound sends three emails, about 1 hour, 3 days and 7 days after the failure. It never retries a one-time payment.",
+            "The first email waits an hour because most people try another card on the spot.",
+            "If the customer has since paid the same amount another way, nothing is sent, and that payment is recorded as recovered.",
+            "If you cancel the payment, recovery stops.",
+            "A failure more than a week old when Foxhound first sees it, such as history read when you install, is shown in the dashboard but not emailed.",
+            "A payment with no customer email on it is shown as not recoverable by email, and nothing is sent. Foxhound cannot email someone it has no address for.",
+          ],
+        },
+        `The emails say only that the payment did not go through, that the customer was not charged, and where to finish it. The switch "${ONE_TIME_EMAILS_TOGGLE_LABEL}" in Settings and Email controls them. It is on by default and works apart from "${CUSTOMER_EMAILS_TOGGLE_LABEL}", which still gates all sending. With the one-time switch off, one-time failures are still shown in the dashboard.`,
+        {
+          kind: "note",
+          body: "The page for a one-time payment loads Stripe.js from js.stripe.com. Card details go straight to Stripe and never touch Foxhound's servers, the same as when a customer updates a card through Stripe Checkout.",
+        },
+        { kind: "h3", text: "What it costs" },
+        `The fee is the same for all four kinds: ${RECOVERY_FEE_PERCENT}%, and only on a recovery that Foxhound's retry or the customer's use of a Foxhound email led to. A customer who pays on their own is free.`,
+      ],
+    },
     {
       heading: "Managing payments",
       body: [
@@ -31,7 +88,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           body: [
             "The list at ",
             { link: "/recovery/payments", to: "/recovery/payments" },
-            " holds every failed payment Foxhound has detected, newest first. A row carries the customer name and email, the amount, the decline category, the current status, and when the failure was detected. Open any row for that payment's own page.",
+            " holds every failed payment Foxhound has detected, newest first, of every kind it recovers. A row carries the customer name and email, the amount, the decline category, the current status, and when the failure was detected. Open any row for that payment's own page.",
           ],
         },
         { kind: "h3", text: "Filtering and search" },
@@ -67,11 +124,11 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               { strong: "Recovered." },
-              " The invoice was paid, and every remaining step was canceled.",
+              " The payment was paid, and every remaining step was canceled.",
             ],
             [
               { strong: "Canceled." },
-              " You stopped the recovery, or the subscription behind it ended.",
+              " You stopped the recovery, you canceled a one-time payment, or the subscription behind it ended.",
             ],
             [
               { strong: "Failed." },
@@ -130,7 +187,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "How sequences are built by decline type" },
         "Declines are sorted into six categories: soft, network, expired, fraud, revoked, and unknown. Each gets its own schedule, spread across up to thirty days, chosen by what is actually wrong with the payment. When a retryable payment fails, Foxhound attempts a quiet retry before any customer sees an email, and only after that does the first email go out, with a hosted card-update link.",
         { kind: "widget", name: "decline-categories" },
-        "Each category's steps in order, from the engine's own schedule table:",
+        "This is the sequence for a subscription or invoice Stripe charges automatically. Invoices paid by hand, Checkout payments and one-time payments follow their own rules, set out under What Foxhound recovers. Each category's steps in order, from the engine's own schedule table:",
         { kind: "widget", name: "sequence-timelines" },
         {
           kind: "p",
@@ -202,7 +259,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
         "The email deliverability panel, under the stat cards, follows the range: the share of the emails Foxhound sent that bounced or were reported as spam. Foxhound records each bounce and spam report against the account that sent the email, and when there are none in the range the panel says so. It shows no delivered rate, because Foxhound does not record delivery.",
         { kind: "h3", text: "ROI widget" },
         `The Foxhound-attributed revenue panel shows what Foxhound recovered this month and over all time, counting only recoveries where a Foxhound action provably preceded payment, with the ${RECOVERY_FEE_PERCENT}% fee on each and what you keep. This month counts every such recovery since the 1st, with the fee it will carry once it has held for ${RECOVERY_MATURITY_DAYS} days; all time counts the ones that have held for ${RECOVERY_MATURITY_DAYS} days, which are the ones Foxhound bills.`,
-        "A recovery is billable only when a Foxhound action provably preceded payment: a scheduled retry succeeded, a dunning email was clicked or otherwise engaged (not just opened), or a card was updated through a Foxhound page. Everything else is Stripe's own baseline recovery, recorded and shown to you, never billed.",
+        "A recovery is billable only when a Foxhound action provably preceded payment: a scheduled retry succeeded, a dunning email was clicked or otherwise engaged (not just opened), or a card was updated through a Foxhound page. Everything else is recorded and shown to you and never billed: Stripe's own baseline recoveries, and a payment the customer makes on their own. This is the same for all four kinds of payment.",
         `A click only counts if it came within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment came back. A customer who clicks and then pays two months later was not brought back by that email, so the recovery records as Stripe's own baseline and is free.`,
         {
           kind: "note",
@@ -230,6 +287,10 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
               " The payment appears as soon as it fails, marked as Stripe's to retry. Foxhound's sequence starts when Stripe stops.",
             ],
             [
+              { strong: "Is it a one-time payment?" },
+              " Foxhound learns of a failed one-time payment from Stripe's payment_intent.payment_failed event, so it needs a working webhook like any other payment. A failure more than a week old when Foxhound first saw it is shown but not emailed.",
+            ],
+            [
               { strong: "Is the payment on the account you are looking at?" },
               " If you hold more than one, check the account switcher in the header.",
             ],
@@ -246,6 +307,14 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             [
               { strong: "Is the address suppressed?" },
               " A customer who unsubscribed, hard bounced, or reported an email as spam is suppressed, and Foxhound will not send to them again.",
+            ],
+            [
+              { strong: "Is there a customer email on the payment?" },
+              " A payment with no customer email is shown as not recoverable by email, and nothing is sent.",
+            ],
+            [
+              { strong: "Is the right switch on?" },
+              ` Settings and Email holds "${CUSTOMER_EMAILS_TOGGLE_LABEL}", which gates every email, and "${ONE_TIME_EMAILS_TOGGLE_LABEL}", which gates the emails for Checkout and one-time payments.`,
             ],
             [
               { strong: "Is the step actually due?" },

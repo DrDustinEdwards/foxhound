@@ -52,7 +52,7 @@ export function softwareApplicationJsonLd(url: string) {
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     url,
-    description: `Recover failed Stripe subscription payments with silent retries and AI-drafted email sequences. ${RECOVERY_FEE_PERCENT}% of Foxhound-attributed recoveries only, nothing Stripe would have recovered anyway.`,
+    description: `Recover failed Stripe subscription, invoice and one-time payments with silent retries and AI-drafted email sequences. ${RECOVERY_FEE_PERCENT}% of Foxhound-attributed recoveries only, nothing Stripe would have recovered anyway.`,
     publisher: { "@id": `${url}/#organization` },
     // NO `offers` BLOCK, DELIBERATELY. Recovery is a percentage of money it creates and
     // Recovery and disputes are billed as a percentage of what they win, so "0" told search engines

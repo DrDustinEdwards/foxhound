@@ -9,6 +9,7 @@ import {
   EXPIRING_CARD_DAYS_AHEAD,
   CUSTOMER_EMAILS_TOGGLE_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
+  ONE_TIME_EMAILS_TOGGLE_LABEL,
   RECOVERY_MATURITY_DAYS,
 } from "~/lib/constants";
 import { AUDIT_ACCESS_ASK, AUDIT_ACCESS_PROMISE } from "~/lib/marketing/audit-access";
@@ -29,6 +30,14 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
       body: [
         { kind: "h3", text: "How Foxhound works" },
         "Foxhound watches your connected Stripe account for failed payments. Stripe sends a webhook within seconds of a failure, Foxhound reads the decline code, sorts the failure into a category, and opens a recovery sequence for it without you doing anything.",
+        {
+          kind: "p",
+          body: [
+            "It recovers four kinds: subscriptions and invoices Stripe charges automatically, invoices your customers pay by hand, Checkout and Payment Link payments, and other one-time payments. The rest of this section describes the first kind. ",
+            { link: "What Foxhound recovers", to: "/docs/recovery#what-foxhound-recovers" },
+            " explains the other three.",
+          ],
+        },
         "A sequence is a quiet retry first wherever the decline can be retried, then AI-written emails and any further retries spread across up to thirty days, with the timing chosen by what went wrong. If the payment comes back at any point, the steps still ahead of it are canceled. If the sequence runs out without the payment coming back, the payment is marked failed unrecovered and you are told.",
         "Foxhound works every failed payment on its own, and you can step in on any payment from its page.",
         {
@@ -36,7 +45,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           body: "Foxhound starts after Stripe's own Smart Retries have run and failed. It does not interfere with Stripe's recovery logic, and a payment Stripe brings back on its own is recorded and never billed.",
         },
         { kind: "h3", text: "Connecting your Stripe account" },
-        `Foxhound connects to your Stripe account through Stripe Connect with read and write OAuth scope, because retrying a failed invoice is a write. Foxhound reads invoices, subscriptions, disputes, and customer data. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}.`,
+        `Foxhound connects to your Stripe account through Stripe Connect with read and write OAuth scope, because retrying a failed invoice is a write. Foxhound reads invoices, subscriptions, payments, disputes, and customer data. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}.`,
         {
           kind: "steps",
           items: [
@@ -56,6 +65,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         "Three settings are worth putting in before your first failure, because all three change what your customers read. Then turn customer emails on.",
         { kind: "h3", text: "Customer emails" },
         `Settings and Email holds the "${CUSTOMER_EMAILS_TOGGLE_LABEL}" switch, and it starts off. Until you turn it on, Foxhound still retries failed payments, but no email reaches your customers: each recovery email in the sequence is marked "Skipped: customer emails off" on the payment's timeline. Set the sender name and send yourself a test email first.`,
+        `Below it sits "${ONE_TIME_EMAILS_TOGGLE_LABEL}", on by default. It covers the emails for Checkout and other one-time payments, and "${CUSTOMER_EMAILS_TOGGLE_LABEL}" still gates all sending. With it off, failed one-time payments are still shown in your dashboard.`,
         { kind: "h3", text: "Sender name" },
         "Settings and Email holds the sender name, the name your customers see in the From line of every recovery email. Until you set it, recovery mail goes out under your account name. Send test email delivers a sample to your own address through the real sending path, so the From line you see is the one your customers get.",
         { kind: "h3", text: "Reply-to email" },
@@ -67,7 +77,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           body: "The industry, customer type and monthly revenue fields under Settings and My account are optional, and they go into the prompt for every recovery email when you fill them in. A message written for a B2B account reads differently from one written for a consumer store.",
         },
         { kind: "h3", text: "What happens when your first payment fails" },
-        "Nothing is required of you. The sequence runs on its own.",
+        "Nothing is required of you. The sequence runs on its own. These steps are for a subscription or invoice Stripe charges automatically.",
         {
           kind: "steps",
           items: [
@@ -82,6 +92,18 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
             "A quiet retry runs first where the category allows one, so a payment that comes back that way never reaches your customer at all.",
             "If it does not, the first email goes out at its scheduled time, written for that customer and that decline.",
             "If the payment recovers at any point, every remaining step is canceled and you are emailed.",
+          ],
+        },
+        {
+          kind: "p",
+          body: [
+            "A failed Checkout or one-time payment arrives as a ",
+            { code: "payment_intent.payment_failed" },
+            " webhook instead. Foxhound also listens for ",
+            { code: "payment_intent.succeeded" },
+            " and ",
+            { code: "payment_intent.canceled" },
+            ", so it stops when the customer pays or you cancel the payment. It emails three times and never retries. Foxhound needs no extra Stripe permission for this.",
           ],
         },
         {
@@ -162,6 +184,14 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
             [
               "Reply-to email",
               "Where your customers' replies to recovery, win-back and expiring-card emails go. Use your support inbox. Until you set one, replies go to the address in the From line.",
+            ],
+            [
+              CUSTOMER_EMAILS_TOGGLE_LABEL,
+              "The master switch for customer emails. Off by default. While it is off, nothing reaches your customers.",
+            ],
+            [
+              ONE_TIME_EMAILS_TOGGLE_LABEL,
+              "Emails about failed Checkout and one-time payments. On by default, and still gated by the master switch. With it off, those failures are shown but not emailed.",
             ],
             [
               "Send test email",

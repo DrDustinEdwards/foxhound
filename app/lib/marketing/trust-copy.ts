@@ -8,7 +8,7 @@ export const STRIPE_WRITES =
   'retrying payment on an invoice that has already failed, setting the default payment method on a customer and their subscription after that customer updates their card, opening a Stripe checkout when a customer updates their card or a former customer chooses to resubscribe, submitting dispute evidence once someone on the team has approved it or auto-submit is on, closing a dispute at Stripe when the owner chooses to accept it, refunding a charge when the owner presses "Refund this charge" on an early fraud warning, and revoking its own access when you disconnect';
 
 export const STRIPE_WRITES_LIMITS =
-  "never changes prices, products or subscription plans, never charges a customer except by retrying a failed invoice or through a checkout the customer completes, and never reaches payouts or bank accounts";
+  "never changes prices, products or subscription plans, never charges a customer except by retrying a failed invoice or through a checkout or payment form the customer completes, and never reaches payouts or bank accounts";
 
 // Rendered as a list by /privacy and as one sentence by /security.
 export const SUBPROCESSORS = [

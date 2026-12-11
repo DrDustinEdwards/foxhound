@@ -100,9 +100,9 @@ export const PRIVACY_COLLECTION: LegalSection[] = [
         </p>
         <p>
           When a merchant connects a Stripe account, we receive the Stripe data the Services need to
-          run: the merchant&apos;s customers&apos; names and email addresses, their subscriptions
-          and invoices, failed payments and the reasons Stripe gives for them, and disputes with the
-          details Stripe holds on the disputed charge, such as a billing address and the
+          run: the merchant&apos;s customers&apos; names and email addresses, their subscriptions,
+          invoices and payments, failed payments and the reasons Stripe gives for them, and disputes
+          with the details Stripe holds on the disputed charge, such as a billing address and the
           customer&apos;s IP address at purchase. From this billing history and from email opens, we
           work out a health score from 0 to 100 for each customer (below{" "}
           {HEALTH_SCORE_AT_RISK_THRESHOLD} is at risk), a risk band, and a recommended next step for

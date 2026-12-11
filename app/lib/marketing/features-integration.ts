@@ -23,7 +23,7 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
       {
         name: "Stripe webhook processing",
         description:
-          "Handles failed and paid invoices, subscription cancellations, refunds, disputes, early fraud warnings, and card updates Stripe makes automatically.",
+          "Handles failed and paid invoices, failed, succeeded and canceled one-time payments (payment_intent.payment_failed, payment_intent.succeeded and payment_intent.canceled), subscription cancellations, refunds, disputes, early fraud warnings, and card updates Stripe makes automatically.",
         product: "Platform",
       },
       {
