@@ -1,4 +1,5 @@
 import type { DeclineCategory } from "~/lib/constants";
+import type { PaymentKind } from "~/lib/recovery/payment-kind";
 import type { DisputeFundsMovement, DisputeLiveFields } from "~/lib/disputes/stripe-dispute";
 import type { SubscriptionChange } from "~/lib/intelligence/subscription-change";
 import type { AccountHealth } from "~/lib/stripe/account-health";
@@ -27,9 +28,9 @@ export type WebhookIntent =
        * starts on the first failure.
        */
       stripeGaveUp: boolean;
-      /** The customer pays this invoice by hand (collection_method send_invoice): a card they tried on Stripe's
-       *  invoice page was declined. Nobody agreed to a stored card being charged, so its sequence has no retry. */
-      handPaid: boolean;
+      /** What failed (failed_payments.kind). Only "invoice" is retried on a stored card; every other kind is
+       *  emails with a link to pay. */
+      paymentKind: PaymentKind;
     }
   | {
       /** invoice.marked_uncollectible: Stripe has written the invoice off, so

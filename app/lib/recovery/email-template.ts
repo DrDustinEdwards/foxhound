@@ -30,7 +30,7 @@ interface StepTemplateVars {
   updateUrl: string;
 }
 
-/** The copy category of an invoice the customer pays by hand (failed_payments.hand_paid). Not a decline category:
+/** The copy category of an invoice the customer pays by hand (failed_payments.kind hand_paid_invoice). Not a decline category:
  *  it only chooses words, here and in the generator's prompt (email-generation.ts). */
 export const HAND_PAID_COPY = "hand_paid";
 

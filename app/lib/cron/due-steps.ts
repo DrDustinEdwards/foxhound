@@ -17,6 +17,7 @@ import {
 import type { EmailStepContext } from "~/lib/engine/execute-step";
 import type { RetryStepContext } from "~/lib/engine/retry-step";
 import { HAND_PAID_COPY } from "~/lib/recovery/email-template";
+import { KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
 import { isRetryStep } from "~/lib/recovery/schedule";
 import { readVoiceSamples } from "~/lib/recovery/voice-samples";
 
@@ -124,8 +125,8 @@ export interface DueStepRow {
   /** failed_payments.customer_name, for the day 1, 3 and 7 greeting. */
   customerName: string | null;
   declineCategory: string;
-  /** failed_payments.hand_paid; absent on a row built before the column. */
-  handPaid?: boolean;
+  /** failed_payments.kind; absent on a row built before the column, which is an invoice. */
+  kind?: string;
   liveSendsEnabled: boolean;
   /** The payment's connection, null when it has none. */
   connection: ConnectionCredential | null;
@@ -180,7 +181,7 @@ function selectStepRows(db: Db) {
       customerEmail: failedPayments.customerEmail,
       customerName: failedPayments.customerName,
       declineCategory: failedPayments.declineCategory,
-      handPaid: failedPayments.handPaid,
+      kind: failedPayments.kind,
       liveSendsEnabled: accounts.liveSendsEnabled,
       connection: connectionCredentialColumns,
       merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
@@ -302,7 +303,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     stepType: row.stepType,
     attemptCount: row.attemptCount,
     // The copy's category: an invoice the customer pays by hand is asked to pay it, never to update a card.
-    declineCategory: row.handPaid ? HAND_PAID_COPY : row.declineCategory,
+    declineCategory: row.kind === KIND_HAND_PAID_INVOICE ? HAND_PAID_COPY : row.declineCategory,
     // A sandbox install (test-mode connection) never mails a customer, whatever the account switch says.
     liveSendsEnabled: row.liveSendsEnabled && row.connection?.livemode !== false,
     customerEmail: row.customerEmail,

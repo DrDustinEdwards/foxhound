@@ -18,6 +18,7 @@ import type { DeclineCategory } from "~/lib/constants";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { buildRecoveryStepInserts } from "~/lib/engine/intake";
 import type { ResolvedAttribution } from "~/lib/recovery/attribution";
+import { chargedByFoxhound, KIND_INVOICE, type PaymentKind } from "~/lib/recovery/payment-kind";
 import { buildRecoveryBatch, type RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { planRecoverySteps } from "~/lib/recovery/schedule";
 import { buildStopRecoveryBatch } from "~/lib/recovery/manual-action-batches.server";
@@ -106,8 +107,8 @@ export interface IntakeBatchInput {
   currency: string;
   declineCode: string | null;
   declineCategory: DeclineCategory;
-  /** The customer pays this invoice by hand: recorded on the row, and its sequence is planned without retries. */
-  handPaid?: boolean;
+  /** What failed (failed_payments.kind), "invoice" when absent. Any other kind is planned without retries. */
+  paymentKind?: PaymentKind;
   /** When Foxhound first saw this payment fail. Recorded once and never moved,
    *  including when the sequence is planned later: the dashboard measures
    *  days-to-recover and failures-per-day from it, so moving it would rewrite
@@ -149,7 +150,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     processor: "stripe",
     processorPaymentId: input.invoiceId,
     processorCustomerId: input.customerId,
-    handPaid: input.handPaid ?? false,
+    kind: input.paymentKind ?? KIND_INVOICE,
     ...input.chargeFacts,
   });
   if (!input.startSequence) return [claim, fpInsert];
@@ -161,7 +162,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
       accountId: input.accountId,
       declineCategory: input.declineCategory,
       detectedAt: input.detectedAt,
-      emailsOnly: input.handPaid ?? false,
+      emailsOnly: !chargedByFoxhound(input.paymentKind ?? KIND_INVOICE),
     }),
   );
   return [claim, fpInsert, ...stepInserts];

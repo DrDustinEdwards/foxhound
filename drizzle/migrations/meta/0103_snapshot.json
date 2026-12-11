@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5bc513c0-4d83-4f1c-bfa9-821153ec1e93",
+  "id": "1ba437b9-13e2-47d1-a01b-4b688a4428f8",
   "prevId": "c2aedb37-2d0b-441d-8a49-8964b8bf20a8",
   "tables": {
     "audit_digest_runs": {
@@ -4365,13 +4365,13 @@
           "autoincrement": false,
           "default": false
         },
-        "hand_paid": {
-          "name": "hand_paid",
-          "type": "integer",
+        "kind": {
+          "name": "kind",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": false
+          "default": "'invoice'"
         },
         "refund_signal_at": {
           "name": "refund_signal_at",

@@ -9,6 +9,7 @@ import {
 import { detectSubscriptionChanges } from "~/lib/intelligence/subscription-change";
 import { readWinbackSequenceId } from "~/lib/recovery/winback-metadata";
 import { classifyDecline } from "~/lib/recovery/decline";
+import { KIND_HAND_PAID_INVOICE, KIND_INVOICE } from "~/lib/recovery/payment-kind";
 import { readAccountHealth } from "~/lib/stripe/account-health";
 import { asId } from "~/lib/stripe/ids";
 import { stripeDate } from "~/lib/stripe/time";
@@ -62,7 +63,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         // still intends to retry, and null once it has stopped. Absent is
         // treated as null, which is the same thing Stripe means by it.
         stripeGaveUp: handPaid || (invoice.next_payment_attempt ?? null) === null,
-        handPaid,
+        paymentKind: handPaid ? KIND_HAND_PAID_INVOICE : KIND_INVOICE,
         invoiceId: invoice.id,
         customerId: asId(invoice.customer) ?? "",
         subscriptionId: asId(invoice.parent?.subscription_details?.subscription),

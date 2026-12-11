@@ -1,7 +1,6 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
-import { and, eq } from "drizzle-orm";
 import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 
@@ -12,7 +11,7 @@ import "~/site-header.css";
 
 import { Header } from "~/components/header";
 import { Wordmark } from "~/components/wordmark";
-import { expiringCardAlerts, failedPayments, getDb, winBackSequences } from "~/db";
+import { getDb } from "~/db";
 import { buildCardUpdateSignal, hasCardUpdateSignal } from "~/lib/card-update/signal";
 import {
   createCardUpdateSession,
@@ -24,13 +23,10 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
 import { isWinbackResubscribable } from "~/lib/recovery/winback";
-import { listActiveConnections } from "~/lib/stripe/connections.server";
-import {
-  type ConnectionCredential,
-  canReachConnection,
-  reachConnection,
-} from "~/lib/stripe/connection-client";
+import { loadResubscribeTarget, resolveTarget } from "~/lib/card-update/target.server";
+import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 
 import type { Route } from "./+types/card-update";
 import "~/auth.css";
@@ -58,176 +54,6 @@ type LoaderState =
   | { state: "resubscribe"; planName: string | null }
   | { state: "handled" }
   | { state: "resubscribed" };
-
-export interface ConnectionCandidate extends ConnectionCredential {
-  id: string;
-}
-
-/** Resolve which stripe_connections row a failed payment's card-update flow should use. An account can have more than one active connection (connect-callback.ts inserts a new row with isPrimary:true whenever a DIFFERENT stripeUserId connects), and picking an arbitrary one risked calling Stripe with a customerId that belongs to a DIFFERENT connected account. Prefers the connection the failed payment was recorded against (failed_payments.stripe_connection_id, set at intake, webhooks/batches.ts buildIntakeBatch); falls back to the single active connection only for older rows recorded before that column was populated, and never guesses among multiple. */
-export function resolveConnectionForFailedPayment(
-  candidates: ConnectionCandidate[],
-  stripeConnectionId: string | null,
-): ConnectionCandidate | null {
-  if (stripeConnectionId) {
-    return candidates.find((c) => c.id === stripeConnectionId) ?? null;
-  }
-  return candidates.length === 1 ? candidates[0] : null;
-}
-
-interface CardUpdateTarget {
-  /** The link's own row: the failed payment, or the alert. A Checkout session
-   *  carries it, so the return leg accepts only a session made for this link. */
-  linkRef: string;
-  /** Present in recovery mode only; alert mode records no attribution signal. */
-  failedPaymentId: string | null;
-  stripeCustomerId: string;
-  /** Recovery mode may pin the subscription; an alert has none, and
-   *  finalizeCardUpdateSession already updates the CUSTOMER default either way. */
-  subscriptionId: string | null;
-  /** The failed invoice, so a payment recorded before its subscription was
-   *  stored can still find the subscription at finalize time. */
-  invoiceId?: string | null;
-  connection: ConnectionCandidate | null;
-  resolved: boolean;
-  amountCents?: number;
-  currency?: string;
-  /** The invoice is one the customer pays by hand (failed_payments.hand_paid). */
-  handPaid?: boolean;
-}
-
-/** ALERT MODE's target. The alert row carries the customer and the connection the scan found it on, so nothing here depends on a failed payment existing. A soft-deleted alert resolves to nothing and the page renders "invalid", rather than inviting a customer to update a card against a withdrawn warning. */
-async function loadAlertTarget(
-  env: Env,
-  alertId: string,
-  accountId: string,
-): Promise<CardUpdateTarget | null> {
-  const db = getDb(env);
-  const [alertRows, connectionRows] = await Promise.all([
-    db
-      .select({
-        id: expiringCardAlerts.id,
-        stripeCustomerId: expiringCardAlerts.stripeCustomerId,
-        stripeConnectionId: expiringCardAlerts.stripeConnectionId,
-        deletedAt: expiringCardAlerts.deletedAt,
-      })
-      .from(expiringCardAlerts)
-      .where(and(eq(expiringCardAlerts.id, alertId), eq(expiringCardAlerts.accountId, accountId)))
-      .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const alert = alertRows[0];
-  if (!alert || alert.deletedAt) return null;
-  return {
-    linkRef: alert.id,
-    failedPaymentId: null,
-    stripeCustomerId: alert.stripeCustomerId,
-    subscriptionId: null,
-    connection: resolveConnectionForFailedPayment(connectionRows, alert.stripeConnectionId),
-    resolved: false,
-  };
-}
-
-/** What resubscribe mode resolves to. Deliberately NOT a CardUpdateTarget: there is no failed payment, no amount and no card to collect. */
-export interface ResubscribeTarget {
-  sequenceId: string;
-  stripeCustomerId: string;
-  stripeSubscriptionId: string;
-  planName: string | null;
-  status: string;
-  connection: ConnectionCandidate | null;
-}
-
-/** RESUBSCRIBE MODE's target, read off `win_back_sequences`. The sequence carries the canceled subscription id, which is what the price is re-read from at click time: neither side stores a price id. */
-async function loadResubscribeTarget(
-  env: Env,
-  sequenceId: string,
-  accountId: string,
-): Promise<ResubscribeTarget | null> {
-  const db = getDb(env);
-  const [sequenceRows, connectionRows] = await Promise.all([
-    db
-      .select({
-        id: winBackSequences.id,
-        stripeCustomerId: winBackSequences.stripeCustomerId,
-        stripeSubscriptionId: winBackSequences.stripeSubscriptionId,
-        planName: winBackSequences.planName,
-        status: winBackSequences.status,
-        stripeConnectionId: winBackSequences.stripeConnectionId,
-      })
-      .from(winBackSequences)
-      .where(and(eq(winBackSequences.id, sequenceId), eq(winBackSequences.accountId, accountId)))
-      .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const sequence = sequenceRows[0];
-  if (!sequence) return null;
-  return {
-    sequenceId: sequence.id,
-    stripeCustomerId: sequence.stripeCustomerId,
-    stripeSubscriptionId: sequence.stripeSubscriptionId,
-    planName: sequence.planName,
-    status: sequence.status,
-    connection: resolveConnectionForFailedPayment(connectionRows, sequence.stripeConnectionId),
-  };
-}
-
-async function loadTarget(env: Env, failedPaymentId: string, accountId: string) {
-  const db = getDb(env);
-  const [failedPaymentRows, connectionRows] = await Promise.all([
-    db
-      .select({
-        id: failedPayments.id,
-        status: failedPayments.status,
-        stripeCustomerId: failedPayments.stripeCustomerId,
-        subscriptionId: failedPayments.subscriptionId,
-        stripeInvoiceId: failedPayments.stripeInvoiceId,
-        amountCents: failedPayments.amountCents,
-        currency: failedPayments.currency,
-        handPaid: failedPayments.handPaid,
-        stripeConnectionId: failedPayments.stripeConnectionId,
-      })
-      .from(failedPayments)
-      .where(and(eq(failedPayments.id, failedPaymentId), eq(failedPayments.accountId, accountId)))
-      .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const failedPayment = failedPaymentRows[0] ?? null;
-  const connection = failedPayment
-    ? resolveConnectionForFailedPayment(connectionRows, failedPayment.stripeConnectionId)
-    : null;
-  return { failedPayment, connection };
-}
-
-/** Dispatch on which id the token carries. A token with NEITHER resolves to null and the page renders "invalid", so the optional `failedPaymentId` can never become a way to reach a live Checkout session with no target. */
-async function resolveTarget(
-  env: Env,
-  payload: { failedPaymentId?: string; expiringCardAlertId?: string; accountId: string },
-): Promise<CardUpdateTarget | null> {
-  if (payload.failedPaymentId) {
-    const { failedPayment, connection } = await loadTarget(
-      env,
-      payload.failedPaymentId,
-      payload.accountId,
-    );
-    if (!failedPayment) return null;
-    return {
-      linkRef: failedPayment.id,
-      failedPaymentId: failedPayment.id,
-      stripeCustomerId: failedPayment.stripeCustomerId,
-      subscriptionId: failedPayment.subscriptionId,
-      invoiceId: failedPayment.stripeInvoiceId,
-      connection,
-      resolved: failedPayment.status !== "active",
-      amountCents: failedPayment.amountCents,
-      currency: failedPayment.currency,
-      handPaid: failedPayment.handPaid,
-    };
-  }
-  if (payload.expiringCardAlertId) {
-    return loadAlertTarget(env, payload.expiringCardAlertId, payload.accountId);
-  }
-  return null;
-}
 
 /** RESUBSCRIBE MODE's loader. Renders one of three states and reads nothing it does not render: no Stripe call happens here, because the Checkout Session is created on the CLICK and not on the render. */
 async function resubscribeLoader(
@@ -356,7 +182,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     state: "ready",
     amountCents: target.amountCents,
     currency: target.currency,
-    payInvoice: target.handPaid === true,
+    payInvoice: target.kind === KIND_HAND_PAID_INVOICE,
   });
 }
 
@@ -386,7 +212,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   // AN INVOICE THE CUSTOMER PAYS BY HAND goes to Stripe's own page for that invoice, where they pay it with any method
   // the merchant accepts. No card is collected or stored here and Foxhound charges nothing: the payment is the
   // customer's own act on Stripe, and invoice.payment_succeeded records the recovery.
-  if (target.handPaid && target.invoiceId) {
+  if (target.kind === KIND_HAND_PAID_INVOICE && target.invoiceId) {
     try {
       const stripe = await reachConnection(env, connection);
       const invoice = await stripe.invoices.retrieve(target.invoiceId);
