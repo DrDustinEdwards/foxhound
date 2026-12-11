@@ -1,6 +1,14 @@
+import { CREDENTIAL_COLUMN } from "@dustinedwards/d1-dump";
 import { describe, expect, it } from "vitest";
 
 import { d1BackupStatus, runD1Backup } from "~/lib/backup/d1-backup";
+
+describe("the nightly dump's credential check on stripe_connections", () => {
+  it("passes the publishable key (public by design, shown to every customer's browser) and still stops the access token", () => {
+    expect(CREDENTIAL_COLUMN.test("stripe_publishable_key")).toBe(false);
+    expect(CREDENTIAL_COLUMN.test("stripe_access_token")).toBe(true);
+  });
+});
 
 describe("runD1Backup and d1BackupStatus without a bucket", () => {
   it("the job fails loudly while BACKUPS is unbound", async () => {

@@ -23,6 +23,7 @@ export function resolveConnectionForFailedPayment(
 }
 
 export interface CardUpdateTarget {
+  accountId: string;
   /** The link's own row: the failed payment, or the alert. A Checkout session
    *  carries it, so the return leg accepts only a session made for this link. */
   linkRef: string;
@@ -41,6 +42,8 @@ export interface CardUpdateTarget {
   currency?: string;
   /** failed_payments.kind: what failed, and so which page the customer pays on. */
   kind?: string;
+  /** The customer's email on the failed payment, which may prefill a Payment Link. Empty for a guest with none. */
+  customerEmail?: string;
 }
 
 /** ALERT MODE's target. The alert row carries the customer and the connection the scan found it on, so nothing here depends on a failed payment existing. A soft-deleted alert resolves to nothing and the page renders "invalid", rather than inviting a customer to update a card against a withdrawn warning. */
@@ -66,6 +69,7 @@ async function loadAlertTarget(
   const alert = alertRows[0];
   if (!alert || alert.deletedAt) return null;
   return {
+    accountId,
     linkRef: alert.id,
     failedPaymentId: null,
     stripeCustomerId: alert.stripeCustomerId,
@@ -132,6 +136,7 @@ async function loadTarget(env: Env, failedPaymentId: string, accountId: string) 
         amountCents: failedPayments.amountCents,
         currency: failedPayments.currency,
         kind: failedPayments.kind,
+        customerEmail: failedPayments.customerEmail,
         stripeConnectionId: failedPayments.stripeConnectionId,
       })
       .from(failedPayments)
@@ -159,6 +164,7 @@ export async function resolveTarget(
     );
     if (!failedPayment) return null;
     return {
+      accountId: payload.accountId,
       linkRef: failedPayment.id,
       failedPaymentId: failedPayment.id,
       stripeCustomerId: failedPayment.stripeCustomerId,
@@ -169,6 +175,7 @@ export async function resolveTarget(
       amountCents: failedPayment.amountCents,
       currency: failedPayment.currency,
       kind: failedPayment.kind,
+      customerEmail: failedPayment.customerEmail,
     };
   }
   if (payload.expiringCardAlertId) {

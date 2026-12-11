@@ -120,6 +120,7 @@ async function linkInstall(
   if (plan.kind !== "join" && plan.kind !== "create") return { ok: false, plan };
 
   const stripeName = await stripeAccountName(env, install, claim.stripeToken);
+  const publishableKey = (await openTokens(env, claim.stripeToken)).publishableKey ?? null;
   const accountId = plan.kind === "join" ? plan.accountId : crypto.randomUUID();
   const connection = {
     id: crypto.randomUUID(),
@@ -127,6 +128,7 @@ async function linkInstall(
     stripeUserId: install.stripeAccountId,
     kind: "app" as const,
     stripeAccessToken: claim.stripeToken,
+    stripePublishableKey: publishableKey,
     livemode: install.livemode,
     name: stripeName,
     isPrimary: true,

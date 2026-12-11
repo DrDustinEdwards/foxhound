@@ -8,13 +8,22 @@
 //    that redirects to Stripe is a form navigation, which Chromium checks against form-action. Pass the same
 //    `formTargets` to site-runtime's checkSecurityHeaders.
 //  - No external origins except Cloudflare's own: Turnstile (script and frame) and the Web Analytics beacon
-//    (reports to this origin's /cdn-cgi/rum, so connect-src stays 'self'). Fonts are self-hosted; no
-//    js.stripe.com or Stripe Elements anywhere in the client.
+//    (reports to this origin's /cdn-cgi/rum, so connect-src stays 'self'). Fonts are self-hosted. The ONE
+//    exception is the customer page /p/:token, which mounts Stripe's Payment Element for a failed one-time
+//    payment: only there, script-src, frame-src and connect-src also name Stripe.js's origins
+//    (docs.stripe.com/security/guide, "Content Security Policy", Stripe.js), see STRIPE_JS_SOURCES below. No other route has
+//    js.stripe.com.
 //  - frame-src is Turnstile (the builder adds 'self').
 
 import { pageSecurity } from "@dustinedwards/site-runtime/page-headers";
 import { TRUSTED_TYPES_NAMES } from "@dustinedwards/site-runtime/trusted-types";
 import { TURNSTILE_ORIGIN } from "@dustinedwards/site-runtime/turnstile";
+
+import {
+  STRIPE_API_ORIGIN,
+  STRIPE_JS_FRAME_ORIGINS,
+  STRIPE_JS_ORIGIN,
+} from "~/lib/stripe/stripe-js";
 
 import { SECURITY_HEADERS } from "./header-set";
 import { INLINE_STYLE_HASHES } from "./inline-styles";
@@ -35,11 +44,36 @@ const SITE = {
   trustedTypes: TRUSTED_TYPES_NAMES,
 } as const;
 
+/** The customer page, which takes a payment on the merchant's PaymentIntent with Stripe.js. */
+export const CARD_UPDATE_PATH = /^\/p\/[^/]+\/?$/;
+
+/** What Stripe.js and the Payment Element need on that page, per Stripe's CSP guide. Stripe.js is a script from js.stripe.com (and its sibling origins), frames the element and 3D Secure from them and hooks.stripe.com, and calls api.stripe.com. */
+const STRIPE_JS_SOURCES = {
+  script: [STRIPE_JS_ORIGIN],
+  frame: STRIPE_JS_FRAME_ORIGINS,
+  connect: [STRIPE_API_ORIGIN],
+} as const;
+
+/** The sources of one response: the site's, plus Stripe.js's on the customer page only. */
+export function sourcesFor(pathname: string) {
+  if (!CARD_UPDATE_PATH.test(pathname)) return SITE.sources;
+  return {
+    ...SITE.sources,
+    script: [...SITE.sources.script, ...STRIPE_JS_SOURCES.script],
+    frame: [...SITE.sources.frame, ...STRIPE_JS_SOURCES.frame],
+    connect: STRIPE_JS_SOURCES.connect,
+  };
+}
+
 /** The security set on any response, the route's own headers kept, with the policy carrying the page's nonce
  *  and, beside it, the Report-Only policy the registry entry stages. A stored page gets a fresh nonce per reader. */
 export const { withSecurityHeaders } = pageSecurity({
   set: SECURITY_HEADERS,
-  policy: ({ nonce }) => ({ ...SITE, ...(nonce ? { nonce } : {}) }),
+  policy: ({ nonce, url }) => ({
+    ...SITE,
+    sources: sourcesFor(url.pathname),
+    ...(nonce ? { nonce } : {}),
+  }),
   staged: { denyUnlisted: true },
   renew: true,
 });

@@ -30,7 +30,7 @@ vi.mock("~/lib/stripe/client", async (importOriginal) => ({
   }),
 }));
 
-const { exchangeAppCode, currentAccessToken, openTokens, sealTokens } =
+const { exchangeAppCode, currentAccessToken, openTokens, refreshPublishableKey, sealTokens } =
   await import("~/lib/stripe-app/tokens.server");
 const { stripeForConnection } = await import("~/lib/stripe/connection-client");
 const schema = await import("~/db/schema");
@@ -107,6 +107,21 @@ describe("exchanging the install code", () => {
   it("reads a sandbox grant without a livemode flag as a sandbox one", async () => {
     harness.answers["sk_live_pub"] = [granted({ livemode: undefined })];
     expect((await exchangeAppCode(env, "ac_7")).livemode).toBe(false);
+  });
+});
+
+describe("the install's publishable key", () => {
+  it("is taken from the exchange and kept with the sealed tokens", async () => {
+    harness.answers["sk_live_pub"] = [granted({ stripe_publishable_key: "pk_live_m" })];
+    const grant = await exchangeAppCode(env, "ac_pk", NOW);
+    expect(grant.tokens.publishableKey).toBe("pk_live_m");
+    expect(await openTokens(env, await sealTokens(env, grant.tokens))).toEqual(grant.tokens);
+
+    // A response without one gives a set without one (sets sealed earlier carry none either).
+    harness.answers["sk_live_pub"] = [granted()];
+    expect((await exchangeAppCode(env, "ac_nopk", NOW)).tokens).not.toHaveProperty(
+      "publishableKey",
+    );
   });
 });
 
@@ -258,5 +273,88 @@ describe("the access token to act with", () => {
     expect(await stripeForConnection(env, app)).not.toBeNull();
     expect(await stripeForConnection(env, { ...app, stripeAccessToken: null })).toBeNull();
     expect(await stripeForConnection(env, null)).toBeNull();
+  });
+});
+
+describe("the publishable key on a refresh", () => {
+  const pkOf = (mem: ReturnType<typeof createInMemoryDb>) =>
+    (
+      mem.sqlite.prepare("SELECT stripe_publishable_key AS k FROM stripe_connections").get() as {
+        k: string | null;
+      }
+    ).k;
+
+  async function connect(
+    tokens: { expiresAt: number; publishableKey?: string },
+    column: string | null,
+  ) {
+    const mem = createInMemoryDb();
+    harness.db = mem.db;
+    const sealed = await sealTokens(env, { access: "at_old", refresh: "rt_old", ...tokens });
+    const at = new Date("2026-12-01T00:00:00.000Z");
+    await mem.db.insert(schema.accounts).values({ id: "acc_1", name: "A", createdAt: at });
+    await mem.db.insert(schema.stripeConnections).values({
+      id: "conn_1",
+      accountId: "acc_1",
+      stripeUserId: "acct_m",
+      kind: "app",
+      stripeAccessToken: sealed,
+      stripePublishableKey: column,
+      livemode: true,
+      createdAt: at,
+    });
+    return { mem, cred: { stripeUserId: "acct_m", livemode: true, stripeAccessToken: sealed } };
+  }
+
+  it("is written to the connection with the refreshed tokens, and kept when a refresh sends none", async () => {
+    const lapsing = await connect({ expiresAt: NOW - 1 }, null);
+    harness.answers["sk_live_pub"] = [
+      granted({ access_token: "at_1", stripe_publishable_key: "pk_live_a" }),
+    ];
+    expect(await currentAccessToken(env, lapsing.cred, NOW)).toBe("at_1");
+    expect(pkOf(lapsing.mem)).toBe("pk_live_a");
+    const row = lapsing.mem.sqlite
+      .prepare("SELECT stripe_access_token AS t FROM stripe_connections")
+      .get() as { t: string };
+    expect((await openTokens(env, row.t)).publishableKey).toBe("pk_live_a");
+
+    // The next refresh answers without a key: the one known stays, in the column and in the set.
+    harness.answers["sk_live_pub"] = [granted({ access_token: "at_2", refresh_token: "rt_2" })];
+    expect(
+      await currentAccessToken(env, { ...lapsing.cred, stripeAccessToken: row.t }, NOW + 3_700_000),
+    ).toBe("at_2");
+    expect(pkOf(lapsing.mem)).toBe("pk_live_a");
+    const next = lapsing.mem.sqlite
+      .prepare("SELECT stripe_access_token AS t FROM stripe_connections")
+      .get() as { t: string };
+    expect((await openTokens(env, next.t)).publishableKey).toBe("pk_live_a");
+  });
+
+  it("is fetched by a forced refresh for an install that has none, token still fresh", async () => {
+    const fresh = await connect({ expiresAt: NOW + 10 * 60_000 }, null);
+    harness.answers["sk_live_pub"] = [
+      granted({ access_token: "at_f", refresh_token: "rt_f", stripe_publishable_key: "pk_live_f" }),
+    ];
+    expect(await refreshPublishableKey(env, fresh.cred, NOW)).toBe("pk_live_f");
+    expect(harness.calls).toEqual([
+      { key: "sk_live_pub", params: { grant_type: "refresh_token", refresh_token: "rt_old" } },
+    ]);
+    expect(pkOf(fresh.mem)).toBe("pk_live_f");
+  });
+
+  it("reads what the call that refreshed first wrote, and answers null when Stripe sends no key", async () => {
+    const raced = await connect({ expiresAt: NOW + 10 * 60_000 }, null);
+    raced.mem.sqlite
+      .prepare(
+        "UPDATE stripe_connections SET stripe_access_token = 'rolled', stripe_publishable_key = 'pk_live_w'",
+      )
+      .run();
+    harness.answers["sk_live_pub"] = [new Error("refresh token already used")];
+    expect(await refreshPublishableKey(env, raced.cred, NOW)).toBe("pk_live_w");
+
+    const keyless = await connect({ expiresAt: NOW + 10 * 60_000 }, null);
+    harness.answers["sk_live_pub"] = [granted({ access_token: "at_n" })];
+    expect(await refreshPublishableKey(env, keyless.cred, NOW)).toBeNull();
+    expect(pkOf(keyless.mem)).toBeNull();
   });
 });

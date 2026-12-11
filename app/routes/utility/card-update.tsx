@@ -10,6 +10,7 @@ import "capsomer/panel.css";
 import "~/site-header.css";
 
 import { Header } from "~/components/header";
+import { oneTimeContent, type OneTimeViewState } from "~/components/one-time-payment";
 import { Wordmark } from "~/components/wordmark";
 import { getDb } from "~/db";
 import { buildCardUpdateSignal, hasCardUpdateSignal } from "~/lib/card-update/signal";
@@ -18,12 +19,13 @@ import {
   createResubscribeSession,
   finalizeCardUpdateSession,
 } from "~/lib/card-update/service";
+import { oneTimeAction, oneTimeLoader } from "~/lib/card-update/one-time.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
+import { KIND_HAND_PAID_INVOICE, isOneTimePayment } from "~/lib/recovery/payment-kind";
 import { isWinbackResubscribable } from "~/lib/recovery/winback";
 import { loadResubscribeTarget, resolveTarget } from "~/lib/card-update/target.server";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
@@ -53,7 +55,9 @@ type LoaderState =
   // RESUBSCRIBE MODE: a separate set of states, because nothing has failed and no card is being collected: the customer canceled, and the one button restarts the subscription on Stripe.
   | { state: "resubscribe"; planName: string | null }
   | { state: "handled" }
-  | { state: "resubscribed" };
+  | { state: "resubscribed" }
+  // A failed ONE-TIME payment (a Checkout or Payment Link payment, or any other PaymentIntent): nothing is charged here, and `pay` carries the PaymentIntent's client secret to this page alone (app/lib/card-update/one-time.server.ts).
+  | OneTimeViewState;
 
 /** RESUBSCRIBE MODE's loader. Renders one of three states and reads nothing it does not render: no Stripe call happens here, because the Checkout Session is created on the CLICK and not on the render. */
 async function resubscribeLoader(
@@ -137,6 +141,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     return data<LoaderState>({ state: "resolved" });
   }
 
+  if (isOneTimePayment(target.kind ?? "")) {
+    return data<LoaderState>(
+      await oneTimeLoader(env, request, token as string, { ...target, connection }),
+    );
+  }
+
   const url = new URL(request.url);
   const sessionId = url.searchParams.get("session_id");
   if (sessionId) {
@@ -209,6 +219,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return data({ error: "This payment method link is no longer active." }, { status: 400 });
   }
 
+  if (isOneTimePayment(target.kind ?? "")) {
+    return oneTimeAction(env, token as string, { ...target, connection });
+  }
+
   // AN INVOICE THE CUSTOMER PAYS BY HAND goes to Stripe's own page for that invoice, where they pay it with any method
   // the merchant accepts. No card is collected or stored here and Foxhound charges nothing: the payment is the
   // customer's own act on Stripe, and invoice.payment_succeeded records the recovery.
@@ -273,7 +287,26 @@ function CardUpdateFrame({
   );
 }
 
-export default function CardUpdate({ loaderData, actionData }: Route.ComponentProps) {
+function OneTimeFrame({
+  loaded,
+  token,
+  busy,
+  error,
+}: {
+  loaded: OneTimeViewState;
+  token: string;
+  busy: boolean;
+  error?: string;
+}) {
+  const { title, subtitle, body } = oneTimeContent(loaded, { token, busy, error });
+  return (
+    <CardUpdateFrame title={title} subtitle={subtitle}>
+      {body}
+    </CardUpdateFrame>
+  );
+}
+
+export default function CardUpdate({ loaderData, actionData, params }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   const state = loaderData.state;
   const payInvoice = loaderData.state === "ready" && loaderData.payInvoice === true;
@@ -319,6 +352,18 @@ export default function CardUpdate({ loaderData, actionData }: Route.ComponentPr
         <CardUpdateFrame title="Welcome back">
           <Banner tone="ok">Your subscription has been restarted. Thank you.</Banner>
         </CardUpdateFrame>
+      ) : state === "finish" ||
+        state === "pay" ||
+        state === "paid" ||
+        state === "processing" ||
+        state === "canceled" ||
+        state === "unavailable" ? (
+        <OneTimeFrame
+          loaded={loaderData as OneTimeViewState}
+          token={params.token}
+          busy={busy}
+          error={actionData?.error}
+        />
       ) : state === "resubscribe" ? (
         <CardUpdateFrame title="Reactivate your subscription" subtitle={resubscribeLine}>
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
