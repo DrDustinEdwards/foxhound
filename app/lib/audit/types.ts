@@ -42,7 +42,6 @@ export interface AuditOneTimePayment {
   id?: string;
   amount: number;
   currency: string;
-  created: number;
   last_payment_error: { code?: string; decline_code?: string } | null;
 }
 

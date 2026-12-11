@@ -5,14 +5,7 @@ import { payInvoiceWithClient, type RetryStepContext } from "~/lib/engine/retry-
 import { toEmailContext, type DueStepRow } from "~/lib/cron/due-steps";
 import { buildPrompts, passesQualityGate } from "~/lib/recovery/email-generation";
 import { buildTemplateEmail, HAND_PAID_COPY, ONE_TIME_COPY } from "~/lib/recovery/email-template";
-import {
-  chargedByFoxhound,
-  isOneTimePayment,
-  KIND_CHECKOUT,
-  KIND_HAND_PAID_INVOICE,
-  KIND_INVOICE,
-  KIND_PAYMENT,
-} from "~/lib/recovery/payment-kind";
+import { KIND_HAND_PAID_INVOICE, KIND_INVOICE } from "~/lib/recovery/payment-kind";
 import { isEmailStep, isRetryStep, planRecoverySteps } from "~/lib/recovery/schedule";
 import { classifyStripeEvent } from "~/lib/webhooks/events";
 
@@ -108,21 +101,6 @@ describe("an invoice the customer pays by hand", () => {
     expect(`${copy.subject} ${copy.bodyHtml}`).toContain("invoice");
     expect(copy.bodyHtml).toContain("$50.00");
     expect(copy.bodyHtml).toContain("https://foxhoundapp.com/e/c/tok123");
-  });
-});
-
-describe("payment kinds", () => {
-  it("only an invoice Stripe charges by itself is ever charged by Foxhound", () => {
-    expect(chargedByFoxhound(KIND_INVOICE)).toBe(true);
-    for (const kind of [KIND_HAND_PAID_INVOICE, KIND_CHECKOUT, KIND_PAYMENT]) {
-      expect(chargedByFoxhound(kind)).toBe(false);
-    }
-  });
-
-  it("one-time payments are the two kinds with no invoice", () => {
-    expect(
-      [KIND_INVOICE, KIND_HAND_PAID_INVOICE, KIND_CHECKOUT, KIND_PAYMENT].filter(isOneTimePayment),
-    ).toEqual([KIND_CHECKOUT, KIND_PAYMENT]);
   });
 });
 

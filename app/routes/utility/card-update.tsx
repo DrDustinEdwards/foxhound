@@ -149,6 +149,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (!target || !canReachConnection(connection)) {
     return data<LoaderState>({ state: "invalid" });
   }
+  // Stripe.js returns the customer with the PaymentIntent's client secret in the query. It is dropped before anything
+  // else answers, the already-paid page included, so it is never left in the address bar, history or a Referer;
+  // `returned` stands in for it.
+  if (new URL(request.url).searchParams.has("payment_intent_client_secret")) {
+    throw redirect(`/p/${token}?returned=1`);
+  }
   if (target.resolved) {
     return data<LoaderState>({ state: "resolved" });
   }

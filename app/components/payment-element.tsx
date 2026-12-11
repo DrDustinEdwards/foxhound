@@ -109,7 +109,6 @@ export function PaymentElementForm({
       <div ref={errorRef} tabIndex={-1} className="fh-pay-message">
         {shown ? <Alert tone="crit">{shown}</Alert> : null}
       </div>
-      {/* The element's height is reserved, so the form does not push the button down when Stripe's frame arrives. */}
       <div
         ref={mountRef}
         className="fh-pay-element"

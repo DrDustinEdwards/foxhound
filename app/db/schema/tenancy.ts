@@ -119,7 +119,7 @@ export const stripeConnections = sqliteTable(
       .notNull()
       .default("oauth"),
     // False for an app install in a Stripe sandbox or test mode: its events and API calls are test mode, and it
-    // belongs to a sandbox account that is billing exempt and never emails customers.
+    // belongs to a test account that is billing exempt and never emails customers.
     livemode: bool("livemode").notNull().default(true),
     name: text("name"),
     isPrimary: bool("is_primary").notNull().default(false),
@@ -153,7 +153,7 @@ export const stripeConnections = sqliteTable(
     index("stripe_connections_account_idx").on(t.accountId),
     // ONE LIVE FOXHOUND ACCOUNT PER STRIPE ACCOUNT AND MODE. Money routing depends on this: `resolveConnection` maps an incoming connected webhook to an account by `stripe_user_id` and the event's mode, so every failed payment, recovered payment, outcome and billing line item for a Stripe account follows whichever row that lookup returns. That is sound only if the mapping is one-to-one per mode; otherwise two users holding Stripe access to one account could attach it to two Foxhound accounts and the webhook layer would honor the wrong one forever.
     // SCOPED TO CONNECTED ROWS: disconnect stamps `disconnected_at` and leaves the row, so a uniqueness rule over the whole table would make the first disconnect a permanent ban on connecting that Stripe account again. Under this WHERE clause a disconnected row is invisible to the constraint and reconnect stays legal.
-    // PER MODE: a test-mode install of a Stripe account is a separate sandbox connection, and its events (livemode false) route only to it, so it never shares a ledger with the account's live connection. The earlier index on `stripe_user_id` alone (0020) is dropped by 0099.
+    // PER MODE: a test-mode install of a Stripe account is a separate test connection, and its events (livemode false) route only to it, so it never shares a ledger with the account's live connection. The earlier index on `stripe_user_id` alone (0020) is dropped by 0099.
     uniqueIndex("stripe_connections_live_stripe_account_mode_uq")
       .on(t.stripeUserId, t.livemode)
       .where(sql`${t.disconnectedAt} is null`),

@@ -8,7 +8,7 @@ import {
 
 import { detectSubscriptionChanges } from "~/lib/intelligence/subscription-change";
 import { readWinbackSequenceId } from "~/lib/recovery/winback-metadata";
-import { classifyDecline } from "~/lib/recovery/decline";
+import { classifyDecline, pickDeclineCode } from "~/lib/recovery/decline";
 import { KIND_HAND_PAID_INVOICE, KIND_INVOICE } from "~/lib/recovery/payment-kind";
 import { readAccountHealth } from "~/lib/stripe/account-health";
 import { asId } from "~/lib/stripe/ids";
@@ -110,7 +110,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         currency: pi.currency ?? "usd",
         // A card decline carries decline_code; any other failure (an authentication the customer did not
         // finish, a wallet error) carries only the error code.
-        declineCode: error?.decline_code ?? error?.code ?? null,
+        declineCode: pickDeclineCode([error?.decline_code, error?.code]),
       };
     }
     case "payment_intent.succeeded": {

@@ -176,7 +176,6 @@ describe("audit money figures, one line per currency", () => {
   const payment = (amount: number, currency: string): AuditOneTimePayment => ({
     amount,
     currency,
-    created: 1,
     last_payment_error: { code: "expired_card" },
   });
   /** $1,000 of failed invoices beside the given read of one-time payments. */

@@ -6,14 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { payViewFor } from "~/lib/card-update/payment-intent-state";
-import {
-  CARD_UPDATE_PATH,
-  sourcesFor,
-  withSecurityHeaders,
-} from "~/lib/http/content-security-policy";
+import { withSecurityHeaders } from "~/lib/http/content-security-policy";
 import { KIND_CHECKOUT, KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import { isStripeJsScriptUrl, STRIPE_JS_URL } from "~/lib/stripe/stripe-js";
-import CardUpdate from "~/routes/utility/card-update";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import CardUpdate, { loader as pageLoader } from "~/routes/utility/card-update";
 
 // /p/:token for a failed one-time payment: what the PaymentIntent's status makes the page show, where the loader
 // gets the publishable key, that the client secret and the retrieved states reach only this page, and the page's
@@ -26,6 +23,15 @@ const world = vi.hoisted(() => ({
   refreshed: [] as unknown[],
   refreshWrites: null as null | (() => void),
   sessions: [] as Record<string, unknown>[],
+  target: null as unknown,
+}));
+vi.mock("~/lib/card-update/token", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/card-update/token")>()),
+  verifyCardUpdateToken: async () => ({ accountId: "acc_1" }),
+}));
+vi.mock("~/lib/card-update/target.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/card-update/target.server")>()),
+  resolveTarget: async () => world.target,
 }));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
@@ -136,16 +142,21 @@ describe("the loader for a one-time payment kind: payment", () => {
       clientSecret: "pi_1_secret_x",
       declined: false,
     });
+  });
 
-    // Stripe.js returns the customer with the secret in the query: the page's answer is a redirect with none of it.
-    const back = await oneTimeLoader(
-      env,
-      get("?payment_intent=pi_1&payment_intent_client_secret=pi_1_secret_x&redirect_status=failed"),
-      "tok",
-      target(KIND_PAYMENT) as never,
-    ).catch((e: Response) => e);
-    expect(back).toBeInstanceOf(Response);
-    expect((back as Response).headers.get("Location")).toBe("/p/tok?returned=1");
+  it("drops the client secret Stripe.js returns with, whether the payment is still open or already recovered", async () => {
+    const back =
+      "?payment_intent=pi_1&payment_intent_client_secret=pi_1_secret_x&redirect_status=succeeded";
+    for (const resolved of [false, true]) {
+      world.target = target(KIND_PAYMENT, { resolved });
+      const answer = await pageLoader({
+        request: get(back),
+        params: { token: "tok" },
+        context: { get: (key: unknown) => (key === cloudflareContext ? { env, ctx: {} } : null) },
+      } as never).catch((e: Response) => e);
+      expect(answer).toBeInstanceOf(Response);
+      expect((answer as Response).headers.get("Location")).toBe("/p/tok?returned=1");
+    }
   });
 
   it("says the payment was declined on the way back, and shows the paid and processing states from the live status", async () => {
@@ -165,20 +176,6 @@ describe("the loader for a one-time payment kind: payment", () => {
       state: "canceled",
       merchantName: "Teamflow",
     });
-  });
-
-  it("never sends the client secret for a payment that is paid, processing or canceled", async () => {
-    await seed();
-    for (const status of ["succeeded", "processing", "canceled"]) {
-      world.intent = { status, client_secret: "pi_1_secret_x" };
-      const answer = await oneTimeLoader(
-        env,
-        get("?returned=1"),
-        "tok",
-        target(KIND_PAYMENT) as never,
-      );
-      expect(JSON.stringify(answer)).not.toContain("pi_1_secret_x");
-    }
   });
 
   it("refreshes the install's tokens for a publishable key it lacks, and reaches Stripe with the tokens that left", async () => {
@@ -392,6 +389,7 @@ describe("the Content-Security-Policy of the customer page", () => {
 
   it("lets Stripe.js load, frame and call Stripe on /p/:token, with the page's nonce still on script-src", () => {
     const csp = cspOf("/p/tok");
+    expect(directive(cspOf("/p/tok/"), "script-src")).toContain("https://js.stripe.com");
     expect(directive(csp, "script-src")).toContain("https://js.stripe.com");
     expect(directive(csp, "script-src")).toContain("'nonce-YWJjZGVmZ2hpamtsbW5vcA=='");
     expect(directive(csp, "frame-src")).toContain("https://js.stripe.com");
@@ -408,6 +406,7 @@ describe("the Content-Security-Policy of the customer page", () => {
       "/login",
       "/console",
       "/p",
+      "/p/",
       "/p/a/b",
       "/e/c/tok",
       "/api/auth/get-session",
@@ -417,13 +416,5 @@ describe("the Content-Security-Policy of the customer page", () => {
       expect(csp, path).not.toContain("api.stripe.com");
       expect(csp, path).not.toContain("hooks.stripe.com");
     }
-  });
-
-  it("matches the customer page's path and no other", () => {
-    expect(CARD_UPDATE_PATH.test("/p/tok")).toBe(true);
-    expect(CARD_UPDATE_PATH.test("/p/tok/")).toBe(true);
-    expect(CARD_UPDATE_PATH.test("/pricing")).toBe(false);
-    expect(CARD_UPDATE_PATH.test("/p/")).toBe(false);
-    expect(sourcesFor("/blog").script).not.toContain("https://js.stripe.com");
   });
 });

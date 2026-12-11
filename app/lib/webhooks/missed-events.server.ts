@@ -114,7 +114,7 @@ interface ConnectionReplay {
   truncated: boolean;
 }
 
-/** One connection's unclaimed events since `since`, replayed oldest first, at most `limit` of them. Throws when the
+/** One connection's unhandled events since `since`, replayed oldest first, at most `limit` of them. Throws when the
  *  connection cannot be read; the callers count that and say nothing more, because the error can carry token detail. */
 async function replayConnectionEvents(
   env: Env,
@@ -131,14 +131,14 @@ async function replayConnectionEvents(
     truncated: false,
   };
   const stripe = await reachConnection(env, conn);
-  const unclaimed: Stripe.Event[] = [];
+  const unhandled: Stripe.Event[] = [];
   let page: Stripe.Event[] = [];
   const flush = async () => {
     const handled = await handledEventIds(
       env,
       page.map((e) => e.id),
     );
-    for (const e of page) if (!handled.has(e.id)) unclaimed.push(e);
+    for (const e of page) if (!handled.has(e.id)) unhandled.push(e);
     page = [];
   };
   // The amounts a successful payment would have to match to settle a failed one-time payment: those already held,
@@ -176,8 +176,8 @@ async function replayConnectionEvents(
 
   // Each listing is newest first; replay in the order they happened. The account is set because an event read with
   // the merchant's own token need not carry it, and processConnectedWebhook routes on it.
-  const replayable = unclaimed.sort((x, y) => x.created - y.created).slice(0, limit);
-  out.truncated = unclaimed.length > limit;
+  const replayable = unhandled.sort((x, y) => x.created - y.created).slice(0, limit);
+  out.truncated = unhandled.length > limit;
   await releaseUnroutedClaims(
     env,
     replayable.map((e) => e.id),

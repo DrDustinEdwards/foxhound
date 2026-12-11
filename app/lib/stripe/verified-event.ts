@@ -56,7 +56,7 @@ async function reportBadSignature(
 async function verifyStripeRequest(
   request: Request,
   env: Env,
-  secrets: { secret: string | undefined; sandboxOnly: boolean }[],
+  secrets: { secret: string | undefined; testOnly: boolean }[],
   endpoint: string,
 ): Promise<Stripe.Event | Response> {
   if (request.method !== "POST") {
@@ -64,7 +64,7 @@ async function verifyStripeRequest(
   }
   const configured = secrets.filter((s) => !!s.secret) as {
     secret: string;
-    sandboxOnly: boolean;
+    testOnly: boolean;
   }[];
   if (configured.length === 0) {
     return new Response("webhook not configured", { status: 500 });
@@ -72,7 +72,7 @@ async function verifyStripeRequest(
   const payload = await readText(request, WEBHOOK_BODY_MAX_BYTES);
   const signature = request.headers.get("stripe-signature") ?? "";
   let failure: unknown;
-  for (const { secret, sandboxOnly } of configured) {
+  for (const { secret, testOnly } of configured) {
     let event: Stripe.Event;
     try {
       event = await constructStripeEvent(env, payload, signature, secret);
@@ -80,10 +80,10 @@ async function verifyStripeRequest(
       failure = err;
       continue;
     }
-    // The mode follows the secret that signed the event, never the body: the sandbox endpoint's secret
-    // may only produce a sandbox event, so whoever holds it cannot sign a body with livemode true (or
+    // The mode follows the secret that signed the event, never the body: a test endpoint's secret
+    // may only produce a test event, so whoever holds it cannot sign a body with livemode true (or
     // none, which the processor reads as live) and reach the live ledger.
-    if (sandboxOnly && event.livemode !== false) {
+    if (testOnly && event.livemode !== false) {
       logEvent(
         "stripe_webhook_mode_mismatch",
         { endpoint, event_id: event.id, livemode: event.livemode ?? null },
@@ -133,11 +133,11 @@ export function stripeWebhookRoute(options: {
         request,
         env,
         [
-          { secret: env[options.secretKey], sandboxOnly: false },
+          { secret: env[options.secretKey], testOnly: false },
           ...(options.alsoSecretKeys ?? []).map((key) => ({
             secret: env[key],
             // The test-mode endpoint and the sandbox endpoint only ever carry events that are not live.
-            sandboxOnly: key !== "STRIPE_APP_WEBHOOK_SECRET",
+            testOnly: key !== "STRIPE_APP_WEBHOOK_SECRET",
           })),
         ],
         options.endpoint,

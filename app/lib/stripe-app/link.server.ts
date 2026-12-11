@@ -3,7 +3,7 @@
 // code; that exchange is the first half (requestLink): it records a claim holding the install's tokens. Nothing is
 // attached yet. The attach happens when the app, back in the Dashboard, confirms the claim with a signed call from
 // that Stripe account, after showing whose sign-in asked (confirmLink). A live install joins the person's active
-// account, or a new one when they have none. A sandbox install always gets its own new account, billing exempt with
+// account, or a new one when they have none. An install in test mode or a sandbox always gets its own new account, billing exempt with
 // customer emails off, so test data never sits beside a live merchant's.
 
 import { and, eq, gt, isNull } from "drizzle-orm";
@@ -43,7 +43,7 @@ export type LinkPlan =
   | { kind: "held_elsewhere" }
   | { kind: "not_owner"; accountName: string | null }
   | { kind: "join"; accountId: string; accountName: string | null }
-  | { kind: "create"; sandbox: boolean };
+  | { kind: "create"; test: boolean };
 
 /** The Stripe account's mode-matched connection, if one is active. */
 async function activeConnection(env: Env, install: AppInstall) {
@@ -76,9 +76,9 @@ export async function planLink(
       ? { kind: "linked", accountId: existing.accountId }
       : { kind: "held_elsewhere" };
   }
-  if (!install.livemode) return { kind: "create", sandbox: true };
+  if (!install.livemode) return { kind: "create", test: true };
   const active: Membership | null = resolveActiveMembershipFrom(memberships, activeAccountId);
-  if (!active) return { kind: "create", sandbox: false };
+  if (!active) return { kind: "create", test: false };
   if (active.role !== MEMBER_ROLE.OWNER)
     return { kind: "not_owner", accountName: active.accountName };
   return {
@@ -124,7 +124,7 @@ async function linkInstall(
     createdAt: now,
   };
   const name =
-    plan.kind === "create" && plan.sandbox
+    plan.kind === "create" && plan.test
       ? stripeName
         ? `${stripeName} (test)`
         : "Test account"
@@ -143,7 +143,7 @@ async function linkInstall(
                 id: accountId,
                 name: name ?? "Stripe account",
                 createdAt: now,
-                // A sandbox account bills nothing and mails no one.
+                // A test account bills nothing and mails no one.
                 billingExempt: install.livemode ? false : true,
                 liveSendsEnabled: false,
               }),

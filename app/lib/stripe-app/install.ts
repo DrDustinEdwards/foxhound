@@ -7,8 +7,8 @@
 // app/lib/stripe-app/tokens.server.ts.
 
 /** Where a merchant installs the app. */
-const INSTALL_PLACES = ["live", "test", "sandbox"] as const;
-type InstallPlace = (typeof INSTALL_PLACES)[number];
+export const INSTALL_PLACES = ["live", "test", "sandbox"] as const;
+export type InstallPlace = (typeof INSTALL_PLACES)[number];
 
 export function isInstallPlace(value: unknown): value is InstallPlace {
   return (INSTALL_PLACES as readonly unknown[]).includes(value);

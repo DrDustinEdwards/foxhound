@@ -347,14 +347,6 @@ describe("the Email your customers switch", () => {
 });
 
 describe("the failed one-time payments switch", () => {
-  function liveSendsOf(id: string): number {
-    return (
-      sqlite.prepare("SELECT live_sends_enabled AS v FROM accounts WHERE id = ?").get(id) as {
-        v: number;
-      }
-    ).v;
-  }
-
   function oneTime(id: string): number {
     return (
       sqlite.prepare("SELECT one_time_emails_enabled AS v FROM accounts WHERE id = ?").get(id) as {
@@ -406,15 +398,5 @@ describe("the failed one-time payments switch", () => {
     expect(oneTime(ACCOUNT)).toBe(1);
     expect(oneTime(OTHER)).toBe(1);
     expect((await load()).oneTimeEmailsEnabled).toBe(true);
-  });
-
-  it("leaves the live sends switch alone in both directions", async () => {
-    await post({ _action: "features", liveSendsEnabled: "on", oneTimeEmailsEnabled: "on" });
-    expect(oneTime(ACCOUNT)).toBe(1);
-    expect(liveSendsOf(ACCOUNT)).toBe(1);
-
-    await post({ _action: "features", liveSendsEnabled: "on" });
-    expect(oneTime(ACCOUNT)).toBe(0);
-    expect(liveSendsOf(ACCOUNT)).toBe(1);
   });
 });

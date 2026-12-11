@@ -311,7 +311,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     stepType: row.stepType,
     attemptCount: row.attemptCount,
     declineCategory: copyCategory(row),
-    // A sandbox install (test-mode connection) never mails a customer, whatever the account switch says.
+    // A test install (test-mode connection) never mails a customer, whatever the account switch says.
     liveSendsEnabled: row.liveSendsEnabled && row.connection?.livemode !== false,
     customerEmail: row.customerEmail,
     customerName: row.customerName,

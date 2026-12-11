@@ -192,7 +192,6 @@ describe("failed one-time payments in a saved run", () => {
   const payment = (amount: number, currency: string, code: string): AuditOneTimePayment => ({
     amount,
     currency,
-    created: 1,
     last_payment_error: { code },
   });
   const withOneTime = (ranAt = RAN_AT) =>

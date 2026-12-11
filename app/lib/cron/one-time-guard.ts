@@ -1,3 +1,4 @@
+import { CLOSED_STATUSES } from "~/lib/card-update/payment-intent-state";
 import { isOneTimePayment } from "~/lib/recovery/payment-kind";
 import {
   canReachConnection,
@@ -9,8 +10,8 @@ import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 /**
  * Whether an email about a failed one-time payment must wait this tick. Read from Stripe just before the send, so a
  * customer is never asked for a payment that has gone through: payment_intent.succeeded normally ends the recovery
- * first, and this covers the gap while that event is late. It HOLDS on anything it cannot rule out (the payment paid
- * or settling, the account unreachable, a failed read): a held step stays pending for the next tick, and a late
+ * first, and this covers the gap while that event is late. It HOLDS on anything it cannot rule out (the payment paid,
+ * settling, authorized or canceled, the account unreachable, a failed read): a held step stays pending for the next tick, and a late
  * email costs less than a wrong one. Never holds a payment that is not one-time.
  */
 export async function holdOneTimeEmail(
@@ -23,7 +24,7 @@ export async function holdOneTimeEmail(
     const stripe = await reachConnection(env, row.connection);
     // For a one-time payment the row's id is its PaymentIntent (failed_payments.stripe_invoice_id).
     const paymentIntent = await stripe.paymentIntents.retrieve(row.invoiceId);
-    return paymentIntent.status === "succeeded" || paymentIntent.status === "processing";
+    return CLOSED_STATUSES.has(paymentIntent.status);
   } catch (err) {
     logEvent("one_time_status_read_failed", { error: errorMessage(err) }, { level: "error" });
     return true;

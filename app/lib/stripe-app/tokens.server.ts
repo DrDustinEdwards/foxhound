@@ -14,13 +14,9 @@ import { and, eq, isNull } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import { getDb, stripeConnections } from "~/db";
+import { INSTALL_PLACES, isInstallPlace, type InstallPlace } from "./install";
 import { getKeyStripe } from "~/lib/stripe/client";
 import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
-
-/** The publishing account's three keys, by where an install lives. */
-type PublisherKeyKind = "live" | "test" | "sandbox";
-/** The order an install code is offered to them: a code is accepted only by the key of the place it was made in. */
-const PUBLISHER_KEY_KINDS: readonly PublisherKeyKind[] = ["live", "test", "sandbox"];
 
 /** What one install holds. `expiresAt` is epoch milliseconds. `key` is the publishing key that exchanged the code,
  *  which is the one that must refresh it; sets sealed before test mode was supported carry none. `publishableKey` is
@@ -30,7 +26,7 @@ export interface AppTokens {
   access: string;
   refresh: string;
   expiresAt: number;
-  key?: PublisherKeyKind;
+  key?: InstallPlace;
   publishableKey?: string;
 }
 
@@ -40,14 +36,11 @@ const REFRESH_MARGIN_MS = 60_000;
 const ACCESS_LIFETIME_MS = 3_600_000;
 
 /** One of the publishing account's secret keys, or null when it is not configured. */
-function publisherKey(env: Env, kind: PublisherKeyKind): string | null {
+function publisherKey(env: Env, kind: InstallPlace): string | null {
   if (kind === "live") return env.STRIPE_APP_LIVE_SECRET_KEY ?? null;
   if (kind === "test") return env.STRIPE_APP_TEST_SECRET_KEY ?? null;
   return env.STRIPE_TEST_SECRET_KEY ?? null;
 }
-
-const isKeyKind = (value: unknown): value is PublisherKeyKind =>
-  (PUBLISHER_KEY_KINDS as readonly unknown[]).includes(value);
 
 export function sealTokens(env: Env, tokens: AppTokens): Promise<string> {
   return encryptToken(env, JSON.stringify(tokens));
@@ -67,7 +60,7 @@ export async function openTokens(env: Env, sealed: string): Promise<AppTokens> {
     refresh: parsed.refresh,
     expiresAt: parsed.expiresAt,
   };
-  if (isKeyKind(parsed.key)) tokens.key = parsed.key;
+  if (isInstallPlace(parsed.key)) tokens.key = parsed.key;
   if (typeof parsed.publishableKey === "string" && parsed.publishableKey) {
     tokens.publishableKey = parsed.publishableKey;
   }
@@ -78,7 +71,7 @@ export async function openTokens(env: Env, sealed: string): Promise<AppTokens> {
 function tokensFrom(
   token: Stripe.OAuthToken,
   now: number,
-  key: PublisherKeyKind,
+  key: InstallPlace,
   held?: AppTokens,
 ): AppTokens {
   if (!token.access_token || !token.refresh_token) {
@@ -111,7 +104,7 @@ export async function exchangeAppCode(
   code: string,
   now = Date.now(),
 ): Promise<AppInstallGrant> {
-  for (const kind of PUBLISHER_KEY_KINDS) {
+  for (const kind of INSTALL_PLACES) {
     const key = publisherKey(env, kind);
     if (!key) continue;
     let token: Stripe.OAuthToken;
@@ -200,11 +193,8 @@ async function storedRow(env: Env, c: AppCredential) {
   return row;
 }
 
-/**
- * The access token to act with now. A token past its margin is refreshed, and the new set is written only where the
- * row still holds the sealed value this call read: a refresh rolls the refresh token, so two calls refreshing at once
- * leave one of them holding a dead one, and that one takes the winner's stored set instead.
- */
+/** The access token to act with now. A token past its margin is refreshed (rotateTokens); a call that loses that
+ *  race takes the winner's stored set instead. */
 export async function currentAccessToken(
   env: Env,
   c: AppCredential,

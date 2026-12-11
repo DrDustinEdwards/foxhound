@@ -25,6 +25,8 @@ import {
   STRIPE_JS_ORIGIN,
 } from "~/lib/stripe/stripe-js";
 
+import { CARD_UPDATE_PATH } from "~/lib/email/constants";
+
 import { SECURITY_HEADERS } from "./header-set";
 import { INLINE_STYLE_HASHES } from "./inline-styles";
 
@@ -45,7 +47,7 @@ const SITE = {
 } as const;
 
 /** The customer page, which takes a payment on the merchant's PaymentIntent with Stripe.js. */
-export const CARD_UPDATE_PATH = /^\/p\/[^/]+\/?$/;
+const PAY_PAGE = new RegExp(`^${CARD_UPDATE_PATH}/[^/]+/?$`);
 
 /** What Stripe.js and the Payment Element need on that page, per Stripe's CSP guide. Stripe.js is a script from js.stripe.com (and its sibling origins), frames the element and 3D Secure from them and hooks.stripe.com, and calls api.stripe.com. */
 const STRIPE_JS_SOURCES = {
@@ -55,8 +57,8 @@ const STRIPE_JS_SOURCES = {
 } as const;
 
 /** The sources of one response: the site's, plus Stripe.js's on the customer page only. */
-export function sourcesFor(pathname: string) {
-  if (!CARD_UPDATE_PATH.test(pathname)) return SITE.sources;
+function sourcesFor(pathname: string) {
+  if (!PAY_PAGE.test(pathname)) return SITE.sources;
   return {
     ...SITE.sources,
     script: [...SITE.sources.script, ...STRIPE_JS_SOURCES.script],

@@ -6,7 +6,6 @@ import {
   buildCardUpdaterAdvisory,
   extractDeclineCode,
   monthlyPlanCents,
-  oneTimeDeclineCode,
   runAudit,
 } from "~/lib/audit/engine";
 import { type AuditInputs, type AuditOneTimePayment, type ScopeOutcome } from "~/lib/audit/types";
@@ -80,7 +79,6 @@ describe("failed one-time payments", () => {
   const payment = (o: Partial<AuditOneTimePayment>): AuditOneTimePayment => ({
     amount: 0,
     currency: "usd",
-    created: secondsAt(DAY),
     last_payment_error: { code: "card_declined" },
     ...o,
   });
@@ -112,18 +110,6 @@ describe("failed one-time payments", () => {
     expect(categorized.reduce((sum, t) => sum + t.cents, 0)).toBe(8_000);
     // The invoice scope holds the invoice and nothing of the one-time payments.
     expect(data(result.failedInvoices)).toMatchObject({ count: 1, totalCents: 7_000 });
-  });
-
-  it("reads the decline code from decline_code, then code, then nothing", () => {
-    expect(
-      oneTimeDeclineCode(
-        payment({ last_payment_error: { code: "card_declined", decline_code: "lost_card" } }),
-      ),
-    ).toBe("lost_card");
-    expect(oneTimeDeclineCode(payment({ last_payment_error: { code: "expired_card" } }))).toBe(
-      "expired_card",
-    );
-    expect(oneTimeDeclineCode(payment({ last_payment_error: null }))).toBeNull();
   });
 
   it("a failed read fails this scope only, and none is a real zero", () => {
