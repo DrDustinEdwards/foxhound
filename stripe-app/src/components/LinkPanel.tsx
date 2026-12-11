@@ -107,18 +107,21 @@ export function LinkPanel({ status, link }: Props) {
   );
 }
 
-/** A view's body by link state: a spinner, the refusal, the way to link, or once linked what the view shows. */
+/** A view by link state: a spinner, the refusal, the way to link, or once linked what the view shows, each inside the
+ *  view's frame, which is given the linked status once there is one. */
 export function LinkGate({
   context,
+  frame,
   linked,
 }: {
   context: ExtensionContextValue;
+  frame: (body: ReactNode, status: Linked | null) => ReactNode;
   linked: (status: Linked) => ReactNode;
 }) {
   const { state, ...link } = useFoxhound(context);
-  if (state.kind === "loading") return <Spinner />;
+  if (state.kind === "loading") return frame(<Spinner />, null);
   if (state.kind === "failed")
-    return <Banner type="critical" title={refusalMessage(state.error)} />;
-  if (state.status.linked) return linked(state.status);
-  return <LinkPanel status={state.status} link={link} />;
+    return frame(<Banner type="critical" title={refusalMessage(state.error)} />, null);
+  if (state.status.linked) return frame(linked(state.status), state.status);
+  return frame(<LinkPanel status={state.status} link={link} />, null);
 }

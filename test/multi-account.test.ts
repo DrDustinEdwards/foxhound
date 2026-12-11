@@ -22,7 +22,7 @@ vi.mock("~/lib/auth/session", () => ({
 }));
 
 const { action } = await import("~/routes/api/account-switch");
-const { safeReturnPath } = await import("~/lib/auth/active-account");
+const { safeReturnPath, signInSessionHooks } = await import("~/lib/auth/active-account");
 const { listMemberships, resolveActiveMembershipFrom } = await import("~/lib/auth/account");
 const { listSwitcherAccounts } = await import("~/lib/nav/accounts.server");
 const connectRoute = await import("~/routes/auth/connect");
@@ -223,6 +223,32 @@ describe("active-account resolution", () => {
     expect(resolveActiveMembershipFrom(memberships, null)?.accountId).toBe("acct_a");
     expect(resolveActiveMembershipFrom(memberships, "acct_b")?.accountId).toBe("acct_b");
     expect(resolveActiveMembershipFrom(memberships, "acct_other")?.accountId).toBe("acct_a");
+  });
+
+  it("a new sign-in starts on the account the person last linked from the Stripe app, while they belong to it", async () => {
+    seedAccount("acct_a", "Empty");
+    seedAccount("acct_b", "Linked (test)");
+    seedAccount("acct_c", "Older link");
+    seedMembership({ id: "m1", accountId: "acct_a", userId: USER, createdAt: 1_000 });
+    seedMembership({ id: "m2", accountId: "acct_b", userId: USER, createdAt: 2_000 });
+    seedMembership({ id: "m3", accountId: "acct_c", userId: USER, createdAt: 3_000 });
+    const before = signInSessionHooks(db).create.before;
+    const row = { userId: USER, token: "t" };
+    // No link yet: no marker, so the earliest account is the active one.
+    expect(await before(row)).toBeUndefined();
+
+    const link = sqlite.prepare(
+      "INSERT INTO stripe_app_users (id, account_id, stripe_user_id, stripe_account_id, livemode, user_id, created_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
+    );
+    link.run("l1", "acct_c", "usr_1", "acct_s1", USER, 1_000);
+    link.run("l2", "acct_b", "usr_1", "acct_s2", USER, 2_000);
+    // Someone else's link to an account of theirs says nothing about this person.
+    link.run("l3", "acct_a", "usr_2", "acct_s3", OTHER_USER, 3_000);
+    expect(await before(row)).toEqual({ data: { ...row, activeAccountId: "acct_b" } });
+
+    // Gone from that account: the link before it.
+    sqlite.prepare("UPDATE account_members SET status = 'removed' WHERE id = 'm2'").run();
+    expect(await before(row)).toEqual({ data: { ...row, activeAccountId: "acct_c" } });
   });
 });
 

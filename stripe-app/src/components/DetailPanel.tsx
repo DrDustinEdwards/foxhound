@@ -17,16 +17,19 @@ interface Props<T> extends FetchedProps<T> {
 /** A detail page's Foxhound panel: the link state, then one read about the object the page is open on. */
 export function DetailPanel<T>({ context, title, load, children }: Props<T>) {
   return (
-    <ContextView title={title} brandColor={BRAND_COLOR} brandIcon={BrandIcon}>
-      <LinkGate
-        context={context}
-        linked={() => (
-          <Fetched context={context} load={load}>
-            {children}
-          </Fetched>
-        )}
-      />
-    </ContextView>
+    <LinkGate
+      context={context}
+      frame={(body) => (
+        <ContextView title={title} brandColor={BRAND_COLOR} brandIcon={BrandIcon}>
+          {body}
+        </ContextView>
+      )}
+      linked={() => (
+        <Fetched context={context} load={load}>
+          {children}
+        </Fetched>
+      )}
+    />
   );
 }
 

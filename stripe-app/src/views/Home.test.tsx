@@ -37,6 +37,16 @@ describe("the home view", () => {
     expect(unnamed.wrapper.find(ContextView)).toContainText("linked to your Foxhound account");
   });
 
+  it("opens the linked account's console by way of /open, so it never opens another of the person's accounts", async () => {
+    const { wrapper } = await shown({ status: [{ body: linked }], summary: [{ body: summary }] });
+    expect(wrapper.find(ContextView)!.props.externalLink).toEqual({
+      label: "Open Foxhound",
+      href: "https://foxhoundapp.com/open?account=acc_1&to=%2Fconsole",
+    });
+    const unlinkedHome = await shown({ status: [{ body: unlinked() }] });
+    expect(unlinkedHome.wrapper.find(ContextView)!.props.externalLink).toBeUndefined();
+  });
+
   it("offers the sign-in link, and checks again on request", async () => {
     const { wrapper, update, calls } = await shown({
       status: [{ body: unlinked() }, { body: unlinked("d@example.com") }],
