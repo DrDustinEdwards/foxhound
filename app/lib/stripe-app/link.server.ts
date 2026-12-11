@@ -185,8 +185,9 @@ async function linkInstall(
                   id: accountId,
                   name: stripeName ? `${stripeName} (test)` : "Test account",
                   createdAt: now,
-                  // A test account bills nothing and mails no one.
-                  billingExempt: !install.livemode,
+                  // Only a test install makes an account (planLink), and a test account bills nothing and mails
+                  // no one.
+                  billingExempt: true,
                   liveSendsEnabled: false,
                 }),
                 tx.insert(stripeConnections).values(connection),
