@@ -108,7 +108,6 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       return {
         kind: "one_time_failed",
         paymentIntentId: pi.id,
-        customerId: asId(pi.customer),
         customerEmail: pi.receipt_email ?? billing?.email ?? null,
         customerName: billing?.name ?? null,
         amountCents: pi.amount,

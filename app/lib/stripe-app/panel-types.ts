@@ -1,6 +1,6 @@
-// The shapes of the Stripe App's detail panels: what /api/stripe-app/invoice and /customer answer. The app in
-// stripe-app/ imports these types as they are, so the two sides cannot drift; this file imports nothing for that
-// reason.
+// The shapes of the Stripe App's detail panels: what /api/stripe-app/invoice, /customer, /payment and /dispute
+// answer. The app in stripe-app/ imports these types as they are, so the two sides cannot drift; this file imports
+// nothing for that reason.
 
 export interface PanelRecovery {
   id: string;
@@ -33,7 +33,8 @@ export interface PanelStep {
   label: string;
   /** When it ran, or when it is scheduled to. */
   at: string;
-  /** "Scheduled", "Paid", "Declined", "Skipped", "Sent", "Opened", "Clicked", "Not sent" or "Done". */
+  /** "Scheduled", "Not needed", "Canceled", "Paid", "Declined", "Skipped", "Sent", "Opened", "Clicked", "Not sent"
+   *  or "Done". */
   outcome: string;
 }
 

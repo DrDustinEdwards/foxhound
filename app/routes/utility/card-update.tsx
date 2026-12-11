@@ -43,11 +43,11 @@ export const handle = { hydrate: true, privatePage: true };
 // Per-recipient, token-bearing, and it resolves to a specific failed payment and a Stripe Checkout session, so it is never cacheable by a shared intermediary (see the same note on unsubscribe.tsx).
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
-export function meta() {
-  return [{ title: "Update payment method - Foxhound" }];
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: `${tabTitle(loaderData)} - Foxhound` }];
 }
 
-// Hosted no-login card-update page. The token is HMAC-signed and stateless (app/lib/card-update/token.ts, as the /e/* engagement token); verified before anything else runs, so a tampered or expired link renders a clean state, never a stack trace. Payment-method collection is a Stripe-hosted Checkout Session in `setup` mode on the CONNECTED account (the merchant's own Stripe, via their decrypted OAuth token, never the platform key, never logged). On a successful return, records the card_update attribution signal that webhooks/process.ts's resolveRecoveryAttribution reads.
+// Hosted no-login card-update page. The token is HMAC-signed and stateless (app/lib/card-update/token.ts, as the /e/* engagement token); verified before anything else runs, so a tampered or expired link renders a clean state, never a stack trace. Payment-method collection is a Stripe-hosted Checkout Session in `setup` mode on the CONNECTED account (the merchant's own Stripe, through the connection's stored credential, OAuth or app install, never the platform key, never logged). On a successful return, records the card_update attribution signal that resolveRecoveryAttribution (app/lib/webhooks/lookups.ts, called from recovery-handlers.ts) reads.
 
 type LoaderState =
   | { state: "invalid" }
@@ -70,6 +70,38 @@ type LoaderState =
   | { state: "resubscribed" }
   // A failed ONE-TIME payment (a Checkout or Payment Link payment, or any other PaymentIntent): nothing is charged here, and `pay` carries the PaymentIntent's client secret to this page alone (app/lib/card-update/one-time.server.ts).
   | OneTimeViewState;
+
+/** The tab's title: each state's own heading, and "Update payment method" where a card is asked for. */
+function tabTitle(loaded: LoaderState | undefined): string {
+  switch (loaded?.state) {
+    case "invalid":
+      return "Link not found";
+    case "resolved":
+    case "handled":
+      return "Nothing to do here";
+    case "done":
+      return "Payment method updated";
+    case "resubscribe":
+      return "Reactivate your subscription";
+    case "resubscribed":
+      return "Welcome back";
+    case "finish":
+    case "pay":
+      return "Finish your payment";
+    case "paid":
+      return "Payment received";
+    case "processing":
+      return "Payment processing";
+    case "canceled":
+      return "Nothing to pay here";
+    case "unavailable":
+      return "This payment can't be finished here";
+    case "ready":
+      return loaded.payInvoice ? "Pay your invoice" : "Update payment method";
+    default:
+      return "Update payment method";
+  }
+}
 
 /** RESUBSCRIBE MODE's loader. Renders one of three states and reads nothing it does not render: no Stripe call happens here, because the Checkout Session is created on the CLICK and not on the render. */
 async function resubscribeLoader(
@@ -155,17 +187,19 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (new URL(request.url).searchParams.has("payment_intent_client_secret")) {
     throw redirect(`/p/${token}?returned=1`);
   }
-  if (target.resolved) {
-    return data<LoaderState>({ state: "resolved" });
-  }
-
-  if (isOneTimePayment(target.kind ?? "")) {
-    return data<LoaderState>(
-      await oneTimeLoader(env, request, token as string, { ...target, connection }),
-    );
-  }
-
   const url = new URL(request.url);
+  const oneTime = isOneTimePayment(target.kind ?? "");
+  if (target.resolved) {
+    // A customer who has just paid here is usually back after the webhook recorded the recovery, and is told the
+    // payment went through. A row that ended any other way has nothing to thank them for.
+    const paidHere = oneTime && target.recovered && url.searchParams.get("returned") === "1";
+    return data<LoaderState>({ state: paidHere ? "paid" : "resolved" });
+  }
+
+  if (oneTime) {
+    return data<LoaderState>(await oneTimeLoader(env, request, { ...target, connection }));
+  }
+
   const sessionId = url.searchParams.get("session_id");
   if (sessionId) {
     try {
@@ -213,8 +247,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   } as const;
   if (target.kind !== KIND_HAND_PAID_INVOICE) return data<LoaderState>(ready);
   // AN INVOICE THE CUSTOMER PAYS BY HAND: the button is a link to this page with ?go=1, answered with a redirect to
-  // Stripe's own page for that invoice. A link and not a form, because a form may only go where form-action names
-  // and a merchant's invoice page can be on the merchant's own domain.
+  // Stripe's own page for that invoice, which can be on the merchant's own domain. Why a link and not a form is
+  // told at the checkout button in app/lib/card-update/one-time.server.ts.
   if (url.searchParams.get("go") !== "1") return data<LoaderState>({ ...ready, payInvoice: true });
   const hosted = target.invoiceId
     ? await hostedInvoiceUrl(env, connection, target.invoiceId)

@@ -204,11 +204,20 @@ export async function handleInvoiceVoided(
   ctx: WebhookContext,
   intent: IntentOf<"invoice_voided">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, claim, idempotencyKey } = ctx;
+  const { env, accountId } = ctx;
   const existing = await findActiveFailedPayment(env, accountId, intent.invoiceId);
   if (!existing || existing.status !== FAILED_PAYMENT_STATUS_ACTIVE) {
     return claimOnly(ctx, existing ? "sequence_not_started" : "no_failed_payment");
   }
+  return stopRecovery(ctx, [existing.id]);
+}
+
+/** Stop the live recovery of these failed payments, claiming the event in the same write. */
+export async function stopRecovery(
+  ctx: WebhookContext,
+  failedPaymentIds: string[],
+): Promise<WebhookOutcome> {
+  const { env, receivedAt, accountId, claim, idempotencyKey } = ctx;
   const { applied } = await executeMoneyWrite(env, {
     accountId,
     idempotencyKey,
@@ -216,7 +225,7 @@ export async function handleInvoiceVoided(
       buildInvoluntaryStopBatch(db, {
         claim,
         accountId,
-        failedPaymentIds: [existing.id],
+        failedPaymentIds,
         now: receivedAt,
       }),
   });

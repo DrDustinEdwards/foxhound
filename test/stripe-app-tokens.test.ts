@@ -56,6 +56,37 @@ beforeEach(() => {
   harness.calls = [];
 });
 
+/** A new database holding one account and its app connection, with these tokens sealed on it. */
+async function connect(
+  tokens: { expiresAt: number; publishableKey?: string; key?: "test" },
+  column: string | null = null,
+  livemode = true,
+) {
+  const mem = createInMemoryDb();
+  harness.db = mem.db;
+  const sealed = await sealTokens(env, { access: "at_old", refresh: "rt_old", ...tokens });
+  const at = new Date("2026-12-01T00:00:00.000Z");
+  await mem.db.insert(schema.accounts).values({ id: "acc_1", name: "A", createdAt: at });
+  await mem.db.insert(schema.stripeConnections).values({
+    id: "conn_1",
+    accountId: "acc_1",
+    stripeUserId: "acct_m",
+    kind: "app",
+    stripeAccessToken: sealed,
+    stripePublishableKey: column,
+    livemode,
+    createdAt: at,
+  });
+  return { mem, sealed, cred: { stripeUserId: "acct_m", livemode, stripeAccessToken: sealed } };
+}
+
+const stored = (mem: ReturnType<typeof createInMemoryDb>) =>
+  (
+    mem.sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get() as {
+      t: string;
+    }
+  ).t;
+
 describe("exchanging the install code", () => {
   it("takes the answer of the key for the place the code was made: live, test mode or a sandbox", async () => {
     harness.answers["sk_live_pub"] = [granted()];
@@ -143,49 +174,19 @@ describe("sealed tokens", () => {
 });
 
 describe("the access token to act with", () => {
-  async function connect(expiresAt: number) {
-    const mem = createInMemoryDb();
-    harness.db = mem.db;
-    const sealed = await sealTokens(env, { access: "at_old", refresh: "rt_old", expiresAt });
-    const at = new Date("2026-12-01T00:00:00.000Z");
-    await mem.db.insert(schema.accounts).values({ id: "acc_1", name: "A", createdAt: at });
-    await mem.db.insert(schema.stripeConnections).values({
-      id: "conn_1",
-      accountId: "acc_1",
-      stripeUserId: "acct_m",
-      kind: "app",
-      stripeAccessToken: sealed,
-      livemode: true,
-      createdAt: at,
-    });
-    return { mem, sealed };
-  }
-  const stored = async (mem: ReturnType<typeof createInMemoryDb>) =>
-    (
-      mem.sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get() as {
-        t: string;
-      }
-    ).t;
-
   it("uses a fresh token as it is, and refreshes one about to lapse, keeping the new pair", async () => {
-    const fresh = await connect(NOW + 10 * 60_000);
-    const cred = { stripeUserId: "acct_m", livemode: true, stripeAccessToken: fresh.sealed };
-    expect(await currentAccessToken(env, cred, NOW)).toBe("at_old");
+    const fresh = await connect({ expiresAt: NOW + 10 * 60_000 });
+    expect(await currentAccessToken(env, fresh.cred, NOW)).toBe("at_old");
     expect(harness.calls).toEqual([]);
 
-    const lapsing = await connect(NOW + 30_000);
+    const lapsing = await connect({ expiresAt: NOW + 30_000 });
     harness.answers["sk_live_pub"] = [granted({ access_token: "at_new", refresh_token: "rt_new" })];
-    const next = await currentAccessToken(
-      env,
-      { stripeUserId: "acct_m", livemode: true, stripeAccessToken: lapsing.sealed },
-      NOW,
-    );
-    expect(next).toBe("at_new");
+    expect(await currentAccessToken(env, lapsing.cred, NOW)).toBe("at_new");
     expect(harness.calls[0]).toEqual({
       key: "sk_live_pub",
       params: { grant_type: "refresh_token", refresh_token: "rt_old" },
     });
-    expect(await openTokens(env, await stored(lapsing.mem))).toEqual({
+    expect(await openTokens(env, stored(lapsing.mem))).toEqual({
       access: "at_new",
       refresh: "rt_new",
       expiresAt: NOW + 3_600_000,
@@ -194,31 +195,19 @@ describe("the access token to act with", () => {
   });
 
   it("refreshes with the key that made the tokens: test mode's, or the sandbox's for an older set", async () => {
-    const testMode = createInMemoryDb();
-    harness.db = testMode.db;
-    const at = new Date("2026-12-01T00:00:00.000Z");
-    const seal = (key?: "test") =>
-      sealTokens(env, { access: "at_old", refresh: "rt_old", expiresAt: NOW - 1, key });
-    const sealedTest = await seal("test");
-    await testMode.db.insert(schema.accounts).values({ id: "acc_1", name: "A", createdAt: at });
-    await testMode.db.insert(schema.stripeConnections).values({
-      id: "conn_t",
-      accountId: "acc_1",
-      stripeUserId: "acct_m",
-      kind: "app",
-      stripeAccessToken: sealedTest,
-      livemode: false,
-      createdAt: at,
-    });
-    const cred = { stripeUserId: "acct_m", livemode: false, stripeAccessToken: sealedTest };
+    const { mem, cred } = await connect({ expiresAt: NOW - 1, key: "test" }, null, false);
     harness.answers["sk_test_mode"] = [granted({ access_token: "at_t" })];
     expect(await currentAccessToken(env, cred, NOW)).toBe("at_t");
     expect(harness.calls.map((c) => c.key)).toEqual(["sk_test_mode"]);
 
     // Sealed before the key was recorded: an install that is not live was a sandbox one.
     harness.calls = [];
-    const sealedOld = await seal();
-    testMode.sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = ?").run(sealedOld);
+    const sealedOld = await sealTokens(env, {
+      access: "at_old",
+      refresh: "rt_old",
+      expiresAt: NOW - 1,
+    });
+    mem.sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = ?").run(sealedOld);
     harness.answers["sk_test_pub"] = [granted({ access_token: "at_s" })];
     expect(await currentAccessToken(env, { ...cred, stripeAccessToken: sealedOld }, NOW)).toBe(
       "at_s",
@@ -227,8 +216,7 @@ describe("the access token to act with", () => {
   });
 
   it("takes the winner's tokens when another call refreshed first, and fails when none did", async () => {
-    const { mem, sealed } = await connect(NOW - 1);
-    const cred = { stripeUserId: "acct_m", livemode: true, stripeAccessToken: sealed };
+    const { mem, sealed, cred } = await connect({ expiresAt: NOW - 1 });
     // The other call's refresh already rolled the stored pair; this call's refresh token is dead.
     const winner = await sealTokens(env, {
       access: "at_won",
@@ -262,8 +250,8 @@ describe("the access token to act with", () => {
     await expect(currentAccessToken(env, cred, NOW)).rejects.toThrow("refresh failed");
   });
 
-  it("gives a client for an app install by its token, and none once the token is cleared", async () => {
-    const { sealed } = await connect(Date.now() + 10 * 60_000);
+  it("gives a client for an app install by its token, and none for no connection", async () => {
+    const { sealed } = await connect({ expiresAt: Date.now() + 10 * 60_000 });
     const app = {
       kind: "app",
       stripeUserId: "acct_m",
@@ -271,7 +259,6 @@ describe("the access token to act with", () => {
       stripeAccessToken: sealed,
     } as const;
     expect(await stripeForConnection(env, app)).not.toBeNull();
-    expect(await stripeForConnection(env, { ...app, stripeAccessToken: null })).toBeNull();
     expect(await stripeForConnection(env, null)).toBeNull();
   });
 });
@@ -284,54 +271,31 @@ describe("the publishable key on a refresh", () => {
       }
     ).k;
 
-  async function connect(
-    tokens: { expiresAt: number; publishableKey?: string },
-    column: string | null,
-  ) {
-    const mem = createInMemoryDb();
-    harness.db = mem.db;
-    const sealed = await sealTokens(env, { access: "at_old", refresh: "rt_old", ...tokens });
-    const at = new Date("2026-12-01T00:00:00.000Z");
-    await mem.db.insert(schema.accounts).values({ id: "acc_1", name: "A", createdAt: at });
-    await mem.db.insert(schema.stripeConnections).values({
-      id: "conn_1",
-      accountId: "acc_1",
-      stripeUserId: "acct_m",
-      kind: "app",
-      stripeAccessToken: sealed,
-      stripePublishableKey: column,
-      livemode: true,
-      createdAt: at,
-    });
-    return { mem, cred: { stripeUserId: "acct_m", livemode: true, stripeAccessToken: sealed } };
-  }
-
   it("is written to the connection with the refreshed tokens, and kept when a refresh sends none", async () => {
-    const lapsing = await connect({ expiresAt: NOW - 1 }, null);
+    const lapsing = await connect({ expiresAt: NOW - 1 });
     harness.answers["sk_live_pub"] = [
       granted({ access_token: "at_1", stripe_publishable_key: "pk_live_a" }),
     ];
     expect(await currentAccessToken(env, lapsing.cred, NOW)).toBe("at_1");
     expect(pkOf(lapsing.mem)).toBe("pk_live_a");
-    const row = lapsing.mem.sqlite
-      .prepare("SELECT stripe_access_token AS t FROM stripe_connections")
-      .get() as { t: string };
-    expect((await openTokens(env, row.t)).publishableKey).toBe("pk_live_a");
+    const rolled = stored(lapsing.mem);
+    expect((await openTokens(env, rolled)).publishableKey).toBe("pk_live_a");
 
     // The next refresh answers without a key: the one known stays, in the column and in the set.
     harness.answers["sk_live_pub"] = [granted({ access_token: "at_2", refresh_token: "rt_2" })];
     expect(
-      await currentAccessToken(env, { ...lapsing.cred, stripeAccessToken: row.t }, NOW + 3_700_000),
+      await currentAccessToken(
+        env,
+        { ...lapsing.cred, stripeAccessToken: rolled },
+        NOW + 3_700_000,
+      ),
     ).toBe("at_2");
     expect(pkOf(lapsing.mem)).toBe("pk_live_a");
-    const next = lapsing.mem.sqlite
-      .prepare("SELECT stripe_access_token AS t FROM stripe_connections")
-      .get() as { t: string };
-    expect((await openTokens(env, next.t)).publishableKey).toBe("pk_live_a");
+    expect((await openTokens(env, stored(lapsing.mem))).publishableKey).toBe("pk_live_a");
   });
 
   it("is fetched by a forced refresh for an install that has none, token still fresh", async () => {
-    const fresh = await connect({ expiresAt: NOW + 10 * 60_000 }, null);
+    const fresh = await connect({ expiresAt: NOW + 10 * 60_000 });
     harness.answers["sk_live_pub"] = [
       granted({ access_token: "at_f", refresh_token: "rt_f", stripe_publishable_key: "pk_live_f" }),
     ];
@@ -343,7 +307,7 @@ describe("the publishable key on a refresh", () => {
   });
 
   it("reads what the call that refreshed first wrote, and answers null when Stripe sends no key", async () => {
-    const raced = await connect({ expiresAt: NOW + 10 * 60_000 }, null);
+    const raced = await connect({ expiresAt: NOW + 10 * 60_000 });
     raced.mem.sqlite
       .prepare(
         "UPDATE stripe_connections SET stripe_access_token = 'rolled', stripe_publishable_key = 'pk_live_w'",
@@ -352,7 +316,7 @@ describe("the publishable key on a refresh", () => {
     harness.answers["sk_live_pub"] = [new Error("refresh token already used")];
     expect(await refreshPublishableKey(env, raced.cred, NOW)).toBe("pk_live_w");
 
-    const keyless = await connect({ expiresAt: NOW + 10 * 60_000 }, null);
+    const keyless = await connect({ expiresAt: NOW + 10 * 60_000 });
     harness.answers["sk_live_pub"] = [granted({ access_token: "at_n" })];
     expect(await refreshPublishableKey(env, keyless.cred, NOW)).toBeNull();
     expect(pkOf(keyless.mem)).toBeNull();

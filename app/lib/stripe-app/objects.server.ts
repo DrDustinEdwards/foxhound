@@ -1,5 +1,6 @@
 // What Foxhound knows about one Stripe object, for the app's detail panels in the Stripe Dashboard: an invoice's
-// recovery, and a customer's recoveries and disputes. Every read is scoped to the Foxhound account the signed caller
+// recovery, a customer's recoveries and disputes, a payment's recovery and disputes, and one dispute's evidence for
+// review. Every read is scoped to the Foxhound account the signed caller
 // is linked to, so an object id from the body can only ever name that account's own rows.
 
 import { inList } from "@dustinedwards/site-runtime/d1";
@@ -155,21 +156,21 @@ export async function invoicePanel(
   return recovery ?? null;
 }
 
-async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<PanelDispute[]> {
-  const rows = await db
-    .select({
-      id: disputes.id,
-      state: disputes.state,
-      amountCents: disputes.amountCents,
-      currency: disputes.currency,
-      reason: disputes.reason,
-      evidenceDeadline: disputes.evidenceDeadline,
-    })
-    .from(disputes)
-    .where(and(eq(disputes.accountId, accountId), match))
-    .orderBy(desc(disputes.createdAt))
-    .limit(PANEL_ROWS);
-  return rows.map((d) => ({
+const panelDisputeColumns = {
+  id: disputes.id,
+  state: disputes.state,
+  amountCents: disputes.amountCents,
+  currency: disputes.currency,
+  reason: disputes.reason,
+  evidenceDeadline: disputes.evidenceDeadline,
+};
+
+/** A dispute row of `accountId` as a panel lists it. */
+function panelDispute(
+  accountId: string,
+  d: Pick<typeof disputes.$inferSelect, keyof typeof panelDisputeColumns>,
+): PanelDispute {
+  return {
     id: d.id,
     state: d.state,
     stateLabel: DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state,
@@ -178,7 +179,17 @@ async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<Pan
     reason: d.reason,
     evidenceDeadline: iso(d.evidenceDeadline),
     path: openPath(accountId, `/disputes/${d.id}`),
-  }));
+  };
+}
+
+async function disputesWhere(db: Db, accountId: string, match: SQL): Promise<PanelDispute[]> {
+  const rows = await db
+    .select(panelDisputeColumns)
+    .from(disputes)
+    .where(and(eq(disputes.accountId, accountId), match))
+    .orderBy(desc(disputes.createdAt))
+    .limit(PANEL_ROWS);
+  return rows.map((d) => panelDispute(accountId, d));
 }
 
 /** A customer's recoveries and disputes, newest first, at most PANEL_ROWS of each. */
@@ -228,9 +239,9 @@ export async function disputeReview(
   disputeId: string,
   canApprove: boolean,
 ): Promise<PanelDisputeReview | null> {
-  const [dispute] = await disputesWhere(db, accountId, eq(disputes.id, disputeId));
-  const detail = dispute ? await getDisputeDetail(db, accountId, disputeId) : null;
-  if (!dispute || !detail) return null;
+  const detail = await getDisputeDetail(db, accountId, disputeId);
+  if (!detail) return null;
+  const dispute = panelDispute(accountId, detail.dispute);
   const filled = detail.evidence.filter((e) => e.fieldValue.trim() !== "");
   const approvable = !detail.approval && canApproveDispute(dispute.state as DisputeState);
   return {

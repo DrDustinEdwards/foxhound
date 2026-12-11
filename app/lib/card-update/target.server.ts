@@ -38,6 +38,8 @@ export interface CardUpdateTarget {
   invoiceId?: string | null;
   connection: ConnectionCandidate | null;
   resolved: boolean;
+  /** The failed payment was paid. Absent for an alert, which has no payment. */
+  recovered?: boolean;
   amountCents?: number;
   currency?: string;
   /** failed_payments.kind: what failed, and so which page the customer pays on. */
@@ -80,7 +82,7 @@ async function loadAlertTarget(
 }
 
 /** What resubscribe mode resolves to. Deliberately NOT a CardUpdateTarget: there is no failed payment, no amount and no card to collect. */
-export interface ResubscribeTarget {
+interface ResubscribeTarget {
   sequenceId: string;
   stripeCustomerId: string;
   stripeSubscriptionId: string;
@@ -172,6 +174,7 @@ export async function resolveTarget(
       invoiceId: failedPayment.stripeInvoiceId,
       connection,
       resolved: failedPayment.status !== "active",
+      recovered: failedPayment.status === "recovered",
       amountCents: failedPayment.amountCents,
       currency: failedPayment.currency,
       kind: failedPayment.kind,

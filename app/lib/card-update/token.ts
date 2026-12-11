@@ -47,10 +47,6 @@ export async function verifyCardUpdateToken(
 ): Promise<CardUpdateTokenPayload | null> {
   const parsed = (await readSignedToken(linkKeys(env), token)) as CardUpdateTokenPayload | null;
   if (!parsed) return null;
-  // EXACTLY ONE MODE. A token carrying no id is refused here rather than
-  // resolving to nothing downstream, and a token carrying more than one is
-  // refused rather than letting the route's dispatch order silently pick a
-  // winner.
   const targets = [
     parsed.failedPaymentId,
     parsed.expiringCardAlertId,

@@ -184,6 +184,7 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   invalid_state:
     "Security check failed. Start from this page: choose Connect Stripe, then approve Foxhound on Stripe.",
   no_code: "Stripe did not return an authorization code. Please try again.",
+  no_account: "Name your Foxhound account first, then connect Stripe.",
   token_exchange_failed: "Stripe could not complete the connection. Please try again.",
   stripe_account_already_connected:
     "This Stripe account is already connected to a Foxhound account.",

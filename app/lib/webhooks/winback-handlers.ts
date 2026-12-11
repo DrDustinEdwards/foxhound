@@ -6,7 +6,7 @@ import { recordOutcome } from "~/lib/engine/outcomes";
 import { reactivateWinbackSequence } from "~/lib/recovery/winback-reactivation.server";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
-import { buildClaimOnlyBatch, buildInvoluntaryStopBatch, buildWinbackStartBatch } from "./batches";
+import { buildClaimOnlyBatch, buildWinbackStartBatch } from "./batches";
 import {
   claimOnly,
   type IntentOf,
@@ -14,6 +14,7 @@ import {
   type WebhookOutcome,
 } from "./handler-context";
 import { resolveConnectedCustomer } from "./connected-reads";
+import { stopRecovery } from "./recovery-handlers";
 import {
   findWinbackSequence,
   hasRecentlyResolvedFailedPayment,
@@ -53,18 +54,10 @@ export async function handleWinbackStart(
   const involuntaryIds = await listActiveFailedPaymentIds(env, accountId, intent.customerId);
   if (involuntaryIds.length > 0) {
     // Still no win-back.
-    const { applied } = await executeMoneyWrite(env, {
-      accountId,
-      idempotencyKey,
-      build: (db) =>
-        buildInvoluntaryStopBatch(db, {
-          claim,
-          accountId,
-          failedPaymentIds: involuntaryIds,
-          now: receivedAt,
-        }),
-    });
-    return applied ? { status: "ignored", reason: "involuntary_churn" } : { status: "duplicate" };
+    const stopped = await stopRecovery(ctx, involuntaryIds);
+    return stopped.status === "applied"
+      ? { status: "ignored", reason: "involuntary_churn" }
+      : stopped;
   }
 
   // 2. RECENTLY CHASED: a canceled or recovered payment resolved within

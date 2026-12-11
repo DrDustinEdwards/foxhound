@@ -18,6 +18,16 @@ export function activeConnectionWhere(accountId: string): SQL {
   ) as SQL;
 }
 
+/** stripe_user_id = :stripeUserId AND livemode = :livemode AND disconnected_at IS NULL: the one live connection a
+ *  Stripe account has in a mode, whichever Foxhound account holds it. */
+export function activeStripeAccountWhere(stripeUserId: string, livemode: boolean): SQL {
+  return and(
+    eq(stripeConnections.stripeUserId, stripeUserId),
+    eq(stripeConnections.livemode, livemode),
+    isNull(stripeConnections.disconnectedAt),
+  ) as SQL;
+}
+
 /** The account's live primary connection: activeConnectionWhere plus
  *  is_primary, the row sender settings and brand voice are read from.
  *  `accountId` may be an outer query's column, for a correlated subquery. */

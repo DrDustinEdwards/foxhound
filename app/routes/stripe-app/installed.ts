@@ -1,4 +1,3 @@
-import { and, eq, isNull } from "drizzle-orm";
 import { redirect } from "react-router";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -8,6 +7,7 @@ import { getSession, listMemberships, MEMBER_ROLE, resolveActiveMembershipFrom }
 import { requestLink } from "~/lib/stripe-app/link.server";
 import { exchangeAppCode, sealTokens } from "~/lib/stripe-app/tokens.server";
 import { CONNECT_ACTION, verifyConnectState } from "~/lib/stripe/connect-state";
+import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
 import { clearOAuthStateCookie, readOAuthStateCookie } from "~/lib/stripe/state-cookie";
 
 import type { Route } from "./+types/installed";
@@ -24,8 +24,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
 
-  const bounce = (reason: string) =>
-    redirect(`/connect?error=${reason}`, { headers: { "Set-Cookie": clearOAuthStateCookie() } });
+  // Every way out of here ends the install attempt, so each one clears the state cookie.
+  const leave = (path: string) =>
+    redirect(path, { headers: { "Set-Cookie": clearOAuthStateCookie() } });
+  const bounce = (reason: string) => leave(`/connect?error=${reason}`);
 
   if (url.searchParams.get("error")) return bounce("denied");
   if (!code) return bounce("no_code");
@@ -37,11 +39,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const db = getDb(env);
-  const active = resolveActiveMembershipFrom(
-    await listMemberships(db, session.user.id),
-    session.session.activeAccountId ?? null,
-  );
-  if (!active) return bounce("no_code");
+  const memberships = await listMemberships(db, session.user.id);
+  const active = resolveActiveMembershipFrom(memberships, session.session.activeAccountId ?? null);
+  if (!active) return bounce("no_account");
   if (active.role !== MEMBER_ROLE.OWNER) return bounce("owner_required");
 
   try {
@@ -55,9 +55,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       install,
       sealed,
       session.session.id,
+      memberships,
     );
     if (plan.kind === "held_elsewhere") return bounce("stripe_account_already_connected");
-    if (plan.kind === "not_owner") return bounce("owner_required");
     if (plan.kind === "linked") {
       // Approved again: the new tokens replace the old, which Stripe stopped honoring.
       await db
@@ -68,21 +68,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
             ? { stripePublishableKey: grant.tokens.publishableKey }
             : {}),
         })
-        .where(
-          and(
-            eq(stripeConnections.stripeUserId, grant.stripeUserId),
-            eq(stripeConnections.livemode, grant.livemode),
-            isNull(stripeConnections.disconnectedAt),
-          ),
-        );
-      return redirect("/console", { headers: { "Set-Cookie": clearOAuthStateCookie() } });
+        .where(activeStripeAccountWhere(grant.stripeUserId, grant.livemode));
+      return leave("/console");
     }
     // The account and mode ride along so /connect can link to the app in that Dashboard, not the live one.
     const where = new URLSearchParams({ installed: "1", stripe: grant.stripeUserId });
     if (!grant.livemode) where.set("test", "1");
-    return redirect(`/connect?${where}`, {
-      headers: { "Set-Cookie": clearOAuthStateCookie() },
-    });
+    return leave(`/connect?${where}`);
   } catch (err) {
     // Only the message, never the error object: it can carry request context. The message holds no code or token.
     console.error("stripe app install failed:", errorMessage(err));

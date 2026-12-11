@@ -27,11 +27,6 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
     return harness.grant;
   },
   sealTokens: async () => "sealed-new",
-  openTokens: async () => ({ access: "at", refresh: "rt", expiresAt: 0 }),
-}));
-vi.mock("~/lib/stripe/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/lib/stripe/client")>()),
-  getConnectedStripe: () => ({ accounts: { retrieve: async () => ({}) } }),
 }));
 
 const { loader } = await import("~/routes/stripe-app/installed");
@@ -153,7 +148,7 @@ describe("finishing a Stripe App install", () => {
     signIn("u_member", "a1");
     expect(where(await installed())).toBe("/connect?error=owner_required");
     signIn("u_none", null);
-    expect(where(await installed())).toBe("/connect?error=no_code");
+    expect(where(await installed())).toBe("/connect?error=no_account");
     // Signed out partway: the sign-in page, with nothing exchanged.
     const minted = buildConnectState(CONNECT_ACTION, "u_owner");
     harness.session = null;

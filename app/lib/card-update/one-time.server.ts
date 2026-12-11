@@ -51,7 +51,7 @@ export type OneTimeState =
   | { state: "unavailable"; merchantName: string | null };
 
 /** A one-time target that can be reached: the route has checked the connection and that the row is still active. */
-export type OneTimeTarget = CardUpdateTarget & { connection: ConnectionCandidate };
+type OneTimeTarget = CardUpdateTarget & { connection: ConnectionCandidate };
 
 interface ConnectionFacts {
   merchantName: string | null;
@@ -120,7 +120,6 @@ async function connectionFacts(
 export async function oneTimeLoader(
   env: Env,
   request: Request,
-  token: string,
   target: OneTimeTarget,
 ): Promise<OneTimeState> {
   const url = new URL(request.url);

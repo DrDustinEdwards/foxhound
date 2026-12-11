@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// Linking a Stripe App install: the link page only records a claim, and only the app's signed confirm attaches it.
-// A live install joins the person's active account (owners only), or a new one; a sandbox install always gets its
-// own billing-exempt account with customer emails off; a link token and a claim are good for 30 minutes.
+// Linking a Stripe App install: /stripe-app/installed only records a claim, and only the app's signed confirm
+// attaches it. A live install joins the person's active account (owners only); a sandbox install gets its own
+// billing-exempt account with customer emails off; a claim is good for 30 minutes.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -49,7 +49,7 @@ const live = { stripeAccountId: "acct_live", livemode: true };
 const sandbox = { stripeAccountId: "acct_sandbox", livemode: false };
 let sqlite: Database.Database;
 
-/** The whole link: the person asks on the page, then the app confirms. */
+/** The whole link: the person approves the install, then the app confirms. */
 async function linkInstall(
   userId: string,
   active: string | null,
@@ -99,10 +99,22 @@ describe("the claim", () => {
     ).toEqual({ kind: "app", token: SEALED, pk: "pk_live_install" });
     expect(await pendingClaim(env, live)).toBeNull();
     expect(await confirmLink(env, live, CONFIRMER)).toBeNull();
+    expect(await planLink(env, "u_owner", "a1", live)).toEqual({
+      kind: "linked",
+      accountId: "a1",
+    });
   });
 
   it("replaces an earlier claim, and lets a claim go stale after 30 minutes", async () => {
-    await requestLink(env, "u_stranger", null, live, SEALED);
+    sqlite
+      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)")
+      .run();
+    sqlite
+      .prepare(
+        "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m3', 'a2', 'u_stranger', 'owner', 'active', 1000)",
+      )
+      .run();
+    await requestLink(env, "u_stranger", "a2", live, SEALED);
     await requestLink(env, "u_owner", "a1", live, SEALED);
     expect(await pendingClaim(env, live)).toMatchObject({
       email: "owner@example.com",
@@ -111,11 +123,28 @@ describe("the claim", () => {
     expect(await confirmLink(env, live, CONFIRMER, new Date(Date.now() + 31 * 60_000))).toBeNull();
   });
 
-  it("records no claim the person could not act on", async () => {
-    expect(await requestLink(env, "u_member", "a1", live, SEALED)).toMatchObject({
+  it("records no claim for a live install by a member who is not an owner, or by a person with no account", async () => {
+    expect(await requestLink(env, "u_member", "a1", live, SEALED)).toEqual({
       kind: "not_owner",
+      accountName: "Mine",
+    });
+    expect(await requestLink(env, "u_new", null, live, SEALED)).toEqual({
+      kind: "not_owner",
+      accountName: null,
     });
     expect(await pendingClaim(env, live)).toBeNull();
+    expect(sqlite.prepare("SELECT count(*) AS n FROM accounts").get()).toEqual({ n: 1 });
+  });
+
+  it("refuses at the confirm an owner who lost the account after asking, and keeps the claim", async () => {
+    await requestLink(env, "u_owner", "a1", live, SEALED);
+    sqlite.prepare("UPDATE account_members SET role = 'member' WHERE id = 'm1'").run();
+    expect(await confirmLink(env, live, CONFIRMER)).toEqual({
+      ok: false,
+      plan: { kind: "not_owner", accountName: "Mine" },
+    });
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
+    expect(await pendingClaim(env, live)).not.toBeNull();
   });
 
   it("reports another account's live attachment as held elsewhere, and keeps the claim to retry", async () => {
@@ -134,6 +163,8 @@ describe("the claim", () => {
       plan: { kind: "held_elsewhere" },
     });
     expect(await pendingClaim(env, live)).not.toBeNull();
+    // A refused link records no Stripe user as its sign-in.
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_app_users").get()).toEqual({ n: 0 });
   });
 
   it("joins again after a disconnect: the second claim is a new write, not a replay of the first", async () => {
@@ -149,26 +180,7 @@ describe("the claim", () => {
 });
 
 describe("linking", () => {
-  it("joins a live install to the owner's active account", async () => {
-    expect(await planLink(env, "u_owner", "a1", live)).toMatchObject({
-      kind: "join",
-      accountId: "a1",
-    });
-    expect(await linkInstall("u_owner", "a1", live)).toEqual({
-      ok: true,
-      accountId: "a1",
-    });
-    expect(
-      sqlite.prepare("SELECT account_id, kind, livemode FROM stripe_connections").all(),
-    ).toEqual([{ account_id: "a1", kind: "app", livemode: 1 }]);
-    expect(await planLink(env, "u_owner", "a1", live)).toEqual({
-      kind: "linked",
-      accountId: "a1",
-    });
-  });
-
-  it("refuses a member who is not an owner, and a stranger once the account is linked", async () => {
-    expect(await linkInstall("u_member", "a1", live)).toBeNull();
+  it("reports a linked account to a stranger as held elsewhere", async () => {
     await linkInstall("u_owner", "a1", live);
     expect(await planLink(env, "u_stranger", null, live)).toEqual({
       kind: "held_elsewhere",
@@ -238,16 +250,6 @@ describe("linking", () => {
     const other = (await linkInstall("u_new", null, sandbox)) as { accountId: string };
     expect(other.accountId).not.toBe(first.accountId);
   });
-
-  it("creates a new account for a live install when the person has none", async () => {
-    const result = await linkInstall("u_new", null, live);
-    expect(result?.ok).toBe(true);
-    expect(
-      sqlite
-        .prepare("SELECT name, billing_exempt FROM accounts WHERE id = ?")
-        .get((result as { accountId: string }).accountId),
-    ).toEqual({ name: "Acme Co", billing_exempt: 0 });
-  });
 });
 
 describe("the Stripe user who confirmed", () => {
@@ -265,20 +267,5 @@ describe("the Stripe user who confirmed", () => {
     expect(await owningCaller(env, "a1", { ...caller, livemode: false })).toBeNull();
     sqlite.prepare("UPDATE account_members SET role = 'member' WHERE id = 'm1'").run();
     expect(await owningCaller(env, "a1", caller)).toBeNull();
-  });
-
-  it("is not recorded when the link is refused", async () => {
-    await requestLink(env, "u_owner", "a1", live, SEALED);
-    // Another account attaches the Stripe account after the claim was made.
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)")
-      .run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_other', 'a2', 'acct_live', 'app', 1, 1, 1000, 1000)",
-      )
-      .run();
-    await confirmLink(env, live, CONFIRMER);
-    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_app_users").get()).toEqual({ n: 0 });
   });
 });
