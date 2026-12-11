@@ -196,7 +196,7 @@ describe("/api/stripe-app/*", () => {
     expect(await res.json()).toEqual({
       linked: true,
       livemode: false,
-      accountName: "Sandbox",
+      accountName: "Test account",
     });
   });
 

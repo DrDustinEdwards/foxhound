@@ -142,8 +142,8 @@ async function linkInstall(
   const name =
     plan.kind === "create" && plan.sandbox
       ? stripeName
-        ? `${stripeName} (sandbox)`
-        : "Sandbox"
+        ? `${stripeName} (test)`
+        : "Test account"
       : stripeName;
   try {
     const { applied } = await executeMoneyWrite(env, {

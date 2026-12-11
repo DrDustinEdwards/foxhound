@@ -154,6 +154,14 @@ describe("Connect Stripe", () => {
     expect(await call(loader, { STRIPE_APP_INSTALL_URL: INSTALL }, "?installed=1")).toMatchObject({
       places: ["live"],
       installed: true,
+      appUrl: "https://dashboard.stripe.com/apps/installed/foxhound",
+    });
+    // The link opens the app where it was installed; an id that is not a Stripe account's is dropped.
+    expect(await call(loader, {}, "?installed=1&stripe=acct_1Ab&test=1")).toMatchObject({
+      appUrl: "https://dashboard.stripe.com/acct_1Ab/test/apps/installed/foxhound",
+    });
+    expect(await call(loader, {}, "?installed=1&stripe=evil.example/x")).toMatchObject({
+      appUrl: "https://dashboard.stripe.com/apps/installed/foxhound",
     });
     expect(await call(loader, {})).toMatchObject({ places: [], installed: false });
   });

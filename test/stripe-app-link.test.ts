@@ -187,7 +187,7 @@ describe("linking", () => {
         .prepare("SELECT name, billing_exempt, live_sends_enabled FROM accounts WHERE id = ?")
         .get(accountId),
     ).toEqual({
-      name: "Acme Co (sandbox)",
+      name: "Acme Co (test)",
       billing_exempt: 1,
       live_sends_enabled: 0,
     });

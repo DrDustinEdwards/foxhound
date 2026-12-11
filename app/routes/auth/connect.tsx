@@ -23,7 +23,12 @@ import {
   resolveMembership,
 } from "~/lib/auth";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { buildAppInstallUrl, installPlaces, isInstallPlace } from "~/lib/stripe-app/install";
+import {
+  buildAppInstallUrl,
+  installedAppUrl,
+  installPlaces,
+  isInstallPlace,
+} from "~/lib/stripe-app/install";
 import { buildConnectState, CONNECT_ACTION } from "~/lib/stripe/connect-state";
 import { activeConnectionWhere } from "~/lib/stripe/connections.server";
 import { setOAuthStateCookie } from "~/lib/stripe/state-cookie";
@@ -64,6 +69,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     hasConnection = rows.length > 0;
   }
 
+  const params = new URL(request.url).searchParams;
   return {
     hasAccount: Boolean(membership),
     accountName: membership?.accountName ?? null,
@@ -74,8 +80,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // Where the app can be installed from here: live mode, and Stripe's two test places when their links are set.
     places: installPlaces(env),
     // Approved on Stripe and waiting for the merchant to confirm in the app (app/routes/stripe-app/installed.ts).
-    installed: new URL(request.url).searchParams.get("installed") === "1",
-    error: new URL(request.url).searchParams.get("error"),
+    installed: params.get("installed") === "1",
+    appUrl: installedAppUrl(params.get("stripe"), params.get("test") === "1"),
+    error: params.get("error"),
   };
 }
 
@@ -271,7 +278,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
           subtitle="Open Foxhound in your Stripe Dashboard and press Confirm. Foxhound links your account once you do."
         />
         <p className="fh-auth-after fh-small">
-          <a href="https://dashboard.stripe.com/apps/foxhound">Open Foxhound in Stripe</a>
+          <a href={loaderData.appUrl}>Open Foxhound in Stripe</a>
         </p>
       </ConnectFrame>
     );

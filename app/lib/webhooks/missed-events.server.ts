@@ -1,4 +1,4 @@
-import { and, isNull, notLike } from "drizzle-orm";
+import { and, isNotNull, isNull, notLike } from "drizzle-orm";
 import { chunked, inList } from "@dustinedwards/site-runtime/d1";
 import type Stripe from "stripe";
 
@@ -15,7 +15,7 @@ import { processConnectedWebhook } from "./process";
 // (docs.stripe.com/webhooks/process-undelivered-events). It lists every event rather than
 // delivery_success=false: read with the merchant's own token, that filter is not documented to
 // cover Foxhound's Connect endpoint, and webhook_events is the record of what we actually handled,
-// so "not claimed here" is the test that cannot be wrong.
+// so "not handled for an account here" is the test that cannot be wrong.
 
 const MISSED_EVENT_LOOKBACK_DAYS = 4;
 /** Events listed per account per run; past it the account is reported, not hidden. */
@@ -84,14 +84,23 @@ async function querySweepConnections(env: Env) {
   return rows.filter(canReachConnection);
 }
 
-/** The ids in `ids` already claimed in webhook_events. */
-async function claimedEventIds(env: Env, ids: string[]): Promise<Set<string>> {
+/** The ids in `ids` that Foxhound handled for an account. A claim with no account is an event that reached Foxhound
+ *  while no connection could take it (processConnectedWebhook): seen, never handled, so still owed. */
+async function handledEventIds(env: Env, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await getDb(env)
     .select({ id: webhookEvents.stripeEventId })
     .from(webhookEvents)
-    .where(inList(webhookEvents.stripeEventId, ids));
+    .where(and(inList(webhookEvents.stripeEventId, ids), isNotNull(webhookEvents.accountId)));
   return new Set(rows.map((r) => r.id));
+}
+
+/** Drops the no-account claims on `ids`, so the replay's own claim, the one that carries the account, can commit. */
+async function releaseUnroutedClaims(env: Env, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await getDb(env)
+    .delete(webhookEvents)
+    .where(and(inList(webhookEvents.stripeEventId, ids), isNull(webhookEvents.accountId)));
 }
 
 type SweepConnection = Awaited<ReturnType<typeof querySweepConnections>>[number];
@@ -125,11 +134,11 @@ async function replayConnectionEvents(
   const unclaimed: Stripe.Event[] = [];
   let page: Stripe.Event[] = [];
   const flush = async () => {
-    const claimed = await claimedEventIds(
+    const handled = await handledEventIds(
       env,
       page.map((e) => e.id),
     );
-    for (const e of page) if (!claimed.has(e.id)) unclaimed.push(e);
+    for (const e of page) if (!handled.has(e.id)) unclaimed.push(e);
     page = [];
   };
   // The amounts a successful payment would have to match to settle a failed one-time payment: those already held,
@@ -167,11 +176,13 @@ async function replayConnectionEvents(
 
   // Each listing is newest first; replay in the order they happened. The account is set because an event read with
   // the merchant's own token need not carry it, and processConnectedWebhook routes on it.
-  for (const event of unclaimed.sort((x, y) => x.created - y.created)) {
-    if (out.replayed >= limit) {
-      out.truncated = true;
-      break;
-    }
+  const replayable = unclaimed.sort((x, y) => x.created - y.created).slice(0, limit);
+  out.truncated = unclaimed.length > limit;
+  await releaseUnroutedClaims(
+    env,
+    replayable.map((e) => e.id),
+  );
+  for (const event of replayable) {
     out.replayed += 1;
     const outcome = await processConnectedWebhook(
       env,

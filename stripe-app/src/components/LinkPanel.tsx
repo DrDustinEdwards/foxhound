@@ -92,7 +92,7 @@ export function LinkPanel({
       )}
       {status.livemode ? null : (
         <Box css={{ color: "secondary" }}>
-          This is a sandbox. Its Foxhound account sends no emails and bills nothing.
+          This is test data. Its Foxhound account sends no emails and bills nothing.
         </Box>
       )}
     </Box>

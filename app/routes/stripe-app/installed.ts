@@ -76,7 +76,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         );
       return redirect("/console", { headers: { "Set-Cookie": clearOAuthStateCookie() } });
     }
-    return redirect("/connect?installed=1", {
+    // The account and mode ride along so /connect can link to the app in that Dashboard, not the live one.
+    const where = new URLSearchParams({ installed: "1", stripe: grant.stripeUserId });
+    if (!grant.livemode) where.set("test", "1");
+    return redirect(`/connect?${where}`, {
       headers: { "Set-Cookie": clearOAuthStateCookie() },
     });
   } catch (err) {
