@@ -153,6 +153,26 @@ describe("missed-event sweep", () => {
     ]);
   });
 
+  it("stops at the run cap and leaves what it did not reach as it was", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO webhook_events (id, stripe_event_id, event_type, received_at, account_id, processed, payload) VALUES (?, ?, ?, ?, NULL, 1, '{}')",
+      )
+      .run("we_2", "evt_newest", "customer.created", 1_000);
+    harness.events = [
+      event("evt_newest", 9_000),
+      ...Array.from({ length: 200 }, (_, i) => event(`evt_${i}`, 200 - i)),
+    ];
+
+    const result = await sweepMissedStripeEvents({} as Env, NOW);
+
+    expect(result).toMatchObject({ listed: 201, replayed: 200, truncated: true });
+    expect(claims().find((c) => c.id === "evt_newest")).toEqual({
+      id: "evt_newest",
+      account: null,
+    });
+  });
+
   it("lists successful payments last and alone, and keeps only those that could settle a failed one-time payment", async () => {
     const paymentIntent = (id: string, type: string, amount: number, created: number) =>
       ({
