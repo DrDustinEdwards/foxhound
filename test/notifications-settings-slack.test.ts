@@ -125,7 +125,7 @@ describe("the gate refuses before anything is posted", () => {
     expect(harness.posted).toEqual([]);
   });
 
-  it("enabled WITH a webhook posts legacy's body to the stored URL", async () => {
+  it("enabled WITH a webhook posts the built payload to the stored URL", async () => {
     await save({
       slackNotificationsEnabled: true,
       slackWebhookUrl: "https://hooks.slack.com/services/T/B/x",

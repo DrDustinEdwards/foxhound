@@ -1,5 +1,5 @@
-// The one money-total path (CLAUDE.md, Money writes): sum per currency, never across currencies, or yen is added to dollars under the
-// first row's label. Client-safe: no server imports.
+// The one money-total path: sum per currency, never across currencies, or yen is added to dollars under the first
+// row's label. Client-safe: no server imports.
 
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
