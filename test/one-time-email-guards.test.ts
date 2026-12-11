@@ -15,7 +15,12 @@ import {
   seed,
   steps,
 } from "./helpers/one-time";
-import { HOUR_MS, RECOVERY_TICK_LIMIT, SEND_MAX_ATTEMPTS } from "~/lib/constants";
+import {
+  HOUR_MS,
+  RECOVERY_TICK_LIMIT,
+  SEND_MAX_ATTEMPTS,
+  SEND_RETRY_BACKOFF_MINUTES,
+} from "~/lib/constants";
 import { stepTookEffect } from "~/lib/recovery/step-state";
 
 // Who a failed one-time payment's emails go to, and when they stop: the limits at intake (the recipient is whatever
@@ -92,7 +97,10 @@ describe("who is never emailed about a failed one-time payment", () => {
 
   it("anyone, once the account has started its hour's worth of sequences", async () => {
     const db = await seed();
-    for (let i = 0; i <= ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR; i += 1) {
+    // A burst well past the limit: a sequence that was refused is not one that started, so every failure after
+    // the limit is refused, however many arrive.
+    const burst = ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR + 5;
+    for (let i = 0; i < burst; i += 1) {
       pis[`pi_${i}`] = { status: "requires_payment_method" };
       await failed(`pi_${i}`, { receipt_email: `buyer${i}@example.com` });
     }
@@ -100,10 +108,12 @@ describe("who is never emailed about a failed one-time payment", () => {
     expect(rows.filter((r) => r.status === "active")).toHaveLength(
       ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR,
     );
-    expect(await notEmailed(db, `pi_${ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR}`)).toEqual({
-      status: "failed_unrecovered",
-      results: ["email_skipped_account_limit"],
-    });
+    for (let i = ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR; i < burst; i += 1) {
+      expect(await notEmailed(db, `pi_${i}`), `pi_${i}`).toEqual({
+        status: "failed_unrecovered",
+        results: ["email_skipped_account_limit"],
+      });
+    }
   });
 });
 
@@ -210,6 +220,16 @@ describe("the check before a one-time payment email is sent", () => {
     harness.stripeDown = true;
     for (let wait = 3; wait <= SEND_MAX_ATTEMPTS; wait += 1) {
       expect(await held()).toBe(true);
+      if (wait < SEND_MAX_ATTEMPTS) {
+        // Each wait is counted, and is longer than the one before it.
+        expect(await step()).toMatchObject({
+          attemptCount: wait,
+          lastAttemptError: "Stripe could not be read",
+          nextRetryAt: new Date(dueAt.getTime() + SEND_RETRY_BACKOFF_MINUTES[wait - 1] * 60_000),
+          executedAt: null,
+          result: null,
+        });
+      }
       await makeDue();
     }
     expect(await step()).toMatchObject({

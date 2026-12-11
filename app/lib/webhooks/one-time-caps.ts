@@ -41,7 +41,9 @@ export const ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR = 30;
 
 /**
  * The limits on a one-time payment's emails, applied to a row and steps the same batch has just inserted as started.
- * They are statements in the money write, not reads before it, so two failures taken in at once cannot both pass.
+ * They are statements in the money write, not reads before it, so two failures taken in at once cannot both pass:
+ * each failure has its own write, D1 runs a write as one transaction and one write at a time, and a refused
+ * sequence (NOT_STARTED_RESULTS) is not counted as started, so no burst gets past a limit.
  * Over a limit, the steps take the reason as their result and the row is recorded as not recovered: shown to the
  * merchant, never emailed, and still recovered by a later payment.
  */

@@ -57,6 +57,8 @@ async function readVerdict(env: Env, row: DueStepRow, now: Date): Promise<Verdic
     // "paid" here is a completed session whose authorization the merchant then voided.
     if (destination.kind === "paid") return { is: "canceled" };
     if (destination.kind === "unavailable") return { is: "closed" };
+    // Left: a destination to send the customer to. On purpose this does not return here: the payment is still
+    // owed unless the customer has since paid it another way, which the read below finds.
   } else if (CLOSED_STATUSES.has(paymentIntent.status)) {
     return { is: "unconfirmed", why: `payment ${paymentIntent.status}` };
   }
