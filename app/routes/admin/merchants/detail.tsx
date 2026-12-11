@@ -73,7 +73,8 @@ export async function action({ context, request, params }: Route.ActionArgs) {
   const accountId = params.id;
 
   // An action runs without its loader, so the loader's 404 does not cover a post to an id that is not an account.
-  if (!(await getMerchantActionTarget(db, accountId))) {
+  const target = await getMerchantActionTarget(db, accountId);
+  if (!target) {
     return data<ActionResult>(
       { ok: false, error: "That merchant was not found. Nothing was changed." },
       { status: 404 },
@@ -84,8 +85,10 @@ export async function action({ context, request, params }: Route.ActionArgs) {
   const intent = String(form.get("intent") ?? "");
 
   // Each change and its audit row commit as one batch, so a change never stands without its record.
+  // A toggle the flag already holds (a stale page, a second click) changes nothing and records nothing.
   if (intent === "toggle-billing-exempt") {
     const nextExempt = String(form.get("nextExempt") ?? "") === "true";
+    if (target.billingExempt === nextExempt) return data<ActionResult>({ ok: true });
     await setBillingExempt(env, accountId, nextExempt, new Date(), {
       actorEmail: auth.email,
       action: nextExempt ? "merchant.billing_exempt.enable" : "merchant.billing_exempt.disable",
@@ -96,6 +99,7 @@ export async function action({ context, request, params }: Route.ActionArgs) {
 
   if (intent === "toggle-processing-paused") {
     const nextPaused = String(form.get("nextPaused") ?? "") === "true";
+    if (target.processingPaused === nextPaused) return data<ActionResult>({ ok: true });
     await setProcessingPaused(db, accountId, nextPaused, {
       actorEmail: auth.email,
       action: nextPaused ? "merchant.processing.pause" : "merchant.processing.resume",
