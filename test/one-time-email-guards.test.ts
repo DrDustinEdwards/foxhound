@@ -287,6 +287,12 @@ describe("the check before a one-time payment email is sent", () => {
     try {
       await tick();
       expect(runEmail).not.toHaveBeenCalled();
+      // Every held step was written: counted, and not due again until its backoff has passed.
+      const held = (await steps(db)).filter((s) => s.id !== "step_999");
+      expect(held).toHaveLength(RECOVERY_TICK_LIMIT);
+      expect(
+        held.every((s) => s.attemptCount === 1 && s.nextRetryAt !== null && s.nextRetryAt > tickAt),
+      ).toBe(true);
       await tick();
     } finally {
       vi.useRealTimers();
@@ -310,5 +316,12 @@ describe("the merchant turns one-time payment emails off after a payment has fai
     const [step] = await steps(db).where(eq(schema.recoverySteps.id, row.stepId));
     expect(step.result).toBe("email_skipped_one_time_off");
     expect(stepTookEffect(step)).toBe(false);
+    // With all of the account's customer emails off as well, that is the reason given: it is the wider switch.
+    const bothOff = { ...toEmailContext(row), liveSendsEnabled: false };
+    expect(await executeEmailStep({} as Env, bothOff, { send })).toMatchObject({
+      sent: false,
+      result: "email_skipped_sends_off",
+    });
+    expect(send).not.toHaveBeenCalled();
   });
 });

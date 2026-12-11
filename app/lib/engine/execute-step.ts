@@ -401,6 +401,7 @@ export async function executeEmailStep(
 
   const now = new Date();
   // Customer emails off: skipped before any AI copy is paid for; not a send failure, so no backoff and no alert.
+  // With both switches off the account's own is the reason given: it is the wider one, and the one to turn on first.
   const skipped = !ctx.liveSendsEnabled
     ? EMAIL_SKIPPED_SENDS_OFF
     : ctx.oneTimeEmailsOff
