@@ -1,11 +1,11 @@
 import { Table } from "capsomer/react/table";
 import { usePagePending } from "capsomer/react/route-hooks";
-import { Link } from "capsomer/react/link";
 import { Empty } from "capsomer/react/empty";
 import { Panel } from "capsomer/react/panel";
 import "capsomer/table.css";
 
 import { Time } from "capsomer/react/time";
+import { AuditTargetDetailCells } from "~/components/admin-audit-cells";
 import { getDb } from "~/db";
 import { describeAuditRows, listAdminAuditLog } from "~/lib/admin/audit-log.server";
 import { type AdminHandle } from "~/lib/admin/page";
@@ -28,8 +28,6 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 const AUDIT_LOG_PATH = "/admin/platform/audit-log";
 const HEADING_ID = "admin-audit-log-heading";
-// A link in a table cell is given a 24 px target (WCAG 2.2, 2.5.8).
-const LINK = "fh-row-link";
 
 export default function AdminAuditLog({ loaderData }: Route.ComponentProps) {
   const { entries } = loaderData;
@@ -66,24 +64,7 @@ export default function AdminAuditLog({ loaderData }: Route.ComponentProps) {
                   {e.actor}
                 </td>
                 <td data-label="Action">{e.action}</td>
-                <td data-label="Target" data-wrap="">
-                  {e.target === null ? (
-                    <span className="fh-quiet">None</span>
-                  ) : e.target.href ? (
-                    <Link to={e.target.href} className={LINK}>
-                      {e.target.label}
-                    </Link>
-                  ) : (
-                    <span className="fh-break">{e.target.label}</span>
-                  )}
-                </td>
-                <td
-                  data-label="Detail"
-                  data-wrap=""
-                  className={e.detail === null ? "fh-quiet" : "fh-soft"}
-                >
-                  {e.detail ?? "None"}
-                </td>
+                <AuditTargetDetailCells target={e.target} detail={e.detail} />
               </tr>
             ))}
           </tbody>
