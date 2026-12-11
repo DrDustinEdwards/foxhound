@@ -9,11 +9,10 @@ import {
   engagementEvents,
   failedPayments,
   recoveredPayments,
-  recoverySteps,
   type Db,
 } from "~/db";
 import { accountCurrencyOf } from "~/lib/money/totals";
-import { customerCurrency } from "./recommendations.server";
+import { accountEngagementEvents, customerCurrency } from "./recommendations.server";
 import { FAILED_PAYMENT_STATUS_ACTIVE, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { WATCH_CEILING, type HealthScoreBand } from "./health-band";
 
@@ -219,19 +218,14 @@ async function customersLastActivity(
         ),
       )
       .groupBy(disputes.stripeCustomerId),
-    db
-      .select({ id: failedPayments.stripeCustomerId, at: max(engagementEvents.occurredAt) })
-      .from(engagementEvents)
-      .innerJoin(recoverySteps, eq(recoverySteps.id, engagementEvents.recoveryStepId))
-      .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
-      .where(
-        and(
-          eq(engagementEvents.accountId, accountId),
-          eq(failedPayments.accountId, accountId),
-          inArray(failedPayments.stripeCustomerId, stripeCustomerIds),
-        ),
-      )
-      .groupBy(failedPayments.stripeCustomerId),
+    accountEngagementEvents(
+      db
+        .select({ id: failedPayments.stripeCustomerId, at: max(engagementEvents.occurredAt) })
+        .from(engagementEvents)
+        .$dynamic(),
+      accountId,
+      inArray(failedPayments.stripeCustomerId, stripeCustomerIds),
+    ).groupBy(failedPayments.stripeCustomerId),
   ]);
   for (const { id, at } of groups.flat()) {
     if (!id || !at) continue;

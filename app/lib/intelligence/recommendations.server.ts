@@ -1,4 +1,5 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import type { SQLiteSelect } from "drizzle-orm/sqlite-core";
 import { inList, likeStartsWith } from "@dustinedwards/site-runtime/d1";
 
 import {
@@ -29,6 +30,24 @@ export const ENGAGEMENT_WINDOW_DAYS = 30;
 
 /** A customer's currency, in any customer_context query. The sync leaves customer_context.currency null and reports MRR in the account's currency (signals.ts), so every view falls back to the account's, then USD. */
 export const customerCurrency = sql<string>`coalesce(${customerContext.currency}, (select ${accounts.currency} from ${accounts} where ${accounts.id} = ${customerContext.accountId}), 'usd')`;
+
+/** Narrows a select from engagement_events to one account's events, joined through their step to the failed payment (and so its customer), that also meet `condition`. The account is checked on both the event and the payment. */
+export function accountEngagementEvents<T extends SQLiteSelect>(
+  query: T,
+  accountId: string,
+  condition: SQL | undefined,
+) {
+  return query
+    .innerJoin(recoverySteps, eq(recoverySteps.id, engagementEvents.recoveryStepId))
+    .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
+    .where(
+      and(
+        eq(engagementEvents.accountId, accountId),
+        eq(failedPayments.accountId, accountId),
+        condition,
+      ),
+    );
+}
 
 export interface RecommendationSubject {
   stripeCustomerId: string;
@@ -67,22 +86,17 @@ async function loadEngagementTallies(
         ),
       )
       .groupBy(failedPayments.stripeCustomerId),
-    db
-      .select({
-        stripeCustomerId: failedPayments.stripeCustomerId,
-        occurredAt: engagementEvents.occurredAt,
-      })
-      .from(engagementEvents)
-      .innerJoin(recoverySteps, eq(recoverySteps.id, engagementEvents.recoveryStepId))
-      .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
-      .where(
-        and(
-          eq(engagementEvents.accountId, accountId),
-          eq(failedPayments.accountId, accountId),
-          eq(engagementEvents.eventType, "open"),
-          customer,
-        ),
-      ),
+    accountEngagementEvents(
+      db
+        .select({
+          stripeCustomerId: failedPayments.stripeCustomerId,
+          occurredAt: engagementEvents.occurredAt,
+        })
+        .from(engagementEvents)
+        .$dynamic(),
+      accountId,
+      and(eq(engagementEvents.eventType, "open"), customer),
+    ),
   ]);
 
   const tallies = new Map<string, EngagementTally>();

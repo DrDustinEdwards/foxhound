@@ -37,66 +37,59 @@ export function isEmailStep(stepType: string): boolean {
   return stepType.startsWith("email_");
 }
 
+const step = (stepType: string, offsetHours: number): ScheduledStep => ({ stepType, offsetHours });
+
+// The steps several schedules share, at the same offset.
+const EMAIL_DAY1 = step("email_day1", STEP_TIMING_EMAIL_DAY1_HOURS);
+const EMAIL_DAY3 = step("email_day3", STEP_TIMING_EMAIL_DAY3_HOURS);
+const EMAIL_DAY7 = step("email_day7", STEP_TIMING_EMAIL_DAY7_HOURS);
+const EMAIL_DAY14 = step("email_day14", STEP_TIMING_EMAIL_DAY14_HOURS);
+const RETRY_DAY21 = step("retry_day21", STEP_TIMING_RETRY_DAY21_HOURS);
+const EMAIL_DAY30 = step("email_day30", STEP_TIMING_EMAIL_DAY30_HOURS);
+
 export const RECOVERY_SCHEDULES: Record<DeclineCategory, ScheduledStep[]> = {
   soft: [
-    { stepType: "retry_early", offsetHours: STEP_TIMING_RETRY_EARLY_HOURS },
-    { stepType: "email_day1", offsetHours: STEP_TIMING_SOFT_EMAIL_DAY1_HOURS },
-    { stepType: "retry_day2", offsetHours: STEP_TIMING_RETRY_DAY2_HOURS },
-    { stepType: "email_day3", offsetHours: STEP_TIMING_EMAIL_DAY3_HOURS },
-    { stepType: "email_day7", offsetHours: STEP_TIMING_EMAIL_DAY7_HOURS },
-    { stepType: "email_day14", offsetHours: STEP_TIMING_EMAIL_DAY14_HOURS },
-    { stepType: "retry_day21", offsetHours: STEP_TIMING_RETRY_DAY21_HOURS },
-    { stepType: "email_day30", offsetHours: STEP_TIMING_EMAIL_DAY30_HOURS },
+    step("retry_early", STEP_TIMING_RETRY_EARLY_HOURS),
+    step("email_day1", STEP_TIMING_SOFT_EMAIL_DAY1_HOURS),
+    step("retry_day2", STEP_TIMING_RETRY_DAY2_HOURS),
+    EMAIL_DAY3,
+    EMAIL_DAY7,
+    EMAIL_DAY14,
+    RETRY_DAY21,
+    EMAIL_DAY30,
   ],
   network: [
-    { stepType: "retry_4hr", offsetHours: STEP_TIMING_RETRY_4HR_HOURS },
-    { stepType: "retry_day2", offsetHours: STEP_TIMING_NETWORK_RETRY_DAY2_HOURS },
-    { stepType: "email_day3", offsetHours: STEP_TIMING_NETWORK_EMAIL_DAY3_HOURS },
-    { stepType: "email_day7", offsetHours: STEP_TIMING_EMAIL_DAY7_HOURS },
-    { stepType: "email_day14", offsetHours: STEP_TIMING_EMAIL_DAY14_HOURS },
-    { stepType: "retry_day21", offsetHours: STEP_TIMING_RETRY_DAY21_HOURS },
-    { stepType: "email_day30", offsetHours: STEP_TIMING_EMAIL_DAY30_HOURS },
+    step("retry_4hr", STEP_TIMING_RETRY_4HR_HOURS),
+    step("retry_day2", STEP_TIMING_NETWORK_RETRY_DAY2_HOURS),
+    step("email_day3", STEP_TIMING_NETWORK_EMAIL_DAY3_HOURS),
+    EMAIL_DAY7,
+    EMAIL_DAY14,
+    RETRY_DAY21,
+    EMAIL_DAY30,
   ],
   // Expired cards re-decline on retry; recovery needs a card update, so the first step is the email
   // that carries the update link.
-  expired: [
-    { stepType: "email_day1", offsetHours: STEP_TIMING_EMAIL_DAY1_HOURS },
-    { stepType: "email_day3", offsetHours: STEP_TIMING_EMAIL_DAY3_HOURS },
-    { stepType: "email_day7", offsetHours: STEP_TIMING_EMAIL_DAY7_HOURS },
-    { stepType: "email_day14", offsetHours: STEP_TIMING_EMAIL_DAY14_HOURS },
-    { stepType: "retry_day21", offsetHours: STEP_TIMING_RETRY_DAY21_HOURS },
-    { stepType: "email_day30", offsetHours: STEP_TIMING_EMAIL_DAY30_HOURS },
-  ],
+  expired: [EMAIL_DAY1, EMAIL_DAY3, EMAIL_DAY7, EMAIL_DAY14, RETRY_DAY21, EMAIL_DAY30],
   // Fraud never retries (issuer fraud-counter risk). Email-only, gentle cadence.
   fraud: [
-    { stepType: "email_day1", offsetHours: STEP_TIMING_FRAUD_EMAIL_DAY1_HOURS },
-    { stepType: "email_day3", offsetHours: STEP_TIMING_EMAIL_DAY3_HOURS },
-    { stepType: "email_day7", offsetHours: STEP_TIMING_EMAIL_DAY7_HOURS },
-    { stepType: "email_day14", offsetHours: STEP_TIMING_EMAIL_DAY14_HOURS },
-    { stepType: "email_day30", offsetHours: STEP_TIMING_EMAIL_DAY30_HOURS },
+    step("email_day1", STEP_TIMING_FRAUD_EMAIL_DAY1_HOURS),
+    EMAIL_DAY3,
+    EMAIL_DAY7,
+    EMAIL_DAY14,
+    EMAIL_DAY30,
   ],
   // The customer explicitly revoked authorization. The single send IS the hold.
-  revoked: [{ stepType: "email_revoked", offsetHours: STEP_TIMING_REVOKED_EMAIL_HOURS }],
+  revoked: [step("email_revoked", STEP_TIMING_REVOKED_EMAIL_HOURS)],
   // Unrecognized/unmapped decline codes fail closed: no silent retry against a
   // code the engine cannot classify. The expired emails' days (email carrying
   // the card-update link), without expired's guarded day 21 retry.
-  unknown: [
-    { stepType: "email_day1", offsetHours: STEP_TIMING_EMAIL_DAY1_HOURS },
-    { stepType: "email_day3", offsetHours: STEP_TIMING_EMAIL_DAY3_HOURS },
-    { stepType: "email_day7", offsetHours: STEP_TIMING_EMAIL_DAY7_HOURS },
-    { stepType: "email_day14", offsetHours: STEP_TIMING_EMAIL_DAY14_HOURS },
-    { stepType: "email_day30", offsetHours: STEP_TIMING_EMAIL_DAY30_HOURS },
-  ],
+  unknown: [EMAIL_DAY1, EMAIL_DAY3, EMAIL_DAY7, EMAIL_DAY14, EMAIL_DAY30],
 };
 
 /** A failed one-time payment: three emails and no retry, whatever the decline. The first waits an hour, because a
  *  customer whose card is declined at a checkout usually tries another card on the spot, and that payment going
  *  through ends the recovery before anything is sent. */
-const ONE_TIME_SCHEDULE: ScheduledStep[] = [
-  { stepType: "email_day1", offsetHours: STEP_TIMING_EMAIL_DAY1_HOURS },
-  { stepType: "email_day3", offsetHours: STEP_TIMING_EMAIL_DAY3_HOURS },
-  { stepType: "email_day7", offsetHours: STEP_TIMING_EMAIL_DAY7_HOURS },
-];
+const ONE_TIME_SCHEDULE: ScheduledStep[] = [EMAIL_DAY1, EMAIL_DAY3, EMAIL_DAY7];
 
 export const WIN_BACK_SCHEDULE: { stepNumber: number; offsetHours: number }[] = [
   { stepNumber: 1, offsetHours: WINBACK_STEP1_HOURS },
