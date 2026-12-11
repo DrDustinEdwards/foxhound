@@ -147,9 +147,12 @@ describe("the Stripe App's detail panels", () => {
       clickedAt: null,
       clickSuspectReason: null,
     };
-    const outcome = (o: Partial<RecoveryStepRow>) =>
-      panelStep({ ...base, stepType: "email_day3", ...o });
+    const outcome = (o: Partial<RecoveryStepRow>, open = true) =>
+      panelStep({ ...base, stepType: "email_day3", ...o }, open);
     expect(outcome({ executedAt: null }).outcome).toBe("Scheduled");
+    // A step that never ran on a payment that is settled will not run.
+    expect(outcome({ executedAt: null }, false).outcome).toBe("Not needed");
+    expect(outcome({ executedAt: null, result: "cancelled" }).outcome).toBe("Canceled");
     expect(outcome({ stepType: "retry_day2", result: "retry_succeeded" })).toEqual({
       label: "Card retry",
       at: AT.toISOString(),

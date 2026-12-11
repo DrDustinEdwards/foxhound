@@ -33,17 +33,24 @@ const PANEL_ROWS = 10;
 
 const iso = (at: Date | null) => (at ? at.toISOString() : null);
 
-/** A step as the panel lists it: retries and emails by what happened, a pending one as scheduled. A click the
- *  scanner check doubted reads as an open. */
-export function panelStep(s: RecoveryStepRow): PanelStep {
+/** A step as the panel lists it: retries and emails by what happened, and one that has not run as scheduled while
+ *  the payment is still open (`open`) and as not needed once it is settled. A click the scanner check doubted reads
+ *  as an open. */
+export function panelStep(s: RecoveryStepRow, open: boolean): PanelStep {
   const label = s.stepType.startsWith("retry_")
     ? "Card retry"
     : s.stepType === "card_update"
       ? "Card updated"
       : "Email";
   const at = (s.executedAt ?? s.scheduledAt).toISOString();
-  if (s.executedAt === null) return { label, at, outcome: "Scheduled" };
   const r = s.result ?? "";
+  if (s.executedAt === null) {
+    return {
+      label,
+      at,
+      outcome: r === "cancelled" ? "Canceled" : open ? "Scheduled" : "Not needed",
+    };
+  }
   let outcome = "Done";
   if (r === "retry_succeeded") outcome = "Paid";
   else if (r.startsWith("retry_skipped_")) outcome = "Skipped";
@@ -126,7 +133,9 @@ async function recoveriesWhere(
       recoveredCents: paid?.cents ?? null,
       recoveredAt: iso(paid?.at ?? null),
       path: openPath(accountId, `/recovery/payments/${r.id}`),
-      steps: own.map(panelStep).sort((a, b) => a.at.localeCompare(b.at)),
+      steps: own
+        .map((s) => panelStep(s, r.status === "active"))
+        .sort((a, b) => a.at.localeCompare(b.at)),
     };
   });
 }

@@ -13,11 +13,14 @@ import { KIND_CHECKOUT } from "~/lib/recovery/payment-kind";
 import { refreshPublishableKey } from "~/lib/stripe-app/tokens.server";
 import { reachConnection } from "~/lib/stripe/connection-client";
 import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
+import { stripeErrorSummary } from "~/lib/billing/stripe-invoice";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 
 // /p/:token for a failed ONE-TIME payment (failed_payments.kind "checkout" or "payment"; stripe_invoice_id holds the
 // PaymentIntent id, there is no invoice, and the customer may be a guest). Foxhound charges nothing for either: the
 // customer pays on Stripe's own surfaces or through Stripe.js, and Stripe's payment_intent.succeeded records the
-// recovery. Every Stripe call is on the connected account, and a Stripe error is never logged (it can carry context).
+// recovery. Every Stripe call is on the connected account, and a Stripe error object is never logged (it can carry
+// context): a page that cannot be offered logs why in a word, with Stripe's error type and code when it has one.
 
 export type OneTimeState =
   /** kind checkout: one button back to where the payment can be finished. */
@@ -132,10 +135,17 @@ export async function oneTimeLoader(
     target.connection,
     !isCheckout,
   );
-  const unavailable = { state: "unavailable", merchantName } as const;
+  const unavailable = (reason: string, err?: unknown) => {
+    logEvent(
+      "pay_page_unavailable",
+      { reason, kind: target.kind, stripe: err === undefined ? null : stripeErrorSummary(err) },
+      { level: "warn" },
+    );
+    return { state: "unavailable", merchantName } as const;
+  };
   const finish = { state: "finish", amountCents, currency, merchantName } as const;
   const intentId = target.invoiceId;
-  if (!intentId) return unavailable;
+  if (!intentId) return unavailable("no_payment_id");
 
   if (isCheckout) {
     // THE BUTTON IS A LINK to this page with ?go=1, answered here with a redirect to where the payment can be
@@ -155,7 +165,7 @@ export async function oneTimeLoader(
       return go ? { ...finish, openFailed: true } : finish;
     }
     if (destination.kind === "paid") return { state: "resolved" };
-    if (destination.kind === "unavailable") return unavailable;
+    if (destination.kind === "unavailable") return unavailable("no_checkout_destination");
     if (go) throw redirect(destination.url);
     return finish;
   }
@@ -166,7 +176,8 @@ export async function oneTimeLoader(
     const { view, declined } = payViewFor(intent.status, returned);
     if (view === "paid" || view === "processing" || view === "resolved") return { state: view };
     if (view === "canceled") return { state: "canceled", merchantName };
-    if (!publishableKey || !intent.client_secret) return unavailable;
+    if (!publishableKey) return unavailable("no_publishable_key");
+    if (!intent.client_secret) return unavailable("no_client_secret");
     return {
       state: "pay",
       amountCents,
@@ -176,9 +187,8 @@ export async function oneTimeLoader(
       clientSecret: intent.client_secret,
       declined,
     };
-  } catch {
-    // Never log the error object: it can carry request/token context. The Payment Element cannot be mounted
-    // without the PaymentIntent.
-    return unavailable;
+  } catch (err) {
+    // The Payment Element cannot be mounted without the PaymentIntent.
+    return unavailable("stripe_error", err);
   }
 }
