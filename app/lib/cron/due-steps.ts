@@ -16,8 +16,8 @@ import {
 } from "~/lib/constants";
 import type { EmailStepContext } from "~/lib/engine/execute-step";
 import type { RetryStepContext } from "~/lib/engine/retry-step";
-import { HAND_PAID_COPY } from "~/lib/recovery/email-template";
-import { KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
+import { HAND_PAID_COPY, ONE_TIME_COPY } from "~/lib/recovery/email-template";
+import { isOneTimePayment, KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
 import { isRetryStep } from "~/lib/recovery/schedule";
 import { readVoiceSamples } from "~/lib/recovery/voice-samples";
 
@@ -295,6 +295,14 @@ export function toRetryContext(row: DueStepRow): RetryStepContext | null {
   };
 }
 
+/** The copy's category. An invoice the customer pays by hand is asked to pay it, and a one-time payment to finish it:
+ *  neither is ever asked to update a card on file. Everything else is written from its decline category. */
+function copyCategory(row: DueStepRow): string {
+  if (row.kind === KIND_HAND_PAID_INVOICE) return HAND_PAID_COPY;
+  if (row.kind && isOneTimePayment(row.kind)) return ONE_TIME_COPY;
+  return row.declineCategory;
+}
+
 export function toEmailContext(row: DueStepRow): EmailStepContext {
   return {
     stepId: row.stepId,
@@ -302,8 +310,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     failedPaymentId: row.failedPaymentId,
     stepType: row.stepType,
     attemptCount: row.attemptCount,
-    // The copy's category: an invoice the customer pays by hand is asked to pay it, never to update a card.
-    declineCategory: row.kind === KIND_HAND_PAID_INVOICE ? HAND_PAID_COPY : row.declineCategory,
+    declineCategory: copyCategory(row),
     // A sandbox install (test-mode connection) never mails a customer, whatever the account switch says.
     liveSendsEnabled: row.liveSendsEnabled && row.connection?.livemode !== false,
     customerEmail: row.customerEmail,

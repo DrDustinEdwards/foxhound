@@ -7,6 +7,7 @@ import { DAY_MS, DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 
+import { amountKey, openOneTimeAmounts } from "./one-time-lookups";
 import { processConnectedWebhook } from "./process";
 
 // THE MISSED-EVENT SWEEP. Stripe retries a failed webhook delivery for three days and then drops
@@ -48,7 +49,13 @@ const CLASSIFIED_EVENT_TYPES = [
   "radar.early_fraud_warning.updated",
   "invoice.upcoming",
   "customer.subscription.trial_will_end",
+  "payment_intent.payment_failed",
+  "payment_intent.canceled",
 ] as const;
+
+/** Listed LAST and alone. Every payment on the account sends one, and only those that could settle a failed one-time
+ *  payment are kept (replayConnectionEvents), which needs every failure listed before the first of these is read. */
+const PAYMENT_SUCCEEDED = "payment_intent.succeeded";
 
 interface MissedEventSweepResult {
   accounts: number;
@@ -66,7 +73,7 @@ interface MissedEventSweepResult {
 /** Live connections it can reach, demo excluded: the same set the webhook route resolves. */
 async function querySweepConnections(env: Env) {
   const rows = await getDb(env)
-    .select(connectionCredentialColumns)
+    .select({ accountId: stripeConnections.accountId, ...connectionCredentialColumns })
     .from(stripeConnections)
     .where(
       and(
@@ -125,10 +132,28 @@ async function replayConnectionEvents(
     for (const e of page) if (!claimed.has(e.id)) unclaimed.push(e);
     page = [];
   };
+  // The amounts a successful payment would have to match to settle a failed one-time payment: those already held,
+  // and those of the failures this listing finds.
+  const owedAmounts = await openOneTimeAmounts(env, conn.accountId);
   // Stripe takes at most 20 types per listing.
-  for (const types of chunked(CLASSIFIED_EVENT_TYPES, STRIPE_EVENT_TYPES_PER_LIST)) {
+  const listings: string[][] = [
+    ...chunked(CLASSIFIED_EVENT_TYPES, STRIPE_EVENT_TYPES_PER_LIST),
+    [PAYMENT_SUCCEEDED],
+  ];
+  for (const types of listings) {
     // Only what the processor acts on, so noise events cannot fill the per-account cap first.
     for await (const event of stripe.events.list({ created: { gte: since }, types, limit: 100 })) {
+      const paymentIntent = event.data.object as Stripe.PaymentIntent;
+      if (event.type === "payment_intent.payment_failed") {
+        owedAmounts.add(amountKey(paymentIntent.amount, paymentIntent.currency));
+      }
+      // A successful payment of an amount nobody owes settles nothing: not listed, not replayed, not counted.
+      if (
+        event.type === PAYMENT_SUCCEEDED &&
+        !owedAmounts.has(amountKey(paymentIntent.amount, paymentIntent.currency))
+      ) {
+        continue;
+      }
       if (out.listed >= MISSED_EVENT_LIST_LIMIT_PER_ACCOUNT) {
         out.overLimit = true;
         break;

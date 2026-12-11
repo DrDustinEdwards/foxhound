@@ -2,8 +2,9 @@ import type Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 
 import { payInvoiceWithClient, type RetryStepContext } from "~/lib/engine/retry-step";
-import { passesQualityGate } from "~/lib/recovery/email-generation";
-import { buildTemplateEmail, HAND_PAID_COPY } from "~/lib/recovery/email-template";
+import { toEmailContext, type DueStepRow } from "~/lib/cron/due-steps";
+import { buildPrompts, passesQualityGate } from "~/lib/recovery/email-generation";
+import { buildTemplateEmail, HAND_PAID_COPY, ONE_TIME_COPY } from "~/lib/recovery/email-template";
 import {
   chargedByFoxhound,
   isOneTimePayment,
@@ -122,5 +123,51 @@ describe("payment kinds", () => {
     expect(
       [KIND_INVOICE, KIND_HAND_PAID_INVOICE, KIND_CHECKOUT, KIND_PAYMENT].filter(isOneTimePayment),
     ).toEqual([KIND_CHECKOUT, KIND_PAYMENT]);
+  });
+});
+
+describe("the email about a failed one-time payment", () => {
+  const input = {
+    merchantName: "Teamflow",
+    declineCategory: ONE_TIME_COPY,
+    amountFormatted: "$20.00",
+    updateUrl: "https://foxhoundapp.com/e/c/tok123",
+  };
+
+  it("says the payment did not go through and where to finish it, with nothing about a subscription or a retry", () => {
+    const copy = buildTemplateEmail(input);
+    expect(passesQualityGate(copy)).toBe(true);
+    expect(copy.bodyHtml).toContain("$20.00");
+    expect(copy.bodyHtml).toContain("https://foxhoundapp.com/e/c/tok123");
+    expect(copy.bodyHtml).toContain("already paid another way");
+    expect(`${copy.subject} ${copy.bodyHtml}`).not.toMatch(
+      /subscription|retry|invoice|update your/i,
+    );
+  });
+
+  it("is the same whichever step sends it: no step's dunning copy leaks in", () => {
+    const first = buildTemplateEmail({ ...input, stepType: "email_day1" });
+    const last = buildTemplateEmail({ ...input, stepType: "email_day7" });
+    expect(last).toEqual(first);
+  });
+
+  it("frames the written email the same way", () => {
+    const { system, user } = buildPrompts({
+      ...input,
+      stepType: "email_day1",
+      merchant: {},
+    } as never);
+    expect(`${system} ${user}`).toContain("one-time payment");
+  });
+
+  it("is chosen from the payment's kind, not its decline category", () => {
+    const row = (kind: string | undefined) =>
+      toEmailContext({ kind, declineCategory: "soft", connection: null } as unknown as DueStepRow)
+        .declineCategory;
+    expect(row("payment")).toBe(ONE_TIME_COPY);
+    expect(row("checkout")).toBe(ONE_TIME_COPY);
+    expect(row("hand_paid_invoice")).toBe(HAND_PAID_COPY);
+    expect(row("invoice")).toBe("soft");
+    expect(row(undefined)).toBe("soft");
   });
 });

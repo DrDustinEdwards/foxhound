@@ -94,6 +94,43 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         currency: invoice.currency ?? "usd",
       };
     }
+    case "payment_intent.payment_failed": {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      if (!pi.id) return { kind: "ignore", reason: "no_payment_intent" };
+      if ((pi.amount ?? 0) === 0) return { kind: "ignore", reason: "zero_amount" };
+      const error = pi.last_payment_error;
+      const billing = error?.payment_method?.billing_details;
+      return {
+        kind: "one_time_failed",
+        paymentIntentId: pi.id,
+        customerId: asId(pi.customer),
+        customerEmail: pi.receipt_email ?? billing?.email ?? null,
+        customerName: billing?.name ?? null,
+        amountCents: pi.amount,
+        currency: pi.currency ?? "usd",
+        // A card decline carries decline_code; any other failure (an authentication the customer did not
+        // finish, a wallet error) carries only the error code.
+        declineCode: error?.decline_code ?? error?.code ?? null,
+      };
+    }
+    case "payment_intent.succeeded": {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      if (!pi.id) return { kind: "ignore", reason: "no_payment_intent" };
+      return {
+        kind: "one_time_paid",
+        paymentIntentId: pi.id,
+        customerId: asId(pi.customer),
+        customerEmail: pi.receipt_email ?? null,
+        amountCents: pi.amount_received || pi.amount,
+        currency: pi.currency ?? "usd",
+        paidAt: stripeDate(event.created),
+      };
+    }
+    case "payment_intent.canceled": {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      if (!pi.id) return { kind: "ignore", reason: "no_payment_intent" };
+      return { kind: "one_time_canceled", paymentIntentId: pi.id };
+    }
     case "charge.refunded": {
       const charge = event.data.object as Stripe.Charge;
       // The fee shrinks by the refunded share and a full refund owes none.

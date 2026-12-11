@@ -88,6 +88,15 @@ export const RECOVERY_SCHEDULES: Record<DeclineCategory, ScheduledStep[]> = {
   ],
 };
 
+/** A failed one-time payment: three emails and no retry, whatever the decline. The first waits an hour, because a
+ *  customer whose card is declined at a checkout usually tries another card on the spot, and that payment going
+ *  through ends the recovery before anything is sent. */
+const ONE_TIME_SCHEDULE: ScheduledStep[] = [
+  { stepType: "email_day1", offsetHours: STEP_TIMING_EMAIL_DAY1_HOURS },
+  { stepType: "email_day3", offsetHours: STEP_TIMING_EMAIL_DAY3_HOURS },
+  { stepType: "email_day7", offsetHours: STEP_TIMING_EMAIL_DAY7_HOURS },
+];
+
 export const WIN_BACK_SCHEDULE: { stepNumber: number; offsetHours: number }[] = [
   { stepNumber: 1, offsetHours: WINBACK_STEP1_HOURS },
   { stepNumber: 2, offsetHours: WINBACK_STEP2_HOURS },
@@ -102,6 +111,8 @@ export interface PlanRecoveryInput {
   detectedAt: Date;
   /** Leave the silent retries out: for an invoice the customer pays by hand, where no stored card may be charged. */
   emailsOnly?: boolean;
+  /** Plan the one-time payment schedule instead of the decline category's. */
+  oneTime?: boolean;
 }
 
 /** A recovery_steps insert row (subset of columns the planner sets). */
@@ -115,9 +126,11 @@ export interface PlannedRecoveryStep {
 
 /** Plan the full recovery_steps sequence for a failed payment. */
 export function planRecoverySteps(input: PlanRecoveryInput): PlannedRecoveryStep[] {
-  const schedule = RECOVERY_SCHEDULES[input.declineCategory].filter(
-    (step) => !input.emailsOnly || !isRetryStep(step.stepType),
-  );
+  const schedule = input.oneTime
+    ? ONE_TIME_SCHEDULE
+    : RECOVERY_SCHEDULES[input.declineCategory].filter(
+        (step) => !input.emailsOnly || !isRetryStep(step.stepType),
+      );
   return schedule.map((step, i) => ({
     failedPaymentId: input.failedPaymentId,
     accountId: input.accountId,

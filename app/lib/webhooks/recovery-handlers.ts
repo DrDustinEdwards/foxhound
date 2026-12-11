@@ -15,6 +15,7 @@ import {
   isHardDecline,
   pickDeclineCode,
 } from "~/lib/recovery/decline";
+import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { sendRecoveryNotification } from "~/lib/recovery/merchant-notification.server";
 import { buildCandidateUpsert, isInsideLeadWindow } from "~/lib/cron/expiring-cards";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
@@ -52,7 +53,7 @@ import {
  * The best decline known for a failure: the charge's code over the event's, then the network advice
  * over the code (recovery/decline.ts). Pure.
  */
-function bestDecline(
+export function bestDecline(
   eventCode: string | null,
   facts: DeclineFacts | null,
   stored?: { declineCategory: string; networkAdviceCode: string | null },
@@ -219,7 +220,7 @@ export async function handleRecover(
   ctx: WebhookContext,
   intent: IntentOf<"recover">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, connectionId, claim, idempotencyKey } = ctx;
+  const { env, receivedAt, accountId, connectionId } = ctx;
   // THE PREFILTER IS A COST GUARD, NEVER THE MATCH.
   await tryWinbackReactivationFromInvoice(env, {
     accountId,
@@ -237,15 +238,41 @@ export async function handleRecover(
     // A normal renewal payment (no active failure): nothing to recover, claim only.
     return claimOnly(ctx, "no_active_failure");
   }
-  const { attribution, recoveredByStepId, recoveryMethod } = await resolveRecoveryAttribution(
-    env,
-    failedPaymentId,
-    recoveredAt,
-  );
   // What Stripe took, read BEFORE the batch and outside it, as intake reads its decline facts: the
   // Durable Object batch makes no Stripe call. The read never throws, and a failed one records the
   // recovery with the fee columns null; billing reads only the gross amount.
   const chargeFee = await resolveRecoveredChargeFee(env, connectionId, intent.invoiceId);
+  return recordRecovery(ctx, {
+    failedPaymentId,
+    amountPaidCents: intent.amountPaidCents,
+    currency: intent.currency,
+    recoveredAt,
+    chargeFee,
+  });
+}
+
+/**
+ * Record a failed payment as recovered: attribution from its steps as of the moment the customer paid, the money
+ * write, then the merchant's notification. Shared by an invoice's payment and a one-time payment's.
+ */
+export async function recordRecovery(
+  ctx: WebhookContext,
+  paid: {
+    failedPaymentId: string;
+    amountPaidCents: number;
+    currency: string;
+    recoveredAt: Date;
+    chargeFee: RecoveredChargeFee | null;
+    paidByPaymentIntentId?: string;
+  },
+): Promise<WebhookOutcome> {
+  const { env, accountId, claim, idempotencyKey } = ctx;
+  const { failedPaymentId } = paid;
+  const { attribution, recoveredByStepId, recoveryMethod } = await resolveRecoveryAttribution(
+    env,
+    failedPaymentId,
+    paid.recoveredAt,
+  );
   const { applied } = await executeMoneyWrite(env, {
     accountId,
     idempotencyKey,
@@ -254,14 +281,15 @@ export async function handleRecover(
         claim,
         accountId,
         failedPaymentId,
-        amountPaidCents: intent.amountPaidCents,
-        currency: intent.currency,
-        recoveredAt,
+        amountPaidCents: paid.amountPaidCents,
+        currency: paid.currency,
+        recoveredAt: paid.recoveredAt,
         attribution,
         recoveredByStepId,
         recoveryMethod,
         idempotencyKey: failedPaymentId,
-        chargeFee,
+        chargeFee: paid.chargeFee,
+        paidByPaymentIntentId: paid.paidByPaymentIntentId,
       }),
   });
   // THE MERCHANT NOTIFICATION, after the money write has committed and changing nothing about it.

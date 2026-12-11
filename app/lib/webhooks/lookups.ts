@@ -25,6 +25,7 @@ import {
 } from "~/lib/recovery/winback-reactivation.server";
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
 import { connectedStripeFor } from "./connected-reads";
+import { findOneTimeByPaymentIntent } from "./one-time-lookups";
 
 /**
  * Map a connected Stripe account id to our account id AND the specific stripe_connections row it
@@ -261,6 +262,9 @@ export async function resolveRefundedFailedPayment(
   connectionId: string,
   paymentIntentId: string,
 ): Promise<string | null> {
+  // A one-time payment is found by the PaymentIntent itself: there is no invoice to go through.
+  const oneTime = await findOneTimeByPaymentIntent(env, accountId, paymentIntentId);
+  if (oneTime) return oneTime.id;
   const invoiceId = await resolveInvoiceIdForPaymentIntent(env, connectionId, paymentIntentId);
   if (!invoiceId) return null;
   const rows = await failedPaymentIds(env, accountId, eq(failedPayments.stripeInvoiceId, invoiceId))
@@ -301,8 +305,12 @@ export async function resolveDisputedRecovery(
 ): Promise<DisputedRecoveryLink | null> {
   if (!paymentIntentId) return null;
   const db = getDb(env);
-  const invoiceId = await resolveInvoiceIdForPaymentIntent(env, connectionId, paymentIntentId);
-  if (!invoiceId) return null;
+  // A one-time payment is found by the PaymentIntent itself; anything else through its invoice.
+  const oneTime = await findOneTimeByPaymentIntent(env, accountId, paymentIntentId);
+  const invoiceId = oneTime
+    ? null
+    : await resolveInvoiceIdForPaymentIntent(env, connectionId, paymentIntentId);
+  if (!oneTime && !invoiceId) return null;
 
   const [failedPayment] = await db
     .select({
@@ -316,7 +324,12 @@ export async function resolveDisputedRecovery(
     })
     .from(failedPayments)
     .where(
-      and(eq(failedPayments.accountId, accountId), eq(failedPayments.stripeInvoiceId, invoiceId)),
+      and(
+        eq(failedPayments.accountId, accountId),
+        oneTime
+          ? eq(failedPayments.id, oneTime.id)
+          : eq(failedPayments.stripeInvoiceId, invoiceId ?? ""),
+      ),
     )
     .orderBy(desc(failedPayments.detectedAt))
     .limit(1);

@@ -33,6 +33,10 @@ interface StepTemplateVars {
 /** The copy category of an invoice the customer pays by hand (failed_payments.kind hand_paid_invoice). Not a decline category:
  *  it only chooses words, here and in the generator's prompt (email-generation.ts). */
 export const HAND_PAID_COPY = "hand_paid";
+/** The copy category of a failed one-time payment (failed_payments.kind checkout or payment). Not a decline category
+ *  either: the customer was buying something once, so the mail says only that the payment did not go through and
+ *  where to finish it. Nothing about a subscription, a retry or a card on file. */
+export const ONE_TIME_COPY = "one_time";
 
 const button = (url: string): string => `<p><a href="${url}">Update Payment Method</a></p>`;
 
@@ -192,6 +196,17 @@ export function buildTemplateEmail(input: TemplateEmailInput): EmailCopy {
         `<p>Hi ${escapeHtml(orFallback(input.customerName, "there"))},</p>`,
         `<p>The card you used to pay your invoice of ${escapeHtml(input.amountFormatted)} was declined, so the invoice is still open.</p>`,
         `<p>You can ${link(input.updateUrl, "pay the invoice here")} with another card or payment method.</p>`,
+        `<p>Thanks,<br />${escapeHtml(input.merchantName)}</p>`,
+      ].join(""),
+    };
+  }
+  if (input.declineCategory === ONE_TIME_COPY) {
+    return {
+      subject: `Your payment to ${input.merchantName} did not go through`,
+      bodyHtml: [
+        `<p>Hi ${escapeHtml(orFallback(input.customerName, "there"))},</p>`,
+        `<p>Your payment of ${escapeHtml(input.amountFormatted)} to ${escapeHtml(input.merchantName)} did not go through, so you have not been charged.</p>`,
+        `<p>If you still want to complete it, you can ${link(input.updateUrl, "finish your payment here")}. If you have already paid another way, you can ignore this email.</p>`,
         `<p>Thanks,<br />${escapeHtml(input.merchantName)}</p>`,
       ].join(""),
     };

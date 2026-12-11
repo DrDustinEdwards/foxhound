@@ -10,7 +10,7 @@ import {
 } from "~/lib/ai/plain-writing";
 import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
 
-import { HAND_PAID_COPY } from "./email-template";
+import { HAND_PAID_COPY, ONE_TIME_COPY } from "./email-template";
 import { strayContent, voiceSampleLines } from "./voice-samples";
 
 // AI dunning copy in the MERCHANT's brand voice, with no AI tells and no em dashes. The Claude call (`generateDunningEmail`) is inert until ANTHROPIC_API_KEY is set; the rest is pure.
@@ -352,6 +352,17 @@ function categoryGuidance(declineCategory: string): string | null {
       "pay the invoice using the link, with another card or payment method. Never say the",
       "payment will be retried or charged automatically, because it will not be, and do",
       "not ask them to update a payment method on file, because none is kept.",
+    ].join(" ");
+  }
+  if (declineCategory === ONE_TIME_COPY) {
+    return [
+      "IMPORTANT FRAMING: this was a one-time payment the customer tried to make, not a",
+      "subscription or a bill. It did not go through and they have not been charged. Tell",
+      "them that plainly and offer the link to finish the payment if they still want to.",
+      "Say they can ignore the email if they have already paid another way. Never say the",
+      "payment will be retried or charged automatically, never mention a subscription,",
+      "an invoice, service being interrupted or a payment method on file, and do not",
+      "use urgency or imply they owe money.",
     ].join(" ");
   }
   return null;

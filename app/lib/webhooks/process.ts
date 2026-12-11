@@ -21,6 +21,7 @@ import {
   handleStripeGaveUp,
   handleInvoiceVoided,
 } from "./recovery-handlers";
+import { handleOneTimeCanceled, handleOneTimeFailed, handleOneTimePaid } from "./one-time-handlers";
 import { handleRenewalCardCheck } from "./renewal-check";
 import { handleWinbackReactivate, handleWinbackStart } from "./winback-handlers";
 import { handleRecordSubscriptionChange } from "./intelligence-handlers";
@@ -107,6 +108,9 @@ export async function processConnectedWebhook(
     }
 
     if (intent.kind === "intake") return await handleIntake(ctx, intent);
+    if (intent.kind === "one_time_failed") return await handleOneTimeFailed(ctx, intent);
+    if (intent.kind === "one_time_paid") return await handleOneTimePaid(ctx, intent);
+    if (intent.kind === "one_time_canceled") return await handleOneTimeCanceled(ctx, intent);
     if (intent.kind === "stripe_gave_up") return await handleStripeGaveUp(ctx, intent);
     if (intent.kind === "invoice_voided") return await handleInvoiceVoided(ctx, intent);
     if (intent.kind === "winback_reactivate") return await handleWinbackReactivate(ctx, intent);
