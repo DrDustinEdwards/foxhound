@@ -36,12 +36,13 @@ export function renderHeaderLink({ href, children, onClick, ...rest }: LinkProps
   );
 }
 
-function isOn(pathname: string, to: string, end = false): boolean {
+/** Whether `pathname` is `to` or, unless `end`, a page under it. */
+export function isOn(pathname: string, to: string, end = false): boolean {
   return pathname === to || (!end && pathname.startsWith(`${to}/`));
 }
 
-/** The business's rows in the avatar menu, under its name, Notifications, Features, Stripe connections and My account are each one row of the Settings hub. */
-// Every settings page is in the settings sidebar, so the avatar menu stays short.
+/** The business's rows in the avatar menu, under its name. Every settings page is in the
+ *  settings sidebar, so the menu stays short. */
 const BUSINESS_ROW_LABELS = ["Settings", "Billing"] as const;
 
 export function businessRows(hasAccount: boolean) {

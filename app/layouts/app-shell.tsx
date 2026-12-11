@@ -47,7 +47,7 @@ import "~/app-intelligence.css";
 import "~/app-recovery.css";
 
 import { Footer } from "~/components/footer";
-import { isSettingsItemActive, SETTINGS_NAV_GROUPS } from "~/components/settings-sidebar";
+import { SETTINGS_NAV_GROUPS } from "~/components/settings-sidebar";
 import {
   ACCOUNT_SWITCH_URL,
   businessSwitcher,
@@ -57,6 +57,7 @@ import {
   businessRows,
   currentRow,
   headerLogo,
+  isOn,
   renderHeaderLink,
   THEME_PREF_KEY,
   themeMemory,
@@ -231,7 +232,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
             href: to,
             group: g.label,
             icon: <Icon d={name} className="cap-admin-icon" />,
-            current: isSettingsItemActive(pathname, to),
+            current: isOn(pathname, to),
           })),
         ),
       ]

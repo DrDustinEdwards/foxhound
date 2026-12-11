@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import routes from "~/routes";
-import { isSettingsItemActive, SETTINGS_NAV_GROUPS } from "~/components/settings-sidebar";
+import { SETTINGS_NAV_GROUPS } from "~/components/settings-sidebar";
+import { isOn } from "~/components/site-header";
 import { SETTINGS_HUB_ENTRIES } from "~/routes/app/settings/hub";
 
 // The hub and sub-nav are checked against the route table, so no entry 404s.
@@ -39,8 +40,10 @@ describe("settings navigation", () => {
   });
 
   it("an item matches itself or a child path", () => {
-    expect(isSettingsItemActive("/settings/email/anything", "/settings/email")).toBe(true);
-    expect(isSettingsItemActive("/settings/emails", "/settings/email")).toBe(false);
-    expect(isSettingsItemActive("/settings/team", "/settings/email")).toBe(false);
+    expect(isOn("/settings/email", "/settings/email")).toBe(true);
+    expect(isOn("/settings/email/anything", "/settings/email")).toBe(true);
+    expect(isOn("/settings/email/anything", "/settings/email", true)).toBe(false);
+    expect(isOn("/settings/emails", "/settings/email")).toBe(false);
+    expect(isOn("/settings/team", "/settings/email")).toBe(false);
   });
 });
