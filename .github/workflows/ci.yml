@@ -155,7 +155,7 @@ jobs:
   # devkit-migrations --apply, which applies only the pending migrations that
   # add and refuses a drop, rename or row delete (a table recreate included)
   # with the command to run it by hand, so those wait for Dustin. Then it
-  # builds, and deploys with DEPLOY_SHA set to this commit. Its live gate waits
+  # builds (cloudflare.config.ts reads this commit for DEPLOY_SHA), and deploys with cf. Its live gate waits
   # for /health to report that commit, then runs devkit-verify-deploy (the
   # home page and every hashed asset it names answer 200), and rolls the deploy
   # back on a refusal. A rollback never undoes a migration.
@@ -167,22 +167,21 @@ jobs:
       contents: read
     uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@88a186bec1546efc023527f89c0855b833bcb63e # v0.76.1
     with:
+      cf: true
       worker-name: foxhound
       # site-runtime withAdminIdle's key and audit-log's signing key (0.85), minted once by the deploy and never shown (devkit "generated-secrets").
       generated-secrets: ADMIN_IDLE_SECRET AUDIT_SIGNING_KEY
       health-url: https://foxhoundapp.com/health
       # Carries the last 7 days of earlier releases' hashed files into each deploy, so a page from an older release still finds its stylesheet.
-      keep-assets: build/client
+      keep-assets: .cloudflare/output/v1/workers/default/assets
       verify-command: node "$DEVKIT_DIR/bin/verify-deploy.mjs" https://foxhoundapp.com --assets
-      pre-deploy: npx devkit-migrations drizzle/migrations --apply foxhound && npm run build
+      pre-deploy: npx devkit-migrations drizzle/migrations --apply foxhound --cf && npm run build
       # The Time Travel bookmark from before the migrations above, with its restore command, in the run's summary.
       d1-database: foxhound
-      sha-var: DEPLOY_SHA
-      # Gradual rollout (devkit D4): the new version takes 10% of traffic for 10 minutes before the live gate judges it and it
-      # takes all traffic; a refused one goes back to the version it shared traffic with. The Durable Objects are declared in
-      # `exports`, which Cloudflare's docs list as unsupported for gradual deployments; this is the test, and the
-      # revert is removing these two lines.
-      gradual-percent: 10
+      # No gradual rollout (devkit D4): Cloudflare's docs list it as unsupported for a Worker that declares Durable Objects in
+      # `exports` (cloudflare.config.ts), so the new version takes all traffic at once, the live gate judges it, and a refused
+      # one is rolled back to the version it replaced.
+      gradual-percent: 0
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
