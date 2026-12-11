@@ -51,7 +51,11 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       if (!invoice.id) return { kind: "ignore", reason: "no_invoice_id" };
       // An invoice the customer pays by hand (send_invoice) fails when the card they try on Stripe's invoice page
       // is declined. Stripe schedules no retry for it, so it is Foxhound's from the first failure, by email alone.
-      const handPaid = invoice.collection_method !== "charge_automatically";
+      const handPaid = invoice.collection_method === "send_invoice";
+      // Neither kind Stripe documents: not a failure Foxhound knows how to collect.
+      if (!handPaid && invoice.collection_method !== "charge_automatically") {
+        return { kind: "ignore", reason: "not_charged_automatically" };
+      }
       // $0 invoices are not recoverable revenue; skip.
       if ((invoice.amount_due ?? 0) === 0) return { kind: "ignore", reason: "zero_amount" };
       // Only what the event carries, which on the pinned API version is a finalization failure at

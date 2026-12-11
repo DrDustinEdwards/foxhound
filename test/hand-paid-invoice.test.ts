@@ -49,6 +49,13 @@ describe("an invoice the customer pays by hand", () => {
     expect(intent.stripeGaveUp).toBe(false);
   });
 
+  it("an invoice that says neither way of collecting is ignored, as it always was", () => {
+    expect(classifyStripeEvent(invoiceFailed({}))).toEqual({
+      kind: "ignore",
+      reason: "not_charged_automatically",
+    });
+  });
+
   it("plans emails only: the same email steps at the same times, and no retry", () => {
     const base = {
       failedPaymentId: "fp_1",
