@@ -168,3 +168,22 @@ describe("View as merchant", () => {
     );
   });
 });
+
+describe("a signed-out request to the app shell", () => {
+  it("sends sign-in on to the page it asked for", async () => {
+    const asked = "/open?account=acct_b&to=%2Frecovery%2Fpayments%2Fpay_1";
+    const open = shell(`https://foxhoundapp.com${asked}`, "");
+    expect(((await caught(open.run)) as Response).headers.get("Location")).toBe(
+      `/login?next=${encodeURIComponent(asked)}`,
+    );
+
+    // A client navigation's .data request names the same page, without React Router's _routes.
+    const nav = shell("https://foxhoundapp.com/recovery/payments.data?status=active&_routes=x", "");
+    expect(((await caught(nav.run)) as Response).headers.get("Location")).toBe(
+      `/login?next=${encodeURIComponent("/recovery/payments?status=active")}`,
+    );
+
+    const home = shell("https://foxhoundapp.com/console", "");
+    expect(((await caught(home.run)) as Response).headers.get("Location")).toBe("/login");
+  });
+});

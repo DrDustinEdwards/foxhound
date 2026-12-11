@@ -20,6 +20,19 @@ function accountInitial(a: SwitcherAccount): string {
   return accountLabel(a).charAt(0).toUpperCase();
 }
 
+/** Each account's row label: two accounts with the same name also show their Stripe account id (else the Foxhound id's start), so the list never offers two rows that read alike. */
+function rowLabels(accounts: SwitcherAccount[]): Map<string, string> {
+  const counts = new Map<string, number>();
+  for (const a of accounts) counts.set(accountLabel(a), (counts.get(accountLabel(a)) ?? 0) + 1);
+  return new Map(
+    accounts.map((a) => {
+      const label = accountLabel(a);
+      const tag = a.stripeUserId ?? a.id.slice(0, 8);
+      return [a.id, (counts.get(label) ?? 0) > 1 && tag !== label ? `${label} · ${tag}` : label];
+    }),
+  );
+}
+
 /** Where a switch posts: the session's own accounts, or the demo's businesses. A switch is a POST, not a page, so an account's row has no href: Capsomer draws it as a button whose onClick switches. */
 export const ACCOUNT_SWITCH_URL = "/api/account/switch";
 export const DEMO_ACCOUNT_SWITCH_URL = "/api/demo/switch-account";
@@ -65,6 +78,7 @@ export function businessSwitcher(
 ): HeaderSwitcher | null {
   const active = accounts.find((a) => a.id === activeAccountId) ?? accounts[0];
   if (!active) return null;
+  const labels = rowLabels(accounts);
   return {
     id: "business",
     label: accountLabel(active),
@@ -77,7 +91,7 @@ export function businessSwitcher(
         links: [
           ...accounts.map((a) => ({
             id: a.id,
-            label: accountLabel(a),
+            label: labels.get(a.id) ?? accountLabel(a),
             // The account you are on is marked current; its row switches nothing.
             current: a.id === active.id,
             onClick:

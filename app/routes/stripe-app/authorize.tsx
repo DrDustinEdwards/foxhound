@@ -10,6 +10,7 @@ import "capsomer/panel.css";
 import "~/site-header.css";
 
 import { ConnectFrame, ConnectHeading } from "~/components/connect-frame";
+import { loginRedirectPath } from "~/lib/auth/next-path";
 import { getSession } from "~/lib/auth/session";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { isWithinRateLimit } from "~/lib/http/rate-limit";
@@ -82,7 +83,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const asked = readRequest(url.searchParams);
   if (!asked) return data<View>({ ok: false, message: NOT_VALID }, { status: 400 });
   const session = await getSession(env, request);
-  if (!session) throw redirect(`/login?next=${encodeURIComponent(url.pathname + url.search)}`);
+  if (!session) throw redirect(loginRedirectPath(url));
   const claim = await pendingClaim(env, asked.install);
   if (claim?.userId !== session.user.id) {
     return data<View>({ ok: false, message: NOT_YOURS }, { status: 404 });
