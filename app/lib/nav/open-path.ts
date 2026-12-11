@@ -9,7 +9,10 @@ export function openPath(accountId: string, to: string): string {
   return `${OPEN_PATH}?${new URLSearchParams({ account: accountId, to })}`;
 }
 
-/** `to` as given when it is a path on this site, else the console: never another origin. */
+/** `to` when it is a path on this site, else the console: never another origin. It is read the way a browser reads
+ *  a Location, which drops tabs and newlines, so "/\t/other.example" is seen as the other site it would open. */
 export function safeOpenTarget(to: string | null): string {
-  return to && /^\/(?![/\\])/.test(to) ? to : "/console";
+  const here = "https://foxhound.invalid";
+  const url = to?.startsWith("/") && URL.canParse(to, here) ? new URL(to, here) : null;
+  return url?.origin === here ? `${url.pathname}${url.search}${url.hash}` : "/console";
 }

@@ -54,6 +54,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       session.session.activeAccountId ?? null,
       install,
       sealed,
+      session.session.id,
     );
     if (plan.kind === "held_elsewhere") return bounce("stripe_account_already_connected");
     if (plan.kind === "not_owner") return bounce("owner_required");

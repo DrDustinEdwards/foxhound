@@ -197,6 +197,8 @@ export const stripeAppLinkClaims = sqliteTable(
     userId: text("user_id").notNull(),
     // The person's active Foxhound account when they asked, which a live install joins. Null when they had none.
     activeAccountId: text("active_account_id"),
+    // The sign-in session that asked, which confirming moves to the linked account. Null for a claim made before this.
+    sessionId: text("session_id"),
     // The install's OAuth tokens, sealed (app/lib/stripe-app/tokens.server.ts), exchanged when the person approved the
     // app in Stripe. They move to the connection when the app confirms the claim, and go with the claim if it expires.
     stripeToken: text("stripe_token").notNull(),

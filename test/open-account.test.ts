@@ -32,7 +32,9 @@ describe("/open", () => {
 
   it("never leaves the site: a target that is not a path here becomes the console", () => {
     expect(safeOpenTarget("/settings/email?tab=1")).toBe("/settings/email?tab=1");
-    for (const to of ["//evil.example", "/\\evil.example", "https://evil.example", "", null]) {
+    // A browser drops a tab or newline from a Location, so "/\t/evil.example" would open //evil.example.
+    const elsewhere = ["//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example"];
+    for (const to of [...elsewhere, "https://evil.example", "", null]) {
       expect(safeOpenTarget(to)).toBe("/console");
     }
     expect(open("?to=//evil.example").headers.get("Location")).toBe("/console");
