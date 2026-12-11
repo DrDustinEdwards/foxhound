@@ -177,6 +177,8 @@ export async function oneTimeLoader(
     if (view === "paid" || view === "processing" || view === "resolved") return { state: view };
     if (view === "canceled") return { state: "canceled", merchantName };
     if (!publishableKey) return unavailable("no_publishable_key");
+    // Stripe leaves the secret out for a key that may only read PaymentIntents (seen live 2026-12-11 on an install
+    // with payment_intent_read), so the app's manifest asks for payment_intent_write. Foxhound itself writes nothing.
     if (!intent.client_secret) return unavailable("no_client_secret");
     return {
       state: "pay",
