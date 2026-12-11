@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accounts, stripeConnections } from "~/db";
 import { disconnectConnection } from "~/lib/admin/merchant-cancel.server";
 import {
+  describeDeauthorizeRetry,
   retryFailedDeauthorizations,
   revokeDisconnectedGrants,
 } from "~/lib/stripe/deauthorize-retry.server";
@@ -86,6 +87,37 @@ describe("the Stripe deauthorize retry", () => {
     expect(calls).toEqual([]);
     expect(result).toMatchObject({ revoked: 0, superseded: 1 });
     expect(await pendingOf("sc_a")).toBeNull();
+  });
+
+  it("never calls the Connect revoke for a Stripe App install, and clears one that was queued", async () => {
+    await db
+      .update(stripeConnections)
+      .set({ kind: "app", livemode: false })
+      .where(eq(stripeConnections.id, "sc_a"));
+    const calls: string[] = [];
+    const refuse = async (_env: Env, stripeUserId: string) => {
+      calls.push(stripeUserId);
+      return { ok: false, error: "V2 Accounts cannot be disconnected via this endpoint." };
+    };
+    const out = await disconnectConnection(
+      ENV,
+      "acct_a",
+      { id: "sc_a", stripeUserId: "acct_1Sample" },
+      { deauthorize: refuse },
+    );
+    expect(out.deauthorizeError).toBeUndefined();
+    expect(await pendingOf("sc_a")).toBeNull();
+
+    // One stamped before installs were told apart from grants.
+    await db
+      .update(stripeConnections)
+      .set({ deauthorizeFailedAt: CREATED })
+      .where(eq(stripeConnections.id, "sc_a"));
+    const result = await retryFailedDeauthorizations(ENV, db, refuse);
+    expect(result).toMatchObject({ revoked: 0, appInstalls: 1, failed: [] });
+    expect(describeDeauthorizeRetry(result)).toContain("1 app install(s) cleared");
+    expect(await pendingOf("sc_a")).toBeNull();
+    expect(calls).toEqual([]);
   });
 
   it("reports a failed revoke whose retry stamp matched no row as not queued", async () => {

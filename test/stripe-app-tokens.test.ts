@@ -39,6 +39,7 @@ const env = {
   ENCRYPTION_KEY: "b".repeat(64),
   ENCRYPTION_KEY_ID: "k1",
   STRIPE_APP_LIVE_SECRET_KEY: "sk_live_pub",
+  STRIPE_APP_TEST_SECRET_KEY: "sk_test_mode",
   STRIPE_TEST_SECRET_KEY: "sk_test_pub",
 } as unknown as Env;
 const NOW = 1_800_000_000_000;
@@ -56,25 +57,36 @@ beforeEach(() => {
 });
 
 describe("exchanging the install code", () => {
-  it("takes the live key's answer, and a code made in a sandbox from the sandbox key", async () => {
+  it("takes the answer of the key for the place the code was made: live, test mode or a sandbox", async () => {
     harness.answers["sk_live_pub"] = [granted()];
     expect(await exchangeAppCode(env, "ac_1", NOW)).toEqual({
       stripeUserId: "acct_m",
       livemode: true,
-      tokens: { access: "at_1", refresh: "rt_1", expiresAt: NOW + 3_600_000 },
+      tokens: { access: "at_1", refresh: "rt_1", expiresAt: NOW + 3_600_000, key: "live" },
     });
 
+    // A merchant's test mode: the publishing account's test-mode key, and the same Stripe account id as live.
     harness.answers["sk_live_pub"] = [new Error("not a live code")];
+    harness.answers["sk_test_mode"] = [granted({ livemode: false })];
+    const testMode = await exchangeAppCode(env, "ac_t", NOW);
+    expect(testMode).toMatchObject({ stripeUserId: "acct_m", livemode: false });
+    expect(testMode.tokens.key).toBe("test");
+
+    harness.calls = [];
+    harness.answers["sk_live_pub"] = [new Error("not a live code")];
+    harness.answers["sk_test_mode"] = [new Error("not a test-mode code")];
     harness.answers["sk_test_pub"] = [granted({ livemode: false, stripe_user_id: "acct_s" })];
     const sandbox = await exchangeAppCode(env, "ac_2", NOW);
     expect(sandbox).toMatchObject({ stripeUserId: "acct_s", livemode: false });
-    expect(harness.calls.map((c) => c.key)).toEqual(["sk_live_pub", "sk_live_pub", "sk_test_pub"]);
+    expect(sandbox.tokens.key).toBe("sandbox");
+    expect(harness.calls.map((c) => c.key)).toEqual(["sk_live_pub", "sk_test_mode", "sk_test_pub"]);
   });
 
   it("refuses a code no key accepts, a grant without its parts, and a mode with no key", async () => {
     harness.answers["sk_live_pub"] = [new Error("x")];
+    harness.answers["sk_test_mode"] = [new Error("z")];
     harness.answers["sk_test_pub"] = [new Error("y")];
-    await expect(exchangeAppCode(env, "ac_3")).rejects.toThrow("neither key");
+    await expect(exchangeAppCode(env, "ac_3")).rejects.toThrow("no configured key");
 
     harness.answers["sk_live_pub"] = [granted({ stripe_user_id: undefined })];
     await expect(exchangeAppCode(env, "ac_4")).rejects.toThrow("stripe_user_id");
@@ -84,9 +96,12 @@ describe("exchanging the install code", () => {
     const noKeys = {
       ...env,
       STRIPE_APP_LIVE_SECRET_KEY: undefined,
+      STRIPE_APP_TEST_SECRET_KEY: undefined,
       STRIPE_TEST_SECRET_KEY: undefined,
     };
-    await expect(exchangeAppCode(noKeys as unknown as Env, "ac_6")).rejects.toThrow("neither key");
+    await expect(exchangeAppCode(noKeys as unknown as Env, "ac_6")).rejects.toThrow(
+      "no configured key",
+    );
   });
 
   it("reads a sandbox grant without a livemode flag as a sandbox one", async () => {
@@ -99,6 +114,12 @@ describe("sealed tokens", () => {
   it("round-trips, and refuses a value that is not a token set", async () => {
     const tokens = { access: "a", refresh: "r", expiresAt: 5 };
     expect(await openTokens(env, await sealTokens(env, tokens))).toEqual(tokens);
+    // The key that made a set is kept with it; a word that names no key is dropped.
+    const keyed = { ...tokens, key: "test" as const };
+    expect(await openTokens(env, await sealTokens(env, keyed))).toEqual(keyed);
+    expect(await openTokens(env, await sealTokens(env, { ...tokens, key: "x" as never }))).toEqual(
+      tokens,
+    );
     const { encryptToken } = await import("~/lib/stripe/encryption");
     await expect(openTokens(env, await encryptToken(env, '{"access":"a"}'))).rejects.toThrow(
       "malformed",
@@ -153,7 +174,41 @@ describe("the access token to act with", () => {
       access: "at_new",
       refresh: "rt_new",
       expiresAt: NOW + 3_600_000,
+      key: "live",
     });
+  });
+
+  it("refreshes with the key that made the tokens: test mode's, or the sandbox's for an older set", async () => {
+    const testMode = createInMemoryDb();
+    harness.db = testMode.db;
+    const at = new Date("2026-12-01T00:00:00.000Z");
+    const seal = (key?: "test") =>
+      sealTokens(env, { access: "at_old", refresh: "rt_old", expiresAt: NOW - 1, key });
+    const sealedTest = await seal("test");
+    await testMode.db.insert(schema.accounts).values({ id: "acc_1", name: "A", createdAt: at });
+    await testMode.db.insert(schema.stripeConnections).values({
+      id: "conn_t",
+      accountId: "acc_1",
+      stripeUserId: "acct_m",
+      kind: "app",
+      stripeAccessToken: sealedTest,
+      livemode: false,
+      createdAt: at,
+    });
+    const cred = { stripeUserId: "acct_m", livemode: false, stripeAccessToken: sealedTest };
+    harness.answers["sk_test_mode"] = [granted({ access_token: "at_t" })];
+    expect(await currentAccessToken(env, cred, NOW)).toBe("at_t");
+    expect(harness.calls.map((c) => c.key)).toEqual(["sk_test_mode"]);
+
+    // Sealed before the key was recorded: an install that is not live was a sandbox one.
+    harness.calls = [];
+    const sealedOld = await seal();
+    testMode.sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = ?").run(sealedOld);
+    harness.answers["sk_test_pub"] = [granted({ access_token: "at_s" })];
+    expect(await currentAccessToken(env, { ...cred, stripeAccessToken: sealedOld }, NOW)).toBe(
+      "at_s",
+    );
+    expect(harness.calls.map((c) => c.key)).toEqual(["sk_test_pub"]);
   });
 
   it("takes the winner's tokens when another call refreshed first, and fails when none did", async () => {

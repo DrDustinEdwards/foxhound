@@ -6,9 +6,14 @@ const route = stripeWebhookRoute({
   secretKey: "STRIPE_WEBHOOK_SECRET",
   // The Stripe App's own Connect endpoints, to this same URL. The app is published from its own Stripe account (a
   // Connect platform can't publish one), and an install sends its events to that account's endpoints
-  // (docs.stripe.com/stripe-apps/events): the live one signs with STRIPE_APP_WEBHOOK_SECRET, the sandbox one with
-  // STRIPE_TEST_WEBHOOK_SECRET. Sandbox events are livemode false, and process routes them to the sandbox install only.
-  alsoSecretKeys: ["STRIPE_APP_WEBHOOK_SECRET", "STRIPE_TEST_WEBHOOK_SECRET"],
+  // (docs.stripe.com/stripe-apps/handling-modes): the live one signs with STRIPE_APP_WEBHOOK_SECRET, the one in that
+  // account's test mode with STRIPE_APP_TEST_WEBHOOK_SECRET, and the managed sandbox's with STRIPE_TEST_WEBHOOK_SECRET.
+  // Test-mode and sandbox events are livemode false, and process routes them to an install that is not live only.
+  alsoSecretKeys: [
+    "STRIPE_APP_WEBHOOK_SECRET",
+    "STRIPE_APP_TEST_WEBHOOK_SECRET",
+    "STRIPE_TEST_WEBHOOK_SECRET",
+  ],
   endpoint: "stripe-webhook",
   errorScope: "stripe-webhook-process",
   process: processConnectedWebhook,

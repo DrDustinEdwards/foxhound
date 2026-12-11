@@ -16,7 +16,8 @@ vi.mock("~/db", async (importOriginal) => ({
 vi.mock("~/lib/auth/session", () => ({ getSession: async () => harness.session }));
 
 const { action, loader } = await import("~/routes/auth/connect");
-const { buildAppInstallUrl } = await import("~/lib/stripe-app/install");
+const { buildAppInstallUrl, installPlaces, isInstallPlace } =
+  await import("~/lib/stripe-app/install");
 const { parseConnectState, CONNECT_ACTION } = await import("~/lib/stripe/connect-state");
 
 const INSTALL =
@@ -54,10 +55,18 @@ const context = (env: Partial<Env>) =>
       throw new Error("unexpected context key");
     },
   }) as never;
-const call = async (fn: typeof action | typeof loader, env: Partial<Env>, query = "") => {
+const call = async (
+  fn: typeof action | typeof loader,
+  env: Partial<Env>,
+  query = "",
+  place = "live",
+) => {
   try {
     return await fn({
-      request: new Request(`https://foxhoundapp.test/connect${query}`, { method: "POST" }),
+      request: new Request(`https://foxhoundapp.test/connect${query}`, {
+        method: "POST",
+        body: new URLSearchParams({ place }),
+      }),
       context: context(env),
       params: {},
     } as never);
@@ -76,6 +85,23 @@ describe("the install link", () => {
     expect(url.searchParams.get("state")).toBe("s1");
     expect(buildAppInstallUrl({} as Env, "s1")).toBeNull();
   });
+
+  it("has a link for each place Stripe installs an app, and offers only the ones that are set", () => {
+    const env = {
+      STRIPE_APP_INSTALL_URL: INSTALL,
+      STRIPE_APP_TEST_INSTALL_URL: `${INSTALL}&mode=test`,
+      STRIPE_APP_SANDBOX_INSTALL_URL: `${INSTALL}&mode=sandbox`,
+    } as Env;
+    expect(installPlaces(env)).toEqual(["live", "test", "sandbox"]);
+    expect(installPlaces({ STRIPE_APP_INSTALL_URL: INSTALL } as Env)).toEqual(["live"]);
+    expect(new URL(buildAppInstallUrl(env, "s", "test")!).searchParams.get("mode")).toBe("test");
+    expect(new URL(buildAppInstallUrl(env, "s", "sandbox")!).searchParams.get("mode")).toBe(
+      "sandbox",
+    );
+    expect(buildAppInstallUrl({ STRIPE_APP_INSTALL_URL: INSTALL } as Env, "s", "test")).toBeNull();
+    expect(isInstallPlace("test")).toBe(true);
+    expect(isInstallPlace("elsewhere")).toBe(false);
+  });
 });
 
 describe("Connect Stripe", () => {
@@ -89,6 +115,27 @@ describe("Connect Stripe", () => {
     const state = target.searchParams.get("state")!;
     expect(parseConnectState(state)).toMatchObject({ action: CONNECT_ACTION, userId: "u_owner" });
     expect(res.headers.get("set-cookie")).toContain(encodeURIComponent(state));
+  });
+
+  it("sends the owner to the link of the place the button named, and to live mode for any other word", async () => {
+    signIn("u_owner");
+    const env = {
+      STRIPE_APP_INSTALL_URL: INSTALL,
+      STRIPE_APP_TEST_INSTALL_URL: `${INSTALL}&mode=test`,
+      STRIPE_APP_SANDBOX_INSTALL_URL: `${INSTALL}&mode=sandbox`,
+    };
+    const mode = async (place: string) =>
+      new URL(
+        ((await call(action, env, "", place)) as Response).headers.get("location")!,
+      ).searchParams.get("mode");
+    expect(await mode("test")).toBe("test");
+    expect(await mode("sandbox")).toBe("sandbox");
+    expect(await mode("elsewhere")).toBeNull();
+    // A place whose link is not set is refused, never swapped for live mode.
+    const unset = (await call(action, { STRIPE_APP_INSTALL_URL: INSTALL }, "", "test")) as {
+      init: { status: number };
+    };
+    expect(unset.init.status).toBe(400);
   });
 
   it("refuses a member, and says so when no install link is configured", async () => {
@@ -105,9 +152,9 @@ describe("Connect Stripe", () => {
   it("tells the page whether the link is set and whether an install is waiting on the app's confirm", async () => {
     signIn("u_owner");
     expect(await call(loader, { STRIPE_APP_INSTALL_URL: INSTALL }, "?installed=1")).toMatchObject({
-      stripeEnabled: true,
+      places: ["live"],
       installed: true,
     });
-    expect(await call(loader, {})).toMatchObject({ stripeEnabled: false, installed: false });
+    expect(await call(loader, {})).toMatchObject({ places: [], installed: false });
   });
 });

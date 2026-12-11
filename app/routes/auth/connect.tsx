@@ -23,7 +23,7 @@ import {
   resolveMembership,
 } from "~/lib/auth";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { buildAppInstallUrl } from "~/lib/stripe-app/install";
+import { buildAppInstallUrl, installPlaces, isInstallPlace } from "~/lib/stripe-app/install";
 import { buildConnectState, CONNECT_ACTION } from "~/lib/stripe/connect-state";
 import { activeConnectionWhere } from "~/lib/stripe/connections.server";
 import { setOAuthStateCookie } from "~/lib/stripe/state-cookie";
@@ -71,7 +71,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     hasConnection,
     // Only an owner may attach a Stripe account; a member is told so instead of being offered a button the action and the callback would refuse.
     isOwner: membership?.role === MEMBER_ROLE.OWNER,
-    stripeEnabled: Boolean(env.STRIPE_APP_INSTALL_URL),
+    // Where the app can be installed from here: live mode, and Stripe's two test places when their links are set.
+    places: installPlaces(env),
     // Approved on Stripe and waiting for the merchant to confirm in the app (app/routes/stripe-app/installed.ts).
     installed: new URL(request.url).searchParams.get("installed") === "1",
     error: new URL(request.url).searchParams.get("error"),
@@ -98,9 +99,11 @@ export async function action({ request, context }: Route.ActionArgs) {
     return redirect("/connect");
   }
 
-  // Account exists: send the person to approve Foxhound's Stripe App, with a CSRF state cookie.
+  // Account exists: send the person to approve Foxhound's Stripe App where they chose (live mode unless the button
+  // said test mode or sandbox), with a CSRF state cookie.
+  const chosen = (await readForm(request, BODY_MAX_BYTES)).get("place");
   const state = buildConnectState(CONNECT_ACTION, session.user.id);
-  const installUrl = buildAppInstallUrl(env, state);
+  const installUrl = buildAppInstallUrl(env, state, isInstallPlace(chosen) ? chosen : "live");
   if (!installUrl) {
     return data(
       { error: "The Stripe App is not configured in this environment yet." },
@@ -289,11 +292,29 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
       <AccessDisclosure />
       {!loaderData.isOwner ? (
         <p className="fh-center fh-small fh-quiet">{OWNER_REQUIRED_MESSAGE}</p>
-      ) : loaderData.stripeEnabled ? (
+      ) : loaderData.places.includes("live") ? (
         <Form method="post">
-          <Button type="submit" variant="primary" pending={busy} block>
+          <Button type="submit" variant="primary" pending={busy} block name="place" value="live">
             {busy ? "Redirecting..." : "Connect Stripe"}
           </Button>
+          {/* Stripe's two places for trying an app with made-up payments. Each has its own install link. */}
+          {loaderData.places.length > 1 ? (
+            <div className="fh-connect-try">
+              <p className="fh-small fh-quiet">
+                Trying Foxhound with test data first? Connect where your test payments are.
+              </p>
+              {loaderData.places.includes("test") ? (
+                <Button type="submit" variant="secondary" block name="place" value="test">
+                  Connect Stripe test mode
+                </Button>
+              ) : null}
+              {loaderData.places.includes("sandbox") ? (
+                <Button type="submit" variant="secondary" block name="place" value="sandbox">
+                  Connect a Stripe sandbox
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </Form>
       ) : (
         <p className="fh-center fh-small fh-quiet">

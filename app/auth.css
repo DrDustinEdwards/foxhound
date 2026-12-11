@@ -33,6 +33,12 @@
     margin-top: var(--space-5);
     text-align: center;
   }
+  .fh-connect-try {
+    margin-top: var(--space-6);
+    display: grid;
+    gap: var(--space-3);
+    text-align: center;
+  }
   .fh-connect-fine {
     margin-top: var(--space-3);
     text-align: center;

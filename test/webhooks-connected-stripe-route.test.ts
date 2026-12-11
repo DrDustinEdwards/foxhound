@@ -88,11 +88,13 @@ function call(
   secret: string | undefined,
   testSecret?: string,
   appSecret?: string,
+  appTestSecret?: string,
 ): Promise<Response> {
   const env = {
     STRIPE_WEBHOOK_SECRET: secret,
     STRIPE_TEST_WEBHOOK_SECRET: testSecret,
     STRIPE_APP_WEBHOOK_SECRET: appSecret,
+    STRIPE_APP_TEST_WEBHOOK_SECRET: appTestSecret,
     STRIPE_SECRET_KEY: "sk_test_connected",
   } as unknown as Env;
   const context = {
@@ -219,6 +221,23 @@ describe("connected webhook: the sandbox endpoint's secret on the same URL", () 
       expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
     },
   );
+
+  it("accepts a test-mode event the app account's test-mode endpoint signed, and never a live one from it", async () => {
+    const APP_TEST_SECRET = "whsec_app_test_mode";
+    const db = await seed();
+    const signed = (id: string, livemode: boolean | undefined) =>
+      call(
+        signedRequest(connectedEvent(id, STRIPE_USER_ID, livemode), APP_TEST_SECRET),
+        WEBHOOK_SECRET,
+        undefined,
+        undefined,
+        APP_TEST_SECRET,
+      );
+    expect((await signed("evt_test_mode", false)).status).toBe(200);
+    expect(await db.select().from(schema.webhookEvents)).toHaveLength(1);
+    expect((await signed("evt_test_forged", true)).status).toBe(400);
+    expect(await db.select().from(schema.webhookEvents)).toHaveLength(1);
+  });
 
   it("works with only the sandbox endpoint's secret set", async () => {
     await seed();

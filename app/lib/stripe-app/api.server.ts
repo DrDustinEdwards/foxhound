@@ -122,17 +122,24 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
   });
 }
 
+/** How long a confirm holds its answer for the account's history to be read. */
+const BACKFILL_WAIT_MS = 20_000;
+
 /** Runs work after the answer has gone out (the request's waitUntil). */
 export type Defer = (work: Promise<unknown>) => void;
 
 /** POST /api/stripe-app/confirm: the merchant, in the Dashboard, confirms the waiting claim. Only this signed call
  *  attaches a Stripe account, so a forwarded link alone never can. Once attached, the account's last 30 days of
- *  failed payments and disputes are read in the background, so the app's panels have them on the first look. */
+ *  failed payments and disputes are read, so the app's panels have them on the first look. */
 async function confirm(env: Env, caller: StripeAppCaller, _body: unknown, defer: Defer) {
   const result = await confirmLink(env, installOf(caller), caller.userId);
   if (!result) return reply({ error: "no_pending_link" }, 409);
   if (!result.ok) return reply({ error: "link_refused", reason: result.plan.kind }, 409);
-  defer(backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date()));
+  // The answer waits for that read, so the panels the merchant sees next already hold their failed payments and
+  // disputes rather than zeros; a long history stops holding the answer after BACKFILL_WAIT_MS and finishes behind it.
+  const history = backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date());
+  defer(history);
+  await Promise.race([history, new Promise((done) => setTimeout(done, BACKFILL_WAIT_MS))]);
   return status(env, caller);
 }
 

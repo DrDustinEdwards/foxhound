@@ -104,7 +104,11 @@ async function verifyStripeRequest(
  */
 export function stripeWebhookRoute(options: {
   secretKey: "STRIPE_WEBHOOK_SECRET" | "STRIPE_PLATFORM_WEBHOOK_SECRET";
-  alsoSecretKeys?: ("STRIPE_TEST_WEBHOOK_SECRET" | "STRIPE_APP_WEBHOOK_SECRET")[];
+  alsoSecretKeys?: (
+    | "STRIPE_TEST_WEBHOOK_SECRET"
+    | "STRIPE_APP_TEST_WEBHOOK_SECRET"
+    | "STRIPE_APP_WEBHOOK_SECRET"
+  )[];
   endpoint: string;
   errorScope: string;
   process: (
@@ -132,7 +136,8 @@ export function stripeWebhookRoute(options: {
           { secret: env[options.secretKey], sandboxOnly: false },
           ...(options.alsoSecretKeys ?? []).map((key) => ({
             secret: env[key],
-            sandboxOnly: key === "STRIPE_TEST_WEBHOOK_SECRET",
+            // The test-mode endpoint and the sandbox endpoint only ever carry events that are not live.
+            sandboxOnly: key !== "STRIPE_APP_WEBHOOK_SECRET",
           })),
         ],
         options.endpoint,

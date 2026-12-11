@@ -1,8 +1,14 @@
 // Revoking a disconnected Stripe grant, and retrying one that failed (Grok audit FH-7). Cancel,
 // disconnect and account deletion all commit the local disconnect first and then call
 // oauth.deauthorize, which never rolls the local state back.
+//
+// ONLY A CONNECT GRANT IS REVOKED HERE. A Stripe App install (kind "app") is not a grant on Foxhound's Connect
+// platform, so oauth.deauthorize has nothing to revoke and Stripe refuses the call ("V2 Accounts cannot be
+// disconnected via this endpoint", 2026-12-10, a reviewer's install). The merchant ends an install by uninstalling
+// the app in Stripe, which sends apps.install.deleted; Foxhound's side of a disconnect is the local one alone.
 
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { inList } from "@dustinedwards/site-runtime/d1";
 
 import { type Db, getDb, stripeConnections } from "~/db";
 
@@ -53,7 +59,12 @@ export async function revokeDisconnectedGrants(
   deauthorize: Deauthorize = deauthorizeConnectedAccount,
 ): Promise<DeauthorizeFailure[]> {
   const failures: DeauthorizeFailure[] = [];
+  const installs = await appInstallIds(
+    getDb(env),
+    connections.map((c) => c.id),
+  );
   for (const c of connections) {
+    if (installs.has(c.id)) continue;
     const result = await deauthorize(env, c.stripeUserId);
     if (result.ok) continue;
     const error = result.error ?? "unknown error";
@@ -72,8 +83,20 @@ export async function revokeDisconnectedGrants(
   return failures;
 }
 
+/** Which of these connections are Stripe App installs, which have no Connect grant to revoke. */
+async function appInstallIds(db: Db, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: stripeConnections.id })
+    .from(stripeConnections)
+    .where(and(inList(stripeConnections.id, ids), eq(stripeConnections.kind, "app")));
+  return new Set(rows.map((r) => r.id));
+}
+
 export interface DeauthorizeRetryResult {
   revoked: number;
+  /** Cleared without a call: a Stripe App install, which has no Connect grant. */
+  appInstalls: number;
   /** Cleared without a call: the Stripe account is live on a Foxhound account
    *  again, and a revoke would cut that live connection. */
   superseded: number;
@@ -87,7 +110,11 @@ export async function retryFailedDeauthorizations(
   deauthorize: Deauthorize = deauthorizeConnectedAccount,
 ): Promise<DeauthorizeRetryResult> {
   const pending = await db
-    .select({ id: stripeConnections.id, stripeUserId: stripeConnections.stripeUserId })
+    .select({
+      id: stripeConnections.id,
+      stripeUserId: stripeConnections.stripeUserId,
+      kind: stripeConnections.kind,
+    })
     .from(stripeConnections)
     .where(
       and(
@@ -96,8 +123,14 @@ export async function retryFailedDeauthorizations(
       ),
     );
 
-  const result: DeauthorizeRetryResult = { revoked: 0, superseded: 0, failed: [] };
+  const result: DeauthorizeRetryResult = { revoked: 0, appInstalls: 0, superseded: 0, failed: [] };
   for (const row of pending) {
+    // Stamped before installs were told apart from grants: there is nothing to revoke, so the stamp is cleared.
+    if (row.kind === "app") {
+      await clearPending(db, row.id);
+      result.appInstalls += 1;
+      continue;
+    }
     const live = await db
       .select({ id: stripeConnections.id })
       .from(stripeConnections)
@@ -136,7 +169,8 @@ async function clearPending(db: Db, connectionId: string): Promise<void> {
 }
 
 export function describeDeauthorizeRetry(result: DeauthorizeRetryResult): string {
-  return `${result.revoked} revoked, ${result.superseded} superseded by a live reconnect, ${result.failed.length} still failing`;
+  const installs = result.appInstalls > 0 ? `, ${result.appInstalls} app install(s) cleared` : "";
+  return `${result.revoked} revoked, ${result.superseded} superseded by a live reconnect, ${result.failed.length} still failing${installs}`;
 }
 
 /** The alert text when a grant is still not revoked after the retry, or null. */

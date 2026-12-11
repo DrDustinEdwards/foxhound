@@ -70,11 +70,17 @@ interface Env extends SiteSecrets {
   STRIPE_SECRET_KEY?: string;
   // The Stripe App's publishing account (not Foxhound's platform: a Connect platform can't publish an app). Its keys
   // exchange and refresh each install's OAuth tokens: STRIPE_APP_LIVE_SECRET_KEY for live installs,
-  // STRIPE_TEST_SECRET_KEY (that account's sandbox key) for sandbox ones. Each key needs Write on Connect OAuth.
+  // STRIPE_APP_TEST_SECRET_KEY (that account's test-mode key) for installs in a merchant's test mode, and
+  // STRIPE_TEST_SECRET_KEY (the key of the app's managed sandbox) for installs in a merchant's sandbox. Each key needs
+  // Write on Connect OAuth.
   STRIPE_APP_LIVE_SECRET_KEY?: string;
-  // The app's live-mode public install link from its Settings tab in the Stripe Apps dashboard (client_id and
-  // redirect_uri included, no state). The Connect Stripe button sends people there (app/lib/stripe-app/install.ts).
+  STRIPE_APP_TEST_SECRET_KEY?: string;
+  // The app's public install links from its page in the Stripe Apps dashboard (client_id and redirect_uri included,
+  // no state): live mode, test mode and sandbox. The Connect Stripe buttons send people there
+  // (app/lib/stripe-app/install.ts); a place with no link is not offered.
   STRIPE_APP_INSTALL_URL?: string;
+  STRIPE_APP_TEST_INSTALL_URL?: string;
+  STRIPE_APP_SANDBOX_INSTALL_URL?: string;
   STRIPE_TEST_SECRET_KEY?: string;
   // The Stripe App's signing secret (absec_, app settings > Signing secret): verifies the Dashboard extension's
   // calls to /api/stripe-app/*. Unset, those routes answer 503.
@@ -86,8 +92,11 @@ interface Env extends SiteSecrets {
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PLATFORM_WEBHOOK_SECRET?: string;
   // The Stripe App's publishing account's Connect endpoints (same URL as STRIPE_WEBHOOK_SECRET's): its live
-  // installs' events, and its sandbox installs' events.
+  // installs' events (STRIPE_APP_WEBHOOK_SECRET), its test-mode installs' events (STRIPE_APP_TEST_WEBHOOK_SECRET, the
+  // endpoint made in that account's test mode) and its sandbox installs' events (STRIPE_TEST_WEBHOOK_SECRET, the
+  // endpoint made in the app's managed sandbox). docs.stripe.com/stripe-apps/handling-modes says which gets what.
   STRIPE_APP_WEBHOOK_SECRET?: string;
+  STRIPE_APP_TEST_WEBHOOK_SECRET?: string;
   STRIPE_TEST_WEBHOOK_SECRET?: string;
   // The merchant MCP's list-only test key for the daily live check
   // (app/lib/mcp/handler.server.ts, site-runtime probeDoor): it lists the read
