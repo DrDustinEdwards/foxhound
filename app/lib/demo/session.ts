@@ -78,6 +78,7 @@ function demoMembership(business: DemoBusiness, accountName: string | null): Mem
     accountId: business.accountId,
     accountName,
     role: "owner",
+    theme: null,
   };
 }
 

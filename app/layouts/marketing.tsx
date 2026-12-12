@@ -21,7 +21,7 @@ import "~/marketing-looks.css";
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   // Same resolver the root loader uses, so the toggle's icon and <html data-theme> cannot disagree for a merchant whose stored theme differs from this device's cookie.
-  const theme = await resolveThemeForRequest(env, request);
+  const theme = await resolveThemeForRequest(env, request, context);
   const session = await getSession(env, request);
 
   if (!session) {

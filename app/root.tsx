@@ -45,7 +45,7 @@ export const links: Route.LinksFunction = () => [...iconLinks(), ...PRELOADS.lin
 // Theme read once at the root so <html data-theme> is right on the first byte. resolveThemeForRequest, not the cookie reader: a signed-in merchant's stored accounts.theme must win here, or a new device would flash the default. Anonymous requests touch no DB.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  return { theme: await resolveThemeForRequest(env, request) };
+  return { theme: await resolveThemeForRequest(env, request, context) };
 }
 
 // Paths that act on a GET, so a hovered link never prefetches them (a prefetch runs the loader),

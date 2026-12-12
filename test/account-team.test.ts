@@ -17,6 +17,7 @@ const membershipOnInvitedAccount: Membership = {
   accountId: "acc_1",
   accountName: "Acme",
   role: "owner",
+  theme: null,
 };
 
 describe("evaluateAcceptInvite (the team invite/role decision, pure)", () => {

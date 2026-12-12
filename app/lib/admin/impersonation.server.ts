@@ -187,6 +187,8 @@ export async function resolveImpersonation(
       accountId: row.accountId,
       accountName: member.accountName,
       role: member.role ?? MEMBER_ROLE.OWNER,
+      // The admin's own device theme: viewing as a merchant never adopts their stored theme.
+      theme: null,
     },
     userId: member.userId ?? `${row.accountId}_view_as`,
     userName: member.userName ?? member.accountName ?? "",

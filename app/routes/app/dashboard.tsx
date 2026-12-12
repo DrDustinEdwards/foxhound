@@ -36,13 +36,18 @@ export async function loader({ context }: Route.LoaderArgs) {
   const { db, accountId } = accountScope(context);
 
   const nowMs = Date.now();
-  const [stats, mrr] = await Promise.all([
-    getRecoveryStats(db, accountId, nowMs),
+  const statsRead = getRecoveryStats(db, accountId, nowMs);
+  // "Platform health" is handed the rate getRecoveryStats computes rather than deriving its own, so adjacent screens never show two different recovery rates. It gets the rate as a promise, so its own reads run alongside the stats instead of after them.
+  const [stats, mrr, consoleView] = await Promise.all([
+    statsRead,
     getMrrAnalytics(db, accountId, nowMs),
+    getConsoleView(
+      db,
+      accountId,
+      nowMs,
+      statsRead.then((s) => s.recoveryRatePct),
+    ),
   ]);
-
-  // "Platform health" is handed the rate getRecoveryStats already computed rather than deriving its own, so adjacent screens never show two different recovery rates.
-  const consoleView = await getConsoleView(db, accountId, nowMs, stats.recoveryRatePct);
 
   return { stats, mrr, consoleView, nowMs };
 }
