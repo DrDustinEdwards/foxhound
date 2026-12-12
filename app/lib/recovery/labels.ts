@@ -29,6 +29,10 @@ export const FAILED_PAYMENT_STATUS_LABELS: Record<string, string> = {
   stripe_retrying: "Stripe retrying",
 };
 
+/** The status word of a payment recorded as not recovered that was never emailed about on purpose
+ *  (not-emailed.server.ts notEmailedReason): a hold, so it reads neutral, never as a failure. */
+export const NOT_EMAILED_STATUS_LABEL = "Not emailed";
+
 export type Tone = "neutral" | "success" | "failure";
 
 /** A status word's tone, with the one that only a badge wears: "purple"

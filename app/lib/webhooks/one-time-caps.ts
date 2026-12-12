@@ -21,6 +21,7 @@ import {
   HOUR_MS,
 } from "~/lib/constants";
 import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
+import { ONE_TIME_FIRST_STEP_HOURS } from "~/lib/recovery/schedule";
 import {
   EMAIL_SKIPPED_ACCOUNT_LIMIT,
   EMAIL_SKIPPED_RECIPIENT_LIMIT,
@@ -78,11 +79,16 @@ export function buildOneTimeEmailCaps(
       or(isNull(recoverySteps.result), notInArray(recoverySteps.result, NO_EFFECT_RESULTS)),
     ),
   );
+  // Started is when Foxhound took the payment in, the first step's anchor (batches.ts takenInAt), not detected_at,
+  // which is when it failed: a history read at link time takes in failures days old, and they count here too.
   const startedThisHour = stepsOfOthers().where(
     and(
       others,
-      gte(failedPayments.detectedAt, new Date(now.getTime() - HOUR_MS)),
       eq(recoverySteps.stepNumber, 1),
+      gte(
+        recoverySteps.scheduledAt,
+        new Date(now.getTime() - HOUR_MS + ONE_TIME_FIRST_STEP_HOURS * HOUR_MS),
+      ),
       or(isNull(recoverySteps.result), notInArray(recoverySteps.result, NOT_STARTED_RESULTS)),
     ),
   );

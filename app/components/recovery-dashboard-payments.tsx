@@ -74,7 +74,10 @@ export function PaymentsTable({
                   detail={
                     <span className="cap-cluster" data-gap="3">
                       <Pill variant="outline">{declineLabel(p.declineCategory)}</Pill>
-                      <FailedPaymentStatusPill status={p.status} />
+                      <FailedPaymentStatusPill
+                        status={p.status}
+                        notEmailed={Boolean(steps[p.id]?.notEmailed)}
+                      />
                     </span>
                   }
                   meta={
@@ -131,9 +134,15 @@ export function PaymentsTable({
                         {s.next ? (
                           <span className="fh-line fh-tiny fh-brand">Next: {s.next}</span>
                         ) : null}
+                        {s.notEmailed ? (
+                          <span className="fh-line fh-tiny fh-quiet">{s.notEmailed}</span>
+                        ) : null}
                       </td>
                       <td data-label="Status">
-                        <FailedPaymentStatusPill status={p.status} />
+                        <FailedPaymentStatusPill
+                          status={p.status}
+                          notEmailed={Boolean(s.notEmailed)}
+                        />
                       </td>
                       <td data-label="Detected" className="fh-nowrap fh-tiny fh-quiet">
                         <span className="fh-line">

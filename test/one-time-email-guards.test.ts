@@ -1,4 +1,6 @@
 import { eq } from "drizzle-orm";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -22,6 +24,8 @@ import {
   SEND_RETRY_BACKOFF_MINUTES,
 } from "~/lib/constants";
 import { stepTookEffect } from "~/lib/recovery/step-state";
+import { notEmailedReason } from "~/lib/recovery/not-emailed.server";
+import { FailedPaymentStatusPill } from "~/components/failed-payment-status-pill";
 
 // Who a failed one-time payment's emails go to, and when they stop: the limits at intake (the recipient is whatever
 // the payer typed), the read of Stripe before each email, and the merchant's switch.
@@ -74,6 +78,40 @@ describe("who is never emailed about a failed one-time payment", () => {
     });
   });
 
+  it("is shown as not emailed, with the reason, never as a failed payment", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    pis.pi_2 = { status: "requires_payment_method", amount: 3100 };
+    pis.pi_guest = { status: "requires_payment_method", amount: 4200 };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    await failed("pi_2", { receipt_email: "buyer@example.com", amount: 3100 });
+    await failed("pi_guest", { amount: 4200 });
+    const allSteps = await steps(db);
+    const shown = (await payments(db)).map((row) => {
+      const reason = notEmailedReason(
+        row,
+        allSteps.filter((s) => s.failedPaymentId === row.id),
+      );
+      const pill = renderToStaticMarkup(
+        createElement(FailedPaymentStatusPill, { status: row.status, notEmailed: Boolean(reason) }),
+      );
+      return { id: row.stripeInvoiceId, reason, pill: pill.replace(/<[^>]+>/g, "") };
+    });
+    expect(shown.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "pi_1", reason: null, pill: "Active" },
+      {
+        id: "pi_2",
+        reason: "Not emailed: another payment from this customer is already being emailed about",
+        pill: "Not emailed",
+      },
+      {
+        id: "pi_guest",
+        reason: "Not emailed: the payment has no email address",
+        pill: "Not emailed",
+      },
+    ]);
+  });
+
   it("a recipient already sent two one-time payment emails in the last day", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method" };
@@ -114,6 +152,20 @@ describe("who is never emailed about a failed one-time payment", () => {
         results: ["email_skipped_account_limit"],
       });
     }
+  });
+
+  it("anyone, once the account has started its hour's worth, counting failures read days late", async () => {
+    const db = await seed();
+    // The history read when an account is linked takes in failures dated days back; they start sequences now.
+    const twoDaysAgo = Math.floor(NOW.getTime() / 1000) - 2 * 86_400;
+    const burst = ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR + 2;
+    for (let i = 0; i < burst; i += 1) {
+      pis[`pi_${i}`] = { status: "requires_payment_method" };
+      await failed(`pi_${i}`, { receipt_email: `buyer${i}@example.com` }, twoDaysAgo);
+    }
+    expect((await payments(db)).filter((r) => r.status === "active")).toHaveLength(
+      ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR,
+    );
   });
 });
 

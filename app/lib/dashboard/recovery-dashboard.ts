@@ -216,6 +216,8 @@ export interface PaymentStepSummary {
   total: number;
   /** The label of the next step still to run, or null when none is left. */
   next: string | null;
+  /** Why the payment was never emailed about, when that was on purpose (not-emailed.server.ts notEmailedReason). */
+  notEmailed?: string | null;
 }
 
 export function paymentStepSummary(

@@ -20,7 +20,8 @@ import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
 import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
-import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
+import { FAILED_PAYMENT_STATUS_LABELS, NOT_EMAILED_STATUS_LABEL } from "~/lib/recovery/labels";
+import { notEmailedReason } from "~/lib/recovery/not-emailed.server";
 import { stepResultWords } from "~/lib/recovery/payment-detail";
 import { paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
@@ -228,7 +229,10 @@ async function recoveriesWhere(
       kindLabel: paymentKindLabel(r),
       hasCustomerEmail: r.customerEmail !== "",
       status: r.status,
-      statusLabel: FAILED_PAYMENT_STATUS_LABELS[r.status] ?? r.status,
+      // A payment held back on purpose reads as that, not as "Failed" (not-emailed.server.ts notEmailedReason).
+      statusLabel: notEmailedReason(r, own)
+        ? NOT_EMAILED_STATUS_LABEL
+        : (FAILED_PAYMENT_STATUS_LABELS[r.status] ?? r.status),
       amountCents: r.amountCents,
       currency: r.currency,
       detectedAt: r.detectedAt.toISOString(),

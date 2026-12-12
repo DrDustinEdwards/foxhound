@@ -126,11 +126,15 @@ export interface IntakeBatchInput {
   paymentKind: PaymentKind;
   /** The Payment Link a checkout payment came from (failed_payments.stripe_payment_link_id). */
   paymentLinkId?: string | null;
-  /** When Foxhound first saw this payment fail. Recorded once and never moved,
-   *  including when the sequence is planned later: the dashboard measures
-   *  days-to-recover and failures-per-day from it, so moving it would rewrite
-   *  history to say the payment failed on the day Stripe gave up. */
+  /** When the payment failed, as Stripe recorded it (the failure event's created time), shown as the row's date.
+   *  Recorded once and never moved, including when the sequence is planned later: the dashboard measures
+   *  days-to-recover and failures-per-day from it, so moving it would rewrite history to say the payment failed
+   *  on the day Stripe gave up. */
   detectedAt: Date;
+  /** When Foxhound took the failure in. THE SCHEDULE ANCHOR of a sequence that starts now, and the resolved time of
+   *  one recorded as not emailed. Not detectedAt: a failure read days late (the history read when an account is
+   *  linked) still gets its first email an hour after Foxhound sees it, never all of them at once. */
+  takenInAt: Date;
   /**
    * "start": the sequence starts now, because Stripe has stopped retrying or the decline is hard and Stripe will
    * not retry it on this card (decline.ts isHardDecline). "wait": Stripe is still retrying. "none": a one-time
@@ -172,7 +176,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     declineCategory: input.declineCategory,
     status: INTAKE_STATUS[input.sequence],
     detectedAt: input.detectedAt,
-    resolvedAt: input.sequence === "none" ? input.detectedAt : null,
+    resolvedAt: input.sequence === "none" ? input.takenInAt : null,
     processor: "stripe",
     processorPaymentId: input.invoiceId,
     processorCustomerId: input.customerId,
@@ -188,7 +192,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
       failedPaymentId: input.failedPaymentId,
       accountId: input.accountId,
       declineCategory: input.declineCategory,
-      detectedAt: input.detectedAt,
+      detectedAt: input.takenInAt,
       kind: input.paymentKind,
     }),
     input.notEmailed,

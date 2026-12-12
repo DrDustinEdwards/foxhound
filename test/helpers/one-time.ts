@@ -13,6 +13,8 @@ export const NOW_S = Math.floor(NOW.getTime() / 1000);
 
 interface FakePi {
   status: string;
+  /** Set with status "canceled": who canceled it, as Stripe reports it. */
+  cancellation_reason?: string | null;
   customer?: string | null;
   receipt_email?: string | null;
   billingEmail?: string | null;
@@ -77,6 +79,7 @@ function paymentIntent(id: string) {
   return {
     id,
     status: pi.status,
+    cancellation_reason: pi.cancellation_reason ?? null,
     amount,
     amount_received: amount,
     currency: "usd",
@@ -121,6 +124,14 @@ vi.mock("~/lib/stripe/client", () => ({
     },
     customers: {
       retrieve: async (id: string) => harness.customers[id] ?? { deleted: true },
+    },
+    // A Payment Link is active unless its id says it was deactivated.
+    paymentLinks: {
+      retrieve: async (id: string) => ({
+        id,
+        active: !id.includes("inactive"),
+        url: `https://buy.stripe.com/${id}`,
+      }),
     },
   }),
   getStripe: () => {

@@ -71,7 +71,7 @@ export async function handleOneTimeFailed(
   if (await findOneTimeByPaymentIntent(env, accountId, intent.paymentIntentId)) {
     return notOurs(ctx, "duplicate_attempt");
   }
-  const failure = await readOneTimeFailure(env, connectionId, intent);
+  const failure = await readOneTimeFailure(env, connectionId, intent, receivedAt);
   if (failure.skip) return notOurs(ctx, failure.skip);
   const email = failure.email ?? "";
   const decline = bestDecline(intent.declineCode, failure.decline);
@@ -115,7 +115,6 @@ export async function handleOneTimeFailed(
       paymentKind: failure.kind,
       paymentLinkId: failure.paymentLinkId,
       ...decline,
-      detectedAt: receivedAt,
       sequence: start ? "start" : "none",
       notEmailed,
     }),

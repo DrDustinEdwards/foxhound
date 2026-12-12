@@ -41,6 +41,7 @@ import {
   listBillableRecoveredForRoi,
 } from "~/lib/recovery/dashboard-queries.server";
 import { formatStepType } from "~/lib/recovery/labels";
+import { notEmailedReason } from "~/lib/recovery/not-emailed.server";
 import type { Route } from "./+types/index";
 import {
   RecoveryRateChart,
@@ -115,10 +116,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   ]);
   const paymentSteps: Record<string, PaymentStepSummary> = {};
   for (const p of data.recentPayments) {
-    paymentSteps[p.id] = paymentStepSummary(
-      stepRows.filter((s) => s.failedPaymentId === p.id),
-      formatStepType,
-    );
+    const stepsOf = stepRows.filter((s) => s.failedPaymentId === p.id);
+    paymentSteps[p.id] = {
+      ...paymentStepSummary(stepsOf, formatStepType),
+      notEmailed: notEmailedReason(p, stepsOf),
+    };
   }
 
   const onboarding = onboardingChecklistState(profile, Boolean(data.connection));
