@@ -1,4 +1,7 @@
 import type Database from "better-sqlite3";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -422,6 +425,26 @@ describe("approving the link at /stripe-app/authorize", () => {
     const member = await call("loader", ask());
     expect(status(member)).toBe(404);
     expect(view(member)).toMatchObject({ ok: false, message: expect.stringContaining("no link") });
+  });
+
+  it("says where Stripe returns the person, and offers Connect again when nothing is waiting", async () => {
+    const page = (loaderData: unknown) => {
+      const Page = authorize.default as unknown as (props: {
+        loaderData: unknown;
+        actionData: undefined;
+      }) => ReactElement;
+      const Stub = createRoutesStub([
+        { path: "/a", Component: () => createElement(Page, { loaderData, actionData: undefined }) },
+      ]);
+      return renderToStaticMarkup(createElement(Stub, { initialEntries: ["/a"] }));
+    };
+    await waiting();
+    signIn("u_owner", "a1");
+    expect(page(view(await call("loader", ask())))).toContain(
+      "If that isn&#x27;t acct_x, switch to it in Stripe and press Confirm again.",
+    );
+    signIn("u_member", "a1");
+    expect(page(view(await call("loader", ask())))).toContain('href="/connect"');
   });
 
   it("sends a code to the Dashboard only, for the mode it names, with the app's state", async () => {
