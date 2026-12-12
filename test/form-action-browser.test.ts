@@ -16,7 +16,7 @@ import {
 } from "~/lib/stripe-app/install";
 
 // A POST that answers with a redirect is a form navigation, and Chromium checks every hop of it against the page's
-// form-action. A target outside it is cancelled (net::ERR_ABORTED) and the person stays on the page with no message:
+// form-action. A target outside it is canceled (net::ERR_ABORTED) and the person stays on the page with no message:
 // /stripe-app/authorize did exactly that live until form-action named dashboard.stripe.com (#1085). Reading the header
 // cannot show this; only a browser does. So each page that posts and is redirected off-site is played here in a real
 // Chromium: a page carrying the Content-Security-Policy withSecurityHeaders gives that path, a native POST form, and a
@@ -153,7 +153,7 @@ afterAll(async () => {
 });
 
 /** Submits the form on `path` and reports where the navigation ended: "reached <url>" when Stripe's side was asked
- *  for, or "aborted <error>" when the browser cancelled the POST. */
+ *  for, or "aborted <error>" when the browser canceled the POST. */
 async function submit(page: Page, path: string, target: string): Promise<string> {
   current = { csp: policyFor(path), target };
   // Playwright's page.route does not see the hop a redirect makes, so Stripe is answered through CDP Fetch, which does.
