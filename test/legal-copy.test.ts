@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { LegalSection } from "capsomer/react/legal-doc";
 
-import { PRIVACY_COLLECTION } from "~/components/legal/privacy-collection";
+import { policy } from "~/lib/privacy-policy";
 import { TERMS_USE } from "~/components/legal/terms-use";
 import { INVOICE_DAYS_UNTIL_DUE } from "~/lib/constants";
 import manifest from "../stripe-app/stripe-app.json";
@@ -38,10 +38,10 @@ describe("the Terms' billing sections match the billing code", () => {
 
 describe("the Privacy Policy covers the Stripe App as well as the company", () => {
   it("names the app, says what each of its permissions is for, and that it acts only on the installing account", () => {
-    const privacy = textOf(PRIVACY_COLLECTION);
+    const privacy = policy.markdown;
     expect(privacy).toContain("Foxhound Stripe App");
     for (const { permission, purpose } of manifest.permissions) {
-      expect(privacy).toContain(`${purpose} (<code>${permission}</code>)`);
+      expect(privacy).toContain(`${purpose} (\`${permission}\`)`);
     }
     expect(privacy).toContain("only on the Stripe account that installed it");
   });
