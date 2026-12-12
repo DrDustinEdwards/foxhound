@@ -67,12 +67,16 @@ function AuditScopes() {
   );
 }
 
-/** Status pills from `FAILED_PAYMENT_STATUS_LABELS`, so the fifth status (Stripe retrying) is drawn and the last one reads "Failed", the tab word. */
+/** Status pills from `FAILED_PAYMENT_STATUS_LABELS`, so the statuses with no tab (Stripe retrying, Waiting) are drawn and the last one reads "Failed", the tab word. */
 const STATUS_PILL: Record<
   string,
   { tone?: Tone; variant?: "outline" | "secondary"; caption: string }
 > = {
   stripe_retrying: { variant: "outline", caption: "Stripe is still retrying" },
+  waiting: {
+    variant: "outline",
+    caption: "Its customer is being emailed about another payment first",
+  },
   active: { tone: "info", caption: "Sequence running" },
   recovered: { tone: "ok", caption: "Invoice paid" },
   cancelled: { variant: "secondary", caption: "Stopped by you, or the subscription ended" },

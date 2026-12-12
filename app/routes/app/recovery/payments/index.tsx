@@ -57,7 +57,7 @@ import { resendDepsFor, triggerDepsFor } from "~/lib/recovery/manual-action-deps
 import { BULK_ACTION_CONFIRM_THRESHOLD, BULK_ACTION_MAX_PER_SUBMISSION } from "~/lib/constants";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
-import { notEmailedReason } from "~/lib/recovery/not-emailed.server";
+import { heldReason } from "~/lib/recovery/held-reason.server";
 
 import type { Route } from "./+types/index";
 import {
@@ -124,7 +124,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       steps: paymentStepSummary(stepsOf, (stepType) =>
         paymentStepLabel(p.declineCategory, stepType),
       ),
-      notEmailed: notEmailedReason(p, stepsOf),
+      heldNote: heldReason(p, stepsOf),
     };
   });
 

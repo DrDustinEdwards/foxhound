@@ -2,12 +2,13 @@
 // (manual-actions.server.ts): note, resend, mark recovered and stop recovery.
 // Pure builders; the dispatcher commits each through the money-write DO.
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { MoneyWriteBatch } from "~/db/money-write";
 import { type Db, failedPayments, recoverySteps } from "~/db";
 import {
   FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_CANCELLED,
+  FAILED_PAYMENT_STATUS_WAITING,
   MANUAL_ATTRIBUTION_KIND,
 } from "~/lib/constants";
 import { buildRecoveryBatch } from "./record-recovery";
@@ -148,7 +149,11 @@ export function buildStopRecoveryBatch(db: Db, input: StopRecoveryInput): MoneyW
         and(
           eq(failedPayments.id, input.failedPaymentId),
           eq(failedPayments.accountId, input.accountId),
-          eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+          // A one-time payment still waiting its turn has no steps, and stops the same way.
+          inArray(failedPayments.status, [
+            FAILED_PAYMENT_STATUS_ACTIVE,
+            FAILED_PAYMENT_STATUS_WAITING,
+          ]),
         ),
       ),
     db

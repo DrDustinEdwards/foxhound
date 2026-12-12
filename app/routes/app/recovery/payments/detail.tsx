@@ -34,7 +34,7 @@ import {
   recoveredViaWords,
   visibleActionResult,
 } from "~/lib/recovery/payment-detail";
-import { notEmailedReason } from "~/lib/recovery/not-emailed.server";
+import { heldReason } from "~/lib/recovery/held-reason.server";
 import { paymentStepLabel } from "~/lib/recovery/payments-list.server";
 import { lastResendableEmailStep, nextPendingStep } from "~/lib/recovery/step-state";
 import { getFailedPaymentDetail } from "~/lib/recovery/queries.server";
@@ -101,7 +101,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
           accountId,
         })}`
       : null;
-  const notEmailed = notEmailedReason(detail.failedPayment, detail.steps);
+  const heldNote = heldReason(detail.failedPayment, detail.steps);
   return {
     ...detail,
     steps,
@@ -110,7 +110,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     nowMs,
     prediction,
     customerLink,
-    notEmailed,
+    heldNote,
   };
 }
 
@@ -259,7 +259,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
     nowMs,
     prediction,
     livemode,
-    notEmailed,
+    heldNote,
   } = loaderData;
   const shell = useRouteLoaderData<typeof appShellLoader>("app-shell");
   const isDemo = Boolean(shell?.isDemo);
@@ -335,9 +335,9 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
               <span>&middot; {paymentKindLabel(failedPayment)}</span>
               {failedPayment.planName ? <span>&middot; {failedPayment.planName}</span> : null}
             </div>
-            {notEmailed ? <p className="fh-mt-2 fh-small fh-quiet">{notEmailed}</p> : null}
+            {heldNote ? <p className="fh-mt-2 fh-small fh-quiet">{heldNote}</p> : null}
           </div>
-          <FailedPaymentStatusPill status={failedPayment.status} notEmailed={Boolean(notEmailed)} />
+          <FailedPaymentStatusPill status={failedPayment.status} held={Boolean(heldNote)} />
         </div>
       </header>
 

@@ -27,10 +27,11 @@ export const FAILED_PAYMENT_STATUS_LABELS: Record<string, string> = {
   cancelled: "Canceled",
   // Phrased as the merchant's question ("who is working this right now") rather than as the column value.
   stripe_retrying: "Stripe retrying",
+  waiting: "Waiting",
 };
 
 /** The status word of a payment recorded as not recovered that was never emailed about on purpose
- *  (not-emailed.server.ts notEmailedReason): a hold, so it reads neutral, never as a failure. */
+ *  (held-reason.server.ts heldReason): a hold, so it reads neutral, never as a failure. */
 export const NOT_EMAILED_STATUS_LABEL = "Not emailed";
 
 export type Tone = "neutral" | "success" | "failure";

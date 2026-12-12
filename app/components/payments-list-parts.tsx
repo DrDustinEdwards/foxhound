@@ -215,12 +215,12 @@ export function PaymentsTable({
                     {p.steps.next ? (
                       <span className="fh-mt-1 fh-line fh-tiny fh-brand">Next: {p.steps.next}</span>
                     ) : null}
-                    {p.notEmailed ? (
-                      <span className="fh-mt-1 fh-line fh-tiny fh-quiet">{p.notEmailed}</span>
+                    {p.heldNote ? (
+                      <span className="fh-mt-1 fh-line fh-tiny fh-quiet">{p.heldNote}</span>
                     ) : null}
                   </td>
                   <td data-label="Status">
-                    <FailedPaymentStatusPill status={p.status} notEmailed={Boolean(p.notEmailed)} />
+                    <FailedPaymentStatusPill status={p.status} held={Boolean(p.heldNote)} />
                   </td>
                   <td data-label="Detected">
                     <span className="fh-payments-amount">

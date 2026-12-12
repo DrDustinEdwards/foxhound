@@ -68,7 +68,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             "If you cancel the payment, recovery stops.",
             "A failure more than a week old when Foxhound first sees it, such as history read when you install, is shown in the dashboard but not emailed.",
             "A payment with no customer email on it is shown as not recoverable by email, and nothing is sent. Foxhound cannot email someone it has no address for.",
-            "One customer is emailed about one one-time payment at a time. A second failed payment from the same address while the first is being emailed about is shown as Not emailed, with that reason, and nothing is sent for it. Paying it still records it as recovered.",
+            "One customer is emailed about one one-time payment at a time. A second failed payment from the same address waits, shown as Waiting, and its emails start when the first payment's recovery ends, oldest first, the first email again an hour later. Paid or canceled while it waits, it is recorded as usual and never emailed.",
             "A Checkout or Payment Link session that expired after the failed attempt still counts: the emails send the customer back through the Payment Link, or your return page. One with nowhere left to pay is not taken in.",
             "Each payment is dated when it failed, also for history read when you install. The emails start from when Foxhound took the payment in, so the first still waits an hour.",
           ],
@@ -113,7 +113,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Rows per page" },
         "The selector above the table shows 10, 25, 50, 100, or all of them. It starts at 25.",
         { kind: "h3", text: "Understanding payment statuses" },
-        "A payment is in one of five states: Stripe retrying, active, recovered, canceled, or failed unrecovered, which every page labels Failed. A one-time payment that was never emailed about on purpose is labeled Not emailed instead, with the reason, and sits under the Failed tab.",
+        "A payment is in one of five states: Stripe retrying, active, recovered, canceled, or failed unrecovered, which every page labels Failed. A one-time payment that was never emailed about on purpose is labeled Not emailed instead, with the reason, and sits under the Failed tab. A one-time payment waiting its turn behind another of the same customer is Waiting, shown under All.",
         {
           kind: "list",
           items: [

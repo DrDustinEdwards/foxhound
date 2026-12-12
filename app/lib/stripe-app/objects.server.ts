@@ -21,12 +21,12 @@ import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.ser
 import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
 import { FAILED_PAYMENT_STATUS_LABELS, NOT_EMAILED_STATUS_LABEL } from "~/lib/recovery/labels";
-import { notEmailedReason } from "~/lib/recovery/not-emailed.server";
+import { heldReason } from "~/lib/recovery/held-reason.server";
 import { stepResultWords } from "~/lib/recovery/payment-detail";
 import { paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import { stepTookEffect, NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
-import type { DisputeState } from "~/lib/constants";
+import { type DisputeState, FAILED_PAYMENT_STATUS_UNRECOVERED } from "~/lib/constants";
 
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
 
@@ -229,10 +229,11 @@ async function recoveriesWhere(
       kindLabel: paymentKindLabel(r),
       hasCustomerEmail: r.customerEmail !== "",
       status: r.status,
-      // A payment held back on purpose reads as that, not as "Failed" (not-emailed.server.ts notEmailedReason).
-      statusLabel: notEmailedReason(r, own)
-        ? NOT_EMAILED_STATUS_LABEL
-        : (FAILED_PAYMENT_STATUS_LABELS[r.status] ?? r.status),
+      // A payment held back on purpose reads as that, not as "Failed" (held-reason.server.ts heldReason).
+      statusLabel:
+        r.status === FAILED_PAYMENT_STATUS_UNRECOVERED && heldReason(r, own)
+          ? NOT_EMAILED_STATUS_LABEL
+          : (FAILED_PAYMENT_STATUS_LABELS[r.status] ?? r.status),
       amountCents: r.amountCents,
       currency: r.currency,
       detectedAt: r.detectedAt.toISOString(),

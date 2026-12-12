@@ -8,6 +8,7 @@ import { executeRetryStep, type RetryStepContext } from "~/lib/engine/retry-step
 import { stepAction } from "~/lib/engine/step-runner";
 import { sendSequenceCompleteNotification } from "~/lib/recovery/sequence-complete-notification.server";
 import { holdOneTimeEmail } from "./one-time-guard";
+import { startWaitingOneTimeSequences } from "./one-time-waiting";
 import type { CronJobResult } from "./run";
 import {
   type DueStepRow,
@@ -68,6 +69,8 @@ export interface RecoveryTickDeps {
   holdEmail: (env: Env, row: DueStepRow, now: Date) => Promise<boolean>;
   /** Find and flip sequences that have run out. Default: the real sweep. */
   flipExhausted: (env: Env, now: Date) => Promise<ClaimedSequence[]>;
+  /** Start the waiting one-time payments whose recipient is free. Default: the real sweep (one-time-waiting.ts). */
+  startWaiting: (env: Env, now: Date) => Promise<number>;
   /**
    * Record one failed attempt on a retry step with no usable connection.
    * Resolves to the terminal result once grace runs out, else null.
@@ -221,6 +224,7 @@ export async function runRecoveryTick(
   const runEmail = deps.runEmail ?? executeEmailStep;
   const holdEmail = deps.holdEmail ?? holdOneTimeEmail;
   const flipExhausted = deps.flipExhausted ?? flipExhaustedSequences;
+  const startWaiting = deps.startWaiting ?? startWaitingOneTimeSequences;
   const recordMissingToken = deps.recordMissingToken ?? recordMissingTokenAttempt;
   const checkGuards = deps.checkGuards ?? checkTickGuards;
   const lostDispute = deps.hasLostDispute ?? hasLostDispute;
@@ -355,6 +359,14 @@ export async function runRecoveryTick(
     } catch (err) {
       sweepNote = ", exhausted-sweep FAILED";
       console.error("exhausted-sequence sweep failed:", errorMessage(err));
+    }
+    // After the exhausted sweep, so a sequence that ran out this tick frees its customer for the next payment now.
+    try {
+      const started = await startWaiting(env, now);
+      if (started > 0) sweepNote += `, ${started} waiting started`;
+    } catch (err) {
+      sweepNote += ", waiting-start FAILED";
+      console.error("waiting one-time start failed:", errorMessage(err));
     }
   }
 
