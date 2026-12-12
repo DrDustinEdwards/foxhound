@@ -219,7 +219,6 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
     "The Stripe install you approved waited more than 30 minutes, or was already used. Choose where you installed Foxhound below and connect again.",
   install_not_here:
     "There's no Stripe install waiting in this browser. If you approved Foxhound in Stripe in another browser, sign in there to finish. Or connect again here: choose where you installed Foxhound below.",
-  no_account: "Name your Foxhound account first, then connect Stripe.",
   token_exchange_failed: "Stripe could not complete the connection. Please try again.",
   stripe_account_already_connected:
     "This Stripe account is already connected to a Foxhound account.",
@@ -227,7 +226,6 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
     "This Stripe account is already connected to your Foxhound account. Nothing was changed.",
   owner_required: OWNER_REQUIRED_MESSAGE,
   test_account: TEST_ACCOUNT_MESSAGE,
-  scope_refused: "Stripe did not grant the read and write access Foxhound needs. Please try again.",
 };
 const OAUTH_ERROR_FALLBACK = "Something went wrong. Please try again.";
 
