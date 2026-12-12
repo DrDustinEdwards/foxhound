@@ -52,13 +52,20 @@ export function meta() {
   return [{ title: "Set up your account - Foxhound" }];
 }
 
-// Account setup, then Connect Stripe. A signed-in user with no account lands here; once the account exists, this sends an owner to install the Stripe App (the code comes back to /stripe-app/installed).
-export async function loader({ request, context }: Route.LoaderArgs) {
+/** The signed-in person and the database; a signed-out visitor is sent to sign in and back here. */
+async function signedIn({ request, context }: Route.LoaderArgs | Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const session = await getSession(env, request);
   if (!session) throw redirect(loginRedirectPath(new URL(request.url)));
+  return { env, session, db: getDb(env) };
+}
 
-  const db = getDb(env);
+const NAME_REQUIRED = data({ error: "Enter a name for your account." }, { status: 400 });
+
+// Account setup, then Connect Stripe. A signed-in user with no account lands here; once the account exists, this sends an owner to install the Stripe App (the code comes back to /stripe-app/installed).
+export async function loader(args: Route.LoaderArgs) {
+  const { request } = args;
+  const { env, session, db } = await signedIn(args);
   // THE ACTIVE ACCOUNT, not the earliest: the install the action starts attaches to the active one, so the name and connection state shown must be its.
   const membership = await resolveActiveMembership(
     db,
@@ -99,12 +106,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-export async function action({ request, context }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const session = await getSession(env, request);
-  if (!session) throw redirect(loginRedirectPath(new URL(request.url)));
-
-  const db = getDb(env);
+export async function action(args: Route.ActionArgs) {
+  const { request } = args;
+  const { env, session, db } = await signedIn(args);
   const form = await readForm(request, BODY_MAX_BYTES);
   const chosen = form.get("place");
   // Only "does this user hold ANY account" is read here, the same under every resolution; the active account is resolved below where it matters.
@@ -113,9 +117,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   // "+ Add account": another account, made active for this sign-in, then connected from this page.
   if (membership && form.get("intent") === "add-account") {
     const name = String(form.get("name") ?? "").trim();
-    if (!name) {
-      return data({ error: "Enter a name for your account." }, { status: 400 });
-    }
+    if (!name) return NAME_REQUIRED;
     const accountId = await createAdditionalAccount(env, session.user.id, name);
     await setSessionActiveAccount(db, session.session.id, accountId);
     return redirect("/connect");
@@ -124,9 +126,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   // No account yet, and not a test install (which gets an account of its own): create it. A double-submit can pass the read above twice; createAccountForUser serializes both under one idempotency key, so the second is a no-op, and both redirect to /connect.
   if (!membership && !isTestPlace(chosen)) {
     const name = String(form.get("name") ?? "").trim();
-    if (!name) {
-      return data({ error: "Enter a name for your account." }, { status: 400 });
-    }
+    if (!name) return NAME_REQUIRED;
     await createAccountForUser(env, db, session.user.id, name);
     // A live install approved before there was an account waits for this one (/stripe-app/installed).
     return redirect(hasHeldInstall(request) ? HELD_INSTALL_PATH : "/connect");
