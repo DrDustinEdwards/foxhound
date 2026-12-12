@@ -96,8 +96,17 @@ const remove = (userId: string, accountId: string) =>
 
 describe("removing a test account", () => {
   it("the owner removes their test account: its data is scrubbed, its members and switcher entry are gone, one audit row", async () => {
+    const appUser = sqlite.prepare(
+      "INSERT INTO stripe_app_users (id, account_id, stripe_user_id, stripe_account_id, livemode, user_id, created_at) VALUES (?, ?, ?, ?, 0, 'user_1', 0)",
+    );
+    appUser.run("au_test_a", "test_a", "usr_a", "acct_stripe_test_a_0");
+    appUser.run("au_test_b", "test_b", "usr_b", "acct_stripe_test_b_0");
     const before = rowsOutside("test_a");
     expect(await remove("user_1", "test_a")).toEqual({ status: "removed" });
+    // The Stripe App sign-ins linked to the removed account go; another account's stay.
+    expect(sqlite.prepare("SELECT id FROM stripe_app_users ORDER BY id").all()).toEqual([
+      { id: "au_test_b" },
+    ]);
 
     expect(
       (await listMemberships(harness.db as never, "user_1")).map((m) => m.accountId).sort(),
