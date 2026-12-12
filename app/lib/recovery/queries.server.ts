@@ -375,88 +375,87 @@ export async function getFailedPaymentDetail(
   const failedPayment = rows[0];
   if (!failedPayment) return null;
 
-  const [steps, recoveries] = await Promise.all([
-    db
-      .select()
-      .from(recoverySteps)
-      .where(
-        and(
-          eq(recoverySteps.failedPaymentId, failedPaymentId),
-          eq(recoverySteps.accountId, accountId),
-        ),
-      ),
-    db
-      .select()
-      .from(recoveredPayments)
-      .where(
-        and(
-          eq(recoveredPayments.failedPaymentId, failedPaymentId),
-          eq(recoveredPayments.accountId, accountId),
-        ),
-      ),
-  ]);
-
+  // Every read below needs only the payment row, so they go out together: one round to the database instead of two.
   // A guest one-time payment has no customer id: "" would match every other guest, so it has no history to show.
   const customerId = failedPayment.stripeCustomerId;
-  const [previousFailures, customerRecovered, openDisputes, connection] = await Promise.all([
-    customerId === ""
-      ? []
-      : db
-          .select({
-            id: failedPayments.id,
-            detectedAt: failedPayments.detectedAt,
-            declineCategory: failedPayments.declineCategory,
-            status: failedPayments.status,
-            amountCents: failedPayments.amountCents,
-            currency: failedPayments.currency,
-          })
-          .from(failedPayments)
-          .where(
-            and(
-              eq(failedPayments.accountId, accountId),
-              eq(failedPayments.stripeCustomerId, customerId),
-              ne(failedPayments.id, failedPaymentId),
-              isNull(failedPayments.deletedAt),
-            ),
-          )
-          .orderBy(desc(failedPayments.detectedAt))
-          .limit(5),
-    customerId === ""
-      ? []
-      : db
-          .select({ amountCents: recoveredPayments.amountCents })
-          .from(recoveredPayments)
-          .innerJoin(failedPayments, eq(recoveredPayments.failedPaymentId, failedPayments.id))
-          .where(
-            and(
-              eq(recoveredPayments.accountId, accountId),
-              eq(failedPayments.stripeCustomerId, customerId),
-            ),
+  const [steps, recoveries, previousFailures, customerRecovered, openDisputes, connection] =
+    await Promise.all([
+      db
+        .select()
+        .from(recoverySteps)
+        .where(
+          and(
+            eq(recoverySteps.failedPaymentId, failedPaymentId),
+            eq(recoverySteps.accountId, accountId),
           ),
-    // Open disputes for THIS customer. "Open" is derived from
-    // RESOLVED_DISPUTE_STATES, the same constant isDisputeResolved reads, so the
-    // SQL and the helper cannot drift: adding a resolved state updates both.
-    customerId === ""
-      ? []
-      : db
-          .select({ id: disputes.id })
-          .from(disputes)
-          .where(
-            and(
-              eq(disputes.accountId, accountId),
-              eq(disputes.stripeCustomerId, customerId),
-              notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
+        ),
+      db
+        .select()
+        .from(recoveredPayments)
+        .where(
+          and(
+            eq(recoveredPayments.failedPaymentId, failedPaymentId),
+            eq(recoveredPayments.accountId, accountId),
+          ),
+        ),
+      customerId === ""
+        ? []
+        : db
+            .select({
+              id: failedPayments.id,
+              detectedAt: failedPayments.detectedAt,
+              declineCategory: failedPayments.declineCategory,
+              status: failedPayments.status,
+              amountCents: failedPayments.amountCents,
+              currency: failedPayments.currency,
+            })
+            .from(failedPayments)
+            .where(
+              and(
+                eq(failedPayments.accountId, accountId),
+                eq(failedPayments.stripeCustomerId, customerId),
+                ne(failedPayments.id, failedPaymentId),
+                isNull(failedPayments.deletedAt),
+              ),
+            )
+            .orderBy(desc(failedPayments.detectedAt))
+            .limit(5),
+      customerId === ""
+        ? []
+        : db
+            .select({ amountCents: recoveredPayments.amountCents })
+            .from(recoveredPayments)
+            .innerJoin(failedPayments, eq(recoveredPayments.failedPaymentId, failedPayments.id))
+            .where(
+              and(
+                eq(recoveredPayments.accountId, accountId),
+                eq(failedPayments.stripeCustomerId, customerId),
+              ),
             ),
-          )
-          .orderBy(desc(disputes.createdAt)),
-    failedPayment.stripeConnectionId
-      ? db
-          .select({ livemode: stripeConnections.livemode })
-          .from(stripeConnections)
-          .where(eq(stripeConnections.id, failedPayment.stripeConnectionId))
-          .limit(1)
-      : [],
-  ]);
+      // Open disputes for THIS customer. "Open" is derived from
+      // RESOLVED_DISPUTE_STATES, the same constant isDisputeResolved reads, so the
+      // SQL and the helper cannot drift: adding a resolved state updates both.
+      customerId === ""
+        ? []
+        : db
+            .select({ id: disputes.id })
+            .from(disputes)
+            .where(
+              and(
+                eq(disputes.accountId, accountId),
+                eq(disputes.stripeCustomerId, customerId),
+                notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
+              ),
+            )
+            .orderBy(desc(disputes.createdAt)),
+      failedPayment.stripeConnectionId
+        ? db
+            .select({ livemode: stripeConnections.livemode })
+            .from(stripeConnections)
+            .where(eq(stripeConnections.id, failedPayment.stripeConnectionId))
+            .limit(1)
+        : [],
+    ]);
 
   return {
     failedPayment,
