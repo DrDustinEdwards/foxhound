@@ -22,6 +22,14 @@ export default defineConfig({
     limits: {
       subrequests: 1000000,
     },
+    // D1 "foxhound" answers from Denver (DEN, WNAM). Without placement each
+    // gateway query crossed from the reader's colo: 60+ ms from the US coasts,
+    // 150+ from Europe. Azure West Central US (Wyoming) is the closest named
+    // cloud region; Cloudflare runs the fetch handler in the colo nearest it
+    // (developers.cloudflare.com/workers/configuration/placement).
+    placement: {
+      region: "azure:westcentralus",
+    },
     // WORKERS CACHE (345 binding 4; the gateway and Renderer since site-runtime
     // 0.33.0's ./edge-cache). The default export has the cache DISABLED, so it
     // runs on every request, hits included; the Renderer entrypoint has it on,
