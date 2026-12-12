@@ -135,10 +135,6 @@
       "budget_bytes": 211000,
       "reason": "one small panel inside the product console's shell, which is nearly all of its weight"
     },
-    "routes/app/welcome": {
-      "budget_bytes": 211000,
-      "reason": "product console page, open to visitors in the read-only demo"
-    },
     "routes/audit/connect": {
       "budget_bytes": 192300,
       "reason": "the free audit hydrates React for its consent and results"
@@ -230,7 +226,6 @@
       "routes/auth/invite": 208452,
       "layouts/admin-shell": 206326,
       "routes/app/billing/invoice": 204820,
-      "routes/app/welcome": 204447,
       "routes/app/recovery/winback": 203623,
       "routes/app/recovery/expiring-cards": 202340,
       "layouts/settings": 201428,

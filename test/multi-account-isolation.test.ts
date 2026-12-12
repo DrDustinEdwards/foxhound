@@ -154,7 +154,6 @@ const detailRoutes = {
   customer: await import("~/routes/app/intelligence/customer"),
   auditRun: await import("~/routes/app/audit/run"),
   evidenceFile: await import("~/routes/app/disputes/file"),
-  welcome: await import("~/routes/app/welcome"),
   open: await import("~/routes/app/open"),
 };
 
@@ -194,13 +193,6 @@ const DETAIL_SURFACES: {
         id: `dsp_${px}_1`,
         fileId: `evf_${px}_1`,
       }),
-  },
-  {
-    // A foreign connection sends the merchant back to the console rather than a 404.
-    name: "welcome?connection",
-    run: (c, px) =>
-      callWithParams(detailRoutes.welcome.loader, c, {}, `/welcome?connection=conn_${px}`),
-    refusedWith: 302,
   },
 ];
 

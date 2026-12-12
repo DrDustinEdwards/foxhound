@@ -13,7 +13,6 @@ export const SPECULATION_OPTIONS: SpeculationOptions = {
     "/billing",
     "/settings",
     "/help",
-    "/welcome",
     "/demos/",
     "/demo",
     "/connect",

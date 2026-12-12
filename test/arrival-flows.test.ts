@@ -17,7 +17,6 @@ vi.mock("~/db", async (importOriginal) => ({
 vi.mock("~/lib/auth/session", () => ({ getSession: async () => harness.session }));
 
 const invite = await import("~/routes/auth/invite");
-const welcome = await import("~/routes/app/welcome");
 const { authOptions } = await import("~/lib/auth/options");
 
 const TOKEN = "tok_invite_1";
@@ -131,27 +130,6 @@ describe("accepting an invite before signing in", () => {
     expect(
       sqlite.prepare("SELECT status AS s FROM account_members WHERE id = 'm_1'").get(),
     ).toEqual({ s: "pending" });
-  });
-});
-
-describe("/welcome is the landing for one new connection", () => {
-  const auth = { membership: { accountId: "acc_1", accountName: "Acme" } };
-
-  it("sends a visit without the connection, or with another account's, to /console", async () => {
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_2', 'Globex', 1000)")
-      .run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, created_at) VALUES ('conn_2', 'acc_2', 'acct_x', 1, 1000)",
-      )
-      .run();
-    for (const path of ["/welcome", "/welcome?connection=conn_2"]) {
-      const res = await run(() =>
-        welcome.loader({ request: request(path), params: {}, context: context(auth) } as never),
-      );
-      expect(res.headers.get("location")).toBe("/console");
-    }
   });
 });
 

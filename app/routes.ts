@@ -123,7 +123,6 @@ export default [
       route("results/:id", "./routes/app/audit/run.tsx"),
     ]),
     route("help", "./routes/app/help.tsx"),
-    route("welcome", "./routes/app/welcome.tsx"),
   ]),
 
   // The hashed admin list for the access-drift job: behind Access, answered

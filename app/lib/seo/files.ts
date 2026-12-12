@@ -22,7 +22,6 @@ export const DISALLOW_PATHS = [
   "/billing",
   "/settings",
   "/help",
-  "/welcome",
   "/login",
   "/signup",
   "/passkey",
