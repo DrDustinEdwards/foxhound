@@ -18,8 +18,9 @@ const { listMemberships } = await import("~/lib/auth/account");
 
 const NOW = new Date(1_800_000_000_000);
 let sqlite: Database.Database;
-const writer = inMemoryMoneyWriter(() => sqlite);
-const env = { MONEY_WRITER: writer.binding } as unknown as Env;
+// A fresh money writer for each test, since a writer remembers the idempotency keys it has committed.
+let writer: ReturnType<typeof inMemoryMoneyWriter>;
+let env: Env;
 
 function seedAccount(
   id: string,
@@ -70,6 +71,8 @@ const audit = () =>
 beforeEach(() => {
   ({ sqlite, db: harness.db } = createInMemoryDb() as { sqlite: Database.Database; db: unknown });
   sqlite.pragma("foreign_keys = ON");
+  writer = inMemoryMoneyWriter(() => sqlite);
+  env = { MONEY_WRITER: writer.binding } as unknown as Env;
   seedAccount("test_a", { exempt: true, connections: [{ livemode: false, kind: "app" }] });
   seedAccount("live_a", { exempt: false, connections: [{ livemode: true, kind: "app" }] });
   // Billing exempt by an admin, but live: never a test account.
@@ -143,5 +146,39 @@ describe("removing a test account", () => {
       .run();
     expect(await isRemovableTestAccount(harness.db as never, "test_a")).toBe(false);
     expect(await remove("user_1", "test_a")).toEqual({ status: "not_test" });
+  });
+
+  it("refuses at commit when the account stopped qualifying after the check, and writes nothing", async () => {
+    const before = rowsOutside("none");
+    const racing = {
+      MONEY_WRITER: {
+        ...writer.binding,
+        get: (partition: string) => {
+          // A live install lands on the account between the check and the write.
+          sqlite
+            .prepare(
+              "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, stripe_access_token, is_primary, connected_at, created_at) VALUES ('c_late', 'test_a', 'acct_late', 'app', 1, 'sealed', 0, 0, 0)",
+            )
+            .run();
+          return writer.binding.get(partition);
+        },
+      },
+    } as unknown as Env;
+    const result = await removeTestAccount(racing, {
+      userId: "user_1",
+      email: "user_1@example.test",
+      accountId: "test_a",
+      now: NOW,
+    });
+    expect(result).toEqual({ status: "not_test" });
+    sqlite.prepare("DELETE FROM stripe_connections WHERE id = 'c_late'").run();
+    expect(rowsOutside("none")).toEqual(before);
+    expect(audit()).toEqual([]);
+  });
+
+  it("answers a second submit of the same removal as already done", async () => {
+    expect(await remove("user_1", "test_a")).toEqual({ status: "removed" });
+    expect(await remove("user_1", "test_a")).toEqual({ status: "already_removed" });
+    expect(await remove("user_2", "test_a")).toEqual({ status: "not_owner" });
   });
 });

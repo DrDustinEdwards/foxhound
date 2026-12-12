@@ -280,7 +280,8 @@ export async function action({ request, context }: Route.ActionArgs) {
         accountId,
         now: new Date(),
       });
-      if (removed.status !== "removed") {
+      // A second submit (another tab, a double click) finds its own removal done, and lands as the first did.
+      if (removed.status !== "removed" && removed.status !== "already_removed") {
         return data<ActionResult>(
           {
             intent,

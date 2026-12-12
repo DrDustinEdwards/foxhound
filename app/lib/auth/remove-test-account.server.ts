@@ -9,20 +9,21 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import {
   type Db,
+  accountMembers,
   accounts,
+  adminAuditLog,
   billingInvoices,
   billingLineItems,
   getDb,
   stripeAppUsers,
   stripeConnections,
 } from "~/db";
-import { buildAdminAuditLogInsert } from "~/lib/admin/audit.server";
 import { deleteAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { findActiveMembership } from "./account";
 import { buildAccountScrubStatements } from "./account-scrub.server";
-import { MEMBER_ROLE } from "./roles";
+import { MEMBER_ROLE, MEMBER_STATUS } from "./roles";
 
 const REMOVE_TEST_ACCOUNT_AUDIT_ACTION = "user_removed_test_account";
 
@@ -31,7 +32,7 @@ const REMOVE_TEST_ACCOUNT_AUDIT_ACTION = "user_removed_test_account";
  * deleted, at least one Stripe connection and every one a test-mode app install, and never invoiced or billed. An
  * admin's exemption of a live account does not qualify, as its connections are live.
  */
-export async function isRemovableTestAccount(db: Db, accountId: string): Promise<boolean> {
+function removableTestAccountWhere(db: Db, accountId: string): SQL {
   const has = (
     table: typeof stripeConnections | typeof billingLineItems | typeof billingInvoices,
     where?: SQL,
@@ -42,36 +43,83 @@ export async function isRemovableTestAccount(db: Db, accountId: string): Promise
         .from(table)
         .where(and(eq(table.accountId, accountId), where)),
     );
+  return and(
+    eq(accounts.id, accountId),
+    eq(accounts.billingExempt, true),
+    isNull(accounts.deletedAt),
+    has(stripeConnections),
+    not(
+      has(
+        stripeConnections,
+        or(eq(stripeConnections.livemode, true), ne(stripeConnections.kind, "app")),
+      ),
+    ),
+    not(has(billingLineItems)),
+    not(has(billingInvoices)),
+  ) as SQL;
+}
+
+export async function isRemovableTestAccount(db: Db, accountId: string): Promise<boolean> {
   const rows = await db
     .select({ id: accounts.id })
     .from(accounts)
-    .where(
-      and(
-        eq(accounts.id, accountId),
-        eq(accounts.billingExempt, true),
-        isNull(accounts.deletedAt),
-        has(stripeConnections),
-        not(
-          has(
-            stripeConnections,
-            or(eq(stripeConnections.livemode, true), ne(stripeConnections.kind, "app")),
+    .where(removableTestAccountWhere(db, accountId))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** True while `userId` actively owns `accountId` and it is still a removable test account, as SQL the write re-checks. */
+function stillRemovableBy(db: Db, userId: string, accountId: string): SQL {
+  return and(
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(accounts)
+        .where(removableTestAccountWhere(db, accountId)),
+    ),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(accountMembers)
+        .where(
+          and(
+            eq(accountMembers.accountId, accountId),
+            eq(accountMembers.userId, userId),
+            eq(accountMembers.status, MEMBER_STATUS.ACTIVE),
+            eq(accountMembers.role, MEMBER_ROLE.OWNER),
           ),
         ),
-        not(has(billingLineItems)),
-        not(has(billingInvoices)),
+    ),
+  ) as SQL;
+}
+
+/** Whether `userId` is the person who removed `accountId`, from the removal's audit row. */
+async function removedBy(db: Db, userId: string, accountId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: adminAuditLog.id })
+    .from(adminAuditLog)
+    .where(
+      and(
+        eq(adminAuditLog.action, REMOVE_TEST_ACCOUNT_AUDIT_ACTION),
+        eq(adminAuditLog.targetUserId, userId),
+        sql`json_extract(${adminAuditLog.metadata}, '$.account_id') = ${accountId}`,
       ),
     )
     .limit(1);
   return rows.length > 0;
 }
 
-type RemoveTestAccountResult = { status: "removed" } | { status: "not_owner" | "not_test" };
+type RemoveTestAccountResult =
+  | { status: "removed" | "already_removed" }
+  | { status: "not_owner" | "not_test" };
 
 /**
  * Remove `accountId` for `userId`, who must actively own it, when it is a removable test account. One money write
  * for the account, so it serializes with the account's other money writes: the audit row, the per-account scrub
- * (which ends with every membership) and the Stripe App sign-ins linked to it. The evidence files go after, best
- * effort, as on account deletion.
+ * (which ends with every membership) and the Stripe App sign-ins linked to it. The batch opens with the audit row,
+ * whose action is NULL (refused by its NOT NULL, rolling the whole batch back) unless the person still owns a removable
+ * test account at commit, so nothing that changed between the check and the write is removed. The evidence files go
+ * after, best effort, as on account deletion. A second submit of a removal that already ran answers already_removed.
  */
 export async function removeTestAccount(
   env: Env,
@@ -79,24 +127,42 @@ export async function removeTestAccount(
 ): Promise<RemoveTestAccountResult> {
   const { userId, email, accountId, now } = input;
   const db = getDb(env);
+  const [account] = await db
+    .select({ deletedAt: accounts.deletedAt })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .limit(1);
+  if (account?.deletedAt && (await removedBy(db, userId, accountId)))
+    return { status: "already_removed" };
   const membership = await findActiveMembership(db, userId, accountId);
   if (membership?.role !== MEMBER_ROLE.OWNER) return { status: "not_owner" };
   if (!(await isRemovableTestAccount(db, accountId))) return { status: "not_test" };
 
-  await executeMoneyWrite(env, {
-    accountId,
-    idempotencyKey: `remove-test-account:${accountId}`,
-    build: (tx) => [
-      buildAdminAuditLogInsert(tx, {
-        actorEmail: email,
-        action: REMOVE_TEST_ACCOUNT_AUDIT_ACTION,
-        targetUserId: userId,
-        metadata: { account_id: accountId },
-      }).statement,
-      tx.delete(stripeAppUsers).where(eq(stripeAppUsers.accountId, accountId)),
-      ...buildAccountScrubStatements(tx, accountId, now),
-    ],
-  });
+  try {
+    await executeMoneyWrite(env, {
+      accountId,
+      idempotencyKey: `remove-test-account:${accountId}`,
+      build: (tx) => [
+        tx.insert(adminAuditLog).values({
+          id: crypto.randomUUID(),
+          actorEmail: email,
+          action: sql<string>`CASE WHEN ${stillRemovableBy(tx, userId, accountId)} THEN ${REMOVE_TEST_ACCOUNT_AUDIT_ACTION} END`,
+          targetUserId: userId,
+          metadata: { account_id: accountId },
+          createdAt: now,
+        }),
+        tx.delete(stripeAppUsers).where(eq(stripeAppUsers.accountId, accountId)),
+        ...buildAccountScrubStatements(tx, accountId, now),
+      ],
+    });
+  } catch (err) {
+    // Refused at commit because the account stopped qualifying: report that, as the check above would have.
+    if ((await findActiveMembership(db, userId, accountId))?.role !== MEMBER_ROLE.OWNER) {
+      return { status: "not_owner" };
+    }
+    if (!(await isRemovableTestAccount(db, accountId))) return { status: "not_test" };
+    throw err;
+  }
 
   if (env.EVIDENCE) {
     try {
