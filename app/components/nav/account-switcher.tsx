@@ -106,7 +106,8 @@ export function businessSwitcher(
               a.id === active.id ? undefined : () => void switchAccount(a.id, switchAccountUrl),
             icon: <Tile initial={accountInitial(a)} />,
           })),
-          // + Add account points at the marked add-account route, not /connect: /connect falls through to the callback's upsert branch and attaches the new Stripe account to the user's FIRST account instead of creating a second one. It sits in the accounts' own list, so the phone's sheet shows one Accounts group.
+          // + Add account opens /connect's naming form; plain /connect would connect Stripe to the active account. It sits
+          // in the accounts' own list, so the phone's sheet shows one Accounts group.
           { id: "add-account", label: "+ Add account", href: ADD_ACCOUNT_PATH },
         ],
       },

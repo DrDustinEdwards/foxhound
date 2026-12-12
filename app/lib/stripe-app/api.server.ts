@@ -1,11 +1,8 @@
-// THE STRIPE APP'S BACKEND: /api/stripe-app/*, called from Foxhound's UI extension inside the Stripe Dashboard.
-// The extension runs in a sandboxed iframe whose origin is null, so every answer allows any origin (Stripe's
-// build-backend guide) and carries no cookie: who is asking is proved by the Stripe-Signature header alone, which
-// Stripe makes for the installing account's signed-in user with the app's signing secret (fetchStripeSignature).
-// The signed payload is { livemode, route, object, user_id, account_id } in that order: route is the call's name
-// (status, approve, ...) and object the Stripe object or dispute it is about, or "" for a call about none. So a
-// signature made for one call cannot be sent with another, and one made for a read cannot approve. The payload is
-// rebuilt here from the path and the body's fields, never from the raw body.
+// THE STRIPE APP'S BACKEND: /api/stripe-app/*, called from Foxhound's UI extension inside the Stripe Dashboard. Its
+// sandboxed iframe has a null origin, so every answer allows any origin (Stripe's build-backend guide) and carries no
+// cookie: the caller is proved by the Stripe-Signature header alone (fetchStripeSignature). The signed payload names
+// the route and the object, so a signature made for one call or a read cannot be sent with another or approve. It is
+// rebuilt here from the path and the body's fields, never taken from the raw body.
 
 import { readJson } from "@dustinedwards/site-runtime/body";
 import { withTimeout } from "@dustinedwards/site-runtime/time";
@@ -176,9 +173,8 @@ async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: 
   if (!result) return refuse("no_pending_link", 409);
   if ("wrongCode" in result) return refuse(result.left > 0 ? "wrong_code" : "code_locked", 409);
   if (!result.ok) return refuse("link_refused", 409, result.plan.kind);
-  // The answer waits for the account's history (its last 30 days of failed payments and disputes), so the panels the
-  // merchant sees next are not zeros. A long history stops holding the answer after BACKFILL_WAIT_MS and finishes
-  // behind it; the link stands whatever the read did.
+  // The answer waits for the account's last 30 days of history, so the panels are not zeros, for at most
+  // BACKFILL_WAIT_MS; a longer read finishes behind it, and the link stands whatever the read did.
   const history = backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date());
   defer(history);
   await withTimeout(history, BACKFILL_WAIT_MS).catch(() => {});

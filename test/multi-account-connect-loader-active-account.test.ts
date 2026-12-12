@@ -103,26 +103,7 @@ describe("/connect loader names the active account", () => {
     expect(result.accountName).toBe("Marked Ltd");
   });
 
-  it("reports the MARKED account connection state, not the earliest one", async () => {
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, connected_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .run("conn_1", EARLIEST, "acct_stripe_earliest", "enc", 1_000, 1_000);
-
-    const result = (await connectLoader({
-      request: signedInRequest(),
-      context: fakeContext,
-      params: {},
-    } as unknown as Parameters<typeof connectLoader>[0])) as {
-      accountName: string | null;
-      hasConnection: boolean;
-    };
-
-    expect(result.hasConnection).toBe(false);
-  });
-
-  it("reports a connection held by the MARKED account, and one held by both", async () => {
+  it("reports the MARKED account's connection state, not the earliest one's", async () => {
     const connect = (id: string, accountId: string, stripeUserId: string) =>
       sqlite
         .prepare(
@@ -136,9 +117,9 @@ describe("/connect loader names the active account", () => {
         params: {},
       } as unknown as Parameters<typeof connectLoader>[0])) as { hasConnection: boolean };
 
-    connect("conn_marked", MARKED, "acct_stripe_marked");
-    expect((await load()).hasConnection).toBe(true);
     connect("conn_earliest", EARLIEST, "acct_stripe_earliest");
+    expect((await load()).hasConnection).toBe(false);
+    connect("conn_marked", MARKED, "acct_stripe_marked");
     expect((await load()).hasConnection).toBe(true);
   });
 });

@@ -1,10 +1,19 @@
-import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, or, type SQL } from "drizzle-orm";
 
 import { failedPayments, getDb } from "~/db";
 import { DAY_MS, RECOVERABLE_FAILED_PAYMENT_STATUSES } from "~/lib/constants";
 import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 
 // The database side of one-time payment recovery: which failed_payments row a PaymentIntent belongs to.
+
+const oneTimeOf = (accountId: string, ...where: SQL[]) =>
+  and(
+    eq(failedPayments.accountId, accountId),
+    inArray(failedPayments.kind, ONE_TIME_KINDS),
+    ...where,
+  );
+
+const stillOwed = inArray(failedPayments.status, [...RECOVERABLE_FAILED_PAYMENT_STATUSES]);
 
 /** How long after a one-time payment failed a payment of the same amount by the same customer still counts as that
  *  payment being made: the week the three emails run, and one more for a customer acting on the last. Past it, an
@@ -26,13 +35,12 @@ export async function findOneTimeByPaymentIntent(
     .select({ id: failedPayments.id, status: failedPayments.status, kind: failedPayments.kind })
     .from(failedPayments)
     .where(
-      and(
-        eq(failedPayments.accountId, accountId),
-        inArray(failedPayments.kind, ONE_TIME_KINDS),
+      oneTimeOf(
+        accountId,
         or(
           eq(failedPayments.stripeInvoiceId, paymentIntentId),
           eq(failedPayments.processorPaymentId, paymentIntentId),
-        ),
+        ) as SQL,
       ),
     )
     .orderBy(desc(failedPayments.detectedAt))
@@ -64,10 +72,9 @@ export async function findSameAmountOneTimes(
     })
     .from(failedPayments)
     .where(
-      and(
-        eq(failedPayments.accountId, accountId),
-        inArray(failedPayments.kind, ONE_TIME_KINDS),
-        inArray(failedPayments.status, [...RECOVERABLE_FAILED_PAYMENT_STATUSES]),
+      oneTimeOf(
+        accountId,
+        stillOwed,
         eq(failedPayments.amountCents, paid.amountCents),
         eq(failedPayments.currency, paid.currency),
         lte(failedPayments.detectedAt, paid.paidAt),
@@ -106,12 +113,6 @@ export async function openOneTimeAmounts(env: Env, accountId: string): Promise<S
   const rows = await getDb(env)
     .selectDistinct({ amountCents: failedPayments.amountCents, currency: failedPayments.currency })
     .from(failedPayments)
-    .where(
-      and(
-        eq(failedPayments.accountId, accountId),
-        inArray(failedPayments.kind, ONE_TIME_KINDS),
-        inArray(failedPayments.status, [...RECOVERABLE_FAILED_PAYMENT_STATUSES]),
-      ),
-    );
+    .where(oneTimeOf(accountId, stillOwed));
   return new Set(rows.map((r) => amountKey(r.amountCents, r.currency)));
 }

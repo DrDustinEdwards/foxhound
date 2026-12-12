@@ -74,6 +74,13 @@ const inScope = (scope: PanelScope, connectionId: string | null) =>
 const ofConnection = (column: SQLiteColumn, scope: PanelScope): SQL =>
   scope.sole ? or(eq(column, scope.connectionId), isNull(column))! : eq(column, scope.connectionId);
 
+const scopedFailures = (scope: PanelScope, ...where: SQL[]) =>
+  and(
+    byAccountActive(failedPayments.accountId, failedPayments.deletedAt, scope.accountId),
+    ofConnection(failedPayments.stripeConnectionId, scope),
+    ...where,
+  );
+
 /** The home view's figures for the caller's connection, by the console's own rules: the recovery rate is
  *  recoveryFunnel's, the dispute counts openDisputesWhere and disputesDueSoonWhere. Money is one entry per currency. */
 export async function summaryFigures(
@@ -91,12 +98,7 @@ export async function summaryFigures(
         currency: failedPayments.currency,
       })
       .from(failedPayments)
-      .where(
-        and(
-          byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
-          ofConnection(failedPayments.stripeConnectionId, scope),
-        ),
-      ),
+      .where(scopedFailures(scope)),
     db
       .select({ cents: recoveredPayments.amountCents, currency: recoveredPayments.currency })
       .from(recoveredPayments)
@@ -185,13 +187,7 @@ async function recoveriesWhere(
       detectedAt: failedPayments.detectedAt,
     })
     .from(failedPayments)
-    .where(
-      and(
-        byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
-        ofConnection(failedPayments.stripeConnectionId, scope),
-        match,
-      ),
-    )
+    .where(scopedFailures(scope, match))
     .orderBy(desc(failedPayments.detectedAt))
     .limit(limit);
   const ids = rows.map((r) => r.id);

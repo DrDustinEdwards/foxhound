@@ -12,17 +12,10 @@ import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 import { buildWaitingStartBatch } from "~/lib/webhooks/one-time-caps";
 
 // THE WAITING ONE-TIME PAYMENTS' TURN. A customer is emailed about one one-time payment at a time; another that fails
-// meanwhile waits (status waiting, webhooks/one-time-caps.ts). Every way a sequence ends (paid, settled another way,
-// stopped, canceled, closed, run out) leaves its row out of active, so instead of a hook on each of those paths the
-// recovery tick asks once a run which recipients are free and starts the oldest waiting payment of each. The tick runs
-// every five minutes (CRON_SCHEDULE_RECOVERY_TICK), so a turn starts within minutes of the last sequence ending, and
-// its first email still waits its hour from then.
+// meanwhile waits (webhooks/one-time-caps.ts). Every way a sequence ends leaves its row out of active, so rather than
+// a hook on each of those paths, the recovery tick starts the oldest waiting payment of each recipient now free.
 
-/**
- * Starts the oldest waiting one-time payment of each recipient nobody is emailing now, at most RECOVERY_TICK_LIMIT
- * a run. A start the limits refuse (buildWaitingStartBatch) leaves the payment waiting for a later run. Returns how
- * many started.
- */
+/** Returns how many started. A start the limits refuse (buildWaitingStartBatch) waits for a later run. */
 export async function startWaitingOneTimeSequences(env: Env, now: Date): Promise<number> {
   const db = getDb(env);
   const busy = alias(failedPayments, "busy");

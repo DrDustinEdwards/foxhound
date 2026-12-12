@@ -56,7 +56,7 @@ const SITE = {
 /** The customer page, which takes a payment on the merchant's PaymentIntent with Stripe.js. */
 const PAY_PAGE = new RegExp(`^${CARD_UPDATE_PATH}/[^/]+/?$`);
 
-/** What Stripe.js and the Payment Element need on that page, per Stripe's CSP guide. Stripe.js is a script from js.stripe.com (and its sibling origins), frames the element and 3D Secure from them and hooks.stripe.com, and calls api.stripe.com. */
+/** What Stripe.js and the Payment Element need on that page, per Stripe's CSP guide. */
 const STRIPE_JS_SOURCES = {
   script: [STRIPE_JS_ORIGIN],
   frame: STRIPE_JS_FRAME_ORIGINS,

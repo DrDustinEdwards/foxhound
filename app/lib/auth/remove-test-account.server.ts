@@ -1,11 +1,8 @@
-// Removing one test account. Each test-mode or sandbox install of the Stripe App makes its own billing-exempt account
-// (app/lib/stripe-app/link.server.ts), and old ones fill the account switcher. Its owner may remove one: the account
-// is scrubbed as account deletion scrubs it, its memberships go, and the person keeps their sign-in and every other
-// account. A Stripe App install has no Connect grant to revoke (deauthorize-retry.server.ts), so nothing is called at
-// Stripe: the app stays installed in that Stripe account until the merchant uninstalls it there.
+// Removing one test account, which each test-mode or sandbox install makes (link.server.ts). It is scrubbed as account
+// deletion scrubs it, and the person keeps their sign-in and other accounts. A Stripe App install has no Connect grant
+// to revoke, so nothing is called at Stripe: the app stays installed there until the merchant uninstalls it.
 
 import { and, desc, eq, exists, isNull, ne, not, or, sql, type SQL } from "drizzle-orm";
-import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import {
   type Db,
@@ -18,7 +15,7 @@ import {
   stripeAppUsers,
   stripeConnections,
 } from "~/db";
-import { deleteAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
+import { clearAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { findActiveMembership } from "./account";
@@ -147,12 +144,9 @@ type RemoveTestAccountResult =
   | { status: "not_owner" | "not_test" };
 
 /**
- * Remove `accountId` for `userId`, who must actively own it, when it is a removable test account. One money write
- * for the account, so it serializes with the account's other money writes: the audit row, the per-account scrub
- * (which ends with every membership) and the Stripe App sign-ins linked to it. The batch opens with the audit row,
- * whose action is NULL (refused by its NOT NULL, rolling the whole batch back) unless the person still owns a removable
- * test account at commit, so nothing that changed between the check and the write is removed. The evidence files go
- * after, best effort, as on account deletion. A second submit of a removal that already ran answers already_removed.
+ * Remove `accountId` for `userId`, who must actively own it, when it is a removable test account: one money write of
+ * the audit row, the scrub and the account's Stripe App sign-ins. The audit row's action is NULL, which its NOT NULL
+ * refuses and rolls the batch back, unless the person still owns a removable test account at commit.
  */
 export async function removeTestAccount(
   env: Env,
@@ -197,16 +191,6 @@ export async function removeTestAccount(
     throw err;
   }
 
-  if (env.EVIDENCE) {
-    try {
-      await deleteAccountEvidenceFiles(env.EVIDENCE, accountId);
-    } catch (err) {
-      logEvent(
-        "account_evidence_files_delete_failed",
-        { accountId, error: err },
-        { level: "error" },
-      );
-    }
-  }
+  await clearAccountEvidenceFiles(env, accountId);
   return { status: "removed" };
 }

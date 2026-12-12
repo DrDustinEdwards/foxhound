@@ -1,5 +1,6 @@
 import { and, eq, inArray, lt } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import type { Db } from "~/db";
 import { disputeEvidence, disputes } from "~/db";
@@ -83,4 +84,19 @@ export async function deleteAccountEvidenceFiles(
     removed += keys.length;
   }
   return removed;
+}
+
+/** Every evidence file of an account that is gone, best effort: a failure is logged (an operator can remove the
+ *  prefix) and never undoes the removal. */
+export async function clearAccountEvidenceFiles(
+  env: Env,
+  accountId: string,
+  remove: (env: Env, accountId: string) => Promise<number> = (e, id) =>
+    e.EVIDENCE ? deleteAccountEvidenceFiles(e.EVIDENCE, id) : Promise.resolve(0),
+): Promise<void> {
+  try {
+    await remove(env, accountId);
+  } catch (err) {
+    logEvent("account_evidence_files_delete_failed", { accountId, error: err }, { level: "error" });
+  }
 }

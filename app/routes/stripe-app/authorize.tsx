@@ -25,13 +25,10 @@ import { noindexHeader, noindexMeta } from "~/lib/seo/meta";
 import type { Route } from "./+types/authorize";
 
 // /stripe-app/authorize: the provider side of Stripe's PKCE flow for apps (docs.stripe.com/stripe-apps/pkce-oauth-flow).
-// The app's Confirm opens it in a new tab with the Stripe account and mode it runs in, the state and challenge from
-// createOAuthState, and the Dashboard address to return to. The person signs in if they are not, and approves only
-// their own waiting request to link that Stripe account; the page then sends a one-time code back to the Dashboard,
-// which hands it to the app with the PKCE verifier, and the app confirms with both (link.server.ts confirmLink).
-// - The return address is built here from the mode, never taken from the URL: a code goes to the Dashboard only.
-// - The Stripe account named in the URL is unsigned; it only picks the request, which must be this sign-in's own,
-//   and the app's confirm is signed by Stripe for that same account.
+// The person approves only their own waiting request to link the Stripe account the app names; the code goes back to
+// the Dashboard, and the app confirms with it and its verifier (link.server.ts confirmLink).
+// - The return address is built from the mode, never taken from the URL, so a code goes to the Dashboard only.
+// - The Stripe account in the URL is unsigned: it only picks the request, and the app's confirm is signed for it.
 
 export const handle = { privatePage: true };
 

@@ -5,7 +5,7 @@ export const THEMES: readonly Theme[] = ["dark", "light"];
 
 export const DEFAULT_THEME: Theme = "dark";
 
-// Here, not in theme.server.ts, because the client's theme-toggle.tsx writes it too.
+// Here, not in theme.server.ts, because the header's client script writes it too (site-header.tsx).
 export const THEME_COOKIE = "fh_theme";
 
 /** Which theme a request should render under. */

@@ -1,10 +1,6 @@
-// THE STRIPE APP'S INSTALL LINKS, where the Connect Stripe buttons send a person. Stripe gives an OAuth app one public
-// install link for each place a merchant can install it: live mode, the merchant's test mode, and a sandbox
-// (docs.stripe.com/stripe-apps/handling-modes: "You're responsible for implementing install links for test mode
-// sandbox and general sandbox support"). They are on the app's page in the Stripe Apps dashboard, each already
-// carrying client_id and redirect_uri; only the CSRF state is added here. The redirect is /stripe-app/installed, which
-// stripe-app/stripe-app.json lists in allowed_redirect_uris. Which key exchanges the code that comes back is
-// app/lib/stripe-app/tokens.server.ts.
+// THE STRIPE APP'S INSTALL LINKS, one for each place a merchant can install an OAuth app: live mode, their test mode
+// and a sandbox (docs.stripe.com/stripe-apps/handling-modes). Each link already carries client_id and redirect_uri
+// (/stripe-app/installed); only the CSRF state is added here.
 
 /** Where a merchant installs the app. */
 export const INSTALL_PLACES = ["live", "test", "sandbox"] as const;
@@ -46,20 +42,16 @@ export function buildAppInstallUrl(
 /** The app's id in stripe-app/stripe-app.json, which names its OAuth return address in the Dashboard. */
 const APP_ID = "foxhound";
 
-/** Where Stripe's PKCE flow for apps sends a person back to the app once they approve on /stripe-app/authorize:
- *  the Dashboard's own address for this app, test mode and sandboxes under /test
- *  (docs.stripe.com/stripe-apps/pkce-oauth-flow). The only address that page sends a code to. */
+/** The Dashboard's address for this app, test mode and sandboxes under /test: the only place /stripe-app/authorize
+ *  sends a code (docs.stripe.com/stripe-apps/pkce-oauth-flow). */
 export function appOAuthReturn(livemode: boolean): string {
   return `https://dashboard.stripe.com/${livemode ? "" : "test/"}apps-oauth/${APP_ID}`;
 }
 
-/** Where a person goes back to Stripe once foxhoundapp.com has recorded their ask: the app's onboarding modal (its
- *  Confirm step) over the Dashboard home of the Stripe account and mode it was installed in. Stripe's deep link for a
- *  drawer or modal is https://dashboard.stripe.com/<ACCOUNT_ID>/<MODE>/<PAGE>?apps[<APP_ID>][modal]=, with `test` as
- *  the mode for test mode and every sandbox and none for live (docs.stripe.com/stripe-apps/deep-links), and Stripe
- *  asks apps to send people back after signing in on their own site (docs.stripe.com/stripe-apps/patterns/redirects,
- *  docs.stripe.com/stripe-apps/patterns/onboarding-experience). An id that is not a Stripe account id is left out, so
- *  the Dashboard opens its own default account and the link can go nowhere else. */
+/** The app's onboarding modal (its Confirm step) over the Dashboard of the account and mode it was installed in, by
+ *  Stripe's deep link https://dashboard.stripe.com/<ACCOUNT_ID>/<MODE>/<PAGE>?apps[<APP_ID>][modal]=
+ *  (docs.stripe.com/stripe-apps/deep-links). An id that is not a Stripe account id is left out, so the link can go
+ *  nowhere else. */
 export function appOnboardingUrl(stripeAccountId: string, livemode: boolean): string {
   const account = /^acct_[A-Za-z0-9]+$/.test(stripeAccountId) ? stripeAccountId : null;
   const path = [account, livemode ? null : "test", "dashboard"].filter(Boolean).join("/");

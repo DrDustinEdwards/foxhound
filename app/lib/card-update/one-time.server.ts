@@ -17,11 +17,10 @@ import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { stripeErrorSummary } from "~/lib/billing/stripe-invoice";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
-// /p/:token for a failed ONE-TIME payment (failed_payments.kind "checkout" or "payment"; stripe_invoice_id holds the
-// PaymentIntent id, there is no invoice, and the customer may be a guest). Foxhound charges nothing for either: the
-// customer pays on Stripe's own surfaces or through Stripe.js, and Stripe's payment_intent.succeeded records the
-// recovery. Every Stripe call is on the connected account, and a Stripe error object is never logged (it can carry
-// context): a page that cannot be offered logs why in a word, with Stripe's error type and code when it has one.
+// /p/:token for a failed ONE-TIME payment (kind "checkout" or "payment"; stripe_invoice_id holds the PaymentIntent id,
+// and the customer may be a guest). The customer pays on Stripe's surfaces or through Stripe.js, and
+// payment_intent.succeeded records the recovery. A Stripe error object is never logged (it can carry context), only
+// its type and code.
 
 export type OneTimeState =
   /** kind checkout: one button back to where the payment can be finished. */
@@ -70,9 +69,8 @@ async function readFacts(env: Env, accountId: string, connectionId: string) {
 }
 
 /**
- * The merchant's name for the page and the connected account's publishable key. An app install made before the key
- * was kept has none: a token refresh brings it, and the refresh rolls the stored tokens, so the connection is read
- * again for the set to reach Stripe with. A key still missing (or a refresh that fails) leaves it null.
+ * The merchant's name and the connected account's publishable key. An install made before the key was kept gets it
+ * from a token refresh, which rolls the stored tokens, so the connection is read again to reach Stripe with.
  */
 async function connectionFacts(
   env: Env,
@@ -143,9 +141,8 @@ export async function oneTimeLoader(
   if (!intentId) return unavailable("no_payment_id");
 
   if (isCheckout) {
-    // THE BUTTON IS A LINK to this page with ?go=1, answered here with a redirect to where the payment can be
-    // finished. It is a link and not a form because the way back can be any https address (Stripe's Checkout, a
-    // Payment Link, the merchant's own page), and a form may only go where the page's form-action names.
+    // THE BUTTON IS A LINK to this page with ?go=1, answered with a redirect: the way back can be any https address,
+    // and a form may only go where the page's form-action names.
     const go = url.searchParams.get("go") === "1";
     let destination: CheckoutDestination;
     try {
@@ -194,11 +191,10 @@ export async function oneTimeLoader(
 }
 
 /**
- * The Payment Element's options in deferred mode (docs.stripe.com/js/elements_object/create_without_intent), from the
- * PaymentIntent it pays. Stripe asks that setupFutureUsage, captureMethod and paymentMethodOptions "match" the Intent
- * confirmed, so they are copied from it; amount is what is shown (Apple Pay, Google Pay, buy now pay later). Endive
- * Stripe.js throws on paymentMethodTypes (docs.stripe.com/changelog/endive/2026-09-30/remove-elements-deferred-intent-payment-method-types),
- * so the list is allowedPaymentMethodTypes: the PaymentIntent's own types, kept to those this page can finish.
+ * The Payment Element's options in deferred mode (docs.stripe.com/js/elements_object/create_without_intent), copied
+ * from the PaymentIntent, which Stripe asks them to "match". Endive Stripe.js throws on paymentMethodTypes
+ * (docs.stripe.com/changelog/endive/2026-09-30/remove-elements-deferred-intent-payment-method-types), so the types go
+ * in allowedPaymentMethodTypes, kept to those this page can finish.
  */
 export interface PayElementsOptions {
   amount: number;
@@ -212,9 +208,8 @@ export interface PayElementsOptions {
 }
 
 /**
- * The types this page can finish: confirmed with use_stripe_sdk false, each one either needs nothing more or sends
- * the customer to a page (next_action redirect_to_url; Stripe's "redirect" payment methods). A voucher, a bank
- * transfer, a QR code or microdeposits would leave the customer with nothing to do here, so they are not offered.
+ * The types that, confirmed with use_stripe_sdk false, need nothing more or send the customer to a page
+ * (next_action redirect_to_url). A voucher, bank transfer, QR code or microdeposits would leave nothing to do here.
  */
 const FINISHABLE_TYPES: ReadonlySet<string> = new Set([
   "card",
@@ -264,14 +259,11 @@ const PAY_METHOD_UNSUPPORTED =
   "This payment method can't be finished here. Please choose another one.";
 
 /**
- * Pay the failed one-time PaymentIntent (kind payment) with what the customer entered. The browser sends a
- * ConfirmationToken it made with the merchant's publishable key (docs.stripe.com/payments/finalize-payments-on-the-server);
- * this confirms the SAME PaymentIntent with it on the merchant's account, so the merchant's own systems see that
- * payment succeed. use_stripe_sdk is false so a step the customer must take (3D Secure, a bank's page) comes back as
- * next_action.redirect_to_url, which needs no client secret (proven 2026-12-11 in test mode: requires_action with a
- * redirect_to_url on hooks.stripe.com). Stripe sends the customer back to `pageUrl`, whose loader reads the live
- * status. Stripe's payment_intent.succeeded records the recovery. A card error's message is Stripe's own words for
- * the customer; any other error is logged by type and code only.
+ * Confirm the SAME failed PaymentIntent with the browser's ConfirmationToken
+ * (docs.stripe.com/payments/finalize-payments-on-the-server), so the merchant's own systems see that payment succeed.
+ * use_stripe_sdk false makes a step such as 3D Secure come back as next_action.redirect_to_url, which needs no client
+ * secret (seen in test mode 2026-12-11); Stripe then returns the customer to `pageUrl`. A card error's message is
+ * Stripe's words for the customer; any other error is logged by type and code only.
  */
 export async function payOneTimePayment(
   env: Env,

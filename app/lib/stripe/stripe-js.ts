@@ -40,10 +40,8 @@ export function isStripeJsScriptUrl(url: string): boolean {
 }
 
 /**
- * The page's Trusted Types default policy, with Stripe.js's origins allowed for script addresses, on top of
- * site-runtime's rules (same-origin only). Stripe.js adds scripts of its own, and the page's policy otherwise
- * refuses them. Call it before startPage(), which keeps a default policy already there. Escaped markup is reported
- * as site-runtime's own policy reports it. Does nothing where the browser has no Trusted Types.
+ * site-runtime's Trusted Types default policy, with Stripe.js's origins also allowed for script addresses, since
+ * Stripe.js adds scripts of its own. Call it before startPage(), which keeps a default policy already there.
  */
 export function installStripeTrustedTypes(): void {
   const factory = (globalThis as { trustedTypes?: TrustedTypesFactory }).trustedTypes;

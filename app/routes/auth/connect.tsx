@@ -2,6 +2,7 @@ import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { TextField } from "capsomer/react/field";
 import { PermissionList } from "capsomer/react/consent";
+import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { AuthLink } from "~/components/auth-link";
 import { ConnectFrame, ConnectHeading } from "~/components/connect-frame";
@@ -61,7 +62,7 @@ async function signedIn({ request, context }: Route.LoaderArgs | Route.ActionArg
 
 const NAME_REQUIRED = data({ error: "Enter a name for your account." }, { status: 400 });
 
-// Account setup, then Connect Stripe. A signed-in user with no account lands here; once the account exists, this sends an owner to install the Stripe App (the code comes back to /stripe-app/installed).
+// Account setup, then Connect Stripe: an owner is sent to install the Stripe App (the code comes back to /stripe-app/installed).
 export async function loader(args: Route.LoaderArgs) {
   const { request } = args;
   const { env, session, db } = await signedIn(args);
@@ -90,7 +91,7 @@ export async function loader(args: Route.LoaderArgs) {
     accountName: membership?.accountName ?? null,
     userName: session.user.name,
     hasConnection,
-    // Only an owner may attach a Stripe account; a member is told so instead of being offered a button the action and the callback would refuse.
+    // Only an owner may attach a live Stripe account; a member is told so rather than offered a button that is refused.
     isOwner: membership?.role === MEMBER_ROLE.OWNER,
     // A test account takes no live Stripe connection, so the page offers only the test places there.
     testAccount: membership ? await isTestAccount(db, membership.accountId) : false,
@@ -119,7 +120,8 @@ export async function action(args: Route.ActionArgs) {
     return redirect("/connect");
   }
 
-  // No account yet, and not a test install (which gets an account of its own): create it. A double-submit can pass the read above twice; createAccountForUser serializes both under one idempotency key, so the second is a no-op, and both redirect to /connect.
+  // No account yet, and not a test install (which gets an account of its own): create it. A double-submit's second
+  // create is a no-op under createAccountForUser's idempotency key.
   if (!membership && !isTestPlace(chosen)) {
     const name = String(form.get("name") ?? "").trim();
     if (!name) return NAME_REQUIRED;
@@ -139,7 +141,8 @@ export async function action(args: Route.ActionArgs) {
       { status: 400 },
     );
   }
-  // A live install joins the active account, so ONLY ITS OWNER STARTS ONE. The callback asks again after the exchange, so this is the early, clear refusal rather than the only one. A test install makes or rejoins a test account of the person's own.
+  // A live install joins the active account, so ONLY ITS OWNER STARTS ONE. /stripe-app/installed asks again; this is
+  // the early, clear refusal.
   if (place === "live") {
     const active = await resolveActiveMembership(
       db,
@@ -149,22 +152,22 @@ export async function action(args: Route.ActionArgs) {
     if (active?.role !== MEMBER_ROLE.OWNER) {
       return data({ error: OWNER_REQUIRED_MESSAGE }, { status: 403 });
     }
-    // The callback refuses a live install on a test account; refusing here saves the trip to Stripe.
+    // /stripe-app/installed refuses a live install on a test account; refusing here saves the trip to Stripe.
     if (await isTestAccount(db, active.accountId)) {
       return data({ error: TEST_ACCOUNT_MESSAGE }, { status: 409 });
     }
   }
-  // MARKED "connect": the callback refuses a state that says anything else.
+  // MARKED "connect": /stripe-app/installed takes no other state as started here.
   return redirect(installUrl, {
     headers: { "Set-Cookie": setOAuthStateCookie(state) },
   });
 }
 
-// The access-disclosure panel, on the screen where a merchant grants the connection. The lines are fixed as copy, never by narrowing the scope:
-// - The read line is the wider one: Foxhound reads every customer, subscription, invoice and charge (intelligence/sync.server.ts), failed one-time payments, disputes and payment methods.
-// - No "Register a webhook to receive payment events": Foxhound never calls webhookEndpoints.create on a connected account; Connect events reach one platform-level endpoint.
-// - The "can do" list names every write the grant is used for: retrying an invoice, setting a customer's default payment method (card-update/service.ts), opening a subscription-mode Stripe checkout for a win-back customer who chooses to resubscribe (createResubscribeSession), submitting dispute evidence a person approved, or before the deadline when the merchant turned auto-submit on (disputes/submission.ts, cron/dispute-auto-submit.ts), confirming a failed one-time payment the customer completes on the payment page (card-update/one-time.server.ts), closing a dispute the merchant chose to accept (disputes/accept.server.ts), and refunding a charge the merchant chose to refund after an early fraud warning (disputes/fraud-warnings.server.ts).
-// - "Create new charges or move money" is false: a retried invoice moves money, and a completed win-back checkout makes a new subscription, invoice and charge. Foxhound charges a customer only those two ways; a failed one-time payment is finished by the customer on the payment page, where Foxhound confirms the payment the customer entered.
+// The access disclosure on the screen where a merchant grants the connection. The lines are fixed as copy, never by
+// narrowing the scope. The "can do" list names every write the grant is used for: card-update/service.ts,
+// createResubscribeSession, disputes/submission.ts and cron/dispute-auto-submit.ts, card-update/one-time.server.ts,
+// disputes/accept.server.ts and disputes/fraud-warnings.server.ts. No webhook line: Foxhound never registers one on a
+// connected account. "Move money" is not denied: a retried invoice and a win-back checkout both charge a customer.
 const CONNECTION_CAN = [
   "Read your invoices, payments, subscriptions, disputes, and customer records",
   "Retry failed invoice payments",
@@ -202,23 +205,20 @@ function AccessDisclosure() {
   );
 }
 
-// Foxhound's own refusal: only an account owner attaches a Stripe account.
-// Shown by the action, the callback's bounce and the page itself.
 const OWNER_REQUIRED_MESSAGE =
   "Only an account owner can connect live Stripe to this account. Ask the owner to connect it.";
 
-// Foxhound's own refusal: a test account bills nothing, so live Stripe never connects to it.
 const TEST_ACCOUNT_MESSAGE =
   "This is your test account. It only works with Stripe test data. To connect live Stripe, switch to your live Foxhound account and connect again.";
 
-// Error words for every code Foxhound's callback sends here. stripe_account_already_connected is Foxhound's own refusal (one live Foxhound account per Stripe account); "Please try again" would be untrue there, since trying again is refused again, and the sentence names no account, so it tells nobody whose ledger holds it.
+// Error words for every code /stripe-app/installed sends here. stripe_account_already_connected names no account, so it
+// tells nobody whose ledger holds it, and does not say "try again", which would be refused again.
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   denied: "You canceled the Stripe connection. Try again when ready.",
   install_expired:
     "The Stripe install you approved waited more than 30 minutes, or was already used. Choose where you installed Foxhound below and connect again.",
   install_not_here:
     "There's no Stripe install waiting in this browser. If you approved Foxhound in Stripe in another browser, sign in there to finish. Or connect again here: choose where you installed Foxhound below.",
-  no_account: "Name your Foxhound account first, then connect Stripe.",
   token_exchange_failed: "Stripe could not complete the connection. Please try again.",
   stripe_account_already_connected:
     "This Stripe account is already connected to a Foxhound account.",
@@ -226,7 +226,6 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
     "This Stripe account is already connected to your Foxhound account. Nothing was changed.",
   owner_required: OWNER_REQUIRED_MESSAGE,
   test_account: TEST_ACCOUNT_MESSAGE,
-  scope_refused: "Stripe did not grant the read and write access Foxhound needs. Please try again.",
 };
 const OAUTH_ERROR_FALLBACK = "Something went wrong. Please try again.";
 
@@ -260,6 +259,21 @@ function PlaceButtons({ places, busy }: { places: InstallPlace[]; busy: boolean 
 /** The places in the order to offer them: the one the visitor came for first, then live, test mode, sandbox. */
 function ordered(places: InstallPlace[], hint: InstallPlace | null): InstallPlace[] {
   return hint && places.includes(hint) ? [hint, ...places.filter((p) => p !== hint)] : places;
+}
+
+function TestPlaces(props: {
+  places: InstallPlace[];
+  hint: InstallPlace | null;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  if (props.places.length === 0) return null;
+  return (
+    <>
+      <p className="fh-connect-try fh-small fh-quiet">{props.children}</p>
+      <PlaceButtons places={ordered(props.places, props.hint)} busy={props.busy} />
+    </>
+  );
 }
 
 /** Which button to press. "Not Connect Stripe" only where that button is offered: a test account and a member see the
@@ -308,15 +322,10 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
             {busy ? "Creating..." : "Create account"}
           </Button>
         </Form>
-        {testPlaces.length > 0 ? (
-          <>
-            <p className="fh-connect-try fh-small fh-quiet">
-              Installed Foxhound in Stripe test mode or a sandbox? Connect it now. Foxhound makes a
-              test account for it, with no name needed.
-            </p>
-            <PlaceButtons places={ordered(testPlaces, loaderData.hint)} busy={busy} />
-          </>
-        ) : null}
+        <TestPlaces places={testPlaces} hint={loaderData.hint} busy={busy}>
+          Installed Foxhound in Stripe test mode or a sandbox? Connect it now. Foxhound makes a test
+          account for it, with no name needed.
+        </TestPlaces>
         {oauthError ? (
           <div className="fh-mt-4">
             <Alert tone="crit">{oauthError}</Alert>
@@ -343,15 +352,10 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
         <p className="fh-auth-after fh-small">
           <AuthLink to="/console">Go to dashboard</AuthLink>
         </p>
-        {testPlaces.length > 0 ? (
-          <>
-            <p className="fh-connect-try fh-small fh-quiet">
-              Installed Foxhound in Stripe test mode or a sandbox too? Connect it here. Each one
-              gets a test account of its own that sends no emails and bills nothing.
-            </p>
-            <PlaceButtons places={ordered(testPlaces, loaderData.hint)} busy={busy} />
-          </>
-        ) : null}
+        <TestPlaces places={testPlaces} hint={loaderData.hint} busy={busy}>
+          Installed Foxhound in Stripe test mode or a sandbox too? Connect it here. Each one gets a
+          test account of its own that sends no emails and bills nothing.
+        </TestPlaces>
         {loaderData.isOwner && !loaderData.testAccount ? (
           <p className="fh-connect-fine fh-tiny fh-quiet">
             Another live Stripe account? <AuthLink to={ADD_ACCOUNT_PATH}>Add an account</AuthLink>

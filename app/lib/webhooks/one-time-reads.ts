@@ -57,12 +57,8 @@ const MERCHANT_CANCELLATION_REASONS: ReadonlySet<string> = new Set([
 
 /**
  * Whether a CANCELED PaymentIntent is still a sale the customer can finish. Only a Checkout one can be: Stripe cancels
- * a Checkout Session's PaymentIntent when the session expires (the API refuses to cancel it directly unless it is
- * requires_capture, docs.stripe.com/api/payment_intents/cancel), and the customer can still be sent back to buy, the
- * way the email check before each send does it for a payment taken in live (cron/one-time-guard.ts): the session's
- * recovery URL, its Payment Link (shareable and payable again and again until the merchant deactivates it,
- * docs.stripe.com/payment-links/share) or its cancel_url. Any other
- * canceled payment was given up by the merchant, and is not taken in.
+ * it when the session expires (docs.stripe.com/api/payment_intents/cancel), and the customer can still be sent back
+ * (resolveCheckoutDestination). Any other canceled payment was given up by the merchant.
  */
 async function canceledButPayable(
   stripe: Stripe,
@@ -81,11 +77,9 @@ async function canceledButPayable(
 }
 
 /**
- * What a failed PaymentIntent is, read from the connected account: skipped when it pays an invoice or is no longer
- * payable (a late or redelivered event, or the history read when an account is linked), otherwise which kind of
- * one-time payment it is and who to write to. A Checkout payment whose session has since expired is still payable
- * while there is somewhere to send the customer (canceledButPayable). The email is the first known of: the event's
- * own, the Checkout Session's, the declined charge's billing email, the Stripe customer's.
+ * What a failed PaymentIntent is: skipped when it pays an invoice or is no longer payable (a late event, or the
+ * history read at link time), otherwise its kind and who to write to. The email is the first known of the event's,
+ * the Checkout Session's, the declined charge's billing email and the Stripe customer's.
  */
 export async function readOneTimeFailure(
   env: Env,
@@ -182,10 +176,8 @@ const SETTLING_PAYMENTS_READ = 100;
 
 /**
  * The customer paying a failed one-time payment another way, found on Stripe rather than by its event: a succeeded
- * PaymentIntent made after the failure, for the same amount, by the same person (pickSamePurchase, the rule
- * handleOneTimePaid matches on), that pays no invoice. One listing of the newest SETTLING_PAYMENTS_READ
- * PaymentIntents since the failure, the customer's own when the failure has a Stripe customer. Throws on a Stripe
- * failure.
+ * PaymentIntent after the failure, of the same amount, by the same person (pickSamePurchase), paying no invoice.
+ * Throws on a Stripe failure.
  */
 export async function findSettlingPayment(
   stripe: Stripe,

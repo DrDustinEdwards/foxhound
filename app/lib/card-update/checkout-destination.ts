@@ -19,7 +19,8 @@ export type CheckoutDestination =
   /** No way back to a payment from here: the page says to contact the merchant. */
   | { kind: "unavailable" };
 
-/** A URL the customer may be sent to: https only. Anything else (javascript:, http:, a malformed string) is null, so a merchant's cancel_url cannot turn this page into an open redirect to a script or a plain-text page. */
+/** A URL the customer may be sent to: https only, so a merchant's cancel_url cannot make this page redirect to a
+ *  script or a plain-text page. */
 function httpsUrl(value: string | null | undefined): URL | null {
   if (!value) return null;
   try {

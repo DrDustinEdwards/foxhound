@@ -18,13 +18,9 @@ const GENERIC_ERROR = "We could not process your payment. Please try again.";
 const LOAD_ERROR = "The payment form could not load. Please reload this page to try again.";
 
 /**
- * Stripe's Payment Element for an existing PaymentIntent: the customer pays the original payment with a new payment
- * method, so the merchant's own systems see that PaymentIntent succeed. Stripe gives Foxhound no client secret for
- * it, so the Element runs in deferred mode (amount, currency and the PaymentIntent's own payment method types) and
- * Pay makes a ConfirmationToken with the merchant's publishable key, which this page's action confirms the
- * PaymentIntent with (docs.stripe.com/payments/finalize-payments-on-the-server). The action answers with a redirect
- * (to Stripe for 3D Secure or a bank's page, or back here once paid) or with the reason, shown above the button.
- * Stripe.js comes from js.stripe.com at runtime.
+ * Stripe's Payment Element for an existing PaymentIntent. With no client secret it runs in deferred mode, and Pay
+ * makes a ConfirmationToken that the page's action confirms the PaymentIntent with
+ * (docs.stripe.com/payments/finalize-payments-on-the-server). The action answers with a redirect or the reason.
  */
 export function PaymentElementForm({
   publishableKey,
