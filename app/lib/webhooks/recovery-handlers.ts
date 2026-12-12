@@ -88,7 +88,6 @@ function invoiceClosed(status: string | null): boolean {
   return status === "paid" || status === "void";
 }
 
-/** What every new failed payment's intake carries from the event that reported it. */
 /** Who and when a new failed payment is: it failed when Stripe recorded the failure (the event's created time), and
  *  Foxhound took it in on receipt, which for a delivery Stripe retried or the history read when an account is linked
  *  can be hours or days later. */

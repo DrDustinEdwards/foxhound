@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import { failedPayments, getDb } from "~/db";
+import { changedRows, failedPayments, getDb } from "~/db";
 import {
   type DeclineCategory,
   FAILED_PAYMENT_STATUS_ACTIVE,
@@ -58,7 +58,8 @@ export async function startWaitingOneTimeSequences(env: Env, now: Date): Promise
   });
   let started = 0;
   for (const turn of turns) {
-    await db.batch(
+    // The batch's first statement is the conditional flip to active: it changed a row only when the payment started.
+    const [flip] = await db.batch(
       buildWaitingStartBatch(db, {
         accountId: turn.accountId,
         failedPaymentId: turn.id,
@@ -68,11 +69,7 @@ export async function startWaitingOneTimeSequences(env: Env, now: Date): Promise
         now,
       }),
     );
-    const [row] = await db
-      .select({ status: failedPayments.status })
-      .from(failedPayments)
-      .where(eq(failedPayments.id, turn.id));
-    if (row?.status === FAILED_PAYMENT_STATUS_ACTIVE) started += 1;
+    if (changedRows(flip) > 0) started += 1;
   }
   return started;
 }

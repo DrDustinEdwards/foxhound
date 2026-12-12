@@ -6,7 +6,7 @@ import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 
 // The database side of one-time payment recovery: which failed_payments row a PaymentIntent belongs to.
 
-const oneTimeOf = (accountId: string, ...where: SQL[]) =>
+const oneTimeOf = (accountId: string, ...where: (SQL | undefined)[]) =>
   and(
     eq(failedPayments.accountId, accountId),
     inArray(failedPayments.kind, ONE_TIME_KINDS),
@@ -40,7 +40,7 @@ export async function findOneTimeByPaymentIntent(
         or(
           eq(failedPayments.stripeInvoiceId, paymentIntentId),
           eq(failedPayments.processorPaymentId, paymentIntentId),
-        ) as SQL,
+        ),
       ),
     )
     .orderBy(desc(failedPayments.detectedAt))

@@ -23,12 +23,12 @@ import {
   HOUR_MS,
 } from "~/lib/constants";
 import { buildRecoveryStepInserts } from "~/lib/engine/intake";
+import { tookEffectResult } from "~/lib/recovery/dashboard-queries.server";
 import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 import { ONE_TIME_FIRST_STEP_HOURS, planRecoverySteps } from "~/lib/recovery/schedule";
 import {
   EMAIL_SKIPPED_ACCOUNT_LIMIT,
   EMAIL_SKIPPED_RECIPIENT_LIMIT,
-  NO_EFFECT_RESULTS,
   NOT_STARTED_RESULTS,
 } from "~/lib/recovery/step-state";
 
@@ -80,7 +80,7 @@ function capTests(db: Db, input: CapInput, busyStatuses: string[]) {
       others,
       sameRecipient,
       gte(recoverySteps.executedAt, new Date(now.getTime() - DAY_MS)),
-      or(isNull(recoverySteps.result), notInArray(recoverySteps.result, NO_EFFECT_RESULTS)),
+      tookEffectResult(),
     ),
   );
   // Started is when Foxhound took the payment in, the first step's anchor (batches.ts takenInAt), not detected_at,
