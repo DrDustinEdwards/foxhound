@@ -10,6 +10,7 @@ import {
   mockBackend,
   recovery,
   settle,
+  signInView,
   unlinked,
 } from "../test-helpers";
 import InvoiceDetail from "./InvoiceDetail";
@@ -75,10 +76,10 @@ describe("the invoice panel", () => {
     expect(none.view).toContainText("hasn't seen a payment on this invoice fail");
   });
 
-  it("offers the link first when not linked", async () => {
+  it("offers Stripe's sign-in view first when not linked, and asks nothing about the invoice", async () => {
     const { calls, wrapper } = await shown({ status: [{ body: unlinked() }] });
     expect(calls.map((c) => c.path)).toEqual(["status"]);
-    expect(wrapper.find(ContextView)).toContainText("Sign in to Foxhound");
+    expect(signInView(wrapper).props.primaryAction!.label).toBe("Sign in");
   });
 
   it("sends no id when the Dashboard names no invoice, and shows the refusal", async () => {

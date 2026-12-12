@@ -168,12 +168,10 @@ describe("/api/stripe-app/*", () => {
     );
     const unlinked = (await testRes.json()) as {
       linked: boolean;
-      linkUrl: string;
       pendingEmail: string | null;
     };
     expect(unlinked.linked).toBe(false);
     expect(unlinked.pendingEmail).toBeNull();
-    expect(unlinked.linkUrl).toBe("https://foxhoundapp.com/connect");
   });
 
   it("attaches a waiting claim only on the app's signed confirm, and shows whose sign-in asked", async () => {

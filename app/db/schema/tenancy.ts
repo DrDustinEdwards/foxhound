@@ -215,6 +215,24 @@ export const stripeAppLinkClaims = sqliteTable(
   (t) => [uniqueIndex("stripe_app_link_claims_install_uq").on(t.stripeUserId, t.livemode)],
 );
 
+/** A Stripe App install approved in a browser with no Foxhound sign-in (an install that did not start on /connect, such
+ *  as the Dashboard's install shortcut, which brings a code and no state). The code is exchanged at once, since it is
+ *  single-use and lives 5 minutes; its sealed tokens wait here, for 30 minutes, for whoever signs in or signs up in that
+ *  browser, and then become that person's claim (app/lib/stripe-app/held-install.server.ts). */
+export const stripeAppHeldInstalls = sqliteTable(
+  "stripe_app_held_installs",
+  {
+    id: id(),
+    // SHA-256 of the random secret in the browser's HttpOnly cookie: the row is that browser's and no one else's.
+    browserKey: text("browser_key").notNull(),
+    stripeUserId: text("stripe_user_id").notNull(),
+    livemode: bool("livemode").notNull(),
+    stripeToken: text("stripe_token").notNull(),
+    createdAt: ts("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("stripe_app_held_installs_browser_uq").on(t.browserKey)],
+);
+
 /** Which Foxhound sign-in a Stripe Dashboard user is, recorded when that user confirms a link in the app: the
  *  confirming Stripe user is the person whose Foxhound sign-in asked for it. It is how the app knows the signed caller
  *  is that person, so it can offer what only they may do (approving a dispute response, for an owner). A Stripe user

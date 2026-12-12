@@ -1,7 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import type { Db } from "~/db";
-import { session as sessionTable } from "~/db";
+import { accountMembers, session as sessionTable, stripeAppUsers } from "~/db";
+
+import { MEMBER_STATUS } from "./roles";
 
 /**
  * Point ONE session row at an account. Not a money write (it gates no billing,
@@ -16,6 +18,42 @@ export async function setSessionActiveAccount(
     .update(sessionTable)
     .set({ activeAccountId: accountId })
     .where(eq(sessionTable.id, sessionId));
+}
+
+/**
+ * The account this person last linked a Stripe account to from the Stripe app, while they still belong to it. A new
+ * sign-in starts there, so someone who linked a test install (which makes an account of its own) and signs in again
+ * lands on it, not on an earlier, empty account.
+ */
+async function lastLinkedAccountId(db: Db, userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ accountId: stripeAppUsers.accountId })
+    .from(stripeAppUsers)
+    .innerJoin(
+      accountMembers,
+      and(
+        eq(accountMembers.accountId, stripeAppUsers.accountId),
+        eq(accountMembers.userId, userId),
+        eq(accountMembers.status, MEMBER_STATUS.ACTIVE),
+      ),
+    )
+    .where(eq(stripeAppUsers.userId, userId))
+    .orderBy(desc(stripeAppUsers.createdAt))
+    .limit(1);
+  return row?.accountId ?? null;
+}
+
+/** Better Auth's session hooks: a new sign-in's session starts on the account the person last linked
+ *  (lastLinkedAccountId); with none it has no marker, and the earliest membership is the active one. */
+export function signInSessionHooks(db: Db) {
+  return {
+    create: {
+      before: async (row: { userId: string }) => {
+        const accountId = await lastLinkedAccountId(db, row.userId);
+        return accountId ? { data: { ...row, activeAccountId: accountId } } : undefined;
+      },
+    },
+  };
 }
 
 /**

@@ -13,7 +13,12 @@ import {
 import { AuthLink } from "~/components/auth-link";
 import { checkAuthLimit, limitedData, SIGN_IN_LIMITED } from "~/lib/auth/rate-limit.server";
 import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
-import { DEFAULT_NEXT_PATH, REAUTH_PARAM } from "~/lib/auth/next-path";
+import {
+  DEFAULT_NEXT_PATH,
+  HELD_INSTALL_NOTE,
+  HELD_INSTALL_PATH,
+  REAUTH_PARAM,
+} from "~/lib/auth/next-path";
 import { signedInLanding } from "~/lib/auth/landing.server";
 import { getSession } from "~/lib/auth/session";
 import { answerSignInForm, loginErrorMessage } from "~/lib/auth/sign-in-link.server";
@@ -64,7 +69,10 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
 
   return (
     <AuthCard>
-      <AuthHeading title={loaderData.reauth ? "Sign in again" : "Welcome back"} />
+      <AuthHeading
+        title={loaderData.reauth ? "Sign in again" : "Welcome back"}
+        subtitle={loaderData.next === HELD_INSTALL_PATH ? HELD_INSTALL_NOTE : undefined}
+      />
 
       {actionData?.sent ? (
         <SignInLinkSent
@@ -90,7 +98,10 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
       )}
 
       <AuthFootnote>
-        Don&apos;t have an account? <AuthLink to="/signup">Create one</AuthLink>
+        Don&apos;t have an account?{" "}
+        <AuthLink to={carriedNext ? `/signup?next=${encodeURIComponent(carriedNext)}` : "/signup"}>
+          Create one
+        </AuthLink>
       </AuthFootnote>
     </AuthCard>
   );

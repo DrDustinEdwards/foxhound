@@ -51,8 +51,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 // Paths that act on a GET, so a hovered link never prefetches them (a prefetch runs the loader),
 // beyond the family's NEVER_PREFETCH that capsomer/react/link already skips: the demo entries
 // seed the demo and set its cookie, /demo/exit clears it, the token routes unsubscribe, finish a
-// card update, record an engagement or accept an invite, the OAuth returns exchange a code, and
-// /connect/additional mints the state cookie. /admin/view-as/stop ends a view-as session.
+// card update, record an engagement or accept an invite, and the OAuth returns exchange a code.
+// /admin/view-as/stop ends a view-as session.
 const NO_PREFETCH = [
   "/demos/:product",
   "/demo/exit",
@@ -60,9 +60,7 @@ const NO_PREFETCH = [
   "/p/:token",
   "/e",
   "/invite/:token",
-  "/connect/callback",
   "/stripe-app/installed",
-  "/connect/additional",
   "/audit/callback",
   "/admin/view-as",
 ];

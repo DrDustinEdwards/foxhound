@@ -11,7 +11,7 @@ import {
   RETENTION_ENGAGEMENT_DAYS,
   RETENTION_WEBHOOK_EVENTS_DAYS,
 } from "~/lib/constants";
-import { STRIPE_AUDIT_SCOPE, STRIPE_CONNECT_SCOPE } from "~/lib/stripe/constants";
+import { STRIPE_AUDIT_SCOPE } from "~/lib/stripe/constants";
 import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS, SUBPROCESSORS } from "~/lib/marketing/trust-copy";
 import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
@@ -56,15 +56,13 @@ const SECTIONS: LegalSection[] = [
           unless you connect a Foxhound account.
         </p>
         <p>
-          <strong className="fh-text">
-            Merchant onboarding requests {STRIPE_CONNECT_SCOPE} scope
-          </strong>
-          , because recovery involves writes. Foxhound writes for these things and no others:{" "}
-          {STRIPE_WRITES}. It {STRIPE_WRITES_LIMITS}.
+          <strong className="fh-text">Merchant onboarding installs the Foxhound Stripe App</strong>,
+          which asks for write permissions because recovery involves writes. Foxhound writes for
+          these things and no others: {STRIPE_WRITES}. It {STRIPE_WRITES_LIMITS}.
         </p>
         <p>
-          An audit prospect who becomes a merchant re-authorizes at that point. The audit connection
-          is never silently upgraded.
+          An audit prospect who becomes a merchant installs the Stripe App at that point. The audit
+          connection is never silently upgraded.
         </p>
       </>
     ),

@@ -207,6 +207,21 @@ describe("the mailed link opens /sign-in/confirm, and only its button signs in",
     expect(again.headers.get("location")).toContain("error=");
     expect(again.headers.getSetCookie().join(";")).not.toContain("session_token=");
   });
+
+  it("ends a read-only demo left in the browser, so it can't stand in for the account just signed in to", async () => {
+    const env = makeEnv();
+    await ask(env);
+    const link = sent[0].html.match(/<a\b[^>]*href="([^"]*)"/)![1].replace(/&amp;/g, "&");
+    const { action } = await import("~/routes/auth/sign-in-confirm");
+    const context = { get: (key: unknown) => (key === cloudflareContext ? { env } : undefined) };
+    const res = (await action({
+      request: new Request(link, { method: "POST", headers: { cookie: "__Host-fh_demo=1" } }),
+      context,
+    } as unknown as Parameters<typeof action>[0])) as Response;
+    const demo = res.headers.getSetCookie().find((c) => c.startsWith("__Host-fh_demo="));
+    expect(demo).toMatch(/^__Host-fh_demo=;.*Max-Age=0/);
+    expect(demo).toMatch(/Path=\//);
+  });
 });
 
 describe("a refused send comes back named, and the link is never logged", () => {

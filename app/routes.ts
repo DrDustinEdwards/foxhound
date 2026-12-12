@@ -41,10 +41,8 @@ export default [
     route("accessibility", "./routes/accessibility.tsx"),
 
     route("connect", "./routes/auth/connect.tsx"),
-    route("connect/callback", "./routes/auth/connect-callback.ts"),
-    route("connect/additional", "./routes/auth/connect-additional.ts"),
-    // Where Stripe sends the browser after a person approves the Stripe App (app/routes/stripe-app/installed.ts).
-    route("stripe-app/installed", "./routes/stripe-app/installed.ts"),
+    // Where Stripe sends the browser after a person approves the Stripe App (app/routes/stripe-app/installed.tsx).
+    route("stripe-app/installed", "./routes/stripe-app/installed.tsx"),
     // Where the Stripe app's Confirm sends the person who asked, to approve the link (app/routes/stripe-app/authorize.tsx).
     route("stripe-app/authorize", "./routes/stripe-app/authorize.tsx"),
     route("invite/:token", "./routes/auth/invite.tsx"),
@@ -125,7 +123,6 @@ export default [
       route("results/:id", "./routes/app/audit/run.tsx"),
     ]),
     route("help", "./routes/app/help.tsx"),
-    route("welcome", "./routes/app/welcome.tsx"),
   ]),
 
   // The hashed admin list for the access-drift job: behind Access, answered

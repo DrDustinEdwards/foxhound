@@ -10,7 +10,7 @@ export interface Amount {
 /** What /api/stripe-app/status and /confirm answer: whether this Stripe account, in this mode, is linked. */
 export type PanelStatus =
   | { linked: true; livemode: boolean; accountName: string | null; accountId: string }
-  | { linked: false; livemode: boolean; linkUrl: string; pendingEmail: string | null };
+  | { linked: false; livemode: boolean; pendingEmail: string | null };
 
 /** What /api/stripe-app/summary answers: the linked connection's headline figures, as the console counts them. */
 export interface PanelSummary {

@@ -7,6 +7,7 @@ export {
   resolveActiveMembershipFrom,
   resolveMembership,
   createAccountForUser,
+  createAdditionalAccount,
   listAccountMembers,
   removeMember,
 } from "./account";

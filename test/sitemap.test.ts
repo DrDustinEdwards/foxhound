@@ -40,7 +40,6 @@ const EXCLUDED_PREFIXES = [
   "/billing",
   "/settings",
   "/help",
-  "/welcome",
   "/open",
   "/admin",
   // Auth flow.

@@ -71,15 +71,15 @@ deleted the old password rows.
 Guards are RR8 **server** middleware (`app/lib/auth/guards.ts`), attached to the
 app-shell layout and a pathless admin-guard layout.
 
-| Route tree                                                                                                                | Requires                                                                      | Unauthenticated               | Authed, no account                           | Authed, non-admin                   |
-| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------- | ----------------------------------- |
-| Marketing (`/`, `/pricing`, `/products/*`, `/audit`, `/blog/*`, `/docs/*`, `/demos`, `/privacy`, `/terms`, file routes)   | nothing                                                                       | open                          | open                                         | open                                |
-| Auth (`/login`, `/signup`, `/passkey`, `/api/auth/*`, `/auth/google`, `/auth/apple`, `/auth/google/callback`, `/logout`)  | nothing (self-guard where relevant; `/passkey` -> `/login` without a session) | open                          | open                                         | open                                |
-| `/connect`                                                                                                                | session only (self-guarded in its loader)                                     | -> `/login`                   | shows setup form                             | n/a                                 |
-| `/invite/:token`                                                                                                          | session only to accept                                                        | view open; accept -> `/login` | can accept (this is how they get an account) | n/a                                 |
-| Public utility (`/u/:token`, `/p/:token`, `/e/o/:token`, `/e/c/:token`)                                                   | nothing                                                                       | open                          | open                                         | open                                |
-| App shell (`/console`, `/recovery/*`, `/disputes/*`, `/intelligence/*`, `/billing/*`, `/settings/*`, `/help`, `/welcome`) | session + account                                                             | -> `/login`                   | -> `/connect`                                | open                                |
-| Admin (`/admin/*`)                                                                                                        | Access JWT + `ADMIN_EMAIL` allowlist (no merchant session needed)             | Access sign-in                | n/a                                          | **404** (not 403; existence hiding) |
+| Route tree                                                                                                               | Requires                                                                      | Unauthenticated               | Authed, no account                           | Authed, non-admin                   |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------- | ----------------------------------- |
+| Marketing (`/`, `/pricing`, `/products/*`, `/audit`, `/blog/*`, `/docs/*`, `/demos`, `/privacy`, `/terms`, file routes)  | nothing                                                                       | open                          | open                                         | open                                |
+| Auth (`/login`, `/signup`, `/passkey`, `/api/auth/*`, `/auth/google`, `/auth/apple`, `/auth/google/callback`, `/logout`) | nothing (self-guard where relevant; `/passkey` -> `/login` without a session) | open                          | open                                         | open                                |
+| `/connect`                                                                                                               | session only (self-guarded in its loader)                                     | -> `/login`                   | shows setup form                             | n/a                                 |
+| `/invite/:token`                                                                                                         | session only to accept                                                        | view open; accept -> `/login` | can accept (this is how they get an account) | n/a                                 |
+| Public utility (`/u/:token`, `/p/:token`, `/e/o/:token`, `/e/c/:token`)                                                  | nothing                                                                       | open                          | open                                         | open                                |
+| App shell (`/console`, `/recovery/*`, `/disputes/*`, `/intelligence/*`, `/billing/*`, `/settings/*`, `/help`)            | session + account                                                             | -> `/login`                   | -> `/connect`                                | open                                |
+| Admin (`/admin/*`)                                                                                                       | Access JWT + `ADMIN_EMAIL` allowlist (no merchant session needed)             | Access sign-in                | n/a                                          | **404** (not 403; existence hiding) |
 
 The app-shell middleware publishes the caller's identity, membership, and admin
 flag on `authContext`; app loaders/actions read it instead of re-querying.
@@ -102,10 +102,11 @@ A user can hold many accounts: one active `account_members` row per account
   which checks an active membership and then moves the marker
   (`setSessionActiveAccount`). The marker is per session row, so two browsers can
   sit on different accounts.
-- **Adding an account.** The connect callback's add-account branch (`addAccount`
-  in `app/routes/auth/connect-callback.ts`) creates a new account, its Stripe
-  connection and the caller's owner membership in one write, and moves the marker
-  to it. Attaching Stripe to the active account is owner-only.
+- **Adding an account.** The switcher's "+ Add account" opens `/connect?add=1`,
+  which creates a new account and the caller's owner membership in one write
+  (`createAdditionalAccount`) and moves the marker to it; its Stripe account is
+  then connected through the Stripe App install, never Connect onboarding.
+  Attaching live Stripe to the active account is owner-only.
 - One live Foxhound account per Stripe account: a Stripe account already
   connected elsewhere is refused (`stripe_account_already_connected`).
 

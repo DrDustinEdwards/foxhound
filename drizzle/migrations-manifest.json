@@ -105,6 +105,7 @@
     "0104_one_time_emails_switch.sql": "a1ad7d3b727ee293fc55b124aaa0b14834ed5722c30bf5762824c621a66e7e90",
     "0105_link_claim_session.sql": "b59bf8cb5cde3e3f25ee7e640744aac1051066e38cbe91fe40e9ea8fc55e6c5b",
     "0106_link_claim_code.sql": "e9a5d46472f34ae2cfe4768aa045d1387ee63337e61e555896f6c41988f4f113",
-    "0107_link_claim_challenge.sql": "d7f40fa51504b7e8b25319bebd885aa9cfe530d98df69ffd93f9e541a92196b9"
+    "0107_link_claim_challenge.sql": "d7f40fa51504b7e8b25319bebd885aa9cfe530d98df69ffd93f9e541a92196b9",
+    "0108_stripe_app_held_installs.sql": "25a5fd687caf2ba5e5588d7e5d3e26c3fa1af170534451861663ae24722efb09"
   }
 }

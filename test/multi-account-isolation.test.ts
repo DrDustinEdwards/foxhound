@@ -154,7 +154,6 @@ const detailRoutes = {
   customer: await import("~/routes/app/intelligence/customer"),
   auditRun: await import("~/routes/app/audit/run"),
   evidenceFile: await import("~/routes/app/disputes/file"),
-  welcome: await import("~/routes/app/welcome"),
   open: await import("~/routes/app/open"),
 };
 
@@ -194,13 +193,6 @@ const DETAIL_SURFACES: {
         id: `dsp_${px}_1`,
         fileId: `evf_${px}_1`,
       }),
-  },
-  {
-    // A foreign connection sends the merchant back to the console rather than a 404.
-    name: "welcome?connection",
-    run: (c, px) =>
-      callWithParams(detailRoutes.welcome.loader, c, {}, `/welcome?connection=conn_${px}`),
-    refusedWith: 302,
   },
 ];
 
@@ -385,15 +377,17 @@ describe("/open, a link into one of the person's accounts", () => {
 
   it("offers the switch to another account the person belongs to, by that account's name", async () => {
     expect(await open(B)).toEqual({
+      kind: "switch",
       accountId: B,
       accountName: "Beta Ltd",
       activeName: "Alpha Ltd",
     });
   });
 
-  it("is a 404 for an account the person does not belong to", async () => {
-    const refused = await open("acct_gamma").catch((thrown: unknown) => thrown);
-    expect((refused as Response).status).toBe(404);
+  it("is a 404 for an account the person does not belong to, saying who is signed in and nothing of the account", async () => {
+    const refused = (await open("acct_gamma")) as { data: unknown; init: { status: number } };
+    expect(refused.init.status).toBe(404);
+    expect(refused.data).toEqual({ kind: "elsewhere", email: expect.any(String) });
   });
 });
 

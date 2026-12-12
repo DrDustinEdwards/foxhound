@@ -3,6 +3,14 @@ import { pagePathname } from "~/lib/nav/paths";
 /** Where a sign-in lands when nothing named a destination. */
 export const DEFAULT_NEXT_PATH = "/console";
 
+/** Where a browser holding a Stripe App install goes once someone signs in, to take it
+ *  (app/lib/stripe-app/held-install.server.ts). */
+export const HELD_INSTALL_PATH = "/stripe-app/installed";
+
+/** What the sign-in and sign-up pages say to someone sent there with an install held. */
+export const HELD_INSTALL_NOTE =
+  "Foxhound received the Stripe install you approved. Sign in or create an account to link it.";
+
 /**
  * /login's flag for a signed-in person who must sign in again
  * (signInAgainIfStale).

@@ -9,6 +9,7 @@ import "capsomer/banner.css";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout } from "capsomer/react/settings-row";
 import { MEMBER_ROLE } from "~/lib/auth";
+import { ADD_ACCOUNT_PATH } from "~/lib/nav/paths";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { listAccountConnections, listConnectionHealth } from "~/lib/settings/queries.server";
 import {
@@ -271,7 +272,7 @@ function StripeSection({
               );
             })}
             <div className="fh-stripe-foot">
-              <ButtonLink href="/connect/additional">Add Stripe account</ButtonLink>
+              <ButtonLink href={ADD_ACCOUNT_PATH}>Add Stripe account</ButtonLink>
             </div>
           </div>
         )}

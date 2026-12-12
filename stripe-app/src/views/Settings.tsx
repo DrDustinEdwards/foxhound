@@ -16,33 +16,32 @@ export const SETTINGS_PAGES = [
 /** settings: which Foxhound account this Stripe account is linked to, the way to link it, and where each setting
  *  lives in Foxhound. */
 const Settings = (context: ExtensionContextValue) => (
-  <SettingsView>
-    <LinkGate
-      context={context}
-      linked={(status) => (
-        <Box css={{ stack: "y", rowGap: "medium" }}>
-          <Box>
-            {status.accountName
-              ? `Linked to the Foxhound account “${status.accountName}”.`
-              : "Linked to your Foxhound account."}{" "}
-            Change how Foxhound works in Foxhound itself:
-          </Box>
-          <Box css={{ stack: "y", rowGap: "small" }}>
-            {SETTINGS_PAGES.map((page) => (
-              <Link
-                key={page.path}
-                href={accountPage(status.accountId, page.path)}
-                target="_blank"
-                external
-              >
-                {page.label}
-              </Link>
-            ))}
-          </Box>
+  <LinkGate
+    context={context}
+    frame={(body) => <SettingsView>{body}</SettingsView>}
+    linked={(status) => (
+      <Box css={{ stack: "y", rowGap: "medium" }}>
+        <Box>
+          {status.accountName
+            ? `Linked to the Foxhound account “${status.accountName}”.`
+            : "Linked to your Foxhound account."}{" "}
+          Change how Foxhound works in Foxhound itself:
         </Box>
-      )}
-    />
-  </SettingsView>
+        <Box css={{ stack: "y", rowGap: "small" }}>
+          {SETTINGS_PAGES.map((page) => (
+            <Link
+              key={page.path}
+              href={accountPage(status.accountId, page.path)}
+              target="_blank"
+              external
+            >
+              {page.label}
+            </Link>
+          ))}
+        </Box>
+      </Box>
+    )}
+  />
 );
 
 export default Settings;

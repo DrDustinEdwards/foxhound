@@ -1,7 +1,7 @@
 // Test helpers: a stand-in for Foxhound's backend, answering each /api/stripe-app/* path in turn.
 
 import { getMockContextProps } from "@stripe/ui-extension-sdk/testing";
-import { Button, Link } from "@stripe/ui-extension-sdk/ui";
+import { Button, SignInView } from "@stripe/ui-extension-sdk/ui";
 
 // Stripe's SDK types its testing matchers on jest.Matchers; vitest's expect gets them here.
 declare module "vitest" {
@@ -31,7 +31,6 @@ export function mockBackend(replies: Record<string, Reply[]>) {
 export const unlinked = (pendingEmail: string | null = null, livemode = true) => ({
   linked: false,
   livemode,
-  linkUrl: "https://foxhoundapp.com/connect",
   pendingEmail,
 });
 
@@ -109,14 +108,6 @@ export const dispute = {
   path: "/disputes/d_1",
 };
 
-/** The link whose text includes `label`, or null: a link out of the Dashboard is a Link, so it carries Stripe's external-link icon. */
-export function link<N extends { text: string }>(
-  wrapper: { findAll: (type: typeof Link) => N[] },
-  label: string,
-): N | null {
-  return wrapper.findAll(Link).find((node) => node.text.includes(label)) ?? null;
-}
-
 /** The rendered Button whose text holds the label, or null. */
 export function button<N extends { text: string }>(
   wrapper: { findAll: (type: typeof Button) => N[] },
@@ -133,3 +124,39 @@ export const review = {
   approvable: true,
   canApprove: true,
 };
+
+/** The view's SignInView, shown while the account is not linked; fails the test when there is none. */
+export function signInView(wrapper: { find: (type: typeof SignInView) => unknown }) {
+  const node = wrapper.find(SignInView) as {
+    props: {
+      description: string;
+      primaryAction?: { label: string; href?: string; target?: string };
+      secondaryAction: { label: string; href?: string; onPress: () => void };
+      footerContent: unknown;
+    };
+  } | null;
+  if (!node) throw new Error("no SignInView");
+  return node;
+}
+
+type RemoteNode = {
+  type?: string;
+  text?: string;
+  props: Record<string, unknown>;
+  children?: RemoteNode[];
+};
+
+/** A SignInView's footer: the Dashboard gets it as a fragment of remote components, outside the view's tree, so it is
+ *  walked here. Its text, and its first component of a type ("Banner", "Link", "Spinner"). */
+export function footer(view: ReturnType<typeof signInView>) {
+  const nodes: RemoteNode[] = [];
+  const walk = (node: RemoteNode) => {
+    nodes.push(node);
+    node.children?.forEach(walk);
+  };
+  walk(view.props.footerContent as RemoteNode);
+  return {
+    text: nodes.map((n) => n.text ?? "").join(""),
+    find: (type: string) => nodes.find((n) => n.type === type) ?? null,
+  };
+}

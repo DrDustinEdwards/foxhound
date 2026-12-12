@@ -28,6 +28,8 @@ const BACKUP_EXCLUDED_TABLES = [
   "oauth_grants",
   // A pending Stripe App link: the install's sealed OAuth tokens, held thirty minutes at most until the app confirms.
   "stripe_app_link_claims",
+  // A Stripe install approved before its person signed in: the same sealed tokens, held thirty minutes for that browser.
+  "stripe_app_held_installs",
 ] as const;
 
 /** Columns whose names read as credentials but are safe in a dump, each with the reason. */

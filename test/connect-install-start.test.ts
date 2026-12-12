@@ -1,4 +1,7 @@
 import type Database from "better-sqlite3";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -15,7 +18,8 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 vi.mock("~/lib/auth/session", () => ({ getSession: async () => harness.session }));
 
-const { action, loader } = await import("~/routes/auth/connect");
+const connectRoute = await import("~/routes/auth/connect");
+const { action, loader } = connectRoute;
 const { buildAppInstallUrl, installPlaces, isInstallPlace } =
   await import("~/lib/stripe-app/install");
 const { parseConnectState, CONNECT_ACTION } = await import("~/lib/stripe/connect-state");
@@ -37,7 +41,7 @@ beforeEach(() => {
   harness.db = db;
   sqlite
     .prepare(
-      "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES ('u_owner','O','o@t.test',0,0), ('u_member','M','m@t.test',0,0)",
+      "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES ('u_owner','O','o@t.test',0,0), ('u_member','M','m@t.test',0,0), ('u_none','N','n@t.test',0,0)",
     )
     .run();
   sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1','Acme',1000)").run();
@@ -105,6 +109,16 @@ describe("the install link", () => {
 });
 
 describe("Connect Stripe", () => {
+  it("sends a signed-out visitor to sign in and back to this page", async () => {
+    harness.session = null;
+    for (const fn of [loader, action]) {
+      const res = (await call(fn, {}, "?place=test")) as Response;
+      expect(res.headers.get("location")).toBe(
+        `/login?next=${encodeURIComponent("/connect?place=test")}`,
+      );
+    }
+  });
+
   it("sends an owner to the install link with a state held in a cookie", async () => {
     signIn("u_owner");
     const res = (await call(action, { STRIPE_APP_INSTALL_URL: INSTALL })) as Response;
@@ -174,20 +188,78 @@ describe("Connect Stripe", () => {
     expect(await call(loader, env)).toMatchObject({ testAccount: false });
   });
 
-  it("tells the page whether the link is set and whether an install is waiting on the app's confirm", async () => {
+  it("tells the page which install links are set", async () => {
     signIn("u_owner");
-    expect(await call(loader, { STRIPE_APP_INSTALL_URL: INSTALL }, "?installed=1")).toMatchObject({
+    expect(await call(loader, { STRIPE_APP_INSTALL_URL: INSTALL })).toMatchObject({
       places: ["live"],
-      installed: true,
-      appUrl: "https://dashboard.stripe.com/apps/installed/foxhound",
     });
-    // The link opens the app where it was installed; an id that is not a Stripe account's is dropped.
-    expect(await call(loader, {}, "?installed=1&stripe=acct_1Ab&test=1")).toMatchObject({
-      appUrl: "https://dashboard.stripe.com/acct_1Ab/test/apps/installed/foxhound",
-    });
-    expect(await call(loader, {}, "?installed=1&stripe=evil.example/x")).toMatchObject({
-      appUrl: "https://dashboard.stripe.com/apps/installed/foxhound",
-    });
-    expect(await call(loader, {})).toMatchObject({ places: [], installed: false });
+    expect(await call(loader, {})).toMatchObject({ places: [] });
+  });
+});
+
+const ALL_PLACES = {
+  STRIPE_APP_INSTALL_URL: INSTALL,
+  STRIPE_APP_TEST_INSTALL_URL: `${INSTALL}&mode=test`,
+  STRIPE_APP_SANDBOX_INSTALL_URL: `${INSTALL}&mode=sandbox`,
+};
+
+/** The page as the browser gets it, for the signed-in person and this query. */
+async function page(query = "") {
+  const Page = connectRoute.default as unknown as (props: {
+    loaderData: unknown;
+    actionData: undefined;
+  }) => ReactElement;
+  const loaderData = await call(loader, ALL_PLACES, query);
+  const Stub = createRoutesStub([
+    {
+      path: "/connect",
+      Component: () => createElement(Page, { loaderData, actionData: undefined }),
+    },
+  ]);
+  return renderToStaticMarkup(createElement(Stub, { initialEntries: ["/connect"] }));
+}
+
+/** The install buttons' places, in the order shown; the first is the primary one. */
+const buttons = (html: string) =>
+  [...html.matchAll(/<button value="(\w+)"[^>]*name="place"/g)].map((m) => m[1]);
+
+describe("the connect page", () => {
+  it("still offers test mode and a sandbox once the account holds a connection", async () => {
+    signIn("u_owner");
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c1','a1','acct_live','app',1,1,1000,1000)",
+      )
+      .run();
+    const html = await page();
+    expect(html).toContain("Stripe connected");
+    expect(buttons(html)).toEqual(["test", "sandbox"]);
+    expect(html).toContain("/connect?add=1");
+    // And for a test account that holds its test install: the other test places, and no live account to add to it.
+    sqlite.prepare("UPDATE stripe_connections SET livemode = 0").run();
+    const test = await page();
+    expect(buttons(test)).toEqual(["test", "sandbox"]);
+    expect(test).not.toContain("/connect?add=1");
+  });
+
+  it("puts the place the visitor came for first, and says which to choose", async () => {
+    signIn("u_owner");
+    expect(buttons(await page())).toEqual(["live", "test", "sandbox"]);
+    const html = await page("?place=sandbox");
+    expect(buttons(html)).toEqual(["sandbox", "live", "test"]);
+    expect(html).toMatch(/Installed it in test mode or a sandbox\? Choose that one/);
+    expect(buttons(await page("?place=elsewhere"))).toEqual(["live", "test", "sandbox"]);
+  });
+
+  it("offers a member and a person with no account the test places, which need no account of theirs", async () => {
+    signIn("u_member");
+    expect(buttons(await page())).toEqual(["test", "sandbox"]);
+    signIn("u_none");
+    const html = await page("?place=test");
+    expect(html).toContain("Name your account");
+    expect(buttons(html)).toEqual(["test", "sandbox"]);
+    const started = (await call(action, ALL_PLACES, "", "test")) as Response;
+    expect(new URL(started.headers.get("location")!).searchParams.get("mode")).toBe("test");
+    expect(sqlite.prepare("SELECT count(*) AS n FROM accounts").get()).toEqual({ n: 1 });
   });
 });

@@ -1,20 +1,18 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { OnboardingView } from "@stripe/ui-extension-sdk/ui";
 
-import { refusalMessage, LinkPanel } from "../components/LinkPanel";
+import { refusalMessage, LinkSignIn } from "../components/LinkPanel";
 import { useFoxhound } from "../lib/useFoxhound";
 
-type TaskStatus = "not-started" | "in-progress" | "complete";
-
-/** onboarding: the two steps to link Foxhound, shown right after install. Stripe closes it once linked. */
+/** onboarding: shown right after install. While the account is not linked, its step is Stripe's sign-in view
+ *  (docs.stripe.com/stripe-apps/patterns/onboarding-experience: "use the SignInView component as a step during
+ *  onboarding"); Stripe closes the view once linked. */
 const Onboarding = (context: ExtensionContextValue) => {
   const { state, ...link } = useFoxhound(context);
-  const status = state.kind === "ready" ? state.status : null;
-  const linked = status?.linked === true;
-  const asked = linked || (status?.linked === false && status.pendingEmail !== null);
-  const signIn: TaskStatus = asked ? "complete" : "in-progress";
-  const confirmStep: TaskStatus = linked ? "complete" : asked ? "in-progress" : "not-started";
-
+  if (state.kind === "ready" && !state.status.linked) {
+    return <LinkSignIn context={context} status={state.status} link={link} />;
+  }
+  const linked = state.kind === "ready";
   return (
     <OnboardingView
       title="Link Foxhound"
@@ -23,11 +21,14 @@ const Onboarding = (context: ExtensionContextValue) => {
       pending={state.kind === "loading"}
       error={state.kind === "failed" ? refusalMessage(state.error) : undefined}
       tasks={[
-        { title: "Sign in to Foxhound", status: signIn },
-        { title: "Confirm the link here", status: confirmStep },
+        {
+          title: "Sign in on foxhoundapp.com and approve the install",
+          status: linked ? "complete" : "in-progress",
+        },
+        { title: "Confirm the link here", status: linked ? "complete" : "not-started" },
       ]}
     >
-      {status && !status.linked ? <LinkPanel status={status} link={link} /> : null}
+      {null}
     </OnboardingView>
   );
 };

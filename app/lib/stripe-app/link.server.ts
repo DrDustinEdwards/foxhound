@@ -82,8 +82,8 @@ async function earlierTestAccount(env: Env, install: AppInstall, memberships: Me
 }
 
 /** The connection this account last held for this Stripe account in this mode, now disconnected. A reinstall takes
- *  it up again rather than adding a row, as a reconnect on the website does (connect-callback.ts): the failed
- *  payments, disputes and sequences recorded against it then reach Stripe through the new install. */
+ *  it up again rather than adding a row: the failed payments, disputes and sequences recorded against it then reach
+ *  Stripe through the new install. */
 async function earlierConnectionId(env: Env, accountId: string, install: AppInstall) {
   const [row] = await getDb(env)
     .select({ id: stripeConnections.id })

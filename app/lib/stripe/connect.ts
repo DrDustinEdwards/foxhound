@@ -1,41 +1,27 @@
-import {
-  STRIPE_AUDIT_SCOPE,
-  STRIPE_CONNECT_AUTHORIZE_URL,
-  STRIPE_CONNECT_SCOPE,
-} from "~/lib/stripe/constants";
+import { STRIPE_AUDIT_SCOPE, STRIPE_CONNECT_AUTHORIZE_URL } from "~/lib/stripe/constants";
 
 import { getStripe } from "./client";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-/** A redirect_uri registered with Stripe: /connect/callback for a merchant, /audit/callback for the audit. */
-function redirectUri(env: Env, path: "/connect/callback" | "/audit/callback"): string {
-  if (!env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is not set");
-  return `${env.BETTER_AUTH_URL}${path}`;
-}
+// Stripe Connect OAuth, kept for two things only: the anonymous audit's short-lived grant, and revoking the grants
+// of merchants who connected before the Stripe App (their connections keep working). A merchant connects through the
+// Stripe App install (app/lib/stripe-app/install.ts), never through Connect onboarding: Stripe's app review lists
+// "test links that go through Connect onboarding instead of app installation" as a reason to reject
+// (https://docs.stripe.com/stripe-apps/publish-app).
 
-export function buildConnectAuthorizeUrl(
-  env: Env,
-  state: string,
-  options: { scope?: string; redirectUri?: string } = {},
-): string {
+/** The audit flow's Connect authorize URL, returning to /audit/callback. */
+export function buildAuditAuthorizeUrl(env: Env, state: string): string {
   if (!env.STRIPE_CLIENT_ID) throw new Error("STRIPE_CLIENT_ID is not set");
+  if (!env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is not set");
   const params = new URLSearchParams({
     client_id: env.STRIPE_CLIENT_ID,
-    scope: options.scope ?? STRIPE_CONNECT_SCOPE,
+    scope: STRIPE_AUDIT_SCOPE,
     response_type: "code",
     state,
-    redirect_uri: options.redirectUri ?? redirectUri(env, "/connect/callback"),
+    redirect_uri: `${env.BETTER_AUTH_URL}/audit/callback`,
   });
   return `${STRIPE_CONNECT_AUTHORIZE_URL}?${params.toString()}`;
-}
-
-/** The audit flow's authorize URL, and the only caller that names STRIPE_AUDIT_SCOPE. */
-export function buildAuditAuthorizeUrl(env: Env, state: string): string {
-  return buildConnectAuthorizeUrl(env, state, {
-    scope: STRIPE_AUDIT_SCOPE,
-    redirectUri: redirectUri(env, "/audit/callback"),
-  });
 }
 
 export interface StripeOAuthResult {
@@ -71,26 +57,6 @@ export async function exchangeConnectCode(env: Env, code: string): Promise<Strip
     publishableKey: token.stripe_publishable_key ?? null,
     scope: token.scope ?? null,
   };
-}
-
-/** True when a merchant connection's granted scope is the one onboarding asks
- *  for. Here so the write scope is named in this module and nowhere else. */
-export function isMerchantConnectScope(scope: string | null): boolean {
-  return scope === STRIPE_CONNECT_SCOPE;
-}
-
-/** Best-effort display name for the connected account. Null on any failure. */
-export async function fetchConnectedAccountName(
-  env: Env,
-  stripeUserId: string,
-): Promise<string | null> {
-  try {
-    const account = await getStripe(env).accounts.retrieve(stripeUserId);
-    return account.business_profile?.name ?? account.settings?.dashboard?.display_name ?? null;
-  } catch {
-    // Non-fatal: the connection still works without a display name.
-    return null;
-  }
 }
 
 export interface DeauthorizeResult {
