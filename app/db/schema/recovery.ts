@@ -53,9 +53,9 @@ export const failedPayments = sqliteTable(
   (t) => [
     index("failed_payments_account_idx").on(t.accountId),
     index("failed_payments_invoice_idx").on(t.stripeInvoiceId),
-    // At most one ACTIVE failed_payment per invoice (one recovery sequence per invoice; invoice.payment_succeeded flips it to 'recovered'). Makes intake dedupe structural; the read-guard in webhooks/process.ts is a fast path, this is the backstop against a concurrent double-intake.
-    uniqueIndex("failed_payments_active_invoice_uq")
-      .on(t.stripeInvoiceId)
+    // At most one ACTIVE failed_payment per invoice per account (one recovery sequence per invoice; invoice.payment_succeeded flips it to 'recovered'). Makes intake dedupe structural; the read-guard in webhooks/process.ts is a fast path, this is the backstop against a concurrent double-intake. Per account, as the reads are: a Stripe account linked again to a new Foxhound account gets its own rows for the same invoices.
+    uniqueIndex("failed_payments_account_active_invoice_uq")
+      .on(t.accountId, t.stripeInvoiceId)
       .where(sql`${t.status} = 'active'`),
   ],
 );
@@ -204,7 +204,10 @@ export const winBackSequences = sqliteTable(
   },
   (t) => [
     index("win_back_sequences_account_idx").on(t.accountId),
-    uniqueIndex("win_back_sequences_subscription_uq").on(t.stripeSubscriptionId),
+    uniqueIndex("win_back_sequences_account_subscription_uq").on(
+      t.accountId,
+      t.stripeSubscriptionId,
+    ),
   ],
 );
 

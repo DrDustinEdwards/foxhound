@@ -8,6 +8,8 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 const harness = vi.hoisted(() => ({
   db: null as unknown,
   moneyWrites: 0,
+  /** Runs just before a batch commits: what a concurrent write landed in between. */
+  beforeCommit: null as null | (() => void),
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -18,6 +20,7 @@ vi.mock("~/db", async (importOriginal) => ({
 vi.mock("~/lib/money/execute", () => ({
   executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
     harness.moneyWrites += 1;
+    harness.beforeCommit?.();
     const batch = write.build(harness.db);
     try {
       await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
@@ -52,6 +55,7 @@ beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
   harness.moneyWrites = 0;
+  harness.beforeCommit = null;
   sqlite
     .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
     .run(ACCOUNT);
@@ -135,23 +139,22 @@ describe("a replayed deletion records none", () => {
   });
 
   it("the `applied` gate, reached through the index the pre-check cannot see", async () => {
-    // The pre-check is account-scoped but the subscription index is global, so a subscription held by
-    // another account passes the pre-check and collides at the index.
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acct_2', 'Other', 1000)")
-      .run();
-    sqlite
-      .prepare(
-        "INSERT INTO win_back_sequences (id, account_id, stripe_customer_id, stripe_subscription_id, customer_email, status, created_at) VALUES ('wb_other', 'acct_2', 'cus_9', 'sub_1', 'x@y.test', 'active', 1000)",
-      )
-      .run();
+    // A concurrent delivery of the same deletion lands its sequence after this one's pre-check, so this one
+    // passes the pre-check and collides at the (account, subscription) index.
+    harness.beforeCommit = () => {
+      sqlite
+        .prepare(
+          "INSERT INTO win_back_sequences (id, account_id, stripe_customer_id, stripe_subscription_id, customer_email, status, created_at) VALUES ('wb_race', ?, 'cus_1', 'sub_1', 'x@y.test', 'active', 1000)",
+        )
+        .run(ACCOUNT);
+    };
 
     const result = await processConnectedWebhook(env, deletedEvent("evt_1", "sub_1"), RECEIVED);
 
     expect(result).toEqual({ status: "duplicate" });
     expect(
       sqlite.prepare("SELECT id FROM win_back_sequences WHERE account_id = ?").all(ACCOUNT),
-    ).toEqual([]);
+    ).toEqual([{ id: "wb_race" }]);
     expect(outcomeRows()).toEqual([]);
   });
 

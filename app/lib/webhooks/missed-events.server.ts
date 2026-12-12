@@ -1,4 +1,4 @@
-import { and, isNotNull, isNull, notLike } from "drizzle-orm";
+import { and, eq, isNull, notLike } from "drizzle-orm";
 import { chunked, inList } from "@dustinedwards/site-runtime/d1";
 import type Stripe from "stripe";
 
@@ -86,18 +86,20 @@ async function querySweepConnections(env: Env) {
   return rows.filter(canReachConnection);
 }
 
-/** The ids in `ids` that Foxhound handled for an account. A claim with no account is an event that reached Foxhound
- *  while no connection could take it (processConnectedWebhook): seen, never handled, so still owed. */
-async function handledEventIds(env: Env, ids: string[]): Promise<Set<string>> {
+/** The ids in `ids` that Foxhound handled for `accountId`. Another account's claim does not count: a Stripe account
+ *  linked again to a new Foxhound account, the earlier one removed, is owed its history, though the earlier account
+ *  handled it. A claim with no account is an event that reached Foxhound while no connection could take it
+ *  (processConnectedWebhook): seen, never handled, so still owed. */
+async function handledEventIds(env: Env, accountId: string, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await getDb(env)
     .select({ id: webhookEvents.stripeEventId })
     .from(webhookEvents)
-    .where(and(inList(webhookEvents.stripeEventId, ids), isNotNull(webhookEvents.accountId)));
+    .where(and(inList(webhookEvents.stripeEventId, ids), eq(webhookEvents.accountId, accountId)));
   return new Set(rows.map((r) => r.id));
 }
 
-/** Drops the no-account claims on `ids`, so the replay's own claim, the one that carries the account, can commit. */
+/** Drops the no-account claims on `ids`: the replay's own claim, the one that carries the account, takes their place. */
 async function releaseUnroutedClaims(env: Env, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await getDb(env)
@@ -138,6 +140,7 @@ async function replayConnectionEvents(
   const flush = async () => {
     const handled = await handledEventIds(
       env,
+      conn.accountId,
       page.map((e) => e.id),
     );
     for (const e of page) if (!handled.has(e.id)) unhandled.push(e);

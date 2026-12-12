@@ -82,7 +82,8 @@ export const disputes = sqliteTable(
   },
   (t) => [
     index("disputes_account_idx").on(t.accountId),
-    uniqueIndex("disputes_stripe_dispute_uq").on(t.stripeDisputeId),
+    // Per account, as every read is: a Stripe account linked again to a new Foxhound account gets its own row.
+    uniqueIndex("disputes_account_stripe_dispute_uq").on(t.accountId, t.stripeDisputeId),
     check(
       "disputes_state_ck",
       sql`${t.state} in ('draft', 'pending_review', 'approved', 'submitted', 'resolved_won', 'resolved_lost', 'inquiry_closed')`,
@@ -117,7 +118,10 @@ export const disputeBalanceTransactions = sqliteTable(
   },
   (t) => [
     index("dispute_balance_transactions_dispute_idx").on(t.accountId, t.stripeDisputeId),
-    uniqueIndex("dispute_balance_transactions_bt_uq").on(t.stripeBalanceTransactionId),
+    uniqueIndex("dispute_balance_transactions_account_bt_uq").on(
+      t.accountId,
+      t.stripeBalanceTransactionId,
+    ),
     check("dispute_balance_transactions_kind_ck", sql`${t.kind} in ('withdrawn', 'reinstated')`),
   ],
 );
