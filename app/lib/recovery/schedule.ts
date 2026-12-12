@@ -90,6 +90,9 @@ export const RECOVERY_SCHEDULES: Record<DeclineCategory, ScheduledStep[]> = {
  *  customer whose card is declined at a checkout usually tries another card on the spot, and that payment going
  *  through ends the recovery before anything is sent. */
 const ONE_TIME_SCHEDULE: ScheduledStep[] = [EMAIL_DAY1, EMAIL_DAY3, EMAIL_DAY7];
+/** Hours from a one-time payment's intake to its first email: the first step's scheduled_at, less this, is when its
+ *  sequence started. */
+export const ONE_TIME_FIRST_STEP_HOURS = EMAIL_DAY1.offsetHours;
 
 export const WIN_BACK_SCHEDULE: { stepNumber: number; offsetHours: number }[] = [
   { stepNumber: 1, offsetHours: WINBACK_STEP1_HOURS },
@@ -101,7 +104,8 @@ export interface PlanRecoveryInput {
   failedPaymentId: string;
   accountId: string;
   declineCategory: DeclineCategory;
-  /** When the failure was detected; step scheduledAt = detectedAt + offset. */
+  /** The schedule anchor, step scheduledAt = detectedAt + offset: when Foxhound took the failure in, or when Stripe
+   *  gave up on it. Not when it failed (failed_payments.detected_at), which can be days earlier. */
   detectedAt: Date;
   /** failed_payments.kind, an invoice Stripe charges itself when absent. A one-time payment gets its own schedule,
    *  and any kind Foxhound may not charge a stored card for gets the category's schedule without its retries. */

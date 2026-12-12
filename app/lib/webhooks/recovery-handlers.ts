@@ -17,6 +17,7 @@ import {
 } from "~/lib/recovery/decline";
 import { buildCandidateUpsert, isInsideLeadWindow } from "~/lib/cron/expiring-cards";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
+import { stripeDate } from "~/lib/stripe/time";
 
 import {
   buildClaimOnlyBatch,
@@ -88,6 +89,9 @@ function invoiceClosed(status: string | null): boolean {
 }
 
 /** What every new failed payment's intake carries from the event that reported it. */
+/** Who and when a new failed payment is: it failed when Stripe recorded the failure (the event's created time), and
+ *  Foxhound took it in on receipt, which for a delivery Stripe retried or the history read when an account is linked
+ *  can be hours or days later. */
 export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
   return {
     claim: ctx.claim,
@@ -95,6 +99,9 @@ export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
     accountId: ctx.accountId,
     stripeConnectionId: ctx.connectionId,
     stripeEventId: ctx.event.id,
+    // Every Stripe event has a created time; receipt stands in only for an event built without one.
+    detectedAt: stripeDate(ctx.event.created as number | undefined) ?? ctx.receivedAt,
+    takenInAt: ctx.receivedAt,
   };
 }
 
@@ -128,7 +135,7 @@ export async function handleIntake(
   ctx: WebhookContext,
   intent: IntentOf<"intake">,
 ): Promise<WebhookOutcome> {
-  const { env, receivedAt, accountId, connectionId } = ctx;
+  const { env, accountId, connectionId } = ctx;
   // Per-invoice dedupe: Stripe emits one payment_failed per collection
   // attempt. The FIRST creates the row; a later one either promotes it out
   // of stripe_retrying or is a no-op claim.
@@ -167,7 +174,6 @@ export async function handleIntake(
         currency: intent.currency,
         paymentKind: intent.paymentKind,
         ...decline,
-        detectedAt: receivedAt,
         sequence: startSequence ? "start" : "wait",
       }),
     ),

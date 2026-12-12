@@ -129,6 +129,11 @@ export default [
   // only to a service token, so outside the admin shell's person check.
   route("admin/access-drift", "./routes/access-drift.ts"),
 
+  // A product's bare path goes to its dashboard (routes/product-home.ts).
+  route("disputes", "./routes/product-home.ts", { id: "disputes-home" }),
+  route("recovery", "./routes/product-home.ts", { id: "recovery-home" }),
+  route("intelligence", "./routes/product-home.ts", { id: "intelligence-home" }),
+
   // Admin: its own layout, Capsomer's AdminShell, behind Cloudflare Access, not the app shell (no merchant
   // session, account or demo cookie). admin-shell.tsx's middleware verifies Access's JWT and the ADMIN_EMAIL and
   // CO_OWNER_EMAILS roster (404 otherwise) before any admin loader runs.

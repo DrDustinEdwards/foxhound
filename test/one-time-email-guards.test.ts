@@ -1,4 +1,6 @@
 import { eq } from "drizzle-orm";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -6,10 +8,14 @@ import {
   CONNECTION_ID,
   type Db,
   NOW,
+  NOW_S,
   failed,
   harness,
+  paidLater,
   payments,
+  piEvent,
   pis,
+  processConnectedWebhook,
   recoveries,
   schema,
   seed,
@@ -22,6 +28,8 @@ import {
   SEND_RETRY_BACKOFF_MINUTES,
 } from "~/lib/constants";
 import { stepTookEffect } from "~/lib/recovery/step-state";
+import { heldReason } from "~/lib/recovery/held-reason.server";
+import { FailedPaymentStatusPill } from "~/components/failed-payment-status-pill";
 
 // Who a failed one-time payment's emails go to, and when they stop: the limits at intake (the recipient is whatever
 // the payer typed), the read of Stripe before each email, and the merchant's switch.
@@ -61,17 +69,56 @@ describe("who is never emailed about a failed one-time payment", () => {
     expect((await steps(db)).some((s) => s.result === null)).toBe(false);
   });
 
-  it("a recipient already being emailed about another one-time payment", async () => {
+  it("a recipient already being emailed about another one-time payment: this one waits its turn, with no steps", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method" };
     pis.pi_2 = { status: "requires_payment_method", amount: 3100 };
+    pis.pi_3 = { status: "requires_payment_method", amount: 4200 };
     await failed("pi_1", { receipt_email: "victim@example.com" });
     await failed("pi_2", { receipt_email: " Victim@Example.com", amount: 3100 });
     expect(await notEmailed(db, "pi_1")).toEqual({ status: "active", results: [null] });
-    expect(await notEmailed(db, "pi_2")).toEqual({
-      status: "failed_unrecovered",
-      results: ["email_skipped_recipient_limit"],
+    expect(await notEmailed(db, "pi_2")).toEqual({ status: "waiting", results: [] });
+    // Behind a payment already waiting, too, even once nobody is being emailed.
+    await db
+      .update(schema.failedPayments)
+      .set({ status: "cancelled" })
+      .where(eq(schema.failedPayments.stripeInvoiceId, "pi_1"));
+    await failed("pi_3", { receipt_email: "victim@example.com", amount: 4200 });
+    expect(await notEmailed(db, "pi_3")).toEqual({ status: "waiting", results: [] });
+  });
+
+  it("is shown as waiting or not emailed, with the reason, never as a failed payment", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    pis.pi_2 = { status: "requires_payment_method", amount: 3100 };
+    pis.pi_guest = { status: "requires_payment_method", amount: 4200 };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    await failed("pi_2", { receipt_email: "buyer@example.com", amount: 3100 });
+    await failed("pi_guest", { amount: 4200 });
+    const allSteps = await steps(db);
+    const shown = (await payments(db)).map((row) => {
+      const reason = heldReason(
+        row,
+        allSteps.filter((s) => s.failedPaymentId === row.id),
+      );
+      const pill = renderToStaticMarkup(
+        createElement(FailedPaymentStatusPill, { status: row.status, held: Boolean(reason) }),
+      );
+      return { id: row.stripeInvoiceId, reason, pill: pill.replace(/<[^>]+>/g, "") };
     });
+    expect(shown.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "pi_1", reason: null, pill: "Active" },
+      {
+        id: "pi_2",
+        reason: "Waiting: Foxhound is emailing this customer about another payment first",
+        pill: "Waiting",
+      },
+      {
+        id: "pi_guest",
+        reason: "Not emailed: the payment has no email address",
+        pill: "Not emailed",
+      },
+    ]);
   });
 
   it("a recipient already sent two one-time payment emails in the last day", async () => {
@@ -114,6 +161,107 @@ describe("who is never emailed about a failed one-time payment", () => {
         results: ["email_skipped_account_limit"],
       });
     }
+  });
+
+  it("anyone, once the account has started its hour's worth, counting failures read days late", async () => {
+    const db = await seed();
+    // The history read when an account is linked takes in failures dated days back; they start sequences now.
+    const twoDaysAgo = Math.floor(NOW.getTime() / 1000) - 2 * 86_400;
+    const burst = ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR + 2;
+    for (let i = 0; i < burst; i += 1) {
+      pis[`pi_${i}`] = { status: "requires_payment_method" };
+      await failed(`pi_${i}`, { receipt_email: `buyer${i}@example.com` }, twoDaysAgo);
+    }
+    expect((await payments(db)).filter((r) => r.status === "active")).toHaveLength(
+      ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR,
+    );
+  });
+});
+
+describe("a payment waiting its turn behind another of the same customer", () => {
+  const later = new Date(NOW.getTime() + 3 * HOUR_MS);
+  /** One recovery tick at `at`, with nothing else in the way. */
+  const tickAt = async (at: Date) => {
+    vi.useFakeTimers({ now: at, toFake: ["Date"] });
+    try {
+      return await runRecoveryTick({} as Env, {
+        runEmail: async () => ({}),
+        holdEmail: async () => false,
+        checkGuards: async () => ({ tickEnabled: true, accountEligible: true }),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+  const row = async (db: Db, id: string) => {
+    const [fp] = await payments(db).where(eq(schema.failedPayments.stripeInvoiceId, id));
+    const own = (await steps(db)).filter((s) => s.failedPaymentId === fp.id);
+    return { status: fp.status, steps: own };
+  };
+  const twoFailures = async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    pis.pi_2 = { status: "requires_payment_method", amount: 3100 };
+    pis.pi_3 = { status: "requires_payment_method", amount: 4200 };
+    const s = Math.floor(NOW.getTime() / 1000);
+    await failed("pi_1", { receipt_email: "buyer@example.com" }, s - 120);
+    await failed("pi_2", { receipt_email: "buyer@example.com", amount: 3100 }, s - 60);
+    await failed("pi_3", { receipt_email: "buyer@example.com", amount: 4200 }, s);
+    return db;
+  };
+
+  it("starts, oldest first, once the first is recovered, its first email an hour from then", async () => {
+    const db = await twoFailures();
+    expect((await row(db, "pi_2")).status).toBe("waiting");
+    await tickAt(later);
+    expect((await row(db, "pi_2")).status).toBe("waiting");
+    pis.pi_1.status = "succeeded";
+    await paidLater("pi_1");
+    expect((await row(db, "pi_1")).status).toBe("recovered");
+    const result = await tickAt(later);
+    expect(result.message).toContain("1 waiting started");
+    const started = await row(db, "pi_2");
+    expect(started.status).toBe("active");
+    expect(started.steps).toHaveLength(3);
+    expect(Math.min(...started.steps.map((s) => s.scheduledAt.getTime()))).toBe(
+      later.getTime() + HOUR_MS,
+    );
+    expect(await row(db, "pi_3")).toEqual({ status: "waiting", steps: [] });
+  });
+
+  it("starts once the first has run out of steps", async () => {
+    const db = await twoFailures();
+    // Every email of the first went out days ago.
+    await db
+      .update(schema.recoverySteps)
+      .set({ executedAt: new Date(NOW.getTime() - 3 * 86_400_000), result: "email_sent" });
+    await tickAt(later);
+    expect((await row(db, "pi_1")).status).toBe("failed_unrecovered");
+    expect((await row(db, "pi_2")).status).toBe("active");
+  });
+
+  it("keeps waiting while the customer has had today's emails, and starts once they allow it", async () => {
+    const db = await twoFailures();
+    await db
+      .update(schema.recoverySteps)
+      .set({ executedAt: new Date(later.getTime() - HOUR_MS), result: "email_sent" });
+    await tickAt(later);
+    expect((await row(db, "pi_1")).status).toBe("failed_unrecovered");
+    expect(await row(db, "pi_2")).toEqual({ status: "waiting", steps: [] });
+    await tickAt(new Date(later.getTime() + 86_400_000));
+    expect((await row(db, "pi_2")).status).toBe("active");
+  });
+
+  it("paid or canceled while it waits, it resolves as usual and is never emailed", async () => {
+    const db = await twoFailures();
+    pis.pi_2.status = "succeeded";
+    await paidLater("pi_2", { amount: 3100, amount_received: 3100 });
+    await processConnectedWebhook({} as Env, piEvent("canceled", "pi_3", {}, NOW_S + 60), NOW);
+    pis.pi_1.status = "succeeded";
+    await paidLater("pi_1");
+    await tickAt(later);
+    expect(await row(db, "pi_2")).toEqual({ status: "recovered", steps: [] });
+    expect(await row(db, "pi_3")).toEqual({ status: "cancelled", steps: [] });
   });
 });
 

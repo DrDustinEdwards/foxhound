@@ -72,12 +72,13 @@ const schema = await import("~/db/schema");
 function paymentFailed(
   eventId: string,
   nextPaymentAttempt: number | null,
-  opts: { declineCode?: string; invoiceId?: string } = {},
+  opts: { declineCode?: string; invoiceId?: string; created?: Date } = {},
 ): Stripe.Event {
   return {
     id: eventId,
     type: "invoice.payment_failed",
     account: "acct_connected_1",
+    ...(opts.created ? { created: Math.floor(opts.created.getTime() / 1000) } : {}),
     data: {
       object: {
         id: opts.invoiceId ?? INVOICE,
@@ -211,6 +212,23 @@ describe("Stripe has given up", () => {
     // Every offset hangs off the moment Stripe stopped, not the first failure.
     for (const step of planned) {
       expect(step.scheduledAt.getTime()).toBeGreaterThanOrEqual(STRIPE_GAVE_UP_AT.getTime());
+    }
+  });
+
+  it("a failure read days late is dated when it failed, and its sequence hangs off the moment it was read", async () => {
+    const db = await seed();
+    // The history read when an account is linked: Stripe gave up on FIRST_FAILURE, Foxhound reads it later.
+    await processConnectedWebhook(
+      {} as Env,
+      paymentFailed("evt_old", null, { created: FIRST_FAILURE }),
+      STRIPE_GAVE_UP_AT,
+    );
+    const [payment] = await payments(db);
+    expect(payment.detectedAt).toEqual(FIRST_FAILURE);
+    const planned = await steps(db);
+    expect(planned.length).toBeGreaterThan(0);
+    for (const step of planned) {
+      expect(step.scheduledAt.getTime()).toBeGreaterThan(STRIPE_GAVE_UP_AT.getTime());
     }
   });
 

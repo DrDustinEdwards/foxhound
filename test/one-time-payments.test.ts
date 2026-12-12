@@ -51,6 +51,21 @@ describe("a one-time payment fails", () => {
     expect(first).toBe(NOW.getTime() + HOUR_MS);
   });
 
+  it("read a day late is dated when it failed, and its first email still waits an hour from now", async () => {
+    const db = await seed();
+    const failedAt = NOW_S - 86_400;
+    pis.pi_1 = { status: "requires_payment_method" };
+    pis.pi_guest = { status: "requires_payment_method", amount: 3100 };
+    await failed("pi_1", { receipt_email: "buyer@example.com" }, failedAt);
+    await failed("pi_guest", { amount: 3100 }, failedAt);
+    const rows = await payments(db);
+    expect(rows.map((r) => r.detectedAt.getTime())).toEqual([failedAt * 1000, failedAt * 1000]);
+    const first = Math.min(...(await steps(db)).map((s) => s.scheduledAt.getTime()));
+    expect(first).toBe(NOW.getTime() + HOUR_MS);
+    const guest = rows.find((r) => r.stripeInvoiceId === "pi_guest");
+    expect(guest?.resolvedAt).toEqual(NOW);
+  });
+
   it("made in Checkout is the checkout kind, written to at the address the checkout collected, with its Payment Link", async () => {
     const db = await seed();
     pis.pi_co = {
@@ -101,6 +116,79 @@ describe("a one-time payment fails", () => {
       status: "ignored",
       reason: "payment_closed",
     });
+    expect(await payments(db)).toHaveLength(0);
+  });
+
+  // The history read when an account is linked (and any late delivery) sees the PaymentIntent as it is now: a
+  // Checkout Session that expired after the failed attempt has canceled it.
+  it("in a Payment Link checkout that has since expired is still taken in and emailed", async () => {
+    const db = await seed();
+    pis.pi_pl = {
+      status: "canceled",
+      cancellation_reason: "automatic",
+      session: {
+        customer_details: { email: "link@example.com" },
+        status: "expired",
+        payment_link: "plink_1",
+      },
+    };
+    expect(await failed("pi_pl")).toEqual({ status: "applied" });
+    const [row] = await payments(db);
+    expect(row.kind).toBe("checkout");
+    expect(row.status).toBe("active");
+    expect(row.stripePaymentLinkId).toBe("plink_1");
+    expect(row.customerEmail).toBe("link@example.com");
+    expect(await steps(db)).toHaveLength(3);
+  });
+
+  it("in a plain Checkout that has since expired is taken in only while there is a page to send the customer to", async () => {
+    const db = await seed();
+    const expired = (cancel_url: string | null) => ({
+      customer_details: { email: "shopper@example.com" },
+      status: "expired",
+      cancel_url,
+    });
+    pis.pi_back = { status: "canceled", session: expired("https://shop.example.com/cart") };
+    pis.pi_gone = { status: "canceled", session: expired(null), amount: 3100 };
+    pis.pi_off = {
+      status: "canceled",
+      session: { ...expired(null), payment_link: "plink_inactive" },
+      amount: 4200,
+    };
+    expect(await failed("pi_back")).toEqual({ status: "applied" });
+    for (const id of ["pi_gone", "pi_off"]) {
+      expect(await failed(id), id).toEqual({ status: "ignored", reason: "payment_closed" });
+    }
+    expect((await payments(db)).map((r) => r.stripeInvoiceId)).toEqual(["pi_back"]);
+  });
+
+  it("canceled by the merchant, or in a checkout already paid, opens nothing", async () => {
+    const db = await seed();
+    // A merchant can cancel a Checkout PaymentIntent themselves only once it is authorized (requires_capture).
+    pis.pi_void = {
+      status: "canceled",
+      cancellation_reason: "requested_by_customer",
+      session: {
+        customer_details: { email: "a@example.com" },
+        status: "expired",
+        payment_link: "plink_1",
+      },
+    };
+    pis.pi_done = {
+      status: "canceled",
+      session: {
+        customer_details: { email: "b@example.com" },
+        status: "complete",
+        payment_link: "plink_1",
+      },
+    };
+    pis.pi_api = { status: "canceled", cancellation_reason: "automatic" };
+    for (const id of ["pi_void", "pi_done", "pi_api"]) {
+      expect(await failed(id, { receipt_email: "a@example.com" }), id).toEqual({
+        status: "ignored",
+        reason: "payment_closed",
+      });
+    }
     expect(await payments(db)).toHaveLength(0);
   });
 

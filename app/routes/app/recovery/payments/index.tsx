@@ -57,6 +57,7 @@ import { resendDepsFor, triggerDepsFor } from "~/lib/recovery/manual-action-deps
 import { BULK_ACTION_CONFIRM_THRESHOLD, BULK_ACTION_MAX_PER_SUBMISSION } from "~/lib/constants";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
+import { heldReason } from "~/lib/recovery/held-reason.server";
 
 import type { Route } from "./+types/index";
 import {
@@ -103,26 +104,29 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const outreach = new Set(outreachIds);
 
   // Only what the page shows reaches the browser: no Stripe ids, and a note as whether there is one, since the row shows a "note" chip and not the note.
-  const payments = result.payments.map((p) => ({
-    id: p.id,
-    customerName: p.customerName,
-    customerEmail: p.customerEmail,
-    kindLine: kindLine(p),
-    planName: p.planName,
-    amountCents: p.amountCents,
-    currency: p.currency,
-    declineCategory: p.declineCategory,
-    declineCode: p.declineCode,
-    status: p.status,
-    detectedAt: p.detectedAt,
-    hasNote: Boolean(p.notes?.trim()),
-    outreach: outreach.has(p.stripeCustomerId),
-    priorFailures: priorFailureCount(previousFailureCounts[p.stripeCustomerId]),
-    steps: paymentStepSummary(
-      stepRows.filter((s) => s.failedPaymentId === p.id),
-      (stepType) => paymentStepLabel(p.declineCategory, stepType),
-    ),
-  }));
+  const payments = result.payments.map((p) => {
+    const stepsOf = stepRows.filter((s) => s.failedPaymentId === p.id);
+    return {
+      id: p.id,
+      customerName: p.customerName,
+      customerEmail: p.customerEmail,
+      kindLine: kindLine(p),
+      planName: p.planName,
+      amountCents: p.amountCents,
+      currency: p.currency,
+      declineCategory: p.declineCategory,
+      declineCode: p.declineCode,
+      status: p.status,
+      detectedAt: p.detectedAt,
+      hasNote: Boolean(p.notes?.trim()),
+      outreach: outreach.has(p.stripeCustomerId),
+      priorFailures: priorFailureCount(previousFailureCounts[p.stripeCustomerId]),
+      steps: paymentStepSummary(stepsOf, (stepType) =>
+        paymentStepLabel(p.declineCategory, stepType),
+      ),
+      heldNote: heldReason(p, stepsOf),
+    };
+  });
 
   // The status counts respect every filter but status itself.
   const pillCounts = tallyStatusCounts(summaryRows.map((r) => r.status));

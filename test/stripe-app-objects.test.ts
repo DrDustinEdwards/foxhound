@@ -182,6 +182,39 @@ describe("the Stripe App's detail panels", () => {
     expect(outcome({ stepType: "card_update", result: "card_updated" }).label).toBe("Card updated");
   });
 
+  it("reads a one-time payment held back from emails as not emailed, not as failed", async () => {
+    const db = await seeded();
+    await db.insert(failedPayments).values({
+      id: "fp_held",
+      accountId: "acc_1",
+      stripeEventId: "evt_held",
+      stripeInvoiceId: "pi_held",
+      stripeCustomerId: "cus_a",
+      customerEmail: "a@example.com",
+      amountCents: 5_700,
+      currency: "usd",
+      declineCategory: "soft",
+      status: "failed_unrecovered",
+      kind: "payment",
+      detectedAt: AT,
+      isRenewalNoise: false,
+    });
+    await db.insert(recoverySteps).values({
+      id: "s_held",
+      accountId: "acc_1",
+      failedPaymentId: "fp_held",
+      stepType: "email_day1",
+      stepNumber: 1,
+      scheduledAt: AT,
+      result: "email_skipped_recipient_limit",
+    });
+    const panel = await customerPanel(db, ACC_1, "cus_a");
+    expect(panel.recoveries.find((r) => r.id === "fp_held")).toMatchObject({
+      status: "failed_unrecovered",
+      statusLabel: "Not emailed",
+    });
+  });
+
   it("knows nothing of an invoice that never failed, or one another account worked", async () => {
     const db = await seeded();
     expect(await invoicePanel(db, ACC_1, "in_none")).toBeNull();

@@ -7,6 +7,7 @@ import { accounts, getDb } from "~/db";
 import {
   DAY_MS,
   FAILED_PAYMENT_STATUS_ACTIVE,
+  FAILED_PAYMENT_STATUS_WAITING,
   RECOVERABLE_FAILED_PAYMENT_STATUSES,
 } from "~/lib/constants";
 import { KIND_PAYMENT } from "~/lib/recovery/payment-kind";
@@ -71,7 +72,7 @@ export async function handleOneTimeFailed(
   if (await findOneTimeByPaymentIntent(env, accountId, intent.paymentIntentId)) {
     return notOurs(ctx, "duplicate_attempt");
   }
-  const failure = await readOneTimeFailure(env, connectionId, intent);
+  const failure = await readOneTimeFailure(env, connectionId, intent, receivedAt);
   if (failure.skip) return notOurs(ctx, failure.skip);
   const email = failure.email ?? "";
   const decline = bestDecline(intent.declineCode, failure.decline);
@@ -115,7 +116,6 @@ export async function handleOneTimeFailed(
       paymentKind: failure.kind,
       paymentLinkId: failure.paymentLinkId,
       ...decline,
-      detectedAt: receivedAt,
       sequence: start ? "start" : "none",
       notEmailed,
     }),
@@ -188,7 +188,8 @@ export async function handleOneTimePaid(
   });
 }
 
-// payment_intent.canceled: the merchant (or their integration) gave the payment up, so a live recovery for it stops.
+// payment_intent.canceled: the merchant (or their integration) gave the payment up, so a live recovery for it stops,
+// or one waiting its turn never starts.
 // Only for a payment made outside Checkout. A Checkout Session cancels its PaymentIntent when it expires, a day
 // after the customer left, and that customer can still be sent back to buy.
 export async function handleOneTimeCanceled(
@@ -197,7 +198,9 @@ export async function handleOneTimeCanceled(
 ): Promise<WebhookOutcome> {
   const { env, accountId } = ctx;
   const own = await findOneTimeByPaymentIntent(env, accountId, intent.paymentIntentId);
-  if (!own || own.kind !== KIND_PAYMENT || own.status !== FAILED_PAYMENT_STATUS_ACTIVE) {
+  const live =
+    own?.status === FAILED_PAYMENT_STATUS_ACTIVE || own?.status === FAILED_PAYMENT_STATUS_WAITING;
+  if (!own || own.kind !== KIND_PAYMENT || !live) {
     return notOurs(ctx, own ? "nothing_to_stop" : "no_failed_payment");
   }
   return stopRecovery(ctx, [own.id]);

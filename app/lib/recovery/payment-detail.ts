@@ -23,7 +23,9 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   email_skipped_checkout_closed: "Skipped: the checkout has closed",
   email_skipped_blocked: "Not emailed: Stripe blocked the payment",
   email_skipped_fraud_decline: "Not emailed: declined as suspected fraud",
-  email_skipped_recipient_limit: "Not emailed: this customer is already being emailed",
+  // The recipient's daily email limit, and before payments waited their turn, the one-at-a-time limit too.
+  email_skipped_recipient_limit:
+    "Not emailed: this customer was already being emailed about other payments",
   email_skipped_account_limit: "Not emailed: too many failed one-time payments in an hour",
   retry_succeeded: "Payment recovered",
   retry_card_declined: "Card declined",

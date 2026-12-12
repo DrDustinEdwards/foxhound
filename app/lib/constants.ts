@@ -43,6 +43,11 @@ export const FAILED_PAYMENT_STATUS_CANCELLED = "cancelled";
 /** Stripe's Smart Retries own this payment; Foxhound records it and plans nothing. The churn guard keys on this row. */
 export const FAILED_PAYMENT_STATUS_STRIPE_RETRYING = "stripe_retrying";
 
+/** A failed one-time payment waiting its turn: its customer is already being emailed about another one-time payment
+ *  (one at a time, webhooks/one-time-caps.ts), so it has no steps yet. The recovery tick starts it once that sequence
+ *  ends (cron/one-time-waiting.ts); a payment of it meanwhile recovers it as usual. */
+export const FAILED_PAYMENT_STATUS_WAITING = "waiting";
+
 /** Statuses of a live failed payment; one constant so the churn guard and intake dedupe widen together. */
 export const LIVE_FAILED_PAYMENT_STATUSES = [
   FAILED_PAYMENT_STATUS_ACTIVE,
@@ -52,6 +57,7 @@ export const LIVE_FAILED_PAYMENT_STATUSES = [
 /** Statuses a late invoice.payment_succeeded may still recover from: a customer who pays after exhaustion or "Stop recovery" has genuinely paid. */
 export const RECOVERABLE_FAILED_PAYMENT_STATUSES = [
   FAILED_PAYMENT_STATUS_ACTIVE,
+  FAILED_PAYMENT_STATUS_WAITING,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
   FAILED_PAYMENT_STATUS_CANCELLED,
   FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
