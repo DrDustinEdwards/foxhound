@@ -50,11 +50,7 @@ function constraintName(err: unknown): string {
  *  them (table.column, composites joined by ", "); a unique index a money batch relies on for exactly-once is added here. */
 const REPLAY_KEYS: ReadonlySet<string> = new Set([
   "outcomes.idempotency_key",
-  // A claim with no account, once per event.
   "webhook_events.stripe_event_id",
-  // The keys on a Stripe id are per account (migration 0110), so a Stripe account linked again to a new Foxhound
-  // account can take its history.
-  "webhook_events.stripe_event_id, webhook_events.account_id",
   "billing_invoices.idempotency_key",
   "billing_line_items.recovered_payment_id",
   "billing_line_items.dispute_id",
@@ -62,14 +58,23 @@ const REPLAY_KEYS: ReadonlySet<string> = new Set([
   "engagement_events.idempotency_key",
   "email_sends.idempotency_key",
   "account_first_creations.user_id",
+  "failed_payments.stripe_invoice_id",
+  "disputes.stripe_dispute_id",
+  "dispute_balance_transactions.stripe_balance_transaction_id",
+  "dispute_approvals.dispute_id",
+  "early_fraud_warnings.account_id, early_fraud_warnings.stripe_warning_id",
+  "subscription_changes.stripe_event_id, subscription_changes.kind",
+  "win_back_sequences.stripe_subscription_id",
+  "customer_context.account_id, customer_context.stripe_customer_id",
+  // The same keys per account, as migration 0110 makes them, so a Stripe account linked again to a new Foxhound account
+  // can take its history. The single-id names above stay too, so a replay reads as one on either side of 0110 (it is
+  // run by hand, so code and schema can meet in either order).
+  "webhook_events.stripe_event_id, webhook_events.account_id",
   "failed_payments.account_id, failed_payments.stripe_invoice_id",
   "disputes.account_id, disputes.stripe_dispute_id",
   "dispute_balance_transactions.account_id, dispute_balance_transactions.stripe_balance_transaction_id",
-  "dispute_approvals.dispute_id",
-  "early_fraud_warnings.account_id, early_fraud_warnings.stripe_warning_id",
   "subscription_changes.account_id, subscription_changes.stripe_event_id, subscription_changes.kind",
   "win_back_sequences.account_id, win_back_sequences.stripe_subscription_id",
-  "customer_context.account_id, customer_context.stripe_customer_id",
 ]);
 
 function isReplayConstraintError(err: unknown): boolean {
