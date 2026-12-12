@@ -4,7 +4,7 @@
 // account. A Stripe App install has no Connect grant to revoke (deauthorize-retry.server.ts), so nothing is called at
 // Stripe: the app stays installed in that Stripe account until the merchant uninstalls it there.
 
-import { and, eq, exists, isNull, ne, not, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, isNull, ne, not, or, sql, type SQL } from "drizzle-orm";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import {
@@ -66,6 +66,39 @@ export async function isRemovableTestAccount(db: Db, accountId: string): Promise
     .where(removableTestAccountWhere(db, accountId))
     .limit(1);
   return rows.length > 0;
+}
+
+export interface RemovableTestAccountDetails {
+  stripeAccountId: string;
+  connected: boolean;
+  createdAt: Date | null;
+}
+
+/** What the removal question names, so an account is told apart from others of the same name: its newest Stripe
+ *  connection's account id, whether that connection is still connected, and when the account was made. Null when the
+ *  account is not a removable test account. */
+export async function removableTestAccountDetails(
+  db: Db,
+  accountId: string,
+): Promise<RemovableTestAccountDetails | null> {
+  if (!(await isRemovableTestAccount(db, accountId))) return null;
+  const [row] = await db
+    .select({
+      stripeAccountId: stripeConnections.stripeUserId,
+      disconnectedAt: stripeConnections.disconnectedAt,
+      createdAt: accounts.createdAt,
+    })
+    .from(stripeConnections)
+    .innerJoin(accounts, eq(accounts.id, stripeConnections.accountId))
+    .where(eq(stripeConnections.accountId, accountId))
+    .orderBy(desc(stripeConnections.connectedAt))
+    .limit(1);
+  if (!row) return null;
+  return {
+    stripeAccountId: row.stripeAccountId,
+    connected: row.disconnectedAt === null,
+    createdAt: row.createdAt,
+  };
 }
 
 /** True while `userId` actively owns `accountId` and it is still a removable test account, as SQL the write re-checks. */

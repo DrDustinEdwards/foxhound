@@ -31,7 +31,10 @@ import { cancelMerchant } from "~/lib/admin/merchant-cancel.server";
 import { getBetterAuth, getSession, listMemberships, setSessionActiveAccount } from "~/lib/auth";
 import type { AuthContext } from "~/lib/auth/context";
 import { ownedAccountNames } from "~/lib/auth/deletion-copy";
-import { isRemovableTestAccount, removeTestAccount } from "~/lib/auth/remove-test-account.server";
+import {
+  removableTestAccountDetails,
+  removeTestAccount,
+} from "~/lib/auth/remove-test-account.server";
 import { accountFormAction } from "@dustinedwards/site-runtime/sign-in-form";
 import { MEMBER_ROLE } from "~/lib/auth/roles";
 import { isThemeChoice } from "capsomer/theme-server";
@@ -80,8 +83,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // Whether the owner may remove this account as a test account (lib/auth/remove-test-account.server.ts).
     removableTestAccount:
       auth.membership.role === MEMBER_ROLE.OWNER && !auth.isDemo && !auth.viewingAs
-        ? await isRemovableTestAccount(db, accountId)
-        : false,
+        ? await removableTestAccountDetails(db, accountId)
+        : null,
     // The demo saves nothing, the theme included (lib/settings/theme-choice.ts).
     isDemo: auth.isDemo,
   };
@@ -339,7 +342,9 @@ export default function AccountSettings({ loaderData, actionData }: Route.Compon
             <DangerZone
               cancelledAt={cancelledAt}
               isOwner={isOwner}
-              removableTestAccount={removableTestAccount ? { name: account.name } : null}
+              removableTestAccount={
+                removableTestAccount ? { name: account.name, ...removableTestAccount } : null
+              }
               ownedAccountNames={ownedAccountNames}
               result={result}
             />

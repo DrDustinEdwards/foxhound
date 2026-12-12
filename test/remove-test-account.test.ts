@@ -12,7 +12,7 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-const { removeTestAccount, isRemovableTestAccount } =
+const { removeTestAccount, isRemovableTestAccount, removableTestAccountDetails } =
   await import("~/lib/auth/remove-test-account.server");
 const { listMemberships } = await import("~/lib/auth/account");
 
@@ -189,5 +189,14 @@ describe("removing a test account", () => {
     expect(await remove("user_1", "test_a")).toEqual({ status: "removed" });
     expect(await remove("user_1", "test_a")).toEqual({ status: "already_removed" });
     expect(await remove("user_2", "test_a")).toEqual({ status: "not_owner" });
+  });
+
+  it("names a removable account by its Stripe account and whether it is connected, and nothing for any other", async () => {
+    expect(await removableTestAccountDetails(harness.db as never, "test_a")).toEqual({
+      stripeAccountId: "acct_stripe_test_a_0",
+      connected: true,
+      createdAt: new Date(0),
+    });
+    expect(await removableTestAccountDetails(harness.db as never, "live_a")).toBeNull();
   });
 });
