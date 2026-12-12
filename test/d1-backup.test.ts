@@ -1,7 +1,9 @@
-import { CREDENTIAL_COLUMN } from "@dustinedwards/d1-dump";
+import { BackupIncomplete, CREDENTIAL_COLUMN } from "@dustinedwards/d1-dump";
 import { describe, expect, it } from "vitest";
 
 import { d1BackupStatus, runD1Backup } from "~/lib/backup/d1-backup";
+
+import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
 
 describe("the nightly dump's credential check on stripe_connections", () => {
   it("passes the publishable key (public by design, shown to every customer's browser) and still stops the access token", () => {
@@ -49,5 +51,36 @@ describe("runD1Backup and d1BackupStatus without a bucket", () => {
     );
     expect(status.warning).toMatch(/30h ago/);
     expect(status.age_hours).toBeGreaterThan(26);
+  });
+});
+
+describe("the nightly dump over the schema every migration builds", () => {
+  // The credential check runs before the first write, so a bucket whose put
+  // refuses shows the check passed: the run got as far as writing the dump.
+  const reached = async () => {
+    throw new Error("reached the dump");
+  };
+  const refusingBucket = {
+    put: reached,
+    createMultipartUpload: reached,
+    get: async () => null,
+    head: async () => null,
+    list: async () => ({ objects: [], delimitedPrefixes: [], truncated: false }),
+    delete: async () => undefined,
+  };
+  const run = (sqlite: ReturnType<typeof createInMemoryDb>["sqlite"]) =>
+    runD1Backup({ DB: d1Over(sqlite), BACKUPS: refusingBucket } as unknown as Env, new Date());
+
+  it("holds no credential-looking column outside an excluded table or the allow list", async () => {
+    const { sqlite } = createInMemoryDb();
+    const failure: unknown = await run(sqlite).catch((error: unknown) => error);
+    expect(failure instanceof BackupIncomplete ? failure.problems : []).toEqual([]);
+    expect(failure).toMatchObject({ message: "reached the dump" });
+  });
+
+  it("refuses a new table with a token column, so the check above is live", async () => {
+    const { sqlite } = createInMemoryDb();
+    sqlite.exec("CREATE TABLE later_feature (id TEXT PRIMARY KEY, refresh_token TEXT)");
+    await expect(run(sqlite)).rejects.toThrow(/later_feature has credential-looking column/);
   });
 });
