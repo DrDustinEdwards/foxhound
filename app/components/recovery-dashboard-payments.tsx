@@ -9,7 +9,7 @@ import type { RecoveryDashboardWindow } from "~/lib/dashboard/recovery-window.se
 import { declineLabel, type PaymentStepSummary } from "~/lib/dashboard/recovery-dashboard";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
-import { customerLine } from "~/lib/recovery/payment-kind";
+import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 import { PaymentSubLines } from "./payment-sub-lines";
 import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
 
@@ -111,7 +111,7 @@ export function PaymentsTable({
                           <span className="fh-medium fh-text">{who}</span>
                           {prior > 0 ? <Pill tone="warn">{prior + 1}x failure</Pill> : null}
                         </span>
-                        <PaymentSubLines payment={p} />
+                        <PaymentSubLines payment={{ ...p, kindLine: kindLine(p) }} />
                       </th>
                       <td data-label="Amount" className="fh-nowrap fh-mono">
                         {formatMoney(p.amountCents, p.currency)}

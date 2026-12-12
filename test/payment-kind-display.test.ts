@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { countFailuresByCustomer } from "~/lib/recovery/dashboard-queries.server";
 import {
   customerLine,
+  kindLine,
   paymentKindLabel,
   recoveryPlanWords,
   stripeCustomerUrl,
@@ -18,9 +19,17 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // What each screen says about a failed payment of each kind.
 
 describe("payment kind wording", () => {
-  it("names a known kind by its label, and an unknown one as itself", () => {
-    expect(paymentKindLabel("payment")).toBe("One-time payment");
-    expect(paymentKindLabel("later_kind")).toBe("later_kind");
+  it("names a known kind by its label, a Payment Link's checkout as one, and an unknown kind as itself", () => {
+    const label = (kind: string, stripePaymentLinkId: string | null = null) =>
+      paymentKindLabel({ kind, stripePaymentLinkId });
+    expect(label("payment")).toBe("One-time payment");
+    expect(label("checkout")).toBe("Checkout payment");
+    expect(label("checkout", "plink_1")).toBe("Payment Link payment");
+    expect(label("later_kind")).toBe("later_kind");
+    expect(kindLine({ kind: "invoice", stripePaymentLinkId: null })).toBeNull();
+    expect(kindLine({ kind: "checkout", stripePaymentLinkId: "plink_1" })).toBe(
+      "Payment Link payment",
+    );
   });
 
   it("says retries only for an invoice Stripe charges itself", () => {

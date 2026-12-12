@@ -4,7 +4,8 @@
 export const KIND_INVOICE = "invoice";
 /** An invoice the customer pays by hand (collection_method send_invoice): emails that open Stripe's page for it. */
 export const KIND_HAND_PAID_INVOICE = "hand_paid_invoice";
-/** A one-time payment made in Stripe Checkout or a Payment Link: emails that reopen that checkout. */
+/** A one-time payment made in Stripe Checkout or a Payment Link (failed_payments.stripe_payment_link_id says which):
+ *  emails that reopen that checkout. */
 export const KIND_CHECKOUT = "checkout";
 /** Any other one-time payment: emails that open a page finishing the same PaymentIntent. */
 export const KIND_PAYMENT = "payment";
@@ -36,9 +37,22 @@ const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
   [KIND_PAYMENT]: "One-time payment",
 };
 
-/** The kind's plain label; an unknown value reads as itself rather than as a wrong kind. */
-export function paymentKindLabel(kind: string): string {
-  return PAYMENT_KIND_LABELS[kind as PaymentKind] ?? kind;
+/** The payment's plain label: a checkout that came from a Payment Link is called that, and an unknown kind reads as
+ *  itself rather than as a wrong kind. */
+export function paymentKindLabel(payment: {
+  kind: string;
+  stripePaymentLinkId: string | null;
+}): string {
+  if (payment.kind === KIND_CHECKOUT && payment.stripePaymentLinkId) return "Payment Link payment";
+  return PAYMENT_KIND_LABELS[payment.kind as PaymentKind] ?? payment.kind;
+}
+
+/** The payment's label as a line under its customer, null for a subscription invoice, which most payments are. */
+export function kindLine(payment: {
+  kind: string;
+  stripePaymentLinkId: string | null;
+}): string | null {
+  return payment.kind === KIND_INVOICE ? null : paymentKindLabel(payment);
 }
 
 /** What Foxhound does about a failure of this kind: only an invoice Stripe charges itself has a card to retry. */

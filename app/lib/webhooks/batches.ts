@@ -116,6 +116,8 @@ export interface IntakeBatchInput {
   declineCategory: DeclineCategory;
   /** What failed (failed_payments.kind). Only an invoice Stripe charges itself is planned with retries. */
   paymentKind: PaymentKind;
+  /** The Payment Link a checkout payment came from (failed_payments.stripe_payment_link_id). */
+  paymentLinkId?: string | null;
   /** When Foxhound first saw this payment fail. Recorded once and never moved,
    *  including when the sequence is planned later: the dashboard measures
    *  days-to-recover and failures-per-day from it, so moving it would rewrite
@@ -167,6 +169,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     processorPaymentId: input.invoiceId,
     processorCustomerId: input.customerId,
     kind: input.paymentKind,
+    stripePaymentLinkId: input.paymentLinkId ?? null,
     ...input.chargeFacts,
   });
   if (input.sequence !== "start" && !input.notEmailed) return [claim, fpInsert];

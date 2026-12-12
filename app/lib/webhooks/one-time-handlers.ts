@@ -113,6 +113,7 @@ export async function handleOneTimeFailed(
       amountCents: intent.amountCents,
       currency: intent.currency,
       paymentKind: failure.kind,
+      paymentLinkId: failure.paymentLinkId,
       ...decline,
       detectedAt: receivedAt,
       sequence: start ? "start" : "none",

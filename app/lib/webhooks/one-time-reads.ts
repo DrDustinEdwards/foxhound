@@ -34,6 +34,8 @@ type OneTimeFailure =
   | {
       skip: null;
       kind: PaymentKind;
+      /** The Payment Link the Checkout Session came from, null for any other payment. */
+      paymentLinkId: string | null;
       customerId: string | null;
       email: string | null;
       name: string | null;
@@ -84,6 +86,7 @@ export async function readOneTimeFailure(
   return {
     skip: null,
     kind: session ? KIND_CHECKOUT : KIND_PAYMENT,
+    paymentLinkId: asId(session?.payment_link),
     customerId,
     email,
     name,

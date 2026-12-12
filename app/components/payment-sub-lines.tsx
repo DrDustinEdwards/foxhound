@@ -1,7 +1,7 @@
-import { KIND_INVOICE, NO_CUSTOMER_EMAIL, paymentKindLabel } from "~/lib/recovery/payment-kind";
+import { NO_CUSTOMER_EMAIL } from "~/lib/recovery/payment-kind";
 
 /** The small lines under a payment's customer: the email (or that there is none), the kind of
- *  payment when it is not a subscription invoice, and the plan. */
+ *  payment when it is not a subscription invoice (kindLine), and the plan. */
 export function PaymentSubLines({
   payment: p,
   spaced = false,
@@ -9,7 +9,7 @@ export function PaymentSubLines({
   payment: {
     customerEmail: string;
     customerName: string | null;
-    kind: string;
+    kindLine: string | null;
     planName: string | null;
   };
   /** Adds the gap the payments list puts above each line. */
@@ -21,7 +21,7 @@ export function PaymentSubLines({
   return (
     <>
       {email ? <span className={`${line} fh-break`}>{email}</span> : null}
-      {p.kind !== KIND_INVOICE ? <span className={line}>{paymentKindLabel(p.kind)}</span> : null}
+      {p.kindLine ? <span className={line}>{p.kindLine}</span> : null}
       {p.planName ? <span className={line}>{p.planName}</span> : null}
     </>
   );

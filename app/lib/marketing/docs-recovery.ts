@@ -45,7 +45,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
               "When the card a customer tries on the invoice is declined, emails them a link that opens Stripe's own page for that invoice. Foxhound never charges a card for these.",
             ],
             [
-              "Checkout payment",
+              "Checkout payment or Payment Link payment",
               "A one-time payment in Stripe Checkout or a Payment Link.",
               "When a card is declined and the customer leaves without paying, emails a link back to that checkout. It is the same session while it is open. Afterwards it is the Payment Link or your own return page.",
             ],

@@ -43,6 +43,7 @@ function fakeRow(overrides: Partial<FailedPaymentRow> = {}): FailedPaymentRow {
     stripeConnectionId: null,
     isRenewalNoise: false,
     kind: "invoice",
+    stripePaymentLinkId: null,
     refundSignalAt: null,
     refundSignalCents: null,
     disputeSignalAt: null,

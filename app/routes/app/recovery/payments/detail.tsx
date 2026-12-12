@@ -320,7 +320,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
                   Copy the customer's payment link
                 </CopyButton>
               ) : null}
-              <span>&middot; {paymentKindLabel(failedPayment.kind)}</span>
+              <span>&middot; {paymentKindLabel(failedPayment)}</span>
               {failedPayment.planName ? <span>&middot; {failedPayment.planName}</span> : null}
             </div>
           </div>
