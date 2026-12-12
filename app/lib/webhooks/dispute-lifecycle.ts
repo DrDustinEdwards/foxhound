@@ -23,7 +23,9 @@ import {
 const OPEN_ONLY = notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]);
 
 /** One insert per balance transaction, a redelivery or a later event carrying
- *  the same transaction adding nothing (the unique index on its Stripe id). */
+ *  the same transaction adding nothing (the unique index on its Stripe id). No
+ *  conflict target, so it holds whether that index is on the id alone or, from
+ *  migration 0110, on the account and the id. */
 function buildFundsInserts(
   db: Db,
   input: {
@@ -47,7 +49,7 @@ function buildFundsInserts(
         occurredAt: f.occurredAt,
         createdAt: input.recordedAt,
       })
-      .onConflictDoNothing({ target: disputeBalanceTransactions.stripeBalanceTransactionId }),
+      .onConflictDoNothing(),
   );
 }
 
