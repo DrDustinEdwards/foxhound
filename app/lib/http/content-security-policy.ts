@@ -4,9 +4,11 @@
 //    A stored edge page gets a fresh nonce per reader (renewNonce), so no two readers share one.
 //  - style-src has no 'unsafe-inline' for elements; style="" attributes are allowed (style-src-attr), and the
 //    two inline <style> elements are trusted by hash (inline-styles.ts).
-//  - form-action is 'self' plus Stripe Checkout and Connect: a native POST before hydration (or with no JS)
-//    that redirects to Stripe is a form navigation, which Chromium checks against form-action. Pass the same
-//    `formTargets` to site-runtime's checkSecurityHeaders.
+//  - form-action is 'self' plus the Stripe origins a native POST redirects to: Checkout, Connect, the Marketplace
+//    install link (/connect before hydration or with no JS), and the Dashboard, where the Stripe App's approve
+//    page (/stripe-app/authorize) and the held-install page (/stripe-app/installed) send the person back. A POST
+//    that redirects is a form navigation, which Chromium checks against form-action and cancels outside it. Pass
+//    the same `formTargets` to site-runtime's checkSecurityHeaders.
 //  - No external origins except Cloudflare's own: Turnstile (script and frame) and the Web Analytics beacon
 //    (reports to this origin's /cdn-cgi/rum, so connect-src stays 'self'). Fonts are self-hosted. The ONE
 //    exception is the customer page /p/:token, which mounts Stripe's Payment Element for a failed one-time
@@ -41,7 +43,12 @@ const SITE = {
   cloudflareWebAnalytics: true,
   // The post players a page may frame, loaded only on the reader's click; `embeds` delegates their features in Permissions-Policy.
   embeds: true,
-  formTargets: ["https://checkout.stripe.com", "https://connect.stripe.com"],
+  formTargets: [
+    "https://checkout.stripe.com",
+    "https://connect.stripe.com",
+    "https://marketplace.stripe.com",
+    "https://dashboard.stripe.com",
+  ],
   // Enforced: a string never reaches an injection sink, and only the shared policy names exist.
   trustedTypes: TRUSTED_TYPES_NAMES,
 } as const;
