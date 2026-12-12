@@ -262,8 +262,13 @@ function ordered(places: InstallPlace[], hint: InstallPlace | null): InstallPlac
   return hint && places.includes(hint) ? [hint, ...places.filter((p) => p !== hint)] : places;
 }
 
-const WHICH_PLACE =
-  "Choose where you installed Foxhound in Stripe. Installed it in test mode or a sandbox? Choose that one, not Connect Stripe: Foxhound links it to a test account of its own that sends no emails and bills nothing.";
+/** Which button to press. "Not Connect Stripe" only where that button is offered: a test account and a member see the
+ *  test places alone, and a sentence about a button they cannot see sends them looking for it. */
+function whichPlace(offered: InstallPlace[]): string {
+  return offered.includes("live")
+    ? "Choose where you installed Foxhound in Stripe. Installed it in test mode or a sandbox? Choose that one, not Connect Stripe: Foxhound links it to a test account of its own that sends no emails and bills nothing."
+    : "Choose where you installed Foxhound in Stripe: test mode or a sandbox. Each links to a test account that sends no emails and bills nothing.";
+}
 
 export default function Connect({ loaderData, actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
@@ -380,7 +385,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
             <p className="fh-center fh-small fh-quiet">{TEST_ACCOUNT_MESSAGE}</p>
           ) : null}
           {offered.length > 1 ? (
-            <p className="fh-connect-try fh-small fh-quiet">{WHICH_PLACE}</p>
+            <p className="fh-connect-try fh-small fh-quiet">{whichPlace(offered)}</p>
           ) : null}
           {offered.length > 0 ? (
             <PlaceButtons places={ordered(offered, loaderData.hint)} busy={busy} />
