@@ -45,7 +45,7 @@ export default function ContactPage() {
                 payment ID (<code className="fh-mono">pi_</code>).
               </li>
               <li>
-                For a dispute, its Stripe dispute ID (<code className="fh-mono">dp_</code>).
+                For a dispute, its Stripe dispute ID (<code className="fh-mono">du_</code>).
               </li>
             </ul>
           </div>

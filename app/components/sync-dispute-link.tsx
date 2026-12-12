@@ -25,7 +25,7 @@ export const SYNC_RESULT_MESSAGES: Record<string, SyncDisputeResult> = {
   // Not an error. Either this import already ran or the webhook got there
   // first; both mean the dispute is on the books exactly once.
   already_imported: { ok: true, message: "That dispute is already imported." },
-  invalid_id: { ok: false, message: 'Stripe dispute IDs start with "dp_".' },
+  invalid_id: { ok: false, message: 'Stripe dispute IDs start with "du_" or "dp_".' },
   disputes_disabled: {
     ok: false,
     message: "Turn on Disputes in Settings before importing a dispute.",
@@ -89,7 +89,7 @@ export function SyncDisputeLink({
                 id="sync_dispute_id"
                 name="stripe_dispute_id"
                 type="text"
-                placeholder="dp_..."
+                placeholder="du_..."
                 value={disputeId}
                 onChange={(e) => setDisputeId(e.target.value)}
                 disabled={syncing}
