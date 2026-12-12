@@ -163,14 +163,15 @@ export async function action(args: Route.ActionArgs) {
 // The access-disclosure panel, on the screen where a merchant grants the connection. The lines are fixed as copy, never by narrowing the scope:
 // - The read line is the wider one: Foxhound reads every customer, subscription, invoice and charge (intelligence/sync.server.ts), failed one-time payments, disputes and payment methods.
 // - No "Register a webhook to receive payment events": Foxhound never calls webhookEndpoints.create on a connected account; Connect events reach one platform-level endpoint.
-// - The "can do" list names every write the grant is used for: retrying an invoice, setting a customer's default payment method (card-update/service.ts), opening a subscription-mode Stripe checkout for a win-back customer who chooses to resubscribe (createResubscribeSession), submitting dispute evidence a person approved (disputes/submission.ts), closing a dispute the merchant chose to accept (disputes/accept.server.ts), and refunding a charge the merchant chose to refund after an early fraud warning (disputes/fraud-warnings.server.ts).
-// - "Create new charges or move money" is false: a retried invoice moves money, and a completed win-back checkout makes a new subscription, invoice and charge. Foxhound charges a customer only those two ways; a failed one-time payment is finished by the customer on a payment page (card-update/one-time.server.ts), with no write from Foxhound.
+// - The "can do" list names every write the grant is used for: retrying an invoice, setting a customer's default payment method (card-update/service.ts), opening a subscription-mode Stripe checkout for a win-back customer who chooses to resubscribe (createResubscribeSession), submitting dispute evidence a person approved, or before the deadline when the merchant turned auto-submit on (disputes/submission.ts, cron/dispute-auto-submit.ts), confirming a failed one-time payment the customer completes on the payment page (card-update/one-time.server.ts), closing a dispute the merchant chose to accept (disputes/accept.server.ts), and refunding a charge the merchant chose to refund after an early fraud warning (disputes/fraud-warnings.server.ts).
+// - "Create new charges or move money" is false: a retried invoice moves money, and a completed win-back checkout makes a new subscription, invoice and charge. Foxhound charges a customer only those two ways; a failed one-time payment is finished by the customer on the payment page, where Foxhound confirms the payment the customer entered.
 const CONNECTION_CAN = [
   "Read your invoices, payments, subscriptions, disputes, and customer records",
   "Retry failed invoice payments",
   "Set a customer default payment method after that customer updates their card",
   "Open a Stripe checkout when a former customer chooses to resubscribe",
-  "Submit dispute evidence, only after someone on your team approves it",
+  "Submit dispute evidence after someone on your team approves it, or before the deadline if you turn on auto-submit (off by default)",
+  "Complete a failed one-time payment when the customer pays it on Foxhound's payment page",
   "Close a dispute at Stripe, only when you choose to accept it",
   "Refund a charge, only when you choose to refund it after an early fraud warning",
 ];
