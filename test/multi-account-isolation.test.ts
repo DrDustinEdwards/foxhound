@@ -385,15 +385,17 @@ describe("/open, a link into one of the person's accounts", () => {
 
   it("offers the switch to another account the person belongs to, by that account's name", async () => {
     expect(await open(B)).toEqual({
+      kind: "switch",
       accountId: B,
       accountName: "Beta Ltd",
       activeName: "Alpha Ltd",
     });
   });
 
-  it("is a 404 for an account the person does not belong to", async () => {
-    const refused = await open("acct_gamma").catch((thrown: unknown) => thrown);
-    expect((refused as Response).status).toBe(404);
+  it("is a 404 for an account the person does not belong to, saying who is signed in and nothing of the account", async () => {
+    const refused = (await open("acct_gamma")) as { data: unknown; init: { status: number } };
+    expect(refused.init.status).toBe(404);
+    expect(refused.data).toEqual({ kind: "elsewhere", email: expect.any(String) });
   });
 });
 

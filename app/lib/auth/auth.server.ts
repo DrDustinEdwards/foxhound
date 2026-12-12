@@ -9,6 +9,7 @@ import { getDb } from "~/db/client";
 import * as authSchema from "~/db/auth-schema";
 
 import { signInSessionHooks } from "./active-account";
+import { endDemoOnSignIn } from "./demo-sign-in.server";
 import { accountDeletionHooks } from "./delete-account.server";
 import { withSignIn } from "./options";
 import {
@@ -54,6 +55,7 @@ async function buildAuth(env: Env) {
   return betterAuth({
     ...options,
     databaseHooks: { ...options.databaseHooks, session: signInSessionHooks(db) },
+    plugins: [...options.plugins, endDemoOnSignIn],
     // Changing the address and deleting the account (site-runtime's accountOptions, with Foxhound's deletion in
     // its hooks). Its disabledPaths add /send-verification-email and /delete-user to the sign-in's own.
     ...account,
