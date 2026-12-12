@@ -301,17 +301,27 @@ export function ChangeEmail({ result }: { result?: ActionResult }) {
 const CANCEL_CONSEQUENCE =
   "This stops all recovery processing and disconnects every Stripe account here. Fees on recoveries Foxhound has already attributed remain owed and are still invoiced.";
 
+/** What removing a test account does. A Stripe App install cannot be ended from Foxhound's side
+ *  (lib/auth/remove-test-account.server.ts), so the copy says where to uninstall it. */
+function removeTestAccountConsequence(name: string | null): string {
+  const trimmed = name?.trim();
+  return `This permanently removes the test account ${trimmed ? trimmed : "you are viewing"} and its test data from Foxhound, for you and everyone on it. Your sign-in and your other accounts stay. The Foxhound app stays installed in that Stripe account; uninstall it there if you want. This cannot be undone.`;
+}
+
 const SIGN_IN_AGAIN_HREF = `/login?${REAUTH_PARAM}&next=${encodeURIComponent("/settings/account")}`;
 
 /** The Danger zone, below a rule in the account card: the label, the controls at the right, and on a press the question with the confirm and "Keep my account" in its place; while it runs, the confirm says so and Keep is withdrawn. TWO CONTROLS: "Cancel account" stops processing and keeps the account and its billing records; "Delete account" deletes the person while keeping the fee evidence. Each is its own InlineConfirm, so focus moves to "Keep my account" when a confirmation opens and back to the control that opened it when it closes. Without script the first step is a link to ?confirm=<action>. */
 export function DangerZone({
   cancelledAt,
   isOwner,
+  removableTestAccount,
   ownedAccountNames,
   result,
 }: {
   cancelledAt: Date | null;
   isOwner: boolean;
+  /** Set when the owner may remove this account as a test account. */
+  removableTestAccount: { name: string | null } | null;
   ownedAccountNames: Array<string | null>;
   result?: ActionResult;
 }) {
@@ -321,15 +331,18 @@ export function DangerZone({
     navigation.state !== "idle" ? String(navigation.formData?.get("intent") ?? "") : "";
   const confirming = useSearchParams()[0].get("confirm");
 
-  const deleteResult = result?.intent === "delete-account" ? result : undefined;
-  const deleteStale = deleteResult?.stale ? deleteResult.error : undefined;
+  const freshResult =
+    result?.intent === "delete-account" || result?.intent === "remove-test-account"
+      ? result
+      : undefined;
+  const deleteStale = freshResult?.stale ? freshResult.error : undefined;
   const deleteFailed =
-    deleteResult && !deleteResult.ok && !deleteResult.stale ? deleteResult.error : undefined;
+    freshResult && !freshResult.ok && !freshResult.stale ? freshResult.error : undefined;
   const cancelWarning = result?.intent === "cancel-account" ? result.warning : undefined;
   const cancelRefused =
     result?.intent === "cancel-account" && !result.ok ? result.error : undefined;
 
-  const step = (action: "cancel-account" | "delete-account") => ({
+  const step = (action: "cancel-account" | "delete-account" | "remove-test-account") => ({
     form: confirmForm,
     size: "default" as const,
     cancelLabel: "Keep my account",
@@ -384,6 +397,23 @@ export function DangerZone({
               <input type="hidden" name="intent" value="cancel-account" />
             </InlineConfirm>
           )}
+          {removableTestAccount ? (
+            <InlineConfirm
+              {...step("remove-test-account")}
+              label="Remove test account"
+              question={
+                <>
+                  <strong>Are you sure?</strong>{" "}
+                  {removeTestAccountConsequence(removableTestAccount.name)}
+                </>
+              }
+              confirmLabel="Remove test account"
+              pendingLabel="Removing..."
+            >
+              <input type="hidden" name="intent" value="remove-test-account" />
+              <input type="hidden" name="confirm" value="on" />
+            </InlineConfirm>
+          ) : null}
           <InlineConfirm
             {...step("delete-account")}
             label="Delete account"

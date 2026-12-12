@@ -8,7 +8,9 @@ import {
   accountSessions,
   passkeyLastUsed,
   passkeyRows,
+  requireFreshSession,
   securityHistory,
+  SessionNotFresh,
   signInMethods,
 } from "@dustinedwards/site-runtime/sign-in";
 
@@ -29,6 +31,7 @@ import { cancelMerchant } from "~/lib/admin/merchant-cancel.server";
 import { getBetterAuth, getSession, listMemberships, setSessionActiveAccount } from "~/lib/auth";
 import type { AuthContext } from "~/lib/auth/context";
 import { ownedAccountNames } from "~/lib/auth/deletion-copy";
+import { isRemovableTestAccount, removeTestAccount } from "~/lib/auth/remove-test-account.server";
 import { accountFormAction } from "@dustinedwards/site-runtime/sign-in-form";
 import { MEMBER_ROLE } from "~/lib/auth/roles";
 import { isThemeChoice } from "capsomer/theme-server";
@@ -74,6 +77,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     theme: isThemeChoice(account.theme) ? account.theme : DEFAULT_THEME,
     // Only the owner may cancel the account; the action enforces it, this only decides whether to draw the control (team.tsx does the same).
     isOwner: auth.membership.role === MEMBER_ROLE.OWNER,
+    // Whether the owner may remove this account as a test account (lib/auth/remove-test-account.server.ts).
+    removableTestAccount:
+      auth.membership.role === MEMBER_ROLE.OWNER && !auth.isDemo && !auth.viewingAs
+        ? await isRemovableTestAccount(db, accountId)
+        : false,
     // The demo saves nothing, the theme included (lib/settings/theme-choice.ts).
     isDemo: auth.isDemo,
   };
@@ -138,6 +146,9 @@ async function devicesOrStale(
 }
 
 const SECURITY_HISTORY_SHOWN = 10;
+
+const REMOVE_TEST_ACCOUNT_STALE =
+  "Removing a test account needs a recent sign-in. Sign in again, then remove it.";
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, db, accountId, form } = await accountPost(context, request);
@@ -236,6 +247,57 @@ export async function action({ request, context }: Route.ActionArgs) {
             : undefined,
       });
     }
+    case "remove-test-account": {
+      if (auth.membership.role !== MEMBER_ROLE.OWNER) {
+        return data<ActionResult>(
+          { intent, ok: false, error: "Only the account owner can remove a test account." },
+          { status: 403 },
+        );
+      }
+      if (form.get("confirm") !== "on") {
+        return data<ActionResult>(
+          { intent, ok: false, error: "Confirm, then remove the test account." },
+          { status: 400 },
+        );
+      }
+      // A sign-in from the last 10 minutes, as deleting the person's account asks.
+      let fresh: { user: { id: string } } | null;
+      try {
+        fresh = await requireFreshSession(await getBetterAuth(env), request);
+      } catch (err) {
+        if (!(err instanceof SessionNotFresh)) throw err;
+        fresh = null;
+      }
+      if (fresh?.user.id !== auth.userId) {
+        return data<ActionResult>(
+          { intent, ok: false, stale: true, error: REMOVE_TEST_ACCOUNT_STALE },
+          { status: 403 },
+        );
+      }
+      const removed = await removeTestAccount(env, {
+        userId: auth.userId,
+        email: auth.email,
+        accountId,
+        now: new Date(),
+      });
+      // A second submit (another tab, a double click) finds its own removal done, and lands as the first did.
+      if (removed.status !== "removed" && removed.status !== "already_removed") {
+        return data<ActionResult>(
+          {
+            intent,
+            ok: false,
+            error:
+              "Only a test account made by a Stripe test-mode or sandbox install, never billed and never live, can be removed.",
+          },
+          { status: 409 },
+        );
+      }
+      // The session moves to the person's next account, or with none left to /connect.
+      const [next] = await listMemberships(db, auth.userId);
+      const session = await getSession(env, request);
+      if (next && session) await setSessionActiveAccount(db, session.session.id, next.accountId);
+      return redirect(next ? "/console" : "/connect");
+    }
     default:
       return data<ActionResult>(
         { intent, ok: false, error: "Unknown settings action." },
@@ -245,7 +307,16 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function AccountSettings({ loaderData, actionData }: Route.ComponentProps) {
-  const { account, cancelledAt, userEmail, ownedAccountNames, theme, isOwner, isDemo } = loaderData;
+  const {
+    account,
+    cancelledAt,
+    userEmail,
+    ownedAccountNames,
+    theme,
+    isOwner,
+    removableTestAccount,
+    isDemo,
+  } = loaderData;
   const result = actionData as ActionResult | undefined;
 
   return (
@@ -268,6 +339,7 @@ export default function AccountSettings({ loaderData, actionData }: Route.Compon
             <DangerZone
               cancelledAt={cancelledAt}
               isOwner={isOwner}
+              removableTestAccount={removableTestAccount ? { name: account.name } : null}
               ownedAccountNames={ownedAccountNames}
               result={result}
             />

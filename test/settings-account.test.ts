@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
-import { createInMemoryDb } from "./helpers/inmemory-db";
+import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -18,6 +18,7 @@ const harness = vi.hoisted(() => ({
   deleteCalls: 0,
   deleteThrows: false,
   signedInAt: new Date(),
+  env: {} as unknown,
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -68,7 +69,8 @@ type Result = { data: Record<string, unknown>; init?: { status?: number } };
 function ctx(role: "owner" | "member" = "owner") {
   return {
     get(key: unknown) {
-      if (key === cloudflareContext) return { env: {} as Env, ctx: {} as ExecutionContext };
+      if (key === cloudflareContext)
+        return { env: harness.env as Env, ctx: {} as ExecutionContext };
       if (key === authContext) {
         return {
           userId: "user_1",
@@ -118,7 +120,11 @@ describe("account: the profile form", () => {
   }) => ReactElement;
 
   /** The page as a merchant with this account sees it. */
-  function renderPage(account: Record<string, unknown>): string {
+  function renderPage(
+    account: Record<string, unknown>,
+    page: Record<string, unknown> = {},
+    search = "",
+  ): string {
     const loaderData = {
       account: {
         name: "Acme Inc",
@@ -133,13 +139,17 @@ describe("account: the profile form", () => {
       ownedAccountNames: ["Acme Inc"],
       theme: "dark",
       isOwner: true,
+      removableTestAccount: false,
       isDemo: false,
       signIn: { passkeys: [], providers: [] },
+      ...page,
     };
     const Stub = createRoutesStub([
       { path: "/settings/account", Component: () => createElement(Page, { loaderData }) },
     ]);
-    return renderToStaticMarkup(createElement(Stub, { initialEntries: ["/settings/account"] }));
+    return renderToStaticMarkup(
+      createElement(Stub, { initialEntries: [`/settings/account${search}`] }),
+    );
   }
 
   it("keeps an industry stored outside the list, so a save does not erase it", () => {
@@ -156,6 +166,15 @@ describe("account: the profile form", () => {
     const dollars = renderPage({ currency: null, merchantMrrSelfReported: 500_000 });
     expect(dollars).toContain('<span class="cap-input-group-text">$</span>');
     expect(dollars).toMatch(/name="merchantMrrSelfReported"[^>]*value="5000.00"/);
+  });
+
+  it("offers Remove test account only on a removable test account, and says the app stays installed in Stripe", () => {
+    expect(renderPage({})).not.toContain("Remove test account");
+    expect(renderPage({}, { removableTestAccount: true })).toContain("Remove test account");
+    const html = renderPage({}, { removableTestAccount: true }, "?confirm=remove-test-account");
+    expect(html).toContain(
+      "The Foxhound app stays installed in that Stripe account; uninstall it there if you want.",
+    );
   });
 
   describe("one save writes the name and the three context fields", () => {
@@ -251,6 +270,7 @@ describe("account: cancel and delete", () => {
     harness.deleteCalls = 0;
     harness.deleteThrows = false;
     harness.signedInAt = new Date();
+    harness.env = { MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding };
     sqlite
       .prepare(
         "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES ('user_1', 'Owner', 'owner@acme.test', 0, 0)",
@@ -370,6 +390,73 @@ describe("account: cancel and delete", () => {
     expect(harness.deleteCalls).toBe(0);
     expect(res.init?.status).toBe(400);
     expect(res.data).toMatchObject({ ok: false, error: ACCOUNT_WORDS.noConfirm });
+  });
+
+  describe("remove a test account", () => {
+    /** Makes the active account what a test install makes: billing exempt, test-mode app installs only. */
+    const makeTestAccount = () => {
+      sqlite.prepare("UPDATE accounts SET billing_exempt = 1 WHERE id = ?").run(ACTIVE);
+      sqlite.prepare("UPDATE stripe_connections SET livemode = 0, kind = 'app'").run();
+    };
+    const members = () =>
+      sqlite.prepare("SELECT account_id AS a FROM account_members ORDER BY account_id").all();
+    const BOTH = [{ a: ACTIVE }, { a: EARLIEST }];
+
+    it("removes the owner's test account and moves the session to their next account", async () => {
+      makeTestAccount();
+      const res = await post({ intent: "remove-test-account", confirm: "on" });
+      expect(res.status).toBe(302);
+      expect(res.headers.get("Location")).toBe("/console");
+      expect(members()).toEqual([{ a: EARLIEST }]);
+      expect(marker()).toBe(EARLIEST);
+      expect(harness.deauthorizeCalls).toEqual([]);
+    });
+
+    it("lands on /connect when it was the person's last account", async () => {
+      makeTestAccount();
+      sqlite.prepare("DELETE FROM account_members WHERE account_id = ?").run(EARLIEST);
+      const res = await post({ intent: "remove-test-account", confirm: "on" });
+      expect(res.headers.get("Location")).toBe("/connect");
+    });
+
+    it.each([
+      [
+        "a live account",
+        () => {},
+        "owner" as const,
+        { intent: "remove-test-account", confirm: "on" },
+        409,
+      ],
+      [
+        "a member",
+        makeTestAccount,
+        "member" as const,
+        { intent: "remove-test-account", confirm: "on" },
+        403,
+      ],
+      [
+        "no confirmation",
+        makeTestAccount,
+        "owner" as const,
+        { intent: "remove-test-account" },
+        400,
+      ],
+    ])("refuses %s and removes nothing", async (_name, seed, role, fields, status) => {
+      seed();
+      const res = await post(fields, role);
+      expect(res.init?.status).toBe(status);
+      expect(res.data).toMatchObject({ intent: "remove-test-account", ok: false });
+      expect(members()).toEqual(BOTH);
+    });
+
+    it("refuses a sign-in older than 10 minutes and asks for a new one", async () => {
+      makeTestAccount();
+      harness.signedInAt = new Date(Date.now() - 11 * 60_000);
+      const res = await post({ intent: "remove-test-account", confirm: "on" });
+      expect(res.init?.status).toBe(403);
+      expect(res.data).toMatchObject({ intent: "remove-test-account", ok: false, stale: true });
+      expect(members()).toEqual(BOTH);
+    });
   });
 
   it("deletion is never an agent tool: no agent surface reaches it", () => {
