@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { ACCOUNT_SWITCH_URL } from "~/components/nav/account-switcher";
 import { withSecurityHeaders } from "~/lib/http/content-security-policy";
 import { buildAuditAuthorizeUrl } from "~/lib/stripe/connect";
 import {
@@ -63,7 +64,11 @@ const FORM_CASES = {
   connect: {
     source: "app/routes/auth/connect.tsx",
     path: "/connect",
-    targets: INSTALL_PLACES.map((place) => buildAppInstallUrl(INSTALL_ENV, "st", place) ?? ""),
+    targets: INSTALL_PLACES.map((place) => {
+      const url = buildAppInstallUrl(INSTALL_ENV, "st", place);
+      if (!url) throw new Error(`buildAppInstallUrl gave no install link for ${place}`);
+      return url;
+    }),
   },
   // The anonymous audit's consent: Stripe Connect OAuth.
   "audit connect": {
@@ -87,25 +92,32 @@ const FORM_CASES = {
 } satisfies Record<string, FormCase>;
 
 /** Every native POST form in app/ (`<form method="post">`, or React Router's `<Form reloadDocument>`), by file: the
- *  case above that plays it in the browser, or why its action never leaves this origin. A new one fails the guard
- *  below until it is declared here. */
+ *  case above that plays it in the browser, or the actions its native forms post to (all on this origin; "" is the
+ *  page's own address) and why those never send the browser off-site. A new one fails the guard below until it is
+ *  declared here. */
 const NATIVE_POST_FORMS: Record<
   string,
-  { offSite: keyof typeof FORM_CASES } | { sameOrigin: string }
+  { offSite: keyof typeof FORM_CASES } | { sameOrigin: string; actions: string[] }
 > = {
   "app/routes/stripe-app/authorize.tsx": { offSite: "stripe-app authorize" },
   "app/routes/stripe-app/installed.tsx": { offSite: "stripe-app installed" },
   "app/components/auth-card.tsx": {
     sameOrigin: "ConfirmForm: Better Auth redirects to this site, signed in or back with ?error=",
+    actions: [""],
   },
   "app/routes/app/open.tsx": {
     sameOrigin:
       "posts to /api/account/switch, which comes back to /open and on to a safe local path",
+    actions: [ACCOUNT_SWITCH_URL],
   },
   "app/components/admin-merchants-parts.tsx": {
     sameOrigin: "posts to /admin/view-as, which redirects to /console",
+    actions: ["/admin/view-as"],
   },
 };
+
+/** The constants a native form's action names, by the identifier written in the tag. */
+const ACTION_CONSTANTS: Record<string, string> = { ACCOUNT_SWITCH_URL };
 
 const NONCE = "YWJjZGVmZ2hpamtsbW5vcA==";
 
@@ -160,7 +172,9 @@ async function submit(page: Page, path: string, target: string): Promise<string>
   const cdp = await page.context().newCDPSession(page);
   const outcome = new Promise<string>((resolve) => {
     cdp.on("Fetch.requestPaused", (event) => {
-      resolve(`reached ${event.request.url}`);
+      // Only the navigation reaching Stripe ends the submit; any other request Stripe's side is asked for is answered
+      // and passed over.
+      if (event.resourceType === "Document") resolve(`reached ${event.request.url}`);
       void cdp.send("Fetch.fulfillRequest", {
         requestId: event.requestId,
         responseCode: 200,
@@ -213,37 +227,81 @@ function formTags(text: string): string[] {
   return tags;
 }
 
-/** The files under app/ with a form that posts natively, whatever script runs. */
-function nativePostFormFiles(): string[] {
-  const found: string[] = [];
+/** A form tag that posts natively, whatever script runs: `<form>` with method post however it is written (a string or
+ *  a string expression, any case), or React Router's `<Form reloadDocument>`. */
+function isNativePost(tag: string): boolean {
+  return tag.startsWith("<form")
+    ? /\bmethod=(?:\{\s*)?["'`]post["'`]/i.test(tag)
+    : /\breloadDocument\b/.test(tag);
+}
+
+/** Where a native form posts: "" for its own page, a string literal, or a constant from ACTION_CONSTANTS; anything else
+ *  is returned as written, so the guard names it. */
+function actionOf(tag: string): string {
+  const attr = /\baction=(?:"([^"]*)"|'([^']*)'|(\{))/.exec(tag);
+  if (!attr) return "";
+  const [, double, single] = attr;
+  if (double !== undefined) return double;
+  if (single !== undefined) return single;
+  // An expression: up to its matching brace.
+  const open = attr.index + attr[0].length - 1;
+  let depth = 0;
+  let close = open;
+  for (; close < tag.length; close++) {
+    if (tag[close] === "{") depth++;
+    else if (tag[close] === "}" && --depth === 0) break;
+  }
+  const expression = tag.slice(open, close + 1);
+  const constant = /^\{\s*([A-Za-z_$][\w$]*)\s*\}$/.exec(expression)?.[1];
+  return constant !== undefined ? (ACTION_CONSTANTS[constant] ?? expression) : expression;
+}
+
+/** The files under app/ with a form that posts natively, and the actions of those forms. JSX lives in .tsx and .jsx. */
+function nativePostForms(): Map<string, string[]> {
+  const found = new Map<string, string[]>();
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (path.endsWith(".tsx")) {
-        const native = formTags(readFileSync(path, "utf8")).some((tag) =>
-          tag.startsWith("<form")
-            ? /\bmethod=["']post["']/i.test(tag)
-            : /\breloadDocument\b/.test(tag),
-        );
-        if (native) found.push(path);
+      else if (/\.[jt]sx$/.test(path)) {
+        const native = formTags(readFileSync(path, "utf8")).filter(isNativePost);
+        if (native.length > 0) found.set(path, native.map(actionOf));
       }
     }
   };
   walk("app");
-  return found.sort();
+  return found;
 }
 
 describe("the native POST forms in app/", () => {
   it("are each declared: played in the browser above, or same-origin with the reason", () => {
-    const found = nativePostFormFiles();
-    expect(found).toContain("app/routes/stripe-app/authorize.tsx");
+    const found = nativePostForms();
+    expect([...found.keys()]).toContain("app/routes/stripe-app/authorize.tsx");
     // A new one: declare it in NATIVE_POST_FORMS, and if its action can redirect off-site, add its case to FORM_CASES.
-    expect(found).toEqual(Object.keys(NATIVE_POST_FORMS).sort());
+    expect([...found.keys()].sort()).toEqual(Object.keys(NATIVE_POST_FORMS).sort());
     for (const [file, declared] of Object.entries(NATIVE_POST_FORMS)) {
-      if ("offSite" in declared) expect(FORM_CASES[declared.offSite].source).toBe(file);
-      else expect(declared.sameOrigin.length).toBeGreaterThan(10);
+      if ("offSite" in declared) {
+        expect(FORM_CASES[declared.offSite].source).toBe(file);
+        continue;
+      }
+      // Same-origin: the file's native forms post exactly where declared, and each of those is this site's own path.
+      expect([...new Set(found.get(file))].sort(), file).toEqual([...declared.actions].sort());
+      for (const action of declared.actions) expect(action, file).toMatch(/^(?:$|\/(?!\/))/);
+      expect(declared.sameOrigin.length).toBeGreaterThan(10);
     }
+  });
+
+  it("reads method and action however a tag writes them", () => {
+    expect(isNativePost('<form method={"post"}>')).toBe(true);
+    expect(isNativePost("<form method='POST'>")).toBe(true);
+    expect(isNativePost('<form method="get">')).toBe(false);
+    expect(isNativePost('<Form method="post" reloadDocument>')).toBe(true);
+    expect(isNativePost('<Form method="post">')).toBe(false);
+    expect(actionOf('<form method="post">')).toBe("");
+    expect(actionOf('<form method="post" action="/logout">')).toBe("/logout");
+    expect(actionOf('<form method="post" action={ACCOUNT_SWITCH_URL}>')).toBe(ACCOUNT_SWITCH_URL);
+    expect(actionOf('<form method="post" action={next}>')).toBe("{next}");
+    expect(actionOf('<form method="post" action={`/auth/${id}`}>')).toBe("{`/auth/${id}`}");
   });
 
   it("finds a native POST form and passes over a scripted one", () => {
