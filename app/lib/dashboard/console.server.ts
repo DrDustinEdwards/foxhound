@@ -149,7 +149,7 @@ export async function getConsoleView(
   db: Db,
   accountId: string,
   nowMs: number,
-  recoveryRatePct: number | null,
+  recoveryRate: number | null | Promise<number | null>,
 ): Promise<ConsoleView> {
   // UTC month boundary, so "this month" is stable regardless of server zone and
   // matches what the billing run considers a month.
@@ -379,6 +379,8 @@ export async function getConsoleView(
       : connection === null
         ? "unconnected"
         : "eligible";
+
+  const recoveryRatePct = await recoveryRate;
 
   return {
     currency: accountCurrencyOf(account?.currency),

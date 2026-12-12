@@ -20,6 +20,8 @@ export interface Membership {
   accountId: string;
   accountName: string | null;
   role: string;
+  /** The account's stored theme (accounts.theme), read in the same join so a page needs no extra trip for it. */
+  theme: string | null;
 }
 
 /** A query for one user's ACTIVE memberships, narrowed by any extra conditions. */
@@ -30,6 +32,7 @@ function activeMemberships(db: Db, userId: string, ...conditions: SQL[]) {
       accountId: accountMembers.accountId,
       accountName: accounts.name,
       role: accountMembers.role,
+      theme: accounts.theme,
     })
     .from(accountMembers)
     .innerJoin(accounts, eq(accountMembers.accountId, accounts.id))

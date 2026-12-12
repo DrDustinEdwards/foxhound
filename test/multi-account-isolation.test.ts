@@ -1,3 +1,4 @@
+import { RouterContextProvider } from "react-router";
 import type Database from "better-sqlite3";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -281,7 +282,9 @@ describe("switching accounts moves every surface", () => {
     // Marker null: the fallback is the earliest membership, which is Alpha.
     const before = await renderFromSession();
     expect(before.accountId).toBe(A);
-    await expect(resolveThemeForRequest({} as Env, signedInRequest())).resolves.toBe("dark");
+    await expect(
+      resolveThemeForRequest({} as Env, signedInRequest(), new RouterContextProvider()),
+    ).resolves.toBe("dark");
 
     const response = await switchAction({
       request: switchRequest(B),
@@ -298,7 +301,9 @@ describe("switching accounts moves every surface", () => {
     const unchanged = PER_ACCOUNT_SURFACE_NAMES.filter((n) => before.render[n] === after.render[n]);
     expect(unchanged).toEqual([]);
 
-    await expect(resolveThemeForRequest({} as Env, signedInRequest())).resolves.toBe("light");
+    await expect(
+      resolveThemeForRequest({} as Env, signedInRequest(), new RouterContextProvider()),
+    ).resolves.toBe("light");
   });
 });
 

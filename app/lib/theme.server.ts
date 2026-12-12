@@ -1,9 +1,11 @@
 import { readThemeCookie } from "capsomer/theme-server";
 import { eq } from "drizzle-orm";
+import type { RouterContextProvider } from "react-router";
 
 import { getDb, type Db } from "~/db";
 import { accounts } from "~/db/schema";
 import { resolveActiveMembership } from "./auth/account";
+import { authContext, type AuthContext } from "./auth/context";
 import { getSession } from "./auth/session";
 import { resolveThemePreference, THEME_COOKIE, type Theme } from "./theme";
 
@@ -11,14 +13,42 @@ import { resolveThemePreference, THEME_COOKIE, type Theme } from "./theme";
 // configured in auth/options.ts).
 const SESSION_COOKIE_MARKER = "session_token";
 
+/** One answer per request: the root, the layout and the page loaders all ask, and each asking used to repeat the session read. */
+const themeByRequest = new WeakMap<object, Promise<Theme>>();
+
 /**
  * The theme this request should render under, preferring the merchant's stored accounts.theme over
- * the device cookie. The session and account reads only happen for requests that could actually
- * have a stored preference. The matching write is setAccountTheme below, which must be called from
- * an action, never a loader.
+ * the device cookie. Under the app shell the signed-in account is already resolved (authContext),
+ * and its theme came with the membership read, so this costs no database trip; elsewhere the
+ * session and account reads only happen for requests that could actually have a stored preference.
+ * Worked out once per request. The matching write is setAccountTheme below, which must be called
+ * from an action, never a loader.
  */
-export async function resolveThemeForRequest(env: Env, request: Request): Promise<Theme> {
+export function resolveThemeForRequest(
+  env: Env,
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+): Promise<Theme> {
+  let theme = themeByRequest.get(context);
+  if (!theme) {
+    theme = readTheme(env, request, context);
+    themeByRequest.set(context, theme);
+  }
+  return theme;
+}
+
+async function readTheme(
+  env: Env,
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+): Promise<Theme> {
   const cookieTheme = readThemeCookie(request, THEME_COOKIE);
+
+  // The demo shows a demo business, but a signed-in visitor keeps their own account's theme, so the demo takes the session path below.
+  const auth = resolvedAuth(context);
+  if (auth && !auth.isDemo) {
+    return resolveThemePreference({ accountTheme: auth.membership.theme, cookieTheme });
+  }
 
   const header = request.headers.get("Cookie") ?? "";
   if (!header.includes(SESSION_COOKIE_MARKER)) {
@@ -28,22 +58,22 @@ export async function resolveThemeForRequest(env: Env, request: Request): Promis
   const session = await getSession(env, request);
   if (!session) return resolveThemePreference({ accountTheme: null, cookieTheme });
 
-  const db = getDb(env);
-  // THE ACTIVE ACCOUNT, not the earliest.
+  // THE ACTIVE ACCOUNT, not the earliest. Its theme comes with the membership.
   const membership = await resolveActiveMembership(
-    db,
+    getDb(env),
     session.user.id,
     session.session.activeAccountId ?? null,
   );
-  if (!membership) return resolveThemePreference({ accountTheme: null, cookieTheme });
+  return resolveThemePreference({ accountTheme: membership?.theme ?? null, cookieTheme });
+}
 
-  const row = await db
-    .select({ theme: accounts.theme })
-    .from(accounts)
-    .where(eq(accounts.id, membership.accountId))
-    .get();
-
-  return resolveThemePreference({ accountTheme: row?.theme ?? null, cookieTheme });
+/** The app shell's resolved caller, or null outside it (authContext has no default, so get() throws when unset). */
+function resolvedAuth(context: Readonly<RouterContextProvider>): AuthContext | null {
+  try {
+    return context.get(authContext);
+  } catch {
+    return null;
+  }
 }
 
 /** Persist a merchant's theme to their account so it follows them across devices. ACTION ONLY: loaders never write. */

@@ -129,9 +129,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const pathname = pagePathname(new URL(request.url).pathname);
   const nav = resolveNavContext(pathname);
 
+  const [accounts, theme] = await Promise.all([
+    listSwitcherAccounts(db, auth.memberships),
+    resolveThemeForRequest(env, request, context),
+  ]);
+
   return {
     accountName: auth.membership.accountName,
-    accounts: await listSwitcherAccounts(db, auth.memberships),
+    accounts,
     activeAccountId: auth.activeAccountId,
     email: auth.email,
     isAdmin: auth.isAdmin,
@@ -139,7 +144,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     demoSignedIn: auth.demoSignedIn,
     // An admin's read-only "View as merchant": the banner and its Stop.
     viewingAs: auth.viewingAs ? { stopHref: IMPERSONATION_STOP_PATH } : null,
-    theme: await resolveThemeForRequest(env, request),
+    theme,
     nav,
     userName: auth.userName,
     // When this page's data was read, for the page bar's "Updated ..." line.
