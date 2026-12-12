@@ -255,6 +255,12 @@ describe("the Stripe App's detail panels", () => {
           customerEmail: "c@example.com",
           stripeCustomerId: "cus_a",
         }),
+        oneTime("pl", {
+          kind: "checkout",
+          customerEmail: "c@example.com",
+          stripeCustomerId: "cus_a",
+          stripePaymentLinkId: "plink_1",
+        }),
         oneTime("paidby", {
           customerEmail: "c@example.com",
           processorPaymentId: "pi_second",
@@ -295,6 +301,7 @@ describe("the Stripe App's detail panels", () => {
       expect(recoveries.map((r) => [r.id, r.kindLabel])).toEqual(
         expect.arrayContaining([
           ["co", "Checkout payment"],
+          ["pl", "Payment Link payment"],
           ["fp_new", "Subscription or invoice"],
         ]),
       );

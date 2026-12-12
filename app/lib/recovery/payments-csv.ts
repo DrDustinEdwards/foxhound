@@ -43,7 +43,7 @@ export function buildPaymentsCsv(
         p.customerName ?? "",
         p.customerEmail || NO_CUSTOMER_EMAIL_CELL,
         p.planName ?? "",
-        paymentKindLabel(p.kind),
+        paymentKindLabel(p),
         // A plain number, so the formula guard leaves it a number.
         moneyInputValue(p.amountCents, p.currency),
         p.currency.toUpperCase(),

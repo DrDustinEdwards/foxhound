@@ -22,6 +22,7 @@ interface FakePi {
     customer_details?: { email?: string; name?: string };
     status?: string;
     cancel_url?: string | null;
+    payment_link?: string | null;
   } | null;
   /** Stripe refused the attempt itself. */
   blocked?: boolean;

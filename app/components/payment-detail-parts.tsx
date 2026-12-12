@@ -224,7 +224,7 @@ export function PaymentFactPanels({
           {failedPayment.declineCode ? (
             <DetailRow label="Code" value={failedPayment.declineCode} mono />
           ) : null}
-          <DetailRow label="Type" value={paymentKindLabel(failedPayment.kind)} />
+          <DetailRow label="Type" value={paymentKindLabel(failedPayment)} />
           <DetailRow label="Recovery" value={recoveryPlanWords(failedPayment.kind)} />
           <DetailRow
             label={stripePaymentIdLabel(failedPayment.kind)}

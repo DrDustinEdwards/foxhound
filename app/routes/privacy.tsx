@@ -39,7 +39,7 @@ export default function PrivacyPage() {
     <LegalBody>
       <LegalDoc
         title="Privacy Policy"
-        updated="2026-11-26"
+        updated="2026-12-12"
         contentsLabel="Table of Contents"
         intro={
           <>
@@ -57,6 +57,10 @@ export default function PrivacyPage() {
               </li>
               <li>
                 Use Foxhound. <LegalServiceDescription />
+              </li>
+              <li>
+                Install or use the Foxhound Stripe App in your Stripe Dashboard.{" "}
+                <More to="stripe-app">Learn more about the Foxhound Stripe App.</More>
               </li>
               <li>Engage with us in other related ways, including any marketing or events</li>
             </ul>

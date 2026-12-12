@@ -2,10 +2,11 @@
 // /security, the home FAQ, features, docs, llms.txt and llms-full.txt). The write list is checked against the code that calls Stripe on a
 // connected account: engine/retry-step (invoices.pay), card-update/service (checkout setup session, customers.update and
 // subscriptions.update default_payment_method), recovery win-back checkout, disputes/submission (files.create, disputes.update),
-// disputes/accept.server (disputes.close) and disputes/fraud-warnings.server (refunds.create). Add a Stripe write there and it goes here.
+// disputes/accept.server (disputes.close), disputes/fraud-warnings.server (refunds.create), card-update/one-time.server
+// (paymentIntents.confirm) and stripe/deauthorize-retry.server (Connect OAuth deauthorize). Add a Stripe write there and it goes here.
 
 export const STRIPE_WRITES =
-  'retrying payment on an invoice that has already failed, setting the default payment method on a customer and their subscription after that customer updates their card, opening a Stripe checkout when a customer updates their card or a former customer chooses to resubscribe, submitting dispute evidence once someone on the team has approved it or auto-submit is on, closing a dispute at Stripe when the owner chooses to accept it, refunding a charge when the owner presses "Refund this charge" on an early fraud warning, and revoking its own access when you disconnect';
+  'retrying payment on an invoice that has already failed, setting the default payment method on a customer and their subscription after that customer updates their card, opening a Stripe checkout when a customer updates their card or a former customer chooses to resubscribe, submitting dispute evidence once someone on the team has approved it or auto-submit is on, closing a dispute at Stripe when the owner chooses to accept it, refunding a charge when the owner presses "Refund this charge" on an early fraud warning, completing a failed one-time payment when the customer pays it on the Foxhound payment page, and, for a Stripe Connect connection, revoking its own access when you disconnect';
 
 export const STRIPE_WRITES_LIMITS =
   "never changes prices, products or subscription plans, never charges a customer except by retrying a failed invoice or through a checkout or payment form the customer completes, and never reaches payouts or bank accounts";

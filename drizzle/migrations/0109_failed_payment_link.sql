@@ -1,0 +1,1 @@
+ALTER TABLE `failed_payments` ADD `stripe_payment_link_id` text;

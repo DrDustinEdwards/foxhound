@@ -51,17 +51,27 @@ describe("a one-time payment fails", () => {
     expect(first).toBe(NOW.getTime() + HOUR_MS);
   });
 
-  it("made in Checkout is the checkout kind, written to at the address the checkout collected", async () => {
+  it("made in Checkout is the checkout kind, written to at the address the checkout collected, with its Payment Link", async () => {
     const db = await seed();
     pis.pi_co = {
       status: "requires_payment_method",
       session: { customer_details: { email: "shopper@example.com", name: "Sam Shopper" } },
     };
+    pis.pi_pl = {
+      status: "requires_payment_method",
+      session: { customer_details: { email: "link@example.com" }, payment_link: "plink_1" },
+    };
     await failed("pi_co");
-    const [row] = await payments(db);
+    await failed("pi_pl");
+    const [row, linked] = (await payments(db)).sort((a, b) =>
+      a.stripeInvoiceId.localeCompare(b.stripeInvoiceId),
+    );
     expect(row.kind).toBe("checkout");
     expect(row.customerEmail).toBe("shopper@example.com");
     expect(row.customerName).toBe("Sam Shopper");
+    expect(row.stripePaymentLinkId).toBeNull();
+    expect(linked.kind).toBe("checkout");
+    expect(linked.stripePaymentLinkId).toBe("plink_1");
   });
 
   it("falls back to the Stripe customer's email", async () => {

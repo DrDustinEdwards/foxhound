@@ -56,7 +56,7 @@ import { moneyWriteCommit } from "~/lib/recovery/manual-actions.server";
 import { resendDepsFor, triggerDepsFor } from "~/lib/recovery/manual-action-deps.server";
 import { BULK_ACTION_CONFIRM_THRESHOLD, BULK_ACTION_MAX_PER_SUBMISSION } from "~/lib/constants";
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
-import { customerLine } from "~/lib/recovery/payment-kind";
+import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 
 import type { Route } from "./+types/index";
 import {
@@ -107,7 +107,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     id: p.id,
     customerName: p.customerName,
     customerEmail: p.customerEmail,
-    kind: p.kind,
+    kindLine: kindLine(p),
     planName: p.planName,
     amountCents: p.amountCents,
     currency: p.currency,
