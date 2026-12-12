@@ -59,17 +59,25 @@ export function buildWebhookClaim(db: Db, claim: WebhookClaimInput) {
 
 /**
  * Claim an event that resolved to nothing we own via a plain insert (not a money write): the id and
- * type are the claim, the payload (customer name, email, address) is never kept. Idempotent on the
- * unique index; returns false when it was already claimed. Anything else throws, so the route 500s
- * and Stripe retries instead of a 200 that drops the event.
+ * type are the claim, the payload (customer name, email, address) is never kept. Returns false when
+ * the event was already claimed, with or without an account: idempotent on the unique index for a
+ * claim with no account, and an event an account already claimed is not claimed again here. Anything
+ * else throws, so the route 500s and Stripe retries instead of a 200 that drops the event.
  */
 export async function claimEventWithoutPayload(
   env: Env,
   event: { id: string; type: string },
   receivedAt: Date,
 ): Promise<boolean> {
+  const db = getDb(env);
+  const [claimed] = await db
+    .select({ id: webhookEvents.id })
+    .from(webhookEvents)
+    .where(eq(webhookEvents.stripeEventId, event.id))
+    .limit(1);
+  if (claimed) return false;
   try {
-    await buildWebhookClaim(getDb(env), {
+    await buildWebhookClaim(db, {
       stripeEventId: event.id,
       eventType: event.type,
       accountId: null,
@@ -431,7 +439,7 @@ export interface WinbackStartInput {
 /**
  * customer.subscription.deleted: claim + the win-back sequence + its steps, all atomic.
  * EXACTLY-ONCE IS STRUCTURAL, not a second mechanism: win_back_sequences carries a real UNIQUE
- * index on stripe_subscription_id (win_back_sequences_subscription_uq, schema.ts), so a
+ * index on (account_id, stripe_subscription_id) (win_back_sequences_account_subscription_uq), so a
  * redelivery's insert violates it, the whole atomic batch rolls back INCLUDING the steps and the
  * claim, and executeMoneyWrite reports applied=false.
  */

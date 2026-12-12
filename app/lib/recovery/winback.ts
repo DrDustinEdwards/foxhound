@@ -2,7 +2,7 @@ import { WIN_BACK_SCHEDULE } from "./schedule";
 import { HOUR_MS } from "~/lib/constants";
 
 // Win-back sequence state machine. One-sequence-per-subscription is enforced structurally by
-// win_back_sequences_subscription_uq (schema), so this owns only the status transitions.
+// win_back_sequences_account_subscription_uq (schema), so this owns only the status transitions.
 
 export const WINBACK_STATUS = {
   ACTIVE: "active",

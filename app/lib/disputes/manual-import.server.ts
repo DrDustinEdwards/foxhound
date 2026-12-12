@@ -16,7 +16,7 @@ import { resolveDisputedRecovery } from "~/lib/webhooks/lookups";
 //   2. The write goes through buildDisputeIntakeBatch, the same builder the
 //      charge.dispute.created webhook uses, so an imported dispute is
 //      indistinguishable downstream from a webhook-imported one.
-//   3. `disputes_stripe_dispute_uq` is the backstop when the two paths race:
+//   3. `disputes_account_stripe_dispute_uq` is the backstop when the two paths race:
 //      their claim keys differ, so the dispute INSERT collides instead, the
 //      batch rolls back, and SerialMoneyCommitter reads it as applied=false.
 //      Either order converges on one row.

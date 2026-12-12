@@ -45,7 +45,16 @@ export const webhookEvents = sqliteTable(
     index("webhook_events_account_idx").on(t.accountId),
     // Retention sweep predicate (cron/retention.ts); without it every daily sweep reads the whole table.
     index("webhook_events_received_idx").on(t.receivedAt),
-    uniqueIndex("webhook_events_stripe_event_uq").on(t.stripeEventId),
+    // An event is claimed once PER ACCOUNT: a Stripe account linked again to a new Foxhound account (an earlier one
+    // removed) must take the events the earlier one handled, in the history read at link time
+    // (webhooks/missed-events.server.ts). A delivery to the same account again still fails here and is a duplicate.
+    // Not partial, so a lookup by event id alone still reads an index.
+    uniqueIndex("webhook_events_account_event_uq").on(t.stripeEventId, t.accountId),
+    // A claim with no account (an event no connection could take) is still once per event: the index above counts
+    // every NULL account as distinct.
+    uniqueIndex("webhook_events_unrouted_event_uq")
+      .on(t.stripeEventId)
+      .where(sql`${t.accountId} is null`),
   ],
 );
 

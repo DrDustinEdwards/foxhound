@@ -2,8 +2,8 @@ import { stripeWebhookRoute } from "~/lib/stripe/verified-event";
 import { processConnectedWebhook } from "~/lib/webhooks/process";
 
 // Connected-account Stripe webhook (/webhooks/stripe). The event is claimed and processed atomically
-// through the per-account money-write Durable Object, exactly once on the webhook_events unique
-// index. 200 applied/duplicate/ignored; 400 bad signature; 500 processing error (Stripe retries).
+// through the per-account money-write Durable Object, exactly once per account on the webhook_events
+// unique index. 200 applied/duplicate/ignored; 400 bad signature; 500 processing error (Stripe retries).
 const route = stripeWebhookRoute({
   secretKey: "STRIPE_WEBHOOK_SECRET",
   // The Stripe App's own Connect endpoints, to this same URL. The app is published from its own Stripe account (a

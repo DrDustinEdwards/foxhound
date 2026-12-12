@@ -141,7 +141,7 @@ describe("the unique backstop", () => {
 
     insert("dsp_first");
     expect(() => insert("dsp_second")).toThrow(
-      /UNIQUE constraint failed: disputes\.stripe_dispute_id/,
+      /UNIQUE constraint failed: disputes\.account_id, disputes\.stripe_dispute_id/,
     );
   });
 });

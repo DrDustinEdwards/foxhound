@@ -74,7 +74,11 @@ export const subscriptionChanges = sqliteTable(
   },
   (t) => [
     index("subscription_changes_account_customer_idx").on(t.accountId, t.stripeCustomerId),
-    uniqueIndex("subscription_changes_event_kind_uq").on(t.stripeEventId, t.kind),
+    uniqueIndex("subscription_changes_account_event_kind_uq").on(
+      t.accountId,
+      t.stripeEventId,
+      t.kind,
+    ),
   ],
 );
 
