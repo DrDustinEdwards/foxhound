@@ -704,3 +704,25 @@ describe("approving the link at /stripe-app/authorize", () => {
     expect(sqlite.prepare("SELECT code FROM stripe_app_link_claims").get()).toEqual({ code: null });
   });
 });
+
+describe("the pages that send a person back to Stripe with a native form", () => {
+  it("allow that form's redirect in form-action, so the browser does not cancel the POST", async () => {
+    const { withSecurityHeaders } = await import("~/lib/http/content-security-policy");
+    for (const path of ["/stripe-app/authorize", "/stripe-app/installed", "/connect"]) {
+      const csp =
+        withSecurityHeaders(
+          new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+          new Request(`https://foxhoundapp.com${path}`),
+          "YWJjZGVmZ2hpamtsbW5vcA==",
+        ).headers.get("content-security-policy") ?? "";
+      const formAction =
+        csp
+          .split(";")
+          .map((d) => d.trim())
+          .find((d) => d.startsWith("form-action ")) ?? "";
+      // The Dashboard (the approve page's redirect_uri and appOnboardingUrl) and the Marketplace install link.
+      expect(formAction).toContain("https://dashboard.stripe.com");
+      expect(formAction).toContain("https://marketplace.stripe.com");
+    }
+  });
+});
