@@ -94,6 +94,26 @@ describe("SerialMoneyCommitter", () => {
   });
 
   it.each([
+    "webhook_events.stripe_event_id, webhook_events.account_id",
+    "failed_payments.account_id, failed_payments.stripe_invoice_id",
+    "disputes.account_id, disputes.stripe_dispute_id",
+    "dispute_balance_transactions.account_id, dispute_balance_transactions.stripe_balance_transaction_id",
+    "subscription_changes.account_id, subscription_changes.stripe_event_id, subscription_changes.kind",
+    "win_back_sequences.account_id, win_back_sequences.stripe_subscription_id",
+  ])("reads a replay on the per-account key %s as a no-op", async (key) => {
+    const { deps } = instrumentedDeps({
+      onRun: async () => {
+        throw new Error(`D1_ERROR: UNIQUE constraint failed: ${key}: SQLITE_CONSTRAINT`);
+      },
+    });
+    const result = await new SerialMoneyCommitter(deps).commit({
+      idempotencyKey: "k",
+      statements: [stmt("R")],
+    });
+    expect(result.applied).toBe(false);
+  });
+
+  it.each([
     [
       "a unique key that is a real conflict, not a replay key",
       "D1_ERROR: UNIQUE constraint failed: stripe_connections.stripe_user_id: SQLITE_CONSTRAINT",

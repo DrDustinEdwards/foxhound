@@ -66,6 +66,14 @@ const REPLAY_KEYS: ReadonlySet<string> = new Set([
   "subscription_changes.stripe_event_id, subscription_changes.kind",
   "win_back_sequences.stripe_subscription_id",
   "customer_context.account_id, customer_context.stripe_customer_id",
+  // The same keys per account, as migration 0110 makes them, so a Stripe account linked again to a new Foxhound account
+  // can take its history. Named here before that migration runs, so a replay reads as one whichever lands first.
+  "webhook_events.stripe_event_id, webhook_events.account_id",
+  "failed_payments.account_id, failed_payments.stripe_invoice_id",
+  "disputes.account_id, disputes.stripe_dispute_id",
+  "dispute_balance_transactions.account_id, dispute_balance_transactions.stripe_balance_transaction_id",
+  "subscription_changes.account_id, subscription_changes.stripe_event_id, subscription_changes.kind",
+  "win_back_sequences.account_id, win_back_sequences.stripe_subscription_id",
 ]);
 
 function isReplayConstraintError(err: unknown): boolean {
