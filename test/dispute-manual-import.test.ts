@@ -299,13 +299,22 @@ describe("importDisputeFromStripe", () => {
 
   it("refuses a malformed id before it ever reaches Stripe", async () => {
     const env = await envWithConnection(true);
-    for (const bad of ["", "ch_123", "dp_", "dp_1; drop table disputes", "evt_1"]) {
+    for (const bad of ["", "ch_123", "dp_", "du_", "dp_1; drop table disputes", "evt_1"]) {
       expect(await importDisputeFromStripe(env, ACCOUNT, bad, NOW)).toEqual({
         status: "invalid_id",
       });
     }
     expect(disputesRetrieve).not.toHaveBeenCalled();
     expect(executeMoneyWrite).not.toHaveBeenCalled();
+  });
+
+  it("accepts the current du_ dispute id, not only the older dp_ one", async () => {
+    const env = await envWithConnection(false);
+    expect(await importDisputeFromStripe(env, ACCOUNT, "du_1UiPP2KFzAcXSFOEbui08rOM", NOW)).toEqual(
+      {
+        status: "not_connected",
+      },
+    );
   });
 
   it("refuses when the account has no live Stripe connection", async () => {

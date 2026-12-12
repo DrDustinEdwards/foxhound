@@ -6,9 +6,9 @@ import { stripeDate } from "~/lib/stripe/time";
 // The ONE mapping from a Stripe.Dispute object to the fields dispute intake
 // writes, shared by the two callers that produce one.
 
-/** Stripe dispute ids are prefixed `dp_`. */
+/** Stripe dispute ids are prefixed `du_` (current) or `dp_` (older). */
 export function isStripeDisputeId(value: string): boolean {
-  return /^dp_[A-Za-z0-9_]+$/.test(value);
+  return /^d[up]_[A-Za-z0-9_]+$/.test(value);
 }
 
 export interface DisputeIntakeFields {
