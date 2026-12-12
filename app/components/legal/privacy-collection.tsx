@@ -1,7 +1,9 @@
 import { AwayLink } from "capsomer/react/link";
+import { More } from "~/components/legal-page";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { SUBPROCESSORS } from "~/lib/marketing/trust-copy";
 import type { LegalSection } from "capsomer/react/legal-doc";
+import stripeApp from "../../../stripe-app/stripe-app.json";
 
 export const PRIVACY_COLLECTION: LegalSection[] = [
   {
@@ -111,6 +113,59 @@ export const PRIVACY_COLLECTION: LegalSection[] = [
           merchant that uses Foxhound, the merchant&apos;s own privacy notice explains how it uses
           your information. We do not buy information about you from data brokers, marketing
           partners, or other third parties.
+        </p>
+      </>
+    ),
+  },
+  {
+    // Stripe requires the policy to cover the app as well as the company (docs.stripe.com/stripe-apps/publish-app).
+    // The permissions are read from the app's manifest, so the list cannot drift from what the app asks for.
+    id: "stripe-app",
+    title: "WHAT DOES THE FOXHOUND STRIPE APP DO WITH YOUR INFORMATION?",
+    body: (
+      <>
+        <p>
+          <em>In Short:</em> The Foxhound Stripe App is how a merchant connects Stripe to Foxhound.
+          It reads and changes only the merchant&apos;s own Stripe account, and only for the
+          purposes listed here.
+        </p>
+        <p>
+          Foxhound is also an app in the Stripe Dashboard, the Foxhound Stripe App. A merchant
+          connects a Stripe account to Foxhound by installing it, and its views show Foxhound&apos;s
+          recovery and dispute information beside the merchant&apos;s payments, invoices, and
+          customers. This Privacy Notice covers the app as well as our website and the rest of the
+          Services.
+        </p>
+        <p>
+          When a merchant installs the app, Stripe asks them to grant these permissions. The app
+          uses each one only for the purpose shown:
+        </p>
+        <ul>
+          {stripeApp.permissions.map(({ permission, purpose }) => (
+            <li key={permission}>
+              {purpose} (<code>{permission}</code>)
+            </li>
+          ))}
+        </ul>
+        <p>
+          Through these permissions the app receives the Stripe data described in{" "}
+          <More to="other-sources">Information collected from other sources</More>, and we keep it
+          as described in <More to="retention">HOW LONG DO WE KEEP YOUR INFORMATION?</More> Every
+          change the app makes in Stripe is listed in{" "}
+          <More to="safe">HOW DO WE KEEP YOUR INFORMATION SAFE?</More> For the app itself we also
+          store the access and refresh tokens Stripe issues for the install, encrypted; the Stripe
+          account ID and whether the install is in live or test mode; and, for each person who links
+          the app to a Foxhound account, their Stripe user ID and the Foxhound account it is linked
+          to. When you open one of the app&apos;s views, it sends us your Stripe user ID, the Stripe
+          account ID, the mode, and the ID of the Stripe object you are looking at, signed by
+          Stripe, so we can show you what Foxhound knows about that object. The app does not use
+          cookies and keeps nothing in your browser.
+        </p>
+        <p>
+          The app acts only on the Stripe account that installed it. We use the access Stripe grants
+          for that account only to run Foxhound for that merchant, and never show one
+          merchant&apos;s information to another. When the merchant uninstalls the app or
+          disconnects Stripe in Foxhound, the access ends and we stop reading the account.
         </p>
       </>
     ),
