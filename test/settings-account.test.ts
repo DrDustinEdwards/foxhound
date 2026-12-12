@@ -139,7 +139,7 @@ describe("account: the profile form", () => {
       ownedAccountNames: ["Acme Inc"],
       theme: "dark",
       isOwner: true,
-      removableTestAccount: false,
+      removableTestAccount: null,
       isDemo: false,
       signIn: { passkeys: [], providers: [] },
       ...page,
@@ -168,10 +168,20 @@ describe("account: the profile form", () => {
     expect(dollars).toMatch(/name="merchantMrrSelfReported"[^>]*value="5000.00"/);
   });
 
-  it("offers Remove test account only on a removable test account, and says the app stays installed in Stripe", () => {
+  it("offers Remove test account only on a removable test account, names which one, and says the app stays installed in Stripe", () => {
+    const removable = {
+      removableTestAccount: {
+        stripeAccountId: "acct_sandbox",
+        connected: false,
+        createdAt: new Date("2026-12-03T12:00:00Z"),
+      },
+    };
     expect(renderPage({})).not.toContain("Remove test account");
-    expect(renderPage({}, { removableTestAccount: true })).toContain("Remove test account");
-    const html = renderPage({}, { removableTestAccount: true }, "?confirm=remove-test-account");
+    expect(renderPage({}, removable)).toContain("Remove test account");
+    const html = renderPage({ name: "Sandbox" }, removable, "?confirm=remove-test-account");
+    expect(html).toContain(
+      "the test account Sandbox (Stripe acct_sandbox, not connected, added Dec 3, 2026)",
+    );
     expect(html).toContain(
       "The Foxhound app stays installed in that Stripe account; uninstall it there if you want.",
     );

@@ -1,4 +1,5 @@
 import { moneyInputValue } from "@dustinedwards/site-runtime/money";
+import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink } from "capsomer/react/link";
 import { useState } from "react";
 import { Form, useNavigation, useSearchParams } from "react-router";
@@ -303,9 +304,22 @@ const CANCEL_CONSEQUENCE =
 
 /** What removing a test account does. A Stripe App install cannot be ended from Foxhound's side
  *  (lib/auth/remove-test-account.server.ts), so the copy says where to uninstall it. */
-function removeTestAccountConsequence(name: string | null): string {
-  const trimmed = name?.trim();
-  return `This permanently removes the test account ${trimmed ? trimmed : "you are viewing"} and its test data from Foxhound, for you and everyone on it. Your sign-in and your other accounts stay. The Foxhound app stays installed in that Stripe account; uninstall it there if you want. This cannot be undone.`;
+/** The account a removal names, told apart from any other of the same name by its Stripe account, whether that is
+ *  still connected, and when the account was made. */
+export interface RemovableTestAccount {
+  name: string | null;
+  stripeAccountId: string;
+  connected: boolean;
+  createdAt: Date | null;
+}
+
+function removeTestAccountConsequence(account: RemovableTestAccount): string {
+  const name = account.name?.trim() || "you are viewing";
+  const made = account.createdAt
+    ? `, added ${formatDate(account.createdAt, { style: "medium" })}`
+    : "";
+  const which = `(Stripe ${account.stripeAccountId}, ${account.connected ? "connected" : "not connected"}${made})`;
+  return `This permanently removes the test account ${name} ${which} and its test data from Foxhound, for you and everyone on it. Your sign-in and your other accounts stay. The Foxhound app stays installed in that Stripe account; uninstall it there if you want. This cannot be undone.`;
 }
 
 const SIGN_IN_AGAIN_HREF = `/login?${REAUTH_PARAM}&next=${encodeURIComponent("/settings/account")}`;
@@ -321,7 +335,7 @@ export function DangerZone({
   cancelledAt: Date | null;
   isOwner: boolean;
   /** Set when the owner may remove this account as a test account. */
-  removableTestAccount: { name: string | null } | null;
+  removableTestAccount: RemovableTestAccount | null;
   ownedAccountNames: Array<string | null>;
   result?: ActionResult;
 }) {
@@ -404,7 +418,7 @@ export function DangerZone({
               question={
                 <>
                   <strong>Are you sure?</strong>{" "}
-                  {removeTestAccountConsequence(removableTestAccount.name)}
+                  {removeTestAccountConsequence(removableTestAccount)}
                 </>
               }
               confirmLabel="Remove test account"

@@ -20,17 +20,25 @@ function accountInitial(a: SwitcherAccount): string {
   return accountLabel(a).charAt(0).toUpperCase();
 }
 
-/** Each account's row label: two accounts with the same name also show their Stripe account id (else the Foxhound id's start), so the list never offers two rows that read alike. */
+/** Each account's row label: two accounts with the same name also show their connected Stripe account id, or "not
+ *  connected", and if that still leaves two alike, the start of the Foxhound id, so the list never offers two rows that
+ *  read alike. */
 function rowLabels(accounts: SwitcherAccount[]): Map<string, string> {
-  const counts = new Map<string, number>();
-  for (const a of accounts) counts.set(accountLabel(a), (counts.get(accountLabel(a)) ?? 0) + 1);
-  return new Map(
-    accounts.map((a) => {
-      const label = accountLabel(a);
-      const tag = a.stripeUserId ?? a.id.slice(0, 8);
-      return [a.id, (counts.get(label) ?? 0) > 1 && tag !== label ? `${label} · ${tag}` : label];
-    }),
-  );
+  const dedupe = (
+    labelOf: (a: SwitcherAccount) => string,
+    tagOf: (a: SwitcherAccount) => string,
+  ) => {
+    const counts = new Map<string, number>();
+    for (const a of accounts) counts.set(labelOf(a), (counts.get(labelOf(a)) ?? 0) + 1);
+    return (a: SwitcherAccount) => {
+      const label = labelOf(a);
+      const tag = tagOf(a);
+      return (counts.get(label) ?? 0) > 1 && tag !== label ? `${label} · ${tag}` : label;
+    };
+  };
+  const byStripe = dedupe(accountLabel, (a) => a.stripeUserId ?? "not connected");
+  const byId = dedupe(byStripe, (a) => a.id.slice(0, 8));
+  return new Map(accounts.map((a) => [a.id, byId(a)]));
 }
 
 /** Where a switch posts: the session's own accounts, or the demo's businesses. A switch is a POST, not a page, so an account's row has no href: Capsomer draws it as a button whose onClick switches. */

@@ -1,5 +1,6 @@
 {
   "name": "foxhound",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -30,13 +31,13 @@
   "dependencies": {
     "@better-auth/passkey": "1.7.29",
     "@cloudflare/workers-oauth-provider": "1.4.0",
-    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.71.2",
-    "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v0.20.0",
-    "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.55.0",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.197.0",
+    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.0.0",
+    "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v1.0.0",
+    "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v1.0.0",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.0.0",
     "@modelcontextprotocol/server": "2.4.0",
     "better-auth": "1.7.29",
-    "capsomer": "github:DrDustinEdwards/capsomer#v0.173.0",
+    "capsomer": "github:DrDustinEdwards/capsomer#v1.0.0",
     "drizzle-orm": "0.45.4",
     "enarratio": "0.17.3",
     "hast-util-to-mdast": "10.1.4",
@@ -61,7 +62,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.3",
-    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.76.3",
+    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.0.0",
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@react-router/dev": "8.5.3",
     "@types/better-sqlite3": "9.6.0",

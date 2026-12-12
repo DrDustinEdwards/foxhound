@@ -1,4 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The model call, stubbed: a test reads the prompt the draft would send.
+const prompts = vi.hoisted(() => [] as string[]);
+vi.mock("~/lib/ai/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/ai/client")>()),
+  askStructured: async (
+    _env: unknown,
+    _meter: unknown,
+    request: { messages: Array<{ content: string }> },
+  ) => {
+    prompts.push(request.messages[0]!.content);
+    return { ok: true, value: { uncategorizedText: "Summary." } };
+  },
+}));
 
 import {
   buildEvidenceFacts,
@@ -168,5 +182,35 @@ describe("Draft response fills only empty fields", () => {
       { fieldName: "uncategorized_text", fieldValue: "Drafted summary." },
       { fieldName: "service_date", fieldValue: "2026-09-01" },
     ]);
+  });
+});
+
+describe("the date the draft is told about", () => {
+  it("calls it a subscription start only when the customer has a subscription, never on a one-time payment", async () => {
+    const context = {
+      ...emptyDisputeContext("cus_1"),
+      serviceDate: new Date("2026-09-01T00:00:00.000Z"),
+    };
+    const env = { ANTHROPIC_API_KEY: "test" } as Env;
+    prompts.length = 0;
+    await draftDisputeEvidence(
+      env,
+      withStripeFacts(buildEvidenceFacts(null, []), context, "usd"),
+      METER,
+    );
+    expect(prompts[0]).toContain("Service date: 2026-09-01");
+    expect(prompts[0]).not.toContain("ubscription start");
+
+    const withSub = {
+      ...context,
+      subscriptionJson: { status: "active", start_date: "2026-01-01", canceled_at: null },
+    };
+    prompts.length = 0;
+    await draftDisputeEvidence(
+      env,
+      withStripeFacts(buildEvidenceFacts(null, []), withSub as never, "usd"),
+      METER,
+    );
+    expect(prompts[0]).toContain("Subscription start: 2026-09-01");
   });
 });

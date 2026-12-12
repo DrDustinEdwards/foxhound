@@ -12,7 +12,14 @@ describe("the account switcher's rows", () => {
         { id: "a1111111-x", name: "Acme", stripeUserId: "acct_live" },
         { id: "b2222222-x", name: "Sandbox", stripeUserId: "acct_one" },
         { id: "c3333333-x", name: "Sandbox", stripeUserId: null },
+        { id: "d4444444-x", name: "Sandbox", stripeUserId: null },
       ]),
-    ).toEqual(["Acme", "Sandbox · acct_one", "Sandbox · c3333333", "+ Add account"]);
+    ).toEqual([
+      "Acme",
+      "Sandbox · acct_one",
+      "Sandbox · not connected · c3333333",
+      "Sandbox · not connected · d4444444",
+      "+ Add account",
+    ]);
   });
 });
