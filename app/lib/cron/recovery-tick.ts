@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { type Db, failedPayments, getDb } from "~/db";
 import { FAILED_PAYMENT_STATUS_UNRECOVERED, RECOVERY_TICK_LIMIT } from "~/lib/constants";
 import { executeEmailStep, type EmailStepContext } from "~/lib/engine/execute-step";
@@ -366,7 +366,7 @@ export async function runRecoveryTick(
       if (started > 0) sweepNote += `, ${started} waiting started`;
     } catch (err) {
       sweepNote += ", waiting-start FAILED";
-      console.error("waiting one-time start failed:", errorMessage(err));
+      logEvent("waiting_one_time_start_failed", { error: errorMessage(err) }, { level: "error" });
     }
   }
 
