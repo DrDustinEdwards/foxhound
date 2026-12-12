@@ -154,12 +154,16 @@ export const PRIVACY_COLLECTION: LegalSection[] = [
           change the app makes in Stripe is listed in{" "}
           <More to="safe">HOW DO WE KEEP YOUR INFORMATION SAFE?</More> For the app itself we also
           store the access and refresh tokens Stripe issues for the install, encrypted; the Stripe
-          account ID and whether the install is in live or test mode; and, for each person who links
-          the app to a Foxhound account, their Stripe user ID and the Foxhound account it is linked
-          to. When you open one of the app&apos;s views, it sends us your Stripe user ID, the Stripe
-          account ID, the mode, and the ID of the Stripe object you are looking at, signed by
-          Stripe, so we can show you what Foxhound knows about that object. The app does not use
-          cookies and keeps nothing in your browser.
+          account ID, its name, and whether the install is in live or test mode; and, for each
+          person who links the app to a Foxhound account, their Stripe user ID and the Foxhound
+          account it is linked to. Every request the app sends us is signed by Stripe and carries
+          your Stripe user ID, the Stripe account ID and the mode. When you open one of the
+          app&apos;s views, it also sends the ID of the Stripe object or dispute you are looking at,
+          so we can show you what Foxhound knows about it. When you link the app, it sends the
+          Stripe account&apos;s name and a one-time code that proves you approved the link on
+          foxhoundapp.com. When you approve a dispute response in the app, it asks Foxhound to
+          submit that saved evidence to Stripe. The app does not use cookies and keeps nothing in
+          your browser.
         </p>
         <p>
           The app acts only on the Stripe account that installed it. We use the access Stripe grants
