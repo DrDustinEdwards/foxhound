@@ -153,7 +153,7 @@ afterAll(async () => {
 });
 
 /** Submits the form on `path` and reports where the navigation ended: "reached <url>" when Stripe's side was asked
- *  for, or "aborted <error>" when the browser canceled the POST. */
+ *  for, or "aborted <error>" when the browser canceled the navigation, on the POST or a hop of its redirect. */
 async function submit(page: Page, path: string, target: string): Promise<string> {
   current = { csp: policyFor(path), target };
   // Playwright's page.route does not see the hop a redirect makes, so Stripe is answered through CDP Fetch, which does.
@@ -169,7 +169,7 @@ async function submit(page: Page, path: string, target: string): Promise<string>
       });
     });
     page.on("requestfailed", (request) => {
-      if (request.method() === "POST") resolve(`aborted ${request.failure()?.errorText ?? ""}`);
+      if (request.isNavigationRequest()) resolve(`aborted ${request.failure()?.errorText ?? ""}`);
     });
   });
   await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "https://*" }] });
