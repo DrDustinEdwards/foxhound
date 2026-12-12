@@ -13,6 +13,7 @@ import {
 } from "~/lib/billing/credit-note";
 import { disputedRecoveryIdsFor } from "~/lib/billing/credit-evidence-ids";
 import { executeMoneyWrite } from "~/lib/money/execute";
+import { importDisputeFromStripe } from "~/lib/disputes/manual-import.server";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 import { buildDisputeIntakeBatch, buildDisputeResolutionBatch } from "./dispute-batches";
@@ -163,15 +164,28 @@ export async function handleDisputeResolved(
   intent: IntentOf<"dispute_resolved">,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, claim } = ctx;
-  const dispute = await findDisputeByStripeId(env, accountId, intent.stripeDisputeId);
+  let dispute = await findDisputeByStripeId(env, accountId, intent.stripeDisputeId);
   if (!dispute) {
-    // Out-of-order delivery (closed before created): claiming would mark the event handled and the
-    // dispute would stay open for good, so leave it unclaimed for Stripe's retry and the missed-event
-    // sweep. An account with Disputes off never creates the row, so there it is a claim-only ignore.
+    // An account with Disputes off never creates the row, so there it is a claim-only ignore.
     if (!(await readDisputesEnabled(getDb(env), accountId))) {
       return claimOnly(ctx, "disputes_disabled");
     }
-    return { status: "error", message: "dispute_not_found" };
+    // The created event may never have reached this account (it went to an install that was since
+    // removed or relinked), and a retry would wait for it for good. So read the dispute from the
+    // connected Stripe account and intake it the way the created event would, then resolve it.
+    const imported = await importDisputeFromStripe(
+      env,
+      accountId,
+      intent.stripeDisputeId,
+      receivedAt,
+    );
+    if (imported.status === "imported" || imported.status === "already_imported") {
+      dispute = await findDisputeByStripeId(env, accountId, intent.stripeDisputeId);
+    }
+    // Still no row (Stripe cannot find it, no usable connection, or the created event is in flight):
+    // leave the event unclaimed, so Stripe's retry and the missed-event sweep pick it up. Claiming
+    // would mark it handled and the dispute would stay open for good.
+    if (!dispute) return { status: "error", message: "dispute_not_found" };
   }
   if (isDisputeResolved(dispute.state)) {
     const outcome = await claimOnly(ctx, "already_resolved");

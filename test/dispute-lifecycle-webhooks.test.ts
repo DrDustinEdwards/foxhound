@@ -15,6 +15,11 @@ const sec = (d: Date) => Math.floor(d.getTime() / 1000);
 const DAY = 24 * 60 * 60 * 1000;
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
+const importDispute = vi.hoisted(() => vi.fn());
+
+vi.mock("~/lib/disputes/manual-import.server", () => ({
+  importDisputeFromStripe: (...args: unknown[]) => importDispute(...args),
+}));
 
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
@@ -203,13 +208,42 @@ describe("charge.dispute.funds_withdrawn and funds_reinstated", () => {
 });
 
 describe("charge.dispute.closed before the dispute row exists", () => {
-  it("is not claimed, so the retry after the created event resolves it", async () => {
+  it("is not claimed when Stripe cannot supply the dispute, so a retry resolves it later", async () => {
+    importDispute.mockReset().mockResolvedValue({ status: "not_found" });
     const db = await seed({ withDispute: false });
     const closed = disputeEvent("evt_early_close", "charge.dispute.closed", NOW, { status: "won" });
     expect(await processConnectedWebhook({} as Env, closed, NOW)).toMatchObject({
       status: "error",
     });
     expect(await db.select().from(schema.webhookEvents)).toEqual([]);
+  });
+});
+
+describe("charge.dispute.closed whose created event never reached this account", () => {
+  it("reads the dispute from Stripe, creates the row and resolves it in the same delivery", async () => {
+    const db = await seed({ withDispute: false });
+    importDispute.mockReset().mockImplementation(async () => {
+      await db.insert(schema.disputes).values({
+        id: "dsp_1",
+        accountId: ACCOUNT_ID,
+        stripeDisputeId: "dp_1",
+        stripeChargeId: "ch_1",
+        amountCents: 5000,
+        currency: "usd",
+        reason: "general",
+        status: "needs_response",
+        evidenceDeadline: new Date(NOW.getTime() + 7 * DAY),
+        createdAt: NOW,
+        state: "pending_review",
+      });
+      return { status: "imported", disputeId: "dsp_1" };
+    });
+    const closed = disputeEvent("evt_lost_created", "charge.dispute.closed", NOW, {
+      status: "lost",
+    });
+    expect(await processConnectedWebhook({} as Env, closed, NOW)).toEqual({ status: "applied" });
+    expect(importDispute).toHaveBeenCalledWith(expect.anything(), ACCOUNT_ID, "dp_1", NOW);
+    expect(await readDispute(db)).toMatchObject({ state: "resolved_lost", resolvedAt: NOW });
   });
 });
 
