@@ -378,6 +378,7 @@ export async function getFailedPaymentDetail(
   // Every read below needs only the payment row, so they go out together: one round to the database instead of two.
   // A guest one-time payment has no customer id: "" would match every other guest, so it has no history to show.
   const customerId = failedPayment.stripeCustomerId;
+  const guest = customerId === "";
   const [steps, recoveries, previousFailures, customerRecovered, openDisputes, connection] =
     await Promise.all([
       db
@@ -398,7 +399,7 @@ export async function getFailedPaymentDetail(
             eq(recoveredPayments.accountId, accountId),
           ),
         ),
-      customerId === ""
+      guest
         ? []
         : db
             .select({
@@ -420,7 +421,7 @@ export async function getFailedPaymentDetail(
             )
             .orderBy(desc(failedPayments.detectedAt))
             .limit(5),
-      customerId === ""
+      guest
         ? []
         : db
             .select({ amountCents: recoveredPayments.amountCents })
@@ -435,7 +436,7 @@ export async function getFailedPaymentDetail(
       // Open disputes for THIS customer. "Open" is derived from
       // RESOLVED_DISPUTE_STATES, the same constant isDisputeResolved reads, so the
       // SQL and the helper cannot drift: adding a resolved state updates both.
-      customerId === ""
+      guest
         ? []
         : db
             .select({ id: disputes.id })
