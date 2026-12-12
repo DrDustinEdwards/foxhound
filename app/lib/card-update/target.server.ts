@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 
-import { expiringCardAlerts, failedPayments, getDb, winBackSequences } from "~/db";
+import { type Db, expiringCardAlerts, failedPayments, getDb, winBackSequences } from "~/db";
 import { listActiveConnections } from "~/lib/stripe/connections.server";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
@@ -48,14 +48,27 @@ export interface CardUpdateTarget {
   customerEmail?: string;
 }
 
+async function withConnection<T extends { stripeConnectionId: string | null }>(
+  env: Env,
+  accountId: string,
+  read: (db: Db) => Promise<T[]>,
+): Promise<{ row: T; connection: ConnectionCandidate | null } | null> {
+  const db = getDb(env);
+  const [[row], connections] = await Promise.all([read(db), listActiveConnections(db, accountId)]);
+  if (!row) return null;
+  return {
+    row,
+    connection: resolveConnectionForFailedPayment(connections, row.stripeConnectionId),
+  };
+}
+
 /** ALERT MODE's target. The alert row carries the customer and the connection the scan found it on, so nothing here depends on a failed payment existing. A soft-deleted alert resolves to nothing and the page renders "invalid", rather than inviting a customer to update a card against a withdrawn warning. */
 async function loadAlertTarget(
   env: Env,
   alertId: string,
   accountId: string,
 ): Promise<CardUpdateTarget | null> {
-  const db = getDb(env);
-  const [alertRows, connectionRows] = await Promise.all([
+  const found = await withConnection(env, accountId, (db) =>
     db
       .select({
         id: expiringCardAlerts.id,
@@ -66,17 +79,15 @@ async function loadAlertTarget(
       .from(expiringCardAlerts)
       .where(and(eq(expiringCardAlerts.id, alertId), eq(expiringCardAlerts.accountId, accountId)))
       .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const alert = alertRows[0];
-  if (!alert || alert.deletedAt) return null;
+  );
+  if (!found || found.row.deletedAt) return null;
   return {
     accountId,
-    linkRef: alert.id,
+    linkRef: found.row.id,
     failedPaymentId: null,
-    stripeCustomerId: alert.stripeCustomerId,
+    stripeCustomerId: found.row.stripeCustomerId,
     subscriptionId: null,
-    connection: resolveConnectionForFailedPayment(connectionRows, alert.stripeConnectionId),
+    connection: found.connection,
     resolved: false,
   };
 }
@@ -97,8 +108,7 @@ export async function loadResubscribeTarget(
   sequenceId: string,
   accountId: string,
 ): Promise<ResubscribeTarget | null> {
-  const db = getDb(env);
-  const [sequenceRows, connectionRows] = await Promise.all([
+  const found = await withConnection(env, accountId, (db) =>
     db
       .select({
         id: winBackSequences.id,
@@ -111,46 +121,17 @@ export async function loadResubscribeTarget(
       .from(winBackSequences)
       .where(and(eq(winBackSequences.id, sequenceId), eq(winBackSequences.accountId, accountId)))
       .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const sequence = sequenceRows[0];
-  if (!sequence) return null;
+  );
+  if (!found) return null;
+  const { row: sequence, connection } = found;
   return {
     sequenceId: sequence.id,
     stripeCustomerId: sequence.stripeCustomerId,
     stripeSubscriptionId: sequence.stripeSubscriptionId,
     planName: sequence.planName,
     status: sequence.status,
-    connection: resolveConnectionForFailedPayment(connectionRows, sequence.stripeConnectionId),
+    connection,
   };
-}
-
-async function loadTarget(env: Env, failedPaymentId: string, accountId: string) {
-  const db = getDb(env);
-  const [failedPaymentRows, connectionRows] = await Promise.all([
-    db
-      .select({
-        id: failedPayments.id,
-        status: failedPayments.status,
-        stripeCustomerId: failedPayments.stripeCustomerId,
-        subscriptionId: failedPayments.subscriptionId,
-        stripeInvoiceId: failedPayments.stripeInvoiceId,
-        amountCents: failedPayments.amountCents,
-        currency: failedPayments.currency,
-        kind: failedPayments.kind,
-        customerEmail: failedPayments.customerEmail,
-        stripeConnectionId: failedPayments.stripeConnectionId,
-      })
-      .from(failedPayments)
-      .where(and(eq(failedPayments.id, failedPaymentId), eq(failedPayments.accountId, accountId)))
-      .limit(1),
-    listActiveConnections(db, accountId),
-  ]);
-  const failedPayment = failedPaymentRows[0] ?? null;
-  const connection = failedPayment
-    ? resolveConnectionForFailedPayment(connectionRows, failedPayment.stripeConnectionId)
-    : null;
-  return { failedPayment, connection };
 }
 
 /** Dispatch on which id the token carries. A token with NEITHER resolves to null and the page renders "invalid", so the optional `failedPaymentId` can never become a way to reach a live Checkout session with no target. */
@@ -158,15 +139,30 @@ export async function resolveTarget(
   env: Env,
   payload: { failedPaymentId?: string; expiringCardAlertId?: string; accountId: string },
 ): Promise<CardUpdateTarget | null> {
-  if (payload.failedPaymentId) {
-    const { failedPayment, connection } = await loadTarget(
-      env,
-      payload.failedPaymentId,
-      payload.accountId,
+  const { failedPaymentId, accountId } = payload;
+  if (failedPaymentId) {
+    const found = await withConnection(env, accountId, (db) =>
+      db
+        .select({
+          id: failedPayments.id,
+          status: failedPayments.status,
+          stripeCustomerId: failedPayments.stripeCustomerId,
+          subscriptionId: failedPayments.subscriptionId,
+          stripeInvoiceId: failedPayments.stripeInvoiceId,
+          amountCents: failedPayments.amountCents,
+          currency: failedPayments.currency,
+          kind: failedPayments.kind,
+          customerEmail: failedPayments.customerEmail,
+          stripeConnectionId: failedPayments.stripeConnectionId,
+        })
+        .from(failedPayments)
+        .where(and(eq(failedPayments.id, failedPaymentId), eq(failedPayments.accountId, accountId)))
+        .limit(1),
     );
-    if (!failedPayment) return null;
+    if (!found) return null;
+    const { row: failedPayment, connection } = found;
     return {
-      accountId: payload.accountId,
+      accountId,
       linkRef: failedPayment.id,
       failedPaymentId: failedPayment.id,
       stripeCustomerId: failedPayment.stripeCustomerId,
@@ -182,7 +178,7 @@ export async function resolveTarget(
     };
   }
   if (payload.expiringCardAlertId) {
-    return loadAlertTarget(env, payload.expiringCardAlertId, payload.accountId);
+    return loadAlertTarget(env, payload.expiringCardAlertId, accountId);
   }
   return null;
 }

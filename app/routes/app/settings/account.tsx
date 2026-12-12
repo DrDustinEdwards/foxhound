@@ -232,15 +232,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       // Canceling an account is on the HUMAN-FOREVER denylist: no agent tool reaches it.
       const outcome = await cancelMerchant(env, accountId);
       // Move this session to another account the caller holds, if any. With none left, the marker is cleared and the app shell lands them on the signed-in empty state at /connect, as an accountless session does.
-      const session = await getSession(env, request);
-      if (session) {
-        const remaining = (await listMemberships(db, auth.userId)).filter(
-          (m) => m.accountId !== accountId,
-        );
-        if (remaining.length > 0) {
-          await setSessionActiveAccount(db, session.session.id, remaining[0].accountId);
-        }
-      }
+      await moveToNextAccount(env, request, auth.userId, accountId);
       return data<ActionResult>({
         intent,
         ok: true,
@@ -295,10 +287,8 @@ export async function action({ request, context }: Route.ActionArgs) {
           { status: 409 },
         );
       }
-      // The session moves to the person's next account, or with none left to /connect.
-      const [next] = await listMemberships(db, auth.userId);
-      const session = await getSession(env, request);
-      if (next && session) await setSessionActiveAccount(db, session.session.id, next.accountId);
+      // With no account left, the person lands on /connect.
+      const next = await moveToNextAccount(env, request, auth.userId, accountId);
       return redirect(next ? "/console" : "/connect");
     }
     default:
@@ -307,6 +297,14 @@ export async function action({ request, context }: Route.ActionArgs) {
         { status: 400 },
       );
   }
+}
+
+async function moveToNextAccount(env: Env, request: Request, userId: string, leaving: string) {
+  const db = getDb(env);
+  const [next] = (await listMemberships(db, userId)).filter((m) => m.accountId !== leaving);
+  const session = await getSession(env, request);
+  if (next && session) await setSessionActiveAccount(db, session.session.id, next.accountId);
+  return next;
 }
 
 export default function AccountSettings({ loaderData, actionData }: Route.ComponentProps) {

@@ -2,6 +2,7 @@ import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { TextField } from "capsomer/react/field";
 import { PermissionList } from "capsomer/react/consent";
+import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { AuthLink } from "~/components/auth-link";
 import { ConnectFrame, ConnectHeading } from "~/components/connect-frame";
@@ -262,6 +263,21 @@ function ordered(places: InstallPlace[], hint: InstallPlace | null): InstallPlac
   return hint && places.includes(hint) ? [hint, ...places.filter((p) => p !== hint)] : places;
 }
 
+function TestPlaces(props: {
+  places: InstallPlace[];
+  hint: InstallPlace | null;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  if (props.places.length === 0) return null;
+  return (
+    <>
+      <p className="fh-connect-try fh-small fh-quiet">{props.children}</p>
+      <PlaceButtons places={ordered(props.places, props.hint)} busy={props.busy} />
+    </>
+  );
+}
+
 /** Which button to press. "Not Connect Stripe" only where that button is offered: a test account and a member see the
  *  test places alone, and a sentence about a button they cannot see sends them looking for it. */
 function whichPlace(offered: InstallPlace[]): string {
@@ -308,15 +324,10 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
             {busy ? "Creating..." : "Create account"}
           </Button>
         </Form>
-        {testPlaces.length > 0 ? (
-          <>
-            <p className="fh-connect-try fh-small fh-quiet">
-              Installed Foxhound in Stripe test mode or a sandbox? Connect it now. Foxhound makes a
-              test account for it, with no name needed.
-            </p>
-            <PlaceButtons places={ordered(testPlaces, loaderData.hint)} busy={busy} />
-          </>
-        ) : null}
+        <TestPlaces places={testPlaces} hint={loaderData.hint} busy={busy}>
+          Installed Foxhound in Stripe test mode or a sandbox? Connect it now. Foxhound makes a test
+          account for it, with no name needed.
+        </TestPlaces>
         {oauthError ? (
           <div className="fh-mt-4">
             <Alert tone="crit">{oauthError}</Alert>
@@ -343,15 +354,10 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
         <p className="fh-auth-after fh-small">
           <AuthLink to="/console">Go to dashboard</AuthLink>
         </p>
-        {testPlaces.length > 0 ? (
-          <>
-            <p className="fh-connect-try fh-small fh-quiet">
-              Installed Foxhound in Stripe test mode or a sandbox too? Connect it here. Each one
-              gets a test account of its own that sends no emails and bills nothing.
-            </p>
-            <PlaceButtons places={ordered(testPlaces, loaderData.hint)} busy={busy} />
-          </>
-        ) : null}
+        <TestPlaces places={testPlaces} hint={loaderData.hint} busy={busy}>
+          Installed Foxhound in Stripe test mode or a sandbox too? Connect it here. Each one gets a
+          test account of its own that sends no emails and bills nothing.
+        </TestPlaces>
         {loaderData.isOwner && !loaderData.testAccount ? (
           <p className="fh-connect-fine fh-tiny fh-quiet">
             Another live Stripe account? <AuthLink to={ADD_ACCOUNT_PATH}>Add an account</AuthLink>

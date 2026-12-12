@@ -38,7 +38,7 @@ import { resolveConnection } from "~/lib/webhooks/lookups";
 
 /** A claim is good for 30 minutes: long enough to open the app and confirm, short enough that a forgotten one goes
  *  stale. */
-const CLAIM_MAX_AGE_MS = 30 * 60_000;
+export const CLAIM_MAX_AGE_MS = 30 * 60_000;
 
 /** Confirms a claim takes before it is deleted. The code is 256 random bits, so this only bounds a caller who keeps
  *  sending a stale or wrong one. */

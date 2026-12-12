@@ -15,10 +15,7 @@ import { getDb, stripeAppHeldInstalls } from "~/db";
 import { generateSecret } from "~/lib/auth/mcp-tokens";
 import { setHostCookie } from "~/lib/http/cookies";
 
-import type { AppInstall } from "./link.server";
-
-/** As long as a link claim: enough to sign up and come back, short enough that a forgotten one goes. */
-const HELD_MAX_AGE_MS = 30 * 60_000;
+import { CLAIM_MAX_AGE_MS, type AppInstall } from "./link.server";
 
 const HELD_INSTALL_COOKIE = "__Host-fh_held_install";
 
@@ -54,13 +51,13 @@ export async function holdInstall(
       stripeToken,
       createdAt: new Date(now),
     });
-  return setHostCookie(HELD_INSTALL_COOKIE, secret, HELD_MAX_AGE_MS / 1000);
+  return setHostCookie(HELD_INSTALL_COOKIE, secret, CLAIM_MAX_AGE_MS / 1000);
 }
 
 type HeldInstall = { install: AppInstall; stripeToken: string };
 
 const fresh = (row: { createdAt: Date }, now: number) =>
-  row.createdAt.getTime() > now - HELD_MAX_AGE_MS;
+  row.createdAt.getTime() > now - CLAIM_MAX_AGE_MS;
 
 const heldOf = (row: { stripeUserId: string; livemode: boolean; stripeToken: string }) => ({
   install: { stripeAccountId: row.stripeUserId, livemode: row.livemode },
@@ -99,7 +96,7 @@ export const takeHeldInstall = (env: Env, request: Request, now = Date.now()) =>
 export async function deleteStaleHeldInstalls(env: Env, now = Date.now()): Promise<number> {
   const gone = await getDb(env)
     .delete(stripeAppHeldInstalls)
-    .where(lte(stripeAppHeldInstalls.createdAt, new Date(now - HELD_MAX_AGE_MS)))
+    .where(lte(stripeAppHeldInstalls.createdAt, new Date(now - CLAIM_MAX_AGE_MS)))
     .returning({ id: stripeAppHeldInstalls.id });
   return gone.length;
 }

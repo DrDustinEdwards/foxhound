@@ -120,15 +120,7 @@ async function confirmPage(env: Env, request: Request, session: Session | null) 
     return redirect("/connect");
   }
   const plan = await planLink(env, session.user.id, activeAccountId, held.install, memberships);
-  const refusal =
-    plan.kind === "held_elsewhere"
-      ? "stripe_account_already_connected"
-      : plan.kind === "test_account"
-        ? "test_account"
-        : plan.kind === "not_owner" ||
-            (plan.kind === "linked" && !ownsAccount(memberships, plan.accountId))
-          ? "owner_required"
-          : null;
+  const refusal = refusalOf(plan, memberships);
   if (refusal) {
     await takeHeldInstall(env, request);
     return bounce(refusal);
@@ -166,8 +158,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   return forPerson(env, session, held.install, held.stripeToken, publishableKey);
 }
 
-const ownsAccount = (memberships: Membership[], accountId: string) =>
-  memberships.find((m) => m.accountId === accountId)?.role === MEMBER_ROLE.OWNER;
+// The account holding a linked connection may not be the active one, so ownership is asked of it.
+function refusalOf(plan: Awaited<ReturnType<typeof planLink>>, memberships: Membership[]) {
+  if (plan.kind === "held_elsewhere") return "stripe_account_already_connected";
+  if (plan.kind === "test_account") return "test_account";
+  const owns = (accountId: string) =>
+    memberships.find((m) => m.accountId === accountId)?.role === MEMBER_ROLE.OWNER;
+  if (plan.kind === "not_owner" || (plan.kind === "linked" && !owns(plan.accountId))) {
+    return "owner_required";
+  }
+  return null;
+}
 
 /** An exchanged install the person chose, for them. A live install joins their active account, which they must own;
  *  with no account yet it is held while they name one on /connect, which sends them back here. A test install makes
@@ -206,11 +207,9 @@ async function askToLink(
     session.session.id,
     memberships,
   );
-  if (plan.kind === "held_elsewhere") return bounce("stripe_account_already_connected");
-  if (plan.kind === "test_account") return bounce("test_account");
+  const refusal = refusalOf(plan, memberships);
+  if (refusal) return bounce(refusal);
   if (plan.kind === "linked") {
-    // The account holding the connection may not be the active one, so ownership is asked of it.
-    if (!ownsAccount(memberships, plan.accountId)) return bounce("owner_required");
     // Approved again: the new tokens replace the old, which Stripe stopped honoring. Only an app connection holds
     // app tokens; a Connect one keeps its own token, which these would break.
     const renewed = await getDb(env)

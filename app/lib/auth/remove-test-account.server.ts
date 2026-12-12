@@ -5,7 +5,6 @@
 // Stripe: the app stays installed in that Stripe account until the merchant uninstalls it there.
 
 import { and, desc, eq, exists, isNull, ne, not, or, sql, type SQL } from "drizzle-orm";
-import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import {
   type Db,
@@ -18,7 +17,7 @@ import {
   stripeAppUsers,
   stripeConnections,
 } from "~/db";
-import { deleteAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
+import { clearAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { findActiveMembership } from "./account";
@@ -197,16 +196,6 @@ export async function removeTestAccount(
     throw err;
   }
 
-  if (env.EVIDENCE) {
-    try {
-      await deleteAccountEvidenceFiles(env.EVIDENCE, accountId);
-    } catch (err) {
-      logEvent(
-        "account_evidence_files_delete_failed",
-        { accountId, error: err },
-        { level: "error" },
-      );
-    }
-  }
+  await clearAccountEvidenceFiles(env, accountId);
   return { status: "removed" };
 }

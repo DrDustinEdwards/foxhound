@@ -18,9 +18,8 @@ import {
   user,
   verification,
 } from "~/db";
-import { logEvent } from "@dustinedwards/site-runtime/log";
 import { logAdminAction } from "~/lib/admin/audit.server";
-import { deleteAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
+import { clearAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
 import { deauthorizeConnectedAccount } from "~/lib/stripe/connect";
 import {
   type DeauthorizeFailure,
@@ -263,9 +262,6 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
   const deauthorize = deps.deauthorize ?? deauthorizeConnectedAccount;
   const recordFailure =
     deps.recordDeauthorizeFailure ?? ((e, id, f) => recordDeauthorizeFailure(getDb(e), id, f));
-  const deleteFiles =
-    deps.deleteEvidenceFiles ??
-    ((e, id) => (e.EVIDENCE ? deleteAccountEvidenceFiles(e.EVIDENCE, id) : Promise.resolve(0)));
   const toRevoke = new Map<string, DeletedConnection[]>();
   const toClear = new Map<string, string[]>();
 
@@ -280,18 +276,9 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
     afterDelete: async (deleted: { id: string }) => {
       const connections = toRevoke.get(deleted.id) ?? [];
       toRevoke.delete(deleted.id);
-      // The batch removed the evidence rows; the files go too, best effort, so none outlives its account. A failure
-      // is logged (an operator can remove the prefix) and never undoes the deletion.
+      // The batch removed the evidence rows; the files go too, so none outlives its account.
       for (const accountId of toClear.get(deleted.id) ?? []) {
-        try {
-          await deleteFiles(env, accountId);
-        } catch (err) {
-          logEvent(
-            "account_evidence_files_delete_failed",
-            { accountId, error: err },
-            { level: "error" },
-          );
-        }
+        await clearAccountEvidenceFiles(env, accountId, deps.deleteEvidenceFiles);
       }
       toClear.delete(deleted.id);
       const failures = await revokeDisconnectedGrants(env, connections, new Date(), deauthorize);
