@@ -169,8 +169,10 @@ function buildUserPrompt(facts: EvidenceFacts): string {
     );
   }
   if (facts.productName) lines.push(`Product/plan: ${untrusted("plan_name", facts.productName)}`);
+  // Named for what it is, so a one-time payment is never drafted as a subscription.
   if (facts.serviceDate) {
-    lines.push(`Service/subscription start: ${dayKey(facts.serviceDate, "UTC")}`);
+    const label = facts.stripe?.subscription ? "Subscription start" : "Service date";
+    lines.push(`${label}: ${dayKey(facts.serviceDate, "UTC")}`);
   }
   const log = formatCommunicationLog(facts.communications);
   if (log) lines.push(`Customer communication log:\n${log}`);
