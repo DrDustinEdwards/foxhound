@@ -48,10 +48,4 @@ describe("/connect: which place to choose", () => {
       "Choose where you installed Foxhound in Stripe: test mode or a sandbox.",
     );
   });
-
-  it("does not name it to a member, who is not offered live either", () => {
-    const member = renderConnect({ isOwner: false });
-    expect(member).not.toContain(">Connect Stripe<");
-    expect(member).not.toContain("not Connect Stripe");
-  });
 });

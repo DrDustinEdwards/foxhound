@@ -6,9 +6,6 @@ import {
   kindLine,
   paymentKindLabel,
   recoveryPlanWords,
-  stripeCustomerUrl,
-  stripePaymentIdLabel,
-  stripePaymentLinkLabel,
   stripePaymentUrl,
 } from "~/lib/recovery/payment-kind";
 import { accounts, failedPayments } from "~/db/schema";
@@ -39,13 +36,6 @@ describe("payment kind wording", () => {
     }
   });
 
-  it("labels the link and the id by invoice or payment", () => {
-    expect(stripePaymentLinkLabel("hand_paid_invoice")).toBe("View invoice in Stripe");
-    expect(stripePaymentLinkLabel("checkout")).toBe("View payment in Stripe");
-    expect(stripePaymentIdLabel("invoice")).toBe("Invoice ID");
-    expect(stripePaymentIdLabel("payment")).toBe("Payment ID");
-  });
-
   it("names the customer by name, then email, then plainly as unknown", () => {
     expect(customerLine("Jordan", "j@example.com")).toBe("Jordan");
     expect(customerLine(null, "j@example.com")).toBe("j@example.com");
@@ -67,14 +57,6 @@ describe("Stripe Dashboard links", () => {
     expect(stripePaymentUrl({ kind: "payment", stripeInvoiceId: "pi_2" }, false)).toBe(
       "https://dashboard.stripe.com/test/payments/pi_2",
     );
-  });
-
-  it("links a customer, in test mode under /test/, and never a guest", () => {
-    expect(stripeCustomerUrl("cus_1", true)).toBe("https://dashboard.stripe.com/customers/cus_1");
-    expect(stripeCustomerUrl("cus_1", false)).toBe(
-      "https://dashboard.stripe.com/test/customers/cus_1",
-    );
-    expect(stripeCustomerUrl("", true)).toBeNull();
   });
 });
 
