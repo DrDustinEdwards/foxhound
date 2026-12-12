@@ -171,6 +171,10 @@
       "budget_bytes": 195700,
       "reason": "sign-in page under the hydrated auth layout"
     },
+    "routes/stripe-app/installed": {
+      "budget_bytes": 46000,
+      "reason": "one card asking whether to link a Stripe install, with no script"
+    },
     "routes/utility/card-update": {
       "budget_bytes": 182400,
       "reason": "emailed link page hydrates React for its form"

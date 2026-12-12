@@ -29,7 +29,6 @@ import {
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   buildAppInstallUrl,
-  installedAppUrl,
   installPlaces,
   isInstallPlace,
   isTestPlace,
@@ -99,9 +98,6 @@ export async function loader(args: Route.LoaderArgs) {
     places: installPlaces(env),
     // The place the visitor came to connect (the Stripe app's own link says so), offered first.
     hint: isInstallPlace(params.get("place")) ? (params.get("place") as InstallPlace) : null,
-    // Approved on Stripe and waiting for the merchant to confirm in the app (app/routes/stripe-app/installed.ts).
-    installed: params.get("installed") === "1",
-    appUrl: installedAppUrl(params.get("stripe"), params.get("test") === "1"),
     error: params.get("error"),
   };
 }
@@ -217,11 +213,10 @@ const TEST_ACCOUNT_MESSAGE =
 // Error words for every code Foxhound's callback sends here. stripe_account_already_connected is Foxhound's own refusal (one live Foxhound account per Stripe account); "Please try again" would be untrue there, since trying again is refused again, and the sentence names no account, so it tells nobody whose ledger holds it.
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   denied: "You canceled the Stripe connection. Try again when ready.",
-  invalid_state:
-    "That approval was started in another browser or by another sign-in, so Foxhound didn't use it. Choose where you installed Foxhound below and approve it on Stripe again.",
   install_expired:
-    "The Stripe install you approved waited more than 30 minutes for a sign-in. Choose where you installed Foxhound below and approve it on Stripe again.",
-  no_code: "Stripe did not return an authorization code. Please try again.",
+    "The Stripe install you approved waited more than 30 minutes, or was already used. Choose where you installed Foxhound below and connect again.",
+  install_not_here:
+    "There's no Stripe install waiting in this browser. If you approved Foxhound in Stripe in another browser, sign in there to finish. Or connect again here: choose where you installed Foxhound below.",
   no_account: "Name your Foxhound account first, then connect Stripe.",
   token_exchange_failed: "Stripe could not complete the connection. Please try again.",
   stripe_account_already_connected:
@@ -275,25 +270,6 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
     ? (OAUTH_ERROR_MESSAGES[loaderData.error] ?? OAUTH_ERROR_FALLBACK)
     : null;
   const testPlaces = loaderData.places.filter(isTestPlace);
-
-  // Approved on Stripe: the last step is in the app, where the merchant sees whose sign-in asked.
-  if (loaderData.installed) {
-    return (
-      <ConnectFrame>
-        <ConnectHeading
-          title="One more step in Stripe"
-          subtitle="Open Foxhound in your Stripe Dashboard and press Confirm. Foxhound opens a page here for you to approve, then links your account."
-        />
-        <p className="fh-small fh-quiet fh-center">
-          The request waits 30 minutes, for this sign-in. If it runs out, or you sign out, connect
-          again from this page.
-        </p>
-        <p className="fh-auth-after fh-small">
-          <a href={loaderData.appUrl}>Open Foxhound in Stripe</a>
-        </p>
-      </ConnectFrame>
-    );
-  }
 
   // No account yet, or another one: name it. The account exists before a live connection does; a test install makes
   // its own.

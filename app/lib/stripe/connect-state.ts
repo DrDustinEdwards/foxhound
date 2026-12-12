@@ -7,8 +7,8 @@ export const CONNECT_ACTION = "connect";
 /**
  * The ANONYMOUS AUDIT flow, minted in the same shape as the install's so both callbacks ask the same
  * question: the audit callback refuses anything that is not "audit", and /stripe-app/installed
- * anything that is not "connect", so a short-lived audit grant never reaches the code that asks to
- * link an install.
+ * trusts only "connect" (anything else waits for the person to confirm it there), so an audit state
+ * never records an ask to link an install.
  */
 export const AUDIT_ACTION = "audit";
 

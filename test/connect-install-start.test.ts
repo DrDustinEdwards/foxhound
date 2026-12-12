@@ -188,21 +188,12 @@ describe("Connect Stripe", () => {
     expect(await call(loader, env)).toMatchObject({ testAccount: false });
   });
 
-  it("tells the page whether the link is set and whether an install is waiting on the app's confirm", async () => {
+  it("tells the page which install links are set", async () => {
     signIn("u_owner");
-    expect(await call(loader, { STRIPE_APP_INSTALL_URL: INSTALL }, "?installed=1")).toMatchObject({
+    expect(await call(loader, { STRIPE_APP_INSTALL_URL: INSTALL })).toMatchObject({
       places: ["live"],
-      installed: true,
-      appUrl: "https://dashboard.stripe.com/apps/installed/foxhound",
     });
-    // The link opens the app where it was installed; an id that is not a Stripe account's is dropped.
-    expect(await call(loader, {}, "?installed=1&stripe=acct_1Ab&test=1")).toMatchObject({
-      appUrl: "https://dashboard.stripe.com/acct_1Ab/test/apps/installed/foxhound",
-    });
-    expect(await call(loader, {}, "?installed=1&stripe=evil.example/x")).toMatchObject({
-      appUrl: "https://dashboard.stripe.com/apps/installed/foxhound",
-    });
-    expect(await call(loader, {})).toMatchObject({ places: [], installed: false });
+    expect(await call(loader, {})).toMatchObject({ places: [] });
   });
 });
 
@@ -270,12 +261,5 @@ describe("the connect page", () => {
     const started = (await call(action, ALL_PLACES, "", "test")) as Response;
     expect(new URL(started.headers.get("location")!).searchParams.get("mode")).toBe("test");
     expect(sqlite.prepare("SELECT count(*) AS n FROM accounts").get()).toEqual({ n: 1 });
-  });
-
-  it("says how long the request waits, once approved on Stripe", async () => {
-    signIn("u_owner");
-    expect(await page("?installed=1&stripe=acct_1&test=1")).toContain(
-      "The request waits 30 minutes",
-    );
   });
 });
