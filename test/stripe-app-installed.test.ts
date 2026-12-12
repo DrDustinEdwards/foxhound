@@ -308,7 +308,7 @@ describe("finishing a Stripe App install started on /connect", () => {
         }
       ).k;
 
-    expect(where(await installed())).toBe("/console");
+    expect(where(await installed())).toBe(BACK_LIVE);
     expect(token()).toBe("sealed-new");
     expect(claims()).toEqual([]);
     // A grant without a publishable key leaves the known one.
@@ -319,7 +319,7 @@ describe("finishing a Stripe App install started on /connect", () => {
       livemode: true,
       tokens: { access: "at", refresh: "rt", expiresAt: 1, publishableKey: "pk_live_new" },
     };
-    expect(where(await installed())).toBe("/console");
+    expect(where(await installed())).toBe(BACK_LIVE);
     expect(key()).toBe("pk_live_new");
   });
 });
@@ -373,6 +373,30 @@ describe("an install that did not start on /connect (a code with no state) waits
     expect(claims()).toEqual([]);
     expect(await pending()).toBeNull();
     expect(await confirmPage(heldCookie(res))).toMatchObject({ stripeAccountId: "acct_x" });
+  });
+
+  it("renews an install already linked to this person when they press Link, and sends them back to Stripe", async () => {
+    signIn("u_owner", "a1");
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c1','a1','acct_x','app',1,1,1000,1000,'old')",
+      )
+      .run();
+    const jar = heldCookie(await installed({ state: null }));
+    expect(await confirmPage(jar)).toMatchObject({ stripeAccountId: "acct_x", renews: true });
+    const accessToken = () =>
+      (
+        sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get() as {
+          t: string;
+        }
+      ).t;
+    expect(accessToken()).toBe("old");
+
+    const renewed = (await pressConfirm(jar, "link")) as Response;
+    expect(where(renewed)).toBe(BACK_LIVE);
+    expect(accessToken()).toBe("sealed-new");
+    expect(claims()).toEqual([]);
+    expect(held()).toEqual([]);
   });
 
   it("is thrown away by Cancel", async () => {

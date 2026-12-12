@@ -227,7 +227,10 @@ async function askToLink(
         ),
       )
       .returning({ id: stripeConnections.id });
-    return renewed.length > 0 ? leave("/console") : bounce("already_connected");
+    // Back to the app in Stripe, as after any install (docs.stripe.com/stripe-apps/patterns/onboarding-experience).
+    return renewed.length > 0
+      ? leave(appOnboardingUrl(install.stripeAccountId, install.livemode))
+      : bounce("already_connected");
   }
   // Foxhound's part is done: back to the app in that Stripe account and mode, where Confirm finishes the link.
   return leave(appOnboardingUrl(install.stripeAccountId, install.livemode));
