@@ -26,7 +26,8 @@ export const accounts = sqliteTable("accounts", {
   billingExempt: bool("billing_exempt").notNull().default(false),
   /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit send kill switch for customer mail. */
   liveSendsEnabled: bool("live_sends_enabled").notNull().default(false),
-  /** The "Email customers about failed one-time payments" switch on /settings/email. On by default. While off, a failed one-time payment (failed_payments.kind checkout or payment) is still recorded and shown, and no email is planned for it. Subscription and invoice recovery do not read it. */
+  /** The "Email customers about failed one-time payments" switch on /settings/email. While off, a failed one-time
+   *  payment is still recorded and shown, and no email is planned for it. */
   oneTimeEmailsEnabled: bool("one_time_emails_enabled").notNull().default(true),
   processingPaused: bool("processing_paused").notNull().default(false),
   // WHY this account is paused, so the global emergency brake can be released safely. 'brake' means the global brake paused it; null means a human paused it individually, or it is not paused at all. Engage and release are deliberately ASYMMETRIC: engage skips accounts already paused, so the brake never takes ownership of a merchant an operator paused on purpose, and release unpauses ONLY rows carrying this marker, so lifting the brake cannot silently resume a merchant who was paused for their own reason.
@@ -151,9 +152,10 @@ export const stripeConnections = sqliteTable(
   },
   (t) => [
     index("stripe_connections_account_idx").on(t.accountId),
-    // ONE LIVE FOXHOUND ACCOUNT PER STRIPE ACCOUNT AND MODE. Money routing depends on this: `resolveConnection` maps an incoming connected webhook to an account by `stripe_user_id` and the event's mode, so every failed payment, recovered payment, outcome and billing line item for a Stripe account follows whichever row that lookup returns. That is sound only if the mapping is one-to-one per mode; otherwise two users holding Stripe access to one account could attach it to two Foxhound accounts and the webhook layer would honor the wrong one forever.
-    // SCOPED TO CONNECTED ROWS: disconnect stamps `disconnected_at` and leaves the row, so a uniqueness rule over the whole table would make the first disconnect a permanent ban on connecting that Stripe account again. Under this WHERE clause a disconnected row is invisible to the constraint and reconnect stays legal.
-    // PER MODE: a test-mode install of a Stripe account is a separate test connection, and its events (livemode false) route only to it, so it never shares a ledger with the account's live connection. The earlier index on `stripe_user_id` alone (0020) is dropped by 0099.
+    // ONE CONNECTED FOXHOUND ACCOUNT PER STRIPE ACCOUNT AND MODE. `resolveConnection` routes every connected webhook,
+    // and so all money, by `stripe_user_id` and the event's mode, which is sound only if the mapping is one-to-one.
+    // Disconnected rows are left out, so a disconnect never bans a reconnect. A test-mode install is its own
+    // connection, so it never shares a ledger with the live one.
     uniqueIndex("stripe_connections_live_stripe_account_mode_uq")
       .on(t.stripeUserId, t.livemode)
       .where(sql`${t.disconnectedAt} is null`),
@@ -183,11 +185,9 @@ export const apiKeys = sqliteTable(
   ],
 );
 
-/** A Stripe App link a signed-in person asked for on /stripe-app/link, waiting for the app itself to confirm it.
- *  The link page alone never attaches a Stripe account: its link is a URL anyone it was forwarded to could open, so
- *  the attach happens only when a signed call from that Stripe account confirms this claim in the Dashboard, where
- *  the merchant sees which Foxhound sign-in asked (app/lib/stripe-app/link.server.ts). One claim per install and
- *  mode; a newer one replaces it. Not a tenant table: no account holds it until the confirm. */
+/** A Stripe App link a signed-in person asked for on /stripe-app/installed, attached only when a call signed for that
+ *  Stripe account confirms it (app/lib/stripe-app/link.server.ts). One claim per install and mode; a newer one
+ *  replaces it. Not a tenant table: no account holds it until the confirm. */
 export const stripeAppLinkClaims = sqliteTable(
   "stripe_app_link_claims",
   {
@@ -199,13 +199,11 @@ export const stripeAppLinkClaims = sqliteTable(
     activeAccountId: text("active_account_id"),
     // The sign-in session that asked, which confirming moves to the linked account. Null for a claim made before this.
     sessionId: text("session_id"),
-    // The install's OAuth tokens, sealed (app/lib/stripe-app/tokens.server.ts), exchanged when the person approved the
-    // app in Stripe. They move to the connection when the app confirms the claim, and go with the claim if it expires.
+    // The install's sealed OAuth tokens (tokens.server.ts), which move to the connection on confirm.
     stripeToken: text("stripe_token").notNull(),
-    // The SHA-256 of the one-time authorization code /stripe-app/authorize gave the person who asked, when they
-    // approved there, and the PKCE challenge the app sent with it. The app's confirm must carry that code and the
-    // verifier behind the challenge: it is what makes the Stripe user who confirms the person who asked, and not
-    // someone else on the Stripe account (docs.stripe.com/stripe-apps/pkce-oauth-flow). Null until they approve.
+    // The SHA-256 of the code /stripe-app/authorize gave the person who asked, and the app's PKCE challenge. The
+    // confirm must carry both, so the Stripe user who confirms is that person
+    // (docs.stripe.com/stripe-apps/pkce-oauth-flow). Null until they approve.
     code: text("code"),
     codeChallenge: text("code_challenge"),
     // Confirms tried against the code. The claim is deleted at CLAIM_CODE_MAX_ATTEMPTS (link.server.ts).
@@ -215,10 +213,8 @@ export const stripeAppLinkClaims = sqliteTable(
   (t) => [uniqueIndex("stripe_app_link_claims_install_uq").on(t.stripeUserId, t.livemode)],
 );
 
-/** A Stripe App install approved in a browser with no Foxhound sign-in (an install that did not start on /connect, such
- *  as the Dashboard's install shortcut, which brings a code and no state). The code is exchanged at once, since it is
- *  single-use and lives 5 minutes; its sealed tokens wait here, for 30 minutes, for whoever signs in or signs up in that
- *  browser, and then become that person's claim (app/lib/stripe-app/held-install.server.ts). */
+/** A Stripe App install that did not start on /connect, its sealed tokens held for the browser it arrived in until the
+ *  person signed in there links it (app/lib/stripe-app/held-install.server.ts). */
 export const stripeAppHeldInstalls = sqliteTable(
   "stripe_app_held_installs",
   {
@@ -233,10 +229,8 @@ export const stripeAppHeldInstalls = sqliteTable(
   (t) => [uniqueIndex("stripe_app_held_installs_browser_uq").on(t.browserKey)],
 );
 
-/** Which Foxhound sign-in a Stripe Dashboard user is, recorded when that user confirms a link in the app: the
- *  confirming Stripe user is the person whose Foxhound sign-in asked for it. It is how the app knows the signed caller
- *  is that person, so it can offer what only they may do (approving a dispute response, for an owner). A Stripe user
- *  who never confirmed a link has no row and gets only the account's reads. */
+/** Which Foxhound sign-in a Stripe Dashboard user is, recorded when they confirm a link, so the app can offer what only
+ *  that person may do (an owner approving a dispute response). A Stripe user with no row gets only the reads. */
 export const stripeAppUsers = sqliteTable(
   "stripe_app_users",
   {

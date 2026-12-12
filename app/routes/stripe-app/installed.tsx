@@ -38,19 +38,14 @@ import type { Route } from "./+types/installed";
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
-// /stripe-app/installed: where Stripe sends the browser after a person approves Foxhound's Stripe App (the app's
-// allowed_redirect_uris), with a one-time code. The code is exchanged for the install's tokens, which become the
-// signed-in person's ask to link (requestLink); nothing is attached until the merchant confirms in the app in Stripe
-// as that person (app/lib/stripe-app/link.server.ts). The ask makes the app show that person's email, so it is
-// recorded only when this person plainly chose this install:
-// - A state /connect minted for this sign-in in this browser (and its HttpOnly cookie): they pressed Connect here.
-//   The ask is recorded and they go straight back to the app in Stripe.
-// - Anything else: no state (the Marketplace's own install, or a link someone sent), a state for another sign-in or
-//   browser, or nobody signed in. Anyone can plant a code in a browser with a link, so the install is only held for
-//   this browser (held-install.server.ts) and this page, with no code, asks the signed-in person whether to link
-//   that Stripe account (its id and mode) to that Foxhound account. Only their Link, a same-origin POST, records the
-//   ask. A stale state takes this road rather than a refusal: the code is spent either way, so refusing would leave
-//   the person to install again, while the page is as safe, since nothing happens until they press Link.
+// /stripe-app/installed: where Stripe sends the browser with a one-time code after a person approves the app. The
+// code's tokens become the signed-in person's ask to link (requestLink), which attaches nothing until the app confirms
+// it (link.server.ts). The ask shows that person's email in the app, so it is recorded only when they plainly chose
+// this install:
+// - A state /connect minted for this sign-in in this browser: the ask is recorded and they go back to Stripe.
+// - Anything else (no state, another sign-in's or browser's, a stale one, nobody signed in): anyone can plant a code
+//   with a link, so the install is held for this browser (held-install.server.ts) and this page asks the signed-in
+//   person to Link it, a same-origin POST. A stale state is not refused: the code is spent either way.
 
 export const handle = { privatePage: true };
 
@@ -63,8 +58,7 @@ export const middleware: Route.MiddlewareFunction[] = [noindexHeader];
 
 const SIGN_IN = `/login?next=${encodeURIComponent(HELD_INSTALL_PATH)}`;
 
-/** What the page shows: the Stripe account and mode, who is signed in, and the Foxhound account it joins (`null` is
- *  a new test account; `renews` an account it already belongs to, whose access is renewed). */
+/** `accountName` null is a new test account; `renews` is an account the install already belongs to. */
 type Confirm = {
   stripeAccountId: string;
   livemode: boolean;
@@ -107,8 +101,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return leave(session ? HELD_INSTALL_PATH : SIGN_IN, await holdInstall(env, install, sealed));
 }
 
-/** The question for this browser's held install, or where to go instead. The held install stays until the person
- *  answers, except when it cannot be theirs, when it is thrown away with the refusal. */
+/** The question for this browser's held install, or where to go instead. An install that cannot be theirs is thrown
+ *  away with the refusal. */
 async function confirmPage(env: Env, request: Request, session: Session | null) {
   const held = await peekHeldInstall(env, request);
   if (!held) return bounce(hasHeldInstall(request) ? "install_expired" : "install_not_here");
@@ -170,9 +164,8 @@ function refusalOf(plan: Awaited<ReturnType<typeof planLink>>, memberships: Memb
   return null;
 }
 
-/** An exchanged install the person chose, for them. A live install joins their active account, which they must own;
- *  with no account yet it is held while they name one on /connect, which sends them back here. A test install makes
- *  or rejoins a test account of their own. */
+/** A live install joins the person's active account, which they must own, or is held while they name one on
+ *  /connect. A test install makes or rejoins a test account of their own. */
 async function forPerson(
   env: Env,
   session: Session,
@@ -210,8 +203,8 @@ async function askToLink(
   const refusal = refusalOf(plan, memberships);
   if (refusal) return bounce(refusal);
   if (plan.kind === "linked") {
-    // Approved again: the new tokens replace the old, which Stripe stopped honoring. Only an app connection holds
-    // app tokens; a Connect one keeps its own token, which these would break.
+    // Approved again: the new tokens replace the old, which Stripe stopped honoring. A Connect connection keeps its
+    // own token, which these would break.
     const renewed = await getDb(env)
       .update(stripeConnections)
       .set({
@@ -235,8 +228,7 @@ async function askToLink(
   return leave(appOnboardingUrl(install.stripeAccountId, install.livemode));
 }
 
-/** Every way out of here ends the install attempt, so each clears the state cookie, and the held-install cookie unless
- *  this way out holds the install (`held` is that cookie). */
+/** Every way out clears the state cookie, and the held-install cookie unless `held` is setting it. */
 function leave(path: string, held?: string): Response {
   const headers = new Headers();
   headers.append("Set-Cookie", clearOAuthStateCookie());

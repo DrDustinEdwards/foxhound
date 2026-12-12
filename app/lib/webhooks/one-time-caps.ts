@@ -118,14 +118,11 @@ function rowIs(db: Db, failedPaymentId: string, status: string, negate = false) 
 }
 
 /**
- * The limits on a one-time payment's emails, applied to a row and steps the same batch has just inserted as started.
- * They are statements in the money write, not reads before it, so two failures taken in at once cannot both pass:
- * each failure has its own write, D1 runs a write as one transaction and one write at a time, and a refused
- * sequence (NOT_STARTED_RESULTS) is not counted as started, so no burst gets past a limit.
- * A recipient already being emailed about another one-time payment (or with one already waiting) makes this one
- * WAIT: no steps, status waiting, started by the recovery tick when its turn comes (cron/one-time-waiting.ts). Over
- * the other limits, the steps take the reason as their result and the row is recorded as not recovered: shown to the
- * merchant, never emailed, and still recovered by a later payment.
+ * The limits on a one-time payment's emails, applied to the row and steps this batch just inserted. They are
+ * statements in the money write, not reads before it, so a burst of failures taken in at once cannot all pass.
+ * A recipient already being emailed (or waiting) makes this one WAIT, with no steps, until the recovery tick starts it
+ * (cron/one-time-waiting.ts). Over the other limits the steps take the reason as their result and the row is not
+ * recovered: shown to the merchant, never emailed, still recovered by a later payment.
  */
 export function buildOneTimeEmailCaps(db: Db, input: CapInput): MoneyWriteBatch {
   const { failedPaymentId, now } = input;
@@ -186,10 +183,8 @@ export function buildOneTimeEmailCaps(db: Db, input: CapInput): MoneyWriteBatch 
 }
 
 /**
- * A waiting one-time payment's turn: flip it to active and plan its emails from now, so the first still waits its
- * hour, only while every limit allows it (nobody else of this recipient's being emailed, the recipient's daily
- * emails, the account's hourly starts). Otherwise nothing changes and it waits for a later tick: the steps inserted
- * are taken back in the same write when the flip did not happen.
+ * A waiting one-time payment's turn: flip it to active and plan its emails from now, only while every limit allows
+ * it. Otherwise the inserted steps are taken back in the same write and it waits for a later tick.
  */
 export function buildWaitingStartBatch(
   db: Db,

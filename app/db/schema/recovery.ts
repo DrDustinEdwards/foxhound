@@ -39,7 +39,8 @@ export const failedPayments = sqliteTable(
     accountId: accountRef(),
     stripeConnectionId: text("stripe_connection_id").references(() => stripeConnections.id),
     isRenewalNoise: bool("is_renewal_noise").notNull().default(false),
-    /** What failed and so how it is collected (lib/recovery/payment-kind.ts): "invoice" is an invoice Stripe charges by itself, retried and emailed; "hand_paid_invoice" is one the customer pays by hand (collection_method send_invoice); "checkout" is a one-time payment made in Stripe Checkout or a Payment Link; "payment" is any other one-time payment. Only "invoice" is ever charged by Foxhound: the others are emails with a link to pay. For the two one-time kinds stripe_invoice_id holds the PaymentIntent id (pi_...), the id the row is unique on while active. */
+    /** What failed and so how it is collected (lib/recovery/payment-kind.ts). For the one-time kinds
+     *  stripe_invoice_id holds the PaymentIntent id, the id the row is unique on while active. */
     kind: text("kind").notNull().default("invoice"),
     /** The Payment Link a "checkout" payment's session came from (Checkout Session payment_link), null for any other payment. */
     stripePaymentLinkId: text("stripe_payment_link_id"),
@@ -53,7 +54,8 @@ export const failedPayments = sqliteTable(
   (t) => [
     index("failed_payments_account_idx").on(t.accountId),
     index("failed_payments_invoice_idx").on(t.stripeInvoiceId),
-    // At most one ACTIVE failed_payment per invoice per account (one recovery sequence per invoice; invoice.payment_succeeded flips it to 'recovered'). Makes intake dedupe structural; the read-guard in webhooks/process.ts is a fast path, this is the backstop against a concurrent double-intake. Per account, as the reads are: a Stripe account linked again to a new Foxhound account gets its own rows for the same invoices.
+    // At most one ACTIVE failed_payment per invoice per account: the backstop against a concurrent double intake. Per
+    // account, so a Stripe account linked again to a new Foxhound account gets its own rows for the same invoices.
     uniqueIndex("failed_payments_account_active_invoice_uq")
       .on(t.accountId, t.stripeInvoiceId)
       .where(sql`${t.status} = 'active'`),

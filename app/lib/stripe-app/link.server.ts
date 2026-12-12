@@ -1,12 +1,9 @@
-// LINKING A STRIPE APP INSTALL TO A FOXHOUND ACCOUNT, in two halves. The person starts on foxhoundapp.com, signed in
-// as an owner (/connect), approves the app on Stripe, and /stripe-app/installed records a claim holding the install's
-// tokens (requestLink). Nothing is attached until the app, back in the Dashboard, confirms the claim with a signed
-// call from that Stripe account (confirmLink). The confirm must carry a one-time code only the person who asked can
-// get: the app opens /stripe-app/authorize, Stripe's PKCE flow for apps (docs.stripe.com/stripe-apps/pkce-oauth-flow),
-// where that person approves, and the app sends the code back with its PKCE verifier. So the Stripe user who confirms
-// is that person, and is recorded as the claim's sign-in. A live install joins the person's active account, which they
-// must own and which must not be a test account. An install in test mode or a sandbox gets its own new account,
-// billing exempt with customer emails off, so test data never sits beside a live merchant's.
+// LINKING A STRIPE APP INSTALL TO A FOXHOUND ACCOUNT, in two halves. /stripe-app/installed records the signed-in
+// person's claim with the install's tokens (requestLink). Nothing is attached until the app confirms it with a call
+// signed for that Stripe account (confirmLink), carrying the one-time code only that person can get at
+// /stripe-app/authorize (docs.stripe.com/stripe-apps/pkce-oauth-flow) and its PKCE verifier. A live install joins the
+// person's active account, which they must own and which must not be a test account. A test-mode or sandbox install
+// gets its own billing-exempt account with customer emails off, so test data never sits beside a live merchant's.
 
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
@@ -36,8 +33,7 @@ import { openTokens } from "./tokens.server";
 import { isLiveAttachmentConflict, isTestAccount } from "~/lib/stripe/connections.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
-/** A claim is good for 30 minutes: long enough to open the app and confirm, short enough that a forgotten one goes
- *  stale. */
+/** Long enough to open the app and confirm, or to sign up first; short enough that a forgotten one goes stale. */
 export const CLAIM_MAX_AGE_MS = 30 * 60_000;
 
 /** Confirms a claim takes before it is deleted. The code is 256 random bits, so this only bounds a caller who keeps
@@ -49,9 +45,7 @@ export interface AppInstall {
   livemode: boolean;
 }
 
-/** What confirming this install would do for this person: `create` is a test install's own new account,
- *  `not_owner` a live install by someone who does not own their active account, or has none, and `test_account` a
- *  live install by someone whose active account is a test account. */
+/** What confirming this install would do for this person. `create` is a test install's own new account. */
 type LinkPlan =
   | { kind: "linked"; accountId: string; connectionId: string }
   | { kind: "held_elsewhere" }
@@ -226,8 +220,8 @@ async function linkInstall(
   return { ok: true, accountId };
 }
 
-/** The person's side: record that they approved this install, with its sealed tokens, replacing any earlier claim for
- *  it. Returns the plan, so the page can say what confirming in Stripe will do, or why it cannot. */
+/** The person's side: record their claim on this install, replacing any earlier one. Returns the plan, so the page
+ *  can say what confirming will do, or why it cannot. */
 export async function requestLink(
   env: Env,
   userId: string,
@@ -321,9 +315,8 @@ export async function pendingClaim(env: Env, install: AppInstall, now = Date.now
   return row ?? null;
 }
 
-/** The person who asked approves at /stripe-app/authorize: a one-time code for their own fresh claim on this
- *  install, bound to the app's PKCE challenge. Only its hash is kept, and a new approval replaces the last code and
- *  its count of tries. Returns the code, or null when this person has no fresh claim on the install. */
+/** A one-time code for this person's own fresh claim, bound to the app's PKCE challenge, or null when they have none.
+ *  Only its hash is kept; a new approval replaces the code and its count of tries. */
 export async function issueClaimCode(
   env: Env,
   install: AppInstall,
@@ -384,9 +377,9 @@ async function tryClaimCode(
   return { right: false, left };
 }
 
-/** The app's side, from a verified signed call for this install: attach the fresh claim and clear it, when the call
- *  carries the claim's code and verifier. The Stripe user who confirmed is recorded as the claim's Foxhound sign-in
- *  (stripeAppUsers). Null when there is no fresh claim to confirm. */
+/** The app's side, from a verified signed call: attach the fresh claim and clear it, when the call carries its code
+ *  and verifier. The Stripe user who confirmed is recorded as the claim's sign-in (stripeAppUsers). Null when there is
+ *  no fresh claim. */
 export async function confirmLink(
   env: Env,
   install: AppInstall,

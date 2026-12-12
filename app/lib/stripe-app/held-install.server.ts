@@ -1,11 +1,8 @@
-// A STRIPE APP INSTALL APPROVED BEFORE ANYONE SIGNED IN. Stripe can send a code with no state to /stripe-app/installed
-// (the Dashboard's install shortcut, or any install that did not start on /connect). A code is single-use and valid
-// 5 minutes (docs.stripe.com/stripe-apps/api-authentication/oauth), too short to survive a sign-up, so it is exchanged
-// at once and its sealed tokens are held here for this browser: the row is found only by the hash of a random secret
-// in the browser's HttpOnly cookie. Anyone can plant a code in a browser with a link, so a held install is never
-// taken on arrival: the person signed in there must see which Stripe account it is and press Link on
-// /stripe-app/installed (a same-origin POST) before it becomes their claim (requestLink), and the claim still
-// attaches nothing until the Stripe app confirms it as that person.
+// A STRIPE APP INSTALL THAT DID NOT START ON /connect. Its code is valid 5 minutes
+// (docs.stripe.com/stripe-apps/api-authentication/oauth), too short to survive a sign-up, so it is exchanged at once
+// and the sealed tokens are held for this browser, found only by the hash of the secret in its HttpOnly cookie. Anyone
+// can plant a code with a link, so it becomes a claim only when the person signed in there presses Link on
+// /stripe-app/installed.
 
 import { cookiePairs } from "@dustinedwards/site-runtime/headers";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
@@ -64,8 +61,8 @@ const heldOf = (row: { stripeUserId: string; livemode: boolean; stripeToken: str
   stripeToken: row.stripeToken,
 });
 
-/** This browser's held install; null when there is none or it is too old. `take` removes it as it is read, too old
- *  or not, so it is taken once. Left in place, a too-old one is deleted as it is found. */
+/** This browser's held install; null when there is none or it is too old. `take` removes it, so it is taken once; a
+ *  too-old one is deleted either way. */
 async function heldHere(
   env: Env,
   request: Request,

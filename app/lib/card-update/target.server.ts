@@ -11,7 +11,9 @@ export interface ConnectionCandidate extends ConnectionCredential {
   id: string;
 }
 
-/** Resolve which stripe_connections row a failed payment's card-update flow should use. An account can have more than one active connection (each Stripe account linked to it is its own row, isPrimary:true), and picking an arbitrary one risked calling Stripe with a customerId that belongs to a DIFFERENT connected account. Prefers the connection the failed payment was recorded against (failed_payments.stripe_connection_id, set at intake, webhooks/batches.ts buildIntakeBatch); falls back to the single active connection only for older rows recorded before that column was populated, and never guesses among multiple. */
+/** The connection a row's Stripe calls go through. An account can hold several, and a customer id belongs to one, so
+ *  this is the connection the row was recorded against; only a row older than that column falls back to the single
+ *  active connection, and never guesses among several. */
 export function resolveConnectionForFailedPayment(
   candidates: ConnectionCandidate[],
   stripeConnectionId: string | null,
@@ -62,7 +64,8 @@ async function withConnection<T extends { stripeConnectionId: string | null }>(
   };
 }
 
-/** ALERT MODE's target. The alert row carries the customer and the connection the scan found it on, so nothing here depends on a failed payment existing. A soft-deleted alert resolves to nothing and the page renders "invalid", rather than inviting a customer to update a card against a withdrawn warning. */
+/** ALERT MODE's target, from the alert row alone. A soft-deleted alert resolves to nothing, so the page says
+ *  "invalid" rather than asking for a card against a withdrawn warning. */
 async function loadAlertTarget(
   env: Env,
   alertId: string,
@@ -92,7 +95,7 @@ async function loadAlertTarget(
   };
 }
 
-/** What resubscribe mode resolves to. Deliberately NOT a CardUpdateTarget: there is no failed payment, no amount and no card to collect. */
+/** What resubscribe mode resolves to: no failed payment, no amount and no card to collect. */
 interface ResubscribeTarget {
   sequenceId: string;
   stripeCustomerId: string;
@@ -102,7 +105,7 @@ interface ResubscribeTarget {
   connection: ConnectionCandidate | null;
 }
 
-/** RESUBSCRIBE MODE's target, read off `win_back_sequences`. The sequence carries the canceled subscription id, which is what the price is re-read from at click time: neither side stores a price id. */
+/** RESUBSCRIBE MODE's target. The price is re-read at click time from the canceled subscription the sequence holds. */
 export async function loadResubscribeTarget(
   env: Env,
   sequenceId: string,
@@ -134,7 +137,8 @@ export async function loadResubscribeTarget(
   };
 }
 
-/** Dispatch on which id the token carries. A token with NEITHER resolves to null and the page renders "invalid", so the optional `failedPaymentId` can never become a way to reach a live Checkout session with no target. */
+/** The token's target. A token with neither id resolves to null, so no token reaches a Checkout session with no
+ *  target. */
 export async function resolveTarget(
   env: Env,
   payload: { failedPaymentId?: string; expiringCardAlertId?: string; accountId: string },

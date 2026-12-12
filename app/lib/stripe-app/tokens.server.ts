@@ -1,13 +1,10 @@
-// THE STRIPE APP'S OAUTH TOKENS (docs.stripe.com/stripe-apps/api-authentication/oauth). A merchant approves the app
-// on Stripe; Stripe sends the browser back to /stripe-app/installed with a one-time code (good for five minutes),
-// which is exchanged here for an access token (good for one hour) and a refresh token (good for a year, and rolled
-// by every refresh: the old one stops working). Both calls are made as the app's publishing account, with that
-// account's secret key for the place the app was installed. Stripe has three such places and a key for each (the
-// same page, "Exchange the authorization code"): live mode takes the account's live key, a merchant's test mode
-// takes the account's test-mode key, and a merchant's sandbox takes the key of the app's managed sandbox.
+// THE STRIPE APP'S OAUTH TOKENS (docs.stripe.com/stripe-apps/api-authentication/oauth). The install's code (good for
+// five minutes) is exchanged for an access token (an hour) and a refresh token (a year, rolled by every refresh).
+// Both calls use the publishing account's secret key for the place the app was installed: live, the merchant's test
+// mode, or a sandbox (the managed sandbox's key), per "Exchange the authorization code" on that page.
 //
-// A connection keeps the three values as one sealed JSON string in stripe_connections.stripe_access_token, so a
-// refresh is one compare-and-set write and key rotation re-seals it like any other token. Never log a token.
+// A connection keeps the set as one sealed JSON string in stripe_connections.stripe_access_token, so a refresh is one
+// compare-and-set write and key rotation re-seals it like any other token. Never log a token.
 
 import { and, eq } from "drizzle-orm";
 import type Stripe from "stripe";
@@ -18,10 +15,8 @@ import { getKeyStripe } from "~/lib/stripe/client";
 import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
 import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
-/** What one install holds. `expiresAt` is epoch milliseconds. `key` is the publishing key that exchanged the code,
- *  which is the one that must refresh it; sets sealed before test mode was supported carry none. `publishableKey` is
- *  the `stripe_publishable_key` of the exchange or refresh response (not a secret; the connection's column holds the
- *  copy the pay page reads); sets sealed before it was kept carry none. */
+/** `expiresAt` is epoch milliseconds. `key` is the place whose key exchanged the code and must refresh it. Sets sealed
+ *  before either was kept carry no `key` or `publishableKey`. */
 export interface AppTokens {
   access: string;
   refresh: string;
@@ -94,10 +89,8 @@ interface AppInstallGrant {
 }
 
 /**
- * Exchange the code Stripe sent back for the install's tokens. The code does not say where it was made, and the key
- * must match it, so each configured key is tried in turn: live, test mode, then the sandbox. A code made elsewhere is
- * refused by a key and accepted by the right one. Throws when none accepts it. The message carries no code or token,
- * so the callback can log it.
+ * Exchange the install's code. The code does not say where it was made and the key must match it, so each configured
+ * key is tried in turn. Throws when none accepts it, with a message that carries no code or token.
  */
 export async function exchangeAppCode(
   env: Env,
@@ -147,10 +140,9 @@ interface AppCredential {
 const live = (c: AppCredential) => activeStripeAccountWhere(c.stripeUserId, c.livemode);
 
 /**
- * Refresh the held set and write the new one, only where the row still holds the sealed value the caller read: a
- * refresh rolls the refresh token, so two calls refreshing at once leave one of them holding a dead one. The row's
- * publishable key is written in the same statement, and left as it was when Stripe sent none. Null when Stripe
- * refused or another call wrote first.
+ * Refresh the held set and write it only where the row still holds the sealed value the caller read: a refresh rolls
+ * the refresh token, so of two calls refreshing at once one holds a dead one. Null when Stripe refused or another
+ * call wrote first.
  */
 async function rotateTokens(
   env: Env,
@@ -207,9 +199,8 @@ export async function currentAccessToken(
 }
 
 /**
- * The install's publishable key when the connection has none stored: an install made before the key was kept. The
- * key comes only with a token response, so this refreshes the tokens now, expired or not, and the refresh writes it.
- * When another call refreshed first, its write is what is read. Null when Stripe sends none.
+ * The publishable key of an install made before the key was kept. It comes only with a token response, so this
+ * refreshes now, expired or not; when another call refreshed first, its write is read. Null when Stripe sends none.
  */
 export async function refreshPublishableKey(
   env: Env,

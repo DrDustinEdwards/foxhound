@@ -78,9 +78,9 @@ async function readVerdict(env: Env, row: DueStepRow, now: Date): Promise<Verdic
 }
 
 /**
- * Whether this email step is not sent this tick. Only ever true for a failed one-time payment, which is read from
- * Stripe just before each email so a customer is never asked for a payment that has gone through or that nobody can
- * take. EVERY TRUE ANSWER WRITES, so the step is never selected unchanged again (due-steps.ts, Termination):
+ * Whether this email step is held this tick. A failed one-time payment is read from Stripe before each email, so a
+ * customer is never asked for a payment that has gone through or that nobody can take. EVERY TRUE ANSWER WRITES, so
+ * the step is never selected unchanged again (due-steps.ts, Termination):
  *   - paid: the recovery is recorded, as its missed event would have recorded it;
  *   - canceled: the recovery is stopped, as payment_intent.canceled stops it;
  *   - closed: the emails still to come end, and the tick's exhausted sweep settles the payment as not recovered;
