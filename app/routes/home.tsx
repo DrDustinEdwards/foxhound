@@ -156,10 +156,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <li className="fh-home-item">
                 {/* Its line box keeps the link a 24px target. */}
                 <a
-                  href="https://stripe.com/connect"
+                  href="https://docs.stripe.com/stripe-apps"
                   className="fh-mk-fade-link fh-home-link-2 fh-mono fh-caption"
                 >
-                  Built on Stripe Connect
+                  Installs as a Stripe App
                 </a>
                 <span aria-hidden="true" className="fh-home-label">
                   &middot;
@@ -371,7 +371,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <CtaBand
         quiet
         className="fh-closing-band fh-closing-home"
-        title="See what your Stripe account is leaking"
+        title="Start recovering what your Stripe account is losing"
         actions={
           <>
             <ConnectStripeAction />
@@ -392,8 +392,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </>
         }
       >
-        Connect Stripe for a free diagnostic. Results in <span className="fh-mono">30</span>{" "}
-        seconds. No setup, no card.
+        Install the Foxhound app from Stripe and it starts on your next failed payment or dispute.
+        No setup fee, no card.
       </CtaBand>
     </div>
   );

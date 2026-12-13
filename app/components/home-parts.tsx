@@ -36,13 +36,16 @@ export function Arrow() {
 export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
   {
     title: "Connect Stripe",
-    // The connection is read and write, so the copy says "OAuth", not "Read-only OAuth".
+    // The install is read and write, so the copy says what the writes are for, not "read-only". Stripe's own install
+    // page lists every permission before the merchant approves.
     body: (
       <>
-        <a href="https://docs.stripe.com/connect/oauth-standard-accounts" rel="external">
-          OAuth
-        </a>
-        . 60 seconds. Foxhound never touches your billing configuration or existing Stripe setup.
+        Install the Foxhound{" "}
+        <a href="https://docs.stripe.com/stripe-apps" rel="external">
+          Stripe App
+        </a>{" "}
+        and approve the permissions Stripe lists. Foxhound leaves your Stripe Billing settings as
+        they are.
       </>
     ),
   },

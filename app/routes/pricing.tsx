@@ -9,7 +9,6 @@ import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 
 import { CARD, ConnectStripeAction } from "~/components/marketing-card";
-import { AUDIT_GRANT_MINUTES, AUDIT_SCOPE_WORDS } from "~/lib/marketing/audit-access";
 import {
   PRICING_CARDS,
   PRICING_FAQS,
@@ -113,13 +112,11 @@ export default function PricingPage() {
       <CtaBand
         quiet
         className="fh-closing-band fh-closing-pricing"
-        title="See what your Stripe account is leaking"
+        title="Start recovering what your Stripe account is losing"
         actions={<ConnectStripeAction />}
       >
-        Connect Stripe for a free diagnostic. Failed invoices, failed one-time payments, expiring
-        cards, open disputes, and business health. Results in <span className="fh-mono">30</span>{" "}
-        seconds. The audit has Stripe grant {AUDIT_SCOPE_WORDS} access, which Foxhound only reads
-        and drops after {AUDIT_GRANT_MINUTES} minutes.
+        Install the Foxhound app from Stripe and it starts on your next failed payment or dispute.
+        You pay only on what it recovers or wins.
       </CtaBand>
     </div>
   );

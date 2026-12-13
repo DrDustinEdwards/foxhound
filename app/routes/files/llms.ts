@@ -32,7 +32,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     summary:
       "Foxhound is a failed-payment recovery, disputes, and subscription-intelligence platform for Stripe merchants. Outcome-based pricing: it earns only when it creates money the merchant can verify, above what Stripe's own tools would have recovered anyway.",
     intro: [
-      `Foxhound is built on Stripe Connect for businesses that take subscription or one-time payments. It sits on top of Stripe and acts after a payment fails (a subscription, an invoice or a one-time payment), a dispute opens, or a subscription's billing signals change. For the free audit, ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} Connecting a merchant account at /connect also requests read and write, because retrying a failed invoice is a write. On a connected account the write half is used for these things and no others: ${STRIPE_WRITES}. Foxhound ${STRIPE_WRITES_LIMITS}.`,
+      `Foxhound is a Stripe App for businesses that take subscription or one-time payments. It sits on top of Stripe and acts after a payment fails (a subscription, an invoice or a one-time payment), a dispute opens, or a subscription's billing signals change. For the free audit, ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} Connecting a merchant account at /connect installs the Foxhound Stripe App, which also requests read and write, because retrying a failed invoice is a write. On a connected account the write half is used for these things and no others: ${STRIPE_WRITES}. Foxhound ${STRIPE_WRITES_LIMITS}.`,
     ],
     sections: [
       {
@@ -115,7 +115,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         heading: "Technical",
         body: [
           [
-            `- Built on Stripe Connect. The free audit and merchant onboarding both request read and write, because Stripe no longer offers read-only to platforms. The audit only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. On a connected account the writes are the ones listed above`,
+            `- A Stripe App (OAuth install) for merchant accounts. The free audit uses a short Stripe Connect grant. Both request read and write, because Stripe no longer offers read-only to platforms. The audit only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. On a connected account the writes are the ones listed above`,
             "- Hosted on Cloudflare Workers, database on Cloudflare D1",
             "- No card numbers stored; all payment processing goes through Stripe",
             "- Disconnect any time from the Stripe dashboard",

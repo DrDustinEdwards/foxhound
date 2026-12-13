@@ -246,6 +246,19 @@ describe("the start", () => {
     expect(value).toBe(sa.get("state"));
     expect(JSON.parse(value).action).toBe(AUDIT_ACTION);
   });
+
+  it("a signed-in person is sent to the in-app audit, never to Stripe Connect, on the page and on the POST", async () => {
+    signIn(ACCOUNT_A);
+    expect((await start()).headers.get("Location")).toBe("/audit/dashboard");
+    const page = await connectRoute
+      .loader({
+        request: new Request(`${ORIGIN}/audit/connect`),
+        context: routeContext(),
+        params: {},
+      } as never)
+      .catch((thrown: unknown) => thrown);
+    expect((page as Response).headers.get("Location")).toBe("/audit/dashboard");
+  });
 });
 
 describe("the callback refuses before it exchanges, and every exit clears the state", () => {

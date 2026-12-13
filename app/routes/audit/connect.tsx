@@ -12,6 +12,7 @@ import "capsomer/panel.css";
 // Capsomer's tokens and the amber family (capbase layer), which the panel, the button, the alert and the focus ring read, as on /connect.
 import "~/site-header.css";
 
+import { getSession } from "~/lib/auth";
 import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
 import { RATE_LIMIT_AUDIT } from "~/lib/http/rate-limit-buckets";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -58,8 +59,14 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   session_expired: "That audit session expired. Connect again to see current numbers.",
 };
 
-export function loader({ request, context }: Route.LoaderArgs) {
+// SIGNED IN: someone with a Foxhound sign-in runs the audit in the app, on the Stripe App connection, never through this
+// page's Stripe Connect grant (Stripe's review path must connect "through the app installation, not through Connect
+// onboarding", docs.stripe.com/stripe-apps/publish-app). The audit page stays cacheable, so the check lives here.
+const IN_APP_AUDIT = "/audit/dashboard";
+
+export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
+  if (await getSession(env, request)) throw redirect(IN_APP_AUDIT);
   return {
     lookbackDays: AUDIT_LOOKBACK_DAYS,
     stripeEnabled: Boolean(env.STRIPE_CLIENT_ID),
@@ -69,6 +76,7 @@ export function loader({ request, context }: Route.LoaderArgs) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
+  if (await getSession(env, request)) return redirect(IN_APP_AUDIT);
 
   // 10 an hour on `audit-connect:{ip}`; fails open.
   const allowed = await isIpWithinRateLimit(env, request, "audit-connect", RATE_LIMIT_AUDIT);
