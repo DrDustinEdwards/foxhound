@@ -2,6 +2,8 @@ import { copyright } from "capsomer/behavior/family-footer";
 import { useLocation } from "react-router";
 import { Link } from "capsomer/react/link";
 
+import { TOOL_PAGES } from "~/lib/marketing/tools/catalog";
+
 import { Wordmark } from "./wordmark";
 
 export const COLUMNS: { heading: string; links: { to: string; label: string }[] }[] = [
@@ -31,6 +33,10 @@ export const COLUMNS: { heading: string; links: { to: string; label: string }[] 
       { to: "/about", label: "About" },
       { to: "/contact", label: "Contact" },
     ],
+  },
+  {
+    heading: "Free tools",
+    links: TOOL_PAGES.map((tool) => ({ to: tool.path, label: tool.footerLabel })),
   },
   {
     heading: "Legal",

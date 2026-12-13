@@ -15,6 +15,12 @@ export default [
       index("./routes/decline-codes/index.tsx"),
       route(":code", "./routes/decline-codes/code.tsx"),
     ]),
+    ...prefix("tools", [
+      index("./routes/tools/index.tsx"),
+      route("statement-descriptor", "./routes/tools/descriptor.tsx"),
+      route("rebuttal-letter", "./routes/tools/rebuttal.tsx"),
+      route("dunning-emails", "./routes/tools/dunning.tsx"),
+    ]),
     route("audit", "./routes/audit.tsx"),
     // The anonymous audit pair and its live results page sit under the marketing shell, not the app shell, because each serves a visitor with no Foxhound account: /audit/connect is the consent screen, /audit/callback the OAuth return, /audit/results a run held by a five-minute cookie. The authenticated /audit/dashboard and /audit/results/:id stay under the app shell.
     route("audit/connect", "./routes/audit/connect.tsx"),

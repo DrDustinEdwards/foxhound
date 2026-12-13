@@ -8,6 +8,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { getAllPublishedPosts } from "~/lib/blog/queries.server";
 import { loadPageDates } from "~/lib/page-dates.server";
 import { DECLINE_CODES, DECLINE_CODES_PATH, declineCodePath } from "~/lib/decline-codes/codes";
+import { toolSitemapPaths } from "~/lib/marketing/tools/catalog";
 import { DOC_GUIDES } from "~/lib/marketing/docs-content";
 import { siteUrl } from "~/lib/seo/jsonld";
 
@@ -41,6 +42,10 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/blog/archive", changefreq: "weekly", priority: 0.7 },
   // The per-code pages come from DECLINE_CODES below.
   { path: DECLINE_CODES_PATH, changefreq: "monthly", priority: 0.8 },
+  { path: "/tools", changefreq: "monthly", priority: 0.8 },
+  ...toolSitemapPaths()
+    .filter((path) => path !== "/tools")
+    .map((path) => ({ path, changefreq: "monthly" as const, priority: 0.7 })),
 ];
 
 const docEntries: SitemapEntry[] = DOC_GUIDES.map((g) => ({

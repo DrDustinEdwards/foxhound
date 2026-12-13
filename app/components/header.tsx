@@ -20,6 +20,7 @@ export const NAV_LINKS = [
   { to: "/pricing", label: "Pricing" },
   { to: "/demos", label: "Demos" },
   { to: "/features", label: "Features" },
+  { to: "/tools", label: "Free tools" },
   { to: "/docs", label: "Docs" },
   { to: "/blog", label: "Blog" },
 ];

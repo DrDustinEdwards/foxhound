@@ -14,6 +14,7 @@ const SECTIONS = {
   "/docs": "Docs",
   "/decline-codes": "Decline codes",
   "/products": "Products",
+  "/tools": "Free tools",
 };
 
 export interface MarketingMetaInput {

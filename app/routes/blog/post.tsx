@@ -36,6 +36,7 @@ import { draftPostContext } from "~/lib/preview-context";
 import { pageMeta, safeCanonicalUrl } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/post";
+import { toolForPost } from "~/lib/marketing/tools/catalog";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { MarketingError } from "~/components/error-view";
 import { markup } from "capsomer/behavior/trusted-html";
@@ -158,6 +159,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
   const { canonical, post, cover, html, version, toc, previous, next, related } = loaderData;
+  const tool = toolForPost(post.slug);
 
   return (
     <div className="fh-mk-band-wrap">
@@ -222,6 +224,12 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
             data-island={html.includes("embed-link") ? "embeds" : undefined}
             dangerouslySetInnerHTML={markup(html)}
           />
+
+          {tool?.postBlurb ? (
+            <p className="fh-copy fh-relaxed fh-soft">
+              <Link to={tool.path}>{tool.title}</Link>. {tool.postBlurb}
+            </p>
+          ) : null}
         </article>
 
         <Toc items={toc} variant="sidebar" />

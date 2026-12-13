@@ -143,6 +143,40 @@ export function techArticleJsonLd(
 
 /** The docs index as an ItemList of its guides, in the order the page renders them, each with its description, so a
  *  crawler reading the hub gets the set rather than five unrelated pages it has to discover by link-following. */
+/** A free browser tool. No rating and no review: nothing on the page collects one. */
+export function webApplicationJsonLd(
+  url: string,
+  opts: { name: string; description: string; path: string },
+) {
+  return thing("WebApplication", {
+    "@id": `${url}${opts.path}#app`,
+    name: opts.name,
+    description: opts.description,
+    url: `${url}${opts.path}`,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    publisher: { "@id": `${url}/#organization` },
+  });
+}
+
+/** The free-tools index as an ItemList, in the order the page renders the tools. */
+export function toolsItemListJsonLd(
+  url: string,
+  tools: { title: string; description: string; path: string }[],
+) {
+  return itemList(
+    url,
+    "Free Stripe tools",
+    tools.map((tool) => ({
+      name: tool.title,
+      description: tool.description,
+      path: tool.path,
+    })),
+  );
+}
+
 export function docsItemListJsonLd(
   url: string,
   guides: { title: string; description: string; slug: string }[],

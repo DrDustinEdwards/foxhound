@@ -10,6 +10,7 @@ import {
   AUDIT_GRANT_MINUTES,
 } from "~/lib/marketing/audit-access";
 import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
+import { TOOL_PAGES, TOOLS_INDEX_PATH } from "~/lib/marketing/tools/catalog";
 import { siteUrl, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/llms-full";
@@ -105,6 +106,14 @@ No setup fees. No minimum commitments. No per-seat charges. Current rates: ${url
 - [Recovery guide](${url}/docs/recovery)
 - [Disputes guide](${url}/docs/disputes)
 - [Intelligence guide](${url}/docs/intelligence)
+
+---
+
+## Free tools
+
+Browser tools for Stripe merchants. No account. ${url}${TOOLS_INDEX_PATH}
+
+${TOOL_PAGES.map((tool) => `- [${tool.title}](${url}${tool.path}): ${tool.summary}`).join("\n")}
 
 ---
 

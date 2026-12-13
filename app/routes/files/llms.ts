@@ -5,6 +5,7 @@ import { getDb } from "~/db";
 import { getPublishedTagSet } from "~/lib/blog/queries.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
+import { TOOL_PAGES, TOOLS_INDEX_PATH } from "~/lib/marketing/tools/catalog";
 import { siteUrl, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import {
@@ -84,7 +85,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           { title: "Docs", url: `${url}/docs` },
           { title: "Free audit", url: `${url}/audit` },
           { title: "Blog", url: `${url}/blog` },
+          { title: "Free tools", url: `${url}${TOOLS_INDEX_PATH}` },
         ],
+      },
+      {
+        heading: "Free tools",
+        links: TOOL_PAGES.map((tool) => ({
+          title: tool.title,
+          url: `${url}${tool.path}`,
+          description: tool.summary,
+        })),
       },
       {
         heading: "Documentation",
