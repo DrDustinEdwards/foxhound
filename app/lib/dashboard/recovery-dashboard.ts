@@ -114,20 +114,24 @@ export function recoveryTimingAlt(buckets: readonly RecoveryTimingBucket[]): str
   return `When the ${total} recover${total === 1 ? "y" : "ies"} of the last 30 days happened, by days after the payment failed: ${parts.join(", ")}.`;
 }
 
+/** One decline category's recovery-email figures, as the read model gives them. */
+interface EmailCategoryPerformance {
+  category: DeclineCategory;
+  openRatePct: number;
+  clickRatePct: number;
+  emailCount: number;
+}
+
 export interface EmailCategoryRow {
   Category: string;
   series: "Open rate" | "Click rate";
   rate: number;
 }
 
-export function emailCategoryRows(
-  performance: readonly {
-    category: DeclineCategory;
-    openRatePct: number;
-    clickRatePct: number;
-    emailCount: number;
-  }[],
-): { rows: EmailCategoryRow[]; totalSent: number } {
+export function emailCategoryRows(performance: readonly EmailCategoryPerformance[]): {
+  rows: EmailCategoryRow[];
+  totalSent: number;
+} {
   const byCategory = new Map(performance.map((p) => [p.category, p]));
   const rows: EmailCategoryRow[] = [];
   for (const category of DECLINE_CATEGORIES) {
@@ -139,14 +143,7 @@ export function emailCategoryRows(
   return { rows, totalSent: performance.reduce((s, p) => s + p.emailCount, 0) };
 }
 
-export function emailCategoryAlt(
-  performance: readonly {
-    category: DeclineCategory;
-    openRatePct: number;
-    clickRatePct: number;
-    emailCount: number;
-  }[],
-): string {
+export function emailCategoryAlt(performance: readonly EmailCategoryPerformance[]): string {
   const sent = performance.filter((p) => p.emailCount > 0);
   const parts = sent.map(
     (p) =>
