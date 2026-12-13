@@ -38,7 +38,7 @@ import {
   TRUST_ITEMS,
 } from "~/lib/marketing/home-copy";
 import { PRODUCT_ORDER, PRODUCTS } from "~/lib/marketing/products";
-import { STAT_AS_OF, STAT_SOURCES } from "~/lib/marketing/statistics";
+import { STAT_SOURCES } from "~/lib/marketing/statistics";
 import {
   organizationJsonLd,
   siteUrl,
@@ -200,7 +200,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <SourceLine
                 href={STAT_SOURCES.stripeBilling}
                 name={citation(STAT_SOURCES.stripeBilling)}
-                read={STAT_AS_OF}
               />
             </div>
           </div>

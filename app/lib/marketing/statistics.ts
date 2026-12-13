@@ -1,13 +1,8 @@
-// Third-party statistics, with their sources and the day they were read. Every statistic on a marketing surface carries an exact
-// URL (a page, not a bare domain like "stripe.com/blog") and an as-of date, or it comes out. The date matters most because these
-// numbers move under the citation without any edit here. A dated reading turns "this is true" into "this was true on a day you
-// can check". The quoted sentences: stripe.com/billing "recover 55% of failed payments on average"; the Smart Retries post
-// "Twenty-five percent of lapsed subscriptions are purely due to payment failures" (1 in 4) and "recovered by Stripe tools,
+// Third-party statistics and their sources. Every statistic on a marketing surface carries an exact URL (a page, not a bare
+// domain like "stripe.com/blog"), or it comes out. The quoted sentences: stripe.com/billing "recover 55% of failed payments on
+// average"; the Smart Retries post "Twenty-five percent of lapsed subscriptions are purely due to payment failures" (1 in 4) and
+// "recovered by Stripe tools,
 // continue on average for seven more" months.
-
-/** The day the cited pages were last read, shown beside every statistic. One constant for all of them: they were read in one
- *  pass, and a per-statistic date would let one number update while others claim a freshness nobody checked. */
-export const STAT_AS_OF = "2026-11-23";
 
 /** The exact pages behind the marketing statistics: a reader must be able to land on the sentence being quoted. */
 export const STAT_SOURCES = {
@@ -15,7 +10,7 @@ export const STAT_SOURCES = {
   stripeSmartRetries: "https://stripe.com/blog/how-we-built-it-smart-retries",
 } as const;
 
-/** Stripe's own recovery rate, the number the "and the rest" argument hangs on (as of STAT_AS_OF). */
+/** Stripe's own recovery rate, the number the "and the rest" argument hangs on. */
 export const STRIPE_RECOVERY_RATE_PERCENT = 55;
 
 /** The share Stripe's own tools do NOT recover, derived so the two can never be edited apart. */
