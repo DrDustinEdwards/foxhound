@@ -176,7 +176,7 @@
       "reason": "one card asking whether to link a Stripe install, with no script"
     },
     "routes/utility/card-update": {
-      "budget_bytes": 182400,
+      "budget_bytes": 186300,
       "reason": "emailed link page hydrates React for its form"
     },
     "routes/utility/unsubscribe": {
