@@ -6,7 +6,6 @@ import { useShownFor } from "capsomer/react/hooks";
 import { data, useNavigation } from "react-router";
 import { Empty } from "capsomer/react/empty";
 import { ButtonLink } from "capsomer/react/link";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { compareFigures, Delta, type DeltaValue } from "capsomer/react/delta";
 import { Segmented } from "capsomer/react/segmented";
@@ -15,7 +14,6 @@ import { Switch } from "capsomer/react/switch";
 import "capsomer/button.css";
 import "capsomer/delta.css";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/save-bar.css";
 import "capsomer/segmented.css";
@@ -33,6 +31,7 @@ import { applyAuditSettings } from "~/lib/settings/apply.server";
 import { LOOKBACK_OPTIONS } from "~/lib/settings/audit-settings";
 import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/dashboard";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
@@ -373,11 +372,11 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
   });
 
   return (
-    <div className="fh-auditd-page cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title="Audit history" actions={<RunNewAudit>Run new audit</RunNewAudit>} />
-      </div>
-
+    <ConsolePage
+      className="fh-auditd-page"
+      title="Audit history"
+      actions={<RunNewAudit>Run new audit</RunNewAudit>}
+    >
       <AuditSummary summary={last.summary} />
 
       {previous ? (
@@ -475,6 +474,6 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
       </div>
 
       <SettingsPanel settings={settings} result={result} />
-    </div>
+    </ConsolePage>
   );
 }

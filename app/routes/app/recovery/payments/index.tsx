@@ -6,7 +6,6 @@ import { ButtonLink } from "capsomer/react/link";
 import { useShownFor } from "capsomer/react/hooks";
 import { ConfirmDialog } from "capsomer/react/confirm-dialog";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import "capsomer/banner.css";
 import "capsomer/bulk-bar.css";
@@ -17,7 +16,6 @@ import "capsomer/dialog.css";
 import "capsomer/empty.css";
 import "capsomer/field.css";
 import "capsomer/filter-bar.css";
-import "capsomer/page-head.css";
 import "capsomer/pagination.css";
 import "capsomer/panel.css";
 import "capsomer/range-slider.css";
@@ -59,6 +57,7 @@ import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 import { heldReason } from "~/lib/recovery/held-reason.server";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import {
   BulkBar,
@@ -253,18 +252,15 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
   ];
 
   return (
-    <div className="fh-payments cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead
-          title="Payments"
-          actions={
-            <ButtonLink to={exportHref(filters, bounds, result.page)} reloadDocument>
-              Export CSV
-            </ButtonLink>
-          }
-        />
-      </div>
-
+    <ConsolePage
+      className="fh-payments"
+      title="Payments"
+      actions={
+        <ButtonLink to={exportHref(filters, bounds, result.page)} reloadDocument>
+          Export CSV
+        </ButtonLink>
+      }
+    >
       <div role="group" aria-label="Payment counts" className="fh-payments-tiles">
         {cards.map((card) => (
           <Panel key={card.label} size="sm" title={card.label}>
@@ -334,6 +330,6 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
         perform={() => performConfirmed(confirming ?? lastConfirm)}
         onClose={() => setConfirmFor(null)}
       />
-    </div>
+    </ConsolePage>
   );
 }

@@ -3,12 +3,10 @@ import { useId } from "react";
 import { ChartPanel } from "capsomer/react/chart-frame";
 import { Disclosure } from "capsomer/react/disclosure";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { Pill } from "capsomer/react/status";
 import "capsomer/disclosure.css";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
 
@@ -31,6 +29,7 @@ import {
   type StepPerformanceSummary,
 } from "~/lib/recovery/sequence-performance";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/sequences";
 import { noindexMeta } from "~/lib/seo/meta";
 import { markup } from "capsomer/behavior/trusted-html";
@@ -241,11 +240,7 @@ export default function RecoverySequences({ loaderData }: Route.ComponentProps) 
   const { performance, sections } = loaderData;
 
   return (
-    <div className="fh-sequence cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title="Recovery sequence" />
-      </div>
-
+    <ConsolePage className="fh-sequence" title="Recovery sequence">
       {performance.totalSent === 0 ? (
         <Empty kind="nothing-yet" title="No emails sent yet" />
       ) : (
@@ -261,6 +256,6 @@ export default function RecoverySequences({ loaderData }: Route.ComponentProps) 
           <CategorySectionView key={section.category} section={section} />
         ))}
       </div>
-    </div>
+    </ConsolePage>
   );
 }

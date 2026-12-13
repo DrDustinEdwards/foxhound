@@ -1,12 +1,10 @@
 import { Table } from "capsomer/react/table";
 import { Empty } from "capsomer/react/empty";
 import { routerRenderLink } from "capsomer/react/link";
-import { PageHead } from "capsomer/react/page-head";
 import { Pagination, pageCountOf, pageHref, parsePage } from "capsomer/react/pagination";
 import { Panel } from "capsomer/react/panel";
 import { Pill } from "capsomer/react/status";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/pagination.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
@@ -23,6 +21,7 @@ import {
   type RecommendationRow,
 } from "~/lib/intelligence/recommendations.server";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/recommendations";
 import { noindexMeta } from "~/lib/seo/meta";
 
@@ -67,13 +66,8 @@ const recommendationsHref = (page: number) => pageHref("/intelligence/recommenda
 export default function IntelligenceRecommendationsPage({ loaderData }: Route.ComponentProps) {
   const { rows, totalCount, page, totalPages } = loaderData;
 
-  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
-    <div className="fh-intel-page cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title="Recommendations" />
-      </div>
-
+    <ConsolePage className="fh-intel-page" title="Recommendations">
       {totalCount === 0 ? (
         <Panel>
           <Empty kind="all-clear" titleAs="h2" title="No action needed right now." flush />
@@ -100,7 +94,7 @@ export default function IntelligenceRecommendationsPage({ loaderData }: Route.Co
           />
         </div>
       ) : null}
-    </div>
+    </ConsolePage>
   );
 }
 

@@ -4,13 +4,11 @@ import { useCallback, useMemo, useState } from "react";
 import { data, useFetcher } from "react-router";
 import { Link } from "capsomer/react/link";
 import { Button } from "capsomer/react/button";
-import { PageHead } from "capsomer/react/page-head";
 import { type ChartFit, ChartPanel } from "capsomer/react/chart-frame";
 import { Meter } from "capsomer/react/meter";
 import { Panel } from "capsomer/react/panel";
 import "capsomer/button.css";
 import "capsomer/meter.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 
 import "~/components/charts.css";
@@ -47,6 +45,7 @@ import { getIntelligenceOverview, getReportsArchive } from "~/lib/intelligence/v
 import { getHealthDistribution, getMrrSnapshotSeries } from "~/lib/intelligence/trends.server";
 import { formatMoney, formatMoneyShort, toMajorUnits } from "@dustinedwards/site-runtime/money";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
@@ -115,13 +114,8 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
     loaderData;
   const latest = mrrSeries[mrrSeries.length - 1];
 
-  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
-    <div className="fh-intel-page-tall cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title="Dashboard" />
-      </div>
-
+    <ConsolePage className="fh-intel-page-tall" title="Dashboard">
       {!latest ? (
         // The card is a line and two sentences, not a heading, so it is a plain Capsomer panel body rather than Empty (whose title would be a heading).
         <div className="cap-panel">
@@ -186,7 +180,7 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
           </div>
         </section>
       ) : null}
-    </div>
+    </ConsolePage>
   );
 }
 

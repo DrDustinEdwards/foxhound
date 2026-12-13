@@ -5,14 +5,12 @@ import { Form } from "react-router";
 import { Link, routerRenderLink } from "capsomer/react/link";
 import { FilterBar } from "capsomer/react/filter-bar";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { Pagination, pageHref, parsePage } from "capsomer/react/pagination";
 import "capsomer/button.css";
 import "capsomer/empty.css";
 import "capsomer/field.css";
 import "capsomer/filter-bar.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/pagination.css";
 import "capsomer/select.css";
@@ -41,6 +39,7 @@ import { HealthCell, MrrCell } from "~/components/intelligence-cells";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { chipLabelFor } from "~/lib/intelligence/recommendation-display";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/customers";
 import { noindexMeta } from "~/lib/seo/meta";
 
@@ -152,19 +151,19 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
   // The H1 is `{accountName} customers`; with no name the heading is "Customers" (not "Customers customers").
   const heading = accountName ? `${accountName} customers` : "Customers";
 
-  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
-    <div className="fh-intel-page-tall cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title={heading} />
-        {result.totalCount > 0 ? (
+    <ConsolePage
+      className="fh-intel-page-tall"
+      title={heading}
+      lead={
+        result.totalCount > 0 ? (
           <p className="fh-customers-count fh-mono fh-small fh-quiet">
             {plural(result.totalCount, "customer")} ·{" "}
             {formatMoney(result.totalMrrCents, result.currency)}/mo total MRR
           </p>
-        ) : null}
-      </div>
-
+        ) : null
+      }
+    >
       {noData ? (
         <Empty kind="nothing-yet" titleAs="h2" title="No customer data yet" />
       ) : (
@@ -285,7 +284,7 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
           Switch accounts in the top nav to see {otherDemoName} customers.
         </p>
       ) : null}
-    </div>
+    </ConsolePage>
   );
 }
 

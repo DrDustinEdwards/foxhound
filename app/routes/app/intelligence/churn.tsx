@@ -3,11 +3,9 @@ import { percent } from "capsomer/behavior/meter";
 import { Table } from "capsomer/react/table";
 import { Empty } from "capsomer/react/empty";
 import { ChartFrame } from "capsomer/react/chart-frame";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { Pill } from "capsomer/react/status";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
 import "capsomer/table.css";
@@ -21,6 +19,7 @@ import { drawChurnRate, type ChurnRatePointLike } from "~/lib/intelligence/churn
 import { getChurnView } from "~/lib/intelligence/trends.server";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/churn";
 import { noindexMeta } from "~/lib/seo/meta";
 
@@ -62,13 +61,8 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
     (p) => (p.voluntaryPct ?? 0) > 0 || (p.involuntaryPct ?? 0) > 0,
   );
 
-  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
-    <div className="fh-intel-page cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title="Churn Risk" />
-      </div>
-
+    <ConsolePage className="fh-intel-page" title="Churn Risk">
       {hasRateData ? (
         <div className="fh-mb-6">
           <Panel
@@ -140,7 +134,7 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
           ) : null}
         </>
       )}
-    </div>
+    </ConsolePage>
   );
 }
 

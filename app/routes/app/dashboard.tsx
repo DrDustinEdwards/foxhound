@@ -1,11 +1,9 @@
 import { churnRateLabel } from "~/lib/dashboard/churn-rate";
 import { ChartPanel } from "capsomer/react/chart-frame";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/stat-tile.css";
 
@@ -24,6 +22,7 @@ import { drawMrrTrend } from "~/lib/intelligence/dashboard-charts";
 import { isCohortRows } from "~/lib/intelligence/mrr";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/dashboard";
 import { noindexMeta } from "~/lib/seo/meta";
 
@@ -63,11 +62,7 @@ export default function Console({ loaderData }: Route.ComponentProps) {
   }));
 
   return (
-    <div className="fh-console cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title="Console" />
-      </div>
-
+    <ConsolePage className="fh-console" title="Console">
       <ConsoleHeroRow hero={consoleView.hero} currency={consoleView.currency} />
       <ConsoleTileRow tiles={consoleView.tiles} nowMs={nowMs} currency={consoleView.currency} />
       <ConsoleAttentionFeed rows={consoleView.attention} />
@@ -167,6 +162,6 @@ export default function Console({ loaderData }: Route.ComponentProps) {
           </div>
         )}
       </section>
-    </div>
+    </ConsolePage>
   );
 }
