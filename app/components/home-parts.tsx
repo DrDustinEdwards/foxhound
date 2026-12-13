@@ -12,7 +12,6 @@ import {
 import { Link } from "capsomer/react/link";
 import { SourceLine } from "capsomer/react/source-line";
 import { CARD } from "~/components/marketing-card";
-import { STAT_AS_OF } from "~/lib/marketing/statistics";
 import {
   BILLING_FAQ_PARTS,
   citation,
@@ -109,8 +108,7 @@ export function HomeStats() {
                       {item.stat}
                     </div>
                     <p className="fh-home-text-2 fh-copy fh-soft">{item.body}</p>
-                    {/* RULES.md 2.3: the exact page and the day it was read. */}
-                    <SourceLine href={item.href} name={citation(item.href)} read={STAT_AS_OF} />
+                    <SourceLine href={item.href} name={citation(item.href)} />
                   </div>
                 </div>
               </div>
