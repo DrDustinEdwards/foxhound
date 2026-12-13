@@ -139,7 +139,7 @@ const ENTRIES: AdminEntry[] = [
   },
 ];
 
-// The family strip as Capsomer draws it, with Foxhound's PLACEHOLDER hound head (app/lib/brand/hound-mark.ts) in place of the x until the real logo is picked.
+// The family strip as Capsomer draws it, with Foxhound's F (app/lib/brand/hound-mark.ts) in place of the x.
 const STRIP_APPS: AdminApp[] = FAMILY_APPS.map(({ id, label, href, logo }) => ({
   id,
   label,
