@@ -141,18 +141,6 @@ describe("getChurnView prediction outcomes", () => {
 });
 
 describe("getChurnView rate series", () => {
-  it("converts basis points to percent", async () => {
-    const db = await setup({
-      snapshots: [
-        { monthsAgo: 2, vol: 150, invol: 320 },
-        { monthsAgo: 1, vol: 100, invol: 250 },
-      ],
-    });
-    const view = await getChurnView(db, ACCOUNT_ID, NOW);
-    expect(view.ratePoints.map((p) => p.voluntaryPct)).toEqual([1.5, 1]);
-    expect(view.ratePoints.map((p) => p.involuntaryPct)).toEqual([3.2, 2.5]);
-  });
-
   it("preserves a null rate rather than coercing it to zero", async () => {
     const db = await setup({ snapshots: [{ monthsAgo: 1, vol: null, invol: null }] });
     const view = await getChurnView(db, ACCOUNT_ID, NOW);
@@ -160,18 +148,19 @@ describe("getChurnView rate series", () => {
     expect(view.ratePoints[0].involuntaryPct).toBeNull();
   });
 
-  it("orders oldest first and excludes snapshots outside the window", async () => {
+  it("converts basis points to percent, orders oldest first and excludes snapshots outside the window", async () => {
     const db = await setup({
       snapshots: [
         { monthsAgo: 4, vol: 900, invol: 900 }, // outside the 90-day window
-        { monthsAgo: 2, vol: 300, invol: 300 },
-        { monthsAgo: 1, vol: 100, invol: 100 },
+        { monthsAgo: 2, vol: 150, invol: 320 },
+        { monthsAgo: 1, vol: 100, invol: 250 },
       ],
     });
     const view = await getChurnView(db, ACCOUNT_ID, NOW);
     expect(view.ratePoints).toHaveLength(2);
     expect(view.ratePoints[0].at.getTime()).toBeLessThan(view.ratePoints[1].at.getTime());
-    expect(view.ratePoints.map((p) => p.voluntaryPct)).toEqual([3, 1]);
+    expect(view.ratePoints.map((p) => p.voluntaryPct)).toEqual([1.5, 1]);
+    expect(view.ratePoints.map((p) => p.involuntaryPct)).toEqual([3.2, 2.5]);
   });
 });
 
@@ -193,66 +182,51 @@ describe("churnRateAlt", () => {
 });
 
 describe("the churn page", () => {
-  it("leaves the rate chart out when no snapshot has a rate", () => {
-    const Page = IntelligenceChurn as unknown as (props: {
-      loaderData: { entitled: true; view: ChurnView };
-    }) => ReactElement;
-    const view: ChurnView = {
-      currency: "usd",
-      bands: [],
-      scoredMrrCents: 0,
-      scoredCustomerCount: 0,
-      topHighRisk: [],
-      ratePoints: [{ at: new Date("2026-01-01T00:00:00Z"), voluntaryPct: 0, involuntaryPct: null }],
-      outcomes: [],
-    };
-    const html = renderToStaticMarkup(
+  const Page = IntelligenceChurn as unknown as (props: {
+    loaderData: { entitled?: true; view: ChurnView };
+  }) => ReactElement;
+  const render = (view: Partial<ChurnView>) =>
+    renderToStaticMarkup(
       createElement(
         MemoryRouter,
         null,
-        createElement(Page, { loaderData: { entitled: true, view } }),
+        createElement(Page, {
+          loaderData: {
+            entitled: true,
+            view: {
+              currency: "usd",
+              bands: [{ band: "at_risk", customerCount: 1, mrrCents: 5000 }],
+              scoredMrrCents: 5000,
+              scoredCustomerCount: 1,
+              topHighRisk: [],
+              ratePoints: [],
+              outcomes: [],
+              ...view,
+            },
+          },
+        }),
       ),
     );
+
+  it("leaves the rate chart out when no snapshot has a rate", () => {
+    const html = render({
+      bands: [],
+      scoredMrrCents: 0,
+      scoredCustomerCount: 0,
+      ratePoints: [{ at: new Date("2026-01-01T00:00:00Z"), voluntaryPct: 0, involuntaryPct: null }],
+    });
     expect(html).not.toContain("Churn rate over time");
     expect(html).not.toContain("data-enarratio");
   });
 
   it("shows the account's own currency, not a dollar sign", () => {
-    const Page = IntelligenceChurn as unknown as (props: {
-      loaderData: { view: ChurnView };
-    }) => ReactElement;
-    const view: ChurnView = {
-      currency: "eur",
-      bands: [{ band: "at_risk", customerCount: 1, mrrCents: 5000 }],
-      scoredMrrCents: 5000,
-      scoredCustomerCount: 1,
-      topHighRisk: [],
-      ratePoints: [],
-      outcomes: [],
-    };
-    const html = renderToStaticMarkup(
-      createElement(MemoryRouter, null, createElement(Page, { loaderData: { view } })),
-    );
+    const html = render({ currency: "eur" });
     expect(html).toContain("€50");
     expect(html).not.toContain("$50");
   });
 
   it("shows each band's churn rate once its predictions are graded", () => {
-    const Page = IntelligenceChurn as unknown as (props: {
-      loaderData: { view: ChurnView };
-    }) => ReactElement;
-    const view: ChurnView = {
-      currency: "usd",
-      bands: [{ band: "at_risk", customerCount: 1, mrrCents: 5000 }],
-      scoredMrrCents: 5000,
-      scoredCustomerCount: 1,
-      topHighRisk: [],
-      ratePoints: [],
-      outcomes: [{ band: "at_risk", graded: 4, churned: 1 }],
-    };
-    const html = renderToStaticMarkup(
-      createElement(MemoryRouter, null, createElement(Page, { loaderData: { view } })),
-    );
+    const html = render({ outcomes: [{ band: "at_risk", graded: 4, churned: 1 }] });
     expect(html).toContain("25% churned within 30 days · 4 graded predictions");
     expect(html.match(/churned within/g)).toHaveLength(1);
   });

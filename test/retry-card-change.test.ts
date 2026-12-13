@@ -64,23 +64,27 @@ describe("the expired day 21 retry charges only a changed card", () => {
     return { res, charged, checked, patches };
   }
 
-  it("skips the charge when the card has not changed", async () => {
-    const r = await run("expired", "unchanged");
-    expect(r.charged).toBe(0);
-    expect(r.patches).toEqual(["retry_skipped_card_unchanged"]);
-    expect(r.res.recovered).toBe(false);
-  });
-
-  it("skips the charge when the change cannot be checked", async () => {
-    const r = await run("expired", "unverified");
-    expect(r.charged).toBe(0);
-    expect(r.patches).toEqual(["retry_skipped_unverified"]);
-  });
-
-  it("charges when the card has changed", async () => {
-    const r = await run("expired", "changed");
-    expect(r.charged).toBe(1);
-    expect(r.res.recovered).toBe(true);
+  it.each([
+    [
+      "skips the charge when the card has not changed",
+      "unchanged",
+      0,
+      ["retry_skipped_card_unchanged"],
+      false,
+    ],
+    [
+      "skips the charge when the change cannot be checked",
+      "unverified",
+      0,
+      ["retry_skipped_unverified"],
+      false,
+    ],
+    ["charges when the card has changed", "changed", 1, undefined, true],
+  ] as const)("%s", async (_label, card, charged, patches, recovered) => {
+    const r = await run("expired", card);
+    expect(r.charged).toBe(charged);
+    if (patches) expect(r.patches).toEqual(patches);
+    expect(r.res.recovered).toBe(recovered);
   });
 
   it("does not check a soft decline's retry", async () => {

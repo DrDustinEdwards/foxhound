@@ -110,19 +110,13 @@ describe("the gate refuses before anything is posted", () => {
     amount: "$10.00",
   };
 
-  it("an untouched account posts nothing", async () => {
-    expect(await resolveSlackTarget(env, ACCOUNT)).toEqual({ status: "disabled" });
-    expect(harness.posted).toEqual([]);
-  });
-
-  it("enabled with NO webhook posts nothing", async () => {
-    await save({ slackNotificationsEnabled: true });
-    expect(await resolveSlackTarget(env, ACCOUNT)).toEqual({ status: "no_webhook" });
-    expect(harness.posted).toEqual([]);
-  });
-
-  it("a demo account refuses before the account is read", async () => {
-    expect(await resolveSlackTarget(env, "demo_teamflow")).toEqual({ status: "demo" });
+  it.each([
+    ["an untouched account", ACCOUNT, false, { status: "disabled" }],
+    ["enabled with NO webhook", ACCOUNT, true, { status: "no_webhook" }],
+    ["a demo account, before the account is read,", "demo_teamflow", false, { status: "demo" }],
+  ] as const)("%s posts nothing", async (_label, accountId, enable, expected) => {
+    if (enable) await save({ slackNotificationsEnabled: true });
+    expect(await resolveSlackTarget(env, accountId)).toEqual(expected);
     expect(harness.posted).toEqual([]);
   });
 

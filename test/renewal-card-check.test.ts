@@ -116,36 +116,29 @@ function rows() {
 }
 
 describe("invoice.upcoming", () => {
-  it("records a card that expires before the renewal, even past the 30-day lead window", async () => {
+  it.each([
+    [
+      "records a card that expires before the renewal, even past the 30-day lead window",
+      "2027-01-05T00:00:00Z",
+      { status: "applied" },
+      [{ last4: "4242", m: 12, y: 2026, reason: "card_expiring" }],
+    ],
+    [
+      "records nothing when the card is still valid on the renewal date",
+      "2026-12-20T00:00:00Z",
+      { status: "ignored", reason: "card_valid_at_charge" },
+      [],
+    ],
+  ])("%s", async (_label, renewsAt, expected, expectedRows) => {
     harness.subscriptions.sub_1 = { default_payment_method: "pm_sub" };
     harness.paymentMethods.pm_sub = {
       card: { exp_month: 12, exp_year: 2026, brand: "visa", last4: "4242" },
     };
 
-    const result = await processConnectedWebhook(
-      env,
-      upcomingInvoice("2027-01-05T00:00:00Z"),
-      RECEIVED,
-    );
+    const result = await processConnectedWebhook(env, upcomingInvoice(renewsAt), RECEIVED);
 
-    expect(result).toEqual({ status: "applied" });
-    expect(rows()).toEqual([{ last4: "4242", m: 12, y: 2026, reason: "card_expiring" }]);
-  });
-
-  it("records nothing when the card is still valid on the renewal date", async () => {
-    harness.subscriptions.sub_1 = { default_payment_method: "pm_sub" };
-    harness.paymentMethods.pm_sub = {
-      card: { exp_month: 12, exp_year: 2026, brand: "visa", last4: "4242" },
-    };
-
-    const result = await processConnectedWebhook(
-      env,
-      upcomingInvoice("2026-12-20T00:00:00Z"),
-      RECEIVED,
-    );
-
-    expect(result).toEqual({ status: "ignored", reason: "card_valid_at_charge" });
-    expect(rows()).toEqual([]);
+    expect(result).toEqual(expected);
+    expect(rows()).toEqual(expectedRows);
   });
 });
 

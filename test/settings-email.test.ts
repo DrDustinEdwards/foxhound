@@ -145,12 +145,12 @@ async function post(
 describe("sender settings", () => {
   beforeEach(() => seedConnection({ id: "c1" }));
 
-  it("saves the sender name and reply-to on the connection", async () => {
+  it("saves the sender name and the trimmed reply-to on the connection", async () => {
     const res = await post({
       _action: "sender",
       connectionId: "c1",
       senderName: "Acme",
-      replyToEmail: "help@acme.test",
+      replyToEmail: "  help@acme.test ",
     });
     expect(res.body).toEqual({ action: "sender", ok: true });
     expect(connectionRow("c1")).toEqual({ senderName: "Acme", replyTo: "help@acme.test" });

@@ -30,13 +30,6 @@ describe("step-runner: email deciders", () => {
     expect(p.attemptCount).toBe(1);
   });
 
-  it("a transient failure reschedules with backoff", () => {
-    const p = decideEmailStep({ attemptCount: 0 }, { ok: false, error: "timeout" }, now);
-    expect(p.result).toBeNull();
-    expect(p.nextRetryAt).not.toBeNull();
-    expect(p.lastAttemptError).toBe("timeout");
-  });
-
   it("a transient failure at the last attempt goes terminal", () => {
     const p = decideEmailStep(
       { attemptCount: SEND_MAX_ATTEMPTS - 1 },

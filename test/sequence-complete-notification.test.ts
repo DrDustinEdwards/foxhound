@@ -100,27 +100,19 @@ function sendRows() {
 }
 
 describe("the toggle and the recipient", () => {
-  it("a disabled toggle sends nothing", async () => {
-    seedAccount({ enabled: 0 });
+  it.each([
+    ["a disabled toggle", { enabled: 0 }, "disabled"],
+    ["no notification email", { notificationEmail: null, enabled: null }, "no_recipient"],
+  ] as const)("%s sends nothing", async (_label, account, reason) => {
+    seedAccount(account);
     seedPayment({});
     const result = await sendSequenceCompleteNotification(env, {
       accountId: ACCOUNT,
       failedPaymentId: FP,
     });
-    expect(result).toEqual({ kind: "skipped", reason: "disabled" });
+    expect(result).toEqual({ kind: "skipped", reason });
     expect(harness.sent).toHaveLength(0);
     expect(sendRows()).toHaveLength(0);
-  });
-
-  it("no notification email means no send", async () => {
-    seedAccount({ notificationEmail: null, enabled: null });
-    seedPayment({});
-    const result = await sendSequenceCompleteNotification(env, {
-      accountId: ACCOUNT,
-      failedPaymentId: FP,
-    });
-    expect(result).toEqual({ kind: "skipped", reason: "no_recipient" });
-    expect(harness.sent).toHaveLength(0);
   });
 
   it("a payment on another account is not found", async () => {

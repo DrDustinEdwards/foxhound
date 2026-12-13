@@ -5,8 +5,8 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// The /connect loader must describe the session's active account, not the earliest membership. Two
-// accounts per fixture, the active one second by createdAt, so the shim's ordering cannot pass by accident.
+// The /connect loader and the theme write must use the session's active account, not the earliest membership.
+// Two accounts per fixture, the active one second by createdAt, so the shim's ordering cannot pass by accident.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -23,6 +23,7 @@ vi.mock("~/lib/auth/session", () => ({
 }));
 
 const { loader: connectLoader } = await import("~/routes/auth/connect");
+const { action: themeAction } = await import("~/routes/api/theme");
 
 const USER = "user_1";
 const EARLIEST = "acct_earliest";
@@ -40,8 +41,9 @@ beforeEach(() => {
       "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES (?, ?, ?, 0, 0)",
     )
     .run(USER, USER, "owner@acme.test");
-  seedAccount(EARLIEST, "Earliest Ltd", 1_000);
-  seedAccount(MARKED, "Marked Ltd", 2_000);
+  // A theme the theme write does not post, so a write to this row shows.
+  seedAccount(EARLIEST, "Earliest Ltd", 1_000, "system");
+  seedAccount(MARKED, "Marked Ltd", 2_000, "light");
   seedMembership("m_1", EARLIEST, 1_000);
   seedMembership("m_2", MARKED, 2_000);
   seedSession(MARKED);
@@ -51,10 +53,10 @@ beforeEach(() => {
   };
 });
 
-function seedAccount(id: string, name: string, createdAt: number): void {
+function seedAccount(id: string, name: string, createdAt: number, theme: string): void {
   sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, ?)")
-    .run(id, name, createdAt);
+    .prepare("INSERT INTO accounts (id, name, theme, created_at) VALUES (?, ?, ?, ?)")
+    .run(id, name, theme, createdAt);
 }
 
 function seedMembership(id: string, accountId: string, createdAt: number): void {
@@ -121,5 +123,29 @@ describe("/connect loader names the active account", () => {
     expect((await load()).hasConnection).toBe(false);
     connect("conn_marked", MARKED, "acct_stripe_marked");
     expect((await load()).hasConnection).toBe(true);
+  });
+});
+
+describe("the theme write targets the active account", () => {
+  it("writes the MARKED account row and leaves the earliest one alone", async () => {
+    const themeOf = (accountId: string) =>
+      (
+        sqlite.prepare("SELECT theme AS t FROM accounts WHERE id = ?").get(accountId) as {
+          t: string;
+        }
+      ).t;
+    const response = (await themeAction({
+      request: signedInRequest({
+        method: "POST",
+        body: JSON.stringify({ theme: "dark" }),
+        headers: { "content-type": "application/json" },
+      }),
+      context: fakeContext,
+      params: {},
+    } as unknown as Parameters<typeof themeAction>[0])) as Response;
+
+    expect(response.status).toBe(204);
+    expect(themeOf(MARKED)).toBe("dark");
+    expect(themeOf(EARLIEST)).toBe("system");
   });
 });

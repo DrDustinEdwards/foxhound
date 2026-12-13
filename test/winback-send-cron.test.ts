@@ -244,25 +244,21 @@ describe("the refusals", () => {
 });
 
 describe("step 3 flips the sequence terminal", () => {
-  it("after step 3 sends, the sequence is exhausted with resolved_at", async () => {
+  it.each([
+    [
+      "after step 3 sends, the sequence is exhausted with resolved_at",
+      3,
+      "exhausted",
+      NOW.getTime(),
+    ],
+    ["step 1 leaves the sequence active", 1, "active", null],
+  ])("%s", async (_label, stepNumber, status, resolvedAt) => {
     seedSequence();
-    seedStep({ stepNumber: 3 });
+    seedStep({ id: "st_1", stepNumber });
 
     await runWinbackSends(env, NOW);
 
-    expect(sequenceRows()).toEqual([
-      { id: "wb_1", status: "exhausted", resolvedAt: NOW.getTime() },
-    ]);
-  });
-
-  it("steps 1 and 2 leave the sequence active", async () => {
-    seedSequence();
-    seedStep({ id: "st_1", stepNumber: 1 });
-
-    await runWinbackSends(env, NOW);
-
-    expect(sequenceRows()[0].status).toBe("active");
-    expect(sequenceRows()[0].resolvedAt).toBeNull();
+    expect(sequenceRows()).toEqual([{ id: "wb_1", status, resolvedAt }]);
   });
 });
 

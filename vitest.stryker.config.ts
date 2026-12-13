@@ -17,7 +17,6 @@ const SOURCE_TEXT_TEST_FILES = [
   "test/merchant-recovery-notification.test.ts",
   "test/multi-account.test.ts",
   "test/sequence-complete-notification.test.ts",
-  "test/settings-digest-email-removed.test.ts",
   "test/settings-email.test.ts",
   "test/settings-stripe.test.ts",
   "test/winback-creation.test.ts",

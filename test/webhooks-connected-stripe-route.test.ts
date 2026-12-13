@@ -276,24 +276,14 @@ describe("connected webhook: the app publishing account's live endpoint on the s
 });
 
 describe("connected webhook: the processing rung", () => {
-  it("answers 500 and claims NOTHING when the money batch fails", async () => {
-    const db = await seed();
-    harness.failNextCommit = true;
-
-    const res = await call(signedRequest(connectedEvent("evt_batch_fails")), WEBHOOK_SECRET);
-
-    expect(res.status).toBe(500);
-    expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
-    expect(reported()).toBe(1);
-  });
-
-  it("the redelivery after that failure then claims exactly once", async () => {
+  it("answers 500 and claims NOTHING when the money batch fails, and the redelivery then claims exactly once", async () => {
     const db = await seed();
     const payload = connectedEvent("evt_retry_once");
 
     harness.failNextCommit = true;
     expect((await call(signedRequest(payload), WEBHOOK_SECRET)).status).toBe(500);
     expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
+    expect(reported()).toBe(1);
 
     harness.failNextCommit = false;
     const retry = await call(signedRequest(payload), WEBHOOK_SECRET);

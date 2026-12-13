@@ -25,45 +25,43 @@ describe("computeHealthScore (universal coverage, never unknown)", () => {
     expect(result.factors).toEqual([]);
   });
 
-  it("rewards improving (earlier) payment latency drift, capped", () => {
-    const result = computeHealthScore({ ...BASELINE_INPUT, paymentLatencyDriftDays: -20 });
+  it.each([
+    [
+      "improving (earlier) payment latency drift",
+      { paymentLatencyDriftDays: -20 },
+      "payment_latency",
+      10,
+    ],
+    ["tenure", { subscriptionAgeDays: 900 }, "tenure", 15],
+  ] as const)("rewards %s, capped", (_name, over, signal, capped) => {
+    const result = computeHealthScore({ ...BASELINE_INPUT, ...over });
     expect(result.score).toBeGreaterThan(70);
-    const factor = result.factors.find((f) => f.signal === "payment_latency");
-    expect(factor?.deltaPoints).toBe(10); // clamped
+    expect(result.factors.find((f) => f.signal === signal)?.deltaPoints).toBe(capped);
   });
 
-  it("penalizes zero engagement when recovery communications were sent", () => {
-    const result = computeHealthScore({
-      ...BASELINE_INPUT,
-      recoverySignals: { failedPaymentCount: 2, recoveredCount: 0, avgDaysToRecover: null },
-    });
-    const factor = result.factors.find((f) => f.signal === "recovery_engagement");
-    expect(factor?.deltaPoints).toBe(-10);
-  });
-
-  it("penalizes stale engagement less than zero engagement", () => {
-    const result = computeHealthScore({
-      ...BASELINE_INPUT,
-      recoverySignals: { failedPaymentCount: 1, recoveredCount: 1, avgDaysToRecover: 2 },
-      engagementSignals: { openCount: 1, clickCount: 1, lastEngagedAtMs: NOW_MS - 200 * DAY_MS },
-    });
-    const factor = result.factors.find((f) => f.signal === "recovery_engagement");
-    expect(factor?.deltaPoints).toBe(-5);
-  });
-
-  it("does not penalize recent engagement", () => {
-    const result = computeHealthScore({
-      ...BASELINE_INPUT,
-      recoverySignals: { failedPaymentCount: 1, recoveredCount: 1, avgDaysToRecover: 1 },
-      engagementSignals: { openCount: 1, clickCount: 1, lastEngagedAtMs: NOW_MS - 10 * DAY_MS },
-    });
-    expect(result.factors.some((f) => f.signal === "recovery_engagement")).toBe(false);
-  });
-
-  it("rewards tenure, capped", () => {
-    const result = computeHealthScore({ ...BASELINE_INPUT, subscriptionAgeDays: 900 });
-    const factor = result.factors.find((f) => f.signal === "tenure");
-    expect(factor?.deltaPoints).toBe(15); // clamped
+  // Recovery engagement: none at all after recovery mail, gone stale, or recent.
+  it.each([
+    [
+      "penalizes zero engagement when recovery communications were sent",
+      { failedPaymentCount: 2, recoveredCount: 0, avgDaysToRecover: null },
+      { openCount: 0, clickCount: 0, lastEngagedAtMs: null },
+      -10,
+    ],
+    [
+      "penalizes stale engagement less than zero engagement",
+      { failedPaymentCount: 1, recoveredCount: 1, avgDaysToRecover: 2 },
+      { openCount: 1, clickCount: 1, lastEngagedAtMs: NOW_MS - 200 * DAY_MS },
+      -5,
+    ],
+    [
+      "does not penalize recent engagement",
+      { failedPaymentCount: 1, recoveredCount: 1, avgDaysToRecover: 1 },
+      { openCount: 1, clickCount: 1, lastEngagedAtMs: NOW_MS - 10 * DAY_MS },
+      undefined,
+    ],
+  ])("%s", (_name, recoverySignals, engagementSignals, delta) => {
+    const result = computeHealthScore({ ...BASELINE_INPUT, recoverySignals, engagementSignals });
+    expect(result.factors.find((f) => f.signal === "recovery_engagement")?.deltaPoints).toBe(delta);
   });
 
   it("clamps the final score to [0, 100]", () => {

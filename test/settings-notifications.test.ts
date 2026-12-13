@@ -82,7 +82,11 @@ beforeEach(() => {
     [ACCOUNT, "Acme"],
     [OTHER, "Other"],
   ]) {
-    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, 1000)").run(id, name);
+    sqlite
+      .prepare(
+        "INSERT INTO accounts (id, name, created_at, digest_email) VALUES (?, ?, 1000, 'digest@acme.test')",
+      )
+      .run(id, name);
   }
 });
 
@@ -98,6 +102,22 @@ describe("notification settings", () => {
     });
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ ok: false, error: SLACK_WEBHOOK_ERROR, field: "slackWebhookUrl" });
+  });
+
+  it("saves the notification email and never a posted digest_email, a column the action no longer names", async () => {
+    const res = await post({
+      notificationEmail: "new@acme.test",
+      digestEmail: "hijacked@evil.test",
+      digest_email: "hijacked@evil.test",
+    });
+    expect(res.status).toBe(200);
+    expect(
+      sqlite
+        .prepare(
+          "SELECT notification_email AS notificationEmail, digest_email AS digestEmail FROM accounts WHERE id = ?",
+        )
+        .get(ACCOUNT),
+    ).toEqual({ notificationEmail: "new@acme.test", digestEmail: "digest@acme.test" });
   });
 
   it("pushes a changed notification email to the billing customer, and only a changed one", async () => {
