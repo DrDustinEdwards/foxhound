@@ -90,15 +90,12 @@ describe("bestCategory", () => {
 });
 
 describe("classifyWebhookHealth", () => {
-  it("never received: neutral, waiting", () => {
-    expect(classifyWebhookHealth(null, NOW).tone).toBe("neutral");
-  });
-
-  it("between 1 and 3 days: neutral", () => {
-    expect(classifyWebhookHealth(new Date(NOW - 48 * 60 * 60 * 1000), NOW).tone).toBe("neutral");
-  });
-
-  it("over 3 days: failure", () => {
-    expect(classifyWebhookHealth(new Date(NOW - 100 * 60 * 60 * 1000), NOW).tone).toBe("failure");
+  it.each([
+    ["never received: neutral, waiting", null, "neutral"],
+    ["between 1 and 3 days: neutral", 48, "neutral"],
+    ["over 3 days: failure", 100, "failure"],
+  ] as const)("%s", (_name, hoursAgo, tone) => {
+    const last = hoursAgo === null ? null : new Date(NOW - hoursAgo * 60 * 60 * 1000);
+    expect(classifyWebhookHealth(last, NOW).tone).toBe(tone);
   });
 });

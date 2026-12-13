@@ -70,36 +70,6 @@ const EMPTY: CustomerActivity = {
   lastActivityAt: null,
 };
 
-const BUSY: CustomerActivity = {
-  recovery: {
-    failedPaymentCount: 3,
-    recoveredCount: 2,
-    recoveredAmounts: [
-      { currency: "usd", cents: 9_800 },
-      { currency: "eur", cents: 1_500 },
-    ],
-    lastFailedAt: new Date(Date.UTC(2026, 9, 1)),
-    lastRecoveredAt: new Date(Date.UTC(2026, 8, 20)),
-    activeRecovery: true,
-  },
-  disputes: {
-    count: 2,
-    openCount: 1,
-    wonCount: 0,
-    lostCount: 1,
-    totalDisputed: [{ currency: "usd", cents: 12_000 }],
-    lastDisputeAt: new Date(Date.UTC(2026, 9, 3)),
-    lastOutcome: "resolved_lost",
-  },
-  engagement: {
-    everEngaged: true,
-    opens30d: 4,
-    clicks30d: 1,
-    lastOpenAt: new Date(Date.UTC(2026, 9, 10)),
-  },
-  lastActivityAt: new Date(NOW - 2 * DAY),
-};
-
 describe("getCustomerActivity: one customer's rows, this account only", () => {
   async function seeded() {
     const { db } = createInMemoryDb();
@@ -270,47 +240,7 @@ describe("getCustomerActivity: one customer's rows, this account only", () => {
 
 const Page = CustomerPage as unknown as (props: { loaderData: unknown }) => ReactElement;
 
-// Newest first, as getCustomerHealthDetail returns it; the page reverses it.
-const history = [
-  { recordedAt: new Date(NOW - 1 * DAY), healthScore: 41 },
-  { recordedAt: new Date(NOW - 10 * DAY), healthScore: 52 },
-  { recordedAt: new Date(NOW - 20 * DAY), healthScore: 64 },
-];
-
-function loaderData(over: Record<string, unknown> = {}) {
-  return {
-    entitled: true,
-    nowMs: NOW,
-    accountName: "Acme",
-    customer: {
-      stripeCustomerId: "cus_sample_1",
-      customerName: "Sample Bakery",
-      customerEmail: "owner@example.com",
-      currentPlanName: "Growth Monthly",
-      currentPlanTier: null,
-      mrrContributionCents: 4_900,
-      currency: "usd",
-      ltvCents: null,
-      customerSince: new Date(NOW - 450 * DAY),
-      healthScore: 41,
-      healthFactors: [
-        {
-          signal: "refunds_disputes",
-          deltaPoints: -16,
-          detail: "1 refund(s) and 1 dispute(s) on record",
-        },
-      ],
-      aiAssessment: "Two failed payments in a month and a lost dispute.",
-      aiAssessmentGeneratedAt: new Date(Date.UTC(2026, 9, 14)),
-      history,
-      predictions: [],
-    },
-    activity: BUSY,
-    ...over,
-  };
-}
-
-function render(data: unknown = loaderData()): string {
+function render(data: unknown): string {
   const Stub = createRoutesStub([
     {
       path: "/intelligence/customers/:id",
