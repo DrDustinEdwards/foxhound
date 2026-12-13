@@ -70,11 +70,7 @@ export type ManualActionOutcome =
   | { ok: false; reason: "resend_logged_failed" }
   | { ok: false; reason: "send_retrying" }
   | { ok: false; reason: "step_failed"; result: string | null }
-  | {
-      ok: false;
-      reason: "already_resolved";
-      intent: "cancel" | "mark_recovered";
-    }
+  | { ok: false; reason: "already_resolved"; intent: "cancel" | "mark_recovered" }
   | { ok: false; reason: "write_failed"; intent: ManualIntent };
 
 /** Whether an intent requires the payment to be active, checked on the server. */
@@ -198,11 +194,7 @@ async function markRecovered(
     // if it escapes the committer (the committer itself maps it to applied=false); anything else
     // is a real failure, and nothing was recorded.
     if (isUniqueConstraintError(err)) {
-      return {
-        ok: false,
-        reason: "already_resolved",
-        intent: "mark_recovered",
-      };
+      return { ok: false, reason: "already_resolved", intent: "mark_recovered" };
     }
     console.error("manual action mark_recovered: commit failed", scrubText(errorMessage(err)));
     return { ok: false, reason: "write_failed", intent: "mark_recovered" };
@@ -219,12 +211,7 @@ async function markRecovered(
 /** Resend the last dunning email, through the SAME send path the engine uses. */
 async function resendLastEmail(
   req: ManualActionRequest,
-  step: {
-    id: string;
-    stepType: string;
-    aiSubject: string | null;
-    aiBodyHtml: string | null;
-  },
+  step: { id: string; stepType: string; aiSubject: string | null; aiBodyHtml: string | null },
   customerEmail: string,
 ): Promise<ManualActionOutcome> {
   const now = req.now ?? new Date();
@@ -308,12 +295,7 @@ async function triggerNextStep(
     if (action === "retry") {
       const ctx = toRetryContext(row);
       // No connected token: the charge is not attempted at all.
-      if (!ctx)
-        return {
-          ok: false,
-          reason: "step_failed",
-          result: "retry_no_connection",
-        };
+      if (!ctx) return { ok: false, reason: "step_failed", result: "retry_no_connection" };
       await req.trigger.runRetry(ctx);
     } else {
       const result = await req.trigger.runEmail(toEmailContext(row));

@@ -303,7 +303,12 @@ export async function resolveDisputedRecovery(
   const invoiceId = oneTime
     ? null
     : await resolveInvoiceIdForPaymentIntent(env, connectionId, paymentIntentId);
-  if (!oneTime && !invoiceId) return null;
+  const match = oneTime
+    ? eq(failedPayments.id, oneTime.id)
+    : invoiceId
+      ? eq(failedPayments.stripeInvoiceId, invoiceId)
+      : null;
+  if (!match) return null;
 
   const [failedPayment] = await db
     .select({
@@ -316,14 +321,7 @@ export async function resolveDisputedRecovery(
       detectedAt: failedPayments.detectedAt,
     })
     .from(failedPayments)
-    .where(
-      and(
-        eq(failedPayments.accountId, accountId),
-        oneTime
-          ? eq(failedPayments.id, oneTime.id)
-          : eq(failedPayments.stripeInvoiceId, invoiceId ?? ""),
-      ),
-    )
+    .where(and(eq(failedPayments.accountId, accountId), match))
     .orderBy(desc(failedPayments.detectedAt))
     .limit(1);
   if (!failedPayment) return null;
