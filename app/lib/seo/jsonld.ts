@@ -141,6 +141,32 @@ export function techArticleJsonLd(
   });
 }
 
+/** A free in-browser tool. No rating and no review: nothing on the page collects either. */
+export function webApplicationJsonLd(
+  url: string,
+  opts: { name: string; description: string; path: string },
+) {
+  return thing("WebApplication", {
+    "@id": `${url}${opts.path}#app`,
+    name: opts.name,
+    url: `${url}${opts.path}`,
+    description: opts.description,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    publisher: { "@id": `${url}/#organization` },
+  });
+}
+
+/** The /tools index as an ItemList, in the order the page renders the tools. */
+export function toolsItemListJsonLd(
+  url: string,
+  tools: { name: string; description: string; path: string }[],
+) {
+  return itemList(url, "Free Stripe tools", tools);
+}
+
 /** The docs index as an ItemList of its guides, in the order the page renders them, each with its description, so a
  *  crawler reading the hub gets the set rather than five unrelated pages it has to discover by link-following. */
 export function docsItemListJsonLd(

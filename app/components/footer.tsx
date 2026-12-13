@@ -23,6 +23,16 @@ export const COLUMNS: { heading: string; links: { to: string; label: string }[] 
     ],
   },
   {
+    heading: "Free tools",
+    links: [
+      { to: "/tools", label: "All tools" },
+      { to: "/tools/statement-descriptor", label: "Statement descriptor" },
+      { to: "/tools/chargeback-rebuttal-letter", label: "Rebuttal letter" },
+      { to: "/tools/dunning-email-sequence", label: "Dunning emails" },
+      { to: "/decline-codes", label: "Decline code search" },
+    ],
+  },
+  {
     heading: "Resources",
     links: [
       { to: "/docs", label: "Docs" },

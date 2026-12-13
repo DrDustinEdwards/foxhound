@@ -1,0 +1,23 @@
+/* The public tool pages. In the site layer, after the shared marketing parts. */
+@layer site {
+  .fh-tool-statement-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-4);
+    margin-top: var(--space-3);
+  }
+  .fh-tool-output {
+    margin: 0;
+    max-width: 100%;
+    font: inherit;
+    white-space: pre-wrap;
+  }
+  .fh-tool-check {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: var(--space-3);
+    border-bottom: var(--line-w) solid var(--border-sub);
+    padding-block: var(--space-3);
+  }
+}

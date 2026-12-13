@@ -75,6 +75,41 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         ],
       },
       {
+        heading: "Free tools",
+        links: [
+          {
+            title: "Free Stripe tools",
+            url: `${url}/tools`,
+            description:
+              "No signup. A statement descriptor checker, a chargeback rebuttal letter template, a dunning email sequence template, and decline code search.",
+          },
+          {
+            title: "Stripe Statement Descriptor Checker",
+            url: `${url}/tools/statement-descriptor`,
+            description:
+              "Checks a statement descriptor, prefix, and suffix against Stripe's published rules and previews the card line.",
+          },
+          {
+            title: "Chargeback Rebuttal Letter Generator",
+            url: `${url}/tools/chargeback-rebuttal-letter`,
+            description:
+              "A fill-in letter for a Stripe dispute reason, plus the evidence fields to fill. It does not call Foxhound's dispute drafter.",
+          },
+          {
+            title: "Dunning Email Sequence Generator",
+            url: `${url}/tools/dunning-email-sequence`,
+            description:
+              "Template emails for each decline category Foxhound schedules, at the days that schedule already uses.",
+          },
+          {
+            title: "Decline code search",
+            url: `${url}/decline-codes`,
+            description:
+              "Search the decline code library by code or phrase. Underscores and hyphens both match.",
+          },
+        ],
+      },
+      {
         heading: "Key pages",
         links: [
           { title: "Homepage", url },
