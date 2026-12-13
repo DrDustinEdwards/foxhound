@@ -30,6 +30,7 @@ import {
 } from "~/lib/recovery/sequence-performance";
 
 import { ConsolePage } from "~/components/console-page";
+import { StatPanel } from "~/components/stat-panel";
 import type { Route } from "./+types/sequences";
 import { noindexMeta } from "~/lib/seo/meta";
 import { markup } from "capsomer/behavior/trusted-html";
@@ -58,43 +59,21 @@ export async function loader({ context }: Route.LoaderArgs) {
 // measured width in the browser (ChartFrame).
 const CHART_WIDTH = 1120;
 
-/** A label, a figure, and an optional line under it. */
-function StatCard({
-  label,
-  value,
-  sub,
-  valueClassName,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  valueClassName?: string;
-}) {
-  return (
-    <Panel size="sm" title={label}>
-      <p className={`fh-mono fh-title fh-semibold cap-num ${valueClassName ?? "fh-text"}`}>
-        {value}
-      </p>
-      {sub ? <p className="fh-tiny fh-quiet">{sub}</p> : null}
-    </Panel>
-  );
-}
-
 function StatRow({ performance }: { performance: StepPerformanceSummary }) {
   return (
     <div className="fh-sequence-tiles">
-      <StatCard label="Emails sent" value={formatCount(performance.totalSent)} />
-      <StatCard
+      <StatPanel label="Emails sent" value={formatCount(performance.totalSent)} />
+      <StatPanel
         label="Avg open rate"
         value={`${performance.avgOpenRatePct}%`}
         valueClassName={sequenceRateClassName(performance.avgOpenRatePct, "open")}
       />
-      <StatCard
+      <StatPanel
         label="Avg click rate"
         value={`${performance.avgClickRatePct}%`}
         valueClassName={sequenceRateClassName(performance.avgClickRatePct, "click")}
       />
-      <StatCard
+      <StatPanel
         label="Best step"
         value={performance.bestStep ? performance.bestStep.label : "-"}
         sub={

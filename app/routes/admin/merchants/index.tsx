@@ -26,7 +26,7 @@ import { plural } from "@drdustinedwards/site-helpers/text";
 import type { AdminHandle } from "~/lib/admin/page";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { Route } from "./+types/index";
-import { MerchantsList } from "../../../components/admin-merchants-parts";
+import { MerchantsList } from "~/components/admin-merchants-parts";
 import { noindexMeta } from "~/lib/seo/meta";
 import { readAdminPost } from "~/lib/admin/action.server";
 

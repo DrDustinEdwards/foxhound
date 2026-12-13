@@ -201,6 +201,7 @@ export default function AdminWebhooks({ loaderData }: Route.ComponentProps) {
                 )
               }
               label="Webhook event pages"
+              renderLink={routerRenderLink}
             />
           </div>
         ) : null}

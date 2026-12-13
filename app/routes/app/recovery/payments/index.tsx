@@ -6,7 +6,6 @@ import { ButtonLink } from "capsomer/react/link";
 import { useShownFor } from "capsomer/react/hooks";
 import { ConfirmDialog } from "capsomer/react/confirm-dialog";
 import { Empty } from "capsomer/react/empty";
-import { Panel } from "capsomer/react/panel";
 import "capsomer/banner.css";
 import "capsomer/bulk-bar.css";
 import "capsomer/button.css";
@@ -58,6 +57,7 @@ import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 import { heldReason } from "~/lib/recovery/held-reason.server";
 
 import { ConsolePage } from "~/components/console-page";
+import { StatPanel } from "~/components/stat-panel";
 import type { Route } from "./+types/index";
 import {
   BulkBar,
@@ -262,11 +262,12 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
     >
       <div role="group" aria-label="Payment counts" className="fh-payments-tiles">
         {cards.map((card) => (
-          <Panel key={card.label} size="sm" title={card.label}>
-            <p className={`fh-mono fh-title fh-bold cap-num ${card.className ?? "fh-text"}`}>
-              {card.value}
-            </p>
-          </Panel>
+          <StatPanel
+            key={card.label}
+            label={card.label}
+            value={card.value}
+            valueClassName={card.className}
+          />
         ))}
       </div>
 
