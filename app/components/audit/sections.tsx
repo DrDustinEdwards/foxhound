@@ -49,7 +49,7 @@ export function AuditSummary({ summary }: { summary: string | null }) {
   if (!summary) return null;
   return (
     <div className="fh-mb-5-5">
-      <Panel title="Summary">
+      <Panel title="AI Summary">
         <p className="fh-body fh-relaxed fh-text">{summary}</p>
       </Panel>
     </div>

@@ -170,7 +170,7 @@ export default function BrandVoiceSettings({ loaderData, actionData }: Route.Com
         <div className="fh-mt-6">
           <Panel
             title="Sample emails"
-            meta="Two to five you wrote yourself. Leave out card numbers and anything private: Foxhound reads them to write in your voice."
+            meta="Two to five you wrote yourself. Leave out card numbers and anything private: the AI reads them."
           >
             <div className="fh-voice-rows">
               {Array.from({ length: MAX_VOICE_SAMPLES }, (_, i) => (

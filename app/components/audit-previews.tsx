@@ -34,11 +34,11 @@ export function AuditScopeCard() {
   );
 }
 
-/** Summary preview: a micro label over the summary, figures in mono. */
+/** AI summary preview: a micro label over the summary, figures in mono. */
 export function AISummaryPreview() {
   return (
     <div className="fh-p-5-5">
-      <div className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps-wide">Summary</div>
+      <div className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps-wide">AI Summary</div>
       <p className="fh-copy fh-relaxed fh-soft">
         {AUDIT_SUMMARY_EXAMPLE.map((part, i) =>
           typeof part === "string" ? (
