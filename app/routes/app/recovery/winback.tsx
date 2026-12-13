@@ -1,5 +1,3 @@
-import { Empty } from "capsomer/react/empty";
-import "capsomer/empty.css";
 import { Table } from "capsomer/react/table";
 import { Pill } from "capsomer/react/status";
 import "capsomer/status.css";
@@ -43,9 +41,7 @@ export default function Winback({ loaderData }: Route.ComponentProps) {
       <h1 className="fh-title fh-medium fh-text">Win-back</h1>
 
       {sequences.length === 0 ? (
-        <div className="fh-mt-6">
-          <Empty kind="nothing-yet" title="No cancellations yet." />
-        </div>
+        <p className="fh-empty-box fh-body fh-quiet">No cancellations yet.</p>
       ) : (
         <Table caption="Win-back customers" captionHidden reflow className="fh-list-table">
           <thead>
