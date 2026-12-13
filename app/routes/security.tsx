@@ -16,7 +16,7 @@ import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS, SUBPROCESSORS } from "~/lib/marketing/trust-copy";
 import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/security";
 
@@ -26,12 +26,11 @@ import type { Route } from "./+types/security";
 export const loader = siteUrlLoader;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return marketingMeta({
+  return pageMeta(loaderData, {
     title: "Security",
     description:
       "How Foxhound handles Stripe access, encryption, data retention, subprocessors and vulnerability reports.",
     path: "/security",
-    siteUrl: loaderData?.siteUrl ?? "",
   });
 }
 

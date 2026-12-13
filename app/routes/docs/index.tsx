@@ -6,31 +6,30 @@ import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { DOC_GUIDES, type DocGuide } from "~/lib/marketing/docs-content";
 import { docsItemListJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/panel.css";
 // Capsomer's tokens and the amber family (capbase layer), which the panel, the accent text and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/index";
-import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import "~/docs.css";
 
 // The /docs index: the shared page header, Platform as a full-width card above a two-column grid at sm, the four product guides (Audit, Recovery, Disputes, Intelligence), then the two cross-links. Each card is Capsomer's panel in the amber family. Guide titles and descriptions come from app/lib/marketing/docs-content.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // The hub as a LIST, so a crawler reading /docs gets the set rather than five pages it has to discover by link-following. Derived from DOC_GUIDES in render order, so a sixth guide joins it by construction.
-  return [
-    ...marketingMeta({
+  return pageMeta(
+    loaderData,
+    {
       title: "User guides: setup, recovery and disputes",
       description:
         "User guides for Foxhound: platform setup, recovery, disputes, and intelligence.",
       path: "/docs",
       pageType: "CollectionPage",
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-    ...(loaderData ? [jsonLd(docsItemListJsonLd(loaderData.siteUrl, DOC_GUIDES))] : []),
-  ];
+    },
+    (url) => [docsItemListJsonLd(url, DOC_GUIDES)],
+  );
 }
 
 export const loader = siteUrlLoader;

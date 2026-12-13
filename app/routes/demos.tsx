@@ -3,7 +3,7 @@ import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { ButtonLink } from "capsomer/react/link";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/panel.css";
 import "capsomer/button.css";
@@ -16,12 +16,11 @@ import "~/products.css";
 // The demo ENTRY point: each card is a real anchor into the REAL app surface for that product, each its own GET route under /demos/* (app/routes/demos/) that seeds and sets the demo cookie server-side before redirecting to a seeded, read-only demo account (the app-shell middleware injects a demo membership and blocks every write). A real <Link>, so the served HTML carries bookmarkable anchors into the demo (nofollow, and /demos/ is disallowed in robots.txt); no <Form> fallback beside it. One row of four entry links: no product appears twice.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return marketingMeta({
+  return pageMeta(loaderData, {
     title: "Live demo",
     description:
       "Explore the real Foxhound app with a full sample account: recovery sequences, dispute review and MRR intelligence. No signup needed.",
     path: "/demos",
-    siteUrl: loaderData?.siteUrl ?? "",
   });
 }
 

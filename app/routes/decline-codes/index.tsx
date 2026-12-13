@@ -17,7 +17,7 @@ import {
 } from "~/lib/decline-codes/codes";
 import { CATEGORY_STATUS_LABEL, categoryBadgeTone } from "~/lib/decline-codes/presentation";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/index";
 import "~/reference.css";
@@ -25,16 +25,13 @@ import "~/reference.css";
 // The decline-code reference library hub. Cards are grouped by classification category in CATEGORY_ORDER, because the category is what decides recovery behavior (app/lib/recovery/decline.ts).
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    ...marketingMeta({
-      title: "Stripe Decline Code Library",
-      description:
-        "What every major Stripe decline code means, why it happens, and how to recover it, grouped by soft, network, expired, fraud, revoked and unclassified.",
-      path: DECLINE_CODES_PATH,
-      pageType: "CollectionPage",
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-  ];
+  return pageMeta(loaderData, {
+    title: "Stripe Decline Code Library",
+    description:
+      "What every major Stripe decline code means, why it happens, and how to recover it, grouped by soft, network, expired, fraud, revoked and unclassified.",
+    path: DECLINE_CODES_PATH,
+    pageType: "CollectionPage",
+  });
 }
 
 export const loader = siteUrlLoader;

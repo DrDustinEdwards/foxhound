@@ -6,7 +6,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { labelForTag } from "~/lib/blog/tags";
 import { getPublishedPostsByTag, getPublishedTagSet } from "~/lib/blog/queries.server";
 import { siteUrl } from "~/lib/seo/jsonld";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/panel.css";
 import "capsomer/status.css";
@@ -33,16 +33,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Blog - Foxhound" }];
   const label = labelForTag(loaderData.tag);
-  return [
-    ...marketingMeta({
-      title: label,
-      suffix: " - Foxhound Blog",
-      description: `Every Foxhound blog guide on ${label}, written for Stripe merchants: what goes wrong, why, and the steps to fix it.`,
-      path: `/blog/tag/${loaderData.tag}`,
-      pageType: "CollectionPage",
-      siteUrl: loaderData.siteUrl,
-    }),
-  ];
+  return pageMeta(loaderData, {
+    title: label,
+    suffix: " - Foxhound Blog",
+    description: `Every Foxhound blog guide on ${label}, written for Stripe merchants: what goes wrong, why, and the steps to fix it.`,
+    path: `/blog/tag/${loaderData.tag}`,
+    pageType: "CollectionPage",
+  });
 }
 
 // The empty line is kept only for a post unpublished between the loader's two reads.

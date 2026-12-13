@@ -11,7 +11,7 @@ import {
 } from "~/lib/blog/queries.server";
 import { CANONICAL_TAGS, labelForTag } from "~/lib/blog/tags";
 import { siteUrl } from "~/lib/seo/jsonld";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/archive";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
@@ -23,19 +23,16 @@ import "~/blog-index.css";
 // Title and description vary by the active tag; a static pair would describe the unfiltered page even when ?tag= narrowed it.
 export function meta({ loaderData }: Route.MetaArgs) {
   const label = loaderData?.activeTag ? labelForTag(loaderData.activeTag) : null;
-  return [
-    ...marketingMeta({
-      title: label ?? "All articles",
-      suffix: " - Foxhound Blog",
-      description: label
-        ? `Every Foxhound blog article on ${label}, with practical steps for Stripe merchants who want to keep more of their revenue.`
-        : "Every published guide on Stripe payment recovery, dispute handling, and subscription intelligence.",
-      path: loaderData?.activeTag ? `/blog/archive?tag=${loaderData.activeTag}` : "/blog/archive",
-      pageType: "CollectionPage",
-      noindex: Boolean(loaderData?.activeTag),
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-  ];
+  return pageMeta(loaderData, {
+    title: label ?? "All articles",
+    suffix: " - Foxhound Blog",
+    description: label
+      ? `Every Foxhound blog article on ${label}, with practical steps for Stripe merchants who want to keep more of their revenue.`
+      : "Every published guide on Stripe payment recovery, dispute handling, and subscription intelligence.",
+    path: loaderData?.activeTag ? `/blog/archive?tag=${loaderData.activeTag}` : "/blog/archive",
+    pageType: "CollectionPage",
+    noindex: Boolean(loaderData?.activeTag),
+  });
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

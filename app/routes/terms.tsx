@@ -6,7 +6,7 @@ import "capsomer/legal-doc.css";
 import "capsomer/link.css";
 import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 import { TERMS_USE } from "~/components/legal/terms-use";
 import { TERMS_CONTENT } from "~/components/legal/terms-content";
 import { TERMS_CLOSING } from "~/components/legal/terms-closing";
@@ -15,12 +15,11 @@ import type { Route } from "./+types/terms";
 // The terms of service. Foxhound differs from the standard wording where it works differently: the operator is Foxhound, in Texas; the product description is the one this site uses (LegalServiceDescription); the API terms and the MCP exception to "no automated access" (agent keys); sign-in is passwordless, and Foxhound has no usernames; billing follows PRICING.md (attribution, the maturity window, the dispute cap and free Intelligence), with every number from the engine's constants; "Erath, Texas" names the county, Erath County. The chrome kit is shared with /privacy in ~/components/legal-page.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return marketingMeta({
+  return pageMeta(loaderData, {
     title: "Terms of Service",
     description:
       "Terms of service for Foxhound, the payment recovery platform for Stripe merchants.",
     path: "/terms",
-    siteUrl: loaderData?.siteUrl ?? "",
   });
 }
 

@@ -1,4 +1,4 @@
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { ButtonLink } from "capsomer/react/link";
 import "capsomer/panel.css";
@@ -16,15 +16,12 @@ import "~/audit-tool.css";
 // The audit marketing page. No unsourced statistics: every figure on it is the audit's own.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    ...marketingMeta({
-      title: "Free Stripe Revenue Leakage Audit",
-      description:
-        "See in 30 seconds what your Stripe account loses to failed payments, with no signup or credit card. Foxhound reads your real numbers.",
-      path: "/audit",
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-  ];
+  return pageMeta(loaderData, {
+    title: "Free Stripe Revenue Leakage Audit",
+    description:
+      "See in 30 seconds what your Stripe account loses to failed payments, with no signup or credit card. Foxhound reads your real numbers.",
+    path: "/audit",
+  });
 }
 
 export const loader = siteUrlLoader;

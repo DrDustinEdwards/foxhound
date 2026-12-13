@@ -1,4 +1,5 @@
 import { defineHead, type HeadImage } from "@drdustinedwards/site-helpers/head";
+import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import type { MiddlewareFunction } from "react-router";
 
 // Shared meta-tag builder, so every marketing route emits the same tag set. /og/default (app/routes/files/og.ts) is the shared fallback card image, a
@@ -59,7 +60,7 @@ export interface MarketingMetaInput {
 }
 
 /** Prelum's head: the tags, and the page's WebPage and BreadcrumbList (from `SECTIONS`) joined to the site's WebSite node. */
-export function marketingMeta({
+function marketingMeta({
   title,
   suffix = " - Foxhound",
   fullTitle,
@@ -97,6 +98,19 @@ export function marketingMeta({
     pageType,
     noindex,
   });
+}
+
+/** A public page's `meta` from its loader's `siteUrl`: marketingMeta's tags, then each JSON-LD node `nodes` builds, which waits for the loader (an error page has no origin to put in them). */
+export function pageMeta(
+  loaderData: { siteUrl: string } | undefined,
+  page: Omit<MarketingMetaInput, "siteUrl">,
+  nodes?: (siteUrl: string) => Parameters<typeof jsonLd>[0][],
+) {
+  const siteUrl = loaderData?.siteUrl ?? "";
+  return [
+    ...marketingMeta({ ...page, siteUrl }),
+    ...(loaderData && nodes ? nodes(siteUrl).map(jsonLd) : []),
+  ];
 }
 
 /**

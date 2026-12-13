@@ -10,7 +10,7 @@ import "capsomer/legal-doc.css";
 import { LegalBody } from "~/components/legal-page";
 import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/accessibility";
 import { markup } from "capsomer/behavior/trusted-html";
@@ -28,11 +28,10 @@ const statement = accessibilityStatement({
 });
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return marketingMeta({
+  return pageMeta(loaderData, {
     title: statement.title,
     description: statement.description,
     path: ACCESSIBILITY_PATH,
-    siteUrl: loaderData?.siteUrl ?? "",
   });
 }
 
