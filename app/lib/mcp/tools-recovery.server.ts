@@ -16,7 +16,7 @@ import {
   stringArg,
   required,
   CURSOR_PROPERTY,
-  decodeOffsetCursor,
+  cursorOffset,
   pageInfo,
   slicePage,
 } from "./tool-input";
@@ -87,7 +87,7 @@ export const LIST_PAYMENTS_TOOL: McpTool = {
   scope: "read",
   execute: async (ctx, args) => {
     const tool = "foxhound_list_payments";
-    const page = decodeOffsetCursor(tool, args);
+    const page = cursorOffset(tool, args);
     const pageSize = paymentPageSize(args);
     const result = await listFilteredFailedPayments(ctx.db, ctx.accountId, {
       search: null,
@@ -164,7 +164,7 @@ export const GET_RECOVERY_TOOL: McpTool = {
     if (view === "summary") {
       return { stats: await getRecoveryStats(ctx.db, ctx.accountId, ctx.now.getTime()) };
     }
-    const page = decodeOffsetCursor(tool, args);
+    const page = cursorOffset(tool, args);
     if (view === "winback") {
       const rows = await listWinbackSequences(ctx.db, ctx.accountId);
       const { items, ...rest } = slicePage(tool, rows, page, RECOVERY_LIST_PAGE_SIZE);

@@ -11,7 +11,7 @@ import {
   READ,
   stringArg,
   CURSOR_PROPERTY,
-  decodeOffsetCursor,
+  cursorOffset,
   slicePage,
 } from "./tool-input";
 import { LIST_PAYMENTS_TOOL, GET_PAYMENT_TOOL, GET_RECOVERY_TOOL } from "./tools-recovery.server";
@@ -92,7 +92,7 @@ const REVIEW_AUDITS_TOOL: McpTool = {
       }
       return { run: toStoredAuditRun(row) };
     }
-    const page = decodeOffsetCursor(tool, args);
+    const page = cursorOffset(tool, args);
     const [settings, rows] = await Promise.all([
       readAccountAuditSettings(ctx.db, ctx.accountId),
       listAuditRuns(ctx.db, ctx.accountId, AUDIT_RUN_HISTORY_LIMIT),

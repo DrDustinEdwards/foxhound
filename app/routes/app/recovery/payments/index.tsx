@@ -225,7 +225,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
     const r = rows.find((p) => p.id === id);
     return r ? customerLine(r.customerName, r.customerEmail) : id;
   };
-  const confirmLine = (id: string) => {
+  const confirmRow = (id: string) => {
     const r = rows.find((p) => p.id === id);
     return r
       ? `${customerLine(r.customerName, r.customerEmail)}, ${formatMoney(r.amountCents, r.currency)}, detected ${formatDate(r.detectedAt, { style: "medium" })}`
@@ -325,7 +325,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
         open={confirming !== null}
         title={`${BULK_INTENTS[confirming ?? lastConfirm].question} ${actionable.length} payments?`}
         lead={BULK_INTENTS[confirming ?? lastConfirm].consequence}
-        body={actionable.map(confirmLine)}
+        body={actionable.map(confirmRow)}
         action={`${BULK_INTENTS[confirming ?? lastConfirm].label} for ${actionable.length} payments`}
         perform={() => performConfirmed(confirming ?? lastConfirm)}
         onClose={() => setConfirmFor(null)}

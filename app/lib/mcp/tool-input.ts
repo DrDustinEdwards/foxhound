@@ -41,7 +41,7 @@ export const CURSOR_PROPERTY = {
   description: "Omit for the first page. To read on, pass next_cursor from the previous answer.",
 } as const;
 
-export function decodeOffsetCursor(tool: string, args: ToolArgs): number {
+export function cursorOffset(tool: string, args: ToolArgs): number {
   const raw = args["cursor"];
   if (raw === undefined || raw === null || raw === "") return 1;
   const refusal = new ToolInputError(
