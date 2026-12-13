@@ -151,9 +151,9 @@ export function RecoveryCalculator() {
           </div>
 
           <p className="fh-mb-6 fh-center fh-mono fh-source fh-quiet">
-            Stripe {STRIPE_RECOVERY_RATE_PERCENT}% recovery: stripe.com/billing.
-            The failure and recovery shares are assumptions you set, not Foxhound results: Foxhound
-            does not project a failure or recovery rate.
+            Stripe {STRIPE_RECOVERY_RATE_PERCENT}% recovery: stripe.com/billing. The failure and
+            recovery shares are assumptions you set, not Foxhound results: Foxhound does not project
+            a failure or recovery rate.
           </p>
 
           <div className="fh-mk-centered">
