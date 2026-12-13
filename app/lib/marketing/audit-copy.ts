@@ -78,8 +78,8 @@ export const AUDIT_HERO = {
 
 export const AUDIT_STEPS = [
   {
-    title: "Connect Stripe",
-    body: `Stripe OAuth connection. Stripe asks for ${AUDIT_SCOPE_WORDS} access, because it no longer offers read-only to platforms. Foxhound only reads and never touches your billing configuration. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. Takes 30 seconds.`,
+    title: "Authorize the audit",
+    body: `A short Stripe grant. Stripe asks for ${AUDIT_SCOPE_WORDS} access, because it no longer offers read-only to platforms. During the audit Foxhound only reads and writes nothing. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. Takes 30 seconds.`,
   },
   {
     title: "Foxhound runs the diagnostic",

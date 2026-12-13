@@ -197,7 +197,7 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
 
 /** Security chips. Chip 5 does not say "US servers" because Foxhound runs on Cloudflare's global network. */
 export const SECURITY_CHIPS = [
-  "Never touches your billing configuration",
+  "Leaves your Stripe Billing settings as they are",
   "No card numbers stored",
   "AES-256 encryption",
   "CAN-SPAM compliant",

@@ -166,7 +166,7 @@ export default function AuditConnect({ loaderData }: Route.ComponentProps) {
             pending={busy}
             pendingLabel={PENDING_LABEL}
           >
-            Connect Stripe and see my numbers<span aria-hidden="true"> →</span>
+            Authorize on Stripe and see my numbers<span aria-hidden="true"> →</span>
           </Button>
         </Form>
       ) : (

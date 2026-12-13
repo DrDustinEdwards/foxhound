@@ -11,7 +11,7 @@ export function securitySection(): FeatureSection {
     features: [
       {
         name: "Narrow Stripe scope",
-        description: `Foxhound requests read and write Stripe Connect access, because retrying a failed invoice is a write. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}. The free audit only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+        description: `The Foxhound Stripe App asks for read and write permissions, because retrying a failed invoice is a write. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}. The free audit only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
         product: "Platform",
       },
       {

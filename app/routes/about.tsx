@@ -13,7 +13,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     loaderData,
     {
       title: "About Foxhound",
-      description: "Foxhound is run from Texas, on Stripe Connect.",
+      description: "Foxhound is run from Texas and installs as a Stripe App.",
       path: "/about",
     },
     (url) => [organizationJsonLd(url)],
