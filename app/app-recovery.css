@@ -1,27 +1,5 @@
 /* The merchant app's recovery, payments and sequence pages. In the site layer (app.css), after app-intelligence.css. Loaded by the app shell. */
 @layer site {
-  .fh-recovery {
-    width: 100%;
-    min-width: 0px;
-    gap: 0px;
-    padding-inline: var(--space-5);
-    padding-bottom: var(--space-7);
-  }
-  @media (width >= 48rem) {
-    .fh-recovery {
-      padding-inline: var(--space-7);
-      padding-bottom: var(--space-7-5);
-    }
-  }
-  .fh-recovery-head {
-    margin-bottom: var(--space-6-5);
-    padding-top: var(--space-7);
-  }
-  @media (width >= 48rem) {
-    .fh-recovery-head {
-      padding-top: var(--space-7-5);
-    }
-  }
   .fh-recovery-head-end {
     display: flex;
     flex-direction: column;
@@ -200,11 +178,6 @@
     border-style: solid;
     border-width: 0px;
   }
-  @media (width >= 48rem) {
-    .fh-payments {
-      padding-inline: var(--space-7);
-    }
-  }
   .fh-payments-tiles {
     margin-bottom: var(--space-5-5);
   }
@@ -313,16 +286,6 @@
   }
   .fh-sequence-body {
     overflow-x: auto;
-  }
-  .fh-sequence {
-    gap: 0px;
-    padding-inline: var(--space-5);
-    padding-block: var(--space-7-5);
-  }
-  @media (width >= 48rem) {
-    .fh-sequence {
-      padding-inline: var(--space-7);
-    }
   }
   .fh-winback-cell {
     display: flex;

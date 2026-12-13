@@ -62,7 +62,7 @@ export default function Console({ loaderData }: Route.ComponentProps) {
   }));
 
   return (
-    <ConsolePage className="fh-console" title="Console">
+    <ConsolePage title="Console">
       <ConsoleHeroRow hero={consoleView.hero} currency={consoleView.currency} />
       <ConsoleTileRow tiles={consoleView.tiles} nowMs={nowMs} currency={consoleView.currency} />
       <ConsoleAttentionFeed rows={consoleView.attention} />

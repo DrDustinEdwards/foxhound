@@ -67,7 +67,7 @@ export default function IntelligenceRecommendationsPage({ loaderData }: Route.Co
   const { rows, totalCount, page, totalPages } = loaderData;
 
   return (
-    <ConsolePage className="fh-intel-page" title="Recommendations">
+    <ConsolePage title="Recommendations">
       {totalCount === 0 ? (
         <Panel>
           <Empty kind="all-clear" titleAs="h2" title="No action needed right now." flush />

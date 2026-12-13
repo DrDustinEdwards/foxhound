@@ -62,7 +62,7 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
   );
 
   return (
-    <ConsolePage className="fh-intel-page" title="Churn Risk">
+    <ConsolePage title="Churn Risk">
       {hasRateData ? (
         <div className="fh-mb-6">
           <Panel

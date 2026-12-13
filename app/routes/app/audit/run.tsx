@@ -2,10 +2,8 @@ import { formatDate } from "capsomer/behavior/time";
 import type { ReactNode } from "react";
 import { CopyButton } from "capsomer/react/copy";
 import { ButtonLink } from "capsomer/react/link";
-import { PageHead } from "capsomer/react/page-head";
 import "capsomer/button.css";
 import "capsomer/copy.css";
-import "capsomer/page-head.css";
 
 import {
   AuditHealthSection,
@@ -20,6 +18,7 @@ import { toStoredAuditRun } from "~/lib/audit/render";
 import { accountScope } from "~/lib/auth/context";
 import { siteUrl } from "~/lib/seo/jsonld";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/run";
 import { noindexMeta } from "~/lib/seo/meta";
 
@@ -93,27 +92,22 @@ export default function AuditRunPage({ loaderData }: Route.ComponentProps) {
     <AuditHealthSection key="health" run={run} recoveryRatePct={recoveryRatePct} />,
   ].filter(Boolean);
 
-  // The shell owns the page's one <main>.
   return (
-    <div className="fh-auditd-page cap-admin-page" data-width="page">
-      <div className="fh-mb-5-5">
-        <PageHead
-          title={`This audit was run on ${formatDate(run.runAt, { style: "medium" }) ?? ""}.`}
-          actions={
-            <>
-              <ButtonLink to="/audit/dashboard" variant="link">
-                Back to history
-              </ButtonLink>
-              <CopyButton text={url}>Copy link</CopyButton>
-              <ButtonLink to="/audit/connect" variant="primary">
-                Run new audit
-              </ButtonLink>
-            </>
-          }
-        />
-      </div>
-
+    <ConsolePage
+      title={`This audit was run on ${formatDate(run.runAt, { style: "medium" }) ?? ""}.`}
+      actions={
+        <>
+          <ButtonLink to="/audit/dashboard" variant="link">
+            Back to history
+          </ButtonLink>
+          <CopyButton text={url}>Copy link</CopyButton>
+          <ButtonLink to="/audit/connect" variant="primary">
+            Run new audit
+          </ButtonLink>
+        </>
+      }
+    >
       <Reveal>{sections}</Reveal>
-    </div>
+    </ConsolePage>
   );
 }

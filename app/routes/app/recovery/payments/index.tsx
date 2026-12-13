@@ -253,7 +253,6 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
 
   return (
     <ConsolePage
-      className="fh-payments"
       title="Payments"
       actions={
         <ButtonLink to={exportHref(filters, bounds, result.page)} reloadDocument>

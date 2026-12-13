@@ -3,7 +3,6 @@ import "capsomer/banner.css";
 import "capsomer/button.css";
 import "capsomer/empty.css";
 import "capsomer/meter.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/row-list.css";
 import "capsomer/status.css";
@@ -11,7 +10,6 @@ import "capsomer/table.css";
 import "capsomer/tabs.css";
 import { Link } from "capsomer/react/link";
 import { Banner } from "capsomer/react/banner";
-import { PageHead } from "capsomer/react/page-head";
 import { Status } from "capsomer/react/status";
 import { SetupChecklist } from "capsomer/react/setup-checklist";
 import { accountScope } from "~/lib/auth/context";
@@ -42,6 +40,7 @@ import {
 } from "~/lib/recovery/dashboard-queries.server";
 import { formatStepType } from "~/lib/recovery/labels";
 import { heldReason } from "~/lib/recovery/held-reason.server";
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import {
   RecoveryRateChart,
@@ -157,43 +156,38 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
   } = loaderData;
   const hasBanners = onboarding.needed || watchingForFailures;
 
-  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
-    <div className="fh-recovery cap-admin-page" data-width="page">
+    <ConsolePage
+      title="Dashboard"
+      actions={
+        data.connection ? (
+          <div className="fh-recovery-head-end">
+            <p className="fh-tiny fh-quiet">
+              Connected &middot; {data.connection.name ?? data.connection.stripeUserId}
+            </p>
+            <RangeSelector range={range} />
+            {data.webhookHealth ? (
+              <Status tone={WEBHOOK_TONE[data.webhookHealth.tone]}>
+                {data.webhookHealth.label}
+              </Status>
+            ) : null}
+            {data.lastRecoveryAgo ? (
+              <p className="fh-tiny fh-quiet">
+                Last recovery <span className="fh-success">{data.lastRecoveryAgo}</span>
+              </p>
+            ) : null}
+          </div>
+        ) : null
+      }
+    >
       {hasBanners ? (
-        <div className="fh-mt-6">
+        <div className="fh-mb-5-5">
           {onboarding.needed ? (
             <SetupChecklist steps={onboardingSteps(onboarding)} ready={ONBOARDING_READY} />
           ) : null}
           {watchingForFailures ? <Banner tone="neutral" title="No failed payments yet." /> : null}
         </div>
       ) : null}
-
-      <div className="fh-recovery-head">
-        <PageHead
-          title="Dashboard"
-          actions={
-            data.connection ? (
-              <div className="fh-recovery-head-end">
-                <p className="fh-tiny fh-quiet">
-                  Connected &middot; {data.connection.name ?? data.connection.stripeUserId}
-                </p>
-                <RangeSelector range={range} />
-                {data.webhookHealth ? (
-                  <Status tone={WEBHOOK_TONE[data.webhookHealth.tone]}>
-                    {data.webhookHealth.label}
-                  </Status>
-                ) : null}
-                {data.lastRecoveryAgo ? (
-                  <p className="fh-tiny fh-quiet">
-                    Last recovery <span className="fh-success">{data.lastRecoveryAgo}</span>
-                  </p>
-                ) : null}
-              </div>
-            ) : null
-          }
-        />
-      </div>
 
       {/* ROW 1: primary stat cards, always 30 days. */}
       <div className="fh-mb-5-5">
@@ -257,6 +251,6 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
           <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-inline-icon" />
         </Link>
       </div>
-    </div>
+    </ConsolePage>
   );
 }

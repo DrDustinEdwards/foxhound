@@ -1,13 +1,11 @@
 import { Table } from "capsomer/react/table";
 import { Panel } from "capsomer/react/panel";
 import { data } from "react-router";
-import { Link } from "capsomer/react/link";
+import { Link, routerRenderLink } from "capsomer/react/link";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
-import { Pagination } from "capsomer/react/pagination";
+import { Pagination, pageEnvelope, pageHref, parsePage } from "capsomer/react/pagination";
 import { Pill, type Tone as PillTone } from "capsomer/react/status";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/pagination.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
@@ -51,6 +49,7 @@ import { healthScoreClassName } from "~/lib/intelligence/health-band";
 import type { Tone } from "~/lib/recovery/labels";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/meta";
 
@@ -67,17 +66,17 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
   // The cards count every dispute in SQL; the table reads one page, newest first (created_at descending).
   const nowMs = Date.now();
-  const asked = Number(new URL(request.url).searchParams.get("page") ?? "1");
-  const requestedPage = Number.isInteger(asked) && asked > 0 ? asked : 1;
   const [groups, feesOwed, warnings, currency] = await Promise.all([
     disputeStatGroups(db, accountId),
     getDisputeFeesOwed(db, accountId, nowMs),
     listEarlyFraudWarnings(db, accountId),
     accountMoneyCurrency(db, accountId),
   ]);
-  const total = groups.reduce((n, g) => n + g.count, 0);
-  const pageCount = Math.max(1, Math.ceil(total / DISPUTES_PAGE_SIZE));
-  const page = Math.min(requestedPage, pageCount);
+  const { page, pageCount, total } = pageEnvelope(
+    parsePage(new URL(request.url).searchParams.get("page")),
+    DISPUTES_PAGE_SIZE,
+    groups.reduce((n, g) => n + g.count, 0),
+  );
   const { rows: disputes } = await listDisputesPage(db, accountId, page, DISPUTES_PAGE_SIZE);
 
   const parts = computeDisputeStatsFromGroups(groups);
@@ -186,11 +185,7 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
   const hasEvidence = new Set(withEvidence);
 
   return (
-    <div className="fh-disputes cap-admin-page" data-width="page">
-      <div className="fh-mb-7">
-        <PageHead title="Dashboard" />
-      </div>
-
+    <ConsolePage title="Dashboard">
       <div className="fh-disputes-tiles">
         <StatTiles layout="grid" label="Dispute figures">
           <StaticStatTile size="lg" label="Open disputes" figure={String(stats.openCount)} />
@@ -296,7 +291,8 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
             total={pagination.total}
             perPage={pagination.perPage}
             noun="disputes"
-            hrefFor={(n) => (n > 1 ? `/disputes/dashboard?page=${n}` : "/disputes/dashboard")}
+            hrefFor={(n) => pageHref("/disputes/dashboard", {}, n)}
+            renderLink={routerRenderLink}
             label="Dispute pages"
           />
         </div>
@@ -318,6 +314,6 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
           result={actionData && "sync" in actionData ? actionData.sync : undefined}
         />
       )}
-    </div>
+    </ConsolePage>
   );
 }

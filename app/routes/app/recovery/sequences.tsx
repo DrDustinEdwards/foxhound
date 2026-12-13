@@ -240,7 +240,7 @@ export default function RecoverySequences({ loaderData }: Route.ComponentProps) 
   const { performance, sections } = loaderData;
 
   return (
-    <ConsolePage className="fh-sequence" title="Recovery sequence">
+    <ConsolePage title="Recovery sequence">
       {performance.totalSent === 0 ? (
         <Empty kind="nothing-yet" title="No emails sent yet" />
       ) : (

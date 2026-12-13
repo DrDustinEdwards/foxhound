@@ -152,7 +152,6 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
 
   return (
     <ConsolePage
-      className="fh-intel-page-tall"
       title={heading}
       lead={
         result.totalCount > 0 ? (

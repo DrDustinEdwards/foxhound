@@ -348,7 +348,7 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
 
   if (runs.length === 0) {
     return (
-      <div className="fh-auditd-page cap-admin-page" data-width="page">
+      <ConsolePage>
         <div className="fh-mb-6">
           <Empty
             kind="nothing-yet"
@@ -358,7 +358,7 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
           />
         </div>
         <SettingsPanel settings={settings} result={result} />
-      </div>
+      </ConsolePage>
     );
   }
 
@@ -372,11 +372,7 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
   });
 
   return (
-    <ConsolePage
-      className="fh-auditd-page"
-      title="Audit history"
-      actions={<RunNewAudit>Run new audit</RunNewAudit>}
-    >
+    <ConsolePage title="Audit history" actions={<RunNewAudit>Run new audit</RunNewAudit>}>
       <AuditSummary summary={last.summary} />
 
       {previous ? (
