@@ -10,6 +10,7 @@ import { BILLING_INVOICE_STATUS_LABELS, billingInvoiceStatusTone } from "~/lib/b
 import { getBillingInvoiceDetail } from "~/lib/billing/queries.server";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/invoice";
 import { noindexMeta } from "~/lib/seo/meta";
 
@@ -26,7 +27,7 @@ export default function BillingInvoice({ loaderData }: Route.ComponentProps) {
   const { invoice, lineItems } = loaderData;
 
   return (
-    <div className="fh-invoice">
+    <ConsolePage width="narrow">
       <div className="fh-box">
         <div className="fh-split">
           <div>
@@ -64,6 +65,6 @@ export default function BillingInvoice({ loaderData }: Route.ComponentProps) {
           </ol>
         )}
       </div>
-    </div>
+    </ConsolePage>
   );
 }

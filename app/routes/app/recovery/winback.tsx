@@ -8,6 +8,7 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { listWinbackSequences } from "~/lib/recovery/step-queries.server";
 import { WINBACK_STATUS } from "~/lib/recovery/winback";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/winback";
 import { noindexMeta } from "~/lib/seo/meta";
 import "capsomer/table.css";
@@ -37,9 +38,7 @@ export default function Winback({ loaderData }: Route.ComponentProps) {
   const { sequences } = loaderData;
 
   return (
-    <div className="fh-list-page">
-      <h1 className="fh-title fh-medium fh-text">Win-back</h1>
-
+    <ConsolePage title="Win-back">
       {sequences.length === 0 ? (
         <p className="fh-empty-box fh-body fh-quiet">No cancellations yet.</p>
       ) : (
@@ -87,6 +86,6 @@ export default function Winback({ loaderData }: Route.ComponentProps) {
           </tbody>
         </Table>
       )}
-    </div>
+    </ConsolePage>
   );
 }
