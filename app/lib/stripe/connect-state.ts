@@ -1,7 +1,7 @@
-// The OAuth `state` payload for the Stripe App install (/connect) and the audit's Connect grant, and the one place that decides whether a callback's
-// state is trustworthy. The mint record is the flow's state cookie (state-cookie.ts: __Host-,
-// HttpOnly, Secure, SameSite=Lax, 600s), set server-side at flow start and never readable or
-// writable by a client.
+// The OAuth `state` payload for the Stripe App install (/connect) and the audit's Connect grant, and the one place
+// that decides whether a callback's state is trustworthy. The mint record is the flow's state cookie (state-cookie.ts:
+// __Host-, HttpOnly, Secure, SameSite=Lax, 600s), set server-side at flow start and never readable or writable by a
+// client.
 
 export const CONNECT_ACTION = "connect";
 /**

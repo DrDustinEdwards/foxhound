@@ -26,6 +26,7 @@ import {
 } from "~/lib/card-update/service";
 import { oneTimeLoader, payOneTimePayment } from "~/lib/card-update/one-time.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
+import { readForm } from "@dustinedwards/site-runtime/body";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
@@ -41,6 +42,7 @@ import {
   loadResubscribeTarget,
   resolveTarget,
 } from "~/lib/card-update/target.server";
+import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { isWithinRateLimit } from "~/lib/http/rate-limit";
 import {
   RATE_LIMIT_PAY_ATTEMPT,
@@ -190,10 +192,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   // Stripe returns the customer from a 3D Secure or bank page with the PaymentIntent's client secret in the query.
   // It is dropped before anything else answers, so it never stays in the address bar, history or a Referer;
   // `returned` stands in for it.
-  if (new URL(request.url).searchParams.has("payment_intent_client_secret")) {
+  const url = new URL(request.url);
+  if (url.searchParams.has("payment_intent_client_secret")) {
     throw redirect(`/p/${token}?returned=1`);
   }
-  const url = new URL(request.url);
   const oneTime = isOneTimePayment(target.kind ?? "");
   if (target.resolved) {
     // A customer who has just paid here is usually back after the webhook recorded the recovery, and is told the
@@ -284,40 +286,29 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return data({ error: "This payment method link is no longer active." }, { status: 400 });
   }
 
+  const pageUrl = `${new URL(request.url).origin}/p/${token}`;
   // A one-time payment's Pay: the Payment Element's ConfirmationToken confirms the same PaymentIntent. Capped per
   // failed payment, not per address, so a stolen link cannot be used to test cards from many addresses.
   if (target.kind === KIND_PAYMENT) {
     const attemptKey = target.failedPaymentId ?? target.linkRef;
-    const within =
-      (await isWithinRateLimit(
-        env,
-        "pay-attempt",
-        attemptKey,
-        RATE_LIMIT_PAY_ATTEMPT.max,
-        RATE_LIMIT_PAY_ATTEMPT.windowMs,
-        { failClosed: true },
-      )) &&
-      (await isWithinRateLimit(
-        env,
-        "pay-attempt-day",
-        attemptKey,
-        RATE_LIMIT_PAY_ATTEMPT_DAILY.max,
-        RATE_LIMIT_PAY_ATTEMPT_DAILY.windowMs,
-        { failClosed: true },
-      ));
-    if (!within) {
+    const within = (bucket: string, rule: { max: number; windowMs: number }) =>
+      isWithinRateLimit(env, bucket, attemptKey, rule.max, rule.windowMs, { failClosed: true });
+    if (
+      !(await within("pay-attempt", RATE_LIMIT_PAY_ATTEMPT)) ||
+      !(await within("pay-attempt-day", RATE_LIMIT_PAY_ATTEMPT_DAILY))
+    ) {
       return data(
         { error: "Too many tries on this payment. Please try again later." },
         { status: 429 },
       );
     }
-    const form = await request.formData();
+    const form = await readForm(request, BODY_MAX_BYTES);
     const confirmationToken = form.get("confirmation_token");
     const outcome = await payOneTimePayment(
       env,
       { ...target, connection },
       typeof confirmationToken === "string" ? confirmationToken : "",
-      `${new URL(request.url).origin}/p/${token}`,
+      pageUrl,
     );
     if (outcome.kind === "redirect") return redirect(outcome.url);
     return data({ error: outcome.message }, { status: outcome.status });
@@ -329,14 +320,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 
   try {
-    const url = new URL(request.url);
     const session = await createCardUpdateSession({
       stripe: await reachConnection(env, connection),
       customerId: target.stripeCustomerId,
       linkRef: target.linkRef,
       currency: target.currency,
-      successUrl: `${url.origin}/p/${token}?session_id={CHECKOUT_SESSION_ID}`,
-      cancelUrl: `${url.origin}/p/${token}`,
+      successUrl: `${pageUrl}?session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: pageUrl,
     });
     return redirect(session.url);
   } catch {
@@ -428,12 +418,7 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
         <CardUpdateFrame title={TITLES.resubscribed}>
           <Banner tone="ok">Your subscription has been restarted. Thank you.</Banner>
         </CardUpdateFrame>
-      ) : state === "finish" ||
-        state === "pay" ||
-        state === "paid" ||
-        state === "processing" ||
-        state === "canceled" ||
-        state === "unavailable" ? (
+      ) : Object.hasOwn(ONE_TIME_TITLES, state) ? (
         <OneTimeFrame loaded={loaderData as OneTimeViewState} token={params.token} />
       ) : state === "resubscribe" ? (
         <CardUpdateFrame title={TITLES.resubscribe} subtitle={resubscribeLine}>
@@ -445,10 +430,7 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
           </Form>
         </CardUpdateFrame>
       ) : (
-        <CardUpdateFrame
-          title={payInvoice ? "Pay your invoice" : "Update your payment method"}
-          subtitle={amountLine}
-        >
+        <CardUpdateFrame title={tabTitle(loaderData)} subtitle={amountLine}>
           {state === "setup_failed" ? (
             <Alert tone="crit">
               We could not confirm your payment method update. Please try again.

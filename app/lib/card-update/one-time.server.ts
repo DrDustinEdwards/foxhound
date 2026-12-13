@@ -246,7 +246,7 @@ export function elementsOptionsFor(intent: Stripe.PaymentIntent): PayElementsOpt
 }
 
 /** What pressing Pay comes to: a page to send the customer to, or a message for the form. */
-export type PayOutcome =
+type PayOutcome =
   | { kind: "redirect"; url: string }
   | { kind: "error"; message: string; status: number };
 
@@ -272,13 +272,15 @@ export async function payOneTimePayment(
   pageUrl: string,
 ): Promise<PayOutcome> {
   const intentId = target.invoiceId;
-  if (!CONFIRMATION_TOKEN_SHAPE.test(confirmationToken) || !intentId) {
+  // A demo account never reaches Stripe.
+  if (
+    !CONFIRMATION_TOKEN_SHAPE.test(confirmationToken) ||
+    !intentId ||
+    target.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)
+  ) {
     return { kind: "error", message: PAY_FAILED, status: 400 };
   }
-  if (target.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) {
-    return { kind: "error", message: PAY_FAILED, status: 400 };
-  }
-  let intent: Awaited<ReturnType<Stripe["paymentIntents"]["confirm"]>>;
+  let intent: Stripe.PaymentIntent;
   try {
     const stripe = await reachConnection(env, target.connection);
     intent = await stripe.paymentIntents.confirm(intentId, {

@@ -134,14 +134,19 @@ type LinkResult = { ok: true; accountId: string } | { ok: false; plan: LinkPlan 
 /** Make the link the plan offers. Planned again here, so a claim made earlier cannot act on a stale plan. */
 async function linkInstall(
   env: Env,
-  userId: string,
-  activeAccountId: string | null,
   install: AppInstall,
-  claim: { id: string; stripeToken: string; sessionId: string | null },
+  claim: {
+    id: string;
+    userId: string;
+    activeAccountId: string | null;
+    stripeToken: string;
+    sessionId: string | null;
+  },
   stripeName: string | null,
   now: Date,
 ): Promise<LinkResult> {
-  const plan = await planLink(env, userId, activeAccountId, install);
+  const { userId } = claim;
+  const plan = await planLink(env, userId, claim.activeAccountId, install);
   if (plan.kind === "linked") return { ok: true, accountId: plan.accountId };
   if (plan.kind !== "join" && plan.kind !== "create") return { ok: false, plan };
 
@@ -390,15 +395,7 @@ export async function confirmLink(
   if (!claim) return null;
   const tried = await tryClaimCode(env, claim, confirmer.proof);
   if (!tried.right) return { ok: false, wrongCode: true, left: tried.left };
-  const result = await linkInstall(
-    env,
-    claim.userId,
-    claim.activeAccountId,
-    install,
-    claim,
-    confirmer.accountName,
-    now,
-  );
+  const result = await linkInstall(env, install, claim, confirmer.accountName, now);
   const db = getDb(env);
   if (result.ok) {
     const caller = {

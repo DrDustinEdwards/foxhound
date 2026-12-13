@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { payViewFor } from "~/lib/card-update/payment-intent-state";
+import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { withSecurityHeaders } from "~/lib/http/content-security-policy";
 import { KIND_CHECKOUT, KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import { isStripeJsScriptUrl, STRIPE_JS_URL } from "~/lib/stripe/stripe-js";
@@ -730,6 +731,16 @@ describe("the page's action for Pay", () => {
       init: { status: number };
     };
     expect(limited.init.status).toBe(429);
+    expect(world.confirms).toEqual([]);
+  });
+
+  it("refuses a Pay body over the size cap before calling Stripe", async () => {
+    world.target = target(KIND_PAYMENT);
+    const refused = await post({
+      confirmation_token: "ctoken_1Abc",
+      padding: "x".repeat(BODY_MAX_BYTES),
+    }).catch((thrown: unknown) => thrown);
+    expect((refused as Response).status).toBe(413);
     expect(world.confirms).toEqual([]);
   });
 

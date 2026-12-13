@@ -13,10 +13,11 @@ import "capsomer/button.css";
 import "capsomer/consent.css";
 import "capsomer/field.css";
 import "capsomer/panel.css";
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the button, the field, the banner and alert, and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family (capbase layer), which every component here reads. The site header loads the
+// same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
-import { getDb, stripeConnections } from "~/db";
+import { getDb } from "~/db";
 import { HELD_INSTALL_PATH, loginRedirectPath } from "~/lib/auth/next-path";
 import {
   createAccountForUser,
@@ -37,12 +38,12 @@ import {
 } from "~/lib/stripe-app/install";
 import { hasHeldInstall } from "~/lib/stripe-app/held-install.server";
 import { buildConnectState, CONNECT_ACTION } from "~/lib/stripe/connect-state";
-import { activeConnectionWhere, isTestAccount } from "~/lib/stripe/connections.server";
+import { findActiveConnection, isTestAccount } from "~/lib/stripe/connections.server";
 import { setOAuthStateCookie } from "~/lib/stripe/state-cookie";
-
-import type { Route } from "./+types/connect";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
+
+import type { Route } from "./+types/connect";
 import "~/auth.css";
 
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
@@ -73,24 +74,17 @@ export async function loader(args: Route.LoaderArgs) {
     session.session.activeAccountId ?? null,
   );
 
-  let hasConnection = false;
-  if (membership) {
-    const rows = await db
-      .select({ id: stripeConnections.id })
-      .from(stripeConnections)
-      .where(activeConnectionWhere(membership.accountId))
-      .limit(1);
-    hasConnection = rows.length > 0;
-  }
-
   const params = new URL(request.url).searchParams;
+  const place = params.get("place");
   return {
     hasAccount: Boolean(membership),
     // "+ Add account": name another account before connecting it.
     adding: Boolean(membership) && params.get("add") === "1",
     accountName: membership?.accountName ?? null,
     userName: session.user.name,
-    hasConnection,
+    hasConnection: membership
+      ? (await findActiveConnection(db, membership.accountId)) !== null
+      : false,
     // Only an owner may attach a live Stripe account; a member is told so rather than offered a button that is refused.
     isOwner: membership?.role === MEMBER_ROLE.OWNER,
     // A test account takes no live Stripe connection, so the page offers only the test places there.
@@ -98,7 +92,7 @@ export async function loader(args: Route.LoaderArgs) {
     // Where the app can be installed from here: live mode, and Stripe's two test places when their links are set.
     places: installPlaces(env),
     // The place the visitor came to connect (the Stripe app's own link says so), offered first.
-    hint: isInstallPlace(params.get("place")) ? (params.get("place") as InstallPlace) : null,
+    hint: isInstallPlace(place) ? place : null,
     error: params.get("error"),
   };
 }
