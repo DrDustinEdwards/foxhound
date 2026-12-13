@@ -1,3 +1,5 @@
+import { Empty } from "capsomer/react/empty";
+import "capsomer/empty.css";
 import { formatDate } from "capsomer/behavior/time";
 import { accountScope } from "~/lib/auth/context";
 import { getReportsArchive } from "~/lib/intelligence/views.server";
@@ -21,7 +23,9 @@ export default function IntelligenceReportsPage({ loaderData }: Route.ComponentP
       <h1 className="fh-title fh-medium fh-text">Reports</h1>
 
       {reports.length === 0 ? (
-        <p className="fh-empty-box fh-body fh-quiet">No reports yet.</p>
+        <div className="fh-mt-6">
+          <Empty kind="nothing-yet" title="No reports yet." />
+        </div>
       ) : (
         <ol className="cap-stack fh-mt-6" data-gap="5">
           {reports.map((r) => (

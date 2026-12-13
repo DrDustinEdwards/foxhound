@@ -199,14 +199,6 @@
   .fh-intel-month-label {
     min-width: 120px;
   }
-  .fh-empty-box {
-    margin-top: var(--space-6);
-    border-radius: var(--radius-m-5);
-    border-width: var(--line-w);
-    border-style: dashed;
-    border-color: var(--line);
-    padding: var(--space-6);
-  }
   .fh-list-page {
     margin-inline: auto;
     max-width: 72rem;

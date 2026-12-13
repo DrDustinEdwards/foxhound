@@ -1,3 +1,5 @@
+import { Empty } from "capsomer/react/empty";
+import "capsomer/empty.css";
 import { BADGE_PILL } from "~/lib/recovery/labels";
 import { Table } from "capsomer/react/table";
 import { Pill } from "capsomer/react/status";
@@ -30,7 +32,9 @@ export default function ExpiringCards({ loaderData }: Route.ComponentProps) {
       <h1 className="fh-title fh-medium fh-text">Expiring cards</h1>
 
       {alerts.length === 0 ? (
-        <p className="fh-empty-box fh-body fh-quiet">No expiring cards detected yet.</p>
+        <div className="fh-mt-6">
+          <Empty kind="nothing-yet" title="No expiring cards detected yet." />
+        </div>
       ) : (
         <Table caption="Expiring cards" captionHidden reflow className="fh-list-table">
           <thead>

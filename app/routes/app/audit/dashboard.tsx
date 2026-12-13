@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { useSaveQueue } from "capsomer/react/form-hooks";
 import { useShownFor } from "capsomer/react/hooks";
 import { data, useNavigation } from "react-router";
+import { Empty } from "capsomer/react/empty";
 import { ButtonLink } from "capsomer/react/link";
 import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
@@ -350,14 +351,12 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
     return (
       <div className="fh-auditd-page cap-admin-page" data-width="page">
         <div className="fh-mb-6">
-          <div className="cap-empty" data-kind="nothing-yet">
-            <div className="cap-empty-header">
-              <h1 className="cap-empty-title">No audit runs yet</h1>
-            </div>
-            <div className="cap-empty-content">
-              <RunNewAudit>Run first audit</RunNewAudit>
-            </div>
-          </div>
+          <Empty
+            kind="nothing-yet"
+            titleAs="h1"
+            title="No audit runs yet"
+            action={<RunNewAudit>Run first audit</RunNewAudit>}
+          />
         </div>
         <SettingsPanel settings={settings} result={result} />
       </div>
