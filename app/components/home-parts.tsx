@@ -166,7 +166,7 @@ export function HomeComparison() {
 export function HomeBlogStrip({
   blogPosts,
 }: {
-  blogPosts: { slug: string; title: string; tags: string[]; readingTimeMinutes: number }[];
+  blogPosts: { slug: string; title: string; tags: string[] }[];
 }) {
   return blogPosts.length > 0 ? (
     <section className="fh-home-band-6">
@@ -193,9 +193,6 @@ export function HomeBlogStrip({
                     <h3 className="fh-home-title-3 fh-item-title fh-medium fh-text">
                       {post.title}
                     </h3>
-                    <span className="fh-home-label-2 fh-mono fh-tiny fh-quiet">
-                      {post.readingTimeMinutes} min read
-                    </span>
                   </div>
                 </div>
               </Link>

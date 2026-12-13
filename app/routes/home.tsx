@@ -366,7 +366,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {/* From the blog: featured first, then the two latest, each a Capsomer panel with a tag, the title and the reading time. */}
+      {/* From the blog: featured first, then the two latest, each a Capsomer panel with a tag, and the title. */}
       <HomeBlogStrip blogPosts={blogPosts} />
 
       <CtaBand

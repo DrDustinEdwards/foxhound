@@ -129,12 +129,8 @@ function BlogHero({
           </h2>
           <p className="fh-blog-text fh-body fh-relaxed fh-soft">{post.excerpt}</p>
           <div className="cap-cluster fh-mt-5 fh-mono fh-copy fh-quiet" data-gap="3">
-            <span>{post.readingTimeMinutes} min read</span>
             {post.tags[0] ? (
               <>
-                <span aria-hidden="true" className="fh-blog-label">
-                  &middot;
-                </span>
                 <Link
                   to={`/blog/tag/${encodeURIComponent(post.tags[0])}`}
                   className="cap-pill"

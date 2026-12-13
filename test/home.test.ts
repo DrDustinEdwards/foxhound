@@ -12,7 +12,6 @@ interface Post {
   slug: string;
   title: string;
   tags: string[];
-  readingTimeMinutes: number;
   featured: boolean;
 }
 
@@ -21,11 +20,10 @@ const POSTS: Post[] = [
     slug: "a-featured",
     title: "The featured one",
     tags: ["failed-payments"],
-    readingTimeMinutes: 6,
     featured: true,
   },
-  { slug: "b-latest", title: "Latest", tags: ["dunning"], readingTimeMinutes: 4, featured: false },
-  { slug: "c-second", title: "Second", tags: [], readingTimeMinutes: 3, featured: false },
+  { slug: "b-latest", title: "Latest", tags: ["dunning"], featured: false },
+  { slug: "c-second", title: "Second", tags: [], featured: false },
 ];
 
 function render(blogPosts: Post[] = POSTS): string {

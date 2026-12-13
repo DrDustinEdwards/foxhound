@@ -105,9 +105,6 @@ export default function BlogArchivePage({ loaderData }: Route.ComponentProps) {
                   <p className="fh-archive-text-3 fh-semibold fh-text">{post.title}</p>
                   <p className="fh-archive-text-4 fh-soft">{post.excerpt}</p>
                 </div>
-                <span className="fh-mk-mark fh-mono fh-tiny fh-quiet">
-                  {post.readingTimeMinutes} min
-                </span>
               </Link>
             ))}
           </div>

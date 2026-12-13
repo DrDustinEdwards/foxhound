@@ -4,7 +4,7 @@ import { Link } from "capsomer/react/link";
 import type { BlogPostSummary } from "~/lib/blog/queries.server";
 
 // A post card on /blog and /blog/tag/:tag: Capsomer's panel as the whole-card link, the first tag
-// as an outline pill, the title, the excerpt and the reading time. `level` keeps the outline whole:
+// as an outline pill, the title, and the excerpt. `level` keeps the outline whole:
 // an h3 under /blog's section h2s, an h2 on a tag page.
 export function BlogPostCard({ post, level = 3 }: { post: BlogPostSummary; level?: 2 | 3 }) {
   const Title = level === 2 ? "h2" : "h3";
@@ -24,7 +24,6 @@ export function BlogPostCard({ post, level = 3 }: { post: BlogPostSummary; level
             {post.title}
           </Title>
           <p className="fh-caption fh-relaxed fh-soft">{post.excerpt}</p>
-          <span className="fh-mono fh-tiny fh-quiet">{post.readingTimeMinutes} min read</span>
         </div>
       </div>
     </Link>
