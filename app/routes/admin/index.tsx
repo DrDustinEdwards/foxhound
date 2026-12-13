@@ -22,7 +22,7 @@ import { AUDIT_LOG_PATH, type AdminHandle } from "~/lib/admin/page";
 import { formatAmounts } from "~/lib/money/totals";
 
 import type { Route } from "./+types/index";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export const handle: AdminHandle = { page: "Overview" };
 

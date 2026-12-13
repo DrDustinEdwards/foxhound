@@ -9,7 +9,7 @@ import { listExpiringCardAlerts } from "~/lib/recovery/step-queries.server";
 
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/expiring-cards";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import "capsomer/table.css";
 
 export const meta = noindexMeta("Expiring cards - Foxhound");

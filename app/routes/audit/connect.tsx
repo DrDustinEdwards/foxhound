@@ -21,7 +21,7 @@ import { AUDIT_ACTION, buildConnectState } from "~/lib/stripe/connect-state";
 import { buildAuditAuthorizeUrl } from "~/lib/stripe/connect";
 import { setAuditStateCookie } from "~/lib/stripe/state-cookie";
 
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import type { Route } from "./+types/connect";
 import "~/audit-tool.css";
 

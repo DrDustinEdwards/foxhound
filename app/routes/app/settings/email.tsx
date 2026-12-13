@@ -23,7 +23,7 @@ import { getPrimarySenderConnection } from "~/lib/settings/queries.server";
 import { sendTestEmail } from "~/lib/settings/test-email.server";
 
 import type { Route } from "./+types/email";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/email: the phone-only back link, the title and its line, one card holding Sender name, Reply-to email and the Send test email button, and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of `sender_name`; without it every recovery email's From display name fell back to "your subscription".

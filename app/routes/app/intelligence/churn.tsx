@@ -21,7 +21,7 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/churn";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 // /intelligence/churn: the head, the churn-rate chart (Enarratio), the three band cards (each with how often its graded predictions churned), then the high-risk customers table; or, when nobody is scored yet, a "being calculated" card in place of the bands and table. Band cutoffs are Foxhound's engine (40/70), derived from the constants below.
 

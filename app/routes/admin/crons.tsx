@@ -33,7 +33,7 @@ import {
 import { type AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/crons";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Crons" };

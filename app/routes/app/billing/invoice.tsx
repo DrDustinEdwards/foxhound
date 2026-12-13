@@ -12,7 +12,7 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/invoice";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export const meta = noindexMeta("Invoice - Foxhound");
 

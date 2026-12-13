@@ -24,7 +24,7 @@ import { type AdminHandle } from "~/lib/admin/page";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import type { Route } from "./+types/errors";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { listText } from "capsomer/behavior/hooks";
 
 export const handle: AdminHandle = { page: "Errors" };

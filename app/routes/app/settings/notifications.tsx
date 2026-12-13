@@ -22,7 +22,7 @@ import { openSlackWebhook } from "~/lib/notify/slack-webhook-secret.server";
 import { SLACK_WEBHOOK_ERROR, SLACK_WEBHOOK_PLACEHOLDER } from "~/lib/settings/slack-webhook";
 
 import type { Route } from "./+types/notifications";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/notifications: the phone-only back link, the title and its line, one card holding the notification email, the Slack webhook URL, then four toggles (Slack notifications, Weekly digest, Payment recovered notification, Sequence complete notification), and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of the columns the digest, Slack and notice engines are gated on (the weekly digest cron mails NOBODY while `digest_enabled` is NULL-is-OFF and nothing sets it). The win-back and expiring-card toggles are on /settings/email.

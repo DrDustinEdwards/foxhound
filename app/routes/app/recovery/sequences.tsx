@@ -32,7 +32,7 @@ import {
 import { ConsolePage } from "~/components/console-page";
 import { StatPanel } from "~/components/stat-panel";
 import type { Route } from "./+types/sequences";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { markup } from "capsomer/behavior/trusted-html";
 
 // /recovery/sequence: the sections are Capsomer's parts, the chart is Enarratio's, and the numbers and categories are Foxhound's engine (RECOVERY_SCHEDULES, six categories, silent retry first).

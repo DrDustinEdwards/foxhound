@@ -30,7 +30,7 @@ import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 import { findLiveAttachment } from "~/lib/stripe/connections.server";
 import { readAuditGrantCookie } from "~/lib/stripe/state-cookie";
 
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import type { Route } from "./+types/results";
 import "~/audit-tool.css";
 

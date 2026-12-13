@@ -23,7 +23,7 @@ import { getVisibleCronStatus, type CronDisplayStatus } from "~/lib/help/platfor
 
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/help";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 // /help: the H1, then Common questions, Guides, Platform status and Contact, in the narrow console column. The parts are Capsomer's with no Foxhound CSS over them: ConsolePage's PageHead for the H1, a Panel titled by its link for each guide card and for the contact block (so every description shows in full; row-list's detail line would cut it), Panel around each status list, Capsomer's table for the job and connector rows, and Status for each cron's state as a glyph, a word and a color. The page renders no second <main> inside the shell's.
 

@@ -10,7 +10,7 @@ import { WINBACK_STATUS } from "~/lib/recovery/winback";
 
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/winback";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import "capsomer/table.css";
 
 export const meta = noindexMeta("Win-back - Foxhound");

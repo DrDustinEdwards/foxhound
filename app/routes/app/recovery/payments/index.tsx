@@ -68,7 +68,7 @@ import {
 import { countFor, exportHref } from "~/lib/recovery/payments-page";
 import { BULK_INTENTS } from "~/lib/recovery/bulk-copy";
 import { PaymentsFilters } from "~/components/payments-filters";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { percent } from "capsomer/behavior/meter";
 
 // /recovery/payments. No Foxhound class sits on a Capsomer element: mono figures, sizes and spacing go on elements of the page's own inside or around them. Bulk actions submit exactly what the button counts and only rows on screen can be selected; they report per payment and keep the failures selected, and ask above 25 and refuse above 100.

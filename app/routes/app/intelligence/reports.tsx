@@ -4,7 +4,7 @@ import { getReportsArchive } from "~/lib/intelligence/views.server";
 
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/reports";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export const meta = noindexMeta("Intelligence reports - Foxhound");
 

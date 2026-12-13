@@ -27,7 +27,7 @@ import type { AdminHandle } from "~/lib/admin/page";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { Route } from "./+types/index";
 import { MerchantsList } from "~/components/admin-merchants-parts";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Merchants" };

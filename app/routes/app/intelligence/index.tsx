@@ -47,7 +47,7 @@ import { formatMoney, formatMoneyShort, toMajorUnits } from "@dustinedwards/site
 
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
