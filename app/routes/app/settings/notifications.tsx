@@ -20,6 +20,7 @@ import {
 import { applyNotificationSettings } from "~/lib/settings/apply.server";
 import { openSlackWebhook } from "~/lib/notify/slack-webhook-secret.server";
 import { SLACK_WEBHOOK_ERROR, SLACK_WEBHOOK_PLACEHOLDER } from "~/lib/settings/slack-webhook";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 
 import type { Route } from "./+types/notifications";
 import { noindexMeta } from "~/lib/seo/noindex";
@@ -36,8 +37,6 @@ export const meta = noindexMeta("Notification settings - Foxhound");
 const NULL_IS_ON = true;
 /** Explicit opt-in. */
 const NULL_IS_OFF = false;
-
-const SAVE_FAILED = "Failed to save. Please try again.";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { env, auth, db } = accountScope(context);

@@ -11,6 +11,7 @@ import { accountPost, accountScope } from "~/lib/auth/context";
 import { readDisputeSettings } from "~/lib/disputes/queries.server";
 import { applyDisputeSettings, applyDisputesEnabled } from "~/lib/settings/apply.server";
 import { DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH } from "~/lib/settings/dispute-description";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 
 import type { Route } from "./+types/disputes";
 import { noindexMeta } from "~/lib/seo/noindex";
@@ -165,9 +166,7 @@ export default function DisputeSettings({ loaderData, actionData }: Route.Compon
         <SaveBar
           pending={saving}
           saved={result?.ok === true && !result.toggled}
-          error={
-            result?.ok === false ? (result.error ?? "Failed to save. Please try again.") : null
-          }
+          error={result?.ok === false ? (result.error ?? SAVE_FAILED) : null}
           disabledReason={enabled ? undefined : "Enable Disputes above to save these settings."}
         />
       </DemoForm>

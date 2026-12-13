@@ -27,7 +27,7 @@ import { noindexMeta } from "~/lib/seo/noindex";
 
 export const meta = noindexMeta("Settings - Foxhound");
 
-export interface SettingsHubEntry {
+interface SettingsHubEntry {
   to: string;
   label: string;
 }

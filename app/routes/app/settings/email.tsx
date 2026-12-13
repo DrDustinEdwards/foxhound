@@ -17,6 +17,7 @@ import { eq } from "drizzle-orm";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { REPLY_TO_EMAIL_MAX_LENGTH } from "~/lib/settings/reply-to";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import { applyFeatureSettings } from "~/lib/settings/apply.server";
 import { applySenderName } from "~/lib/settings/apply-sender-voice.server";
 import { getPrimarySenderConnection } from "~/lib/settings/queries.server";
@@ -43,7 +44,6 @@ const NULL_IS_ON = true;
 const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${CUSTOMER_EMAILS_TOGGLE_LABEL}" is off.`;
 
 /** The failure sentence, said when the write itself threw. */
-const SAVE_FAILED = "Failed to save. Please try again.";
 
 const TEST_IDLE = "Send test email";
 const TEST_SENDING = "Sending...";

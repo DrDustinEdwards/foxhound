@@ -11,6 +11,7 @@ import { routerRenderLink } from "capsomer/react/link";
 import { accountScope } from "~/lib/auth/context";
 import { applyAuditSettings } from "~/lib/settings/apply.server";
 import { LOOKBACK_OPTIONS } from "~/lib/settings/audit-settings";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 
 import type { Route } from "./+types/audit";
@@ -108,11 +109,7 @@ export default function AuditSettings({ loaderData, actionData }: Route.Componen
           </div>
         </div>
 
-        <SaveBar
-          pending={busy}
-          saved={saved}
-          error={failed ? "Failed to save. Please try again." : null}
-        />
+        <SaveBar pending={busy} saved={saved} error={failed ? SAVE_FAILED : null} />
       </DemoForm>
     </SettingsLayout>
   );

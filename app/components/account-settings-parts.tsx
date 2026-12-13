@@ -17,6 +17,7 @@ import "capsomer/select.css";
 import { InlineConfirm } from "capsomer/react/inline-confirm";
 import "capsomer/inline-confirm.css";
 import { DemoForm, useDemoConfirmForm } from "~/lib/demo/use-demo-guard";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import { THEME_PREF_KEY } from "~/components/site-header";
 import { deletionConsequence } from "~/lib/auth/deletion-copy";
 import { REAUTH_PARAM } from "~/lib/auth/next-path";
@@ -168,7 +169,7 @@ export function ProfileForm({
       <SaveBar
         pending={saving}
         saved={result?.ok === true}
-        error={barFailed ? "Failed to save. Please try again." : null}
+        error={barFailed ? SAVE_FAILED : null}
       />
     </DemoForm>
   );

@@ -12,6 +12,7 @@ import { routerRenderLink } from "capsomer/react/link";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { applyBrandVoice } from "~/lib/settings/apply-sender-voice.server";
 import { getPrimaryBrandVoices } from "~/lib/settings/queries.server";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import {
   MAX_VOICE_SAMPLES,
   readVoiceSamples,
@@ -193,9 +194,7 @@ export default function BrandVoiceSettings({ loaderData, actionData }: Route.Com
         <SaveBar
           pending={saving}
           saved={result?.ok === true}
-          error={
-            result?.ok === false ? (result.error ?? "Failed to save. Please try again.") : null
-          }
+          error={result?.ok === false ? (result.error ?? SAVE_FAILED) : null}
         />
       </DemoForm>
     </SettingsLayout>

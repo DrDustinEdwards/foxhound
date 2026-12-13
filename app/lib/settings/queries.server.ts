@@ -15,7 +15,7 @@ export async function getAccount(db: Db, accountId: string): Promise<AccountRow 
   return rows[0] ?? null;
 }
 
-interface SettingsConnection {
+export interface SettingsConnection {
   id: string;
   name: string | null;
   stripeUserId: string;
