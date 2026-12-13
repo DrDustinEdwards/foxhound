@@ -113,7 +113,7 @@ Return only the three sentences. No preamble. No list. No quotes.`;
 }
 
 export const AUDIT_SUMMARY_FALLBACK =
-  "Your Stripe account has recoverable revenue from failed payments and open disputes. Foxhound handles recovery and dispute evidence for you, and bills only on what it recovers. Connect your account to start recovering what you have already earned.";
+  "Your Stripe account has recoverable revenue from failed payments and open disputes. Foxhound handles recovery and dispute evidence for you, and bills only on what it recovers.";
 
 export function sanitizeSummary(raw: string): string {
   const EM = String.fromCharCode(0x2014);
