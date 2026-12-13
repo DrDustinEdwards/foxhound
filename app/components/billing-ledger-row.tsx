@@ -87,10 +87,6 @@ export function LedgerLineItemRow({ entry }: { entry: EnrichedLineItem }) {
         </p>
       ) : null}
 
-      {lineItem.type === "subscription" ? (
-        <p className="fh-small fh-quiet">{lineItem.description ?? "Intelligence subscription"}</p>
-      ) : null}
-
       {lineItem.type === "adjustment" ? (
         <p className="fh-small fh-quiet">
           {lineItem.description ?? "Manual adjustment"}

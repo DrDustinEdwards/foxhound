@@ -8,7 +8,7 @@ import { getStripe } from "~/lib/stripe/client";
 import { PLATFORM_CHARGES_ENABLED } from "./charges-switch";
 import { INVOICE_DAYS_UNTIL_DUE } from "~/lib/constants";
 
-// Turn a billing_invoices row into a Stripe invoice on Foxhound's OWN account. Only fee lines are charged; adjustment lines and admin_granted subscriptions never touch Stripe (PRICING.md).
+// Turn a billing_invoices row into a Stripe invoice on Foxhound's OWN account. Only fee lines are charged; adjustment lines never touch Stripe (PRICING.md).
 
 export interface PlatformInvoiceLineInput {
   /** billing_line_items.type */
@@ -38,7 +38,7 @@ export interface PlatformInvoiceResult {
 }
 
 /** Line-item types charged through Stripe. */
-export const STRIPE_CHARGEABLE_TYPES = new Set(["recovery_fee", "dispute_fee", "subscription"]);
+export const STRIPE_CHARGEABLE_TYPES = new Set(["recovery_fee", "dispute_fee"]);
 
 /** Line items that become Stripe invoice items (chargeable, positive). Pure. */
 export function chargeableLines(lines: PlatformInvoiceLineInput[]): PlatformInvoiceLineInput[] {

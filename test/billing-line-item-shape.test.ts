@@ -51,7 +51,6 @@ describe("billing_line_items shape (migration 0101, real sqlite)", () => {
     await db.insert(schema.billingLineItems).values([
       line({ type: "recovery_fee", recoveredPaymentId: "rp_1" }),
       line({ type: "dispute_fee", recoveredPaymentId: null, disputeId: "d_1" }),
-      line({ type: "subscription", recoveredPaymentId: null, amountCents: 700 }),
       line({
         id: "li_credit",
         type: "credit",
@@ -72,7 +71,6 @@ describe("billing_line_items shape (migration 0101, real sqlite)", () => {
       "credit",
       "dispute_fee",
       "recovery_fee",
-      "subscription",
     ]);
   });
 
@@ -82,10 +80,6 @@ describe("billing_line_items shape (migration 0101, real sqlite)", () => {
     ["a dispute fee with no dispute", { type: "dispute_fee", recoveredPaymentId: null }],
     ["a dispute fee that also names a recovery", { type: "dispute_fee", disputeId: "d_1" }],
     ["a negative recovery fee", { amountCents: -1 }],
-    [
-      "a negative subscription",
-      { type: "subscription", recoveredPaymentId: null, amountCents: -1 },
-    ],
     ["a positive credit", { type: "credit", amountCents: 1, creditsLineItemId: "li_fee" }],
     ["a negative refunded_cents", { refundedCents: -1 }],
     [
