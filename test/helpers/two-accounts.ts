@@ -272,17 +272,18 @@ export function seedAccount(
 
     sqlite
       .prepare(
-        "INSERT INTO billing_line_items (id, account_id, invoice_id, type, amount_cents, fee_cents, currency, recovered_payment_id, description, created_at) VALUES (?, ?, ?, ?, ?, ?, 'usd', ?, ?, ?)",
+        "INSERT INTO billing_line_items (id, account_id, invoice_id, type, amount_cents, fee_cents, currency, recovered_payment_id, credits_line_item_id, description, created_at) VALUES (?, ?, ?, ?, ?, ?, 'usd', ?, ?, ?, ?)",
       )
       .run(
         `li_${px}_${i}`,
         accountId,
         `inv_${px}_${i}`,
-        // Only the first row has a recovery to bill; a recovery fee must name one (migration 0100).
-        i === 1 ? "recovery_fee" : "subscription",
-        1_000 * mag * i,
+        // Only the first row has a recovery to bill; a recovery fee must name one (migration 0100). The others are credits, which must name the fee they reverse and cannot be positive.
+        i === 1 ? "recovery_fee" : "credit",
+        (i === 1 ? 1 : -1) * 1_000 * mag * i,
         200 * mag * i,
         i === 1 ? `rp_${px}_${i}` : null,
+        i === 1 ? null : `li_${px}_fee_${i}`,
         `Recovery fee ${px} ${i}`,
         NOW - DAY,
       );

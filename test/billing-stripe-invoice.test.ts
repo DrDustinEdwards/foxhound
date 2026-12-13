@@ -196,9 +196,7 @@ describe("createPlatformInvoice call shape", () => {
     // Fee lines keep the keys the first charge already sent Stripe.
     expect(line("li_1", "recovery_fee", "rec_1", null)).toBe(RECOVERY_KEY);
     expect(line("li_2", "dispute_fee", null, "dsp_1")).toBe(DISPUTE_KEY);
-    expect(line("li_3", "subscription", null, null)).not.toBe(
-      line("li_4", "subscription", null, null),
-    );
+    expect(line("li_3", "credit", null, null)).not.toBe(line("li_4", "credit", null, null));
   });
 
   it("drops adjustment lines and zero amounts before ever calling Stripe", async () => {

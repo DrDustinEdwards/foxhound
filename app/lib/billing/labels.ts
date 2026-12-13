@@ -6,7 +6,6 @@ import type { Tone } from "~/lib/recovery/labels";
 export const BILLING_LINE_ITEM_TYPE_LABELS: Record<BillingLineItemType, string> = {
   recovery_fee: "Recovery fee",
   dispute_fee: "Dispute fee",
-  subscription: "Subscription",
   adjustment: "Adjustment",
   credit: "Credit",
 };
