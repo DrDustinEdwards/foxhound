@@ -60,7 +60,10 @@ function monthlyAuditCandidates(db: Db) {
 }
 
 /** The live primary connection for one account, or null when there is none it can reach. */
-async function primaryConnection(db: Db, accountId: string): Promise<ConnectionCredential | null> {
+export async function primaryConnection(
+  db: Db,
+  accountId: string,
+): Promise<ConnectionCredential | null> {
   const [row] = await db
     .select(connectionCredentialColumns)
     .from(stripeConnections)

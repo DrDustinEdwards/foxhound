@@ -152,8 +152,8 @@ export function ConsoleTileRow({
         ) : (
           <StatTile
             label="Audit"
-            figure="Run free audit"
-            href="/audit/connect"
+            figure="Run audit"
+            href="/audit/dashboard"
             renderLink={routerRenderLink}
           />
         )}
