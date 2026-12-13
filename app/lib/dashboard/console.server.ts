@@ -93,6 +93,14 @@ export interface ConsoleView {
   attention: AttentionRow[];
 }
 
+/** A feed row, with no emphasis and no MRR unless it names them. */
+function attentionRow(
+  row: Omit<AttentionRow, "emphasis" | "mrrCents" | "mrrCurrency"> &
+    Partial<Pick<AttentionRow, "emphasis" | "mrrCents" | "mrrCurrency">>,
+): AttentionRow {
+  return { emphasis: null, mrrCents: null, mrrCurrency: null, ...row };
+}
+
 function subjectLabel(name: string | null, email: string | null): string {
   return name || email || "Customer";
 }
@@ -285,66 +293,65 @@ export async function getConsoleView(
   for (const d of dueSoonDisputes) {
     if (!d.evidenceDeadline) continue;
     const label = subjectLabel(d.customerName, d.customerEmail);
-    attention.push({
-      key: `dispute-${d.id}`,
-      tone: "urgent",
-      subject: label,
-      detail: "dispute due",
-      emphasis: deadlinePhrase(d.evidenceDeadline, nowMs),
-      mrrCents: null,
-      mrrCurrency: null,
-      href: `/disputes/${d.id}`,
-      ariaLabel: `Open dispute for ${label}`,
-      product: "Disputes",
-    });
+    attention.push(
+      attentionRow({
+        key: `dispute-${d.id}`,
+        tone: "urgent",
+        subject: label,
+        detail: "dispute due",
+        emphasis: deadlinePhrase(d.evidenceDeadline, nowMs),
+        href: `/disputes/${d.id}`,
+        ariaLabel: `Open dispute for ${label}`,
+        product: "Disputes",
+      }),
+    );
   }
 
   const exhaustedShown = exhausted.slice(0, ATTENTION_ROWS_PER_CATEGORY);
   for (const p of exhaustedShown) {
     const label = subjectLabel(p.customerName, p.customerEmail);
-    attention.push({
-      key: `exhausted-${p.id}`,
-      tone: "warning",
-      subject: label,
-      detail: "recovery sequence ended",
-      emphasis: null,
-      mrrCents: null,
-      mrrCurrency: null,
-      href: `/recovery/payments/${p.id}`,
-      ariaLabel: `Open recovery payment for ${label}`,
-      product: "Recovery",
-    });
+    attention.push(
+      attentionRow({
+        key: `exhausted-${p.id}`,
+        tone: "warning",
+        subject: label,
+        detail: "recovery sequence ended",
+        href: `/recovery/payments/${p.id}`,
+        ariaLabel: `Open recovery payment for ${label}`,
+        product: "Recovery",
+      }),
+    );
   }
   const exhaustedExtra = exhausted.length - exhaustedShown.length;
   if (exhaustedExtra > 0) {
-    attention.push({
-      key: "exhausted-more",
-      tone: "warning",
-      subject: `and ${exhaustedExtra} more`,
-      detail: exhaustedExtra === 1 ? "recovery sequence ended" : "recovery sequences ended",
-      emphasis: null,
-      mrrCents: null,
-      mrrCurrency: null,
-      href: "/recovery/payments?status=active",
-      ariaLabel: `View ${exhaustedExtra} more ended recovery sequences`,
-      product: "Recovery",
-    });
+    attention.push(
+      attentionRow({
+        key: "exhausted-more",
+        tone: "warning",
+        subject: `and ${exhaustedExtra} more`,
+        detail: exhaustedExtra === 1 ? "recovery sequence ended" : "recovery sequences ended",
+        href: "/recovery/payments?status=active",
+        ariaLabel: `View ${exhaustedExtra} more ended recovery sequences`,
+        product: "Recovery",
+      }),
+    );
   }
 
   for (const c of personalOutreach) {
     const label = subjectLabel(c.customerName, c.customerEmail);
-    attention.push({
-      key: `outreach-${c.stripeCustomerId}`,
-      tone: "warning",
-      subject: label,
-      detail: "reach out personally",
-      emphasis: null,
-      mrrCents: c.mrrContributionCents ?? null,
-      mrrCurrency: c.currency,
-      href: `/intelligence/customers/${c.stripeCustomerId}`,
-      ariaLabel: `Open customer ${label} for outreach`,
-      product: "Recovery + Intelligence",
-    });
+    attention.push(
+      attentionRow({
+        key: `outreach-${c.stripeCustomerId}`,
+        tone: "warning",
+        subject: label,
+        detail: "reach out personally",
+        mrrCents: c.mrrContributionCents ?? null,
+        mrrCurrency: c.currency,
+        href: `/intelligence/customers/${c.stripeCustomerId}`,
+        ariaLabel: `Open customer ${label} for outreach`,
+        product: "Recovery + Intelligence",
+      }),
+    );
   }
 
   const expiringSoon = expiringCards
@@ -353,18 +360,18 @@ export async function getConsoleView(
     .slice(0, ATTENTION_ROWS_PER_CATEGORY);
   for (const c of expiringSoon) {
     const label = subjectLabel(c.customerName, c.customerEmail);
-    attention.push({
-      key: `card-${c.id}`,
-      tone: "subtle",
-      subject: label,
-      detail: "card",
-      emphasis: expiryPhrase(c.expiresAt, nowMs),
-      mrrCents: null,
-      mrrCurrency: null,
-      href: c.stripeCustomerId ? `/intelligence/customers/${c.stripeCustomerId}` : null,
-      ariaLabel: `View expiring card customer ${label}`,
-      product: "Recovery",
-    });
+    attention.push(
+      attentionRow({
+        key: `card-${c.id}`,
+        tone: "subtle",
+        subject: label,
+        detail: "card",
+        emphasis: expiryPhrase(c.expiresAt, nowMs),
+        href: c.stripeCustomerId ? `/intelligence/customers/${c.stripeCustomerId}` : null,
+        ariaLabel: `View expiring card customer ${label}`,
+        product: "Recovery",
+      }),
+    );
   }
 
   const audit = lastAudit[0] ?? null;
