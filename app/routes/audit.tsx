@@ -128,10 +128,10 @@ export default function AuditPage() {
             {/* The CTA is the audit, which needs no account; signup is what the results page offers afterwards. */}
             <div>
               <p className="fh-mb-5-5 fh-small fh-relaxed fh-soft">
-                Connect Stripe and Foxhound runs the full audit on the spot: what failed and why,
-                what is expiring, where your disputes stand, and your recurring revenue. No account
-                needed. Foxhound only reads, writes nothing back to Stripe, and disconnects itself
-                after {AUDIT_GRANT_MINUTES} minutes.
+                Authorize a short Stripe grant and Foxhound runs the full audit on the spot: what
+                failed and why, what is expiring, where your disputes stand, and your recurring
+                revenue. No account needed. Foxhound only reads, writes nothing back to Stripe, and
+                disconnects itself after {AUDIT_GRANT_MINUTES} minutes.
               </p>
               <ButtonLink to="/audit/connect" variant="primary">
                 Run the free audit

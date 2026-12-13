@@ -41,8 +41,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Foxhound connects through Stripe Connect OAuth, and it asks for two different levels of
-          access depending on what you are doing.
+          Merchant accounts connect by installing the Foxhound Stripe App. The free audit uses a
+          short Stripe grant of its own. Each asks for the access described here.
         </p>
         <p>
           <strong className="fh-text">

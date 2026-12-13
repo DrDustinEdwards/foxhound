@@ -10,8 +10,8 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
       "How Foxhound connects to your existing stack. The free audit only reads. Never changes your prices, products, or plans.",
     features: [
       {
-        name: "Stripe Connect OAuth",
-        description: `OAuth connection to your Stripe account, read and write, asked for once at /connect. The free audit asks for the same access, because Stripe no longer offers read-only to platforms. It only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+        name: "Stripe App install",
+        description: `Connecting at /connect installs the Foxhound Stripe App, which asks for the read and write permissions Stripe lists on its install page. The free audit uses a short read and write grant of its own, because Stripe no longer offers read-only to platforms. It only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
         product: "Platform",
       },
       {

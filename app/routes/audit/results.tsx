@@ -141,7 +141,7 @@ function WhatsNext({ signedIn, notSaved }: { signedIn: boolean; notSaved: NotSav
           <span className="fh-nowrap">Free until we do.</span>
         </ButtonLink>
         <p className="fh-mt-3 fh-small fh-soft">
-          Connect Stripe permanently. Foxhound runs automatically. You pay {RECOVERY_FEE_PERCENT}%
+          Install the Foxhound Stripe App and it runs automatically. You pay {RECOVERY_FEE_PERCENT}%
           of what we recover. Nothing until then.
         </p>
         <p className="fh-mt-2 fh-tiny fh-quiet">

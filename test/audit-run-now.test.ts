@@ -66,3 +66,15 @@ describe("the marketing Connect Stripe button", () => {
     expect(src).not.toMatch(/to="\/audit/);
   });
 });
+
+describe("the free audit's Stripe Connect grant", () => {
+  it("is never labeled Connect Stripe, which on this site means the Stripe App install", () => {
+    for (const file of [
+      "app/routes/audit.tsx",
+      "app/routes/audit/connect.tsx",
+      "app/lib/marketing/audit-copy.ts",
+    ]) {
+      expect(readFileSync(file, "utf8"), file).not.toContain("Connect Stripe");
+    }
+  });
+});
