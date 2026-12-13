@@ -69,6 +69,11 @@ describe("buildPaymentsCsv", () => {
       "Jordan Lee,jordan@example.com,Growth,Subscription or invoice,49.99,USD,soft,insufficient_funds,active,0,0,2026-07-01T00:00:00.000Z,,",
     );
   });
+
+  it("writes the amount in whole units of its currency: 5,000 yen is 5000, not 50.00", () => {
+    const csv = buildPaymentsCsv([fakeRow({ amountCents: 5000, currency: "jpy" })]);
+    expect(csv.split("\r\n")[1]).toContain(",5000,JPY,");
+  });
 });
 
 describe("buildPaymentsCsv for one-time payments", () => {

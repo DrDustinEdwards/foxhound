@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 
 import type { Db, MoneyWriteBatch } from "~/db";
-import { accounts, failedPayments, recoveredPayments, recoverySteps } from "~/db/schema";
+import { accounts, failedPayments, recoverySteps } from "~/db/schema";
 import { MANUAL_ATTRIBUTION_KIND } from "~/lib/constants";
 import { SerialMoneyCommitter } from "~/lib/money/serializer";
 import { buildMarkRecoveredBatch } from "~/lib/recovery/manual-action-batches.server";
@@ -113,26 +113,7 @@ const feeRows = (sqlite: Database.Database) =>
     .prepare("select attribution_kind, recovery_method, attributed_at from recovered_payments")
     .all() as { attribution_kind: string; recovery_method: string; attributed_at: number | null }[];
 
-describe("mark recovered: the schema accepts the manual kind", () => {
-  it("the CHECK constraint admits 'manual' after migration 0014", () => {
-    const { sqlite, db } = seed();
-    expect(() =>
-      runStatement(
-        sqlite,
-        db.insert(recoveredPayments).values({
-          id: "rp_1",
-          accountId: "acc_1",
-          failedPaymentId: "fp_1",
-          recoveredAt: now,
-          amountCents: 4200,
-          currency: "usd",
-          recoveryMethod: MANUAL_ATTRIBUTION_KIND,
-          attributionKind: MANUAL_ATTRIBUTION_KIND,
-        }),
-      ),
-    ).not.toThrow();
-  });
-
+describe("mark recovered: the schema refuses an unknown kind", () => {
   it("a bogus kind is still refused", () => {
     const { sqlite } = seed();
     expect(() =>

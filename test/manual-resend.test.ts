@@ -139,18 +139,17 @@ describe("the manual resend", () => {
     expect(m.html).toContain('href="https://foxhound.example.com/e/c/stored-click-token"');
   });
 
-  it("Reply-To is the merchant's reply-to address, none when unset", async () => {
-    seed({ replyTo: "help@example.com" });
-    await resend();
-    expect(only().replyTo).toBe("help@example.com");
-
-    ({ sqlite, db } = createInMemoryDb());
-    harness.db = db;
-    harness.sent = [];
-    seed({ replyTo: null });
-    await resend();
-    expect(only().replyTo).toBeUndefined();
-  });
+  it.each([
+    ["help@example.com", "help@example.com"],
+    [null, undefined],
+  ])(
+    "Reply-To is the merchant's reply-to address (%s), none when unset",
+    async (replyTo, expected) => {
+      seed({ replyTo });
+      await resend();
+      expect(only().replyTo).toBe(expected);
+    },
+  );
 
   it("reads the payment's own connection, not another connection on the same account", async () => {
     seed({ senderName: "Acme" });

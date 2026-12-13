@@ -165,21 +165,19 @@ describe("the resubscribe token", () => {
     expect(await load(token)).toEqual({ state: "invalid" });
   });
 
-  it("a sequence id with no step number refuses", async () => {
-    const token = await signCardUpdateToken(ENV, {
-      winBackSequenceId: "wb_1",
-      accountId: ACCOUNT,
-    });
-    expect(await verifyCardUpdateToken(ENV, token)).toBeNull();
-  });
-
-  it("a token carrying two targets refuses", async () => {
-    const token = await signCardUpdateToken(ENV, {
-      winBackSequenceId: "wb_1",
-      winBackStepNumber: 1,
-      failedPaymentId: "fp_1",
-      accountId: ACCOUNT,
-    });
+  it.each([
+    ["a sequence id with no step number", { winBackSequenceId: "wb_1", accountId: ACCOUNT }],
+    [
+      "a token carrying two targets",
+      {
+        winBackSequenceId: "wb_1",
+        winBackStepNumber: 1,
+        failedPaymentId: "fp_1",
+        accountId: ACCOUNT,
+      },
+    ],
+  ])("%s refuses", async (_label, claims) => {
+    const token = await signCardUpdateToken(ENV, claims);
     expect(await verifyCardUpdateToken(ENV, token)).toBeNull();
   });
 });

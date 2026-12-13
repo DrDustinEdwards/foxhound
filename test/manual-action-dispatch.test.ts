@@ -272,34 +272,34 @@ describe("note save", () => {
   });
 });
 
-describe("trigger", () => {
-  /** A DueStepRow good enough for both context mappers. */
-  function stepRow(over: Partial<DueStepRow> = {}): DueStepRow {
-    return {
-      stepId: "step_pending",
-      stepType: "email_day1",
-      stepNumber: 1,
-      accountId: "acc_1",
-      failedPaymentId: "fp_mine",
-      scheduledAt: now,
-      nextRetryAt: null,
-      attemptCount: 0,
-      customBody: null,
-      aiSubject: null,
-      aiBodyHtml: null,
-      invoiceId: "in_1",
-      amountCents: 4200,
-      currency: "usd",
-      customerEmail: "customer@example.com",
-      declineCategory: "soft",
-      liveSendsEnabled: true,
-      connection: oauthConnection("iv:cipher"),
-      merchantName: "Acme",
-      brandVoice: null,
-      ...over,
-    } as DueStepRow;
-  }
+/** A DueStepRow good enough for both context mappers. */
+function stepRow(over: Partial<DueStepRow> = {}): DueStepRow {
+  return {
+    stepId: "step_pending",
+    stepType: "email_day1",
+    stepNumber: 1,
+    accountId: "acc_1",
+    failedPaymentId: "fp_mine",
+    scheduledAt: now,
+    nextRetryAt: null,
+    attemptCount: 0,
+    customBody: null,
+    aiSubject: null,
+    aiBodyHtml: null,
+    invoiceId: "in_1",
+    amountCents: 4200,
+    currency: "usd",
+    customerEmail: "customer@example.com",
+    declineCategory: "soft",
+    liveSendsEnabled: true,
+    connection: oauthConnection("iv:cipher"),
+    merchantName: "Acme",
+    brandVoice: null,
+    ...over,
+  } as DueStepRow;
+}
 
+describe("trigger", () => {
   function triggerReq(db: Db, sqlite: Database.Database, deps: Partial<TriggerDeps>) {
     return request(db, inMemoryCommit(sqlite, db), {
       intent: "trigger",
@@ -448,29 +448,7 @@ describe("trigger: the concurrent-claim race", () => {
         intent: "trigger",
         trigger: {
           ...unusedTriggerDeps(),
-          loadStep: async () =>
-            ({
-              stepId: "step_pending",
-              stepType: "email_day1",
-              stepNumber: 1,
-              accountId: "acc_1",
-              failedPaymentId: "fp_mine",
-              scheduledAt: now,
-              nextRetryAt: null,
-              attemptCount: 0,
-              customBody: null,
-              aiSubject: null,
-              aiBodyHtml: null,
-              invoiceId: "in_1",
-              amountCents: 4200,
-              currency: "usd",
-              customerEmail: "customer@example.com",
-              declineCategory: "soft",
-              liveSendsEnabled: true,
-              connection: oauthConnection("iv:cipher"),
-              merchantName: "Acme",
-              brandVoice: null,
-            }) as DueStepRow,
+          loadStep: async () => stepRow(),
           runEmail: async () => {
             runStatement(
               sqlite,
@@ -588,35 +566,29 @@ describe("resend", () => {
     expect(original.result).toBe("email_sent");
   });
 
-  it("a SUPPRESSED recipient is an honest refusal and writes NOTHING", async () => {
+  it.each([
+    [
+      "a SUPPRESSED recipient",
+      { status: "suppressed", providerMessageId: null },
+      { ok: false, reason: "customer_unsubscribed" },
+    ],
+    [
+      "a BLOCKED send (live-send flag off)",
+      { status: "blocked", providerMessageId: null },
+      { ok: false, reason: "live_sends_disabled" },
+    ],
+    [
+      "a failed send",
+      { status: "failed", error: "smtp 550", retryable: true },
+      { ok: false, reason: "resend_failed", detail: "smtp 550" },
+    ],
+  ] as const)("%s refuses honestly and writes NOTHING", async (_label, result, expected) => {
     const { sqlite, db } = seed({ steps: [SENT_EMAIL] });
     const keys: string[] = [];
-    const out = await dispatchManualAction(
-      resendReq(db, sqlite, fakeSend({ status: "suppressed", providerMessageId: null }), keys),
-    );
-    expect(out).toEqual({ ok: false, reason: "customer_unsubscribed" });
+    const out = await dispatchManualAction(resendReq(db, sqlite, fakeSend(result), keys));
+    expect(out).toEqual(expected);
     expect(resendSteps(sqlite)).toHaveLength(0);
     expect(keys).toHaveLength(0); // no money write attempted at all
-  });
-
-  it("a BLOCKED send (live-send flag off) refuses and writes NOTHING", async () => {
-    const { sqlite, db } = seed({ steps: [SENT_EMAIL] });
-    const keys: string[] = [];
-    const out = await dispatchManualAction(
-      resendReq(db, sqlite, fakeSend({ status: "blocked", providerMessageId: null }), keys),
-    );
-    expect(out).toEqual({ ok: false, reason: "live_sends_disabled" });
-    expect(resendSteps(sqlite)).toHaveLength(0);
-    expect(keys).toHaveLength(0);
-  });
-
-  it("a failed send reports the provider's reason and writes nothing", async () => {
-    const { sqlite, db } = seed({ steps: [SENT_EMAIL] });
-    const out = await dispatchManualAction(
-      resendReq(db, sqlite, fakeSend({ status: "failed", error: "smtp 550", retryable: true })),
-    );
-    expect(out).toEqual({ ok: false, reason: "resend_failed", detail: "smtp 550" });
-    expect(resendSteps(sqlite)).toHaveLength(0);
   });
 
   it("the key collapses a retried PERSIST of one send and separates two sends", () => {

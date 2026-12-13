@@ -1,30 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { STATIC_PAGES } from "~/routes/files/sitemap";
-import routes from "~/routes";
+
+import { routePaths } from "./helpers/route-paths";
 
 // Every static public route is in STATIC_PAGES or in the excluded list below.
-
-interface RouteConfigEntry {
-  path?: string;
-  index?: boolean;
-  file?: string;
-  children?: RouteConfigEntry[];
-}
-
-function collectPaths(entries: RouteConfigEntry[], parentPath: string, out: Set<string>): void {
-  for (const entry of entries) {
-    let path = parentPath;
-    if (entry.path) {
-      const segment = entry.path.replace(/^\/+|\/+$/g, "");
-      path = parentPath === "" ? `/${segment}` : `${parentPath}/${segment}`;
-      out.add(path);
-    } else if (entry.index) {
-      out.add(parentPath === "" ? "/" : parentPath);
-    }
-    if (entry.children) collectPaths(entry.children, path, out);
-  }
-}
 
 // Routes not expected in /sitemap.xml, matched by prefix.
 const EXCLUDED_PREFIXES = [
@@ -83,8 +63,7 @@ function isExcluded(path: string): boolean {
 }
 
 describe("/sitemap.xml stays in sync with the real route tree", () => {
-  const realPaths = new Set<string>();
-  collectPaths(routes as unknown as RouteConfigEntry[], "", realPaths);
+  const realPaths = routePaths();
   const staticPagePaths = new Set(STATIC_PAGES.map((p) => p.path));
 
   it("every static, non-excluded public route appears in STATIC_PAGES", () => {

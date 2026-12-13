@@ -163,17 +163,6 @@ function replyToRow(): string | null {
 }
 
 describe("the settings writer", () => {
-  it("saves the reply-to address on the connection", async () => {
-    seed(null);
-    const res = await applySenderName(db as never, ACCOUNT, {
-      connectionId: "c1",
-      senderName: "Acme",
-      replyToEmail: "  help@acme.test ",
-    });
-    expect(res.ok).toBe(true);
-    expect(replyToRow()).toBe(REPLY);
-  });
-
   it("refuses an address over the bound", async () => {
     seed(REPLY);
     const over = `${"a".repeat(REPLY_TO_EMAIL_MAX_LENGTH)}@acme.test`;

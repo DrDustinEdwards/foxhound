@@ -2,6 +2,7 @@ import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authContext, type AuthContext } from "~/lib/auth/context";
+import { DEFAULT_THEME, resolveThemePreference } from "~/lib/theme";
 
 // The app shell's pages ask for the theme from three loaders (root, layout, page). Under the shell
 // the account is already resolved, so the theme must come from that membership with no session or
@@ -81,5 +82,12 @@ describe("resolveThemeForRequest under the app shell", () => {
     });
     await expect(resolveThemeForRequest({} as Env, request(), context)).resolves.toBe("dark");
     expect(harness.sessionReads).toBe(0);
+  });
+});
+
+describe("resolveThemePreference", () => {
+  it("falls back to the cookie without an account theme, and ignores an empty one", () => {
+    expect(resolveThemePreference({ accountTheme: null, cookieTheme: "light" })).toBe("light");
+    expect(resolveThemePreference({ accountTheme: "", cookieTheme: "light" })).toBe(DEFAULT_THEME);
   });
 });

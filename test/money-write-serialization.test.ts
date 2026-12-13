@@ -79,29 +79,17 @@ describe("SerialMoneyCommitter", () => {
     expect(runs).toBe(1);
   });
 
-  it("treats a UNIQUE-constraint failure as an idempotent no-op (DB backstop)", async () => {
-    const { deps, seen } = instrumentedDeps({
-      onRun: async () => {
-        throw new Error("D1_ERROR: UNIQUE constraint failed: outcomes.idempotency_key");
-      },
-    });
-    const committer = new SerialMoneyCommitter(deps);
-
-    const result = await committer.commit({ idempotencyKey: "k", statements: [stmt("Y")] });
-    expect(result.applied).toBe(false);
-    // Not recorded: the DB stays the authority, and a true replay is refused by it again.
-    expect(seen.has("k")).toBe(false);
-  });
-
+  // The DB is the authority: a replay it refuses is not recorded as seen, so a true replay is refused again.
   it.each([
+    "outcomes.idempotency_key",
     "webhook_events.stripe_event_id, webhook_events.account_id",
     "failed_payments.account_id, failed_payments.stripe_invoice_id",
     "disputes.account_id, disputes.stripe_dispute_id",
     "dispute_balance_transactions.account_id, dispute_balance_transactions.stripe_balance_transaction_id",
     "subscription_changes.account_id, subscription_changes.stripe_event_id, subscription_changes.kind",
     "win_back_sequences.account_id, win_back_sequences.stripe_subscription_id",
-  ])("reads a replay on the per-account key %s as a no-op", async (key) => {
-    const { deps } = instrumentedDeps({
+  ])("reads a replay on the key %s as a no-op, never marking it seen", async (key) => {
+    const { deps, seen } = instrumentedDeps({
       onRun: async () => {
         throw new Error(`D1_ERROR: UNIQUE constraint failed: ${key}: SQLITE_CONSTRAINT`);
       },
@@ -111,6 +99,7 @@ describe("SerialMoneyCommitter", () => {
       statements: [stmt("R")],
     });
     expect(result.applied).toBe(false);
+    expect(seen.has("k")).toBe(false);
   });
 
   it.each([

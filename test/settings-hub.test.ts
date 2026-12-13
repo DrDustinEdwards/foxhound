@@ -1,31 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import routes from "~/routes";
 import { SETTINGS_NAV_GROUPS } from "~/components/settings-sidebar";
 import { isOn } from "~/components/site-header";
 import { openDisputesDetail, SETTINGS_HUB_ENTRIES } from "~/routes/app/settings/hub";
 
+import { routeTable } from "./helpers/route-paths";
+
 // The hub and sub-nav are checked against the route table, so no entry 404s.
 
-interface RouteEntry {
-  path?: string;
-  file: string;
-  children?: RouteEntry[];
-}
-
 /** Every settings page path in the route table. */
-const REGISTERED: string[] = (() => {
-  const paths: string[] = [];
-  const walk = (entries: RouteEntry[], base: string) => {
-    for (const e of entries) {
-      const full = e.path ? `${base}/${e.path}`.replace(/\/+/g, "/") : base;
-      if (e.file.startsWith("./routes/app/settings/")) paths.push(full);
-      if (e.children) walk(e.children, full);
-    }
-  };
-  walk(routes as unknown as RouteEntry[], "");
-  return paths;
-})();
+const REGISTERED = routeTable()
+  .filter((r) => r.file?.startsWith("./routes/app/settings/"))
+  .map((r) => r.path);
 
 describe("settings navigation", () => {
   it("every hub entry and sub-nav item resolves to a registered route", () => {

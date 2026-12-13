@@ -1,46 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { PLATFORM_LINKS, PRODUCT_MANIFEST } from "~/lib/nav/manifest";
-import routes from "~/routes";
+import { COLUMNS } from "~/components/footer";
+import { NAV_LINKS } from "~/components/header";
+import { MARKETING_PILL_ITEMS, PLATFORM_LINKS, PRODUCT_MANIFEST } from "~/lib/nav/manifest";
 
-// Every nav manifest href exists in routes.ts, and every app-shell route has a manifest entry.
+import { findByFile, routePaths, ROUTES } from "./helpers/route-paths";
 
-interface RouteConfigEntry {
-  path?: string;
-  index?: boolean;
-  file?: string;
-  children?: RouteConfigEntry[];
-}
-
-function collectPaths(entries: RouteConfigEntry[], parentPath: string, out: Set<string>): void {
-  for (const entry of entries) {
-    // An index route can also carry a path (prefix() bakes the full relative
-    // path onto every entry it wraps, including its index), so path always
-    // wins when present; a bare index (no path) resolves to its parent's path.
-    let path = parentPath;
-    if (entry.path) {
-      const segment = entry.path.replace(/^\/+|\/+$/g, "");
-      path = parentPath === "" ? `/${segment}` : `${parentPath}/${segment}`;
-      out.add(path);
-    } else if (entry.index) {
-      out.add(parentPath === "" ? "/" : parentPath);
-    }
-    if (entry.children) collectPaths(entry.children, path, out);
-  }
-}
-
-function findByFile(entries: RouteConfigEntry[], file: string): RouteConfigEntry | null {
-  for (const entry of entries) {
-    if (entry.file === file) return entry;
-    if (entry.children) {
-      const found = findByFile(entry.children, file);
-      if (found) return found;
-    }
-  }
-  return null;
-}
-
-// Walks the app-shell subtree, skipping dynamic segments.
+// Every nav href (app manifest, marketing header, footer, section pill) exists in routes.ts, and every
+// app-shell route has a manifest entry.
 
 // Routes intentionally absent from the nav manifest: reached by redirect or
 // one-time flow, never a persistent switcher/platform-link destination.
@@ -49,82 +16,47 @@ const NAV_EXCLUDED_ROUTES = new Set([
   "/recovery/payments/export.csv", // CSV download resource route, not a nav destination
 ]);
 
-function collectNavCandidatePaths(
-  entries: RouteConfigEntry[],
-  parentPath: string,
-  out: Set<string>,
-): void {
-  for (const entry of entries) {
-    let path = parentPath;
-    if (entry.path) {
-      const segment = entry.path.replace(/^\/+|\/+$/g, "");
-      path = parentPath === "" ? `/${segment}` : `${parentPath}/${segment}`;
-      if (!path.includes(":")) out.add(path);
-    } else if (entry.index) {
-      const indexPath = parentPath === "" ? "/" : parentPath;
-      if (!indexPath.includes(":")) out.add(indexPath);
-    }
-    if (entry.children) collectNavCandidatePaths(entry.children, path, out);
-  }
-}
+// Wordmark home link and the auth-state CTAs.
+const HEADER_STATIC_LINKS = ["/", "/login", "/audit", "/console"];
 
-describe("nav manifest matches routes.ts", () => {
-  const realPaths = new Set<string>();
-  collectPaths(routes as unknown as RouteConfigEntry[], "", realPaths);
+const LINK_SOURCES: [string, string[]][] = [
+  [
+    "product manifest",
+    Object.values(PRODUCT_MANIFEST).flatMap((p) => [p.href, ...p.links.map((l) => l.to)]),
+  ],
+  ["platform links", PLATFORM_LINKS.map((l) => l.to)],
+  ["marketing header nav", NAV_LINKS.map((l) => l.to)],
+  ["marketing header static and CTA links", HEADER_STATIC_LINKS],
+  ["footer columns", COLUMNS.flatMap((c) => c.links.map((l) => l.to))],
+  ["section pill", MARKETING_PILL_ITEMS.map((i) => i.to)],
+];
 
-  it("every product manifest href is a real route", () => {
-    for (const product of Object.values(PRODUCT_MANIFEST)) {
-      expect(
-        realPaths.has(product.href),
-        `${product.href} (product: ${product.key}) is not in routes.ts`,
-      ).toBe(true);
-    }
-  });
+describe("nav links match routes.ts", () => {
+  const realPaths = routePaths();
 
-  it("every product manifest sub-link is a real route", () => {
-    for (const product of Object.values(PRODUCT_MANIFEST)) {
-      for (const link of product.links) {
-        expect(
-          realPaths.has(link.to),
-          `${link.to} (product: ${product.key}) is not in routes.ts`,
-        ).toBe(true);
-      }
-    }
-  });
-
-  it("every platform link is a real route", () => {
-    for (const link of PLATFORM_LINKS) {
-      expect(realPaths.has(link.to), `${link.to} is not in routes.ts`).toBe(true);
-    }
+  it.each(LINK_SOURCES)("every %s href is a real route", (_source, hrefs) => {
+    expect(hrefs.length).toBeGreaterThan(0);
+    expect(hrefs.filter((to) => !realPaths.has(to))).toEqual([]);
   });
 
   it("every real app-shell route (minus admin, dynamic segments, and the explicit onboarding exclusion) has a manifest entry", () => {
-    const appShellNode = findByFile(
-      routes as unknown as RouteConfigEntry[],
-      "./layouts/app-shell.tsx",
-    );
+    const appShellNode = findByFile(ROUTES, "./layouts/app-shell.tsx");
     expect(appShellNode).not.toBeNull();
 
-    const candidatePaths = new Set<string>();
-    collectNavCandidatePaths(appShellNode!.children ?? [], "", candidatePaths);
+    const candidatePaths = [...routePaths(appShellNode!.children ?? [])].filter(
+      (p) => !p.includes(":"),
+    );
     // Sanity: this must actually be walking something, or the assertions
     // below pass vacuously if app-shell.tsx ever gets renamed.
-    expect(candidatePaths.size).toBeGreaterThan(5);
+    expect(candidatePaths.length).toBeGreaterThan(5);
 
-    const manifestPaths = new Set<string>([
-      ...Object.values(PRODUCT_MANIFEST).flatMap((product) => [
-        product.href,
-        ...product.links.map((l) => l.to),
-      ]),
-      ...PLATFORM_LINKS.map((link) => link.to),
-    ]);
-
-    for (const path of candidatePaths) {
-      if (NAV_EXCLUDED_ROUTES.has(path)) continue;
-      expect(
-        manifestPaths.has(path),
-        `${path} is a real app-shell route with no manifest entry (add it, or add it to NAV_EXCLUDED_ROUTES with a reason)`,
-      ).toBe(true);
-    }
+    const manifestPaths = new Set([...LINK_SOURCES[0][1], ...LINK_SOURCES[1][1]]);
+    const missing = candidatePaths.filter(
+      (p) => !NAV_EXCLUDED_ROUTES.has(p) && !manifestPaths.has(p),
+    );
+    expect(
+      missing,
+      "real app-shell routes with no manifest entry (add each, or add it to NAV_EXCLUDED_ROUTES with a reason)",
+    ).toEqual([]);
   });
 });

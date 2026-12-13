@@ -6,17 +6,16 @@ const NOW = new Date("2026-07-24T15:30:00.000Z").getTime();
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe("resolvePaymentTimeRangeCutoff", () => {
-  it("'all' has no cutoff", () => {
-    expect(resolvePaymentTimeRangeCutoff("all", NOW)).toBeNull();
-  });
-
-  it("'today' is the start of the current UTC day", () => {
-    expect(resolvePaymentTimeRangeCutoff("today", NOW)).toBe(Date.UTC(2026, 6, 24));
-  });
-
-  it("'7d' / '30d' / '90d' are N days back from now", () => {
-    expect(resolvePaymentTimeRangeCutoff("7d", NOW)).toBe(NOW - 7 * DAY_MS);
-    expect(resolvePaymentTimeRangeCutoff("30d", NOW)).toBe(NOW - 30 * DAY_MS);
-    expect(resolvePaymentTimeRangeCutoff("90d", NOW)).toBe(NOW - 90 * DAY_MS);
-  });
+  it.each([
+    ["all", null],
+    ["today", Date.UTC(2026, 6, 24)],
+    ["7d", NOW - 7 * DAY_MS],
+    ["30d", NOW - 30 * DAY_MS],
+    ["90d", NOW - 90 * DAY_MS],
+  ] as const)(
+    "'%s' cuts off at %s ('today' is the UTC day start, Nd is N days back)",
+    (range, expected) => {
+      expect(resolvePaymentTimeRangeCutoff(range, NOW)).toBe(expected);
+    },
+  );
 });

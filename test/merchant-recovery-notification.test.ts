@@ -101,18 +101,17 @@ describe("a recovery with the toggle NULL sends one email", () => {
 });
 
 describe("the toggle and the recipient gate the send", () => {
-  it("FALSE sends nothing and logs nothing", async () => {
-    seed({ enabled: 0 });
+  it.each([
+    ["a FALSE toggle", { enabled: 0 }, "disabled"],
+    [
+      "no notification email, with no owner fallback,",
+      { notificationEmail: null, enabled: null },
+      "no_recipient",
+    ],
+  ] as const)("%s sends nothing and logs nothing", async (_label, account, reason) => {
+    seed(account);
     const result = await sendRecoveryNotification(env, { accountId: ACCOUNT, failedPaymentId: FP });
-    expect(result).toEqual({ kind: "skipped", reason: "disabled" });
-    expect(harness.sent).toHaveLength(0);
-    expect(sendRows()).toHaveLength(0);
-  });
-
-  it("no notification email means no send, with no owner fallback", async () => {
-    seed({ notificationEmail: null, enabled: null });
-    const result = await sendRecoveryNotification(env, { accountId: ACCOUNT, failedPaymentId: FP });
-    expect(result).toEqual({ kind: "skipped", reason: "no_recipient" });
+    expect(result).toEqual({ kind: "skipped", reason });
     expect(harness.sent).toHaveLength(0);
     expect(sendRows()).toHaveLength(0);
   });

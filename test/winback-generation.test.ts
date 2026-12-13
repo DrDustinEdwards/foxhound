@@ -308,9 +308,12 @@ describe("no win-back email leaves without its resubscribe link", () => {
     });
   }
 
-  it("a cached body linking another step's resubscribe is replaced by the template", async () => {
+  it.each([
+    ["another step's resubscribe", { sequenceId: "wb_1", stepNumber: 2 }],
+    ["another sequence", { sequenceId: "wb_other", stepNumber: 1 }],
+  ])("a cached body linking %s is replaced by the template", async (_label, target) => {
     seedStep(1);
-    const wrong = await resubscribeLink({ sequenceId: "wb_1", stepNumber: 2 });
+    const wrong = await resubscribeLink(target);
     await expectLive(wrong);
     sqlite
       .prepare(
@@ -322,20 +325,5 @@ describe("no win-back email leaves without its resubscribe link", () => {
 
     expect(harness.emailJobs[0].subject).not.toBe("Cached subject");
     expect(jobLinks(harness.emailJobs[0])).not.toContain(wrong);
-  });
-
-  it("a cached body linking another sequence is replaced by the template", async () => {
-    seedStep(1);
-    const wrong = await resubscribeLink({ sequenceId: "wb_other", stepNumber: 1 });
-    await expectLive(wrong);
-    sqlite
-      .prepare(
-        "UPDATE win_back_steps SET ai_subject = 'Cached subject', ai_body_html = ? WHERE id = 'st_1'",
-      )
-      .run(`<p><a href="${wrong}">Reactivate</a></p>`);
-
-    await runWinbackSends(env, NOW);
-
-    expect(harness.emailJobs[0].subject).not.toBe("Cached subject");
   });
 });

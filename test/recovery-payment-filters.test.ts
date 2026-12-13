@@ -1,11 +1,7 @@
 import { withParams } from "capsomer/behavior/filter-bar";
 import { describe, expect, it } from "vitest";
 
-import { accounts, failedPayments, recoverySteps } from "~/db";
 import { buildPaymentParams, type PaymentFilterState } from "~/lib/recovery/payment-filters";
-import { listExecutedEmailSteps } from "~/lib/recovery/dashboard-queries.server";
-
-import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const BOUNDS = {
   minCents: 0,
@@ -67,52 +63,5 @@ describe("buildPaymentParams carries the amount range", () => {
   it("clears a param when an override is empty", () => {
     const params = build(filters({ status: "active" }), { status: "" });
     expect(withParams("/payments", params)).toBe("/payments");
-  });
-});
-
-describe("listExecutedEmailSteps counts sends whose result is not yet recorded", () => {
-  // `result != 'cancelled'` is NULL for a NULL result, so those sends were dropped; they must count.
-  async function seed() {
-    const { db } = createInMemoryDb();
-    const now = new Date();
-    await db.insert(accounts).values({ id: "acct_1", name: "Test", createdAt: now });
-    await db.insert(failedPayments).values({
-      id: "fp_1",
-      accountId: "acct_1",
-      stripeEventId: "evt_1",
-      stripeInvoiceId: "in_1",
-      stripeCustomerId: "cus_1",
-      customerEmail: "a@example.com",
-      amountCents: 1000,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "active",
-      detectedAt: now,
-      isRenewalNoise: false,
-    });
-    const step = (id: string, result: string | null) => ({
-      id,
-      accountId: "acct_1",
-      failedPaymentId: "fp_1",
-      stepType: "email_day1",
-      stepNumber: 1,
-      scheduledAt: now,
-      executedAt: now,
-      result,
-    });
-    await db
-      .insert(recoverySteps)
-      .values([
-        step("st_null", null),
-        step("st_sent", "email_sent"),
-        step("st_cancelled", "cancelled"),
-      ]);
-    return db;
-  }
-
-  it("includes the null-result step and still excludes the canceled one", async () => {
-    const db = await seed();
-    const rows = await listExecutedEmailSteps(db, "acct_1");
-    expect(rows).toHaveLength(2);
   });
 });

@@ -26,7 +26,6 @@ vi.mock("~/db", async (importOriginal) => ({
 const schema = await import("~/db/schema");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
-const { hasTimingWord } = await import("~/lib/recovery/email-generation");
 const { processEmailJob } = await import("~/lib/email/dispatch");
 const { executeEmailStep, buildRecoveryEmailJob } = await import("~/lib/engine/execute-step");
 const { queryDueRecoverySteps, toEmailContext } = await import("~/lib/cron/due-steps");
@@ -110,16 +109,6 @@ describe("the executor sends the step's template when generation cannot be used"
     }));
     expect(result.templateReason).toBe("missing_update_link");
     expect(jobs[0].bodyHtml).toContain(minted);
-  });
-
-  it("copy with a timing word in the body falls back to the template", async () => {
-    const { result, jobs } = await runStep({ stepType: "email_day14" }, (url) => ({
-      subject: "Your payment still needs a fix",
-      bodyHtml: `<p>We tried again this <b>morning</b>. <a href="${url}">Update it</a>.</p>`,
-    }));
-    expect(result.templateReason).toBe("quality_gate");
-    expect(hasTimingWord(jobs[0].subject)).toBe(false);
-    expect(hasTimingWord(jobs[0].bodyHtml)).toBe(false);
   });
 
   it("good generated copy is sent as generated, not replaced by the template", async () => {

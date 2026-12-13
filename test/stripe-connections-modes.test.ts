@@ -20,13 +20,7 @@ function seed() {
 }
 
 describe("stripe_connections: one connection per Stripe account and mode", () => {
-  it("lets a live and a sandbox connection hold the same Stripe account", () => {
-    const connect = seed();
-    connect("c_live", "a1", 1);
-    expect(() => connect("c_sandbox", "a2", 0)).not.toThrow();
-  });
-
-  it("still refuses a second live connection, and a second sandbox one", () => {
+  it("lets a live and a sandbox connection hold one Stripe account, never two live or two sandbox", () => {
     const connect = seed();
     connect("c_live", "a1", 1);
     connect("c_sandbox", "a2", 0);

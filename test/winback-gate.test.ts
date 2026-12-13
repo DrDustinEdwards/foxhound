@@ -114,15 +114,22 @@ function step1OffsetHours(sqlite: ReturnType<typeof createInMemoryDb>["sqlite"])
 }
 
 describe("the win-back gate on every account, end to end", () => {
-  it("with no customer_context row the customer is unflagged, so 4h", async () => {
-    const { sqlite } = await seed({});
-    await processConnectedWebhook({} as Env, deletionEvent("evt_c"), NOW);
-    expect(step1OffsetHours(sqlite)).toBe(WINBACK_UNFLAGGED_STEP1_HOURS);
-  });
-
-  it("flagged winback_priority: keeps the 1h default", async () => {
-    const { sqlite } = await seed({ recommendedAction: WINBACK_PRIORITY_ACTION });
-    await processConnectedWebhook({} as Env, deletionEvent("evt_d"), NOW);
-    expect(step1OffsetHours(sqlite)).toBe(WINBACK_STEP1_HOURS);
+  it.each([
+    [
+      "with no customer_context row the customer is unflagged, so 4h",
+      {},
+      "evt_c",
+      WINBACK_UNFLAGGED_STEP1_HOURS,
+    ],
+    [
+      "flagged winback_priority: keeps the 1h default",
+      { recommendedAction: WINBACK_PRIORITY_ACTION },
+      "evt_d",
+      WINBACK_STEP1_HOURS,
+    ],
+  ])("%s", async (_label, context, eventId, hours) => {
+    const { sqlite } = await seed(context);
+    await processConnectedWebhook({} as Env, deletionEvent(eventId), NOW);
+    expect(step1OffsetHours(sqlite)).toBe(hours);
   });
 });
