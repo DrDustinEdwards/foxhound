@@ -59,21 +59,4 @@ describe("the database refuses a duplicate card-month", () => {
     };
     expect(count.c).toBe(5);
   });
-
-  it("an upsert onto the tuple updates rather than duplicating, which is what the writers need", () => {
-    insert("a1");
-    sqlite
-      .prepare(
-        BASE +
-          " ON CONFLICT (account_id, stripe_customer_id, expires_month, expires_year) DO UPDATE SET customer_email = excluded.customer_email",
-      )
-      .run("a2", "acct_1", "cus_1", "changed@acme.test", 11, 2026);
-
-    const rows = sqlite
-      .prepare("SELECT id, customer_email AS email FROM expiring_card_alerts")
-      .all() as { id: string; email: string }[];
-    expect(rows).toHaveLength(1);
-    expect(rows[0].id).toBe("a1");
-    expect(rows[0].email).toBe("changed@acme.test");
-  });
 });

@@ -64,10 +64,9 @@ async function insertFor(processingPaused: boolean) {
   return db.select().from(schema.billingLineItems).where(eq(schema.billingLineItems.id, "bli_1"));
 }
 
-it("writes the fee line for an eligible account", async () => {
-  expect(await insertFor(false)).toHaveLength(1);
-});
-
-it("writes nothing when the account was paused after the read", async () => {
-  expect(await insertFor(true)).toHaveLength(0);
+it.each([
+  ["writes the fee line for an eligible account", false, 1],
+  ["writes nothing when the account was paused after the read", true, 0],
+])("%s", async (_name, paused, lines) => {
+  expect(await insertFor(paused)).toHaveLength(lines);
 });
