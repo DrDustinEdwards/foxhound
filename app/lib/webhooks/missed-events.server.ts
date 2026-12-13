@@ -118,6 +118,29 @@ interface ConnectionReplay {
   truncated: boolean;
 }
 
+/** The events that open a failed payment or a dispute: each one is a row an install shows. */
+const OPENING_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "invoice.payment_failed",
+  "payment_intent.payment_failed",
+  "charge.dispute.created",
+  "radar.early_fraud_warning.created",
+]);
+
+/** At most `limit` of `events`: the opening events, then the events about the same object (a later payment, a
+ *  dispute update) and the kept successful payments, then the rest, each tier newest first. Exported for its test. */
+export function pickForReplay(events: Stripe.Event[], limit: number): Stripe.Event[] {
+  const objectId = (e: Stripe.Event) => (e.data.object as { id?: string }).id;
+  const opened = new Set(
+    events.filter((e) => OPENING_EVENT_TYPES.has(e.type)).map((e) => objectId(e)),
+  );
+  const tier = (e: Stripe.Event) => {
+    if (OPENING_EVENT_TYPES.has(e.type)) return 0;
+    if (e.type === PAYMENT_SUCCEEDED || opened.has(objectId(e))) return 1;
+    return 2;
+  };
+  return [...events].sort((x, y) => tier(x) - tier(y) || y.created - x.created).slice(0, limit);
+}
+
 /** One connection's unhandled events since `since`, replayed oldest first, at most `limit` of them. Throws when the
  *  connection cannot be read; the callers count that and say nothing more, because the error can carry token detail. */
 async function replayConnectionEvents(
@@ -181,9 +204,11 @@ async function replayConnectionEvents(
     await flush();
   }
 
-  // Each listing is newest first; replay in the order they happened. The account is set because an event read with
-  // the merchant's own token need not carry it, and processConnectedWebhook routes on it.
-  const replayable = unhandled.sort((x, y) => x.created - y.created).slice(0, limit);
+  // Past the cap, keep what makes a payment or dispute show: the failures and disputes, then the events that settle
+  // those, then the rest, newest first in each. A busy account's renewals and customer updates cannot crowd out the
+  // failures an install has to show. Then replay in the order they happened. The account is set because an event
+  // read with the merchant's own token need not carry it, and processConnectedWebhook routes on it.
+  const replayable = pickForReplay(unhandled, limit).sort((x, y) => x.created - y.created);
   out.truncated = unhandled.length > limit;
   await releaseUnroutedClaims(
     env,

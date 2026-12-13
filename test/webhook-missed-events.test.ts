@@ -37,7 +37,7 @@ vi.mock("~/lib/stripe/client", () => ({
 }));
 
 const { executeMoneyWrite } = await import("~/lib/money/execute");
-const { backfillConnection, sweepMissedStripeEvents } =
+const { backfillConnection, pickForReplay, sweepMissedStripeEvents } =
   await import("~/lib/webhooks/missed-events.server");
 
 const STRIPE_X = "acct_stripe_x";
@@ -167,10 +167,25 @@ describe("missed-event sweep", () => {
     const result = await sweepMissedStripeEvents({} as Env, NOW);
 
     expect(result).toMatchObject({ listed: 201, replayed: 200, truncated: true });
-    expect(claims().find((c) => c.id === "evt_newest")).toEqual({
-      id: "evt_newest",
-      account: null,
-    });
+    // Newest first within a tier: the oldest is the one left for the next run, unclaimed.
+    expect(claims().find((c) => c.id === "evt_newest")?.account).toBe(ACCOUNT_A);
+    expect(claims().find((c) => c.id === "evt_199")).toBeUndefined();
+  });
+
+  it("past the cap, keeps the failures and disputes and what settles them ahead of a busy account's other events", () => {
+    const typed = (id: string, type: string, created: number, objectId: string) =>
+      ({ id, type, created, data: { object: { id: objectId } } }) as unknown as Stripe.Event;
+    const noise = Array.from({ length: 300 }, (_, i) =>
+      typed(`evt_n${i}`, "customer.subscription.updated", 5_000 + i, `sub_${i}`),
+    );
+    const failure = typed("evt_fail", "invoice.payment_failed", 10, "in_1");
+    const paidLater = typed("evt_paid", "invoice.payment_succeeded", 20, "in_1");
+    const otherPaid = typed("evt_renewal", "invoice.payment_succeeded", 9_000, "in_2");
+    const dispute = typed("evt_dp", "charge.dispute.created", 30, "dp_1");
+    const kept = pickForReplay([...noise, otherPaid, paidLater, failure, dispute], 3).map(
+      (e) => e.id,
+    );
+    expect(kept.sort()).toEqual(["evt_dp", "evt_fail", "evt_paid"]);
   });
 
   it("lists successful payments last and alone, and keeps only those that could settle a failed one-time payment", async () => {
