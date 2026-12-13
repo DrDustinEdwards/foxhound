@@ -1,6 +1,6 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Box, ContextView } from "@stripe/ui-extension-sdk/ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { PanelDispute } from "../../../app/lib/stripe-app/panel-types";
 import BrandIcon from "../views/brand_icon.svg";
@@ -51,22 +51,30 @@ export function Lines<T extends { id: string }>({
   );
 }
 
-/** The disputes section, shared by the customer and payment panels: each line, and its response to review. */
-export const Disputes = ({
+/** The disputes section, shared by the customer and payment panels: each line, and its response to review. A response
+ *  submitted from here updates its line at once, with no reload. */
+export function Disputes({
   context,
   disputes,
 }: {
   context: ExtensionContextValue;
   disputes: PanelDispute[];
-}) => (
-  <Lines
-    title="Disputes"
-    items={disputes}
-    line={(d) => (
-      <Box key={d.id} css={{ stack: "y", rowGap: "small" }}>
-        <DisputeLine dispute={d} locale={context.userContext.locale} />
-        <DisputeReview context={context} dispute={d} />
-      </Box>
-    )}
-  />
-);
+}) {
+  const [submitted, setSubmitted] = useState<Record<string, PanelDispute>>({});
+  return (
+    <Lines
+      title="Disputes"
+      items={disputes.map((d) => submitted[d.id] ?? d)}
+      line={(d) => (
+        <Box key={d.id} css={{ stack: "y", rowGap: "small" }}>
+          <DisputeLine dispute={d} locale={context.userContext.locale} />
+          <DisputeReview
+            context={context}
+            dispute={d}
+            onSubmitted={(done) => setSubmitted((was) => ({ ...was, [done.id]: done }))}
+          />
+        </Box>
+      )}
+    />
+  );
+}

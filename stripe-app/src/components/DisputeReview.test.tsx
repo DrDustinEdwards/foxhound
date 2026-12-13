@@ -63,6 +63,10 @@ describe("reviewing a dispute response in Stripe", () => {
     expect(calls[3]).toMatchObject({ body: { dispute_id: "d_1" } });
     expect(drawer()).toContainText("Submitted");
     expect(button(wrapper, "Approve and submit")).toBeNull();
+    // The line in the panel says so too, without a reload.
+    drawer().props.setShown!(false);
+    await settle(update);
+    expect(wrapper).toContainText("$99.00 disputed (product not received): Submitted");
   });
 
   it("says why a submission was refused, and keeps the response to try again", async () => {
