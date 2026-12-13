@@ -17,7 +17,7 @@ import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
 /** `expiresAt` is epoch milliseconds. `key` is the place whose key exchanged the code and must refresh it. Sets sealed
  *  before either was kept carry no `key` or `publishableKey`. */
-export interface AppTokens {
+interface AppTokens {
   access: string;
   refresh: string;
   expiresAt: number;

@@ -165,7 +165,8 @@ function refusalOf(plan: Awaited<ReturnType<typeof planLink>>, memberships: Memb
 }
 
 /** A live install joins the person's active account, which they must own, or is held while they name one on
- *  /connect. A test install makes or rejoins a test account of their own. */
+ *  /connect. A test install makes or rejoins a test account of their own. Records the person's ask to link the
+ *  install, or renews the tokens of an install already linked to them. */
 async function forPerson(
   env: Env,
   session: Session,
@@ -174,27 +175,16 @@ async function forPerson(
   publishableKey: string | undefined,
 ): Promise<Response> {
   const memberships = await listMemberships(getDb(env), session.user.id);
-  const active = resolveActiveMembershipFrom(memberships, session.session.activeAccountId ?? null);
+  const activeAccountId = session.session.activeAccountId ?? null;
+  const active = resolveActiveMembershipFrom(memberships, activeAccountId);
   if (install.livemode && !active) {
     return leave("/connect", await holdInstall(env, install, sealed));
   }
   if (install.livemode && active?.role !== MEMBER_ROLE.OWNER) return bounce("owner_required");
-  return askToLink(env, session, memberships, install, sealed, publishableKey);
-}
-
-/** Record the person's ask to link the install, or renew the tokens of an install already linked to them. */
-async function askToLink(
-  env: Env,
-  session: Session,
-  memberships: Membership[],
-  install: AppInstall,
-  sealed: string,
-  publishableKey: string | undefined,
-): Promise<Response> {
   const plan = await requestLink(
     env,
     session.user.id,
-    session.session.activeAccountId ?? null,
+    activeAccountId,
     install,
     sealed,
     session.session.id,
@@ -219,12 +209,10 @@ async function askToLink(
         ),
       )
       .returning({ id: stripeConnections.id });
-    // Back to the app in Stripe, as after any install (docs.stripe.com/stripe-apps/patterns/onboarding-experience).
-    return renewed.length > 0
-      ? leave(appOnboardingUrl(install.stripeAccountId, install.livemode))
-      : bounce("already_connected");
+    if (renewed.length === 0) return bounce("already_connected");
   }
-  // Foxhound's part is done: back to the app in that Stripe account and mode, where Confirm finishes the link.
+  // Back to the app in that Stripe account and mode, as after any install
+  // (docs.stripe.com/stripe-apps/patterns/onboarding-experience), where Confirm finishes a new link.
   return leave(appOnboardingUrl(install.stripeAccountId, install.livemode));
 }
 

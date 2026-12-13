@@ -65,7 +65,7 @@ export async function isRemovableTestAccount(db: Db, accountId: string): Promise
   return rows.length > 0;
 }
 
-export interface RemovableTestAccountDetails {
+interface RemovableTestAccountDetails {
   stripeAccountId: string;
   connected: boolean;
   createdAt: Date | null;
