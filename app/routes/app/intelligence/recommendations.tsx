@@ -1,6 +1,6 @@
 import { Table } from "capsomer/react/table";
-import { Icon, iconCheck } from "capsomer/react/icons";
-import { Link, routerRenderLink } from "capsomer/react/link";
+import { Empty } from "capsomer/react/empty";
+import { routerRenderLink } from "capsomer/react/link";
 import { PageHead } from "capsomer/react/page-head";
 import { Pagination, pageCountOf, pageHref, parsePage } from "capsomer/react/pagination";
 import { Panel } from "capsomer/react/panel";
@@ -15,14 +15,13 @@ import "capsomer/table.css";
 import "~/site-header.css";
 
 import { accountScope } from "~/lib/auth/context";
-import { healthScoreClassName } from "~/lib/intelligence/health-band";
+import { CustomerCell, HealthCell, MrrCell } from "~/components/intelligence-cells";
 import type { RecommendedAction } from "~/lib/intelligence/recommend";
 import {
   listActionableRecommendations,
   RECOMMENDATIONS_PAGE_SIZE,
   type RecommendationRow,
 } from "~/lib/intelligence/recommendations.server";
-import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import type { Route } from "./+types/recommendations";
 import { noindexMeta } from "~/lib/seo/meta";
@@ -76,7 +75,9 @@ export default function IntelligenceRecommendationsPage({ loaderData }: Route.Co
       </div>
 
       {totalCount === 0 ? (
-        <NothingToDo />
+        <Panel>
+          <Empty kind="all-clear" titleAs="h2" title="No action needed right now." flush />
+        </Panel>
       ) : (
         <div className="cap-stack" data-gap="6">
           {SECTIONS.map((section) => {
@@ -103,24 +104,6 @@ export default function IntelligenceRecommendationsPage({ loaderData }: Route.Co
   );
 }
 
-/** The all-clear card: a green tick, its heading and its line, centered. Capsomer's Empty puts the title in a <p>, which would demote the h2, so this is Capsomer's empty markup inside a panel with the heading kept. */
-function NothingToDo() {
-  return (
-    <div className="cap-panel">
-      <div className="cap-panel-body">
-        <div className="cap-empty" data-kind="all-clear" data-flush="">
-          <div className="cap-empty-media" aria-hidden="true">
-            <Icon d={iconCheck} className="fh-icon-40 fh-success" />
-          </div>
-          <div className="cap-empty-header">
-            <h2 className="cap-empty-title">No action needed right now.</h2>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function SectionTable({ section, rows }: { section: Section; rows: RecommendationRow[] }) {
   return (
     <Panel title={section.title} flush>
@@ -141,34 +124,12 @@ function SectionTable({ section, rows }: { section: Section; rows: Recommendatio
         <tbody>
           {rows.map((c) => (
             <tr key={c.stripeCustomerId}>
-              <th scope="row">
-                <Link
-                  className="cap-table-open"
-                  to={`/intelligence/customers/${c.stripeCustomerId}`}
-                >
-                  {c.customerName ?? "(unnamed)"}
-                </Link>
-                <span className="fh-line fh-mono fh-tiny fh-quiet">{c.stripeCustomerId}</span>
-              </th>
+              <CustomerCell id={c.stripeCustomerId} name={c.customerName} />
               <td data-label="Plan">
                 <Pill variant="outline">{c.planName ?? "-"}</Pill>
               </td>
-              <td data-label="MRR" data-num="">
-                <span className="fh-mono">
-                  {c.mrrContributionCents > 0
-                    ? formatMoney(c.mrrContributionCents, c.currency)
-                    : "-"}
-                </span>
-              </td>
-              <td data-label="Health" data-num="">
-                {c.healthScore == null ? (
-                  <span className="fh-mono fh-quiet">-</span>
-                ) : (
-                  <span className={`fh-mono fh-semibold ${healthScoreClassName(c.healthScore)}`}>
-                    {c.healthScore}
-                  </span>
-                )}
-              </td>
+              <MrrCell cents={c.mrrContributionCents} currency={c.currency} />
+              <HealthCell score={c.healthScore} />
               <td data-label="Recommendation">
                 <span className="fh-tiny fh-quiet">
                   {ACTION_LABEL[c.recommendedAction] ?? c.recommendedAction}

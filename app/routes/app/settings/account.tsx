@@ -21,6 +21,7 @@ import {
   type SignInSettings,
 } from "~/components/sign-in-settings";
 import { SettingsLayout } from "capsomer/react/settings-row";
+import { Panel } from "capsomer/react/panel";
 import { routerRenderLink } from "capsomer/react/link";
 import { account as authAccount, getDb, passkey } from "~/db";
 import { accountPost, accountScope } from "~/lib/auth/context";
@@ -333,21 +334,19 @@ export default function AccountSettings({ loaderData, actionData }: Route.Compon
       </div>
 
       <div className="fh-mt-7-5">
-        <section className="cap-panel">
-          <div className="cap-panel-body">
-            <SignedIn userEmail={userEmail} />
-            {isDemo ? null : <ChangeEmail result={result} />}
-            <DangerZone
-              cancelledAt={cancelledAt}
-              isOwner={isOwner}
-              removableTestAccount={
-                removableTestAccount ? { name: account.name, ...removableTestAccount } : null
-              }
-              ownedAccountNames={ownedAccountNames}
-              result={result}
-            />
-          </div>
-        </section>
+        <Panel>
+          <SignedIn userEmail={userEmail} />
+          {isDemo ? null : <ChangeEmail result={result} />}
+          <DangerZone
+            cancelledAt={cancelledAt}
+            isOwner={isOwner}
+            removableTestAccount={
+              removableTestAccount ? { name: account.name, ...removableTestAccount } : null
+            }
+            ownedAccountNames={ownedAccountNames}
+            result={result}
+          />
+        </Panel>
       </div>
     </SettingsLayout>
   );

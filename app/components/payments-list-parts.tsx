@@ -1,4 +1,5 @@
 import { Table } from "capsomer/react/table";
+import { Panel } from "capsomer/react/panel";
 import { relative, toMs, formatDate } from "capsomer/behavior/time";
 import { Icon, iconArrowRight, iconTrendingUp } from "capsomer/react/icons";
 import { Form } from "react-router";
@@ -130,129 +131,124 @@ export function PaymentsTable({
   nowMs: number;
 }) {
   return (
-    <div className="cap-panel">
-      <div className="cap-panel-body" data-flush="">
-        <Table caption="Payments" captionHidden reflow="medium">
-          <thead>
-            <tr>
-              {/* No select boxes in the demo; the 405 middleware is the boundary. */}
-              {!isDemo ? (
-                <th scope="col">
-                  <label className="cap-check">
-                    <input
-                      type="checkbox"
-                      checked={headerChecked}
-                      onChange={() => setSelected(toggleAllVisible(selected, rows))}
-                    />
-                    <span className="cap-sr-only">Select all payments</span>
-                  </label>
+    <Panel flush>
+      <Table caption="Payments" captionHidden reflow="medium">
+        <thead>
+          <tr>
+            {/* No select boxes in the demo; the 405 middleware is the boundary. */}
+            {!isDemo ? (
+              <th scope="col">
+                <label className="cap-check">
+                  <input
+                    type="checkbox"
+                    checked={headerChecked}
+                    onChange={() => setSelected(toggleAllVisible(selected, rows))}
+                  />
+                  <span className="cap-sr-only">Select all payments</span>
+                </label>
+              </th>
+            ) : null}
+            <th scope="col">Customer</th>
+            <th scope="col">Amount</th>
+            <th scope="col">Decline</th>
+            <th scope="col">Steps</th>
+            <th scope="col">Status</th>
+            <th scope="col">Detected</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => {
+            const name = customerLine(p.customerName, p.customerEmail);
+            const isSelected = selected.has(p.id);
+            return (
+              <tr key={p.id} data-state={isSelected ? "selected" : undefined}>
+                {!isDemo ? (
+                  <td>
+                    <label className="cap-check">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => setSelected(toggleOne(selected, p.id))}
+                      />
+                      <span className="cap-sr-only">Select payment from {name}</span>
+                    </label>
+                  </td>
+                ) : null}
+                <th scope="row">
+                  <span className="fh-payments-name">
+                    <Link className="cap-table-open" to={`${BASE}/${p.id}`}>
+                      {name}
+                    </Link>
+                    {p.outreach ? (
+                      <Icon
+                        d={iconTrendingUp}
+                        className="fh-icon-12 fh-icon-fine fh-brand"
+                        label="Intelligence: personal outreach recommended"
+                      />
+                    ) : null}
+                    {p.priorFailures > 0 ? (
+                      <Pill tone="warn">{p.priorFailures + 1}x failure</Pill>
+                    ) : null}
+                    {p.hasNote ? <Pill>note</Pill> : null}
+                  </span>
+                  <PaymentSubLines payment={p} spaced />
                 </th>
-              ) : null}
-              <th scope="col">Customer</th>
-              <th scope="col">Amount</th>
-              <th scope="col">Decline</th>
-              <th scope="col">Steps</th>
-              <th scope="col">Status</th>
-              <th scope="col">Detected</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((p) => {
-              const name = customerLine(p.customerName, p.customerEmail);
-              const isSelected = selected.has(p.id);
-              return (
-                <tr key={p.id} data-state={isSelected ? "selected" : undefined}>
-                  {!isDemo ? (
-                    <td>
-                      <label className="cap-check">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => setSelected(toggleOne(selected, p.id))}
-                        />
-                        <span className="cap-sr-only">Select payment from {name}</span>
-                      </label>
-                    </td>
+                <td data-label="Amount">
+                  <span className="fh-nowrap fh-mono fh-small fh-brand">
+                    {formatMoney(p.amountCents, p.currency)}
+                  </span>
+                </td>
+                <td data-label="Decline">
+                  <Pill variant="outline">{declineWord(p.declineCategory)}</Pill>
+                  {p.declineCode ? (
+                    <span className="fh-mt-1 fh-line fh-mono fh-tiny fh-break fh-quiet">
+                      {p.declineCode}
+                    </span>
                   ) : null}
-                  <th scope="row">
-                    <span className="fh-payments-name">
-                      <Link className="cap-table-open" to={`${BASE}/${p.id}`}>
-                        {name}
-                      </Link>
-                      {p.outreach ? (
-                        <Icon
-                          d={iconTrendingUp}
-                          className="fh-icon-12 fh-icon-fine fh-brand"
-                          label="Intelligence: personal outreach recommended"
-                        />
-                      ) : null}
-                      {p.priorFailures > 0 ? (
-                        <Pill tone="warn">{p.priorFailures + 1}x failure</Pill>
-                      ) : null}
-                      {p.hasNote ? <Pill>note</Pill> : null}
-                    </span>
-                    <PaymentSubLines payment={p} spaced />
-                  </th>
-                  <td data-label="Amount">
-                    <span className="fh-nowrap fh-mono fh-small fh-brand">
-                      {formatMoney(p.amountCents, p.currency)}
-                    </span>
-                  </td>
-                  <td data-label="Decline">
-                    <Pill variant="outline">{declineWord(p.declineCategory)}</Pill>
-                    {p.declineCode ? (
-                      <span className="fh-mt-1 fh-line fh-mono fh-tiny fh-break fh-quiet">
-                        {p.declineCode}
+                </td>
+                <td data-label="Steps">
+                  <span
+                    className={`fh-mono fh-tiny ${p.steps.completed > 0 ? "fh-text" : "fh-quiet"}`}
+                  >
+                    {p.steps.completed}/{p.steps.total}
+                  </span>
+                  {p.steps.next ? (
+                    <span className="fh-mt-1 fh-line fh-tiny fh-brand">Next: {p.steps.next}</span>
+                  ) : null}
+                  {p.heldNote ? (
+                    <span className="fh-mt-1 fh-line fh-tiny fh-quiet">{p.heldNote}</span>
+                  ) : null}
+                </td>
+                <td data-label="Status">
+                  <FailedPaymentStatusPill status={p.status} held={Boolean(p.heldNote)} />
+                </td>
+                <td data-label="Detected">
+                  <span className="fh-payments-amount">
+                    <span className="fh-tiny fh-quiet">
+                      <span className="fh-line fh-nowrap">
+                        {relative(toMs(p.detectedAt), nowMs, "UTC")}
                       </span>
-                    ) : null}
-                  </td>
-                  <td data-label="Steps">
-                    <span
-                      className={`fh-mono fh-tiny ${p.steps.completed > 0 ? "fh-text" : "fh-quiet"}`}
+                      <span className="fh-mt-1 fh-line fh-nowrap">
+                        {formatDate(p.detectedAt, { style: "medium" })}
+                      </span>
+                    </span>
+                    <Link
+                      to={`${BASE}/${p.id}`}
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className="fh-payments-open fh-nowrap fh-mono fh-tiny fh-quiet"
                     >
-                      {p.steps.completed}/{p.steps.total}
-                    </span>
-                    {p.steps.next ? (
-                      <span className="fh-mt-1 fh-line fh-tiny fh-brand">Next: {p.steps.next}</span>
-                    ) : null}
-                    {p.heldNote ? (
-                      <span className="fh-mt-1 fh-line fh-tiny fh-quiet">{p.heldNote}</span>
-                    ) : null}
-                  </td>
-                  <td data-label="Status">
-                    <FailedPaymentStatusPill status={p.status} held={Boolean(p.heldNote)} />
-                  </td>
-                  <td data-label="Detected">
-                    <span className="fh-payments-amount">
-                      <span className="fh-tiny fh-quiet">
-                        <span className="fh-line fh-nowrap">
-                          {relative(toMs(p.detectedAt), nowMs, "UTC")}
-                        </span>
-                        <span className="fh-mt-1 fh-line fh-nowrap">
-                          {formatDate(p.detectedAt, { style: "medium" })}
-                        </span>
-                      </span>
-                      <Link
-                        to={`${BASE}/${p.id}`}
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        className="fh-payments-open fh-nowrap fh-mono fh-tiny fh-quiet"
-                      >
-                        View{" "}
-                        <Icon
-                          d={iconArrowRight}
-                          className="fh-icon-13 fh-icon-fine fh-inline-icon"
-                        />
-                      </Link>
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
-      </div>
-    </div>
+                      View{" "}
+                      <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-inline-icon" />
+                    </Link>
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
+    </Panel>
   );
 }
 

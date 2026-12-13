@@ -1,5 +1,6 @@
 import { formatDate } from "capsomer/behavior/time";
 import { routerRenderLink, ButtonLink } from "capsomer/react/link";
+import { Panel } from "capsomer/react/panel";
 import { useEffect, useId, useState } from "react";
 import { data, redirect, useNavigation } from "react-router";
 import { Alert } from "capsomer/react/banner";
@@ -180,104 +181,102 @@ function StripeSection({
   };
 
   return (
-    <section className="cap-panel">
-      <div className="cap-panel-body">
-        {feedback?.kind === "warning" ? (
-          <div className="fh-mb-4">
-            <Alert tone="warn">{feedback.message}</Alert>
-          </div>
-        ) : null}
+    <Panel>
+      {feedback?.kind === "warning" ? (
+        <div className="fh-mb-4">
+          <Alert tone="warn">{feedback.message}</Alert>
+        </div>
+      ) : null}
 
-        {isOwner ? null : (
-          <p className="fh-small fh-soft">Only the account owner can add or disconnect accounts.</p>
-        )}
+      {isOwner ? null : (
+        <p className="fh-small fh-soft">Only the account owner can add or disconnect accounts.</p>
+      )}
 
-        {connections.length === 0 ? (
-          <div className="fh-setting-row">
-            <p className="fh-small fh-text">No Stripe account connected</p>
-            <ButtonLink href="/connect" variant="primary">
-              Connect Stripe
-            </ButtonLink>
-          </div>
-        ) : (
-          <div className="cap-stack" data-gap="4">
-            {connections.map((conn) => {
-              const isConfirming = confirmingId === conn.id;
-              const isDisconnecting = runningId === conn.id;
-              const label = conn.name || conn.stripeUserId;
-              const connected = connectedLabel(conn.connectedAt);
-              return (
-                <div key={conn.id} className="cap-panel" data-size="sm">
-                  <div className="cap-panel-body">
-                    <div className="fh-setting-row">
-                      <div>
-                        <div className="fh-mb-1 fh-small fh-text">{label}</div>
-                        {connected ? <div className="fh-tiny fh-quiet">{connected}</div> : null}
-                      </div>
-                      {isOwner ? (
-                        <div className="cap-cluster" data-gap="3">
-                          <DemoForm method="post">
-                            <input type="hidden" name="_action" value="disconnect-stripe" />
-                            <input type="hidden" name="connectionId" value={conn.id} />
-                            <Button
-                              id={buttonId(conn.id)}
-                              variant={isConfirming ? "danger" : "default"}
-                              pending={isDisconnecting}
-                              onClick={(e) =>
-                                // ALWAYS type="button". React re-renders inside the
-                                // click, before the browser's default action, so a
-                                // type that flipped to "submit" would post on the
-                                // very press that opens the confirm. The handler
-                                // bound to this press decides, and only a press
-                                // made while confirming submits this row's form.
-                                isConfirming
-                                  ? e.currentTarget.form?.requestSubmit()
-                                  : setAsked({ id: conn.id, under: result })
-                              }
-                            >
-                              {isDisconnecting
-                                ? "Disconnecting..."
-                                : isConfirming
-                                  ? "Yes, disconnect Stripe"
-                                  : "Disconnect Stripe"}
-                            </Button>
-                          </DemoForm>
-                          {isConfirming && !isDisconnecting ? (
-                            <Button onClick={() => keep(conn.id)}>Keep connected</Button>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <p className="fh-tiny fh-quiet">
-                          Only the account owner can disconnect Stripe.
-                        </p>
-                      )}
+      {connections.length === 0 ? (
+        <div className="fh-setting-row">
+          <p className="fh-small fh-text">No Stripe account connected</p>
+          <ButtonLink href="/connect" variant="primary">
+            Connect Stripe
+          </ButtonLink>
+        </div>
+      ) : (
+        <div className="cap-stack" data-gap="4">
+          {connections.map((conn) => {
+            const isConfirming = confirmingId === conn.id;
+            const isDisconnecting = runningId === conn.id;
+            const label = conn.name || conn.stripeUserId;
+            const connected = connectedLabel(conn.connectedAt);
+            return (
+              <div key={conn.id} className="cap-panel" data-size="sm">
+                <div className="cap-panel-body">
+                  <div className="fh-setting-row">
+                    <div>
+                      <div className="fh-mb-1 fh-small fh-text">{label}</div>
+                      {connected ? <div className="fh-tiny fh-quiet">{connected}</div> : null}
                     </div>
-                    {conn.healthWarning?.length ? (
-                      <div className="fh-mt-4">
-                        <Alert
-                          tone="warn"
-                          title="Your Stripe account needs attention."
-                          action={
-                            <ButtonLink href={STRIPE_DASHBOARD_URL} away newTab>
-                              Open Stripe dashboard
-                            </ButtonLink>
-                          }
-                        >
-                          {conn.healthWarning.join(" ")}
-                        </Alert>
+                    {isOwner ? (
+                      <div className="cap-cluster" data-gap="3">
+                        <DemoForm method="post">
+                          <input type="hidden" name="_action" value="disconnect-stripe" />
+                          <input type="hidden" name="connectionId" value={conn.id} />
+                          <Button
+                            id={buttonId(conn.id)}
+                            variant={isConfirming ? "danger" : "default"}
+                            pending={isDisconnecting}
+                            onClick={(e) =>
+                              // ALWAYS type="button". React re-renders inside the
+                              // click, before the browser's default action, so a
+                              // type that flipped to "submit" would post on the
+                              // very press that opens the confirm. The handler
+                              // bound to this press decides, and only a press
+                              // made while confirming submits this row's form.
+                              isConfirming
+                                ? e.currentTarget.form?.requestSubmit()
+                                : setAsked({ id: conn.id, under: result })
+                            }
+                          >
+                            {isDisconnecting
+                              ? "Disconnecting..."
+                              : isConfirming
+                                ? "Yes, disconnect Stripe"
+                                : "Disconnect Stripe"}
+                          </Button>
+                        </DemoForm>
+                        {isConfirming && !isDisconnecting ? (
+                          <Button onClick={() => keep(conn.id)}>Keep connected</Button>
+                        ) : null}
                       </div>
-                    ) : null}
+                    ) : (
+                      <p className="fh-tiny fh-quiet">
+                        Only the account owner can disconnect Stripe.
+                      </p>
+                    )}
                   </div>
+                  {conn.healthWarning?.length ? (
+                    <div className="fh-mt-4">
+                      <Alert
+                        tone="warn"
+                        title="Your Stripe account needs attention."
+                        action={
+                          <ButtonLink href={STRIPE_DASHBOARD_URL} away newTab>
+                            Open Stripe dashboard
+                          </ButtonLink>
+                        }
+                      >
+                        {conn.healthWarning.join(" ")}
+                      </Alert>
+                    </div>
+                  ) : null}
                 </div>
-              );
-            })}
-            <div className="fh-stripe-foot">
-              <ButtonLink href={ADD_ACCOUNT_PATH}>Add Stripe account</ButtonLink>
-            </div>
+              </div>
+            );
+          })}
+          <div className="fh-stripe-foot">
+            <ButtonLink href={ADD_ACCOUNT_PATH}>Add Stripe account</ButtonLink>
           </div>
-        )}
-      </div>
-    </section>
+        </div>
+      )}
+    </Panel>
   );
 }
 

@@ -235,44 +235,42 @@ function HeaderCard({
     },
   ];
   return (
-    <div className="cap-panel">
-      <div className="cap-panel-body">
-        <div className="fh-customer-top">
-          <div className="cap-shrink">
-            <h1 className="fh-title fh-semibold fh-text">{customer.customerName ?? "(no name)"}</h1>
-            <p className="fh-mt-2 fh-break fh-mono fh-small fh-quiet">
-              {customer.customerEmail ?? "-"} ·{" "}
-              <span className="fh-quiet">{customer.stripeCustomerId}</span>
-            </p>
-          </div>
-          <div className="fh-customer-score-row">
-            {/* Capsomer's pill markup rather than its Pill component, which adds a status glyph to any toned pill; a plan is not a status. The plan's name, else the tier's word. */}
-            <span className="cap-pill" data-tone={pill.tone} data-variant="outline">
-              {customer.currentPlanName ?? pill.label}
-            </span>
-            <span className="fh-mono fh-body fh-text">
-              {/* Any value, zero included, as "$X/mo"; "-" only when there is none. */}
-              {customer.mrrContributionCents != null
-                ? `${formatMoney(customer.mrrContributionCents, customer.currency)}/mo`
-                : "-"}
-            </span>
-          </div>
+    <Panel>
+      <div className="fh-customer-top">
+        <div className="cap-shrink">
+          <h1 className="fh-title fh-semibold fh-text">{customer.customerName ?? "(no name)"}</h1>
+          <p className="fh-mt-2 fh-break fh-mono fh-small fh-quiet">
+            {customer.customerEmail ?? "-"} ·{" "}
+            <span className="fh-quiet">{customer.stripeCustomerId}</span>
+          </p>
         </div>
-        {/* A planned change or cancellation from the customer's Stripe
-            subscription schedule or cancel_at, beside what they pay now. */}
-        {customer.scheduled ? (
-          <p className="fh-mt-4 fh-right fh-small fh-soft">{customer.scheduled}</p>
-        ) : null}
-        <dl className="fh-customer-stats">
-          {stats.map((s) => (
-            <div key={s.label}>
-              <dt className="fh-tiny fh-quiet fh-caps">{s.label}</dt>
-              <dd className="fh-mt-2 fh-mono fh-small fh-text">{s.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="fh-customer-score-row">
+          {/* Capsomer's pill markup rather than its Pill component, which adds a status glyph to any toned pill; a plan is not a status. The plan's name, else the tier's word. */}
+          <span className="cap-pill" data-tone={pill.tone} data-variant="outline">
+            {customer.currentPlanName ?? pill.label}
+          </span>
+          <span className="fh-mono fh-body fh-text">
+            {/* Any value, zero included, as "$X/mo"; "-" only when there is none. */}
+            {customer.mrrContributionCents != null
+              ? `${formatMoney(customer.mrrContributionCents, customer.currency)}/mo`
+              : "-"}
+          </span>
+        </div>
       </div>
-    </div>
+      {/* A planned change or cancellation from the customer's Stripe
+          subscription schedule or cancel_at, beside what they pay now. */}
+      {customer.scheduled ? (
+        <p className="fh-mt-4 fh-right fh-small fh-soft">{customer.scheduled}</p>
+      ) : null}
+      <dl className="fh-customer-stats">
+        {stats.map((s) => (
+          <div key={s.label}>
+            <dt className="fh-tiny fh-quiet fh-caps">{s.label}</dt>
+            <dd className="fh-mt-2 fh-mono fh-small fh-text">{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
   );
 }
 

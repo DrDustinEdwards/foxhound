@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { data, useNavigation } from "react-router";
 import { SaveBar } from "capsomer/react/save-bar";
+import { Panel } from "capsomer/react/panel";
 import { Segmented } from "capsomer/react/segmented";
 import { Switch } from "capsomer/react/switch";
 import "capsomer/segmented.css";
@@ -66,46 +67,44 @@ export default function AuditSettings({ loaderData, actionData }: Route.Componen
     <SettingsLayout renderLink={routerRenderLink} title="Audit">
       <DemoForm method="post">
         <div className="fh-mb-5">
-          <div className="cap-panel">
-            <div className="cap-panel-body">
-              <div className="fh-shrink">
-                <div className="fh-mb-1 fh-small fh-text" aria-hidden="true">
-                  Lookback period
-                </div>
-                <Segmented
-                  legend={<span className="cap-sr-only">Lookback period</span>}
-                  name="audit_lookback_days"
-                  value={lookbackDays}
-                  onChange={setLookbackDays}
-                  options={LOOKBACK_OPTIONS.map((n) => ({
-                    value: String(n),
-                    label: `${n} days`,
-                  }))}
-                />
+          <Panel>
+            <div className="fh-shrink">
+              <div className="fh-mb-1 fh-small fh-text" aria-hidden="true">
+                Lookback period
               </div>
-
-              <div className="fh-audit-switch">
-                <div className="fh-pr-5">
-                  <div className="fh-mb-1 fh-small fh-text" aria-hidden="true">
-                    Monthly audit digest
-                  </div>
-                  <p id={digestHelp} className="fh-tiny fh-quiet">
-                    Monthly, on the 1st. No extra charge.
-                  </p>
-                </div>
-                {/* Unchecked posts nothing, which the action reads as off, so
-                    the form works with no script as well. */}
-                <Switch
-                  label={<span className="cap-sr-only">Monthly audit digest</span>}
-                  name="audit_auto_run"
-                  value="true"
-                  checked={autoRun}
-                  onCheckedChange={setAutoRun}
-                  aria-describedby={digestHelp}
-                />
-              </div>
+              <Segmented
+                legend={<span className="cap-sr-only">Lookback period</span>}
+                name="audit_lookback_days"
+                value={lookbackDays}
+                onChange={setLookbackDays}
+                options={LOOKBACK_OPTIONS.map((n) => ({
+                  value: String(n),
+                  label: `${n} days`,
+                }))}
+              />
             </div>
-          </div>
+
+            <div className="fh-audit-switch">
+              <div className="fh-pr-5">
+                <div className="fh-mb-1 fh-small fh-text" aria-hidden="true">
+                  Monthly audit digest
+                </div>
+                <p id={digestHelp} className="fh-tiny fh-quiet">
+                  Monthly, on the 1st. No extra charge.
+                </p>
+              </div>
+              {/* Unchecked posts nothing, which the action reads as off, so
+                  the form works with no script as well. */}
+              <Switch
+                label={<span className="cap-sr-only">Monthly audit digest</span>}
+                name="audit_auto_run"
+                value="true"
+                checked={autoRun}
+                onCheckedChange={setAutoRun}
+                aria-describedby={digestHelp}
+              />
+            </div>
+          </Panel>
         </div>
 
         <SaveBar

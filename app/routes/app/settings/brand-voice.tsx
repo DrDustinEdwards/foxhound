@@ -158,15 +158,13 @@ export default function BrandVoiceSettings({ loaderData, actionData }: Route.Com
     <SettingsLayout renderLink={routerRenderLink} title="Brand voice">
       <DemoForm method="post">
         <input type="hidden" name="connectionId" value={connectionId ?? ""} />
-        <section className="cap-panel">
-          <div className="cap-panel-body">
-            <div>
-              {CATEGORY_VOICE_ROWS.map((row, i) => (
-                <CategoryVoice key={row.key} row={row} stored={stored[row.key]} first={i === 0} />
-              ))}
-            </div>
+        <Panel>
+          <div>
+            {CATEGORY_VOICE_ROWS.map((row, i) => (
+              <CategoryVoice key={row.key} row={row} stored={stored[row.key]} first={i === 0} />
+            ))}
           </div>
-        </section>
+        </Panel>
 
         <div className="fh-mt-6">
           <Panel

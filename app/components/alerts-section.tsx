@@ -61,122 +61,118 @@ export function AlertsSection({
       </div>
 
       <div className="fh-mb-6">
-        <div className="cap-panel">
-          <div className="cap-panel-body">
-            {rowError ? (
-              <div className="fh-alerts-banner">
-                <Alert tone="crit">{rowError}</Alert>
-              </div>
-            ) : null}
-
-            {/* Each block here has min-width 0: Capsomer's panel body is a grid,
-                and a wide table would push the card past the column. */}
-            <div className="fh-alerts-banner-row fh-small">
-              <p className="fh-soft">
-                {plural(alerts.length, "alert")} configured
-                {notificationEmail ? (
-                  <span className="fh-quiet"> · email goes to {notificationEmail}</span>
-                ) : null}
-              </p>
-              {creating ? (
-                // The button stays on screen, disabled while the form is open; Capsomer's Button says why it is disabled.
-                <div className="cap-cluster" data-gap="3">
-                  <Button variant="primary" disabledReason="The form is open below.">
-                    Create alert
-                  </Button>
-                </div>
-              ) : (
-                // A GET form, so the form opens with no script as well.
-                <Form method="get">
-                  <input type="hidden" name="new" value="1" />
-                  <Button type="submit" variant="primary">
-                    Create alert
-                  </Button>
-                </Form>
-              )}
+        <Panel>
+          {rowError ? (
+            <div className="fh-alerts-banner">
+              <Alert tone="crit">{rowError}</Alert>
             </div>
+          ) : null}
 
-            {alerts.length === 0 && !creating ? (
-              <p className="fh-alerts-empty fh-center fh-small fh-quiet">No alerts yet.</p>
-            ) : null}
-
-            {alerts.length > 0 ? (
-              <div className="fh-alerts-table">
-                <Table caption="Alerts" captionHidden reflow="medium">
-                  <thead>
-                    <tr>
-                      <th scope="col">Label</th>
-                      <th scope="col">Metric</th>
-                      <th scope="col">Condition</th>
-                      <th scope="col">Channel</th>
-                      <th scope="col">Last triggered</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" data-num="">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {alerts.map((a) => {
-                      const condition = alertConditionLabel(
-                        a.metric,
-                        a.direction,
-                        a.thresholdValue,
-                        currency,
-                      );
-                      return (
-                        <tr key={a.id}>
-                          <td>{a.label ?? "-"}</td>
-                          <td data-label="Metric">
-                            <span className="fh-quiet">{alertMetricLabel(a.metric)}</span>
-                          </td>
-                          <td data-label="Condition">{condition}</td>
-                          <td data-label="Channel">
-                            <span className="fh-caps-fine fh-mono fh-tiny fh-quiet">
-                              {a.channel}
-                            </span>
-                          </td>
-                          <td data-label="Last triggered">
-                            <span className="fh-mono fh-quiet">
-                              {formatDate(a.lastTriggeredAt, { style: "medium" }) ?? "Never"}
-                            </span>
-                          </td>
-                          <td data-label="Status">
-                            <AlertSwitch
-                              id={a.id}
-                              enabled={a.enabled}
-                              name={a.label ?? condition}
-                              busy={busy}
-                            />
-                          </td>
-                          <td data-label="Actions" data-num="">
-                            <DemoForm method="post">
-                              <input type="hidden" name="_action" value="delete" />
-                              <input type="hidden" name="alertId" value={a.id} />
-                              <Button type="submit" size="sm" pending={busy}>
-                                Delete alert
-                              </Button>
-                            </DemoForm>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </Table>
-              </div>
-            ) : null}
-
+          {/* Each block here has min-width 0: Capsomer's panel body is a grid,
+              and a wide table would push the card past the column. */}
+          <div className="fh-alerts-banner-row fh-small">
+            <p className="fh-soft">
+              {plural(alerts.length, "alert")} configured
+              {notificationEmail ? (
+                <span className="fh-quiet"> · email goes to {notificationEmail}</span>
+              ) : null}
+            </p>
             {creating ? (
-              <CreateAlertForm
-                busy={busy}
-                error={createError}
-                initialMetric={params.get("metric")}
-                hasSlack={hasSlack}
-                currency={currency}
-              />
-            ) : null}
+              // The button stays on screen, disabled while the form is open; Capsomer's Button says why it is disabled.
+              <div className="cap-cluster" data-gap="3">
+                <Button variant="primary" disabledReason="The form is open below.">
+                  Create alert
+                </Button>
+              </div>
+            ) : (
+              // A GET form, so the form opens with no script as well.
+              <Form method="get">
+                <input type="hidden" name="new" value="1" />
+                <Button type="submit" variant="primary">
+                  Create alert
+                </Button>
+              </Form>
+            )}
           </div>
-        </div>
+
+          {alerts.length === 0 && !creating ? (
+            <p className="fh-alerts-empty fh-center fh-small fh-quiet">No alerts yet.</p>
+          ) : null}
+
+          {alerts.length > 0 ? (
+            <div className="fh-alerts-table">
+              <Table caption="Alerts" captionHidden reflow="medium">
+                <thead>
+                  <tr>
+                    <th scope="col">Label</th>
+                    <th scope="col">Metric</th>
+                    <th scope="col">Condition</th>
+                    <th scope="col">Channel</th>
+                    <th scope="col">Last triggered</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" data-num="">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {alerts.map((a) => {
+                    const condition = alertConditionLabel(
+                      a.metric,
+                      a.direction,
+                      a.thresholdValue,
+                      currency,
+                    );
+                    return (
+                      <tr key={a.id}>
+                        <td>{a.label ?? "-"}</td>
+                        <td data-label="Metric">
+                          <span className="fh-quiet">{alertMetricLabel(a.metric)}</span>
+                        </td>
+                        <td data-label="Condition">{condition}</td>
+                        <td data-label="Channel">
+                          <span className="fh-caps-fine fh-mono fh-tiny fh-quiet">{a.channel}</span>
+                        </td>
+                        <td data-label="Last triggered">
+                          <span className="fh-mono fh-quiet">
+                            {formatDate(a.lastTriggeredAt, { style: "medium" }) ?? "Never"}
+                          </span>
+                        </td>
+                        <td data-label="Status">
+                          <AlertSwitch
+                            id={a.id}
+                            enabled={a.enabled}
+                            name={a.label ?? condition}
+                            busy={busy}
+                          />
+                        </td>
+                        <td data-label="Actions" data-num="">
+                          <DemoForm method="post">
+                            <input type="hidden" name="_action" value="delete" />
+                            <input type="hidden" name="alertId" value={a.id} />
+                            <Button type="submit" size="sm" pending={busy}>
+                              Delete alert
+                            </Button>
+                          </DemoForm>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </div>
+          ) : null}
+
+          {creating ? (
+            <CreateAlertForm
+              busy={busy}
+              error={createError}
+              initialMetric={params.get("metric")}
+              hasSlack={hasSlack}
+              currency={currency}
+            />
+          ) : null}
+        </Panel>
       </div>
 
       <div className="fh-mb-6">

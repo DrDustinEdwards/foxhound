@@ -1,11 +1,12 @@
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { percent } from "capsomer/behavior/meter";
 import { Table } from "capsomer/react/table";
-import { Link } from "capsomer/react/link";
+import { Empty } from "capsomer/react/empty";
 import { ChartFrame } from "capsomer/react/chart-frame";
 import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { Pill } from "capsomer/react/status";
+import "capsomer/empty.css";
 import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
@@ -14,11 +15,8 @@ import "capsomer/table.css";
 import "~/components/charts.css";
 import { accountScope } from "~/lib/auth/context";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, PREDICTION_HORIZON_DAYS } from "~/lib/constants";
-import {
-  healthScoreClassName,
-  WATCH_CEILING,
-  type HealthScoreBand,
-} from "~/lib/intelligence/health-band";
+import { WATCH_CEILING, type HealthScoreBand } from "~/lib/intelligence/health-band";
+import { CustomerCell, HealthCell, MrrCell } from "~/components/intelligence-cells";
 import { drawChurnRate, type ChurnRatePointLike } from "~/lib/intelligence/churn";
 import { getChurnView } from "~/lib/intelligence/trends.server";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
@@ -83,12 +81,7 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
       ) : null}
 
       {view.scoredCustomerCount === 0 ? (
-        // Capsomer's Empty puts its title in a <p>, which would demote the h2, so this is its markup with the h2.
-        <div className="cap-empty" data-kind="nothing-yet">
-          <div className="cap-empty-header">
-            <h2 className="cap-empty-title">Health scores are being calculated.</h2>
-          </div>
-        </div>
+        <Empty kind="nothing-yet" titleAs="h2" title="Health scores are being calculated." />
       ) : (
         <>
           <div className="fh-churn-bands">
@@ -133,35 +126,12 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
                 <tbody>
                   {view.topHighRisk.map((row) => (
                     <tr key={row.stripeCustomerId}>
-                      <th scope="row">
-                        <Link
-                          className="cap-table-open"
-                          to={`/intelligence/customers/${row.stripeCustomerId}`}
-                        >
-                          {row.customerName ?? "(unnamed)"}
-                        </Link>
-                        <span className="fh-line fh-mono fh-tiny fh-quiet">
-                          {row.stripeCustomerId}
-                        </span>
-                      </th>
+                      <CustomerCell id={row.stripeCustomerId} name={row.customerName} />
                       <td data-label="Plan">
                         <Pill variant="outline">{row.currentPlanName ?? "-"}</Pill>
                       </td>
-                      <td data-label="Health" data-num="">
-                        {/* Toned from the score rather than hardcoded red: the
-                              query pre-filters to the high-risk band today, but a
-                              widened predicate should not leave the color lying. */}
-                        <span
-                          className={`fh-mono fh-semibold ${healthScoreClassName(row.healthScore)}`}
-                        >
-                          {row.healthScore}
-                        </span>
-                      </td>
-                      <td data-label="MRR" data-num="" className="fh-mono">
-                        {row.mrrContributionCents > 0
-                          ? formatMoney(row.mrrContributionCents, currency)
-                          : "-"}
-                      </td>
+                      <HealthCell score={row.healthScore} />
+                      <MrrCell cents={row.mrrContributionCents} currency={currency} />
                     </tr>
                   ))}
                 </tbody>

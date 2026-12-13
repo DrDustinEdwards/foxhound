@@ -2,6 +2,7 @@ import { countText } from "capsomer/content";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Form, useNavigate } from "react-router";
 import { ButtonLink, Link } from "capsomer/react/link";
+import { Panel } from "capsomer/react/panel";
 import { FilterBar, isFiltered } from "capsomer/react/filter-bar";
 import { RangeSlider } from "capsomer/react/range-slider";
 import { Segmented } from "capsomer/react/segmented";
@@ -87,143 +88,141 @@ export function PaymentsFilters({
 
   return (
     <>
-      <div className="cap-panel">
-        <div className="cap-panel-body">
-          <FilterBar
-            label="Filter payments"
-            Form={Form}
-            live
-            className="fh-filter-panel"
-            onSubmit={onFilterSubmit}
-            count={countText(resultCount, resultCount, { noun: "result", plural: "results" })}
-            clearHref={hasActiveFilters ? clearHref(filters, bounds) : null}
-            clearLabel="Clear filters"
-            renderLink={({ href, children }) => (
-              <ButtonLink to={href} variant="quiet" size="sm">
-                {children}
-              </ButtonLink>
-            )}
-          >
-            <div className="fh-filter-fill cap-stack fh-small" data-gap="5">
-              <div className="fh-payments-filters">
-                <div className="fh-payments-search">
-                  <input
-                    className="cap-input"
-                    type="text"
-                    name="q"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search by name, email, or plan..."
-                    aria-label="Search payments"
-                  />
-                </div>
-                <div className="fh-payments-scroll">
-                  <Segmented
-                    legend="Filter by status"
-                    hideLegend
-                    name="status"
-                    value={status}
-                    onChange={setStatus}
-                    options={STATUS_PILLS.map((pill) => ({
-                      value: pill.value,
-                      label: (
-                        <>
-                          {pill.label}{" "}
-                          <span className="fh-mono">{countFor(pillCounts, pill.value)}</span>
-                        </>
-                      ),
-                    }))}
-                  />
-                </div>
+      <Panel>
+        <FilterBar
+          label="Filter payments"
+          Form={Form}
+          live
+          className="fh-filter-panel"
+          onSubmit={onFilterSubmit}
+          count={countText(resultCount, resultCount, { noun: "result", plural: "results" })}
+          clearHref={hasActiveFilters ? clearHref(filters, bounds) : null}
+          clearLabel="Clear filters"
+          renderLink={({ href, children }) => (
+            <ButtonLink to={href} variant="quiet" size="sm">
+              {children}
+            </ButtonLink>
+          )}
+        >
+          <div className="fh-filter-fill cap-stack fh-small" data-gap="5">
+            <div className="fh-payments-filters">
+              <div className="fh-payments-search">
+                <input
+                  className="cap-input"
+                  type="text"
+                  name="q"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by name, email, or plan..."
+                  aria-label="Search payments"
+                />
               </div>
-
-              <div className="fh-payments-filters">
-                <div className="cap-select-wrap">
-                  <select
-                    className="cap-select"
-                    name="time"
-                    aria-label="Filter by date range"
-                    value={filters.time}
-                    onChange={followsAddress}
-                  >
-                    {DATE_RANGES.map((r) => (
-                      <option key={r.value} value={r.value}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="cap-select-wrap">
-                  <select
-                    className="cap-select"
-                    name="category"
-                    aria-label="Filter by decline category"
-                    value={filters.declineCategory}
-                    onChange={followsAddress}
-                  >
-                    <option value="">All declines</option>
-                    {Object.keys(DECLINE_CATEGORY_WORDS).map((c) => (
-                      <option key={c} value={c}>
-                        {declineWord(c)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="cap-select-wrap">
-                  <select
-                    className="cap-select"
-                    name="sort"
-                    aria-label="Filter by sort order"
-                    value={filters.sort}
-                    onChange={followsAddress}
-                  >
-                    {SORTS.map((s) => (
-                      <option key={s.value} value={s.value}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {bounds.currencies.length > 1 ? (
-                  <div className="cap-select-wrap">
-                    <select
-                      className="cap-select"
-                      name="currency"
-                      aria-label="Currency of the amount range"
-                      value={bounds.currency}
-                      onChange={followsAddress}
-                    >
-                      {bounds.currencies.map((c) => (
-                        <option key={c} value={c}>
-                          {c.toUpperCase()}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ) : null}
-                <RangeSlider
-                  className="fh-payments-select"
-                  label="Amount"
-                  min={bounds.minCents}
-                  max={bounds.maxCents}
-                  low={filters.amountMinCents}
-                  high={filters.amountMaxCents}
-                  step={amountSliderStep(bounds.currency)}
-                  names={["amountMin", "amountMax"]}
-                  handleLabels={["Minimum amount", "Maximum amount"]}
-                  format={(minor, which) =>
-                    sliderAmount(minor, bounds.currency, which === "high", bounds.maxCents)
-                  }
+              <div className="fh-payments-scroll">
+                <Segmented
+                  legend="Filter by status"
+                  hideLegend
+                  name="status"
+                  value={status}
+                  onChange={setStatus}
+                  options={STATUS_PILLS.map((pill) => ({
+                    value: pill.value,
+                    label: (
+                      <>
+                        {pill.label}{" "}
+                        <span className="fh-mono">{countFor(pillCounts, pill.value)}</span>
+                      </>
+                    ),
+                  }))}
                 />
               </div>
             </div>
-            {/* The page size rides along when the form submits. */}
-            {filters.pageSize !== PAYMENTS_DEFAULT_PAGE_SIZE ? (
-              <input type="hidden" name="perPage" value={String(filters.pageSize)} />
-            ) : null}
-          </FilterBar>
-        </div>
-      </div>
+
+            <div className="fh-payments-filters">
+              <div className="cap-select-wrap">
+                <select
+                  className="cap-select"
+                  name="time"
+                  aria-label="Filter by date range"
+                  value={filters.time}
+                  onChange={followsAddress}
+                >
+                  {DATE_RANGES.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="cap-select-wrap">
+                <select
+                  className="cap-select"
+                  name="category"
+                  aria-label="Filter by decline category"
+                  value={filters.declineCategory}
+                  onChange={followsAddress}
+                >
+                  <option value="">All declines</option>
+                  {Object.keys(DECLINE_CATEGORY_WORDS).map((c) => (
+                    <option key={c} value={c}>
+                      {declineWord(c)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="cap-select-wrap">
+                <select
+                  className="cap-select"
+                  name="sort"
+                  aria-label="Filter by sort order"
+                  value={filters.sort}
+                  onChange={followsAddress}
+                >
+                  {SORTS.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {bounds.currencies.length > 1 ? (
+                <div className="cap-select-wrap">
+                  <select
+                    className="cap-select"
+                    name="currency"
+                    aria-label="Currency of the amount range"
+                    value={bounds.currency}
+                    onChange={followsAddress}
+                  >
+                    {bounds.currencies.map((c) => (
+                      <option key={c} value={c}>
+                        {c.toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              <RangeSlider
+                className="fh-payments-select"
+                label="Amount"
+                min={bounds.minCents}
+                max={bounds.maxCents}
+                low={filters.amountMinCents}
+                high={filters.amountMaxCents}
+                step={amountSliderStep(bounds.currency)}
+                names={["amountMin", "amountMax"]}
+                handleLabels={["Minimum amount", "Maximum amount"]}
+                format={(minor, which) =>
+                  sliderAmount(minor, bounds.currency, which === "high", bounds.maxCents)
+                }
+              />
+            </div>
+          </div>
+          {/* The page size rides along when the form submits. */}
+          {filters.pageSize !== PAYMENTS_DEFAULT_PAGE_SIZE ? (
+            <input type="hidden" name="perPage" value={String(filters.pageSize)} />
+          ) : null}
+        </FilterBar>
+      </Panel>
 
       <nav aria-label="Rows per page" className="fh-payments-rows">
         <span className="fh-payments-rows-label fh-tiny fh-quiet" aria-hidden="true">

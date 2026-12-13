@@ -1,6 +1,7 @@
 import { moneyInputValue } from "@dustinedwards/site-runtime/money";
 import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink } from "capsomer/react/link";
+import { Panel } from "capsomer/react/panel";
 import { useState } from "react";
 import { Form, useNavigation, useSearchParams } from "react-router";
 import { applyTheme } from "capsomer/behavior/theme-switch";
@@ -90,79 +91,75 @@ export function ProfileForm({
     <DemoForm method="post">
       <input type="hidden" name="intent" value="profile" />
 
-      <section className="cap-panel">
-        <div className="cap-panel-body">
-          <TextField
-            announce
-            label="Account name"
-            error={fieldError("name")}
-            name="name"
-            defaultValue={account.name ?? ""}
-            placeholder="e.g. Acme Inc"
-          />
-        </div>
-      </section>
+      <Panel>
+        <TextField
+          announce
+          label="Account name"
+          error={fieldError("name")}
+          name="name"
+          defaultValue={account.name ?? ""}
+          placeholder="e.g. Acme Inc"
+        />
+      </Panel>
 
       <div className="fh-mt-5">
-        <section className="cap-panel">
-          <div className="cap-panel-body">
-            <div className="fh-mb-5-5">
-              <Field announce label="Industry">
-                {(p) => (
-                  <Select
-                    {...p}
-                    name="merchantIndustry"
-                    defaultValue={account.merchantIndustry ?? ""}
-                    options={industryOptions(account.merchantIndustry)}
-                  />
-                )}
-              </Field>
-            </div>
-
-            <div className="fh-mb-5-5">
-              <fieldset className="cap-field">
-                <legend className="cap-field-label">Customer type</legend>
-                <div className="fh-account-pair">
-                  {CUSTOMER_TYPES.map((option) => (
-                    <label key={option} className="cap-check">
-                      <input
-                        type="radio"
-                        name="primaryCustomerType"
-                        value={option}
-                        defaultChecked={account.primaryCustomerType === option}
-                      />
-                      {option}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            </div>
-
-            <Field
-              announce
-              label="Monthly recurring revenue"
-              error={fieldError("merchantMrrSelfReported")}
-            >
+        <Panel>
+          <div className="fh-mb-5-5">
+            <Field announce label="Industry">
               {(p) => (
-                <InputGroup>
-                  <InputGroupAddon align="inline-start">
-                    <span className="cap-input-group-text">{currencySign(currency)}</span>
-                  </InputGroupAddon>
-                  <input
-                    {...p}
-                    type="number"
-                    name="merchantMrrSelfReported"
-                    className="cap-input"
-                    defaultValue={moneyInputValue(account.merchantMrrSelfReported, currency)}
-                    placeholder="0"
-                    min="0"
-                    step="any"
-                  />
-                </InputGroup>
+                <Select
+                  {...p}
+                  name="merchantIndustry"
+                  defaultValue={account.merchantIndustry ?? ""}
+                  options={industryOptions(account.merchantIndustry)}
+                />
               )}
             </Field>
           </div>
-        </section>
+
+          <div className="fh-mb-5-5">
+            <fieldset className="cap-field">
+              <legend className="cap-field-label">Customer type</legend>
+              <div className="fh-account-pair">
+                {CUSTOMER_TYPES.map((option) => (
+                  <label key={option} className="cap-check">
+                    <input
+                      type="radio"
+                      name="primaryCustomerType"
+                      value={option}
+                      defaultChecked={account.primaryCustomerType === option}
+                    />
+                    {option}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+
+          <Field
+            announce
+            label="Monthly recurring revenue"
+            error={fieldError("merchantMrrSelfReported")}
+          >
+            {(p) => (
+              <InputGroup>
+                <InputGroupAddon align="inline-start">
+                  <span className="cap-input-group-text">{currencySign(currency)}</span>
+                </InputGroupAddon>
+                <input
+                  {...p}
+                  type="number"
+                  name="merchantMrrSelfReported"
+                  className="cap-input"
+                  defaultValue={moneyInputValue(account.merchantMrrSelfReported, currency)}
+                  placeholder="0"
+                  min="0"
+                  step="any"
+                />
+              </InputGroup>
+            )}
+          </Field>
+        </Panel>
       </div>
 
       <SaveBar
@@ -208,27 +205,25 @@ export function Appearance({ initial, isDemo }: { initial: Theme; isDemo: boolea
   }
 
   return (
-    <section className="cap-panel">
-      <div className="cap-panel-body">
-        <Segmented
-          legend="Theme"
-          hideLegend
-          options={THEMES.map((t) => ({ value: t, label: THEME_LABEL[t] }))}
-          value={theme}
-          onChange={(next) => void select(next)}
-        />
-        {error ? (
-          <p role="alert" className="fh-mt-3 fh-small">
-            <Status tone="crit">{error}</Status>
-          </p>
-        ) : null}
-        {refused ? (
-          <div className="fh-mt-4">
-            <Alert tone="neutral">{DEMO_READ_ONLY_MESSAGE}</Alert>
-          </div>
-        ) : null}
-      </div>
-    </section>
+    <Panel>
+      <Segmented
+        legend="Theme"
+        hideLegend
+        options={THEMES.map((t) => ({ value: t, label: THEME_LABEL[t] }))}
+        value={theme}
+        onChange={(next) => void select(next)}
+      />
+      {error ? (
+        <p role="alert" className="fh-mt-3 fh-small">
+          <Status tone="crit">{error}</Status>
+        </p>
+      ) : null}
+      {refused ? (
+        <div className="fh-mt-4">
+          <Alert tone="neutral">{DEMO_READ_ONLY_MESSAGE}</Alert>
+        </div>
+      ) : null}
+    </Panel>
   );
 }
 

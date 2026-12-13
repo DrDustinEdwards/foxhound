@@ -6,6 +6,7 @@ import { Link, routerRenderLink } from "capsomer/react/link";
 import { FilterBar } from "capsomer/react/filter-bar";
 import { Empty } from "capsomer/react/empty";
 import { PageHead } from "capsomer/react/page-head";
+import { Panel } from "capsomer/react/panel";
 import { Pagination, pageHref, parsePage } from "capsomer/react/pagination";
 import "capsomer/button.css";
 import "capsomer/empty.css";
@@ -35,7 +36,8 @@ import {
   listCustomerTiers,
   type CustomerDirectorySort,
 } from "~/lib/intelligence/directory.server";
-import { healthScoreClassName, type HealthScoreBand } from "~/lib/intelligence/health-band";
+import type { HealthScoreBand } from "~/lib/intelligence/health-band";
+import { HealthCell, MrrCell } from "~/components/intelligence-cells";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { chipLabelFor } from "~/lib/intelligence/recommendation-display";
 
@@ -164,12 +166,7 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
       </div>
 
       {noData ? (
-        // Capsomer's Empty puts its title in a <p>, which would demote the h2, so this is its markup with the h2.
-        <div className="cap-empty" data-kind="nothing-yet">
-          <div className="cap-empty-header">
-            <h2 className="cap-empty-title">No customer data yet</h2>
-          </div>
-        </div>
+        <Empty kind="nothing-yet" titleAs="h2" title="No customer data yet" />
       ) : (
         <>
           <div className="fh-mb-6">
@@ -179,114 +176,93 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
           {result.customers.length === 0 ? (
             <Empty kind="no-match" title="No customers match these filters." />
           ) : (
-            <div className="cap-panel">
-              <div className="cap-panel-body" data-flush="">
-                <Table caption="Customers" captionHidden reflow="medium">
-                  <thead>
-                    <tr>
-                      <th scope="col">Customer</th>
-                      <th scope="col">Plan</th>
-                      <th scope="col" data-num="">
-                        MRR
-                      </th>
-                      <th scope="col" data-num="">
-                        Health
-                      </th>
-                      <th scope="col">Last seen</th>
-                      <th scope="col">Signals</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.customers.map((c) => {
-                      const pill = planTierPill(c.currentPlanTier);
-                      return (
-                        <tr key={c.stripeCustomerId}>
-                          <th scope="row">
-                            <Link
-                              className="fh-customers-name fh-semibold fh-text"
-                              to={`/intelligence/customers/${c.stripeCustomerId}`}
-                            >
-                              {c.customerName ?? "(unnamed)"}
-                            </Link>
-                            {c.chip ? (
-                              <span className="fh-ml-3 fh-mono fh-tiny fh-regular fh-quiet">
-                                {c.chip}
-                              </span>
-                            ) : null}
-                            <span className="fh-line fh-mono fh-tiny fh-quiet">
-                              {c.stripeCustomerId}
+            <Panel flush>
+              <Table caption="Customers" captionHidden reflow="medium">
+                <thead>
+                  <tr>
+                    <th scope="col">Customer</th>
+                    <th scope="col">Plan</th>
+                    <th scope="col" data-num="">
+                      MRR
+                    </th>
+                    <th scope="col" data-num="">
+                      Health
+                    </th>
+                    <th scope="col">Last seen</th>
+                    <th scope="col">Signals</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.customers.map((c) => {
+                    const pill = planTierPill(c.currentPlanTier);
+                    return (
+                      <tr key={c.stripeCustomerId}>
+                        <th scope="row">
+                          <Link
+                            className="fh-customers-name fh-semibold fh-text"
+                            to={`/intelligence/customers/${c.stripeCustomerId}`}
+                          >
+                            {c.customerName ?? "(unnamed)"}
+                          </Link>
+                          {c.chip ? (
+                            <span className="fh-ml-3 fh-mono fh-tiny fh-regular fh-quiet">
+                              {c.chip}
                             </span>
-                            {/* A planned change or cancellation from the
+                          ) : null}
+                          <span className="fh-line fh-mono fh-tiny fh-quiet">
+                            {c.stripeCustomerId}
+                          </span>
+                          {/* A planned change or cancellation from the
                                   customer's Stripe subscription schedule or
                                   cancel_at, under the id. */}
-                            {c.scheduled ? (
-                              <span className="fh-line fh-tiny fh-regular fh-soft">
-                                {c.scheduled}
-                              </span>
-                            ) : null}
-                          </th>
-                          <td data-label="Plan">
-                            {/* Capsomer's pill markup rather than its Pill
+                          {c.scheduled ? (
+                            <span className="fh-line fh-tiny fh-regular fh-soft">
+                              {c.scheduled}
+                            </span>
+                          ) : null}
+                        </th>
+                        <td data-label="Plan">
+                          {/* Capsomer's pill markup rather than its Pill
                                   component, which adds a status glyph to any
                                   toned pill; a plan is not a status. */}
-                            <span className="cap-pill" data-tone={pill.tone} data-variant="outline">
-                              {pill.label}
-                            </span>
-                          </td>
-                          <td data-label="MRR" data-num="">
-                            <span className="fh-mono">
-                              {c.mrrContributionCents > 0
-                                ? formatMoney(c.mrrContributionCents, c.currency)
-                                : "-"}
-                            </span>
-                          </td>
-                          <td data-label="Health" data-num="">
-                            {c.healthScore == null ? (
-                              <span className="fh-mono fh-quiet">-</span>
-                            ) : (
+                          <span className="cap-pill" data-tone={pill.tone} data-variant="outline">
+                            {pill.label}
+                          </span>
+                        </td>
+                        <MrrCell cents={c.mrrContributionCents} currency={c.currency} />
+                        <HealthCell score={c.healthScore} />
+                        <td data-label="Last seen">
+                          <span className="fh-mono fh-quiet">
+                            {formatRelativeLastSeen(c.lastSeenAt, now)}
+                          </span>
+                        </td>
+                        <td data-label="Signals">
+                          <div className="fh-customers-flag">
+                            {c.hasActiveRecovery ? (
                               <span
-                                className={`fh-mono fh-semibold ${healthScoreClassName(c.healthScore)}`}
-                              >
-                                {c.healthScore}
-                              </span>
-                            )}
-                          </td>
-                          <td data-label="Last seen">
-                            <span className="fh-mono fh-quiet">
-                              {formatRelativeLastSeen(c.lastSeenAt, now)}
-                            </span>
-                          </td>
-                          <td data-label="Signals">
-                            <div className="fh-customers-flag">
-                              {c.hasActiveRecovery ? (
-                                <span
-                                  role="img"
-                                  className="fh-customers-dot"
-                                  title="Active recovery"
-                                  aria-label="Active recovery"
+                                role="img"
+                                className="fh-customers-dot"
+                                title="Active recovery"
+                                aria-label="Active recovery"
+                              />
+                            ) : null}
+                            {c.hasDisputeHistory ? (
+                              <span className="fh-customers-scale fh-quiet" title="Dispute history">
+                                <Icon
+                                  d={iconScale}
+                                  className="fh-icon-14"
+                                  label="Dispute history"
                                 />
-                              ) : null}
-                              {c.hasDisputeHistory ? (
-                                <span
-                                  className="fh-customers-scale fh-quiet"
-                                  title="Dispute history"
-                                >
-                                  <Icon
-                                    d={iconScale}
-                                    className="fh-icon-14"
-                                    label="Dispute history"
-                                  />
-                                </span>
-                              ) : null}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </Table>
-              </div>
-            </div>
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </Panel>
           )}
         </>
       )}
@@ -316,91 +292,89 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
 /** The filter bar: Capsomer's filter bar on its field labels, input and native selects, in a body-only panel. A GET form, so it works with no script. */
 function CustomerFilters({ filters, tiers }: { filters: Filters; tiers: string[] }) {
   return (
-    <div className="cap-panel">
-      <div className="cap-panel-body">
-        {/* The bar's layout and its text at the label size (RULES 5.2) on a
+    <Panel>
+      {/* The bar's layout and its text at the label size (RULES 5.2) on a
             wrapper of the page's own: Capsomer's field label has no size of its
             own, and its base.css is not loaded in the app. */}
-        <div className="fh-small">
-          <FilterBar
-            label="Filter customers"
-            Form={Form}
-            className="fh-filter-panel"
-            applyVariant="primary"
-            applyLabel="Filter"
-          >
-            <div className="cap-field">
-              <label className="cap-field-label" htmlFor="customers-q">
-                Name or email
-              </label>
-              <input
-                className="cap-input"
-                id="customers-q"
-                type="text"
-                name="q"
-                defaultValue={filters.search}
-                placeholder="Search"
-              />
+      <div className="fh-small">
+        <FilterBar
+          label="Filter customers"
+          Form={Form}
+          className="fh-filter-panel"
+          applyVariant="primary"
+          applyLabel="Filter"
+        >
+          <div className="cap-field">
+            <label className="cap-field-label" htmlFor="customers-q">
+              Name or email
+            </label>
+            <input
+              className="cap-input"
+              id="customers-q"
+              type="text"
+              name="q"
+              defaultValue={filters.search}
+              placeholder="Search"
+            />
+          </div>
+          <div className="cap-field">
+            <label className="cap-field-label" htmlFor="customers-tier">
+              Plan
+            </label>
+            <div className="cap-select-wrap">
+              <select
+                className="cap-select"
+                id="customers-tier"
+                name="tier"
+                defaultValue={filters.tier}
+              >
+                <option value="">All plans</option>
+                {tiers.map((t) => (
+                  <option key={t} value={t}>
+                    {capitalizeTier(t)}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="cap-field">
-              <label className="cap-field-label" htmlFor="customers-tier">
-                Plan
-              </label>
-              <div className="cap-select-wrap">
-                <select
-                  className="cap-select"
-                  id="customers-tier"
-                  name="tier"
-                  defaultValue={filters.tier}
-                >
-                  <option value="">All plans</option>
-                  {tiers.map((t) => (
-                    <option key={t} value={t}>
-                      {capitalizeTier(t)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          </div>
+          <div className="cap-field">
+            <label className="cap-field-label" htmlFor="customers-band">
+              Health
+            </label>
+            <div className="cap-select-wrap">
+              <select
+                className="cap-select"
+                id="customers-band"
+                name="band"
+                defaultValue={filters.healthBand}
+              >
+                <option value="">All health bands</option>
+                {HEALTH_BANDS.map((b) => (
+                  <option key={b} value={b}>
+                    {HEALTH_BAND_LABEL[b]}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="cap-field">
-              <label className="cap-field-label" htmlFor="customers-band">
-                Health
-              </label>
-              <div className="cap-select-wrap">
-                <select
-                  className="cap-select"
-                  id="customers-band"
-                  name="band"
-                  defaultValue={filters.healthBand}
-                >
-                  <option value="">All health bands</option>
-                  {HEALTH_BANDS.map((b) => (
-                    <option key={b} value={b}>
-                      {HEALTH_BAND_LABEL[b]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          </div>
+          <div className="cap-field">
+            <label className="cap-field-label" htmlFor="customers-sort">
+              Sort
+            </label>
+            <div className="cap-select-wrap">
+              <select
+                className="cap-select"
+                id="customers-sort"
+                name="sort"
+                defaultValue={filters.sort}
+              >
+                <option value="health_asc">Health, lowest first</option>
+                <option value="mrr_desc">MRR, highest first</option>
+              </select>
             </div>
-            <div className="cap-field">
-              <label className="cap-field-label" htmlFor="customers-sort">
-                Sort
-              </label>
-              <div className="cap-select-wrap">
-                <select
-                  className="cap-select"
-                  id="customers-sort"
-                  name="sort"
-                  defaultValue={filters.sort}
-                >
-                  <option value="health_asc">Health, lowest first</option>
-                  <option value="mrr_desc">MRR, highest first</option>
-                </select>
-              </div>
-            </div>
-          </FilterBar>
-        </div>
+          </div>
+        </FilterBar>
       </div>
-    </div>
+    </Panel>
   );
 }
