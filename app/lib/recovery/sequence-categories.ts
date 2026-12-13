@@ -22,17 +22,17 @@ export const SEQUENCE_CATEGORY_NAMES: Record<DeclineCategory, string> = {
   unknown: "Unclassified declines",
 };
 
-function offsetOf(category: DeclineCategory, stepType: string): number {
+function stepOffset(category: DeclineCategory, stepType: string): number {
   const step = RECOVERY_SCHEDULES[category].find((s) => s.stepType === stepType);
   if (!step) throw new Error(`${category} has no ${stepType} step`);
   return step.offsetHours;
 }
 
 export const SEQUENCE_CATEGORY_DESCRIPTIONS: Record<DeclineCategory, string> = {
-  soft: `Insufficient funds and generic declines. Foxhound retries silently first, then sends an email and retries the payment again ${offsetOf("soft", "retry_day2")} hours after the failure.`,
+  soft: `Insufficient funds and generic declines. Foxhound retries silently first, then sends an email and retries the payment again ${stepOffset("soft", "retry_day2")} hours after the failure.`,
   // Foxhound keeps that retry and charges only a card updated since the decline (Dustin), so the
   // sentence says what the engine does.
-  expired: `Expired card declines. Foxhound sends emails, and retries on day ${offsetOf("expired", "retry_day21") / 24} only if the card has been updated. Retrying an unchanged expired card never succeeds.`,
+  expired: `Expired card declines. Foxhound sends emails, and retries on day ${stepOffset("expired", "retry_day21") / 24} only if the card has been updated. Retrying an unchanged expired card never succeeds.`,
   network:
     "Processing errors and issuer timeouts. Foxhound retries first, then emails if retries fail.",
   fraud:

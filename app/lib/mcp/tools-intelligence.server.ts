@@ -17,7 +17,7 @@ import {
   stringArg,
   required,
   CURSOR_PROPERTY,
-  decodeOffsetCursor,
+  cursorOffset,
   pageCount,
   pageInfo,
 } from "./tool-input";
@@ -47,7 +47,7 @@ export const LIST_CUSTOMERS_TOOL: McpTool = {
   scope: "read",
   execute: async (ctx, args) => {
     const tool = "foxhound_list_customers";
-    const page = decodeOffsetCursor(tool, args);
+    const page = cursorOffset(tool, args);
     const [result, tiers] = await Promise.all([
       // No search, on purpose: the directory's search matches customer names, so it would let an agent confirm a guessed
       // name. A customer is found by tier or by paging.
@@ -143,7 +143,7 @@ export const GET_INTELLIGENCE_TOOL: McpTool = {
     const tool = "foxhound_get_intelligence";
     const view = stringArg(args, "view") ?? "churn";
     if (view === "recommendations") {
-      const page = decodeOffsetCursor(tool, args);
+      const page = cursorOffset(tool, args);
       const { rows, totalCount } = await listActionableRecommendations(ctx.db, ctx.accountId, page);
       return {
         recommendations: rows.map((r) => ({
