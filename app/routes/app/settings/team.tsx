@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { data, useNavigation, useSearchParams } from "react-router";
 import { Alert, Banner } from "capsomer/react/banner";
-import { Panel } from "capsomer/react/panel";
 import { Button } from "capsomer/react/button";
 import { TextField } from "capsomer/react/field";
 import { Pill } from "capsomer/react/status";
@@ -190,95 +189,97 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
 
   return (
     <SettingsLayout renderLink={routerRenderLink} title="Team">
-      <Panel>
-        {removeResult && !removeResult.error ? (
-          <p role="status" className="cap-sr-only">
-            Member removed.
-          </p>
-        ) : null}
-        {/* Each row wraps the same way at any width: the name first,
-            breaking a long address anywhere rather than overflowing, then
-            the action and pills together, pushed right by ml-auto so a
-            wrapped line lines up with the rows that fit. A confirming row
-            puts the question and its two buttons before the pills, and
-            wraps them under the name when the card is too narrow. */}
-        <ul className="fh-team-list" aria-label="Members">
-          {loaderData.members.map((m) => {
-            const name = displayName(m);
-            const confirming = m.removable && confirmingId === m.id;
-            return (
-              <li key={m.id} className="fh-team-member">
-                <span className="fh-team-name fh-small fh-text">{name}</span>
-                {/* `removable` is resolved in the loader and enforced again by the server. The two steps work without script: the first is a link to ?confirm=<id>. */}
-                <span className="fh-team-actions">
-                  {m.removable ? (
-                    <InlineConfirm
-                      key={confirming ? "open" : "closed"}
-                      form={confirmForm}
-                      label="Remove member"
-                      labelDetail={" " + name}
-                      question={`Remove ${name}?`}
-                      confirmLabel="Yes, remove member"
-                      openHref={"?confirm=" + m.id}
-                      closeHref="?"
-                      defaultOpen={confirming}
-                      pending={pending.removing === m.id}
-                      pendingLabel="Removing..."
-                    >
-                      <input type="hidden" name="_action" value="remove" />
-                      <input type="hidden" name="memberId" value={m.id} />
-                    </InlineConfirm>
-                  ) : null}
-                  <Pill variant={m.isOwnerRole ? "default" : "secondary"}>
-                    {m.isOwnerRole ? "Owner" : "Member"}
-                  </Pill>
-                  {/* A pill only when pending, never "active" beside every member. */}
-                  {m.status === "active" ? null : <Pill variant="secondary">Pending</Pill>}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+      <section className="cap-panel">
+        <div className="cap-panel-body">
+          {removeResult && !removeResult.error ? (
+            <p role="status" className="cap-sr-only">
+              Member removed.
+            </p>
+          ) : null}
+          {/* Each row wraps the same way at any width: the name first,
+              breaking a long address anywhere rather than overflowing, then
+              the action and pills together, pushed right by ml-auto so a
+              wrapped line lines up with the rows that fit. A confirming row
+              puts the question and its two buttons before the pills, and
+              wraps them under the name when the card is too narrow. */}
+          <ul className="fh-team-list" aria-label="Members">
+            {loaderData.members.map((m) => {
+              const name = displayName(m);
+              const confirming = m.removable && confirmingId === m.id;
+              return (
+                <li key={m.id} className="fh-team-member">
+                  <span className="fh-team-name fh-small fh-text">{name}</span>
+                  {/* `removable` is resolved in the loader and enforced again by the server. The two steps work without script: the first is a link to ?confirm=<id>. */}
+                  <span className="fh-team-actions">
+                    {m.removable ? (
+                      <InlineConfirm
+                        key={confirming ? "open" : "closed"}
+                        form={confirmForm}
+                        label="Remove member"
+                        labelDetail={" " + name}
+                        question={`Remove ${name}?`}
+                        confirmLabel="Yes, remove member"
+                        openHref={"?confirm=" + m.id}
+                        closeHref="?"
+                        defaultOpen={confirming}
+                        pending={pending.removing === m.id}
+                        pendingLabel="Removing..."
+                      >
+                        <input type="hidden" name="_action" value="remove" />
+                        <input type="hidden" name="memberId" value={m.id} />
+                      </InlineConfirm>
+                    ) : null}
+                    <Pill variant={m.isOwnerRole ? "default" : "secondary"}>
+                      {m.isOwnerRole ? "Owner" : "Member"}
+                    </Pill>
+                    {/* A pill only when pending, never "active" beside every member. */}
+                    {m.status === "active" ? null : <Pill variant="secondary">Pending</Pill>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
 
-        {loaderData.isOwner ? (
-          <DemoForm ref={inviteForm} method="post" className="fh-team-invite">
-            <input type="hidden" name="_action" value="invite" />
-            <TextField
-              id="invite_email"
-              label="Invite a team member"
-              type="email"
-              name="email"
-              autoComplete="email"
-              placeholder="colleague@company.com"
-              required
-              showRequired={false}
-              error={inviteResult?.error}
-              action={
-                <Button type="submit" variant="primary" pending={pending.invite}>
-                  {pending.invite ? "Sending..." : "Send invite"}
-                </Button>
-              }
-            />
-            {removeResult?.error ? (
-              <div className="fh-mt-3">
-                <Alert tone="crit">{removeResult.error}</Alert>
-              </div>
-            ) : null}
-            {inviteResult?.inviteUrl ? (
-              <div className="fh-mt-3">
-                <Banner tone="ok">
-                  Invited {inviteResult.invited}. Share this link: {inviteResult.inviteUrl}
-                </Banner>
-              </div>
-            ) : null}
-            {inviteResult && "emailError" in inviteResult && inviteResult.emailError ? (
-              <div className="fh-mt-3">
-                <Alert tone="crit">{inviteResult.emailError}</Alert>
-              </div>
-            ) : null}
-          </DemoForm>
-        ) : null}
-      </Panel>
+          {loaderData.isOwner ? (
+            <DemoForm ref={inviteForm} method="post" className="fh-team-invite">
+              <input type="hidden" name="_action" value="invite" />
+              <TextField
+                id="invite_email"
+                label="Invite a team member"
+                type="email"
+                name="email"
+                autoComplete="email"
+                placeholder="colleague@company.com"
+                required
+                showRequired={false}
+                error={inviteResult?.error}
+                action={
+                  <Button type="submit" variant="primary" pending={pending.invite}>
+                    {pending.invite ? "Sending..." : "Send invite"}
+                  </Button>
+                }
+              />
+              {removeResult?.error ? (
+                <div className="fh-mt-3">
+                  <Alert tone="crit">{removeResult.error}</Alert>
+                </div>
+              ) : null}
+              {inviteResult?.inviteUrl ? (
+                <div className="fh-mt-3">
+                  <Banner tone="ok">
+                    Invited {inviteResult.invited}. Share this link: {inviteResult.inviteUrl}
+                  </Banner>
+                </div>
+              ) : null}
+              {inviteResult && "emailError" in inviteResult && inviteResult.emailError ? (
+                <div className="fh-mt-3">
+                  <Alert tone="crit">{inviteResult.emailError}</Alert>
+                </div>
+              ) : null}
+            </DemoForm>
+          ) : null}
+        </div>
+      </section>
     </SettingsLayout>
   );
 }

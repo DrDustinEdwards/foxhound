@@ -1,6 +1,5 @@
 import { formatDate } from "capsomer/behavior/time";
 import { Alert } from "capsomer/react/banner";
-import { Panel } from "capsomer/react/panel";
 import { Button } from "capsomer/react/button";
 import { useEffect, useId, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
@@ -118,198 +117,207 @@ export function SignInMethodsPanel({
   }
 
   return (
-    <Panel>
-      <h2 className="fh-mb-4 fh-small fh-semibold fh-text">Sign-in</h2>
+    <section className="cap-panel">
+      <div className="cap-panel-body">
+        <h2 className="fh-mb-4 fh-small fh-semibold fh-text">Sign-in</h2>
 
-      {initial.passkeys.length > 0 ? (
-        <ul className="fh-signin-list">
-          {initial.passkeys.map((p) => (
-            <PasskeyItem
-              key={p.id}
-              passkey={p}
-              busy={busy}
-              onRename={(name) =>
-                void run(
-                  `rename-${p.id}`,
-                  () => betterAuthClient.passkey.updatePasskey({ id: p.id, name }),
-                  "The passkey was not renamed.",
-                )
-              }
-              onRemove={() =>
-                void run(
-                  p.id,
-                  async () => {
-                    const res = await betterAuthClient.passkey.deletePasskey({ id: p.id });
-                    // Tell the browser's password manager it is gone, so
-                    // it stops offering it (where the browser can). The
-                    // relying party is this host, BETTER_AUTH_URL's.
-                    if (!res?.error && p.credentialId) {
-                      await signalUnknownCredential({
-                        rpId: location.hostname,
-                        credentialId: p.credentialId,
-                      });
-                    }
-                    return res;
-                  },
-                  "The passkey was not removed.",
-                )
-              }
-            />
-          ))}
-        </ul>
-      ) : null}
-      {needsSecondPasskey(initial.passkeys) ? (
-        <div className="fh-mb-5">
-          {/* One passkey is one device; losing it leaves only the email link. */}
-          <Alert tone="info" title="Add a second passkey">
-            Your only passkey is on one device. Add one on another device too, such as your phone or
-            a security key, so losing this one never leaves you waiting on an email.
-          </Alert>
-        </div>
-      ) : null}
-      <Button
-        variant="primary"
-        pending={busy === "add"}
-        onClick={() =>
-          void run("add", () => betterAuthClient.passkey.addPasskey(), "The passkey was not saved.")
-        }
-      >
-        {busy === "add"
-          ? "Waiting for your device..."
-          : initial.passkeys.length > 0
-            ? "Add another passkey"
-            : "Create a passkey"}
-      </Button>
+        {initial.passkeys.length > 0 ? (
+          <ul className="fh-signin-list">
+            {initial.passkeys.map((p) => (
+              <PasskeyItem
+                key={p.id}
+                passkey={p}
+                busy={busy}
+                onRename={(name) =>
+                  void run(
+                    `rename-${p.id}`,
+                    () => betterAuthClient.passkey.updatePasskey({ id: p.id, name }),
+                    "The passkey was not renamed.",
+                  )
+                }
+                onRemove={() =>
+                  void run(
+                    p.id,
+                    async () => {
+                      const res = await betterAuthClient.passkey.deletePasskey({ id: p.id });
+                      // Tell the browser's password manager it is gone, so
+                      // it stops offering it (where the browser can). The
+                      // relying party is this host, BETTER_AUTH_URL's.
+                      if (!res?.error && p.credentialId) {
+                        await signalUnknownCredential({
+                          rpId: location.hostname,
+                          credentialId: p.credentialId,
+                        });
+                      }
+                      return res;
+                    },
+                    "The passkey was not removed.",
+                  )
+                }
+              />
+            ))}
+          </ul>
+        ) : null}
+        {needsSecondPasskey(initial.passkeys) ? (
+          <div className="fh-mb-5">
+            {/* One passkey is one device; losing it leaves only the email link. */}
+            <Alert tone="info" title="Add a second passkey">
+              Your only passkey is on one device. Add one on another device too, such as your phone
+              or a security key, so losing this one never leaves you waiting on an email.
+            </Alert>
+          </div>
+        ) : null}
+        <Button
+          variant="primary"
+          pending={busy === "add"}
+          onClick={() =>
+            void run(
+              "add",
+              () => betterAuthClient.passkey.addPasskey(),
+              "The passkey was not saved.",
+            )
+          }
+        >
+          {busy === "add"
+            ? "Waiting for your device..."
+            : initial.passkeys.length > 0
+              ? "Add another passkey"
+              : "Create a passkey"}
+        </Button>
 
-      {initial.providers.length > 0 ? (
-        <ul className="fh-signin-providers">
-          {initial.providers.map((provider) => (
-            <li key={provider.id} className="fh-split-center">
-              <span className="fh-small fh-text">
-                {provider.label}: {provider.accountId ? "connected" : "not connected"}
-              </span>
-              {provider.accountId ? (
-                <Button
-                  size="sm"
-                  pending={busy === provider.id}
-                  onClick={() =>
-                    void run(
-                      provider.id,
-                      () => betterAuthClient.unlinkAccount({ accountId: provider.accountId ?? "" }),
-                      `${provider.label} was not disconnected.`,
-                    )
-                  }
-                >
-                  Disconnect {provider.label}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  pending={busy === provider.id}
-                  onClick={() =>
-                    void run(
-                      provider.id,
-                      () =>
-                        betterAuthClient.linkSocial({
-                          provider: provider.id,
-                          callbackURL: "/settings/account",
-                        }),
-                      `${provider.label} was not connected.`,
-                    )
-                  }
-                >
-                  Connect<span className="cap-sr-only"> {provider.label}</span>
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {initial.devices === "stale" ? (
-        <div className="fh-settings-group">
-          <h3 className="fh-mb-4 fh-small fh-semibold fh-text">Signed-in devices</h3>
-          <p className="fh-mb-4 fh-small fh-quiet">Sign in again to see where you are signed in.</p>
-          <Button size="sm" onClick={signInAgain}>
-            Sign in again
-          </Button>
-        </div>
-      ) : initial.devices ? (
-        <div className="fh-settings-group">
-          <h3 className="fh-mb-4 fh-small fh-semibold fh-text">Signed-in devices</h3>
-          <ul className="fh-signin-devices">
-            {initial.devices.map((d) => (
-              <li key={d.id} className="fh-split-center">
+        {initial.providers.length > 0 ? (
+          <ul className="fh-signin-providers">
+            {initial.providers.map((provider) => (
+              <li key={provider.id} className="fh-split-center">
                 <span className="fh-small fh-text">
-                  {d.device ?? "Unknown device"}
-                  {d.current ? " (this device)" : null}
-                  <span className="fh-line fh-quiet">
-                    Signed in {formatDate(d.signedInAt, { style: "medium" }) ?? ""}
-                    {d.location ? ` near ${d.location}` : null}, last active{" "}
-                    {formatDate(d.lastActiveAt, { style: "medium" }) ?? ""}
-                  </span>
+                  {provider.label}: {provider.accountId ? "connected" : "not connected"}
                 </span>
-                {d.current ? null : (
-                  <signOut.Form method="post">
-                    <input type="hidden" name="intent" value="sign-out-device" />
-                    <input type="hidden" name="session" value={d.id} />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      pending={signOut.formData?.get("session") === d.id}
-                    >
-                      Sign out<span className="cap-sr-only"> {d.device ?? "Unknown device"}</span>
-                    </Button>
-                  </signOut.Form>
+                {provider.accountId ? (
+                  <Button
+                    size="sm"
+                    pending={busy === provider.id}
+                    onClick={() =>
+                      void run(
+                        provider.id,
+                        () =>
+                          betterAuthClient.unlinkAccount({ accountId: provider.accountId ?? "" }),
+                        `${provider.label} was not disconnected.`,
+                      )
+                    }
+                  >
+                    Disconnect {provider.label}
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    pending={busy === provider.id}
+                    onClick={() =>
+                      void run(
+                        provider.id,
+                        () =>
+                          betterAuthClient.linkSocial({
+                            provider: provider.id,
+                            callbackURL: "/settings/account",
+                          }),
+                        `${provider.label} was not connected.`,
+                      )
+                    }
+                  >
+                    Connect<span className="cap-sr-only"> {provider.label}</span>
+                  </Button>
                 )}
               </li>
             ))}
           </ul>
-          {initial.devices.length > 1 ? (
-            <Button
-              pending={busy === "others"}
-              onClick={() =>
-                void run(
-                  "others",
-                  () => betterAuthClient.revokeOtherSessions(),
-                  "The other devices were not signed out.",
-                )
-              }
-            >
-              Sign out all other devices
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
 
-      {initial.history ? (
-        <div className="fh-settings-group">
-          <h3 className="fh-mb-4 fh-small fh-semibold fh-text">Recent security activity</h3>
-          {initial.history.length === 0 ? (
-            <p className="fh-small fh-quiet">Nothing yet.</p>
-          ) : (
-            <ul className="cap-stack" data-gap="3">
-              {initial.history.map((h, i) => (
-                <li key={`${h.at.toISOString()}-${i}`} className="fh-small fh-text">
-                  {securityHistoryWords(h)}
-                  <span className="fh-line fh-quiet">
-                    {[formatDate(h.at, { style: "medium" }) ?? "", h.device, h.location]
-                      .filter(Boolean)
-                      .join(", ")}
+        {initial.devices === "stale" ? (
+          <div className="fh-settings-group">
+            <h3 className="fh-mb-4 fh-small fh-semibold fh-text">Signed-in devices</h3>
+            <p className="fh-mb-4 fh-small fh-quiet">
+              Sign in again to see where you are signed in.
+            </p>
+            <Button size="sm" onClick={signInAgain}>
+              Sign in again
+            </Button>
+          </div>
+        ) : initial.devices ? (
+          <div className="fh-settings-group">
+            <h3 className="fh-mb-4 fh-small fh-semibold fh-text">Signed-in devices</h3>
+            <ul className="fh-signin-devices">
+              {initial.devices.map((d) => (
+                <li key={d.id} className="fh-split-center">
+                  <span className="fh-small fh-text">
+                    {d.device ?? "Unknown device"}
+                    {d.current ? " (this device)" : null}
+                    <span className="fh-line fh-quiet">
+                      Signed in {formatDate(d.signedInAt, { style: "medium" }) ?? ""}
+                      {d.location ? ` near ${d.location}` : null}, last active{" "}
+                      {formatDate(d.lastActiveAt, { style: "medium" }) ?? ""}
+                    </span>
                   </span>
+                  {d.current ? null : (
+                    <signOut.Form method="post">
+                      <input type="hidden" name="intent" value="sign-out-device" />
+                      <input type="hidden" name="session" value={d.id} />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        pending={signOut.formData?.get("session") === d.id}
+                      >
+                        Sign out<span className="cap-sr-only"> {d.device ?? "Unknown device"}</span>
+                      </Button>
+                    </signOut.Form>
+                  )}
                 </li>
               ))}
             </ul>
-          )}
-        </div>
-      ) : null}
+            {initial.devices.length > 1 ? (
+              <Button
+                pending={busy === "others"}
+                onClick={() =>
+                  void run(
+                    "others",
+                    () => betterAuthClient.revokeOtherSessions(),
+                    "The other devices were not signed out.",
+                  )
+                }
+              >
+                Sign out all other devices
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
-      {error || signOutFailed ? (
-        <div className="fh-mt-5">
-          <Alert tone="crit">{error ?? signOutFailed}</Alert>
-        </div>
-      ) : null}
-    </Panel>
+        {initial.history ? (
+          <div className="fh-settings-group">
+            <h3 className="fh-mb-4 fh-small fh-semibold fh-text">Recent security activity</h3>
+            {initial.history.length === 0 ? (
+              <p className="fh-small fh-quiet">Nothing yet.</p>
+            ) : (
+              <ul className="cap-stack" data-gap="3">
+                {initial.history.map((h, i) => (
+                  <li key={`${h.at.toISOString()}-${i}`} className="fh-small fh-text">
+                    {securityHistoryWords(h)}
+                    <span className="fh-line fh-quiet">
+                      {[formatDate(h.at, { style: "medium" }) ?? "", h.device, h.location]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
+
+        {error || signOutFailed ? (
+          <div className="fh-mt-5">
+            <Alert tone="crit">{error ?? signOutFailed}</Alert>
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

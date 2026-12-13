@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { data, useNavigation } from "react-router";
 import { SaveBar } from "capsomer/react/save-bar";
-import { Panel } from "capsomer/react/panel";
 import { Pill } from "capsomer/react/status";
 
 import { DemoForm } from "~/lib/demo/use-demo-guard";
@@ -101,65 +100,67 @@ export default function DisputeSettings({ loaderData, actionData }: Route.Compon
       </DemoForm>
 
       <DemoForm method="post">
-        <Panel>
-          <SwitchRow
-            form={`${id}-toggle`}
-            submitOnChange
-            label={
-              <span className="fh-toggle-label fh-inline-row">
-                Disputes
-                {enabled ? <Pill tone="ok">Active</Pill> : null}
-              </span>
-            }
-            checked={enabled}
-            busy={toggling}
-          />
+        <section className="cap-panel">
+          <div className="cap-panel-body">
+            <SwitchRow
+              form={`${id}-toggle`}
+              submitOnChange
+              label={
+                <span className="fh-toggle-label fh-inline-row">
+                  Disputes
+                  {enabled ? <Pill tone="ok">Active</Pill> : null}
+                </span>
+              }
+              checked={enabled}
+              busy={toggling}
+            />
 
-          {enabled ? (
-            <>
-              {/* A member sees the switch but cannot move it: auto-submit sends
-                  responses to Stripe on the account's behalf, so it is the owner's.
-                  The hidden field posts the stored value, so saving the other
-                  fields leaves it as it is. */}
-              {loaderData.isOwner ? null : loaderData.autoSubmit ? (
-                <input type="hidden" name="dispute_auto_submit" value="on" />
-              ) : null}
-              <SwitchRow
-                name={loaderData.isOwner ? "dispute_auto_submit" : undefined}
-                label="Auto-submit disputes 24 hours before the deadline if you have not acted"
-                defaultChecked={loaderData.autoSubmit}
-                disabledReason={
-                  loaderData.isOwner ? undefined : "Only the account owner can change this."
-                }
-              />
-
-              <div className="fh-dispute-setting">
-                <label htmlFor={`${id}-description`} className="fh-mb-1 fh-line fh-small fh-text">
-                  Product description
-                </label>
-                <p id={descriptionHelpId} className="fh-mb-3 fh-tiny fh-quiet">
-                  Used in all dispute responses.
-                </p>
-                <textarea
-                  id={`${id}-description`}
-                  name="dispute_product_description"
-                  className="cap-input"
-                  rows={3}
-                  maxLength={DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH}
-                  defaultValue={loaderData.productDescription}
-                  placeholder="e.g. Monthly SaaS subscription for project management software"
-                  aria-describedby={descriptionHelpId}
+            {enabled ? (
+              <>
+                {/* A member sees the switch but cannot move it: auto-submit sends
+                    responses to Stripe on the account's behalf, so it is the owner's.
+                    The hidden field posts the stored value, so saving the other
+                    fields leaves it as it is. */}
+                {loaderData.isOwner ? null : loaderData.autoSubmit ? (
+                  <input type="hidden" name="dispute_auto_submit" value="on" />
+                ) : null}
+                <SwitchRow
+                  name={loaderData.isOwner ? "dispute_auto_submit" : undefined}
+                  label="Auto-submit disputes 24 hours before the deadline if you have not acted"
+                  defaultChecked={loaderData.autoSubmit}
+                  disabledReason={
+                    loaderData.isOwner ? undefined : "Only the account owner can change this."
+                  }
                 />
-              </div>
 
-              <SwitchRow
-                name="dispute_ships_physical"
-                label="Ships physical goods"
-                defaultChecked={loaderData.shipsPhysical}
-              />
-            </>
-          ) : null}
-        </Panel>
+                <div className="fh-dispute-setting">
+                  <label htmlFor={`${id}-description`} className="fh-mb-1 fh-line fh-small fh-text">
+                    Product description
+                  </label>
+                  <p id={descriptionHelpId} className="fh-mb-3 fh-tiny fh-quiet">
+                    Used in all dispute responses.
+                  </p>
+                  <textarea
+                    id={`${id}-description`}
+                    name="dispute_product_description"
+                    className="cap-input"
+                    rows={3}
+                    maxLength={DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH}
+                    defaultValue={loaderData.productDescription}
+                    placeholder="e.g. Monthly SaaS subscription for project management software"
+                    aria-describedby={descriptionHelpId}
+                  />
+                </div>
+
+                <SwitchRow
+                  name="dispute_ships_physical"
+                  label="Ships physical goods"
+                  defaultChecked={loaderData.shipsPhysical}
+                />
+              </>
+            ) : null}
+          </div>
+        </section>
 
         <SaveBar
           pending={saving}

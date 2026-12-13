@@ -1,5 +1,4 @@
 import { SaveBar } from "capsomer/react/save-bar";
-import { Panel } from "capsomer/react/panel";
 import { useShownFor } from "capsomer/react/hooks";
 import { TextField } from "capsomer/react/field";
 import { data, useNavigation } from "react-router";
@@ -204,43 +203,45 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
       <DemoForm method="post">
         <input type="hidden" name="_action" value="sender" />
         <input type="hidden" name="connectionId" value={connectionId ?? ""} />
-        <Panel>
-          <div className="fh-mb-5-5">
-            <TextField
-              announce
-              name="senderName"
-              type="text"
-              label="Sender name"
-              defaultValue={senderName}
-              placeholder="e.g. Alex from Acme"
-              maxLength={SENDER_NAME_MAX_LENGTH}
-              error={fieldError("senderName")}
-            />
-          </div>
+        <section className="cap-panel">
+          <div className="cap-panel-body">
+            <div className="fh-mb-5-5">
+              <TextField
+                announce
+                name="senderName"
+                type="text"
+                label="Sender name"
+                defaultValue={senderName}
+                placeholder="e.g. Alex from Acme"
+                maxLength={SENDER_NAME_MAX_LENGTH}
+                error={fieldError("senderName")}
+              />
+            </div>
 
-          <div className="fh-mb-6">
-            <TextField
-              announce
-              name="replyToEmail"
-              type="email"
-              label="Reply-to email"
-              defaultValue={replyToEmail}
-              placeholder="support@yourapp.com"
-              maxLength={REPLY_TO_EMAIL_MAX_LENGTH}
-              error={fieldError("replyToEmail")}
-            />
-          </div>
+            <div className="fh-mb-6">
+              <TextField
+                announce
+                name="replyToEmail"
+                type="email"
+                label="Reply-to email"
+                defaultValue={replyToEmail}
+                placeholder="support@yourapp.com"
+                maxLength={REPLY_TO_EMAIL_MAX_LENGTH}
+                error={fieldError("replyToEmail")}
+              />
+            </div>
 
-          {/* The test button belongs to the test form below. Its words keep the button's own color: a Capsomer status inside a button measured 4.18:1 in dark. The live region repeats the outcome so it is announced. */}
-          <div>
-            <Button type="submit" form={TEST_FORM_ID} pending={pendingAction === "test-email"}>
-              {pendingAction === "test-email" ? TEST_SENDING : (outcome ?? TEST_IDLE)}
-            </Button>
-            <span role="status" className="cap-sr-only">
-              {outcome ?? ""}
-            </span>
+            {/* The test button belongs to the test form below. Its words keep the button's own color: a Capsomer status inside a button measured 4.18:1 in dark. The live region repeats the outcome so it is announced. */}
+            <div>
+              <Button type="submit" form={TEST_FORM_ID} pending={pendingAction === "test-email"}>
+                {pendingAction === "test-email" ? TEST_SENDING : (outcome ?? TEST_IDLE)}
+              </Button>
+              <span role="status" className="cap-sr-only">
+                {outcome ?? ""}
+              </span>
+            </div>
           </div>
-        </Panel>
+        </section>
 
         {/* The result beside the button; the live region is on the page from the start. */}
         <SaveBar
@@ -254,29 +255,31 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
       <DemoForm method="post" className="fh-email-sequence">
         <input type="hidden" name="_action" value="features" />
         <h2 className="fh-mb-4 fh-semibold fh-text">Recovery emails</h2>
-        <Panel>
-          <SwitchRow
-            name="liveSendsEnabled"
-            label={CUSTOMER_EMAILS_TOGGLE_LABEL}
-            defaultChecked={loaderData.liveSendsEnabled}
-          />
-          <SwitchRow
-            name="oneTimeEmailsEnabled"
-            label={ONE_TIME_EMAILS_TOGGLE_LABEL}
-            defaultChecked={loaderData.oneTimeEmailsEnabled}
-          />
-          <p className="fh-mb-3 fh-tiny fh-quiet">{ONE_TIME_EMAILS_HELP}</p>
-          <SwitchRow
-            name="winbackNotificationsEnabled"
-            label="Win-back sequences"
-            defaultChecked={loaderData.winbackNotificationsEnabled}
-          />
-          <SwitchRow
-            name="expiringCardNotificationsEnabled"
-            label={EXPIRING_CARD_TOGGLE_LABEL}
-            defaultChecked={loaderData.expiringCardNotificationsEnabled}
-          />
-        </Panel>
+        <section className="cap-panel">
+          <div className="cap-panel-body">
+            <SwitchRow
+              name="liveSendsEnabled"
+              label={CUSTOMER_EMAILS_TOGGLE_LABEL}
+              defaultChecked={loaderData.liveSendsEnabled}
+            />
+            <SwitchRow
+              name="oneTimeEmailsEnabled"
+              label={ONE_TIME_EMAILS_TOGGLE_LABEL}
+              defaultChecked={loaderData.oneTimeEmailsEnabled}
+            />
+            <p className="fh-mb-3 fh-tiny fh-quiet">{ONE_TIME_EMAILS_HELP}</p>
+            <SwitchRow
+              name="winbackNotificationsEnabled"
+              label="Win-back sequences"
+              defaultChecked={loaderData.winbackNotificationsEnabled}
+            />
+            <SwitchRow
+              name="expiringCardNotificationsEnabled"
+              label={EXPIRING_CARD_TOGGLE_LABEL}
+              defaultChecked={loaderData.expiringCardNotificationsEnabled}
+            />
+          </div>
+        </section>
         <SaveBar
           pending={pendingAction === "features"}
           saved={featuresResult?.ok === true}
