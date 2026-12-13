@@ -21,7 +21,6 @@ export interface BlogPostSummary {
   author: string;
   tags: string[];
   featured: boolean;
-  readingTimeMinutes: number;
 }
 
 export interface BlogPost extends BlogPostSummary {
@@ -38,8 +37,7 @@ export interface BlogPost extends BlogPostSummary {
   showPublishedAt: boolean;
 }
 
-// Columns needed to build a summary. No body: reading time is precomputed at
-// write time into reading_minutes, so a list/tag-archive read never pulls the
+// Columns needed to build a summary. No body, so a list/tag-archive read never pulls the
 // full markdown body just to render a card. Only getBlogPostBySlug (the single-post
 // detail read) selects the full row, body included.
 const SUMMARY_COLUMNS = {
@@ -54,12 +52,10 @@ const SUMMARY_COLUMNS = {
   author: blogPosts.author,
   tags: blogPosts.tags,
   featured: blogPosts.featured,
-  readingMinutes: blogPosts.readingMinutes,
 };
 
-type SummaryRow = Omit<BlogPostSummary, "tags" | "readingTimeMinutes"> & {
+type SummaryRow = Omit<BlogPostSummary, "tags"> & {
   tags: string[] | null;
-  readingMinutes: number;
 };
 
 function toSummary(r: SummaryRow): BlogPostSummary {
@@ -75,7 +71,6 @@ function toSummary(r: SummaryRow): BlogPostSummary {
     author: r.author,
     tags: r.tags ?? [],
     featured: r.featured,
-    readingTimeMinutes: r.readingMinutes,
   };
 }
 

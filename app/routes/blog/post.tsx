@@ -1,6 +1,5 @@
 import { Icon, iconArrowLeft, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { formatDate } from "capsomer/behavior/time";
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { CARD_MD, CTA_BUTTON } from "~/components/marketing-card";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -37,7 +36,6 @@ import { draftPostContext } from "~/lib/preview-context";
 import { pageMeta, safeCanonicalUrl } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/post";
-import { DAY_MS } from "~/lib/constants";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { MarketingError } from "~/components/error-view";
 import { markup } from "capsomer/behavior/trusted-html";
@@ -161,13 +159,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
   const { canonical, post, cover, html, version, toc, previous, next, related } = loaderData;
 
-  const showUpdated =
-    post.showUpdatedAt &&
-    post.publishedAt &&
-    post.updatedAt &&
-    post.updatedAt.getTime() - post.publishedAt.getTime() > DAY_MS;
-  const showPublished = post.showPublishedAt && post.publishedAt;
-
   return (
     <div className="fh-mk-band-wrap">
       <div className="cap-reading-progress" aria-hidden="true" />
@@ -202,29 +193,6 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
           ) : null}
 
           <div className="fh-post-row-2 fh-mono fh-small fh-quiet">
-            {showPublished ? (
-              <time dateTime={post.publishedAt!.toISOString()}>
-                {formatDate(post.publishedAt, { style: "medium" }) ?? ""}
-              </time>
-            ) : null}
-            {showPublished && showUpdated ? <span aria-hidden="true"> &middot; </span> : null}
-            {showUpdated ? (
-              <>
-                Updated{" "}
-                <time dateTime={post.updatedAt!.toISOString()}>
-                  {formatDate(post.updatedAt, { style: "medium" }) ?? ""}
-                </time>
-              </>
-            ) : null}
-            {showPublished || showUpdated ? (
-              <span aria-hidden="true" className="fh-post-label">
-                &middot;
-              </span>
-            ) : null}
-            <span>{post.readingTimeMinutes} min read</span>
-            <span aria-hidden="true" className="fh-post-label">
-              &middot;
-            </span>
             <span>{post.author}</span>
           </div>
 

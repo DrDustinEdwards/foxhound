@@ -3,7 +3,7 @@ import { ButtonLink } from "capsomer/react/link";
 import { RECOVERY_FEE_BPS, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import { AUDIT_ACCESS_CHIP } from "~/lib/marketing/audit-access";
 import { calculatorFigures, fmt } from "~/lib/marketing/calculator-math";
-import { STAT_AS_OF, STRIPE_RECOVERY_RATE_PERCENT } from "~/lib/marketing/statistics";
+import { STRIPE_RECOVERY_RATE_PERCENT } from "~/lib/marketing/statistics";
 
 import { RangeField } from "capsomer/react/field";
 
@@ -103,7 +103,7 @@ export function RecoveryCalculator() {
             <Row
               name="stripeRecovers"
               label="Stripe's recovery tools recover"
-              sub={`${STRIPE_RECOVERY_RATE_PERCENT}% average, stripe.com/billing, read ${STAT_AS_OF}`}
+              sub={`${STRIPE_RECOVERY_RATE_PERCENT}% average, stripe.com/billing`}
               value={fmt(stripeRecovers)}
               valueClassName="fh-soft"
             />
@@ -151,7 +151,7 @@ export function RecoveryCalculator() {
           </div>
 
           <p className="fh-mb-6 fh-center fh-mono fh-source fh-quiet">
-            Stripe {STRIPE_RECOVERY_RATE_PERCENT}% recovery: stripe.com/billing, read {STAT_AS_OF}.
+            Stripe {STRIPE_RECOVERY_RATE_PERCENT}% recovery: stripe.com/billing.
             The failure and recovery shares are assumptions you set, not Foxhound results: Foxhound
             does not project a failure or recovery rate.
           </p>
