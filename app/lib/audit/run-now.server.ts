@@ -9,7 +9,7 @@ import { RATE_LIMIT_AUDIT } from "~/lib/http/rate-limit-buckets";
 import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 import { reachConnection } from "~/lib/stripe/connection-client";
 
-import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 
 // A signed-in merchant's "Run audit": one run on the account's own primary connection, the access the merchant already
 // granted (the Stripe App install, or a Connect grant made before the app), exactly as the monthly audit runs. It never
@@ -56,7 +56,11 @@ export async function runAuditPost(env: Env, db: Db, accountId: string, request:
     const run = await runAuditNow(env, db, accountId);
     return redirect(run.ok ? `/audit/results/${run.runId}` : "/connect");
   } catch (err) {
-    console.error("audit run failed:", scrubText(errorMessage(err)));
+    logEvent(
+      "audit_run_failed",
+      { accountId, error: scrubText(errorMessage(err)) },
+      { level: "error" },
+    );
     return data({ ok: false as const, run: "failed" as const }, { status: 500 });
   }
 }
