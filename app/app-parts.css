@@ -267,7 +267,7 @@
   }
   @media (width >= 64rem) {
     .fh-footer-columns {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       & > :first-child {
         grid-column: auto;
       }

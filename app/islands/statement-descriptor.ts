@@ -1,6 +1,8 @@
 import {
+  checkMark,
   checkStatementDescriptor,
   descriptorInputFromForm,
+  descriptorSummary,
   type DescriptorCheck,
 } from "../lib/tools/statement-descriptor";
 
@@ -13,16 +15,7 @@ export default function start(el: HTMLElement): void {
     );
     text(el, "preview", result.preview);
     text(el, "note", result.previewNote);
-    const failed = result.checks.filter((c) => !c.pass).length;
-    text(
-      el,
-      "summary",
-      result.ok
-        ? "Passes the Stripe rules on this line."
-        : failed === 1
-          ? "Fails 1 Stripe rule on this line."
-          : `Fails ${failed} Stripe rules on this line.`,
-    );
+    text(el, "summary", descriptorSummary(result));
     const checks = el.querySelector<HTMLElement>("[data-out=checks]");
     if (checks) checks.replaceChildren(...result.checks.map(checkRow));
     const tips = el.querySelector<HTMLElement>("[data-out=tips]");
@@ -49,8 +42,14 @@ function checkRow(check: DescriptorCheck): HTMLLIElement {
   li.dataset.rule = check.id;
   li.className = "fh-tool-check";
   const status = document.createElement("span");
-  status.className = check.pass ? "fh-success fh-small fh-medium" : "fh-error fh-small fh-medium";
-  status.textContent = check.pass ? "Pass" : "Fail";
+  const mark = checkMark(check);
+  status.className =
+    mark === "Pass"
+      ? "fh-success fh-small fh-medium"
+      : mark === "Warning"
+        ? "fh-brand fh-small fh-medium"
+        : "fh-error fh-small fh-medium";
+  status.textContent = mark;
   const body = document.createElement("div");
   const label = document.createElement("div");
   label.className = "fh-small fh-medium fh-text";

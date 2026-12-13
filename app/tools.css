@@ -7,6 +7,10 @@
     gap: var(--space-4);
     margin-top: var(--space-3);
   }
+  .fh-tool-statement-row [data-out="preview"] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .fh-tool-output {
     margin: 0;
     max-width: 100%;

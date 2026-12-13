@@ -20,16 +20,7 @@ export const COLUMNS: { heading: string; links: { to: string; label: string }[] 
       { to: "/pricing", label: "Pricing" },
       { to: "/demos", label: "Demos" },
       { to: "/features", label: "Features" },
-    ],
-  },
-  {
-    heading: "Free tools",
-    links: [
-      { to: "/tools", label: "All tools" },
-      { to: "/tools/statement-descriptor", label: "Statement descriptor" },
-      { to: "/tools/chargeback-rebuttal-letter", label: "Rebuttal letter" },
-      { to: "/tools/dunning-email-sequence", label: "Dunning emails" },
-      { to: "/decline-codes", label: "Decline code search" },
+      { to: "/tools", label: "Free tools" },
     ],
   },
   {

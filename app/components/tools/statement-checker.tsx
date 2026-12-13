@@ -2,21 +2,15 @@ import { useState } from "react";
 import { TextField } from "capsomer/react/field";
 
 import {
+  checkMark,
   checkStatementDescriptor,
   descriptorInputFromForm,
+  descriptorSummary,
   type DescriptorCheck,
   type DescriptorInput,
 } from "~/lib/tools/statement-descriptor";
 
 const DEFAULT_INPUT: DescriptorInput = { descriptor: "ACME INC", prefix: "", suffix: "" };
-
-function summary(result: { ok: boolean; checks: DescriptorCheck[] }): string {
-  if (result.ok) return "Passes the Stripe rules on this line.";
-  const failed = result.checks.filter((c) => !c.pass).length;
-  return failed === 1
-    ? "Fails 1 Stripe rule on this line."
-    : `Fails ${failed} Stripe rules on this line.`;
-}
 
 export function StatementChecker() {
   const [input, setInput] = useState(DEFAULT_INPUT);
@@ -73,7 +67,7 @@ export function StatementChecker() {
       <div>
         <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe rules</h2>
         <p data-out="summary" className="fh-mb-4 fh-body fh-soft" role="status">
-          {summary(result)}
+          {descriptorSummary(result)}
         </p>
         <ul data-out="checks" className="cap-stack" data-gap="0">
           {result.checks.map((check) => (
@@ -94,14 +88,17 @@ export function StatementChecker() {
   );
 }
 
+function markClass(check: DescriptorCheck): string {
+  const mark = checkMark(check);
+  if (mark === "Pass") return "fh-success fh-small fh-medium";
+  if (mark === "Warning") return "fh-brand fh-small fh-medium";
+  return "fh-error fh-small fh-medium";
+}
+
 function CheckRow({ check }: { check: DescriptorCheck }) {
   return (
     <li data-rule={check.id} className="fh-tool-check">
-      <span
-        className={check.pass ? "fh-success fh-small fh-medium" : "fh-error fh-small fh-medium"}
-      >
-        {check.pass ? "Pass" : "Fail"}
-      </span>
+      <span className={markClass(check)}>{checkMark(check)}</span>
       <div>
         <div className="fh-small fh-medium fh-text">{check.label}</div>
         <div className="fh-small fh-soft">{check.detail}</div>

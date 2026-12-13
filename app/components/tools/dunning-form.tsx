@@ -6,6 +6,7 @@ import { CATEGORY_LABEL, CATEGORY_ORDER } from "~/lib/decline-codes/codes";
 import {
   DUNNING_TONE_LABEL,
   DUNNING_TONES,
+  dunningEmailText,
   dunningInputFromForm,
   dunningSequence,
 } from "~/lib/tools/dunning-sequence";
@@ -43,7 +44,7 @@ export function DunningForm() {
           label: CATEGORY_LABEL[category],
         }))}
       />
-      <p data-out="note" className="fh-body fh-relaxed fh-soft">
+      <p data-out="note" className="fh-body fh-relaxed fh-soft" role="status">
         {result.note} Tokens in brackets stay for you to replace. [update link] is the page where
         the customer enters a card.
       </p>
@@ -54,19 +55,16 @@ export function DunningForm() {
               <p data-email-when className="fh-mono fh-tiny fh-quiet">
                 {email.when}
               </p>
-              <h3 data-email-subject className="fh-item-title fh-medium fh-text">
-                {email.subject}
-              </h3>
               <pre
                 id={`dunning-${email.id}`}
                 data-email-body
                 className="fh-tool-output fh-body fh-text"
               >
-                {email.body}
+                {dunningEmailText(email)}
               </pre>
               <CopyButton
                 size="sm"
-                text={email.body}
+                text={dunningEmailText(email)}
                 {...{ command: "--copy", commandfor: `dunning-${email.id}` }}
               >
                 Copy email

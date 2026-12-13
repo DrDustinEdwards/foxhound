@@ -3,8 +3,10 @@ import { CopyButton } from "capsomer/react/copy";
 import { TextField } from "capsomer/react/field";
 
 import {
+  detailLabel,
   EMPTY_LETTER_INPUT,
   extraFieldsFor,
+  fieldsClearedOnReasonChange,
   letterInputFromForm,
   REBUTTAL_REASON_LABEL,
   REBUTTAL_REASONS,
@@ -70,7 +72,16 @@ export function RebuttalForm() {
       data-island="rebuttal-letter"
       className="cap-stack"
       data-gap="6"
-      onInput={(event) => setInput(letterInputFromForm(new FormData(event.currentTarget)))}
+      onInput={(event) => {
+        const form = event.currentTarget;
+        const next = letterInputFromForm(new FormData(form));
+        for (const name of fieldsClearedOnReasonChange(input.reason, next.reason)) {
+          const field = form.elements.namedItem(name);
+          if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement)
+            field.value = "";
+        }
+        setInput(letterInputFromForm(new FormData(form)));
+      }}
       onSubmit={(event) => event.preventDefault()}
     >
       <ChoiceField
@@ -97,7 +108,7 @@ export function RebuttalForm() {
         <TextField name="chargeDate" label="Charge date" placeholder="March 15, 2026" />
         <TextField name="reference" label="Invoice or subscription id" placeholder="in_123" />
       </div>
-      {extraControls(shown)}
+      {extraControls(shown, input.reason)}
 
       <div className="cap-stack" data-gap="3">
         <div className="cap-cluster" data-align="center" data-gap="4">
@@ -110,45 +121,53 @@ export function RebuttalForm() {
             Copy letter
           </CopyButton>
         </div>
-        <pre id={LETTER_ID} data-out="letter" className="fh-tool-output fh-body fh-text">
+        <pre
+          id={LETTER_ID}
+          data-out="letter"
+          className="fh-tool-output fh-body fh-text"
+          role="status"
+        >
           {result.letter}
         </pre>
         <p className="fh-small fh-soft">
-          Brackets are blanks. Replace them with records you have. Leave a blank out rather than
-          inventing a date or a match.
+          This is not legal advice, it does not predict the result, and submitting it in the
+          Dashboard files the response. Stripe sends every evidence field you include. Brackets are
+          blanks: replace them with records you have, or leave them out.
         </p>
       </div>
 
       <div>
         <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe evidence fields</h2>
-        <ul data-out="evidence" className="fh-contact-list">
+        <ul data-out="evidence" className="fh-contact-list" role="status">
           {result.evidence.map((item) => (
             <li key={item.field}>
-              <code className="fh-mono">{item.field}</code> {item.hint}
+              <code className="fh-mono">{item.field}</code>
+              {item.kind === "file" ? " (file)" : ""} {item.hint}
             </li>
           ))}
         </ul>
-        <p className="fh-mt-3 fh-small fh-soft">
-          Stripe also takes files for a receipt, service documentation, shipping documentation,
-          customer communication, and an uncategorized file. Attach only the file that the letter
-          cites.
-        </p>
       </div>
     </form>
   );
 }
 
-function extraControls(shown: Set<keyof LetterInput>) {
-  const names = Object.keys({ ...CHOICE, ...TEXT }) as (keyof LetterInput)[];
-  return names.map((name) => {
+const EXTRA_NAMES = Object.keys({ ...CHOICE, ...TEXT }) as (keyof LetterInput)[];
+
+function extraControls(shown: Set<keyof LetterInput>, reason: string) {
+  return EXTRA_NAMES.map((name) => {
     const choice = CHOICE[name];
     const text = TEXT[name];
+    const label = name === "detail" ? detailLabel(reason) : text?.label;
     return (
       <div key={name} data-extra={name} hidden={!shown.has(name)}>
         {choice ? (
           <ChoiceField name={name} label={choice.label} value="" options={choice.options} />
-        ) : text ? (
-          <TextField name={name} label={text.label} placeholder={text.placeholder} />
+        ) : text && label ? (
+          <TextField
+            name={name}
+            label={name === "detail" ? <span data-detail-label="">{label}</span> : label}
+            placeholder={text.placeholder}
+          />
         ) : null}
       </div>
     );

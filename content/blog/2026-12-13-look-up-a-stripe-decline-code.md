@@ -1,43 +1,33 @@
 ---
 title: "Look Up a Stripe Decline Code"
 slug: "look-up-a-stripe-decline-code"
-excerpt: "Stripe prints decline codes with underscores. The library uses hyphens. Here is where to find the code and how to open the right page."
+excerpt: "decline_code is not the same field as code. A code missing from this library is not a code the bank left unexplained."
 author: "Foxhound"
 tags: ["decline-codes"]
 featured: false
-description: "Stripe prints decline codes with underscores. The library uses hyphens. Here is where to find the code and how to open the right page."
+description: "decline_code is not the same field as code. A code missing from this library is not a code the bank left unexplained."
 ---
 
-A failed charge in Stripe carries a decline code: `insufficient_funds`, `expired_card`, `do_not_honor`. The [decline code library](/decline-codes) has a page for each major code. The addresses use hyphens (`/decline-codes/insufficient-funds`) because that is the usual shape of a URL. The search box on that page takes either form, and it takes a phrase such as "expired card".
+The [decline code library](/decline-codes) is Foxhound's set of codes, grouped by what Foxhound does next. It is not Stripe's full card list. Stripe's current list, including codes this library does not have, is the [decline codes](https://docs.stripe.com/declines/codes) page. [How the codes are grouped](/blog/stripe-decline-codes) is the category guide. This page is how to read the field you copied, and what not to assume when the code is missing here.
 
-[How the codes are grouped](/blog/stripe-decline-codes) explains the categories. This is how to get from a code you are staring at to the page that says what to do.
+## decline_code, not code
 
-## Where the code appears
+On a PaymentIntent or a Charge, `code` is often `card_declined`. That only says the card was declined. `decline_code` is the specific reason, such as `insufficient_funds` or `expired_card`. Use `decline_code` when both are present.
 
-On a PaymentIntent or a Charge, the card error's `decline_code` is the specific reason, and `code` is often the broader `card_declined`. Use `decline_code` when both are present. `card_declined` only tells you the card was declined.
+On an Invoice, open the failed charge. The invoice status says the payment failed. It does not always repeat the bank's reason. In the Dashboard, copy the code with underscores, not the sentence next to it.
 
-On an Invoice, open the failed charge and read the same field. The Invoice's own status will say the payment failed. It will not always repeat the bank's reason.
+The library's addresses use hyphens (`/decline-codes/insufficient-funds`). The search box takes either form, and a phrase of at least two characters. One letter is ignored, so it does not match every code that contains that letter. Enter on a single match opens the page.
 
-In the Dashboard, the payment's detail page shows the decline reason in words and, in the logs or the API response, the code with underscores. Copy the code, not the sentence. "The card has insufficient funds" and `insufficient_funds` are the same fact. The code is what the library indexes.
+## A missing code is not "no reason"
 
-## Search, then read the category
+If the code is not in the library, do not treat it as unclassified and do not tell the customer the bank gave no reason. Stripe's list has a next step for codes this site does not page:
 
-Paste the code into the search on [the decline code library](/decline-codes). `insufficient_funds` and `insufficient-funds` land on the same card. Press Enter when one code matches and the page opens.
+- `approve_with_id`: attempt the payment again. If it still fails, the customer contacts the issuer.
+- `authentication_required`: the charge needs authentication such as 3D Secure, not a note that says the bank was silent.
+- `incorrect_zip` and `invalid_account` are also on Stripe's list and not in this library.
 
-If you only have a phrase, type that. "do not honor" finds `do_not_honor`. A word that appears in several names, such as "card", will leave a short list. Pick the code that matches the Dashboard, rather than the first card.
+Some codes that are in the library still have a stated cause. `incorrect_cvc` means the security code was wrong. `card_velocity_exceeded` means a limit on the card. Foxhound's category says whether this product retries. It does not replace Stripe's next step.
 
-On the code page, the category is the part that decides the next step:
+`do_not_try_again` and `try_again_later` are marked deprecated on Stripe's list. If a charge still shows one of them, read that row, and prefer the current code on newer charges.
 
-- Soft and network declines can be retried.
-- An expired card needs a new card, not another charge on the old one.
-- Fraud and security declines are not retried.
-- A revoked authorization is a stop. One note, then you leave the customer alone.
-- An unclassified code is not retried, because the engine will not guess.
-
-The page says which of those this code is. That is the sentence to trust, not a guess from the English name. `do_not_honor` sounds final and is still a soft decline. `do_not_try_again` is not.
-
-## From the code to the email
-
-Once you know the category, the words of the customer email follow from it. The [dunning email sequence generator](/tools/dunning-email-sequence) drafts a short sequence for that category. The timing, including whether a retry should happen before any email, is covered in [the dunning email sequence](/blog/dunning-email-sequence).
-
-If the code you have is not in the library, Stripe has added codes over time and the page says when a code is unclassified. Treat an unknown code as unclassified: no silent retry, an email that does not invent a cause, and a card update link.
+The words of a customer email, once you know you are sending one, are in the [dunning email sequence generator](/tools/dunning-email-sequence). When to send at all is in [the dunning email sequence](/blog/dunning-email-sequence). For `fraudulent`, `lost_card`, and `stolen_card`, Stripe says not to tell the customer the specific reason. Present the email the way you would for `generic_decline`.

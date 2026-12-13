@@ -46,21 +46,31 @@ function companyOf(company: string): string {
   return trimmed || "[company name]";
 }
 
-function whenLabel(offsetHours: number): string {
-  if (offsetHours < 24) return "Same day";
-  const days = Math.round(offsetHours / 24);
-  return days === 1 ? "Day 1" : `Day ${days}`;
+/** The schedule's day name (`email_day3` is Day 3), with the hour offset when that name is not the same number of days. */
+function whenLabel(stepType: string, offsetHours: number): string {
+  const day = /^email_day(\d+)$/.exec(stepType);
+  const name = day ? `Day ${day[1]}` : "One email";
+  const namedHours = day ? Number(day[1]) * 24 : null;
+  if (namedHours === offsetHours) return name;
+  const hours = offsetHours === 1 ? "1 hour" : `${offsetHours} hours`;
+  return `${name} (${hours})`;
 }
 
 function cadenceNote(category: DeclineCategory): string {
   const steps = RECOVERY_SCHEDULES[category];
   const retries = steps.filter((s) => isRetryStep(s.stepType)).length;
   const emails = steps.filter((s) => isEmailStep(s.stepType)).length;
+  if (category === "expired") {
+    return `The emails ask for a new card. A later retry runs only after the card number or the expiry has changed. An unchanged expired card is not charged again. There are ${emails} emails below.`;
+  }
   if (category === "revoked") {
-    return "This category sends one email and does not retry. The customer withdrew authorization, so the note offers a choice and does not ask for payment again.";
+    return "This category sends one email and does not retry. Stripe's public next step is that the customer contacts their bank. The email does not say they revoked a charge.";
+  }
+  if (category === "fraud") {
+    return `This category does not tell the customer why the bank declined. The ${emails} emails read as a generic failed payment with a card update link. Stripe says not to report a fraud, lost, or stolen reason.`;
   }
   if (retries === 0) {
-    return `This category does not retry the same card. The sequence is ${emails} ${emails === 1 ? "email" : "emails"}.`;
+    return `This category does not retry the same card. The sequence is ${emails} ${emails === 1 ? "email" : "emails"}. The email does not guess a cause.`;
   }
   return `This category runs ${retries} silent ${retries === 1 ? "retry" : "retries"} before or between the emails. The ${emails} emails are below. A retry that collects the payment should cancel any email that has not gone out yet.`;
 }
@@ -68,17 +78,17 @@ function cadenceNote(category: DeclineCategory): string {
 function situation(category: DeclineCategory, company: string): string {
   switch (category) {
     case "soft":
-      return `Your bank declined a payment to ${company}. That is often a temporary hold, not a closed account.`;
+      return `A payment to ${company} did not go through.`;
     case "network":
-      return `A payment to ${company} did not go through because the connection to your bank failed. Nothing was wrong with the card itself.`;
+      return `A payment to ${company} did not go through because the connection to your bank failed. The card may be fine.`;
     case "expired":
       return `The card ${company} has on file has expired, so the payment could not be collected. Charging that same card again will not clear it.`;
     case "fraud":
-      return `Your bank stopped a payment to ${company} and flagged it. ${company} will not keep charging that card.`;
+      return `A payment to ${company} did not go through.`;
     case "revoked":
-      return `Your bank says the authorization for payments to ${company} was withdrawn, so no further charge will be attempted.`;
+      return `A payment to ${company} did not go through. If you need the reason, contact your bank.`;
     case "unknown":
-      return `A payment to ${company} was declined. The bank did not say why, so there is no safe retry of the same card to wait on.`;
+      return `A payment to ${company} did not go through.`;
   }
 }
 
@@ -88,15 +98,12 @@ function ask(
   stage: "first" | "middle" | "last",
 ): string {
   if (category === "revoked") {
-    return "If you meant to stop, you do not need to do anything. If you did not, you can add a new card here: [update link].";
+    return "If you want to pay with a different card, it is here: [update link].";
   }
   if (category === "network" && stage === "first") {
     return tone === "direct"
       ? "You can leave it, or update the card here: [update link]."
       : "You may not need to do anything. If you would rather use a different card, it is here: [update link].";
-  }
-  if (category === "fraud") {
-    return "You can confirm the charge with your bank, or pay with a different card: [update link].";
   }
   if (tone === "direct") return "Update the card: [update link].";
   if (tone === "warm")
@@ -127,13 +134,11 @@ function subjectFor(
     case "expired":
       return `Card on file at ${company} has expired`;
     case "fraud":
-      return `Bank stopped a payment to ${company}`;
+    case "unknown":
+    case "revoked":
+      return `Payment to ${company} did not go through`;
     case "network":
       return `Payment to ${company} did not reach your bank`;
-    case "revoked":
-      return `Authorization for ${company} was withdrawn`;
-    case "unknown":
-      return `Payment to ${company} was declined`;
     case "soft":
       return tone === "warm"
         ? `A payment to ${company} needs a look`
@@ -172,6 +177,11 @@ export function dunningInputFromForm(data: FormData): {
   };
 }
 
+/** Subject line plus body, which is what Copy email puts on the clipboard. */
+export function dunningEmailText(email: { subject: string; body: string }): string {
+  return `Subject: ${email.subject}\n\n${email.body}`;
+}
+
 /** Email steps only, on the days the recovery schedule already uses for this category. */
 export function dunningSequence(input: {
   company: string;
@@ -191,7 +201,7 @@ export function dunningSequence(input: {
       const stage = index === 0 ? "first" : index === emails.length - 1 ? "last" : "middle";
       return {
         id: step.stepType,
-        when: whenLabel(step.offsetHours),
+        when: whenLabel(step.stepType, step.offsetHours),
         subject: subjectFor(category, tone, company, stage),
         body: bodyFor(category, tone, company, stage),
       };

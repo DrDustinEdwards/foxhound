@@ -1,6 +1,6 @@
 -- Four public-tool guides. published_at is a display date, not a gate: a row with
 -- published = 1 is live immediately, so these dates are 10 through 13 December 2026.
--- fix-a-confusing-stripe-statement-descriptor body sha256 014ac3b8571448a2af79e5bbfea9bf602579195c6f85bbb31af35483f0e6abf6
+-- fix-a-confusing-stripe-statement-descriptor body sha256 88ef70692855a9ed6959b211cb4c7e2509a77fb2593bb2773af9863ab8f75cbd
 INSERT INTO blog_posts (
   id, slug, title, excerpt, body, cover_image_url, cover_image_alt,
   published, published_at, created_at, updated_at, author, tags,
@@ -10,59 +10,43 @@ INSERT INTO blog_posts (
   'fix-a-confusing-stripe-statement-descriptor',
   'fix-a-confusing-stripe-statement-descriptor',
   'How to Fix a Confusing Stripe Statement Descriptor',
-  'A descriptor customers do not recognize turns into an unrecognized-charge dispute. Repair the line one Stripe rule at a time.',
-  'A customer who does not recognize the text next to a charge calls the bank. The charge was real. The line on the statement was not. [What a billing descriptor is](/blog/stripe-billing-descriptor) covers the two Stripe settings. This is the repair, using the [statement descriptor checker](/tools/statement-descriptor).
+  'When customers do not recognize a charge, start from the line on the bank statement and the checker, not from a second copy of the character rules.',
+  'The character rules for a Stripe statement descriptor are on [What a billing descriptor is](/blog/stripe-billing-descriptor). This page is what to do after a customer calls the bank about a charge they do not recognize. Use the [statement descriptor checker](/tools/statement-descriptor) on the text you actually sent, then change the setting that produced that line.
 
-## Write down the line the customer saw
+## Start from the bank, not the Dashboard
 
-Start from the bank app or the paper statement, not from the Stripe receipt. Issuers often print the line in capitals, and some drop characters. If you only have the value you typed into Stripe, paste that into the checker and treat the preview as the line you intend, then confirm it on a real statement later.
+Write down the line in the customer''s bank app or on the paper statement. Issuers often print it in capitals, and some drop the end. The Stripe receipt is not that line.
 
-You need three strings, and you may only have the first:
+If you do not have a statement yet, paste the three values you have into the checker: the statement descriptor, the shortened prefix, and any dynamic suffix. The sample is cut at 22 characters. A warning on that page is not the same as a rejected API call. A suffix longer than 22 characters is rejected. A shorter suffix can still be cut on the combined line, and a suffix of 10 characters or fewer is the length Stripe says always fits.
 
-- The statement descriptor, 5 to 22 characters, used when you do not set a prefix.
-- The shortened prefix, 2 to 10 characters, for card charges.
-- The dynamic suffix, if a charge sets one. Stripe joins them as the prefix, an asterisk, a space, and the suffix. `RUNCLUB` and `OCT MARATHON` become `RUNCLUB* OCT MARATHON`.
+The checker does not call Stripe, and it cannot tell whether the line is your doing-business-as name. A single common word such as payment fails on the page because Stripe requires more than one common term. Confirm the real line with a small charge on a card you control. After the charge, `calculated_statement_descriptor` is what Stripe calculated. The issuer still chooses what to print.
 
-## Run each failed rule
+## Which setting produced the line
 
-Paste the three strings into the checker. It marks pass or fail. Fix the fails before you touch the wording.
+You may have only a statement descriptor, or a prefix plus a suffix. Stripe joins a prefix and a suffix as the prefix, an asterisk, a space, and the suffix. If you never set a shortened prefix, card charges use the statement descriptor as the prefix and keep the first 10 characters. That is how a readable brand becomes a fragment. Set a prefix you would still recognize at that length, and put the product in the suffix when you sell more than one thing.
 
-**Length.** The statement descriptor is 5 to 22 characters. The prefix is 2 to 10. A suffix is checked on its own against 22, and again as part of the combined line. A suffix of 22 or fewer can still be cut if the prefix does not leave room. A suffix of 10 characters or fewer fits any valid prefix, because Stripe reserves at least that many.
+For a one-time card payment, the suffix is `statement_descriptor_suffix` on the PaymentIntent. You cannot set `statement_descriptor` on a card PaymentIntent.
 
-**A letter.** Digits alone fail. The prefix and the suffix each need a letter when you use both.
+## Subscriptions
 
-**Latin characters, and the banned set.** Stick to Latin letters, digits, spaces, and simple punctuation. Stripe rejects `<`, `>`, `\`, `''`, `"`, and `*`. The asterisk in the preview is the separator Stripe inserts. You do not type it.
+Stripe creates subscription charges itself, so the suffix is not on those PaymentIntents. The descriptor Stripe picks, in order, is:
 
-**The card prefix.** If you set no shortened prefix, Stripe uses the statement descriptor as the card prefix and keeps the first 10 characters. `ACME SOFTWARE` becomes `ACME SOFTW`, which is how a real brand turns into a string nobody knows. Set a prefix you would still recognize at 10 characters, or shorten the descriptor.
+1. The descriptor on the Invoice.
+2. The first subscription item that has its own descriptor.
+3. The default for that charge type.
 
-The checker does not call Stripe. A pass means the text meets the published rules. The issuer still chooses what to print.
+A finalized invoice that collects automatically usually cannot be edited. To put a descriptor on a subscription invoice, set the subscription''s `collection_method` to `send_invoice`. You may also need `auto_advance` false on the invoice.
 
-## Make the line recognizable
-
-A line can pass every rule and still cause a dispute. Stripe also says the descriptor should reflect your doing-business-as name, and that it should be more than a single common word or a bare website.
-
-Use the name on the site the customer signed up at. A parent company, a holding company, or the name of a payment processor fails that test even when the character count is fine.
-
-If you sell more than one product, put the brand in the prefix and the product or the invoice in the suffix. A customer with two subscriptions can then tell the charges apart. If you sell one thing, a static descriptor the customer already knows is enough, and you can leave the suffix empty.
-
-## Put it on the account, then on a real card
-
-In the Stripe Dashboard, the statement descriptor and the shortened prefix are on the account. A suffix is not an account setting. For a one-time card payment you set `statement_descriptor_suffix` on the PaymentIntent. You cannot set `statement_descriptor` on a card PaymentIntent.
-
-Subscription charges are created by Stripe, so the suffix is not on the PaymentIntent. Set `statement_descriptor` on the Invoice or on the Product. Stripe checks the Invoice first, then the Product, then the account default.
-
-After the charge, the Charge''s `calculated_statement_descriptor` is what Stripe calculated. It is not what the bank printed. Make a small charge on a card you control and read the real statement. That is the line the checker was approximating.
-
-If the line is already the one customers know and it passes the checker, you are done. If disputes still arrive with the reason unrecognized, the letter and the evidence fields are a different job: [how a rebuttal letter is structured](/blog/chargeback-rebuttal-letter).
+If the line customers see is already the name they know, and the checker is not failing a length or character check, the remaining unrecognized disputes are a letter problem, not a descriptor problem. The shape of that letter is in [how a rebuttal letter is structured](/blog/chargeback-rebuttal-letter).
 ',
   NULL, NULL,
   1, 1796904000000, 1796904000000, 1796904000000,
   'Foxhound',
   '["disputes"]',
   NULL,
-  'A descriptor customers do not recognize turns into an unrecognized-charge dispute. Repair the line one Stripe rule at a time.',
+  'When customers do not recognize a charge, start from the line on the bank statement and the checker, not from a second copy of the character rules.',
   NULL, NULL, NULL,
-  0, 1, 1, 0, 3, NULL
+  0, 1, 1, 0, 2, NULL
 );
 --> statement-breakpoint
 -- answer-a-stripe-subscription-canceled-dispute body sha256 e135f6a16d27ecc7abacbbec346ceacc9451a88548400763806250daa4a17b71
@@ -137,7 +121,7 @@ If you want the letter filled from the dispute Stripe already opened, rather tha
   0, 1, 1, 0, 3, NULL
 );
 --> statement-breakpoint
--- dunning-emails-for-each-decline-category body sha256 26e76d9316febfad04dce3e3893d96c666a32b6658990e3eddcad369d0eb5063
+-- dunning-emails-for-each-decline-category body sha256 987030580fec00254dab1fe23df5bb92cbc42bb74d6f74fa558608fe90571073
 INSERT INTO blog_posts (
   id, slug, title, excerpt, body, cover_image_url, cover_image_alt,
   published, published_at, created_at, updated_at, author, tags,
@@ -148,23 +132,23 @@ INSERT INTO blog_posts (
   'dunning-emails-for-each-decline-category',
   'Dunning Emails for Each Stripe Decline Category',
   'The words in a failed-payment email depend on the decline. Soft, network, expired, fraud, revoked, and unclassified are not the same note.',
-  '[When to send a dunning email](/blog/dunning-email-sequence) is a timing question: a soft decline should be retried before anyone is emailed, and an expired card should not be. This is the other half. Once you are sending, the sentence has to match the reason the bank gave you.
+  '[When to send a dunning email](/blog/dunning-email-sequence) decides whether a note goes out at all. The words, once you are sending, are a different choice, and they are not the same for every decline. The six categories below are the ones on the [decline code pages](/decline-codes) and in the [dunning email sequence generator](/tools/dunning-email-sequence).
 
-Foxhound sorts decline codes into six categories. The same six are on the [decline code pages](/decline-codes), and they are the categories in the [dunning email sequence generator](/tools/dunning-email-sequence). The generator''s days are the email steps of that category''s schedule. The sentences are templates, with `[customer name]`, `[amount]`, and `[update link]` left for you.
+The generator''s day names are the schedule''s step names, so `email_day3` stays Day 3 even when that step is 48 hours out. The sentences are templates, with `[customer name]`, `[amount]`, and `[update link]` left for you.
 
 ## One situation, six notes
 
-**Soft decline.** The bank declined the charge and may allow it again. Say that the payment did not go through, that this is often temporary, and that the customer can update the card if they would rather not wait. Do not open with a threat to close the account.
+**Soft decline.** Say that the payment did not go through, and give the update link. Do not call it a temporary hold. `insufficient_funds` means the card could not cover the charge, and Stripe''s next step is another payment method. `generic_decline` can be the issuer or a Radar block. Neither fact belongs in the email as a guess.
 
-**Network error.** The connection to the bank failed. The card may be fine. Say that, and offer a new card as a choice rather than as the only way forward. Emailing someone to "fix" a card because their bank was unreachable is how a correct retry turns into a support ticket.
+**Network error.** The connection to the bank failed. The card may be fine. Offer a new card as a choice, not as the only way forward.
 
-**Expired card.** The card on file is expired. Retrying it will not collect the payment. Say that plainly, and put the update link in the first email.
+**Expired card.** The card on file has expired. Say that, and put the update link in the first email. Do not tell the customer you will retry the same card. A later retry in Foxhound''s schedule runs only after the card number or the expiry has changed.
 
-**Suspected fraud.** The bank flagged the charge. Do not keep charging that card, and do not write as if the customer did something wrong. Tell them the bank stopped it, and that they can confirm the charge with the bank or use a different card.
+**Fraud and security codes.** Do not tell the customer the payment was flagged, or that the card was lost or stolen. Stripe''s instruction for `fraudulent`, `lost_card`, and `stolen_card` is to present the failure the way you would for `generic_decline`: the payment did not go through, with a way to use a different card.
 
-**Revoked authorization.** The customer told the bank to stop. This is one email, not a sequence. Say that you will not charge them again. Offer a new card only as a choice if they did not mean to stop. Do not ask them to pay the failed invoice with the same card.
+**Revoked authorization.** One email, not a chase. Stripe''s public next step is that the customer contacts their bank. Do not write that they revoked the charge. Offer a different card only as a choice.
 
-**Unclassified.** The bank did not say why. You cannot honestly promise a retry. Ask for an updated card, and do not invent a cause.
+**Unclassified.** These codes are not in one of the named buckets. That is not the same as "the bank gave no reason." `incorrect_cvc` and `card_velocity_exceeded` sit here and still have a cause on Stripe''s list. The email should not invent one. If the code is not in the library at all, read [Stripe''s decline codes](https://docs.stripe.com/declines/codes) before you decide it cannot be retried.
 
 ## What stays the same
 
@@ -176,7 +160,7 @@ A retry that succeeds should cancel an email that has not been sent. The generat
 
 ## Use the generator, then replace the brackets
 
-Pick the company name, a tone (plain, warm, or direct), and the category. Copy the emails into your own tool, then replace the brackets. The tone changes the greeting and the ask. It does not change the facts. A warm note about a revoked authorization is still a note that says you will not charge them again.
+Pick the company name, a tone (plain, warm, or direct), and the category. Copy the emails into your own tool, then replace the brackets. The tone changes the greeting and the ask. It does not change the facts, and it does not add a reason the category told you to leave out.
 
 If you want the words in your own brand voice, written for the decline on a real failed payment, that is the recovery product. The generator does not call it. It does not see your customers.
 ',
@@ -187,10 +171,10 @@ If you want the words in your own brand voice, written for the decline on a real
   NULL,
   'The words in a failed-payment email depend on the decline. Soft, network, expired, fraud, revoked, and unclassified are not the same note.',
   NULL, NULL, NULL,
-  0, 1, 1, 0, 2, NULL
+  0, 1, 1, 0, 3, NULL
 );
 --> statement-breakpoint
--- look-up-a-stripe-decline-code body sha256 547989e6ab69d3fbb9fd3ce664c4fbfed1f7fbe2a08d1251bf71cd21fd20114a
+-- look-up-a-stripe-decline-code body sha256 2f8170c21632c49755f24656cbc57680978c989b02952f27affbec47cd51fb2d
 INSERT INTO blog_posts (
   id, slug, title, excerpt, body, cover_image_url, cover_image_alt,
   published, published_at, created_at, updated_at, author, tags,
@@ -200,47 +184,37 @@ INSERT INTO blog_posts (
   'look-up-a-stripe-decline-code',
   'look-up-a-stripe-decline-code',
   'Look Up a Stripe Decline Code',
-  'Stripe prints decline codes with underscores. The library uses hyphens. Here is where to find the code and how to open the right page.',
-  'A failed charge in Stripe carries a decline code: `insufficient_funds`, `expired_card`, `do_not_honor`. The [decline code library](/decline-codes) has a page for each major code. The addresses use hyphens (`/decline-codes/insufficient-funds`) because that is the usual shape of a URL. The search box on that page takes either form, and it takes a phrase such as "expired card".
+  'decline_code is not the same field as code. A code missing from this library is not a code the bank left unexplained.',
+  'The [decline code library](/decline-codes) is Foxhound''s set of codes, grouped by what Foxhound does next. It is not Stripe''s full card list. Stripe''s current list, including codes this library does not have, is the [decline codes](https://docs.stripe.com/declines/codes) page. [How the codes are grouped](/blog/stripe-decline-codes) is the category guide. This page is how to read the field you copied, and what not to assume when the code is missing here.
 
-[How the codes are grouped](/blog/stripe-decline-codes) explains the categories. This is how to get from a code you are staring at to the page that says what to do.
+## decline_code, not code
 
-## Where the code appears
+On a PaymentIntent or a Charge, `code` is often `card_declined`. That only says the card was declined. `decline_code` is the specific reason, such as `insufficient_funds` or `expired_card`. Use `decline_code` when both are present.
 
-On a PaymentIntent or a Charge, the card error''s `decline_code` is the specific reason, and `code` is often the broader `card_declined`. Use `decline_code` when both are present. `card_declined` only tells you the card was declined.
+On an Invoice, open the failed charge. The invoice status says the payment failed. It does not always repeat the bank''s reason. In the Dashboard, copy the code with underscores, not the sentence next to it.
 
-On an Invoice, open the failed charge and read the same field. The Invoice''s own status will say the payment failed. It will not always repeat the bank''s reason.
+The library''s addresses use hyphens (`/decline-codes/insufficient-funds`). The search box takes either form, and a phrase of at least two characters. One letter is ignored, so it does not match every code that contains that letter. Enter on a single match opens the page.
 
-In the Dashboard, the payment''s detail page shows the decline reason in words and, in the logs or the API response, the code with underscores. Copy the code, not the sentence. "The card has insufficient funds" and `insufficient_funds` are the same fact. The code is what the library indexes.
+## A missing code is not "no reason"
 
-## Search, then read the category
+If the code is not in the library, do not treat it as unclassified and do not tell the customer the bank gave no reason. Stripe''s list has a next step for codes this site does not page:
 
-Paste the code into the search on [the decline code library](/decline-codes). `insufficient_funds` and `insufficient-funds` land on the same card. Press Enter when one code matches and the page opens.
+- `approve_with_id`: attempt the payment again. If it still fails, the customer contacts the issuer.
+- `authentication_required`: the charge needs authentication such as 3D Secure, not a note that says the bank was silent.
+- `incorrect_zip` and `invalid_account` are also on Stripe''s list and not in this library.
 
-If you only have a phrase, type that. "do not honor" finds `do_not_honor`. A word that appears in several names, such as "card", will leave a short list. Pick the code that matches the Dashboard, rather than the first card.
+Some codes that are in the library still have a stated cause. `incorrect_cvc` means the security code was wrong. `card_velocity_exceeded` means a limit on the card. Foxhound''s category says whether this product retries. It does not replace Stripe''s next step.
 
-On the code page, the category is the part that decides the next step:
+`do_not_try_again` and `try_again_later` are marked deprecated on Stripe''s list. If a charge still shows one of them, read that row, and prefer the current code on newer charges.
 
-- Soft and network declines can be retried.
-- An expired card needs a new card, not another charge on the old one.
-- Fraud and security declines are not retried.
-- A revoked authorization is a stop. One note, then you leave the customer alone.
-- An unclassified code is not retried, because the engine will not guess.
-
-The page says which of those this code is. That is the sentence to trust, not a guess from the English name. `do_not_honor` sounds final and is still a soft decline. `do_not_try_again` is not.
-
-## From the code to the email
-
-Once you know the category, the words of the customer email follow from it. The [dunning email sequence generator](/tools/dunning-email-sequence) drafts a short sequence for that category. The timing, including whether a retry should happen before any email, is covered in [the dunning email sequence](/blog/dunning-email-sequence).
-
-If the code you have is not in the library, Stripe has added codes over time and the page says when a code is unclassified. Treat an unknown code as unclassified: no silent retry, an email that does not invent a cause, and a card update link.
+The words of a customer email, once you know you are sending one, are in the [dunning email sequence generator](/tools/dunning-email-sequence). When to send at all is in [the dunning email sequence](/blog/dunning-email-sequence). For `fraudulent`, `lost_card`, and `stolen_card`, Stripe says not to tell the customer the specific reason. Present the email the way you would for `generic_decline`.
 ',
   NULL, NULL,
   1, 1797163200000, 1797163200000, 1797163200000,
   'Foxhound',
   '["decline-codes"]',
   NULL,
-  'Stripe prints decline codes with underscores. The library uses hyphens. Here is where to find the code and how to open the right page.',
+  'decline_code is not the same field as code. A code missing from this library is not a code the bank left unexplained.',
   NULL, NULL, NULL,
   0, 1, 1, 0, 2, NULL
 );

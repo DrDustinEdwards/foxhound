@@ -1,6 +1,10 @@
 import { enhance } from "capsomer/behavior/copy";
 
-import { dunningInputFromForm, dunningSequence } from "../lib/tools/dunning-sequence";
+import {
+  dunningEmailText,
+  dunningInputFromForm,
+  dunningSequence,
+} from "../lib/tools/dunning-sequence";
 
 // The dunning form on a page that does not hydrate. Email cards rendered by the server are
 // reused: text is replaced, and a card past the end of this category is hidden.
@@ -19,12 +23,10 @@ export default function start(el: HTMLElement): void {
       card.hidden = false;
       const when = card.querySelector("[data-email-when]");
       if (when) when.textContent = email.when;
-      const subject = card.querySelector("[data-email-subject]");
-      if (subject) subject.textContent = email.subject;
       const body = card.querySelector<HTMLElement>("[data-email-body]");
       if (body) {
         body.id = `dunning-${email.id}`;
-        body.textContent = email.body;
+        body.textContent = dunningEmailText(email);
       }
       card.querySelector("button[commandfor]")?.setAttribute("commandfor", `dunning-${email.id}`);
     });

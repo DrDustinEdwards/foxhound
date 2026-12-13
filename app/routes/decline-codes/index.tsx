@@ -40,7 +40,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: "Stripe Decline Code Library",
     description:
-      "Search every major Stripe decline code by its API name or a phrase. Underscores and hyphens both match. What each code means, and how to recover it.",
+      "Search Stripe decline codes in this library by the API name or a phrase. Underscores and hyphens both match. This is not Stripe's full list.",
     path: DECLINE_CODES_PATH,
     pageType: "CollectionPage",
   });
@@ -80,7 +80,7 @@ export default function DeclineCodesIndex() {
     <div>
       <MarketingPageHeader
         title="Stripe decline code library"
-        subtext="Search by the Stripe code or a phrase. Underscores and hyphens both match."
+        subtext="Search by the Stripe code or a phrase. Underscores and hyphens both match. Foxhound uses each code's category to decide whether it retries or emails."
       />
 
       {/* Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
@@ -111,7 +111,7 @@ export default function DeclineCodesIndex() {
             </p>
           </div>
         </form>
-        <p className="cap-sr-only" role="status" data-search-status>
+        <p className="fh-mb-4 fh-small fh-soft" role="status" data-search-status>
           {declineSearchStatus(query, visible.length, views.length)}
         </p>
         <p className="fh-mb-6 fh-body fh-soft" data-search-empty hidden={visible.length > 0}>
