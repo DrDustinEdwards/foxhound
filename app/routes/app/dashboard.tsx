@@ -1,11 +1,9 @@
 import { churnRateLabel } from "~/lib/dashboard/churn-rate";
 import { ChartPanel } from "capsomer/react/chart-frame";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/stat-tile.css";
 
@@ -24,8 +22,9 @@ import { drawMrrTrend } from "~/lib/intelligence/dashboard-charts";
 import { isCohortRows } from "~/lib/intelligence/mrr";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/dashboard";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 // /console: the "Console" heading, the hero row of three platform figures, the four product tiles, then the needs-attention rows or "All clear. The platform is running." in a 1280px column. The numbers are Foxhound's engine: money per currency through groupSumByCurrency, and the recovery rate the one getRecoveryStats computes over every failure by the date it failed.
 // Below sit two further sections: the four recovery stat cards and the free MRR analytics (PRICING.md: basic MRR analytics are free for every Recovery merchant, and this is the only page that shows them to an account without Intelligence).
@@ -63,11 +62,7 @@ export default function Console({ loaderData }: Route.ComponentProps) {
   }));
 
   return (
-    <div className="fh-console cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title="Console" />
-      </div>
-
+    <ConsolePage title="Console">
       <ConsoleHeroRow hero={consoleView.hero} currency={consoleView.currency} />
       <ConsoleTileRow tiles={consoleView.tiles} nowMs={nowMs} currency={consoleView.currency} />
       <ConsoleAttentionFeed rows={consoleView.attention} />
@@ -167,6 +162,6 @@ export default function Console({ loaderData }: Route.ComponentProps) {
           </div>
         )}
       </section>
-    </div>
+    </ConsolePage>
   );
 }

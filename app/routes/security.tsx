@@ -16,7 +16,7 @@ import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS, SUBPROCESSORS } from "~/lib/marketing/trust-copy";
 import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/security";
 
@@ -26,12 +26,11 @@ import type { Route } from "./+types/security";
 export const loader = siteUrlLoader;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return marketingMeta({
+  return pageMeta(loaderData, {
     title: "Security",
     description:
       "How Foxhound handles Stripe access, encryption, data retention, subprocessors and vulnerability reports.",
     path: "/security",
-    siteUrl: loaderData?.siteUrl ?? "",
   });
 }
 
@@ -71,14 +70,12 @@ const SECTIONS: LegalSection[] = [
     id: "card-data",
     title: "CARD DATA",
     body: (
-      <>
-        <p>
-          The full card number and CVC are entered on Stripe and never reach Foxhound. For a card
-          Foxhound watches, it keeps the brand, last four digits and expiry month and year. When a
-          customer updates a card through a Foxhound link, the page collects nothing: it hands off
-          to Stripe and Foxhound learns only that the payment method changed.
-        </p>
-      </>
+      <p>
+        The full card number and CVC are entered on Stripe and never reach Foxhound. For a card
+        Foxhound watches, it keeps the brand, last four digits and expiry month and year. When a
+        customer updates a card through a Foxhound link, the page collects nothing: it hands off to
+        Stripe and Foxhound learns only that the payment method changed.
+      </p>
     ),
   },
   {
@@ -205,14 +202,12 @@ export default function SecurityPage() {
         title="Security"
         updated="2026-11-11"
         intro={
-          <>
-            <p>
-              This page describes what Foxhound can reach in a connected Stripe account, how that
-              access is stored, who else processes the data, and how to report a vulnerability. It
-              states what the system does today. Where Foxhound has no certification, it says so
-              rather than implying one.
-            </p>
-          </>
+          <p>
+            This page describes what Foxhound can reach in a connected Stripe account, how that
+            access is stored, who else processes the data, and how to report a vulnerability. It
+            states what the system does today. Where Foxhound has no certification, it says so
+            rather than implying one.
+          </p>
         }
         sections={SECTIONS}
       />

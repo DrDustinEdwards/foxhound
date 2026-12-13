@@ -7,8 +7,9 @@ import { accountScope } from "~/lib/auth/context";
 import { isCardExpired, isCardExpiringSoon } from "~/lib/recovery/expiring-card";
 import { listExpiringCardAlerts } from "~/lib/recovery/step-queries.server";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/expiring-cards";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import "capsomer/table.css";
 
 export const meta = noindexMeta("Expiring cards - Foxhound");
@@ -26,9 +27,7 @@ export default function ExpiringCards({ loaderData }: Route.ComponentProps) {
   const now = new Date(nowMs);
 
   return (
-    <div className="fh-list-page">
-      <h1 className="fh-title fh-medium fh-text">Expiring cards</h1>
-
+    <ConsolePage title="Expiring cards">
       {alerts.length === 0 ? (
         <p className="fh-empty-box fh-body fh-quiet">No expiring cards detected yet.</p>
       ) : (
@@ -86,6 +85,6 @@ export default function ExpiringCards({ loaderData }: Route.ComponentProps) {
           </tbody>
         </Table>
       )}
-    </div>
+    </ConsolePage>
   );
 }

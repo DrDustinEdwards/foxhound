@@ -6,7 +6,7 @@ import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { getDocGuide } from "~/lib/marketing/docs-content";
 import { siteUrl, techArticleJsonLd } from "~/lib/seo/jsonld";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/banner.css";
 import "capsomer/panel.css";
@@ -18,7 +18,6 @@ import "capsomer/table.css";
 import "~/site-header.css";
 
 import type { Route } from "./+types/page";
-import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import "~/docs.css";
 
 // The five docs guides on one :slug route: the breadcrumb, the page heading, the Contents card (a body-only panel) with "Part N." links in two columns from sm, and each Part's h2. Content is app/lib/marketing/docs-content.ts. The page heading is the guide's own ("Platform setup", "Recovery sequences"), which differs from the /docs card's title; the breadcrumb keeps the card's short title. Ids are generated from Foxhound's section headings. The wrapper is a div: the marketing layout already renders the page's one <main>.
@@ -34,25 +33,25 @@ export function loader({ params, context }: Route.LoaderArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Docs - Foxhound" }];
-  const { guide, siteUrl: url } = loaderData;
+  const { guide } = loaderData;
   // JSON-LD: one block, an array of two. The headline is the same value the h1 renders, so the two cannot drift.
-  return [
-    ...marketingMeta({
+  return pageMeta(
+    loaderData,
+    {
       title: guide.title,
       suffix: " - Foxhound docs",
       description: guide.description,
       path: `/docs/${guide.slug}`,
-      siteUrl: url,
-    }),
-    jsonLd(
+    },
+    (url) => [
       techArticleJsonLd(url, {
         headline: guide.heading,
         description: guide.description,
         path: `/docs/${guide.slug}`,
         datePublished: guide.datePublished,
       }),
-    ),
-  ];
+    ],
+  );
 }
 
 export default function DocGuidePage({ loaderData }: Route.ComponentProps) {

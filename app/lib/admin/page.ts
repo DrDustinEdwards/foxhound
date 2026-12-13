@@ -19,6 +19,9 @@ export function adminPageName(
   return null;
 }
 
+/** The admin audit log's page. */
+export const AUDIT_LOG_PATH = "/admin/platform/audit-log";
+
 /** A merchant's admin page. */
 export function merchantHref(accountId: string): string {
   return `/admin/merchants/${encodeURIComponent(accountId)}`;

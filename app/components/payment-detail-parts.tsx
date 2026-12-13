@@ -32,6 +32,7 @@ import {
 } from "~/lib/recovery/payment-kind";
 import type { AttributionKind } from "~/lib/constants";
 import type { loader } from "~/routes/app/recovery/payments/detail";
+import { StatPanel } from "~/components/stat-panel";
 
 type Detail = Awaited<ReturnType<typeof loader>>;
 type FailedPayment = Detail["failedPayment"];
@@ -58,71 +59,52 @@ export function PaymentActionBar({
   livemode: boolean;
 }) {
   const customerUrl = stripeCustomerUrl(failedPayment.stripeCustomerId, livemode);
+  // The demo shows every button but none acts: each keeps focus and points at the reason below.
+  const demoDisabled = {
+    type: "button",
+    className: "cap-btn",
+    "aria-disabled": true,
+    "aria-describedby": demoReasonId,
+    title: DEMO_DISABLED_REASON,
+  } as const;
   return (
     <>
-      {actionsVisible && !isDemo ? (
+      {actionsVisible ? (
         <div className="fh-payment-chips">
           {visibleActions.map((a) => {
-            const pressed = pressedIntent === a.intent;
-            return (
+            const variant = a.variant === "default" ? undefined : a.variant;
+            return isDemo ? (
+              <button key={a.intent} {...demoDisabled} data-variant={variant}>
+                {a.label}
+              </button>
+            ) : (
               <Form key={a.intent} method="post">
                 <input type="hidden" name="intent" value={a.intent} />
                 <button
                   type="submit"
                   className="cap-btn"
-                  data-variant={a.variant === "default" ? undefined : a.variant}
+                  data-variant={variant}
                   aria-disabled={busy ? true : undefined}
                   onClick={(e) => {
                     if (busy) e.preventDefault();
                   }}
                 >
-                  {pressed ? "Working..." : a.label}
+                  {pressedIntent === a.intent ? "Working..." : a.label}
                 </button>
               </Form>
             );
           })}
         </div>
       ) : null}
-      {actionsVisible && isDemo ? (
-        <div className="fh-payment-chips">
-          {visibleActions.map((a) => (
-            <button
-              key={a.intent}
-              type="button"
-              className="cap-btn"
-              data-variant={a.variant === "default" ? undefined : a.variant}
-              aria-disabled="true"
-              aria-describedby={demoReasonId}
-              title={DEMO_DISABLED_REASON}
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
 
       <div className="fh-payment-chips">
         {isDemo ? (
           <>
-            <button
-              type="button"
-              className="cap-btn"
-              data-size="sm"
-              aria-disabled="true"
-              aria-describedby={demoReasonId}
-              title={DEMO_DISABLED_REASON}
-            >
+            <button {...demoDisabled} data-size="sm">
               {stripePaymentLinkLabel(failedPayment.kind)}
             </button>
             {customerUrl ? (
-              <button
-                type="button"
-                className="cap-btn"
-                data-size="sm"
-                aria-disabled="true"
-                aria-describedby={demoReasonId}
-                title={DEMO_DISABLED_REASON}
-              >
+              <button {...demoDisabled} data-size="sm">
                 View customer in Stripe
               </button>
             ) : null}
@@ -163,34 +145,32 @@ export function PaymentTiles({
 }) {
   return (
     <div className="fh-payment-tiles">
-      <Panel size="sm" title="Amount">
-        <p className="fh-mono fh-title fh-bold cap-num fh-brand">
-          {formatMoney(failedPayment.amountCents, failedPayment.currency)}
-        </p>
-      </Panel>
-      <Panel size="sm" title="Decline">
-        <p className={`fh-title fh-bold ${declineValueClass(failedPayment.declineCategory)}`}>
-          {declineWord(failedPayment.declineCategory)}
-        </p>
-      </Panel>
-      <Panel size="sm" title="Detected">
-        <p className="fh-title fh-bold fh-text">
-          {relative(toMs(failedPayment.detectedAt), nowMs, "UTC")}
-        </p>
-        <p className="fh-mt-2 fh-tiny fh-quiet">
-          {formatDate(failedPayment.detectedAt, { style: "monthDay" }) ?? ""}
-        </p>
-      </Panel>
-      <Panel size="sm" title="Customer age">
-        <p className="fh-mono fh-title fh-bold cap-num fh-text">
-          {failedPayment.customerAgeDays != null ? `${failedPayment.customerAgeDays}d` : "-"}
-        </p>
-        {estimatedLtvCents != null ? (
-          <p className="fh-mt-2 fh-tiny fh-quiet">
-            ~{formatMoney(Math.round(estimatedLtvCents), failedPayment.currency)} est. LTV
-          </p>
-        ) : null}
-      </Panel>
+      <StatPanel
+        label="Amount"
+        value={formatMoney(failedPayment.amountCents, failedPayment.currency)}
+        valueClassName="fh-brand"
+      />
+      <StatPanel
+        label="Decline"
+        mono={false}
+        value={declineWord(failedPayment.declineCategory)}
+        valueClassName={declineValueClass(failedPayment.declineCategory)}
+      />
+      <StatPanel
+        label="Detected"
+        mono={false}
+        value={relative(toMs(failedPayment.detectedAt), nowMs, "UTC")}
+        sub={formatDate(failedPayment.detectedAt, { style: "monthDay" })}
+      />
+      <StatPanel
+        label="Customer age"
+        value={failedPayment.customerAgeDays != null ? `${failedPayment.customerAgeDays}d` : "-"}
+        sub={
+          estimatedLtvCents != null
+            ? `~${formatMoney(Math.round(estimatedLtvCents), failedPayment.currency)} est. LTV`
+            : null
+        }
+      />
     </div>
   );
 }

@@ -5,14 +5,7 @@ import {
   DisputeTablePreview,
   NumbersPreview,
 } from "~/components/disputes-previews";
-import {
-  BottomCTA,
-  FeatureBlocks,
-  HowItWorks,
-  ProductFAQ,
-  ProductHero,
-  ProductPricing,
-} from "~/components/product-sections-cap";
+import { ProductPage } from "~/components/product-sections-cap";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   DISPUTES_BLOCKS,
@@ -33,16 +26,10 @@ import "~/products.css";
 
 // The Disputes spoke, in order: the hero, How it works, three feature blocks (the disputes dashboard, tall; the numbers, lifted; the dispute table, tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/disputes-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/disputes-preview.server.ts). The path is /product/disputes.
 
-const PATH = "/product/disputes";
-const TITLE = "Disputes";
 const CONNECT = { href: "/connect", label: "Connect Stripe" };
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return productMeta(loaderData, {
-    title: TITLE,
-    description: DISPUTES_META_DESCRIPTION,
-    path: PATH,
-  });
+  return productMeta(loaderData, "Disputes", DISPUTES_META_DESCRIPTION);
 }
 
 export function loader({ context }: Route.LoaderArgs) {
@@ -55,48 +42,36 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
   const { dashboard, numbers, evidence } = DISPUTES_BLOCKS;
 
   return (
-    // Capsomer's amber family with Foxhound's neutrals.
-    <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <ProductHero
-        headline={DISPUTES_HERO.headline}
-        sub={DISPUTES_HERO.sub}
-        pricing={DISPUTES_HERO.pricing}
-        primaryCTA={CONNECT}
-        secondaryCTA={{ href: "/docs/disputes", label: "Read the guide" }}
-      />
-      <HowItWorks steps={DISPUTES_STEPS} />
-      <FeatureBlocks
-        sectionLabel={DISPUTES_SECTION_LABEL}
-        blocks={[
-          {
-            title: dashboard.title,
-            body: dashboard.body,
-            ui: <DashboardPreview preview={preview} />,
-            tallLabel: "Disputes dashboard preview",
-          },
-          {
-            title: numbers.title,
-            body: numbers.body,
-            ui: <NumbersPreview preview={preview} />,
-            lifted: true,
-          },
-          {
-            title: evidence.title,
-            body: evidence.body,
-            ui: <DisputeTablePreview preview={preview} />,
-            tallLabel: "Dispute table preview",
-          },
-        ]}
-      />
-      <ProductPricing
-        price={DISPUTES_PRICING.price}
-        priceLabel={DISPUTES_PRICING.priceLabel}
-        points={DISPUTES_PRICING.points}
-        cta={CONNECT}
-      />
-      <ProductFAQ name="disputes-faq" faqs={DISPUTES_FAQS} />
-      <BottomCTA title={DISPUTES_BOTTOM_CTA.title} sub={DISPUTES_BOTTOM_CTA.sub} cta={CONNECT} />
-    </div>
+    <ProductPage
+      spoke="disputes"
+      hero={DISPUTES_HERO}
+      steps={DISPUTES_STEPS}
+      sectionLabel={DISPUTES_SECTION_LABEL}
+      blocks={[
+        {
+          title: dashboard.title,
+          body: dashboard.body,
+          ui: <DashboardPreview preview={preview} />,
+          tallLabel: "Disputes dashboard preview",
+        },
+        {
+          title: numbers.title,
+          body: numbers.body,
+          ui: <NumbersPreview preview={preview} />,
+          lifted: true,
+        },
+        {
+          title: evidence.title,
+          body: evidence.body,
+          ui: <DisputeTablePreview preview={preview} />,
+          tallLabel: "Dispute table preview",
+        },
+      ]}
+      pricing={DISPUTES_PRICING}
+      faqs={DISPUTES_FAQS}
+      closing={DISPUTES_BOTTOM_CTA}
+      cta={CONNECT}
+    />
   );
 }
 

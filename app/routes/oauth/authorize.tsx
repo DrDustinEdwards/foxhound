@@ -30,7 +30,7 @@ import {
 import { isSameOriginPost } from "~/lib/oauth/redirects";
 
 import type { Route } from "./+types/authorize";
-import { noindexMeta, noindexHeader } from "~/lib/seo/meta";
+import { noindexMeta, noindexHeader } from "~/lib/seo/noindex";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import "~/auth.css";

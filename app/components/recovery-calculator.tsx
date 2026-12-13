@@ -56,69 +56,42 @@ export function RecoveryCalculator() {
     >
       <div className="cap-panel-body">
         <div>
-          <div className="fh-mb-6">
-            <RangeField
-              id="mrr-slider"
-              label={
-                <span className="fh-mono fh-tiny fh-quiet fh-caps-wide">
-                  Monthly recurring revenue
-                </span>
-              }
-              min={1000}
-              max={500000}
-              step={1000}
-              value={mrr}
-              onChange={setMrr}
-              format={fmt}
-              minLabel={<span className="fh-mono fh-source fh-quiet">$1k</span>}
-              maxLabel={<span className="fh-mono fh-source fh-quiet">$500k</span>}
-              // react-dom sets a client-only style.caretColor on a controlled range input
-              // (a Firefox workaround), so hydration would warn about a false mismatch.
-              suppressHydrationWarning
-            />
-          </div>
-
-          <div className="fh-mb-6">
-            <RangeField
-              id="failure-share-slider"
-              label={
-                <span className="fh-mono fh-tiny fh-quiet fh-caps-wide">
-                  Assumed share of MRR that fails
-                </span>
-              }
-              min={0}
-              max={20}
-              step={1}
-              value={failureShare}
-              onChange={setFailureShare}
-              format={percent}
-              minLabel={<span className="fh-mono fh-source fh-quiet">0%</span>}
-              maxLabel={<span className="fh-mono fh-source fh-quiet">20%</span>}
-              // Same react-dom hydration workaround as the slider above.
-              suppressHydrationWarning
-            />
-          </div>
-
-          <div className="fh-mb-6">
-            <RangeField
-              id="recovery-share-slider"
-              label={
-                <span className="fh-mono fh-tiny fh-quiet fh-caps-wide">
-                  Assumed recovery of the remainder
-                </span>
-              }
-              min={0}
-              max={100}
-              step={1}
-              value={recoveryShare}
-              onChange={setRecoveryShare}
-              format={percent}
-              minLabel={<span className="fh-mono fh-source fh-quiet">0%</span>}
-              maxLabel={<span className="fh-mono fh-source fh-quiet">100%</span>}
-              // Same react-dom hydration workaround as the slider above.
-              suppressHydrationWarning
-            />
-          </div>
+          <Slider
+            id="mrr-slider"
+            label="Monthly recurring revenue"
+            min={1000}
+            max={500000}
+            step={1000}
+            value={mrr}
+            onChange={setMrr}
+            format={fmt}
+            minLabel="$1k"
+            maxLabel="$500k"
+          />
+          <Slider
+            id="failure-share-slider"
+            label="Assumed share of MRR that fails"
+            min={0}
+            max={20}
+            step={1}
+            value={failureShare}
+            onChange={setFailureShare}
+            format={percent}
+            minLabel="0%"
+            maxLabel="20%"
+          />
+          <Slider
+            id="recovery-share-slider"
+            label="Assumed recovery of the remainder"
+            min={0}
+            max={100}
+            step={1}
+            value={recoveryShare}
+            onChange={setRecoveryShare}
+            format={percent}
+            minLabel="0%"
+            maxLabel="100%"
+          />
 
           <div className="cap-stack fh-mb-6" data-gap="4">
             <Row
@@ -198,6 +171,39 @@ export function RecoveryCalculator() {
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** One of the calculator's three sliders, with its caption-style label and end labels. */
+function Slider({
+  label,
+  minLabel,
+  maxLabel,
+  ...range
+}: {
+  id: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (value: number) => void;
+  format: (value: number) => string;
+  minLabel: string;
+  maxLabel: string;
+}) {
+  return (
+    <div className="fh-mb-6">
+      <RangeField
+        {...range}
+        label={<span className="fh-mono fh-tiny fh-quiet fh-caps-wide">{label}</span>}
+        minLabel={<span className="fh-mono fh-source fh-quiet">{minLabel}</span>}
+        maxLabel={<span className="fh-mono fh-source fh-quiet">{maxLabel}</span>}
+        // react-dom sets a client-only style.caretColor on a controlled range input
+        // (a Firefox workaround), so hydration would warn about a false mismatch.
+        suppressHydrationWarning
+      />
     </div>
   );
 }

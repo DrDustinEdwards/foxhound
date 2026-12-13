@@ -5,13 +5,11 @@ import { Form } from "react-router";
 import { Link, routerRenderLink } from "capsomer/react/link";
 import { FilterBar } from "capsomer/react/filter-bar";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
 import { Pagination, pageHref, parsePage } from "capsomer/react/pagination";
 import "capsomer/button.css";
 import "capsomer/empty.css";
 import "capsomer/field.css";
 import "capsomer/filter-bar.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/pagination.css";
 import "capsomer/select.css";
@@ -35,12 +33,14 @@ import {
   listCustomerTiers,
   type CustomerDirectorySort,
 } from "~/lib/intelligence/directory.server";
-import { healthScoreClassName, type HealthScoreBand } from "~/lib/intelligence/health-band";
+import type { HealthScoreBand } from "~/lib/intelligence/health-band";
+import { HealthCell, MrrCell } from "~/components/intelligence-cells";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { chipLabelFor } from "~/lib/intelligence/recommendation-display";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/customers";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 // /intelligence/customers: the head (the account's name, the count line, the lead), then the table or a "No customer data yet" card, then the pager, in a 1280px column. No Foxhound class sits on a Capsomer element: where the page needs mono figures, a label size or spacing, the class goes on an element of the page's own inside or around the Capsomer part. The filter bar is an approved addition; the recommended-action chip after the name reads the action the nightly scoring stores.
 
@@ -150,26 +150,20 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
   // The H1 is `{accountName} customers`; with no name the heading is "Customers" (not "Customers customers").
   const heading = accountName ? `${accountName} customers` : "Customers";
 
-  // The shell owns the page's one <main>, so this is a plain wrapper.
   return (
-    <div className="fh-intel-page-tall cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title={heading} />
-        {result.totalCount > 0 ? (
+    <ConsolePage
+      title={heading}
+      lead={
+        result.totalCount > 0 ? (
           <p className="fh-customers-count fh-mono fh-small fh-quiet">
             {plural(result.totalCount, "customer")} ·{" "}
             {formatMoney(result.totalMrrCents, result.currency)}/mo total MRR
           </p>
-        ) : null}
-      </div>
-
+        ) : null
+      }
+    >
       {noData ? (
-        // Capsomer's Empty puts its title in a <p>, which would demote the h2, so this is its markup with the h2.
-        <div className="cap-empty" data-kind="nothing-yet">
-          <div className="cap-empty-header">
-            <h2 className="cap-empty-title">No customer data yet</h2>
-          </div>
-        </div>
+        <Empty kind="nothing-yet" titleAs="h2" title="No customer data yet" />
       ) : (
         <>
           <div className="fh-mb-6">
@@ -233,24 +227,8 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
                               {pill.label}
                             </span>
                           </td>
-                          <td data-label="MRR" data-num="">
-                            <span className="fh-mono">
-                              {c.mrrContributionCents > 0
-                                ? formatMoney(c.mrrContributionCents, c.currency)
-                                : "-"}
-                            </span>
-                          </td>
-                          <td data-label="Health" data-num="">
-                            {c.healthScore == null ? (
-                              <span className="fh-mono fh-quiet">-</span>
-                            ) : (
-                              <span
-                                className={`fh-mono fh-semibold ${healthScoreClassName(c.healthScore)}`}
-                              >
-                                {c.healthScore}
-                              </span>
-                            )}
-                          </td>
+                          <MrrCell cents={c.mrrContributionCents} currency={c.currency} />
+                          <HealthCell score={c.healthScore} />
                           <td data-label="Last seen">
                             <span className="fh-mono fh-quiet">
                               {formatRelativeLastSeen(c.lastSeenAt, now)}
@@ -309,7 +287,7 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
           Switch accounts in the top nav to see {otherDemoName} customers.
         </p>
       ) : null}
-    </div>
+    </ConsolePage>
   );
 }
 

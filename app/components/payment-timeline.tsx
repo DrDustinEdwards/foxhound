@@ -81,40 +81,26 @@ export function RecoveryTimeline({
                       <div className="cap-cluster fh-mt-3" data-gap="5">
                         {showEngagement ? (
                           <>
-                            <span
-                              data-gap="2"
-                              className={`cap-cluster fh-tiny ${
-                                step.openedAt ? "fh-green" : "fh-quiet"
-                              }`}
-                            >
-                              {step.openedAt ? (
-                                <Icon d={iconCheck} className="fh-icon-12 fh-icon-fine" />
-                              ) : (
-                                <Icon d={iconCircle} className="fh-icon-12 fh-icon-fine" />
-                              )}
-                              {step.openedAt
-                                ? `Opened ${relative(toMs(step.openedAt), nowMs, "UTC")}`
-                                : "Not opened"}
-                            </span>
+                            <EngagementLine
+                              ok={Boolean(step.openedAt)}
+                              text={
+                                step.openedAt
+                                  ? `Opened ${relative(toMs(step.openedAt), nowMs, "UTC")}`
+                                  : "Not opened"
+                              }
+                            />
                             {/* A suspect click is shown as what it is:
                                   something fetched the link, and it is not billed. */}
-                            <span
-                              data-gap="2"
-                              className={`cap-cluster fh-tiny ${
-                                step.clickedAt && !step.clickSuspectReason ? "fh-green" : "fh-quiet"
-                              }`}
-                            >
-                              {step.clickedAt && !step.clickSuspectReason ? (
-                                <Icon d={iconCheck} className="fh-icon-12 fh-icon-fine" />
-                              ) : (
-                                <Icon d={iconCircle} className="fh-icon-12 fh-icon-fine" />
-                              )}
-                              {step.clickedAt
-                                ? step.clickSuspectReason
-                                  ? `Clicked ${relative(toMs(step.clickedAt), nowMs, "UTC")}, not counted (${clickSuspectLabel(step.clickSuspectReason)})`
-                                  : `Clicked ${relative(toMs(step.clickedAt), nowMs, "UTC")}`
-                                : "Not clicked"}
-                            </span>
+                            <EngagementLine
+                              ok={Boolean(step.clickedAt && !step.clickSuspectReason)}
+                              text={
+                                step.clickedAt
+                                  ? step.clickSuspectReason
+                                    ? `Clicked ${relative(toMs(step.clickedAt), nowMs, "UTC")}, not counted (${clickSuspectLabel(step.clickSuspectReason)})`
+                                    : `Clicked ${relative(toMs(step.clickedAt), nowMs, "UTC")}`
+                                  : "Not clicked"
+                              }
+                            />
                           </>
                         ) : null}
                         {showExpander ? (
@@ -146,6 +132,16 @@ export function RecoveryTimeline({
         )}
       </Panel>
     </div>
+  );
+}
+
+/** An email's opened or clicked line: a tick in green when it happened, an empty circle otherwise. */
+function EngagementLine({ ok, text }: { ok: boolean; text: string }) {
+  return (
+    <span data-gap="2" className={`cap-cluster fh-tiny ${ok ? "fh-green" : "fh-quiet"}`}>
+      <Icon d={ok ? iconCheck : iconCircle} className="fh-icon-12 fh-icon-fine" />
+      {text}
+    </span>
   );
 }
 

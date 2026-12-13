@@ -11,9 +11,10 @@ import { accountPost, accountScope } from "~/lib/auth/context";
 import { readDisputeSettings } from "~/lib/disputes/queries.server";
 import { applyDisputeSettings, applyDisputesEnabled } from "~/lib/settings/apply.server";
 import { DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH } from "~/lib/settings/dispute-description";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 
 import type { Route } from "./+types/disputes";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/disputes: one panel card of rows with Switch, a cap-input textarea, Button and Status. ONLY SETTINGS WITH A READER: - Auto-submit disputes: the disputes cron submits an unsubmitted dispute 24 hours before its deadline while it is on (app/lib/cron/dispute-auto-submit.ts). Off by default. Turning it on is the merchant's standing approval: who turned it on and when is stored with it (applyDisputeSettings), and each automatic submission's approval row names them, so the approval gate holds. - Product description: dispute intake reads it into every response's product_description evidence (readDisputeProductDescription). - Ships physical goods: the dispute page shows tracking number, carrier and ship date inputs when it is on (disputes/detail.tsx).
@@ -165,9 +166,7 @@ export default function DisputeSettings({ loaderData, actionData }: Route.Compon
         <SaveBar
           pending={saving}
           saved={result?.ok === true && !result.toggled}
-          error={
-            result?.ok === false ? (result.error ?? "Failed to save. Please try again.") : null
-          }
+          error={result?.ok === false ? (result.error ?? SAVE_FAILED) : null}
           disabledReason={enabled ? undefined : "Enable Disputes above to save these settings."}
         />
       </DemoForm>

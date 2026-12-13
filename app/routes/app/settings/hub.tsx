@@ -19,7 +19,7 @@ import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import { openDisputesWhere } from "~/lib/dashboard/console.server";
 
 import type { Route } from "./+types/hub";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 // The settings hub: nine entries over a sub-nav layout (see SETTINGS_HUB_ENTRIES). The title and its line are Capsomer's PageHead, the three figures its StatTiles, and every entry its Row. The phone shows one list, the desktop three figures over a two-column grid (Capsomer's RowList is one column, so the grid is two columns of one-row lists).
 // Two descriptions are deliberately not the obvious ones, because the obvious ones would be untrue: Email's does not promise a sender domain (not built) and My account's does not promise an appearance control.
@@ -27,7 +27,7 @@ import { noindexMeta } from "~/lib/seo/meta";
 
 export const meta = noindexMeta("Settings - Foxhound");
 
-export interface SettingsHubEntry {
+interface SettingsHubEntry {
   to: string;
   label: string;
 }

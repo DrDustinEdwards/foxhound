@@ -99,6 +99,15 @@ const TITLES = {
   ...ONE_TIME_TITLES,
 } as const;
 
+/** The states that are one sentence under the heading: a crit banner for a bad link, an ok one for the rest. */
+const NOTICES = {
+  invalid: "This link is invalid or has expired.",
+  resolved: "This payment has already been resolved. No action is needed.",
+  done: "Your payment method has been updated. Thank you.",
+  handled: "This subscription has already been reactivated. No action is needed.",
+  resubscribed: "Your subscription has been restarted. Thank you.",
+} as const;
+
 /** The tab's title: the page's heading. */
 function tabTitle(loaded: LoaderState | undefined): string {
   if (!loaded || loaded.state === "ready" || loaded.state === "setup_failed") {
@@ -388,6 +397,7 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
         ? `Your payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through, so the invoice is still open.`
         : `A recent payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through.`
       : undefined;
+  const notice = Object.hasOwn(NOTICES, state) ? (state as keyof typeof NOTICES) : null;
   const resubscribeLine =
     loaderData.state === "resubscribe" && loaderData.planName
       ? `Your ${loaderData.planName} plan.`
@@ -396,27 +406,9 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
   return (
     <>
       <Header isAuthenticated={false} />
-      {state === "invalid" ? (
-        <CardUpdateFrame title={TITLES.invalid}>
-          <Banner tone="crit">This link is invalid or has expired.</Banner>
-        </CardUpdateFrame>
-      ) : state === "resolved" ? (
-        <CardUpdateFrame title={TITLES.resolved}>
-          <Banner tone="ok">This payment has already been resolved. No action is needed.</Banner>
-        </CardUpdateFrame>
-      ) : state === "done" ? (
-        <CardUpdateFrame title={TITLES.done}>
-          <Banner tone="ok">Your payment method has been updated. Thank you.</Banner>
-        </CardUpdateFrame>
-      ) : state === "handled" ? (
-        <CardUpdateFrame title={TITLES.handled}>
-          <Banner tone="ok">
-            This subscription has already been reactivated. No action is needed.
-          </Banner>
-        </CardUpdateFrame>
-      ) : state === "resubscribed" ? (
-        <CardUpdateFrame title={TITLES.resubscribed}>
-          <Banner tone="ok">Your subscription has been restarted. Thank you.</Banner>
+      {notice ? (
+        <CardUpdateFrame title={TITLES[notice]}>
+          <Banner tone={notice === "invalid" ? "crit" : "ok"}>{NOTICES[notice]}</Banner>
         </CardUpdateFrame>
       ) : Object.hasOwn(ONE_TIME_TITLES, state) ? (
         <OneTimeFrame loaded={loaderData as OneTimeViewState} token={params.token} />

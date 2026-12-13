@@ -11,17 +11,6 @@
       padding-inline: var(--space-7);
     }
   }
-  .fh-help {
-    margin-inline: auto;
-    max-width: 720px;
-    padding-inline: var(--space-5-5);
-    padding-block: var(--space-7-5);
-  }
-  @media (width >= 40rem) {
-    .fh-help {
-      padding-inline: var(--space-7);
-    }
-  }
   :where(.fh-help-faq > :not(:last-child)) {
     margin-block: 0 var(--space-6);
   }
@@ -230,13 +219,6 @@
     padding-top: var(--space-5);
     padding-bottom: var(--space-5-5);
   }
-  .fh-invoice,
-  .fh-reports {
-    margin-inline: auto;
-    max-width: 48rem;
-    padding-inline: var(--space-5);
-    padding-block: var(--space-7);
-  }
   .fh-box,
   .fh-billing-box,
   .fh-customer-factor,
@@ -270,37 +252,20 @@
     display: flex;
     flex-direction: column;
   }
-  .fh-billing {
-    margin-inline: auto;
-    max-width: 720px;
-    padding-inline: var(--space-5-5);
-    padding-block: var(--space-7);
-  }
-  @media (width >= 40rem) {
-    .fh-billing {
-      padding-inline: var(--space-7);
-    }
-  }
-  @media (width >= 48rem) {
-    .fh-billing {
-      padding-block: var(--space-7-5);
-    }
-  }
   .fh-ledger {
     display: flex;
     flex-direction: column;
   }
-  .fh-console,
-  .fh-disputes,
-  .fh-intel-page-tall {
+  /* Every console page's column (ConsolePage), so each page's head sits in the same place. */
+  .fh-console-page {
+    width: 100%;
+    min-width: 0px;
     gap: 0px;
     padding-inline: var(--space-5);
     padding-block: var(--space-7);
   }
   @media (width >= 48rem) {
-    .fh-console,
-    .fh-disputes,
-    .fh-intel-page-tall {
+    .fh-console-page {
       padding-inline: var(--space-7);
       padding-block: var(--space-7-5);
     }

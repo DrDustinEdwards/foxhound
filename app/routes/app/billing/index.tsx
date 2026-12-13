@@ -1,10 +1,8 @@
 import { eq } from "drizzle-orm";
 import { data, redirect, useActionData, useNavigation } from "react-router";
 import { Alert } from "capsomer/react/banner";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import "capsomer/banner.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 
 import {
@@ -27,13 +25,14 @@ import {
 import { getBillingPreview } from "~/lib/billing/preview.server";
 import { getBillingLedger, listBillingInvoices } from "~/lib/billing/queries.server";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// /billing: the page head, then Recovery, Dispute Fees and Payment method, in a 720px column (sections in app/components/billing-sections.tsx). The evidence ledger follows them, since PRICING.md requires "action -> recovery -> fee for every charge". The loader is read-only: billing preview, invoices and their line items and the card on file. The one write is the billing-setup action below.
+// /billing: the page head, then Recovery, Dispute Fees and Payment method, in the narrow console column (sections in app/components/billing-sections.tsx). The evidence ledger follows them, since PRICING.md requires "action -> recovery -> fee for every charge". The loader is read-only: billing preview, invoices and their line items and the card on file. The one write is the billing-setup action below.
 
 export const meta = noindexMeta("Billing - Foxhound");
 
@@ -140,11 +139,7 @@ export default function Billing({ loaderData }: Route.ComponentProps) {
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
   return (
-    <div className="fh-billing">
-      <div className="fh-mb-7">
-        <PageHead title="Billing" />
-      </div>
-
+    <ConsolePage title="Billing" width="narrow">
       {actionData && "error" in actionData ? (
         <div className="fh-mb-6">
           <Alert tone="crit">{actionData.error}</Alert>
@@ -177,6 +172,6 @@ export default function Billing({ loaderData }: Route.ComponentProps) {
           )}
         </Panel>
       </div>
-    </div>
+    </ConsolePage>
   );
 }

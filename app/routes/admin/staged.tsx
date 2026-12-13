@@ -24,7 +24,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { AdminActionResult, AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/staged";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { readAdminPost } from "~/lib/admin/action.server";
 
 // /admin/staged: the changes the Foxhound Admin API was asked for that start or

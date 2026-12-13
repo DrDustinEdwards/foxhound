@@ -34,11 +34,10 @@ import {
 import { blogPostJsonLd, organizationJsonLd, siteUrl } from "~/lib/seo/jsonld";
 import { memoRender } from "~/lib/blog/render-memo.server";
 import { draftPostContext } from "~/lib/preview-context";
-import { marketingMeta, safeCanonicalUrl } from "~/lib/seo/meta";
+import { pageMeta, safeCanonicalUrl } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/post";
 import { DAY_MS } from "~/lib/constants";
-import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { MarketingError } from "~/components/error-view";
 import { markup } from "capsomer/behavior/trusted-html";
@@ -83,8 +82,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     getPostLinks(db, post.id),
   ]);
 
+  const url = siteUrl(env);
   return {
-    siteUrl: siteUrl(env),
+    siteUrl: url,
+    canonical: safeCanonicalUrl(post.canonicalUrl) ?? `${url}/blog/${post.slug}`,
     post,
     cover,
     share,
@@ -106,17 +107,16 @@ function ogImageUrl(url: string, title: string, description: string | undefined)
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Blog - Foxhound" }];
-  const { post, cover, share, siteUrl: url } = loaderData;
+  const { post, cover, share, siteUrl: url, canonical } = loaderData;
   const title = post.ogTitle ?? post.title;
   const description = post.ogDescription ?? post.excerpt;
-  const canonical = safeCanonicalUrl(post.canonicalUrl) ?? `${url}/blog/${post.slug}`;
   // The share image Carrel set, else the cover, each at its real size (a
   // library file's stored one), else the generated 1200x630 card.
   const card = share ?? cover;
   const image = card
     ? { ...card.original, url: new URL(card.original.url, url).href }
     : {
-        url: ogImageUrl(url, title, post.ogDescription ?? post.excerpt),
+        url: ogImageUrl(url, title, description),
         width: 1200,
         height: 630,
         type: "image/png",
@@ -124,21 +124,21 @@ export function meta({ loaderData }: Route.MetaArgs) {
       };
 
   // JSON-LD goes through meta, which React Router escapes, because the title, excerpt and FAQ text come from Carrel and JSON.stringify leaves `</script>` as it is. organizationJsonLd renders the full node the Article's publisher/author @id references point at: Rich Results parsers combine every JSON-LD block on ONE page into a single graph but do NOT fetch other pages to resolve an @id, so a bare {"@id": ...} reference with no matching node on THIS page would not resolve.
-  return [
-    ...marketingMeta({
+  return pageMeta(
+    loaderData,
+    {
       title,
       suffix: " - Foxhound Blog",
       description,
       path: `/blog/${post.slug}`,
-      siteUrl: url,
       canonical,
       image,
       ogTitle: title,
       ogType: "article",
       noindex: post.noindex,
-    }),
-    jsonLd(organizationJsonLd(url)),
-    jsonLd(
+    },
+    (url) => [
+      organizationJsonLd(url),
       blogPostJsonLd(url, {
         headline: title,
         description,
@@ -154,14 +154,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
         dateModified: (post.updatedAt ?? post.createdAt).toISOString(),
         authorName: post.author,
       }),
-    ),
-  ];
+    ],
+  );
 }
 
 export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
-  const { siteUrl: url, post, cover, html, version, toc, previous, next, related } = loaderData;
-
-  const canonical = safeCanonicalUrl(post.canonicalUrl) ?? `${url}/blog/${post.slug}`;
+  const { canonical, post, cover, html, version, toc, previous, next, related } = loaderData;
 
   const showUpdated =
     post.showUpdatedAt &&

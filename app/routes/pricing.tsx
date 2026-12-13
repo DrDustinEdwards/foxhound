@@ -1,4 +1,4 @@
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { CtaBand } from "capsomer/react/cta-band";
@@ -26,31 +26,26 @@ import "capsomer/price-card.css";
 import "~/site-header.css";
 
 import type { Route } from "./+types/pricing";
-import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import "~/pricing.css";
 
 // /pricing. Card names and FAQ questions are h2 and h3 (not plain divs), so a screen reader can move between the plans and the questions; the page keeps one h1 and never skips a level. Copy, and every number in it, read from the engine constants, are in lib/marketing/pricing-copy.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // JSON-LD: a WebPage whose SpeakableSpecification points at the cards and FAQ sections by the classes on them. Every URL comes from the loader's siteUrl.
-  return [
-    ...marketingMeta({
+  return pageMeta(
+    loaderData,
+    {
       title: "Pricing: pay only for payments Foxhound recovers",
       description: PRICING_META_DESCRIPTION,
       path: "/pricing",
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-    ...(loaderData
-      ? [
-          jsonLd(
-            speakableWebPageJsonLd(loaderData.siteUrl, {
-              path: "/pricing",
-              selectors: [".speakable-pricing-cards", ".speakable-pricing-faq"],
-            }),
-          ),
-        ]
-      : []),
-  ];
+    },
+    (url) => [
+      speakableWebPageJsonLd(url, {
+        path: "/pricing",
+        selectors: [".speakable-pricing-cards", ".speakable-pricing-faq"],
+      }),
+    ],
+  );
 }
 
 export const loader = siteUrlLoader;

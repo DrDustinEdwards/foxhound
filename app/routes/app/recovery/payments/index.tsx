@@ -6,8 +6,6 @@ import { ButtonLink } from "capsomer/react/link";
 import { useShownFor } from "capsomer/react/hooks";
 import { ConfirmDialog } from "capsomer/react/confirm-dialog";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
-import { Panel } from "capsomer/react/panel";
 import "capsomer/banner.css";
 import "capsomer/bulk-bar.css";
 import "capsomer/button.css";
@@ -17,7 +15,6 @@ import "capsomer/dialog.css";
 import "capsomer/empty.css";
 import "capsomer/field.css";
 import "capsomer/filter-bar.css";
-import "capsomer/page-head.css";
 import "capsomer/pagination.css";
 import "capsomer/panel.css";
 import "capsomer/range-slider.css";
@@ -59,6 +56,8 @@ import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 import { heldReason } from "~/lib/recovery/held-reason.server";
 
+import { ConsolePage } from "~/components/console-page";
+import { StatPanel } from "~/components/stat-panel";
 import type { Route } from "./+types/index";
 import {
   BulkBar,
@@ -69,7 +68,7 @@ import {
 import { countFor, exportHref } from "~/lib/recovery/payments-page";
 import { BULK_INTENTS } from "~/lib/recovery/bulk-copy";
 import { PaymentsFilters } from "~/components/payments-filters";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { percent } from "capsomer/behavior/meter";
 
 // /recovery/payments. No Foxhound class sits on a Capsomer element: mono figures, sizes and spacing go on elements of the page's own inside or around them. Bulk actions submit exactly what the button counts and only rows on screen can be selected; they report per payment and keep the failures selected, and ask above 25 and refuse above 100.
@@ -253,25 +252,22 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
   ];
 
   return (
-    <div className="fh-payments cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead
-          title="Payments"
-          actions={
-            <ButtonLink to={exportHref(filters, bounds, result.page)} reloadDocument>
-              Export CSV
-            </ButtonLink>
-          }
-        />
-      </div>
-
+    <ConsolePage
+      title="Payments"
+      actions={
+        <ButtonLink to={exportHref(filters, bounds, result.page)} reloadDocument>
+          Export CSV
+        </ButtonLink>
+      }
+    >
       <div role="group" aria-label="Payment counts" className="fh-payments-tiles">
         {cards.map((card) => (
-          <Panel key={card.label} size="sm" title={card.label}>
-            <p className={`fh-mono fh-title fh-bold cap-num ${card.className ?? "fh-text"}`}>
-              {card.value}
-            </p>
-          </Panel>
+          <StatPanel
+            key={card.label}
+            label={card.label}
+            value={card.value}
+            valueClassName={card.className}
+          />
         ))}
       </div>
 
@@ -334,6 +330,6 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
         perform={() => performConfirmed(confirming ?? lastConfirm)}
         onClose={() => setConfirmFor(null)}
       />
-    </div>
+    </ConsolePage>
   );
 }

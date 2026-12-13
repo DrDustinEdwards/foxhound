@@ -1,26 +1,12 @@
 import { defineHead, type HeadImage } from "@drdustinedwards/site-helpers/head";
-import type { MiddlewareFunction } from "react-router";
+import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 
 // Shared meta-tag builder, so every marketing route emits the same tag set. /og/default (app/routes/files/og.ts) is the shared fallback card image, a
 // real 1200x630; callers with per-entity art (blog posts) pass `image` with that picture's own
 // size, or none where it is not known.
-/** For pages a search engine has no business indexing: the sign-in pages, the
- *  signed-in app and the admin. Their layouts also send `X-Robots-Tag`. */
-export const NOINDEX = { name: "robots", content: "noindex" } as const;
-
-/** A route's `meta` for a page kept out of search: its whole `<title>` and the noindex tag. */
-export function noindexMeta(title: string) {
-  const tags = [{ title }, NOINDEX];
-  return () => tags;
-}
-
-/** The header form of NOINDEX, for a layout's middleware: it covers every
- *  response under the layout, the ones with no `<head>` as well. */
-export const noindexHeader: MiddlewareFunction<Response> = async (_args, next) => {
-  const response = await next();
-  response.headers.set("X-Robots-Tag", "noindex");
-  return response;
-};
+// The noindex helpers live in ./noindex, which imports nothing heavy, so a signed-in page's meta does not load the head and schema
+// builders below. They are re-exported here for the routes that still import them from this module.
+export { noindexHeader, noindexMeta } from "./noindex";
 
 /** The section pages a breadcrumb trail passes through, by path. */
 const SECTIONS = {
@@ -59,7 +45,7 @@ export interface MarketingMetaInput {
 }
 
 /** Prelum's head: the tags, and the page's WebPage and BreadcrumbList (from `SECTIONS`) joined to the site's WebSite node. */
-export function marketingMeta({
+function marketingMeta({
   title,
   suffix = " - Foxhound",
   fullTitle,
@@ -97,6 +83,19 @@ export function marketingMeta({
     pageType,
     noindex,
   });
+}
+
+/** A public page's `meta` from its loader's `siteUrl`: marketingMeta's tags, then each JSON-LD node `nodes` builds, which waits for the loader (an error page has no origin to put in them). */
+export function pageMeta(
+  loaderData: { siteUrl: string } | undefined,
+  page: Omit<MarketingMetaInput, "siteUrl">,
+  nodes?: (siteUrl: string) => Parameters<typeof jsonLd>[0][],
+) {
+  const siteUrl = loaderData?.siteUrl ?? "";
+  return [
+    ...marketingMeta({ ...page, siteUrl }),
+    ...(loaderData && nodes ? nodes(siteUrl).map(jsonLd) : []),
+  ];
 }
 
 /**

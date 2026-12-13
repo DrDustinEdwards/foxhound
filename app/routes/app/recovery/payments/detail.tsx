@@ -56,7 +56,7 @@ import {
 import { NO_CUSTOMER_EMAIL, customerLine, paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { RecoveryTimeline } from "~/components/payment-timeline";
 import { FailedPaymentStatusPill } from "~/components/failed-payment-status-pill";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { appOrigin } from "~/lib/app-origin";
 import { signCardUpdateToken } from "~/lib/card-update/token";
 import { CARD_UPDATE_PATH } from "~/lib/email/constants";

@@ -1,26 +1,25 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Link } from "capsomer/react/link";
-import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { organizationJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/contact";
 
 // One page that says where to write and what to put in the message, so a merchant gets an answer without a second round of email. The address is SUPPORT_EMAIL, never retyped.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    ...marketingMeta({
+  return pageMeta(
+    loaderData,
+    {
       title: "Contact",
       description: `Email Foxhound support at ${SUPPORT_EMAIL} for billing, account and recovery questions.`,
       path: "/contact",
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-    ...(loaderData ? [jsonLd(organizationJsonLd(loaderData.siteUrl))] : []),
-  ];
+    },
+    (url) => [organizationJsonLd(url)],
+  );
 }
 
 export const loader = siteUrlLoader;

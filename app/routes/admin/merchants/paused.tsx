@@ -4,7 +4,7 @@ import { loadMerchantsPage } from "~/lib/admin/merchants-page.server";
 import type { AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/paused";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export { action, default } from "./index";
 

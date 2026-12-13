@@ -1,4 +1,5 @@
 import { Alert } from "capsomer/react/banner";
+import { Panel } from "capsomer/react/panel";
 import { Field } from "capsomer/react/field";
 import { Link } from "capsomer/react/link";
 import { Form, useNavigation } from "react-router";
@@ -220,33 +221,31 @@ function KeyRow({ apiKey: k }: { apiKey: AdminApiKeyRow }) {
 function IssueAdminKeyForm({ error }: { error?: string }) {
   const busy = useNavigation().state !== "idle";
   return (
-    <section className="cap-panel">
-      <div className="cap-panel-body">
-        <Form method="post" className="cap-stack">
-          <input type="hidden" name="intent" value="issue-admin-key" />
-          {error ? <Alert>{error}</Alert> : null}
-          <Field
-            label="New Admin API key"
-            help="Platform-wide: it can reach every merchant account through the admin MCP. Give it to the admin MCP Worker as FOXHOUND_ADMIN_API_KEY, then revoke the old one."
-          >
-            <input
-              name="label"
-              type="text"
-              required
-              maxLength={API_KEY_LABEL_MAX_LENGTH}
-              defaultValue="foxhound-admin-mcp"
-              autoComplete="off"
-              className="cap-input"
-            />
-          </Field>
-          <div>
-            <button type="submit" disabled={busy} className="cap-btn" data-variant="primary">
-              Issue Admin API key
-            </button>
-          </div>
-        </Form>
-      </div>
-    </section>
+    <Panel>
+      <Form method="post" className="cap-stack">
+        <input type="hidden" name="intent" value="issue-admin-key" />
+        {error ? <Alert>{error}</Alert> : null}
+        <Field
+          label="New Admin API key"
+          help="Platform-wide: it can reach every merchant account through the admin MCP. Give it to the admin MCP Worker as FOXHOUND_ADMIN_API_KEY, then revoke the old one."
+        >
+          <input
+            name="label"
+            type="text"
+            required
+            maxLength={API_KEY_LABEL_MAX_LENGTH}
+            defaultValue="foxhound-admin-mcp"
+            autoComplete="off"
+            className="cap-input"
+          />
+        </Field>
+        <div>
+          <button type="submit" disabled={busy} className="cap-btn" data-variant="primary">
+            Issue Admin API key
+          </button>
+        </div>
+      </Form>
+    </Panel>
   );
 }
 

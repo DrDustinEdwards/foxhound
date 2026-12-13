@@ -33,7 +33,7 @@ import { RECOVERY_TICK_CRON_NAME } from "~/lib/constants";
 import type { AdminActionResult, AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/brake";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Emergency brake" };

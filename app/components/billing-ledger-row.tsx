@@ -23,11 +23,13 @@ function Header({
   amountCents,
   currency,
   date,
+  amountClassName = "fh-text",
 }: {
   typeLabel: string;
   amountCents: number;
   currency: string;
   date: Date;
+  amountClassName?: string;
 }) {
   return (
     <div className="fh-split">
@@ -35,7 +37,9 @@ function Header({
         <Pill {...BADGE_PILL.neutral}>{typeLabel}</Pill>
         <span className="fh-tiny fh-quiet">{formatDate(date, { style: "medium" }) ?? ""}</span>
       </div>
-      <p className="fh-mono fh-body fh-medium fh-text">{formatMoney(amountCents, currency)}</p>
+      <p className={`fh-mono fh-body fh-medium ${amountClassName}`}>
+        {formatMoney(amountCents, currency)}
+      </p>
     </div>
   );
 }
@@ -106,17 +110,13 @@ export function LedgerFreeRow({ entry }: { entry: FreeLedgerEntry }) {
   const { recoveredPayment } = entry;
   return (
     <ChainRow>
-      <div className="fh-split">
-        <div className="fh-inline-row">
-          <Pill {...BADGE_PILL.neutral}>Stripe baseline - FREE</Pill>
-          <span className="fh-tiny fh-quiet">
-            {formatDate(recoveredPayment.recoveredAt, { style: "medium" }) ?? ""}
-          </span>
-        </div>
-        <p className="fh-mono fh-body fh-medium fh-quiet">
-          {formatMoney(recoveredPayment.amountCents, recoveredPayment.currency)}
-        </p>
-      </div>
+      <Header
+        typeLabel="Stripe baseline - FREE"
+        amountCents={recoveredPayment.amountCents}
+        currency={recoveredPayment.currency}
+        date={recoveredPayment.recoveredAt}
+        amountClassName="fh-quiet"
+      />
       <p className="fh-small fh-quiet">
         No Foxhound action preceded this recovery, Stripe's own retry recovered it.{" "}
         <Link to={`/recovery/payments/${recoveredPayment.failedPaymentId}`}>View payment</Link>

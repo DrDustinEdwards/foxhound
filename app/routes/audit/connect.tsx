@@ -21,6 +21,7 @@ import { AUDIT_ACTION, buildConnectState } from "~/lib/stripe/connect-state";
 import { buildAuditAuthorizeUrl } from "~/lib/stripe/connect";
 import { setAuditStateCookie } from "~/lib/stripe/state-cookie";
 
+import { noindexMeta } from "~/lib/seo/noindex";
 import type { Route } from "./+types/connect";
 import "~/audit-tool.css";
 
@@ -32,13 +33,8 @@ import "~/audit-tool.css";
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
 export const handle = { hydrate: true };
 
-export function meta() {
-  return [
-    { title: "Connect your Stripe account - Foxhound" },
-    // Not indexable: this is a step inside a flow, and the sitemap omits it too. robots.txt carries the same exclusion.
-    { name: "robots", content: "noindex" },
-  ];
-}
+// Not indexable: this is a step inside a flow, and the sitemap omits it too. robots.txt carries the same exclusion.
+export const meta = noindexMeta("Connect your Stripe account - Foxhound");
 
 const CAN_DO = [
   "View failed invoices and payment history",

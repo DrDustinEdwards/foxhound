@@ -30,6 +30,7 @@ import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 import { findLiveAttachment } from "~/lib/stripe/connections.server";
 import { readAuditGrantCookie } from "~/lib/stripe/state-cookie";
 
+import { noindexMeta } from "~/lib/seo/noindex";
 import type { Route } from "./+types/results";
 import "~/audit-tool.css";
 
@@ -40,13 +41,8 @@ import "~/audit-tool.css";
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
 export const handle = { hydrate: true };
 
-export function meta() {
-  return [
-    { title: "Your Stripe audit - Foxhound" },
-    // A token-gated render of somebody's live financials. Never indexable.
-    { name: "robots", content: "noindex" },
-  ];
-}
+// A token-gated render of somebody's live financials. Never indexable.
+export const meta = noindexMeta("Your Stripe audit - Foxhound");
 
 /** Why a completed run was not written to history. Null means it was. */
 type NotSavedReason = "anonymous" | "not_your_account";
@@ -122,9 +118,7 @@ function WhatsNext({ signedIn, notSaved }: { signedIn: boolean; notSaved: NotSav
     return (
       <Panel title="What's next">
         {notSaved === null ? (
-          <>
-            <ButtonLink to="/audit/dashboard">View audit history</ButtonLink>
-          </>
+          <ButtonLink to="/audit/dashboard">View audit history</ButtonLink>
         ) : (
           // Said out loud: a run that quietly did not save would mislead like a zero that means unknown.
           <p className="fh-small fh-soft">

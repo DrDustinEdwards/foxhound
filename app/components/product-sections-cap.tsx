@@ -20,7 +20,7 @@ import "capsomer/button.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part below reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
-// The /product spoke sections built from Capsomer's parts: six sections at five container widths (680 hero, 760 how it works, 1100 feature blocks, 480 pricing and closing) and a 620px FAQ. All four spokes render from this file. Card padding and button heights are set through Capsomer's own variables (--pad-card, --cap-btn-h), not by CSS laid over its parts.
+// The /product spoke page built from Capsomer's parts: six sections at five container widths (680 hero, 760 how it works, 1100 feature blocks, 480 pricing and closing) and a 620px FAQ. All four spokes render ProductPage. Card padding and button heights are set through Capsomer's own variables (--pad-card, --cap-btn-h), not by CSS laid over its parts.
 
 interface CTA {
   href: string;
@@ -47,7 +47,7 @@ function SectionLabel({ children, className }: { children: React.ReactNode; clas
   return <h2 className={`fh-label ${className} fh-center`}>{children}</h2>;
 }
 
-export function ProductHero({
+function ProductHero({
   headline,
   sub,
   pricing,
@@ -85,7 +85,7 @@ export function ProductHero({
   );
 }
 
-export function HowItWorks({ steps }: { steps: { title: string; body: React.ReactNode }[] }) {
+function HowItWorks({ steps }: { steps: { title: string; body: React.ReactNode }[] }) {
   return (
     <section className="fh-product-band-2">
       <div className="fh-mk-wrap-text">
@@ -96,7 +96,7 @@ export function HowItWorks({ steps }: { steps: { title: string; body: React.Reac
   );
 }
 
-export interface ProductFeatureBlock {
+interface ProductFeatureBlock {
   title: string;
   body: React.ReactNode;
   ui: React.ReactNode;
@@ -106,7 +106,7 @@ export interface ProductFeatureBlock {
   tallLabel?: string;
 }
 
-export function FeatureBlocks({
+function FeatureBlocks({
   sectionLabel,
   blocks,
 }: {
@@ -134,7 +134,7 @@ export function FeatureBlocks({
   );
 }
 
-export function ProductPricing({
+function ProductPricing({
   price,
   priceLabel,
   points,
@@ -163,7 +163,7 @@ export function ProductPricing({
 }
 
 /** The per-product FAQ: one question open at a time. Capsomer's disclosure is a native details element, so sections sharing a name open one at a time with no script, and every answer is in the HTML (conventions-web.md 6). */
-export function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
+function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
   return (
     <section className="fh-product-band-2">
       <div className="fh-product-wrap-4">
@@ -174,7 +174,7 @@ export function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
   );
 }
 
-export function BottomCTA({ title, sub, cta }: { title: string; sub: string; cta: CTA }) {
+function BottomCTA({ title, sub, cta }: { title: string; sub: string; cta: CTA }) {
   return (
     <CtaBand
       quiet
@@ -186,3 +186,47 @@ export function BottomCTA({ title, sub, cta }: { title: string; sub: string; cta
     </CtaBand>
   );
 }
+
+type Spoke = "audit" | "recovery" | "disputes" | "intelligence";
+
+/** A whole spoke, in order: the hero, How it works, the feature blocks, Pricing, Questions and the closing block, every button to `cta`. */
+export function ProductPage({
+  spoke,
+  hero,
+  steps,
+  sectionLabel,
+  blocks,
+  pricing,
+  faqs,
+  closing,
+  cta,
+}: {
+  spoke: Spoke;
+  hero: { headline: string; sub: string; pricing: string };
+  steps: { title: string; body: React.ReactNode }[];
+  sectionLabel: string;
+  blocks: ProductFeatureBlock[];
+  pricing: { price: string; priceLabel: string; points: string[] };
+  faqs: FaqItem[];
+  closing: { title: string; sub: string };
+  cta: CTA;
+}) {
+  return (
+    // Capsomer's amber family with Foxhound's neutrals, and the family's focus ring inside the page.
+    <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
+      <ProductHero
+        {...hero}
+        primaryCTA={cta}
+        secondaryCTA={{ href: `/docs/${spoke}`, label: "Read the guide" }}
+      />
+      <HowItWorks steps={steps} />
+      <FeatureBlocks sectionLabel={sectionLabel} blocks={blocks} />
+      <ProductPricing {...pricing} cta={cta} />
+      <ProductFAQ name={`${spoke}-faq`} faqs={faqs} />
+      <BottomCTA {...closing} cta={cta} />
+    </div>
+  );
+}
+
+/** The free audit, the primary button on every spoke but Disputes. */
+export const AUDIT_CTA: CTA = { href: "/audit", label: "Run your free audit" };

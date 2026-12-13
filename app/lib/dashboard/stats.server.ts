@@ -19,10 +19,7 @@ export interface RecoveryStats {
   /** null when there is no failure history yet (a zero state, not a 0%). */
   recoveryRatePct: number | null;
   revenueRecovered: CurrencyAmount[];
-  /**
-   * The billable (attributed, matured) subset of revenueRecovered that feeOwed
-   * is 20% of.
-   */
+  /** The billable (attributed, matured) subset of revenueRecovered that feeOwed is the recovery fee on. */
   billableRevenue: CurrencyAmount[];
   feeOwed: CurrencyAmount[];
 }

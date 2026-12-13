@@ -11,7 +11,11 @@ import { SettingsLayout } from "capsomer/react/settings-row";
 import { MEMBER_ROLE } from "~/lib/auth";
 import { ADD_ACCOUNT_PATH } from "~/lib/nav/paths";
 import { accountPost, accountScope } from "~/lib/auth/context";
-import { listAccountConnections, listConnectionHealth } from "~/lib/settings/queries.server";
+import {
+  listAccountConnections,
+  listConnectionHealth,
+  type SettingsConnection,
+} from "~/lib/settings/queries.server";
 import {
   currentHealthProblems,
   healthProblemLines,
@@ -25,7 +29,7 @@ import {
 } from "~/lib/settings/stripe-disconnect-feedback";
 
 import type { Route } from "./+types/stripe";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 // /settings/stripe, "Stripe connections": the phone-only back link; the title and its line; ONE card holding either the empty state (the line and Connect Stripe) or a bordered row per connection (its name or Stripe id, the date line, Disconnect Stripe with its two-step confirm and Keep connected) and Add Stripe account under them.
@@ -134,11 +138,7 @@ function connectedLabel(at: Date | null): string | null {
   return at ? `Connected ${formatDate(at, { style: "medium" })}` : null;
 }
 
-type Connection = {
-  id: string;
-  name: string | null;
-  stripeUserId: string;
-  connectedAt: Date | null;
+type Connection = Pick<SettingsConnection, "id" | "name" | "stripeUserId" | "connectedAt"> & {
   /** The Stripe account health sentences, empty when there is nothing to say. */
   healthWarning?: string[];
 };

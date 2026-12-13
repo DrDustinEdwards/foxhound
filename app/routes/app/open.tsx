@@ -8,7 +8,7 @@ import { data, Form, redirect } from "react-router";
 import { ACCOUNT_SWITCH_URL } from "~/components/nav/account-switcher";
 import { authContext } from "~/lib/auth/context";
 import { safeOpenTarget } from "~/lib/nav/open-path";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 import type { Route } from "./+types/open";
 

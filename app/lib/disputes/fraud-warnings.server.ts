@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 import type { Db } from "~/db";
 import { accounts, earlyFraudWarnings, getDb, stripeConnections } from "~/db";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { stripeForConnection } from "~/lib/stripe/connection-client";
+import { reachConnection, stripeForConnection } from "~/lib/stripe/connection-client";
 import { asId } from "~/lib/stripe/ids";
 
 import { isDefiniteRefusal } from "./accept.server";
@@ -82,12 +82,9 @@ export async function readWarningCharge(
   connectionId: string,
   chargeId: string,
 ): Promise<WarningCharge> {
-  const stripe = await stripeForConnection(
-    env,
-    await getConnectionCredential(getDb(env), connectionId),
-  );
-  if (!stripe) throw new Error("connection cannot be reached");
-  const charge = await stripe.charges.retrieve(chargeId);
+  const connection = await getConnectionCredential(getDb(env), connectionId);
+  if (!connection) throw new Error("connection cannot be reached");
+  const charge = await (await reachConnection(env, connection)).charges.retrieve(chargeId);
   return {
     amountCents: charge.amount,
     currency: charge.currency,

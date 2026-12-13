@@ -1,4 +1,4 @@
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import "capsomer/panel.css";
@@ -8,7 +8,6 @@ import "capsomer/disclosure.css";
 import "capsomer/source-line.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part on this page reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
-import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { Link, ButtonLink } from "capsomer/react/link";
 import { SourceLine } from "capsomer/react/source-line";
 import { CtaBand } from "capsomer/react/cta-band";
@@ -57,36 +56,31 @@ import {
   HomeBlogStrip,
   HomeComparison,
   HomeStats,
-} from "../components/home-parts";
+} from "~/components/home-parts";
 import "~/home.css";
 
 // The marketing home page, in order: the hero, the stats, the email generator, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // JSON-LD: Organization, SoftwareApplication, the Speakable WebPage and the WebSite. Every URL comes from the loader's siteUrl.
-  const url = loaderData?.siteUrl ?? "";
-  return [
-    ...marketingMeta({
+  return pageMeta(
+    loaderData,
+    {
       title: HOME_TITLE,
       fullTitle: true,
       description: HOME_META_DESCRIPTION,
       path: "/",
-      siteUrl: url,
-    }),
-    ...(loaderData
-      ? [
-          jsonLd(organizationJsonLd(url)),
-          jsonLd(softwareApplicationJsonLd(url)),
-          jsonLd(
-            speakableWebPageJsonLd(url, {
-              path: "/",
-              selectors: [".speakable-hero", ".speakable-how-it-works", ".speakable-faq"],
-            }),
-          ),
-          jsonLd(websiteJsonLd(url)),
-        ]
-      : []),
-  ];
+    },
+    (url) => [
+      organizationJsonLd(url),
+      softwareApplicationJsonLd(url),
+      speakableWebPageJsonLd(url, {
+        path: "/",
+        selectors: [".speakable-hero", ".speakable-how-it-works", ".speakable-faq"],
+      }),
+      websiteJsonLd(url),
+    ],
+  );
 }
 
 // The blog strip: the featured post first, then the two most recent that are not it, or the three most recent when nothing is featured. Trimmed-column queries, never the full-body select.

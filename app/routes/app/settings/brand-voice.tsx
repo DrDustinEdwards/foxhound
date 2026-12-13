@@ -12,6 +12,7 @@ import { routerRenderLink } from "capsomer/react/link";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { applyBrandVoice } from "~/lib/settings/apply-sender-voice.server";
 import { getPrimaryBrandVoices } from "~/lib/settings/queries.server";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import {
   MAX_VOICE_SAMPLES,
   readVoiceSamples,
@@ -29,7 +30,7 @@ import {
 } from "~/lib/settings/brand-voice-presets";
 
 import type { Route } from "./+types/brand-voice";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/brand-voice: the phone-only back link, the title and its line, one card that opens with its own line and holds the four categories (dot, label and help, then the preset picker, then the custom box when Custom is chosen), then the right-aligned "Save changes" with "Saved" or "Failed to save. Please try again." beside it.
@@ -158,15 +159,13 @@ export default function BrandVoiceSettings({ loaderData, actionData }: Route.Com
     <SettingsLayout renderLink={routerRenderLink} title="Brand voice">
       <DemoForm method="post">
         <input type="hidden" name="connectionId" value={connectionId ?? ""} />
-        <section className="cap-panel">
-          <div className="cap-panel-body">
-            <div>
-              {CATEGORY_VOICE_ROWS.map((row, i) => (
-                <CategoryVoice key={row.key} row={row} stored={stored[row.key]} first={i === 0} />
-              ))}
-            </div>
+        <Panel>
+          <div>
+            {CATEGORY_VOICE_ROWS.map((row, i) => (
+              <CategoryVoice key={row.key} row={row} stored={stored[row.key]} first={i === 0} />
+            ))}
           </div>
-        </section>
+        </Panel>
 
         <div className="fh-mt-6">
           <Panel
@@ -195,9 +194,7 @@ export default function BrandVoiceSettings({ loaderData, actionData }: Route.Com
         <SaveBar
           pending={saving}
           saved={result?.ok === true}
-          error={
-            result?.ok === false ? (result.error ?? "Failed to save. Please try again.") : null
-          }
+          error={result?.ok === false ? (result.error ?? SAVE_FAILED) : null}
         />
       </DemoForm>
     </SettingsLayout>

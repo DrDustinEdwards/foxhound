@@ -4,10 +4,8 @@ import type { ReactNode } from "react";
 import { routerRenderLink } from "capsomer/react/link";
 import { Icon, iconChevronRight } from "capsomer/react/icons";
 import { Row, RowList } from "capsomer/react/row-list";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { Status, type Tone as StatusTone } from "capsomer/react/status";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/row-list.css";
 import "capsomer/table.css";
@@ -23,10 +21,11 @@ import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { getVisibleCronStatus, type CronDisplayStatus } from "~/lib/help/platform-status.server";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/help";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
-// /help: the H1, then Common questions, Guides, Platform status and Contact, in a 720px column. The parts are Capsomer's with no Foxhound CSS over them: PageHead for the H1 and subtitle, a Panel titled by its link for each guide card and for the contact block (so every description shows in full; row-list's detail line would cut it), Panel around each status list, Capsomer's table for the job and connector rows, and Status for each cron's state as a glyph, a word and a color. The page renders no second <main> inside the shell's.
+// /help: the H1, then Common questions, Guides, Platform status and Contact, in the narrow console column. The parts are Capsomer's with no Foxhound CSS over them: ConsolePage's PageHead for the H1, a Panel titled by its link for each guide card and for the contact block (so every description shows in full; row-list's detail line would cut it), Panel around each status list, Capsomer's table for the job and connector rows, and Status for each cron's state as a glyph, a word and a color. The page renders no second <main> inside the shell's.
 
 export const meta = noindexMeta("Help - Foxhound");
 
@@ -62,23 +61,13 @@ const QUICK_ANSWERS = [
   },
 ];
 
-// Platform sits above the four product guides as a full-width card, the same hero layout the public docs index uses. Product order matches the docs index: Audit first because it is the lowest-friction surface. Slugs are Foxhound's own /docs routes.
-const PLATFORM_GUIDE = {
-  href: "/docs/platform",
-  title: "Platform",
-};
-
-const PRODUCT_GUIDES = [
+// Platform first, then the products in the docs index's order: Audit first because it is the lowest-friction surface. Slugs are Foxhound's own /docs routes.
+const GUIDES = [
+  { href: "/docs/platform", title: "Platform" },
   { href: "/docs/audit", title: "Audit" },
-  {
-    href: "/docs/recovery",
-    title: "Recovery",
-  },
+  { href: "/docs/recovery", title: "Recovery" },
   { href: "/docs/disputes", title: "Disputes" },
-  {
-    href: "/docs/intelligence",
-    title: "Intelligence",
-  },
+  { href: "/docs/intelligence", title: "Intelligence" },
 ];
 
 /** Foxhound's real MCP surface is ONE endpoint: workers/app.ts matches the single pathname `/mcp` and no `/mcp/admin` exists, so a second row would name an endpoint that is not there. The tool counts come from the registry in the loader. The note says what the endpoint is for, never an AI vendor's name (capsid/conventions.md). */
@@ -102,13 +91,8 @@ export async function loader({ context }: Route.LoaderArgs) {
 export default function Help({ loaderData }: Route.ComponentProps) {
   const { crons, nowMs, mcpNote } = loaderData;
 
-  // A div, not a main: AdminShell owns the page's one main landmark. The 720px column and its padding are the page layout.
   return (
-    <div className="fh-help">
-      <div className="fh-mb-7">
-        <PageHead title="Help" />
-      </div>
-
+    <ConsolePage title="Help" width="narrow">
       {/* Section 1: Quick answers. Prose, so no shared component: a heading and
           its answer on the five text sizes. */}
       <section className="fh-mb-8">
@@ -127,7 +111,7 @@ export default function Help({ loaderData }: Route.ComponentProps) {
       <section className="fh-mb-8">
         <h2 className={SECTION_LABEL}>Guides</h2>
         <RowList label="Guides" gap="xs">
-          {[PLATFORM_GUIDE, ...PRODUCT_GUIDES].map((guide) => (
+          {GUIDES.map((guide) => (
             <Row
               key={guide.href}
               variant="outline"
@@ -197,7 +181,7 @@ export default function Help({ loaderData }: Route.ComponentProps) {
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </Panel>
       </section>
-    </div>
+    </ConsolePage>
   );
 }
 

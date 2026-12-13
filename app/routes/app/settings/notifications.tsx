@@ -1,4 +1,5 @@
 import { SaveBar } from "capsomer/react/save-bar";
+import { Panel } from "capsomer/react/panel";
 import { TextField } from "capsomer/react/field";
 import { data, useNavigation } from "react-router";
 
@@ -19,9 +20,10 @@ import {
 import { applyNotificationSettings } from "~/lib/settings/apply.server";
 import { openSlackWebhook } from "~/lib/notify/slack-webhook-secret.server";
 import { SLACK_WEBHOOK_ERROR, SLACK_WEBHOOK_PLACEHOLDER } from "~/lib/settings/slack-webhook";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 
 import type { Route } from "./+types/notifications";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/notifications: the phone-only back link, the title and its line, one card holding the notification email, the Slack webhook URL, then four toggles (Slack notifications, Weekly digest, Payment recovered notification, Sequence complete notification), and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of the columns the digest, Slack and notice engines are gated on (the weekly digest cron mails NOBODY while `digest_enabled` is NULL-is-OFF and nothing sets it). The win-back and expiring-card toggles are on /settings/email.
@@ -35,8 +37,6 @@ export const meta = noindexMeta("Notification settings - Foxhound");
 const NULL_IS_ON = true;
 /** Explicit opt-in. */
 const NULL_IS_OFF = false;
-
-const SAVE_FAILED = "Failed to save. Please try again.";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { env, auth, db } = accountScope(context);
@@ -157,54 +157,52 @@ export default function NotificationSettings({ loaderData, actionData }: Route.C
   return (
     <SettingsLayout renderLink={routerRenderLink} title="Notifications">
       <DemoForm method="post">
-        <section className="cap-panel">
-          <div className="cap-panel-body">
-            <div className="fh-mb-5-5">
-              <TextField
-                helpPlacement="after"
-                announce
-                name="notificationEmail"
-                type="email"
-                label="Notification email"
-                defaultValue={loaderData.notificationEmail}
-              />
-            </div>
-
-            {/* The rule under the webhook field stands above the first switch row. */}
-            <div className="fh-notify-group">
-              <TextField
-                announce
-                name="slackWebhookUrl"
-                type="text"
-                label="Slack webhook URL"
-                defaultValue={loaderData.slackWebhookUrl}
-                placeholder={SLACK_WEBHOOK_PLACEHOLDER}
-                error={webhookError}
-              />
-            </div>
-
-            <SwitchRow
-              name="slackNotificationsEnabled"
-              label="Slack notifications"
-              defaultChecked={loaderData.slackNotificationsEnabled}
-            />
-            <SwitchRow
-              name="digestEnabled"
-              label="Weekly digest, sent Mondays"
-              defaultChecked={loaderData.digestEnabled}
-            />
-            <SwitchRow
-              name="recoveryNotificationsEnabled"
-              label="Payment recovered notification"
-              defaultChecked={loaderData.recoveryNotificationsEnabled}
-            />
-            <SwitchRow
-              name="sequenceCompleteNotificationsEnabled"
-              label="Sequence complete notification"
-              defaultChecked={loaderData.sequenceCompleteNotificationsEnabled}
+        <Panel>
+          <div className="fh-mb-5-5">
+            <TextField
+              helpPlacement="after"
+              announce
+              name="notificationEmail"
+              type="email"
+              label="Notification email"
+              defaultValue={loaderData.notificationEmail}
             />
           </div>
-        </section>
+
+          {/* The rule under the webhook field stands above the first switch row. */}
+          <div className="fh-notify-group">
+            <TextField
+              announce
+              name="slackWebhookUrl"
+              type="text"
+              label="Slack webhook URL"
+              defaultValue={loaderData.slackWebhookUrl}
+              placeholder={SLACK_WEBHOOK_PLACEHOLDER}
+              error={webhookError}
+            />
+          </div>
+
+          <SwitchRow
+            name="slackNotificationsEnabled"
+            label="Slack notifications"
+            defaultChecked={loaderData.slackNotificationsEnabled}
+          />
+          <SwitchRow
+            name="digestEnabled"
+            label="Weekly digest, sent Mondays"
+            defaultChecked={loaderData.digestEnabled}
+          />
+          <SwitchRow
+            name="recoveryNotificationsEnabled"
+            label="Payment recovered notification"
+            defaultChecked={loaderData.recoveryNotificationsEnabled}
+          />
+          <SwitchRow
+            name="sequenceCompleteNotificationsEnabled"
+            label="Sequence complete notification"
+            defaultChecked={loaderData.sequenceCompleteNotificationsEnabled}
+          />
+        </Panel>
 
         <SaveBar pending={busy} saved={result?.ok === true} error={otherError} />
       </DemoForm>

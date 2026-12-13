@@ -12,7 +12,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { merchantHref, type AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/users";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export const handle: AdminHandle = { page: "Users" };
 

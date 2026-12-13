@@ -18,7 +18,7 @@ import "~/auth.css";
 
 // The ways in are the family's one sign-in (site-runtime ./sign-in): a passkey first, Google and Apple, and an emailed link with Turnstile on it. No passwords.
 
-/** The frame. The card is Capsomer's panel through its HTML contract, body only, because the React Panel always draws an h2 header band and these pages' one heading is their h1. */
+/** The frame: Capsomer's panel with no title, so it draws no h2 header band, because these pages' one heading is their h1. */
 export function AuthCard({ children }: { children: ReactNode }) {
   return (
     <div className="fh-auth-screen">

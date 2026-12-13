@@ -32,7 +32,7 @@ import {
 } from "~/lib/admin/operations.server";
 
 import type { Route } from "./+types/operations";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export const handle: AdminHandle = { page: "Operations" };
 

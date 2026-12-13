@@ -23,7 +23,7 @@ import {
   recoveryApproach,
 } from "~/lib/decline-codes/presentation";
 import { siteUrl } from "~/lib/seo/jsonld";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/code";
 import "capsomer/button.css";
@@ -43,15 +43,12 @@ export function loader({ params, context }: Route.LoaderArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Decline code - Foxhound" }];
-  const { view, siteUrl: url } = loaderData;
-  return [
-    ...marketingMeta({
-      title: `${view.displayName} (${view.code}) decline code`,
-      description: `What the Stripe ${view.code} decline code means, why it happens, how to fix it, and how Foxhound recovers it.`,
-      path: declineCodePath(view.code),
-      siteUrl: url,
-    }),
-  ];
+  const { view } = loaderData;
+  return pageMeta(loaderData, {
+    title: `${view.displayName} (${view.code}) decline code`,
+    description: `What the Stripe ${view.code} decline code means, why it happens, how to fix it, and how Foxhound recovers it.`,
+    path: declineCodePath(view.code),
+  });
 }
 
 export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {

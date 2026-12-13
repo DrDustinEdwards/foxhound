@@ -37,7 +37,7 @@ import { parseMoneyInput, formatMoney } from "@dustinedwards/site-runtime/money"
 import type { AdminHandle } from "~/lib/admin/page";
 
 import type { Route } from "./+types/detail";
-import { NOINDEX } from "~/lib/seo/meta";
+import { NOINDEX } from "~/lib/seo/noindex";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 

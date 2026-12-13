@@ -10,7 +10,7 @@ import "capsomer/banner.css";
 import "capsomer/table.css";
 
 import { Time } from "capsomer/react/time";
-import { AuditTargetDetailCells } from "~/components/admin-audit-cells";
+import { AuditTable } from "~/components/admin-audit-table";
 import { getDb } from "~/db";
 import { describeAuditRows } from "~/lib/admin/audit-log.server";
 import {
@@ -24,7 +24,7 @@ import { type AdminHandle } from "~/lib/admin/page";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import type { Route } from "./+types/errors";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { listText } from "capsomer/behavior/hooks";
 
 export const handle: AdminHandle = { page: "Errors" };
@@ -103,36 +103,11 @@ export default function AdminErrors({ loaderData }: Route.ComponentProps) {
         {failed.length === 0 ? (
           <Empty kind="nothing-yet" title="No failed actions in the audit log." />
         ) : (
-          <Table
+          <AuditTable
+            entries={failed}
             caption="Failed actions from the audit log, newest first."
-            captionHidden
             labelledBy={FAILED_HEADING_ID}
-            reflow
-          >
-            <thead>
-              <tr>
-                <th scope="col">Time</th>
-                <th scope="col">Action</th>
-                <th scope="col">Actor</th>
-                <th scope="col">Target</th>
-                <th scope="col">Detail</th>
-              </tr>
-            </thead>
-            <tbody>
-              {failed.map((e) => (
-                <tr key={e.id}>
-                  <td>
-                    <Time at={e.createdAt} empty="never" tip />
-                  </td>
-                  <td data-label="Action">{e.action}</td>
-                  <td data-label="Actor" className="fh-break">
-                    {e.actor}
-                  </td>
-                  <AuditTargetDetailCells target={e.target} detail={e.detail} />
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          />
         )}
       </Panel>
     </div>

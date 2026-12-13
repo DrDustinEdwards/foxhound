@@ -30,7 +30,7 @@ import {
 import { API_KEY_LABEL_MAX_LENGTH } from "~/lib/settings/api-key-label";
 
 import type { Route } from "./+types/api-keys";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { MCP_CALLS_SHOWN, outcomeWords } from "~/lib/admin/mcps";
 
 // /settings/api-keys: the phone-only back link, the title and its line, one card holding the count and Generate new key, the load failure, the empty sentence, the four-column table, then the generate form or the one-time reveal with Copy key and Done.
@@ -238,88 +238,86 @@ export default function ApiKeySettings({ loaderData, actionData }: Route.Compone
 
   return (
     <SettingsLayout renderLink={routerRenderLink} title="API keys">
-      <section className="cap-panel">
-        <div className="cap-panel-body">
-          <div className="fh-keys-head">
-            {keys ? (
-              <p className="fh-small fh-soft">{plural(keys.length, "active key")}</p>
-            ) : (
-              <span />
-            )}
-            {!owner ? (
-              <p className="fh-small fh-soft">{OWNER_ONLY}</p>
-            ) : panelOpen ? (
-              <GenerateDisabled />
-            ) : (
-              <ButtonLink to="?new=1" variant="primary">
-                Generate new key
-              </ButtonLink>
-            )}
-          </div>
-          <p className="fh-small fh-soft">
-            Agents connect at <span className="fh-mono">/mcp</span>. A key cannot move money, submit
-            dispute evidence, disconnect Stripe or cancel your account, and customer names and full
-            email addresses are never sent. Every change is logged with the key that made it.
-          </p>
-
-          {loadError ? (
-            <Alert tone="crit">
-              {"Couldn't load your API keys. Refresh the page or try again later."}
-            </Alert>
-          ) : null}
-          {revokeError ? <Alert tone="crit">{revokeError}</Alert> : null}
-          <p role="status" className="cap-sr-only">
-            {result?.action === "revoke" && result.ok ? "Key revoked." : ""}
-          </p>
-
-          {keys && keys.length === 0 && !panelOpen ? (
-            <Empty kind="nothing-yet" flush title="No API keys yet." />
-          ) : null}
-
-          {keys && keys.length > 0 ? (
-            <Table caption="API keys" captionHidden reflow>
-              <thead>
-                <tr>
-                  <th scope="col">Label</th>
-                  <th scope="col">Created</th>
-                  <th scope="col">Last used</th>
-                  <th scope="col" data-num>
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {keys.map((k) => (
-                  <tr key={k.id}>
-                    <th scope="row">{k.label}</th>
-                    <td data-label="Created">
-                      {formatDate(k.createdAt, { style: "medium" }) ?? "Never"}
-                    </td>
-                    <td data-label="Last used">
-                      {formatDate(k.lastUsedAt, { style: "medium" }) ?? "Never"}
-                    </td>
-                    <td data-label="Actions" data-num>
-                      {owner ? (
-                        <DemoForm method="post">
-                          <input type="hidden" name="_action" value="revoke" />
-                          <input type="hidden" name="keyId" value={k.id} />
-                          <Button type="submit" size="xs" pending={revoking === k.id}>
-                            Revoke key
-                            <span className="cap-sr-only"> {k.label}</span>
-                          </Button>
-                        </DemoForm>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          ) : null}
-
-          {rawKey !== undefined ? <NewApiKey rawKey={rawKey} /> : null}
-          {owner && creating && rawKey === undefined ? <GenerateForm error={createError} /> : null}
+      <Panel>
+        <div className="fh-keys-head">
+          {keys ? (
+            <p className="fh-small fh-soft">{plural(keys.length, "active key")}</p>
+          ) : (
+            <span />
+          )}
+          {!owner ? (
+            <p className="fh-small fh-soft">{OWNER_ONLY}</p>
+          ) : panelOpen ? (
+            <GenerateDisabled />
+          ) : (
+            <ButtonLink to="?new=1" variant="primary">
+              Generate new key
+            </ButtonLink>
+          )}
         </div>
-      </section>
+        <p className="fh-small fh-soft">
+          Agents connect at <span className="fh-mono">/mcp</span>. A key cannot move money, submit
+          dispute evidence, disconnect Stripe or cancel your account, and customer names and full
+          email addresses are never sent. Every change is logged with the key that made it.
+        </p>
+
+        {loadError ? (
+          <Alert tone="crit">
+            {"Couldn't load your API keys. Refresh the page or try again later."}
+          </Alert>
+        ) : null}
+        {revokeError ? <Alert tone="crit">{revokeError}</Alert> : null}
+        <p role="status" className="cap-sr-only">
+          {result?.action === "revoke" && result.ok ? "Key revoked." : ""}
+        </p>
+
+        {keys && keys.length === 0 && !panelOpen ? (
+          <Empty kind="nothing-yet" flush title="No API keys yet." />
+        ) : null}
+
+        {keys && keys.length > 0 ? (
+          <Table caption="API keys" captionHidden reflow>
+            <thead>
+              <tr>
+                <th scope="col">Label</th>
+                <th scope="col">Created</th>
+                <th scope="col">Last used</th>
+                <th scope="col" data-num>
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {keys.map((k) => (
+                <tr key={k.id}>
+                  <th scope="row">{k.label}</th>
+                  <td data-label="Created">
+                    {formatDate(k.createdAt, { style: "medium" }) ?? "Never"}
+                  </td>
+                  <td data-label="Last used">
+                    {formatDate(k.lastUsedAt, { style: "medium" }) ?? "Never"}
+                  </td>
+                  <td data-label="Actions" data-num>
+                    {owner ? (
+                      <DemoForm method="post">
+                        <input type="hidden" name="_action" value="revoke" />
+                        <input type="hidden" name="keyId" value={k.id} />
+                        <Button type="submit" size="xs" pending={revoking === k.id}>
+                          Revoke key
+                          <span className="cap-sr-only"> {k.label}</span>
+                        </Button>
+                      </DemoForm>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : null}
+
+        {rawKey !== undefined ? <NewApiKey rawKey={rawKey} /> : null}
+        {owner && creating && rawKey === undefined ? <GenerateForm error={createError} /> : null}
+      </Panel>
 
       {callLog.state === "owner-only" ? null : <CallLogPanel log={callLog} />}
     </SettingsLayout>

@@ -2,8 +2,9 @@ import { formatDate } from "capsomer/behavior/time";
 import { accountScope } from "~/lib/auth/context";
 import { getReportsArchive } from "~/lib/intelligence/views.server";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/reports";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export const meta = noindexMeta("Intelligence reports - Foxhound");
 
@@ -17,13 +18,11 @@ export default function IntelligenceReportsPage({ loaderData }: Route.ComponentP
   const { reports } = loaderData;
 
   return (
-    <div className="fh-reports">
-      <h1 className="fh-title fh-medium fh-text">Reports</h1>
-
+    <ConsolePage title="Reports" width="narrow">
       {reports.length === 0 ? (
         <p className="fh-empty-box fh-body fh-quiet">No reports yet.</p>
       ) : (
-        <ol className="cap-stack fh-mt-6" data-gap="5">
+        <ol className="cap-stack" data-gap="5">
           {reports.map((r) => (
             <li key={r.id} className="fh-box">
               <p className="fh-mono fh-tiny fh-quiet fh-caps">
@@ -37,6 +36,6 @@ export default function IntelligenceReportsPage({ loaderData }: Route.ComponentP
           ))}
         </ol>
       )}
-    </div>
+    </ConsolePage>
   );
 }

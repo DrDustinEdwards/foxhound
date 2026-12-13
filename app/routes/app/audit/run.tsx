@@ -2,10 +2,8 @@ import { formatDate } from "capsomer/behavior/time";
 import type { ReactNode } from "react";
 import { CopyButton } from "capsomer/react/copy";
 import { ButtonLink } from "capsomer/react/link";
-import { PageHead } from "capsomer/react/page-head";
 import "capsomer/button.css";
 import "capsomer/copy.css";
-import "capsomer/page-head.css";
 
 import {
   AuditHealthSection,
@@ -20,8 +18,9 @@ import { toStoredAuditRun } from "~/lib/audit/render";
 import { accountScope } from "~/lib/auth/context";
 import { siteUrl } from "~/lib/seo/jsonld";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/run";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 // /audit/results/:id, a saved run. The page: the banner (when the run was taken, what the data reflects, Back to history, Run new audit), then the AI summary, Revenue leaking now, Disputes unmanaged when there is a dispute signal, and Business snapshot, fading in one after another. The sections are the live page's (app/components/audit/sections.tsx).
 // PRIVATE: the run is read through getAuditRun, which pins the account in the predicate, so another account's id is a 404. "Copy link" opens only for members of the same account, so it is for sharing within a team.
@@ -93,27 +92,22 @@ export default function AuditRunPage({ loaderData }: Route.ComponentProps) {
     <AuditHealthSection key="health" run={run} recoveryRatePct={recoveryRatePct} />,
   ].filter(Boolean);
 
-  // The shell owns the page's one <main>.
   return (
-    <div className="fh-auditd-page cap-admin-page" data-width="page">
-      <div className="fh-mb-5-5">
-        <PageHead
-          title={`This audit was run on ${formatDate(run.runAt, { style: "medium" }) ?? ""}.`}
-          actions={
-            <>
-              <ButtonLink to="/audit/dashboard" variant="link">
-                Back to history
-              </ButtonLink>
-              <CopyButton text={url}>Copy link</CopyButton>
-              <ButtonLink to="/audit/connect" variant="primary">
-                Run new audit
-              </ButtonLink>
-            </>
-          }
-        />
-      </div>
-
+    <ConsolePage
+      title={`This audit was run on ${formatDate(run.runAt, { style: "medium" }) ?? ""}.`}
+      actions={
+        <>
+          <ButtonLink to="/audit/dashboard" variant="link">
+            Back to history
+          </ButtonLink>
+          <CopyButton text={url}>Copy link</CopyButton>
+          <ButtonLink to="/audit/connect" variant="primary">
+            Run new audit
+          </ButtonLink>
+        </>
+      }
+    >
       <Reveal>{sections}</Reveal>
-    </div>
+    </ConsolePage>
   );
 }

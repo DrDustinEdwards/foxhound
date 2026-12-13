@@ -4,8 +4,8 @@ import { useId, useRef, useState } from "react";
 import { useSaveQueue } from "capsomer/react/form-hooks";
 import { useShownFor } from "capsomer/react/hooks";
 import { data, useNavigation } from "react-router";
+import { Empty } from "capsomer/react/empty";
 import { ButtonLink } from "capsomer/react/link";
-import { PageHead } from "capsomer/react/page-head";
 import { Panel } from "capsomer/react/panel";
 import { compareFigures, Delta, type DeltaValue } from "capsomer/react/delta";
 import { Segmented } from "capsomer/react/segmented";
@@ -14,7 +14,6 @@ import { Switch } from "capsomer/react/switch";
 import "capsomer/button.css";
 import "capsomer/delta.css";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/panel.css";
 import "capsomer/save-bar.css";
 import "capsomer/segmented.css";
@@ -32,8 +31,9 @@ import { applyAuditSettings } from "~/lib/settings/apply.server";
 import { LOOKBACK_OPTIONS } from "~/lib/settings/audit-settings";
 import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/dashboard";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
@@ -348,19 +348,17 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
 
   if (runs.length === 0) {
     return (
-      <div className="fh-auditd-page cap-admin-page" data-width="page">
+      <ConsolePage>
         <div className="fh-mb-6">
-          <div className="cap-empty" data-kind="nothing-yet">
-            <div className="cap-empty-header">
-              <h1 className="cap-empty-title">No audit runs yet</h1>
-            </div>
-            <div className="cap-empty-content">
-              <RunNewAudit>Run first audit</RunNewAudit>
-            </div>
-          </div>
+          <Empty
+            kind="nothing-yet"
+            titleAs="h1"
+            title="No audit runs yet"
+            action={<RunNewAudit>Run first audit</RunNewAudit>}
+          />
         </div>
         <SettingsPanel settings={settings} result={result} />
-      </div>
+      </ConsolePage>
     );
   }
 
@@ -374,11 +372,7 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
   });
 
   return (
-    <div className="fh-auditd-page cap-admin-page" data-width="page">
-      <div className="fh-mb-6">
-        <PageHead title="Audit history" actions={<RunNewAudit>Run new audit</RunNewAudit>} />
-      </div>
-
+    <ConsolePage title="Audit history" actions={<RunNewAudit>Run new audit</RunNewAudit>}>
       <AuditSummary summary={last.summary} />
 
       {previous ? (
@@ -476,6 +470,6 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
       </div>
 
       <SettingsPanel settings={settings} result={result} />
-    </div>
+    </ConsolePage>
   );
 }

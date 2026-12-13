@@ -18,11 +18,11 @@ import { plural } from "@drdustinedwards/site-helpers/text";
 import { getAdminOverview, listRecentAdminActions } from "~/lib/admin/overview.server";
 import { getD1SizeBytes } from "~/lib/admin/operations.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import type { AdminHandle } from "~/lib/admin/page";
+import { AUDIT_LOG_PATH, type AdminHandle } from "~/lib/admin/page";
 import { formatAmounts } from "~/lib/money/totals";
 
 import type { Route } from "./+types/index";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export const handle: AdminHandle = { page: "Overview" };
 
@@ -140,7 +140,7 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
       <Panel
         title="Recent admin actions"
         reading={pending}
-        more={<Link to="/admin/platform/audit-log">View audit log</Link>}
+        more={<Link to={AUDIT_LOG_PATH}>View audit log</Link>}
         flush
       >
         {recentActions.length === 0 ? (
@@ -153,7 +153,7 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
                 // The row's one link opens what the action was done to, or the
                 // audit log when the action has no page of its own to open.
                 title={a.action}
-                href={a.target?.href ?? "/admin/platform/audit-log"}
+                href={a.target?.href ?? AUDIT_LOG_PATH}
                 renderLink={routerRenderLink}
                 detail={a.target ? `${a.target.label}, by ${a.actorEmail}` : `by ${a.actorEmail}`}
                 meta={<Time at={a.createdAt} empty="never" tip />}

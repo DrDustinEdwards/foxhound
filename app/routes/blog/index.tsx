@@ -1,4 +1,4 @@
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { titleCase } from "@drdustinedwards/site-helpers/text";
@@ -34,16 +34,13 @@ import "~/blog-index.css";
 // A featured-post hero, four curated topic sections in order with label, description and See all, and a "latest" strip of non-featured posts (1080px header, 1280px bands). Post cards are the panel, the tag is the outline pill, Read the guide the primary button; every text link is a 24px target. A section renders whenever any of its curated slugs resolve and shows only when a published post carries its tag, from getPublishedTagSet (the one derivation llms.txt and the archive read), so See all never leads to an empty or missing tag page; the posts.length > 0 floor keeps a zero-card section from rendering.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    ...marketingMeta({
-      title: "Stripe payment recovery and dispute guides",
-      description:
-        "Guides on Stripe payment recovery, dispute handling, and subscription intelligence.",
-      path: "/blog",
-      pageType: "CollectionPage",
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-  ];
+  return pageMeta(loaderData, {
+    title: "Stripe payment recovery and dispute guides",
+    description:
+      "Guides on Stripe payment recovery, dispute handling, and subscription intelligence.",
+    path: "/blog",
+    pageType: "CollectionPage",
+  });
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -150,7 +147,12 @@ function BlogHero({
           </div>
           {/* Wrapped so the spacing above is the page's, not a class on the button. */}
           <div className="fh-mt-6">
-            <ButtonLink to={`/blog/${post.slug}`} className="group" variant="primary" size="lg">
+            <ButtonLink
+              to={`/blog/${post.slug}`}
+              className="fh-hover-group"
+              variant="primary"
+              size="lg"
+            >
               Read the guide
               <Icon
                 d={iconArrowRight}

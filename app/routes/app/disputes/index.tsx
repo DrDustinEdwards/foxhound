@@ -1,12 +1,11 @@
 import { Table } from "capsomer/react/table";
+import { Panel } from "capsomer/react/panel";
 import { data } from "react-router";
-import { Link } from "capsomer/react/link";
+import { Link, routerRenderLink } from "capsomer/react/link";
 import { Empty } from "capsomer/react/empty";
-import { PageHead } from "capsomer/react/page-head";
-import { Pagination } from "capsomer/react/pagination";
+import { Pagination, pageEnvelope, pageHref, parsePage } from "capsomer/react/pagination";
 import { Pill, type Tone as PillTone } from "capsomer/react/status";
 import "capsomer/empty.css";
-import "capsomer/page-head.css";
 import "capsomer/pagination.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
@@ -50,8 +49,9 @@ import { healthScoreClassName } from "~/lib/intelligence/health-band";
 import type { Tone } from "~/lib/recovery/labels";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
+import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 // /disputes: the "Dashboard" head, the stat cards (shown on the empty state too), then the empty card or the table, then the sync control, in a 1280px column. The status column uses plain words where one is true (disputeListStatus); the cards include "Submitted by Foxhound" and Win rate; "Fees owed" counts only fees still owed.
 // The loader is read-only, billing records included. The writes are the manual import action and the early fraud warning section's Refund and Dismiss (app/lib/disputes/fraud-warnings.server.ts). That section shows only for an account that has had a warning, below the disputes table.
@@ -66,17 +66,17 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
   // The cards count every dispute in SQL; the table reads one page, newest first (created_at descending).
   const nowMs = Date.now();
-  const asked = Number(new URL(request.url).searchParams.get("page") ?? "1");
-  const requestedPage = Number.isInteger(asked) && asked > 0 ? asked : 1;
   const [groups, feesOwed, warnings, currency] = await Promise.all([
     disputeStatGroups(db, accountId),
     getDisputeFeesOwed(db, accountId, nowMs),
     listEarlyFraudWarnings(db, accountId),
     accountMoneyCurrency(db, accountId),
   ]);
-  const total = groups.reduce((n, g) => n + g.count, 0);
-  const pageCount = Math.max(1, Math.ceil(total / DISPUTES_PAGE_SIZE));
-  const page = Math.min(requestedPage, pageCount);
+  const { page, pageCount, total } = pageEnvelope(
+    parsePage(new URL(request.url).searchParams.get("page")),
+    DISPUTES_PAGE_SIZE,
+    groups.reduce((n, g) => n + g.count, 0),
+  );
   const { rows: disputes } = await listDisputesPage(db, accountId, page, DISPUTES_PAGE_SIZE);
 
   const parts = computeDisputeStatsFromGroups(groups);
@@ -185,11 +185,7 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
   const hasEvidence = new Set(withEvidence);
 
   return (
-    <div className="fh-disputes cap-admin-page" data-width="page">
-      <div className="fh-mb-7">
-        <PageHead title="Dashboard" />
-      </div>
-
+    <ConsolePage title="Dashboard">
       <div className="fh-disputes-tiles">
         <StatTiles layout="grid" label="Dispute figures">
           <StaticStatTile size="lg" label="Open disputes" figure={String(stats.openCount)} />
@@ -215,81 +211,76 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
       {pagination.total === 0 ? (
         <Empty kind="nothing-yet" title="No disputes yet." />
       ) : (
-        <div className="cap-panel">
-          <div className="cap-panel-body" data-flush="">
-            <Table caption="Disputes" captionHidden reflow="medium">
-              <thead>
-                <tr>
-                  <th scope="col">Customer</th>
-                  <th scope="col" data-num="">
-                    Amount
-                  </th>
-                  <th scope="col">Reason</th>
-                  <th scope="col">Foxhound status</th>
-                  <th scope="col">Deadline</th>
-                  <th scope="col">
-                    <span className="cap-sr-only">View</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {disputes.map((d) => {
-                  const resolved = isDisputeResolved(d.state);
-                  const days = daysUntilDeadline(d.evidenceDeadline, nowMs);
-                  const status = disputeListStatus({
-                    state: d.state,
-                    submittedBy: d.submittedBy,
-                    hasEvidence: hasEvidence.has(d.id),
-                    stripeStatus: d.status,
-                  });
-                  const name = d.customerName || "Unknown";
-                  const score = d.stripeCustomerId ? health[d.stripeCustomerId] : undefined;
-                  return (
-                    <tr key={d.id} data-dispute={d.id}>
-                      <td>
-                        <div className="fh-small fh-text">
-                          {name}
-                          {score === undefined ? null : (
-                            <span
-                              className={`fh-disputes-score fh-mono fh-tiny ${healthScoreClassName(score)}`}
-                            >
-                              <span className="cap-sr-only">Intelligence health score </span>
-                              {score}
-                            </span>
-                          )}
-                        </div>
-                        <div className="fh-tiny fh-quiet">{d.customerEmail || ""}</div>
-                      </td>
-                      <td data-label="Amount" data-num="">
-                        {formatMoney(d.amountCents, d.currency)}
-                      </td>
-                      <td data-label="Reason" className="fh-small fh-soft">
-                        {humanizeDisputeReason(d.reason)}
-                      </td>
-                      <td data-label="Foxhound status">
-                        <Pill tone={PILL_TONE[status.tone]}>{status.label}</Pill>
-                      </td>
-                      <td
-                        data-label="Deadline"
-                        className={`fh-mono fh-small ${resolved ? "" : deadlineClassName(deadlineUrgency(days))}`}
-                      >
-                        {deadlineShort(days, resolved)}
-                      </td>
-                      <td data-label="View">
-                        <Link
-                          to={`/disputes/${d.id}`}
-                          className="fh-disputes-link fh-small fh-brand"
-                        >
-                          View<span className="cap-sr-only"> the dispute from {name}</span>
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Table>
-          </div>
-        </div>
+        <Panel flush>
+          <Table caption="Disputes" captionHidden reflow="medium">
+            <thead>
+              <tr>
+                <th scope="col">Customer</th>
+                <th scope="col" data-num="">
+                  Amount
+                </th>
+                <th scope="col">Reason</th>
+                <th scope="col">Foxhound status</th>
+                <th scope="col">Deadline</th>
+                <th scope="col">
+                  <span className="cap-sr-only">View</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {disputes.map((d) => {
+                const resolved = isDisputeResolved(d.state);
+                const days = daysUntilDeadline(d.evidenceDeadline, nowMs);
+                const status = disputeListStatus({
+                  state: d.state,
+                  submittedBy: d.submittedBy,
+                  hasEvidence: hasEvidence.has(d.id),
+                  stripeStatus: d.status,
+                });
+                const name = d.customerName || "Unknown";
+                const score = d.stripeCustomerId ? health[d.stripeCustomerId] : undefined;
+                return (
+                  <tr key={d.id} data-dispute={d.id}>
+                    <td>
+                      <div className="fh-small fh-text">
+                        {name}
+                        {score === undefined ? null : (
+                          <span
+                            className={`fh-disputes-score fh-mono fh-tiny ${healthScoreClassName(score)}`}
+                          >
+                            <span className="cap-sr-only">Intelligence health score </span>
+                            {score}
+                          </span>
+                        )}
+                      </div>
+                      <div className="fh-tiny fh-quiet">{d.customerEmail || ""}</div>
+                    </td>
+                    <td data-label="Amount" data-num="">
+                      {formatMoney(d.amountCents, d.currency)}
+                    </td>
+                    <td data-label="Reason" className="fh-small fh-soft">
+                      {humanizeDisputeReason(d.reason)}
+                    </td>
+                    <td data-label="Foxhound status">
+                      <Pill tone={PILL_TONE[status.tone]}>{status.label}</Pill>
+                    </td>
+                    <td
+                      data-label="Deadline"
+                      className={`fh-mono fh-small ${resolved ? "" : deadlineClassName(deadlineUrgency(days))}`}
+                    >
+                      {deadlineShort(days, resolved)}
+                    </td>
+                    <td data-label="View">
+                      <Link to={`/disputes/${d.id}`} className="fh-disputes-link fh-small fh-brand">
+                        View<span className="cap-sr-only"> the dispute from {name}</span>
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        </Panel>
       )}
 
       {pagination.pageCount > 1 ? (
@@ -300,7 +291,8 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
             total={pagination.total}
             perPage={pagination.perPage}
             noun="disputes"
-            hrefFor={(n) => (n > 1 ? `/disputes/dashboard?page=${n}` : "/disputes/dashboard")}
+            hrefFor={(n) => pageHref("/disputes/dashboard", {}, n)}
+            renderLink={routerRenderLink}
             label="Dispute pages"
           />
         </div>
@@ -322,6 +314,6 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
           result={actionData && "sync" in actionData ? actionData.sync : undefined}
         />
       )}
-    </div>
+    </ConsolePage>
   );
 }

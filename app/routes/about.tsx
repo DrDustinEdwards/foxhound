@@ -2,23 +2,22 @@ import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { organizationJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/about";
-import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 
 // The company page with its Organization JSON-LD. Linked from the footer and the header nav.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    ...marketingMeta({
+  return pageMeta(
+    loaderData,
+    {
       title: "About Foxhound",
       description: "Foxhound is run from Texas, on Stripe Connect.",
       path: "/about",
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-    ...(loaderData ? [jsonLd(organizationJsonLd(loaderData.siteUrl))] : []),
-  ];
+    },
+    (url) => [organizationJsonLd(url)],
+  );
 }
 
 export const loader = siteUrlLoader;

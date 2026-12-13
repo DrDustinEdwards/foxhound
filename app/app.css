@@ -463,9 +463,6 @@ body {
     text-transform: uppercase;
   }
   /* Icon sizes and the finer stroke some icons are drawn at. */
-  .fh-icon-40 {
-    --icon-size: var(--display-5);
-  }
   .fh-icon-12 {
     --icon-size: var(--fs-small);
   }

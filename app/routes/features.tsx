@@ -1,4 +1,4 @@
-import { marketingMeta } from "~/lib/seo/meta";
+import { pageMeta } from "~/lib/seo/meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { useMemo, useState } from "react";
 import { AnchorBar } from "capsomer/react/anchor-bar";
@@ -61,14 +61,11 @@ function SectionInlineExample({ id }: { id: string }) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [
-    ...marketingMeta({
-      title: "Features for Stripe payment recovery",
-      description: FEATURES_META_DESCRIPTION,
-      path: "/features",
-      siteUrl: loaderData?.siteUrl ?? "",
-    }),
-  ];
+  return pageMeta(loaderData, {
+    title: "Features for Stripe payment recovery",
+    description: FEATURES_META_DESCRIPTION,
+    path: "/features",
+  });
 }
 
 export async function loader({ context }: Route.LoaderArgs) {

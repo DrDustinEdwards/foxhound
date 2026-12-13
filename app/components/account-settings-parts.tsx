@@ -17,6 +17,7 @@ import "capsomer/select.css";
 import { InlineConfirm } from "capsomer/react/inline-confirm";
 import "capsomer/inline-confirm.css";
 import { DemoForm, useDemoConfirmForm } from "~/lib/demo/use-demo-guard";
+import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import { THEME_PREF_KEY } from "~/components/site-header";
 import { deletionConsequence } from "~/lib/auth/deletion-copy";
 import { REAUTH_PARAM } from "~/lib/auth/next-path";
@@ -168,7 +169,7 @@ export function ProfileForm({
       <SaveBar
         pending={saving}
         saved={result?.ok === true}
-        error={barFailed ? "Failed to save. Please try again." : null}
+        error={barFailed ? SAVE_FAILED : null}
       />
     </DemoForm>
   );
@@ -257,18 +258,7 @@ export function ChangeEmail({ result }: { result?: ActionResult }) {
   return (
     <div className="fh-account-list">
       {mine?.ok ? <Alert tone="ok">{ACCOUNT_WORDS.emailSent(mine.sentTo ?? "")}</Alert> : null}
-      {stale ? (
-        <Alert
-          tone="warn"
-          action={
-            <ButtonLink href={SIGN_IN_AGAIN_HREF} size="sm">
-              Sign in again
-            </ButtonLink>
-          }
-        >
-          {stale}
-        </Alert>
-      ) : null}
+      {stale ? <SignInAgainAlert>{stale}</SignInAgainAlert> : null}
       {showForm ? (
         <DemoForm method="post">
           <input type="hidden" name="intent" value="change-email" />
@@ -302,8 +292,6 @@ export function ChangeEmail({ result }: { result?: ActionResult }) {
 const CANCEL_CONSEQUENCE =
   "This stops all recovery processing and disconnects every Stripe account here. Fees on recoveries Foxhound has already attributed remain owed and are still invoiced.";
 
-/** What removing a test account does. A Stripe App install cannot be ended from Foxhound's side
- *  (lib/auth/remove-test-account.server.ts), so the copy says where to uninstall it. */
 /** The account a removal names, told apart from any other of the same name by its Stripe account, whether that is
  *  still connected, and when the account was made. */
 export interface RemovableTestAccount {
@@ -313,6 +301,8 @@ export interface RemovableTestAccount {
   createdAt: Date | null;
 }
 
+/** What removing a test account does. A Stripe App install cannot be ended from Foxhound's side
+ *  (lib/auth/remove-test-account.server.ts), so the copy says where to uninstall it. */
 function removeTestAccountConsequence(account: RemovableTestAccount): string {
   const name = account.name?.trim() || "you are viewing";
   const made = account.createdAt
@@ -323,6 +313,22 @@ function removeTestAccountConsequence(account: RemovableTestAccount): string {
 }
 
 const SIGN_IN_AGAIN_HREF = `/login?${REAUTH_PARAM}&next=${encodeURIComponent("/settings/account")}`;
+
+/** A change that needs a sign-in from the last 10 minutes was refused as stale: the refusal, with the way back. */
+function SignInAgainAlert({ children }: { children: string }) {
+  return (
+    <Alert
+      tone="warn"
+      action={
+        <ButtonLink href={SIGN_IN_AGAIN_HREF} size="sm">
+          Sign in again
+        </ButtonLink>
+      }
+    >
+      {children}
+    </Alert>
+  );
+}
 
 /** The Danger zone, below a rule in the account card: the label, the controls at the right, and on a press the question with the confirm and "Keep my account" in its place; while it runs, the confirm says so and Keep is withdrawn. TWO CONTROLS: "Cancel account" stops processing and keeps the account and its billing records; "Delete account" deletes the person while keeping the fee evidence. Each is its own InlineConfirm, so focus moves to "Keep my account" when a confirmation opens and back to the control that opened it when it closes. Without script the first step is a link to ?confirm=<action>. */
 export function DangerZone({
@@ -379,18 +385,7 @@ export function DangerZone({
         ) : null}
         {cancelWarning ? <Alert tone="warn">{cancelWarning}</Alert> : null}
         {deleteFailed ? <Alert tone="crit">{deleteFailed}</Alert> : null}
-        {deleteStale ? (
-          <Alert
-            tone="warn"
-            action={
-              <ButtonLink href={SIGN_IN_AGAIN_HREF} size="sm">
-                Sign in again
-              </ButtonLink>
-            }
-          >
-            {deleteStale}
-          </Alert>
-        ) : null}
+        {deleteStale ? <SignInAgainAlert>{deleteStale}</SignInAgainAlert> : null}
         {cancelRefused ? <Alert tone="crit">{cancelRefused}</Alert> : null}
 
         <div className="fh-account-end">

@@ -57,6 +57,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
     throw err;
   }
   const intent = String(form.get("intent") ?? "");
+  const approvable = canApproveDispute(detail.dispute.state as DisputeState);
 
   // Approving submits evidence to Stripe and accepting concedes the dispute; neither can be undone, so only the account owner does either.
   if ((intent === "approve" || intent === "accept") && auth.membership.role !== MEMBER_ROLE.OWNER) {
@@ -64,7 +65,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   }
 
   if (intent === "save") {
-    if (!canApproveDispute(detail.dispute.state as DisputeState)) {
+    if (!approvable) {
       return data(
         {
           error: "This dispute has already been submitted; evidence is locked.",
@@ -138,7 +139,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   }
 
   if (intent === "draft") {
-    if (!canApproveDispute(detail.dispute.state as DisputeState) || detail.approval) {
+    if (!approvable || detail.approval) {
       return data(
         {
           error: "This dispute's evidence is locked.",
@@ -175,7 +176,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   if (intent === "upload_file" || intent === "delete_file") {
     // The dispute was read under the signed-in account above, so another account's dispute is already a 404. With no bucket bound, the answer says so first.
     if (!env.EVIDENCE) return fileResult(intent, "uploads_unavailable");
-    if (!canApproveDispute(detail.dispute.state as DisputeState) || detail.approval) {
+    if (!approvable || detail.approval) {
       return fileResult(intent, "evidence_locked");
     }
     const outcome =
@@ -221,7 +222,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
 
   if (intent === "accept") {
     // Refuse a dispute that is no longer open, close it at Stripe, then write the accepted state and its outcome.
-    if (!canApproveDispute(detail.dispute.state as DisputeState)) {
+    if (!approvable) {
       return data(
         {
           error: "This dispute is already closed or submitted.",

@@ -34,7 +34,7 @@ import {
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import type { Route } from "./+types/webhooks";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 export const handle: AdminHandle = { page: "Webhooks" };
 
@@ -201,6 +201,7 @@ export default function AdminWebhooks({ loaderData }: Route.ComponentProps) {
                 )
               }
               label="Webhook event pages"
+              renderLink={routerRenderLink}
             />
           </div>
         ) : null}
