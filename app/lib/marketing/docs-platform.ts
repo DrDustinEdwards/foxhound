@@ -45,14 +45,15 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           body: "Foxhound starts after Stripe's own Smart Retries have run and failed. It does not interfere with Stripe's recovery logic, and a payment Stripe brings back on its own is recorded and never billed.",
         },
         { kind: "h3", text: "Connecting your Stripe account" },
-        `Foxhound connects to your Stripe account through Stripe Connect with read and write OAuth scope, because retrying a failed invoice is a write. Foxhound reads invoices, subscriptions, payments, disputes, and customer data. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}.`,
+        `Foxhound connects to your Stripe account through the Foxhound Stripe App, which asks for read and write permissions, because retrying a failed invoice is a write. Foxhound reads invoices, subscriptions, payments, disputes, and customer data. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}.`,
         {
           kind: "steps",
           items: [
             [{ link: "Open /connect", to: "/connect" }, " and give the account a name."],
-            [{ strong: "Connect with Stripe" }, " sends you to Stripe's authorization page."],
-            "Choose the Stripe account you want watched and authorize the connection.",
-            "You land back in Foxhound and monitoring starts immediately.",
+            [{ strong: "Connect Stripe" }, " opens Stripe's install page for the Foxhound app."],
+            "Choose the Stripe account you want watched and approve the permissions Stripe lists.",
+            "Stripe opens Foxhound in your Dashboard. Press Confirm there and approve on foxhoundapp.com to link the two.",
+            "Monitoring starts, and Foxhound reads the last 30 days of failed payments and disputes.",
           ],
         },
         {

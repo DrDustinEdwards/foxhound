@@ -43,8 +43,8 @@ export default function AboutPage() {
             off on each dispute, or turn on auto-submit themselves, and it is off by default.
           </p>
           <p>
-            Foxhound is run from Texas under US law. It is built on Stripe Connect, runs on
-            Cloudflare Workers, and does not store card numbers.
+            Foxhound is run from Texas under US law. It installs as a Stripe App, runs on Cloudflare
+            Workers, and does not store card numbers.
           </p>
           <p>
             Questions, bug reports, or just curious how something works: reach out at{" "}
