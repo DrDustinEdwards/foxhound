@@ -12,6 +12,7 @@ import {
   AuditTruncationNote,
 } from "~/components/audit/sections";
 import { AuditDisputesSection, showDisputesSection } from "~/components/audit/disputes-section";
+import { RunAuditButton } from "~/components/audit/run-audit-button";
 import { readSavedRunLiveFigures } from "~/lib/audit/live-figures.server";
 import { getAuditRun } from "~/lib/audit/persist.server";
 import { toStoredAuditRun } from "~/lib/audit/render";
@@ -101,9 +102,7 @@ export default function AuditRunPage({ loaderData }: Route.ComponentProps) {
             Back to history
           </ButtonLink>
           <CopyButton text={url}>Copy link</CopyButton>
-          <ButtonLink to="/audit/connect" variant="primary">
-            Run new audit
-          </ButtonLink>
+          <RunAuditButton>Run new audit</RunAuditButton>
         </>
       }
     >

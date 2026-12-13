@@ -21,7 +21,13 @@ import "capsomer/switch.css";
 import "capsomer/table.css";
 import "~/site-header.css";
 
+import {
+  RUN_AUDIT_INTENT,
+  RunAuditAlert,
+  RunAuditButton,
+} from "~/components/audit/run-audit-button";
 import { AuditSummary } from "~/components/audit/sections";
+import { runAuditPost } from "~/lib/audit/run-now.server";
 import { DemoForm, useDemoGuard } from "~/lib/demo/use-demo-guard";
 import { listAuditRuns } from "~/lib/audit/persist.server";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
@@ -77,10 +83,14 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { db, accountId } = accountScope(context);
+  const { env, db, accountId } = accountScope(context);
+  const form = await readForm(request, BODY_MAX_BYTES);
+
+  // Run audit (RunAuditButton): on the account's own Stripe connection, never through Stripe Connect.
+  if (form.get("intent") === RUN_AUDIT_INTENT) return runAuditPost(env, db, accountId, request);
+
   // A failed write throws (the D1 batch lands or throws), so it is caught, logged whole, and answered 500 with the failure line on the page.
   try {
-    const form = await readForm(request, BODY_MAX_BYTES);
     const result = await applyAuditSettings(db, accountId, {
       lookbackDays: form.get("audit_lookback_days"),
       autoRun: form.get("audit_auto_run"),
@@ -319,7 +329,9 @@ function SettingsPanel({
 }) {
   const navigation = useNavigation();
   const saving =
-    navigation.state === "submitting" && navigation.formMethod?.toUpperCase() === "POST";
+    navigation.state === "submitting" &&
+    navigation.formMethod?.toUpperCase() === "POST" &&
+    navigation.formData?.get("intent") !== RUN_AUDIT_INTENT;
   return (
     <div className="fh-mb-5-5">
       <Panel title="Settings">
@@ -334,27 +346,22 @@ function SettingsPanel({
   );
 }
 
-function RunNewAudit({ children }: { children: string }) {
-  return (
-    <ButtonLink to="/audit/connect" variant="primary">
-      {children}
-    </ButtonLink>
-  );
-}
-
 export default function AuditDashboard({ loaderData, actionData }: Route.ComponentProps) {
   const { runs, settings } = loaderData;
-  const result = actionData as SaveResult;
+  // A Run audit failure carries `run`; anything else is the settings card's save.
+  const runAlert = <RunAuditAlert actionData={actionData} />;
+  const result = (actionData && "run" in actionData ? undefined : actionData) as SaveResult;
 
   if (runs.length === 0) {
     return (
       <ConsolePage>
+        {runAlert}
         <div className="fh-mb-6">
           <Empty
             kind="nothing-yet"
             titleAs="h1"
             title="No audit runs yet"
-            action={<RunNewAudit>Run first audit</RunNewAudit>}
+            action={<RunAuditButton>Run first audit</RunAuditButton>}
           />
         </div>
         <SettingsPanel settings={settings} result={result} />
@@ -372,7 +379,8 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
   });
 
   return (
-    <ConsolePage title="Audit history" actions={<RunNewAudit>Run new audit</RunNewAudit>}>
+    <ConsolePage title="Audit history" actions={<RunAuditButton>Run new audit</RunAuditButton>}>
+      {runAlert}
       <AuditSummary summary={last.summary} />
 
       {previous ? (
