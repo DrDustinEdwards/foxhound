@@ -90,7 +90,7 @@ No setup fees. No minimum commitments. No per-seat charges. Current rates: ${url
 
 ## Technical architecture
 
-- Stripe Connect: read and write, for the free audit and for merchant onboarding, because Stripe no longer offers read-only access to platforms. The free audit only reads and writes nothing, and Foxhound disconnects itself from the audited Stripe account after ${AUDIT_GRANT_MINUTES} minutes unless that account is connected to a Foxhound account. Foxhound reads invoices, subscriptions, disputes, and customer data. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}.
+- Stripe access: merchant accounts connect by installing the Foxhound Stripe App, which asks for read and write permissions. The free audit uses a short Stripe Connect grant, also read and write, because Stripe no longer offers read-only access to platforms. The free audit only reads and writes nothing, and Foxhound disconnects itself from the audited Stripe account after ${AUDIT_GRANT_MINUTES} minutes unless that account is connected to a Foxhound account. Foxhound reads invoices, subscriptions, disputes, and customer data. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}.
 - Deployment: Cloudflare Workers, React Router in framework mode
 - Database: Cloudflare D1
 - Email delivery: Cloudflare Email Service, sent from the merchant's own domain

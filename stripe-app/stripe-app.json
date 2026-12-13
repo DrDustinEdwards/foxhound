@@ -1,7 +1,7 @@
 {
   "$schema": "https://stripe.com/stripe-app.schema.json",
   "id": "foxhound",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "name": "Foxhound",
   "icon": "./icon.png",
   "permissions": [
@@ -11,7 +11,7 @@
     },
     {
       "permission": "invoice_write",
-      "purpose": "Read failed invoices and retry them on the schedule you set"
+      "purpose": "Read failed invoices and retry eligible ones, on a schedule that depends on the decline reason"
     },
     {
       "permission": "customer_write",
@@ -23,7 +23,7 @@
     },
     {
       "permission": "checkout_session_write",
-      "purpose": "Create the secure page where a customer updates their card, and find the checkout a failed payment came from"
+      "purpose": "Create the secure page where a customer updates their card or a customer who canceled resubscribes, and find the checkout a failed payment came from"
     },
     {
       "permission": "setup_intent_read",
