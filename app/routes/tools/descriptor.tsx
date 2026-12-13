@@ -1,27 +1,16 @@
 import { useState } from "react";
-import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { CopyButton } from "capsomer/react/copy";
 import { TextField } from "capsomer/react/field";
 import { Link } from "capsomer/react/link";
 
-import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { requireTool, TOOLS_INDEX_PATH } from "~/lib/marketing/tools/catalog";
+import { ToolHeader, toolHeaders, toolLoader, toolMeta } from "~/components/tool-frame";
+import { requireTool } from "~/lib/marketing/tools/catalog";
 import {
   checkDescriptor,
   RULE_GROUPS,
   ruleStatusWord,
   type DescriptorReport,
 } from "~/lib/marketing/tools/descriptor";
-import { organizationJsonLd, webApplicationJsonLd } from "~/lib/seo/jsonld";
-import { pageMeta } from "~/lib/seo/meta";
-import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-
-import "capsomer/button.css";
-import "capsomer/copy.css";
-import "capsomer/field.css";
-import "capsomer/panel.css";
-import "~/site-header.css";
-import "~/tools.css";
 
 import type { Route } from "./+types/descriptor";
 
@@ -29,21 +18,10 @@ const PAGE = requireTool("/tools/statement-descriptor");
 const STRIPE_RULES = "https://docs.stripe.com/get-started/account/statement-descriptors";
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return pageMeta(
-    loaderData,
-    { title: PAGE.title, description: PAGE.description, path: PAGE.path },
-    (url) => [
-      organizationJsonLd(url),
-      webApplicationJsonLd(url, {
-        name: PAGE.title,
-        description: PAGE.description,
-        path: PAGE.path,
-      }),
-    ],
-  );
+  return toolMeta(loaderData, PAGE);
 }
 
-export const loader = siteUrlLoader;
+export const loader = toolLoader;
 
 function RuleGroups({ report }: { report: DescriptorReport }) {
   return (
@@ -87,8 +65,7 @@ export default function StatementDescriptorTool() {
 
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <MarketingPageHeader
-        trail={[{ label: "Free tools", href: TOOLS_INDEX_PATH }, { label: PAGE.title }]}
+      <ToolHeader
         title={PAGE.title}
         subtext="Check a static descriptor, or a shortened prefix and a dynamic suffix, against Stripe's rules. The preview is the line Stripe builds. Nothing you type is sent to a server."
       />
@@ -197,4 +174,4 @@ export default function StatementDescriptorTool() {
   );
 }
 
-export const headers = () => publicPageHeaders();
+export const headers = toolHeaders;

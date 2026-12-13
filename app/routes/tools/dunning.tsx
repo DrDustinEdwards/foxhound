@@ -1,47 +1,31 @@
+/* jscpd:ignore-start -- same form imports as the rebuttal page; the email sequence below is not copied */
 import { useState } from "react";
-import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { CopyButton } from "capsomer/react/copy";
 import { Field, TextField } from "capsomer/react/field";
-import { ButtonLink, Link } from "capsomer/react/link";
+import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 
-import { CTA_BUTTON } from "~/components/marketing-card";
-import { MarketingPageHeader } from "~/components/marketing-page-header";
+import {
+  ToolFollowup,
+  ToolHeader,
+  toolHeaders,
+  toolLoader,
+  toolMeta,
+} from "~/components/tool-frame";
+/* jscpd:ignore-end */
 import { CATEGORY_LABEL, CATEGORY_ORDER } from "~/lib/decline-codes/codes";
-import { requireTool, TOOLS_INDEX_PATH } from "~/lib/marketing/tools/catalog";
+import { requireTool } from "~/lib/marketing/tools/catalog";
 import { DUNNING_TONES, dunningSequence } from "~/lib/marketing/tools/dunning";
-import { organizationJsonLd, webApplicationJsonLd } from "~/lib/seo/jsonld";
-import { pageMeta } from "~/lib/seo/meta";
-import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-
-import "capsomer/button.css";
-import "capsomer/copy.css";
-import "capsomer/field.css";
-import "capsomer/panel.css";
-import "capsomer/select.css";
-import "~/site-header.css";
-import "~/tools.css";
 
 import type { Route } from "./+types/dunning";
 
 const PAGE = requireTool("/tools/dunning-emails");
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return pageMeta(
-    loaderData,
-    { title: PAGE.title, description: PAGE.description, path: PAGE.path },
-    (url) => [
-      organizationJsonLd(url),
-      webApplicationJsonLd(url, {
-        name: PAGE.title,
-        description: PAGE.description,
-        path: PAGE.path,
-      }),
-    ],
-  );
+  return toolMeta(loaderData, PAGE);
 }
 
-export const loader = siteUrlLoader;
+export const loader = toolLoader;
 
 export default function DunningSequenceTool() {
   const [company, setCompany] = useState("");
@@ -51,8 +35,7 @@ export default function DunningSequenceTool() {
 
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <MarketingPageHeader
-        trail={[{ label: "Free tools", href: TOOLS_INDEX_PATH }, { label: PAGE.title }]}
+      <ToolHeader
         title={PAGE.title}
         subtext="Pick a company name, a tone, and the same decline categories Foxhound uses on the decline code pages. Copy a short sequence. These are templates, not a model, and nothing is emailed."
       />
@@ -146,41 +129,23 @@ export default function DunningSequenceTool() {
             })}
           </div>
 
-          <div className="cap-panel">
-            <div className="cap-panel-body">
-              <div className="cap-stack" data-gap="4">
-                <h2 className="fh-subhead fh-medium fh-text">
-                  Foxhound writes the emails it sends
-                </h2>
-                <p className="fh-body fh-relaxed fh-soft">
-                  These templates are for you to edit. Foxhound's recovery product drafts what it
-                  sends in your brand voice, from the failed payment, and it retries a card only
-                  when that decline category can be retried.
-                </p>
-                <div>
-                  <ButtonLink
-                    to="/product/recovery"
-                    className={CTA_BUTTON}
-                    variant="primary"
-                    size="lg"
-                  >
-                    See Recovery
-                  </ButtonLink>
-                </div>
-                <p className="fh-small fh-soft">
-                  More on the sequence itself:{" "}
-                  <Link to="/blog/dunning-email-sequence">
-                    how a dunning email sequence is built
-                  </Link>
-                  .
-                </p>
-              </div>
-            </div>
-          </div>
+          <ToolFollowup
+            title="Foxhound writes the emails it sends"
+            body="These templates are for you to edit. Foxhound's recovery product drafts what it sends in your brand voice, from the failed payment, and it retries a card only when that decline category can be retried."
+            actionHref="/product/recovery"
+            actionLabel="See Recovery"
+            more={
+              <>
+                More on the sequence itself:{" "}
+                <Link to="/blog/dunning-email-sequence">how a dunning email sequence is built</Link>
+                .
+              </>
+            }
+          />
         </div>
       </div>
     </div>
   );
 }
 
-export const headers = () => publicPageHeaders();
+export const headers = toolHeaders;

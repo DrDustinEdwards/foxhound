@@ -1,12 +1,7 @@
 // The rebuttal letter on a page that does not hydrate. The letter is the template from
 // lib/marketing/tools/rebuttal.ts, filled with the form. No request leaves the browser.
+import { fieldValue, watchTool } from "../lib/marketing/tools/form";
 import { buildRebuttal, type EvidenceGuide } from "../lib/marketing/tools/rebuttal";
-
-function value(el: HTMLElement, name: string): string {
-  const field = el.querySelector(`[name="${name}"]`);
-  if (field && "value" in field && typeof field.value === "string") return field.value;
-  return "";
-}
 
 function evidenceItem(item: EvidenceGuide): HTMLLIElement {
   const li = document.createElement("li");
@@ -27,13 +22,13 @@ function evidenceItem(item: EvidenceGuide): HTMLLIElement {
 
 function apply(el: HTMLElement): void {
   const letter = buildRebuttal({
-    reason: value(el, "reason"),
-    business: value(el, "business"),
-    customer: value(el, "customer"),
-    amount: value(el, "amount"),
-    chargeDate: value(el, "chargeDate"),
-    product: value(el, "product"),
-    facts: value(el, "facts"),
+    reason: fieldValue(el, "reason"),
+    business: fieldValue(el, "business"),
+    customer: fieldValue(el, "customer"),
+    amount: fieldValue(el, "amount"),
+    chargeDate: fieldValue(el, "chargeDate"),
+    product: fieldValue(el, "product"),
+    facts: fieldValue(el, "facts"),
   });
   const about = el.querySelector("[data-reason-about]");
   if (about) about.textContent = letter.about;
@@ -46,10 +41,5 @@ function apply(el: HTMLElement): void {
 }
 
 export default function start(el: HTMLElement): void {
-  const form = el.querySelector("form");
-  form?.addEventListener("submit", (event) => event.preventDefault());
-  const run = () => apply(el);
-  el.addEventListener("input", run);
-  el.addEventListener("change", run);
-  run();
+  watchTool(el, () => apply(el));
 }

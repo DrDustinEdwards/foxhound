@@ -13,11 +13,11 @@ export const DUNNING_TONES = [
   { id: "formal", label: "Formal" },
 ] as const;
 
-export type DunningTone = (typeof DUNNING_TONES)[number]["id"];
+type DunningTone = (typeof DUNNING_TONES)[number]["id"];
 
 export const CARD_UPDATE_LINK = "[card update link]";
 
-export interface DunningEmail {
+interface DunningEmail {
   label: string;
   subject: string;
   /** Subject line plus body, ready to copy. */

@@ -1,7 +1,7 @@
 // Search text for the decline-code index. Underscores, hyphens, and spaces are the same query,
 // so insufficient_funds and insufficient-funds find one page. The page address stays hyphenated.
 
-export function squashDeclineQuery(value: string): string {
+function squashDeclineQuery(value: string): string {
   return value
     .trim()
     .toLowerCase()

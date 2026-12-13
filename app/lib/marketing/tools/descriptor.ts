@@ -4,12 +4,12 @@
 // prefix of 2 to 10, and room for a suffix after the asterisk and space Stripe inserts.
 // The check runs on the text the visitor typed. Nothing is sent anywhere.
 
-export const STATEMENT_MIN = 5;
-export const STATEMENT_MAX = 22;
-export const PREFIX_MIN = 2;
-export const PREFIX_MAX = 10;
+const STATEMENT_MIN = 5;
+const STATEMENT_MAX = 22;
+const PREFIX_MIN = 2;
+const PREFIX_MAX = 10;
 /** Stripe joins a prefix and a suffix with an asterisk and a space, as in RUNCLUB* OCT MARATHON. */
-export const DESCRIPTOR_SEPARATOR = "* ";
+const DESCRIPTOR_SEPARATOR = "* ";
 
 const BANNED = new Set(["<", ">", "\\", "'", '"', "*"]);
 
@@ -45,7 +45,7 @@ export type RuleStatus = "pass" | "fail" | "pending";
 
 export type DescriptorGroup = "descriptor" | "prefix" | "suffix";
 
-export interface DescriptorRule {
+interface DescriptorRule {
   id: string;
   group: DescriptorGroup;
   label: string;

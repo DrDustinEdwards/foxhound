@@ -1,46 +1,30 @@
+/* jscpd:ignore-start -- same form imports as the dunning page; the letter below is not copied */
 import { useState } from "react";
-import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { CopyButton } from "capsomer/react/copy";
 import { Field, TextField } from "capsomer/react/field";
-import { ButtonLink, Link } from "capsomer/react/link";
+import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 
-import { CTA_BUTTON } from "~/components/marketing-card";
-import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { requireTool, TOOLS_INDEX_PATH } from "~/lib/marketing/tools/catalog";
+import {
+  ToolFollowup,
+  ToolHeader,
+  toolHeaders,
+  toolLoader,
+  toolMeta,
+} from "~/components/tool-frame";
+/* jscpd:ignore-end */
+import { requireTool } from "~/lib/marketing/tools/catalog";
 import { buildRebuttal, REBUTTAL_REASONS } from "~/lib/marketing/tools/rebuttal";
-import { organizationJsonLd, webApplicationJsonLd } from "~/lib/seo/jsonld";
-import { pageMeta } from "~/lib/seo/meta";
-import { siteUrlLoader } from "~/lib/seo/site-url-loader";
-
-import "capsomer/button.css";
-import "capsomer/copy.css";
-import "capsomer/field.css";
-import "capsomer/panel.css";
-import "capsomer/select.css";
-import "~/site-header.css";
-import "~/tools.css";
 
 import type { Route } from "./+types/rebuttal";
 
 const PAGE = requireTool("/tools/rebuttal-letter");
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return pageMeta(
-    loaderData,
-    { title: PAGE.title, description: PAGE.description, path: PAGE.path },
-    (url) => [
-      organizationJsonLd(url),
-      webApplicationJsonLd(url, {
-        name: PAGE.title,
-        description: PAGE.description,
-        path: PAGE.path,
-      }),
-    ],
-  );
+  return toolMeta(loaderData, PAGE);
 }
 
-export const loader = siteUrlLoader;
+export const loader = toolLoader;
 
 export default function RebuttalLetterTool() {
   const [reason, setReason] = useState(REBUTTAL_REASONS[0].id);
@@ -54,8 +38,7 @@ export default function RebuttalLetterTool() {
 
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <MarketingPageHeader
-        trail={[{ label: "Free tools", href: TOOLS_INDEX_PATH }, { label: PAGE.title }]}
+      <ToolHeader
         title={PAGE.title}
         subtext="Pick the Stripe dispute reason, fill in a few fields, and copy a letter plus the evidence fields to complete in the Dashboard. This is a template. It does not read your Stripe account and it does not call a model."
       />
@@ -191,42 +174,25 @@ export default function RebuttalLetterTool() {
             </ul>
           </section>
 
-          <div className="cap-panel">
-            <div className="cap-panel-body">
-              <div className="cap-stack" data-gap="4">
-                <h2 className="fh-subhead fh-medium fh-text">
-                  Foxhound writes this from the dispute
-                </h2>
-                <p className="fh-body fh-relaxed fh-soft">
-                  This page is a blank you fill in. It is not legal advice, and it is not filed
-                  anywhere. Foxhound's Disputes product drafts the evidence from the charge, the
-                  subscription, and the emails the customer was actually sent. You review it before
-                  anything is submitted.
-                </p>
-                <div>
-                  <ButtonLink
-                    to="/product/disputes"
-                    className={CTA_BUTTON}
-                    variant="primary"
-                    size="lg"
-                  >
-                    See Disputes
-                  </ButtonLink>
-                </div>
-                <p className="fh-small fh-soft">
-                  More on the shape of a response:{" "}
-                  <Link to="/blog/chargeback-rebuttal-letter">
-                    how to write a chargeback rebuttal letter
-                  </Link>
-                  .
-                </p>
-              </div>
-            </div>
-          </div>
+          <ToolFollowup
+            title="Foxhound writes this from the dispute"
+            body="This page is a blank you fill in. It is not legal advice, and it is not filed anywhere. Foxhound's Disputes product drafts the evidence from the charge, the subscription, and the emails the customer was actually sent. You review it before anything is submitted."
+            actionHref="/product/disputes"
+            actionLabel="See Disputes"
+            more={
+              <>
+                More on the shape of a response:{" "}
+                <Link to="/blog/chargeback-rebuttal-letter">
+                  how to write a chargeback rebuttal letter
+                </Link>
+                .
+              </>
+            }
+          />
         </div>
       </div>
     </div>
   );
 }
 
-export const headers = () => publicPageHeaders();
+export const headers = toolHeaders;

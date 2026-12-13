@@ -1,16 +1,13 @@
 // The statement descriptor checker on a page that does not hydrate. The same report the React
 // page renders (lib/marketing/tools/descriptor.ts), written into the server's HTML as the visitor types.
+import { fieldValue, watchTool } from "../lib/marketing/tools/form";
 import { checkDescriptor, ruleStatusWord } from "../lib/marketing/tools/descriptor";
-
-function read(el: HTMLElement, name: string): string {
-  return el.querySelector<HTMLInputElement>(`[name="${name}"]`)?.value ?? "";
-}
 
 function apply(el: HTMLElement): void {
   const report = checkDescriptor({
-    descriptor: read(el, "descriptor"),
-    prefix: read(el, "prefix"),
-    suffix: read(el, "suffix"),
+    descriptor: fieldValue(el, "descriptor"),
+    prefix: fieldValue(el, "prefix"),
+    suffix: fieldValue(el, "suffix"),
   });
   const line = el.querySelector("[data-statement-line]");
   if (line) line.textContent = report.preview;
@@ -40,10 +37,5 @@ function apply(el: HTMLElement): void {
 }
 
 export default function start(el: HTMLElement): void {
-  const form = el.querySelector("form");
-  form?.addEventListener("submit", (event) => event.preventDefault());
-  const run = () => apply(el);
-  el.addEventListener("input", run);
-  el.addEventListener("change", run);
-  run();
+  watchTool(el, () => apply(el));
 }
