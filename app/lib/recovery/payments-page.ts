@@ -58,8 +58,6 @@ export const STATUS_PILLS = [
   { value: "failed_unrecovered", label: "Failed" },
 ] as const;
 
-export type PillCounts = PaymentStatusCounts;
-
 /** The count for a status filter value; every payment for "" or a value that is not a status. */
 export function countFor(counts: PaymentStatusCounts, status: string): number {
   if (status === "active") return counts.active;
