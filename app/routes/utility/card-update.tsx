@@ -26,6 +26,7 @@ import {
 } from "~/lib/card-update/service";
 import { oneTimeLoader, payOneTimePayment } from "~/lib/card-update/one-time.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
+import { readForm } from "@dustinedwards/site-runtime/body";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
@@ -41,6 +42,7 @@ import {
   loadResubscribeTarget,
   resolveTarget,
 } from "~/lib/card-update/target.server";
+import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { isWithinRateLimit } from "~/lib/http/rate-limit";
 import {
   RATE_LIMIT_PAY_ATTEMPT,
@@ -300,7 +302,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         { status: 429 },
       );
     }
-    const form = await request.formData();
+    const form = await readForm(request, BODY_MAX_BYTES);
     const confirmationToken = form.get("confirmation_token");
     const outcome = await payOneTimePayment(
       env,

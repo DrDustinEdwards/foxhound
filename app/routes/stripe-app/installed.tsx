@@ -1,7 +1,7 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { and, eq, isNull } from "drizzle-orm";
@@ -91,7 +91,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     sealed = await sealTokens(env, grant.tokens);
   } catch (err) {
     // Only the message, never the error object: it can carry request context. The message holds no code or token.
-    console.error("stripe app install failed:", errorMessage(err));
+    logEvent("stripe_app_install_failed", { error: errorMessage(err) }, { level: "error" });
     return bounce("token_exchange_failed");
   }
   const install = { stripeAccountId: grant.stripeUserId, livemode: grant.livemode };
