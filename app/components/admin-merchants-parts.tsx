@@ -1,7 +1,7 @@
 // Parts of the admin merchants page: the merchant list and rows, platform figures, undo posts
 // and the posted result.
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { useFetcherPromise, usePagePending } from "capsomer/react/route-hooks";
 import { Form, useFetcher, useFetchers } from "react-router";
 import { Link, routerRenderLink, ButtonLink } from "capsomer/react/link";
@@ -315,24 +315,28 @@ function MerchantRow({
               <span className="cap-sr-only"> dashboard for {who}</span>
             </ButtonLink>
           ) : null}
-          <fetcher.Form method="post" action={action}>
-            <input type="hidden" name="intent" value="billing-exempt" />
-            <input type="hidden" name="accountId" value={m.id} />
-            <input type="hidden" name="value" value={String(!m.billingExempt)} />
-            <button type="submit" className="cap-btn" data-size="sm" disabled={busy}>
-              {m.billingExempt ? "End exemption" : "Set exempt"}
-              <span className="cap-sr-only"> from billing, {who}</span>
-            </button>
-          </fetcher.Form>
-          <fetcher.Form method="post" action={action}>
-            <input type="hidden" name="intent" value="processing-paused" />
-            <input type="hidden" name="accountId" value={m.id} />
-            <input type="hidden" name="value" value={String(!m.processingPaused)} />
-            <button type="submit" className="cap-btn" data-size="sm" disabled={busy}>
-              {m.processingPaused ? "Resume" : "Pause"}
-              <span className="cap-sr-only"> processing for {who}</span>
-            </button>
-          </fetcher.Form>
+          <ToggleForm
+            fetcher={fetcher}
+            action={action}
+            intent="billing-exempt"
+            accountId={m.id}
+            value={!m.billingExempt}
+            busy={busy}
+          >
+            {m.billingExempt ? "End exemption" : "Set exempt"}
+            <span className="cap-sr-only"> from billing, {who}</span>
+          </ToggleForm>
+          <ToggleForm
+            fetcher={fetcher}
+            action={action}
+            intent="processing-paused"
+            accountId={m.id}
+            value={!m.processingPaused}
+            busy={busy}
+          >
+            {m.processingPaused ? "Resume" : "Pause"}
+            <span className="cap-sr-only"> processing for {who}</span>
+          </ToggleForm>
           <ViewAsForm accountId={m.id} who={who} />
           {m.cancelledAt ? null : (
             <ButtonLink to={merchantCancelHref(m.id, view)} size="sm" variant="danger">
@@ -342,6 +346,36 @@ function MerchantRow({
         </div>
       </td>
     </tr>
+  );
+}
+
+/** One of a row's two switches (billing exempt, processing paused), posted through the row's fetcher with the value it is set to. */
+function ToggleForm({
+  fetcher,
+  action,
+  intent,
+  accountId,
+  value,
+  busy,
+  children,
+}: {
+  fetcher: ReturnType<typeof useFetcher<ActionData>>;
+  action: string;
+  intent: ToggleIntent;
+  accountId: string;
+  value: boolean;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <fetcher.Form method="post" action={action}>
+      <input type="hidden" name="intent" value={intent} />
+      <input type="hidden" name="accountId" value={accountId} />
+      <input type="hidden" name="value" value={String(value)} />
+      <button type="submit" className="cap-btn" data-size="sm" disabled={busy}>
+        {children}
+      </button>
+    </fetcher.Form>
   );
 }
 
