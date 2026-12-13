@@ -6,7 +6,7 @@ import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 // size, or none where it is not known.
 // The noindex helpers live in ./noindex, which imports nothing heavy, so a signed-in page's meta does not load the head and schema
 // builders below. They are re-exported here for the routes that still import them from this module.
-export { NOINDEX, noindexHeader, noindexMeta } from "./noindex";
+export { noindexHeader, noindexMeta } from "./noindex";
 
 /** The section pages a breadcrumb trail passes through, by path. */
 const SECTIONS = {
