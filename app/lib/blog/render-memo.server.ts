@@ -80,7 +80,7 @@ export async function memoRender<T>(
             .insert(renderMemo)
             .values({ key, value, createdAt })
             .onConflictDoUpdate({ target: renderMemo.key, set: { value, createdAt } });
-          if (Math.random() * PRUNE_ONE_IN < 1) await pruneRenderMemo(db, Date.now());
+          if (Math.random() * PRUNE_ONE_IN < 1) await pruneRenderMemo(db, now);
         } catch (error) {
           failed("write", error);
         }
