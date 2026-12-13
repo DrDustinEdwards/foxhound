@@ -34,30 +34,22 @@ describe("cron registry", () => {
     }
   });
 
-  it("dispatches billing on the monthly schedule, intelligence sync, AI + retention on the daily one", () => {
-    const monthly = jobsForSchedule(CRON_SCHEDULE_MONTHLY);
-    expect(monthly.map((j) => j.name)).toEqual(["billing-monthly"]);
-
-    const daily = jobsForSchedule(CRON_SCHEDULE_DAILY);
-    const names = daily.map((j) => j.name);
+  it("dispatches intelligence sync, AI, retention and backup on the daily schedule", () => {
+    const names = jobsForSchedule(CRON_SCHEDULE_DAILY).map((j) => j.name);
     expect(names).toContain("intelligence");
     expect(names).toContain("retention");
     expect(names).toContain("backup");
   });
 
-  it("the monthly audit has its schedule to itself", () => {
-    expect(jobsForSchedule(CRON_SCHEDULE_MONTHLY_AUDIT).map((j) => j.name)).toEqual([
-      "monthly-audit",
-    ]);
-  });
-
-  it("dispatches the recovery tick, the win-back send, alerts and the dispute reminder on the high-cadence schedule", () => {
-    const tick = jobsForSchedule(CRON_SCHEDULE_RECOVERY_TICK);
-    expect(tick.map((j) => j.name)).toEqual([
-      "recovery-tick",
-      "winback-send",
-      "dispute-reminders",
-      "alerts-evaluate",
-    ]);
+  it.each([
+    ["billing on the monthly schedule", CRON_SCHEDULE_MONTHLY, ["billing-monthly"]],
+    ["the monthly audit alone on its schedule", CRON_SCHEDULE_MONTHLY_AUDIT, ["monthly-audit"]],
+    [
+      "the recovery tick, the win-back send, alerts and the dispute reminder on the high-cadence schedule",
+      CRON_SCHEDULE_RECOVERY_TICK,
+      ["recovery-tick", "winback-send", "dispute-reminders", "alerts-evaluate"],
+    ],
+  ])("dispatches %s", (_name, schedule, jobs) => {
+    expect(jobsForSchedule(schedule).map((j) => j.name)).toEqual(jobs);
   });
 });

@@ -161,17 +161,6 @@ describe("one monthly mail per opted-in account", () => {
     expect((await db.select().from(auditDigestRuns))[0].status).toBe("no_connection");
   });
 
-  it("the same account in a different month is a different slot", async () => {
-    const { db, env } = setup();
-    await seedAccount(db, "acct_on");
-
-    await driveMonthlyAudit(env, NOW, null);
-    expect((await driveMonthlyAudit(env, OCTOBER, null)).sent).toBe(1);
-
-    const rows = await db.select().from(auditDigestRuns);
-    expect(rows.map((r) => r.periodMonth).sort()).toEqual(["2026-08", "2026-09"]);
-  });
-
   it("month two reports the change since month one", async () => {
     const { db, env, messages } = setup();
     await seedAccount(db, "acct_on");

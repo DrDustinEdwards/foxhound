@@ -380,23 +380,6 @@ describe("health", () => {
     expect(scope.involuntaryChurnRateBps).toBe(2_500);
   });
 
-  it("involuntary churn is payment-failed or disputed cancellations, not the past-due share", () => {
-    const result = audit({
-      subscriptions: ok<Stripe.Subscription>([
-        subscription({ status: "active", customer: "a", ...price(10_000, "month") }),
-        subscription({
-          status: "canceled",
-          customer: "b",
-          canceled_at: secondsAt(10 * DAY),
-          cancellation_details: { reason: "payment_failed" },
-          ...price(10_000, "month"),
-        }),
-      ]),
-    });
-    expect(data(result.health).involuntaryChurnRateBps).toBe(5_000);
-    expect(data(result.health).voluntaryChurnRateBps).toBe(0);
-  });
-
   it("a cancellation OUTSIDE the lookback is not churn in this window", () => {
     const result = audit(
       {

@@ -196,12 +196,15 @@ describe("the page loader and action", () => {
     expect(result.expiringCardNotificationsEnabled).toBe(true);
   });
 
-  it("the action maps each field to its own column", async () => {
-    // A checkbox posts its name only when checked, so this form turns win-back
-    // ON and leaves expiring-card OFF.
+  // A checkbox posts its name only when checked, so each form turns one switch ON and the other OFF,
+  // and neither name is wired to both columns.
+  it.each([
+    ["winbackNotificationsEnabled", { winback: 1, expiring: 0 }],
+    ["expiringCardNotificationsEnabled", { winback: 0, expiring: 1 }],
+  ])("the action maps %s to its own column", async (field, expected) => {
     const form = new FormData();
     form.set("_action", "features");
-    form.set("winbackNotificationsEnabled", "on");
+    form.set(field, "on");
 
     await featuresRoute.action({
       context: routeContext(),
@@ -211,25 +214,7 @@ describe("the page loader and action", () => {
       }),
     } as never);
 
-    expect(toggles().winback).toBe(1);
-    expect(toggles().expiring).toBe(0);
-  });
-
-  it("and the other field alone, so neither name is wired to both", async () => {
-    const form = new FormData();
-    form.set("_action", "features");
-    form.set("expiringCardNotificationsEnabled", "on");
-
-    await featuresRoute.action({
-      context: routeContext(),
-      request: new Request("https://foxhoundapp.test/settings/email", {
-        method: "POST",
-        body: form,
-      }),
-    } as never);
-
-    expect(toggles().winback).toBe(0);
-    expect(toggles().expiring).toBe(1);
+    expect(toggles()).toMatchObject(expected);
   });
 });
 

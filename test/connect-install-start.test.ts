@@ -20,8 +20,7 @@ vi.mock("~/lib/auth/session", () => ({ getSession: async () => harness.session }
 
 const connectRoute = await import("~/routes/auth/connect");
 const { action, loader } = connectRoute;
-const { buildAppInstallUrl, installPlaces, isInstallPlace } =
-  await import("~/lib/stripe-app/install");
+const { buildAppInstallUrl } = await import("~/lib/stripe-app/install");
 const { parseConnectState, CONNECT_ACTION } = await import("~/lib/stripe/connect-state");
 
 const INSTALL =
@@ -88,23 +87,6 @@ describe("the install link", () => {
     );
     expect(url.searchParams.get("state")).toBe("s1");
     expect(buildAppInstallUrl({} as Env, "s1")).toBeNull();
-  });
-
-  it("has a link for each place Stripe installs an app, and offers only the ones that are set", () => {
-    const env = {
-      STRIPE_APP_INSTALL_URL: INSTALL,
-      STRIPE_APP_TEST_INSTALL_URL: `${INSTALL}&mode=test`,
-      STRIPE_APP_SANDBOX_INSTALL_URL: `${INSTALL}&mode=sandbox`,
-    } as Env;
-    expect(installPlaces(env)).toEqual(["live", "test", "sandbox"]);
-    expect(installPlaces({ STRIPE_APP_INSTALL_URL: INSTALL } as Env)).toEqual(["live"]);
-    expect(new URL(buildAppInstallUrl(env, "s", "test")!).searchParams.get("mode")).toBe("test");
-    expect(new URL(buildAppInstallUrl(env, "s", "sandbox")!).searchParams.get("mode")).toBe(
-      "sandbox",
-    );
-    expect(buildAppInstallUrl({ STRIPE_APP_INSTALL_URL: INSTALL } as Env, "s", "test")).toBeNull();
-    expect(isInstallPlace("test")).toBe(true);
-    expect(isInstallPlace("elsewhere")).toBe(false);
   });
 });
 

@@ -19,6 +19,17 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const now = new Date("2026-07-21T00:00:00.000Z");
 
+type DirectoryQuery = Parameters<typeof listCustomerDirectory>[2];
+/** The unfiltered first page, health ascending, with whatever the test changes. */
+const query = (over: Partial<DirectoryQuery> = {}): DirectoryQuery => ({
+  search: null,
+  tier: null,
+  healthBand: null,
+  sort: "health_asc",
+  page: 1,
+  ...over,
+});
+
 describe("formatRelativeLastSeen", () => {
   it("labels today, yesterday, days, and months correctly", () => {
     const day = 24 * 60 * 60 * 1000;
@@ -63,49 +74,29 @@ describe("listCustomerDirectory against the seeded demo account", () => {
 
   it("lists all 207 customers across pages of 50", async () => {
     const db = await seededDb();
-    const page1 = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, {
-      search: null,
-      tier: null,
-      healthBand: null,
-      sort: "health_asc",
-      page: 1,
-    });
+    const page1 = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, query());
     expect(page1.totalCount).toBe(207);
     expect(page1.totalPages).toBe(5); // ceil(207/50)
     expect(page1.customers).toHaveLength(50);
 
-    const page5 = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, {
-      search: null,
-      tier: null,
-      healthBand: null,
-      sort: "health_asc",
-      page: 5,
-    });
+    const page5 = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, query({ page: 5 }));
     expect(page5.customers).toHaveLength(7); // 207 - 4*50
   });
 
   it("sorts by MRR descending when requested", async () => {
     const db = await seededDb();
-    const result = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, {
-      search: null,
-      tier: null,
-      healthBand: null,
-      sort: "mrr_desc",
-      page: 1,
-    });
+    const result = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, query({ sort: "mrr_desc" }));
     const mrrs = result.customers.map((c) => c.mrrContributionCents);
     expect(mrrs).toEqual([...mrrs].sort((a, b) => b - a));
   });
 
   it("a customer is reachable by name search", async () => {
     const db = await seededDb();
-    const result = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, {
-      search: "Northpoint",
-      tier: null,
-      healthBand: null,
-      sort: "health_asc",
-      page: 1,
-    });
+    const result = await listCustomerDirectory(
+      db,
+      DEMO_ACCOUNT_ID,
+      query({ search: "Northpoint" }),
+    );
     expect(result.customers).toHaveLength(1);
     expect(result.customers[0].stripeCustomerId).toBe("cus_teamflow_northpoint_logistics");
     expect(result.customers[0].healthScore).toBe(90);
@@ -113,13 +104,7 @@ describe("listCustomerDirectory against the seeded demo account", () => {
 
   it("a search typed with LIKE wildcards matches them literally", async () => {
     const db = await seededDb();
-    const result = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, {
-      search: "%",
-      tier: null,
-      healthBand: null,
-      sort: "health_asc",
-      page: 1,
-    });
+    const result = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, query({ search: "%" }));
     expect(result.customers).toHaveLength(0);
   });
 
@@ -128,13 +113,7 @@ describe("listCustomerDirectory against the seeded demo account", () => {
     const tiers = await listCustomerTiers(db, DEMO_ACCOUNT_ID);
     expect(tiers).toEqual(["growth", "scale", "starter"]);
 
-    const result = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, {
-      search: null,
-      tier: "scale",
-      healthBand: null,
-      sort: "health_asc",
-      page: 1,
-    });
+    const result = await listCustomerDirectory(db, DEMO_ACCOUNT_ID, query({ tier: "scale" }));
     // 40 Scale customers from the 200-customer base (customer-base.ts's
     // documented split) + 2 net-new dispute-only customers whose disputed
     // amount put them at the Scale tier (intelligence-seed.ts).
@@ -215,13 +194,7 @@ describe("listCustomerDirectory last seen", () => {
     // The same Stripe id on another account is another customer.
     await failed("fp_other", "acct_b", 1);
 
-    const { customers } = await listCustomerDirectory(db, "acct_a", {
-      search: null,
-      tier: null,
-      healthBand: null,
-      sort: "health_asc",
-      page: 1,
-    });
+    const { customers } = await listCustomerDirectory(db, "acct_a", query());
     const seen = Object.fromEntries(customers.map((c) => [c.stripeCustomerId, c.lastSeenAt]));
     expect(seen.cus_busy).toEqual(new Date(now.getTime() - 9 * DAY));
     expect(seen.cus_quiet).toBeNull();
