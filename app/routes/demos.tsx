@@ -37,7 +37,7 @@ const PRODUCT_ENTRIES = [
     href: "/demos/recovery",
     icon: iconRefresh,
     name: "Recovery",
-    blurb: "AI-drafted email sequences and silent retries for a seeded account of 200 customers.",
+    blurb: "Custom email sequences and silent retries for a seeded account of 200 customers.",
   },
   {
     href: "/demos/disputes",

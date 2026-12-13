@@ -52,8 +52,8 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     body: (
       <>
         When a payment fails, Foxhound classifies the decline and starts a{" "}
-        <Link to="/product/recovery">{SEQUENCE_DAYS}-day AI-written email sequence</Link>, with a
-        silent retry ahead of the first email wherever the decline can be retried.
+        <Link to="/product/recovery">{SEQUENCE_DAYS}-day custom email sequence</Link>, with a silent
+        retry ahead of the first email wherever the decline can be retried.
       </>
     ),
   },
