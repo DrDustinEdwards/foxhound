@@ -6,14 +6,7 @@ import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 import { listAccountConnections } from "~/lib/settings/queries.server";
 
 import { defineToolRegistry, type McpTool, type McpToolRegistry, ToolInputError } from "./registry";
-import {
-  result,
-  READ,
-  stringArg,
-  CURSOR_PROPERTY,
-  cursorOffset,
-  slicePage,
-} from "./tool-input";
+import { result, READ, stringArg, CURSOR_PROPERTY, cursorOffset, slicePage } from "./tool-input";
 import { LIST_PAYMENTS_TOOL, GET_PAYMENT_TOOL, GET_RECOVERY_TOOL } from "./tools-recovery.server";
 import {
   LIST_CUSTOMERS_TOOL,
