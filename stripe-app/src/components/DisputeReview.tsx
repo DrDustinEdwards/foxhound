@@ -17,9 +17,12 @@ import { OWNER_ONLY, refusalMessage } from "./LinkPanel";
 export function DisputeReview({
   context,
   dispute,
+  onSubmitted,
 }: {
   context: ExtensionContextValue;
   dispute: PanelDispute;
+  /** The dispute as it stands after a submission, for the line under the button to show it at once. */
+  onSubmitted: (dispute: PanelDispute) => void;
 }) {
   const [shown, setShown] = useState(false);
   return (
@@ -28,7 +31,9 @@ export function DisputeReview({
       <FocusView title="Dispute response" shown={shown} setShown={setShown}>
         {shown ? (
           <Fetched context={context} load={(c) => fetchDispute(c, dispute.id)}>
-            {(review) => <ReviewBody context={context} initial={review} />}
+            {(review) => (
+              <ReviewBody context={context} initial={review} onSubmitted={onSubmitted} />
+            )}
           </Fetched>
         ) : null}
       </FocusView>
@@ -42,9 +47,11 @@ type Step = "review" | "confirm" | "submitting";
 function ReviewBody({
   context,
   initial,
+  onSubmitted,
 }: {
   context: ExtensionContextValue;
   initial: PanelDisputeReview;
+  onSubmitted: (dispute: PanelDispute) => void;
 }) {
   const [review, setReview] = useState(initial);
   const [step, setStep] = useState<Step>("review");
@@ -53,7 +60,9 @@ function ReviewBody({
     setStep("submitting");
     setError(null);
     try {
-      setReview(await approveDispute(context, review.dispute.id));
+      const done = await approveDispute(context, review.dispute.id);
+      setReview(done);
+      onSubmitted(done.dispute);
     } catch (err) {
       setError(asError(err));
     }
