@@ -75,7 +75,7 @@ export const billingLineItems = sqliteTable(
       .where(sql`${t.disputeId} is not null and ${t.type} = 'dispute_fee'`),
     check(
       "billing_line_items_type_ck",
-      sql`${t.type} in ('recovery_fee', 'dispute_fee', 'subscription', 'adjustment', 'credit')`,
+      sql`${t.type} in ('recovery_fee', 'dispute_fee', 'adjustment', 'credit')`,
     ),
     // ONE CREDIT NOTE PER FEE LINE, enforced by the database: a redelivered refund event, or two racing, cannot produce a second credit against the same fee; the insert violates this index and the whole money batch rolls back.
     uniqueIndex("billing_line_items_credits_line_uq").on(t.creditsLineItemId),

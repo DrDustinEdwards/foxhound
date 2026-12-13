@@ -108,6 +108,7 @@
     "0107_link_claim_challenge.sql": "d7f40fa51504b7e8b25319bebd885aa9cfe530d98df69ffd93f9e541a92196b9",
     "0108_stripe_app_held_installs.sql": "25a5fd687caf2ba5e5588d7e5d3e26c3fa1af170534451861663ae24722efb09",
     "0109_failed_payment_link.sql": "cb5756156f9d5e7ffc1cc0a8952cbf468aae78edd3b8927cb36cf08d97146a86",
-    "0110_per_account_stripe_keys.sql": "614dd4515c847e21676224d22e3c4ee4261a0dc8e736f592bf191bf7dc2d5589"
+    "0110_per_account_stripe_keys.sql": "614dd4515c847e21676224d22e3c4ee4261a0dc8e736f592bf191bf7dc2d5589",
+    "0111_drop_subscription_line_type.sql": "8973e86d96781779fbd80c01dca3fba916dfa94c5e5e90569a24155f010350a3"
   }
 }
