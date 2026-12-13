@@ -70,14 +70,12 @@ const SECTIONS: LegalSection[] = [
     id: "card-data",
     title: "CARD DATA",
     body: (
-      <>
-        <p>
-          The full card number and CVC are entered on Stripe and never reach Foxhound. For a card
-          Foxhound watches, it keeps the brand, last four digits and expiry month and year. When a
-          customer updates a card through a Foxhound link, the page collects nothing: it hands off
-          to Stripe and Foxhound learns only that the payment method changed.
-        </p>
-      </>
+      <p>
+        The full card number and CVC are entered on Stripe and never reach Foxhound. For a card
+        Foxhound watches, it keeps the brand, last four digits and expiry month and year. When a
+        customer updates a card through a Foxhound link, the page collects nothing: it hands off to
+        Stripe and Foxhound learns only that the payment method changed.
+      </p>
     ),
   },
   {
@@ -204,14 +202,12 @@ export default function SecurityPage() {
         title="Security"
         updated="2026-11-11"
         intro={
-          <>
-            <p>
-              This page describes what Foxhound can reach in a connected Stripe account, how that
-              access is stored, who else processes the data, and how to report a vulnerability. It
-              states what the system does today. Where Foxhound has no certification, it says so
-              rather than implying one.
-            </p>
-          </>
+          <p>
+            This page describes what Foxhound can reach in a connected Stripe account, how that
+            access is stored, who else processes the data, and how to report a vulnerability. It
+            states what the system does today. Where Foxhound has no certification, it says so
+            rather than implying one.
+          </p>
         }
         sections={SECTIONS}
       />

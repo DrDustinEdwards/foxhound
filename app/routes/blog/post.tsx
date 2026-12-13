@@ -82,8 +82,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     getPostLinks(db, post.id),
   ]);
 
+  const url = siteUrl(env);
   return {
-    siteUrl: siteUrl(env),
+    siteUrl: url,
+    canonical: safeCanonicalUrl(post.canonicalUrl) ?? `${url}/blog/${post.slug}`,
     post,
     cover,
     share,
@@ -105,17 +107,16 @@ function ogImageUrl(url: string, title: string, description: string | undefined)
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Blog - Foxhound" }];
-  const { post, cover, share, siteUrl: url } = loaderData;
+  const { post, cover, share, siteUrl: url, canonical } = loaderData;
   const title = post.ogTitle ?? post.title;
   const description = post.ogDescription ?? post.excerpt;
-  const canonical = safeCanonicalUrl(post.canonicalUrl) ?? `${url}/blog/${post.slug}`;
   // The share image Carrel set, else the cover, each at its real size (a
   // library file's stored one), else the generated 1200x630 card.
   const card = share ?? cover;
   const image = card
     ? { ...card.original, url: new URL(card.original.url, url).href }
     : {
-        url: ogImageUrl(url, title, post.ogDescription ?? post.excerpt),
+        url: ogImageUrl(url, title, description),
         width: 1200,
         height: 630,
         type: "image/png",
@@ -158,9 +159,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
-  const { siteUrl: url, post, cover, html, version, toc, previous, next, related } = loaderData;
-
-  const canonical = safeCanonicalUrl(post.canonicalUrl) ?? `${url}/blog/${post.slug}`;
+  const { canonical, post, cover, html, version, toc, previous, next, related } = loaderData;
 
   const showUpdated =
     post.showUpdatedAt &&

@@ -56,7 +56,7 @@ import {
   HomeBlogStrip,
   HomeComparison,
   HomeStats,
-} from "../components/home-parts";
+} from "~/components/home-parts";
 import "~/home.css";
 
 // The marketing home page, in order: the hero, the stats, the email generator, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.

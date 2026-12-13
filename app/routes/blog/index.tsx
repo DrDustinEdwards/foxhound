@@ -147,7 +147,12 @@ function BlogHero({
           </div>
           {/* Wrapped so the spacing above is the page's, not a class on the button. */}
           <div className="fh-mt-6">
-            <ButtonLink to={`/blog/${post.slug}`} className="group" variant="primary" size="lg">
+            <ButtonLink
+              to={`/blog/${post.slug}`}
+              className="fh-hover-group"
+              variant="primary"
+              size="lg"
+            >
               Read the guide
               <Icon
                 d={iconArrowRight}
