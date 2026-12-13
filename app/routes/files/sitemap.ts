@@ -41,6 +41,10 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/blog/archive", changefreq: "weekly", priority: 0.7 },
   // The per-code pages come from DECLINE_CODES below.
   { path: DECLINE_CODES_PATH, changefreq: "monthly", priority: 0.8 },
+  { path: "/tools", changefreq: "monthly", priority: 0.8 },
+  { path: "/tools/statement-descriptor", changefreq: "monthly", priority: 0.7 },
+  { path: "/tools/chargeback-rebuttal-letter", changefreq: "monthly", priority: 0.7 },
+  { path: "/tools/dunning-email-sequence", changefreq: "monthly", priority: 0.7 },
 ];
 
 const docEntries: SitemapEntry[] = DOC_GUIDES.map((g) => ({

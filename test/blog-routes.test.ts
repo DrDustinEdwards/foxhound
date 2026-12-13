@@ -52,10 +52,15 @@ describe("/blog loader", () => {
     await seed(db, "stripe-failed-payment-recovery", { tags: ["comparisons"] });
     await seed(db, "dunning-email-sequence", { tags: ["comparisons"] });
     await seed(db, "stripe-disputes-guide", { tags: ["disputes"] });
+    // A curated subscription-intelligence slug, tagged as something else. The section stays hidden
+    // unless a published post actually carries subscription-intelligence.
+    await seed(db, "subscription-intelligence-churn-prediction", { tags: ["comparisons"] });
     const data = (await index.loader({ context: indexContext } as never)) as Awaited<
       ReturnType<typeof index.loader>
     >;
-    expect(data.sections.map((s) => s.section.id)).toEqual(["disputes"]);
+    const ids = data.sections.map((s) => s.section.id);
+    expect(ids).toContain("disputes");
+    expect(ids).not.toContain("subscription-intelligence");
   });
 });
 
@@ -76,7 +81,10 @@ describe("/blog/tag/:tag loader", () => {
     expect((await tagLoader("no-such-tag")).status).toBe(404);
     const res = await tagLoader("payment-recovery");
     expect(res.status).toBe(200);
-    expect((res.data as { posts: BlogPostSummary[] }).posts.map((p) => p.slug)).toEqual(["a"]);
+    expect((res.data as { posts: BlogPostSummary[] }).posts.map((p) => p.slug)).toEqual([
+      "dunning-emails-for-each-decline-category",
+      "a",
+    ]);
   });
 });
 

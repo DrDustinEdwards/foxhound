@@ -37,6 +37,7 @@ import { pageMeta, safeCanonicalUrl } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/post";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
+import { POST_TOOL_NOTES } from "~/lib/tools/catalog";
 import { MarketingError } from "~/components/error-view";
 import { markup } from "capsomer/behavior/trusted-html";
 
@@ -222,6 +223,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
             data-island={html.includes("embed-link") ? "embeds" : undefined}
             dangerouslySetInnerHTML={markup(html)}
           />
+          <PostToolNote slug={post.slug} />
         </article>
 
         <Toc items={toc} variant="sidebar" />
@@ -324,6 +326,19 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
 // header and footer rather than the root boundary's bar (components/error-view.tsx).
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <MarketingError error={error} />;
+}
+
+function PostToolNote({ slug }: { slug: string }) {
+  const note = POST_TOOL_NOTES[slug];
+  const first = note?.links[0];
+  const second = note?.links[1];
+  if (!note || !first || !second) return null;
+  return (
+    <p className="fh-post-text fh-body fh-relaxed fh-soft">
+      {note.text} <Link to={first.to}>{first.label}</Link> and{" "}
+      <Link to={second.to}>{second.label}</Link>.
+    </p>
+  );
 }
 
 export const headers = () => publicPageHeaders();

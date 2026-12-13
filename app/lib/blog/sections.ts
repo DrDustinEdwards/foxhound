@@ -13,6 +13,7 @@ export const SECTIONS: BlogSectionConfig[] = [
     description: "How failed payments happen, how to recover them, and how to prevent them.",
     tagHref: "/blog/tag/payment-recovery",
     slugs: [
+      "dunning-emails-for-each-decline-category",
       "stripe-failed-payment-recovery",
       "how-to-reduce-involuntary-churn-stripe",
       "dunning-email-sequence",
@@ -26,6 +27,8 @@ export const SECTIONS: BlogSectionConfig[] = [
       "Chargebacks, evidence, rebuttal letters, and how to prevent disputes before they file.",
     tagHref: "/blog/tag/disputes",
     slugs: [
+      "fix-a-confusing-stripe-statement-descriptor",
+      "answer-a-stripe-subscription-canceled-dispute",
       "stripe-disputes-guide",
       "what-is-friendly-fraud",
       "how-to-prevent-chargebacks",
@@ -50,6 +53,7 @@ export const SECTIONS: BlogSectionConfig[] = [
     description: "Every major Stripe decline code, what it means, and the right recovery response.",
     tagHref: "/blog/tag/decline-codes",
     slugs: [
+      "look-up-a-stripe-decline-code",
       "stripe-decline-codes",
       "stripe-generic-decline",
       "stripe-insufficient-funds",

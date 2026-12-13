@@ -20,6 +20,7 @@ export const COLUMNS: { heading: string; links: { to: string; label: string }[] 
       { to: "/pricing", label: "Pricing" },
       { to: "/demos", label: "Demos" },
       { to: "/features", label: "Features" },
+      { to: "/tools", label: "Free tools" },
     ],
   },
   {
