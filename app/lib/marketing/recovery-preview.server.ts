@@ -126,9 +126,7 @@ function buildRecoveryPreview(now: Date): RecoveryPreview {
   return {
     asOf: now.toISOString(),
     dashboard: {
-      recovered30d: money(
-        recovered30.map((r) => ({ amountCents: r.amountCents, currency: r.currency })),
-      ),
+      recovered30d: money(recovered30),
       atRisk: money(
         active.map((f) => ({ amountCents: f.amountCents, currency: f.currency ?? "usd" })),
       ),
