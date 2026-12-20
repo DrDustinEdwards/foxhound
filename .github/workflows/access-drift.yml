@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   drift:
-    uses: DrDustinEdwards/devkit/.github/workflows/access-drift.yml@fb6df52d0fbbfc9ecba386a77be74c7264b6e447 # v1.0.1
+    uses: DrDustinEdwards/devkit/.github/workflows/access-drift.yml@aead129c6e662298e46636b340046f7d3cd05882 # v1.0.3
     with:
       app: foxhound-login
       admins-url: https://foxhoundapp.com/admin/access-drift
