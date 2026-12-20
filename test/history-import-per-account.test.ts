@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import type Database from "better-sqlite3";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
@@ -148,6 +148,8 @@ const claimsOf = (eventId: string) =>
     .where(eq(schema.webhookEvents.stripeEventId, eventId));
 
 beforeEach(() => {
+  // The history read replays at the real clock, and a failure over a week old is not recovered: read at the link day.
+  vi.useFakeTimers({ toFake: ["Date"], now: LINKED_AGAIN });
   const mem = createInMemoryDb();
   harness.sqlite = mem.sqlite;
   harness.db = mem.db;
@@ -155,6 +157,8 @@ beforeEach(() => {
   env = freshMoneyWriter();
   harness.events = PAYMENTS.map(failure);
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("the history read when a Stripe account is linked again to a new Foxhound account", () => {
   it("gives the new account the failed payments the removed account handled (seen red)", async () => {
