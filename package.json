@@ -61,7 +61,7 @@
     "unified": "11.0.5"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.3",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.0.4",
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@react-router/dev": "8.5.5",
