@@ -23,7 +23,7 @@ export const STRIPE_JS_ORIGIN = "https://js.stripe.com";
 export const STRIPE_JS_FRAME_ORIGINS = [STRIPE_JS_ORIGIN, "https://hooks.stripe.com"] as const;
 export const STRIPE_API_ORIGIN = "https://api.stripe.com";
 
-/** The release the pinned API version belongs to: "2026-11-18.endive" is Stripe.js "endive". */
+/** The release the pinned API version belongs to: "2026-12-16.endive" is Stripe.js "endive". */
 const RELEASE = STRIPE_API_VERSION.split(".")[1];
 export const STRIPE_JS_URL = `${STRIPE_JS_ORIGIN}/${RELEASE}/stripe.js`;
 
