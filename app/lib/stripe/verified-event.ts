@@ -6,7 +6,7 @@ import type Stripe from "stripe";
 
 import { WEBHOOK_BODY_MAX_BYTES } from "~/lib/http/body";
 import { isWithinRateLimit } from "~/lib/http/rate-limit";
-import { constructStripeEvent } from "~/lib/stripe/webhook";
+import { getStripe } from "~/lib/stripe/client";
 
 const SIGNATURE_REPORTS_PER_HOUR = 5;
 
@@ -72,7 +72,7 @@ async function verifyStripeRequest(
   for (const { secret, testOnly } of configured) {
     let event: Stripe.Event;
     try {
-      event = await constructStripeEvent(env, payload, signature, secret);
+      event = await getStripe(env).webhooks.constructEventAsync(payload, signature, secret);
     } catch (err) {
       failure = err;
       continue;

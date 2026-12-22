@@ -12,7 +12,7 @@ import { headerLogo } from "./header-logo";
 
 // The bar carries only the wordmark linking home. It is drawn here rather than by Capsomer's SiteHeader: with no sections, switchers or account, SiteHeader still renders its phone Menu button, a control that does nothing. So the bar takes the header's look by tokens: Foxhound's dark chrome band in both themes, 56px, 24px sides, and the header's wordmark (headerLogo) with the x in the band's amber. It reads no loader data, so ErrorPage can take it as siteHeader.
 export function ErrorBar() {
-  const logo = headerLogo("/");
+  const logo = headerLogo();
   return (
     <header className="fh-error-view-row fh-error-bar">
       <a href={logo.href} aria-label={logo.label} className="fh-error-view-link">

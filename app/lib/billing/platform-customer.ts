@@ -6,6 +6,7 @@ import { accountMembers, accounts, getDb, stripeConnections, user } from "~/db";
 import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { getStripe } from "~/lib/stripe/client";
+import { asId } from "~/lib/stripe/ids";
 
 import { stripeErrorSummary } from "./stripe-invoice";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
@@ -217,17 +218,6 @@ export interface FinalizeSetupResult {
 }
 
 /**
- * Extract the customer id from a Checkout Session's `customer` field, whether
- * it is an id string, an expanded object, or null. Pure.
- */
-export function sessionCustomerId(
-  customer: string | { id: string } | null | undefined,
-): string | null {
-  if (!customer) return null;
-  return typeof customer === "string" ? customer : customer.id;
-}
-
-/**
  * SECURITY: the return-leg `session_id` is an unauthenticated URL query param.
  * The retrieved session's customer MUST equal the calling account's OWN stored
  * platform customer id before we touch it, or a logged-in merchant A who
@@ -238,7 +228,7 @@ export function assertSessionBelongsToAccount(
   session: { customer: string | { id: string } | null | undefined },
   expectedCustomerId: string | null,
 ): { ok: true; customerId: string } | { ok: false; error: string } {
-  const customerId = sessionCustomerId(session.customer);
+  const customerId = asId(session.customer);
   if (!expectedCustomerId || !customerId || customerId !== expectedCustomerId) {
     return { ok: false, error: "setup session does not belong to this account" };
   }
@@ -304,8 +294,7 @@ export async function finalizeBillingSetupSession(
 export function setupSessionPaymentMethod(session: Stripe.Checkout.Session): string | null {
   const setupIntent = session.setup_intent;
   if (typeof setupIntent !== "object" || setupIntent === null) return null;
-  const pm = setupIntent.payment_method;
-  return typeof pm === "string" ? pm : (pm?.id ?? null);
+  return asId(setupIntent.payment_method);
 }
 
 export interface CardSummary {

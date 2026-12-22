@@ -115,18 +115,15 @@ export async function retryOnUpdatedCard(
   env: Env,
   accountId: string,
   stripeCustomerId: string,
-  deps: Partial<
-    Pick<RecoveryTickDeps, "runRetry" | "checkGuards" | "hasLostDispute" | "suppressRetry">
-  > = {},
 ): Promise<number> {
   const io = {
-    runRetry: deps.runRetry ?? executeRetryStep,
-    lostDispute: deps.hasLostDispute ?? hasLostDispute,
-    suppressRetry: deps.suppressRetry ?? suppressRetryForLostDispute,
+    runRetry: executeRetryStep,
+    lostDispute: hasLostDispute,
+    suppressRetry: suppressRetryForLostDispute,
   };
   let attempted = 0;
   try {
-    const guards = await (deps.checkGuards ?? checkTickGuards)(env, accountId);
+    const guards = await checkTickGuards(env, accountId);
     if (!guards.tickEnabled || !guards.accountEligible) return 0;
     const rows = chooseStepsPerPayment(
       await queryPendingRetryStepsForCustomer(getDb(env), accountId, stripeCustomerId),

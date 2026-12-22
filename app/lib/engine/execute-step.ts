@@ -189,10 +189,6 @@ export interface EmailStepDeps {
   generate: (env: Env, updateUrl: string, ctx: EmailStepContext) => Promise<EmailCopy>;
 }
 
-function defaultSend(env: Env, job: EmailJob): Promise<EmailJobResult> {
-  return processEmailJob(env, job);
-}
-
 async function defaultPersistEmailPatch(
   env: Env,
   stepId: string,
@@ -371,7 +367,7 @@ export async function executeEmailStep(
   ctx: EmailStepContext,
   deps: Partial<EmailStepDeps> = {},
 ): Promise<EmailStepResult> {
-  const send = deps.send ?? defaultSend;
+  const send = deps.send ?? processEmailJob;
   const persistPatch = deps.persistPatch ?? defaultPersistEmailPatch;
   const generate = deps.generate ?? defaultGenerate;
 

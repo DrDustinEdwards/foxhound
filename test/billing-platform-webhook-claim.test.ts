@@ -53,11 +53,15 @@ vi.mock("~/lib/money/execute", () => ({
   },
 }));
 
-vi.mock("~/lib/stripe/webhook", () => ({
-  constructStripeEvent: async () => {
-    if (!harness.signatureValid) throw new Error("bad signature");
-    return harness.event as Stripe.Event;
-  },
+vi.mock("~/lib/stripe/client", () => ({
+  getStripe: () => ({
+    webhooks: {
+      constructEventAsync: async () => {
+        if (!harness.signatureValid) throw new Error("bad signature");
+        return harness.event as Stripe.Event;
+      },
+    },
+  }),
 }));
 
 const { action } = await import("~/routes/webhooks/stripe-platform");

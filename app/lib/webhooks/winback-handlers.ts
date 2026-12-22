@@ -5,7 +5,7 @@ import { DAY_MS, WINBACK_RECENT_RESOLVED_DAYS } from "~/lib/constants";
 import { recordOutcome } from "~/lib/engine/outcomes";
 import { reactivateWinbackSequence } from "~/lib/recovery/winback-reactivation.server";
 
-import { buildClaimOnlyBatch, buildWinbackStartBatch } from "./batches";
+import { buildWebhookClaim, buildWinbackStartBatch } from "./batches";
 import {
   claimOnly,
   commitBatch,
@@ -34,7 +34,7 @@ export async function handleWinbackReactivate(
     sequenceId: intent.sequenceId,
     now: receivedAt,
   });
-  if (!(await commitBatch(ctx, (db) => buildClaimOnlyBatch(db, claim)))) {
+  if (!(await commitBatch(ctx, (db) => [buildWebhookClaim(db, claim)]))) {
     return { status: "duplicate" };
   }
   return outcome.status === "reactivated"

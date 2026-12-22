@@ -9,7 +9,7 @@ import {
 } from "~/lib/disputes/fraud-warnings.server";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-import { buildClaimOnlyBatch, buildWebhookClaim } from "./batches";
+import { buildWebhookClaim } from "./batches";
 import {
   commitBatch,
   type IntentOf,
@@ -35,7 +35,7 @@ export async function handleEarlyFraudWarning(
   if (existing) {
     applied = await commitBatch(ctx, (db) =>
       intent.created
-        ? buildClaimOnlyBatch(db, claim)
+        ? [buildWebhookClaim(db, claim)]
         : [
             buildWebhookClaim(db, claim),
             db

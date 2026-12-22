@@ -20,7 +20,6 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { inList, likeStartsWith } from "@dustinedwards/site-runtime/d1";
-import { byAccountActive } from "~/db/scope";
 import { stepPendingCondition } from "~/lib/cron/due-steps";
 import { NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
 import { activePrimaryConnectionWhere } from "~/lib/stripe/connections.server";
@@ -43,7 +42,7 @@ import {
 } from "~/db";
 import type { DeclineCategory } from "~/lib/constants";
 import { SUPPRESSION_REASON } from "~/lib/email/events";
-import { type FailedPaymentRow } from "./queries.server";
+import { baseFailedPaymentConditions, type FailedPaymentRow } from "./queries.server";
 
 const RECENT_FAILED_PAYMENTS_LIMIT = 8;
 
@@ -55,8 +54,7 @@ function onOrAfter(column: AnyColumn, cutoffMs: number | null): SQL | undefined 
 /** The account's live, non-renewal-noise failures detected on/after `cutoffMs` (all time when null). */
 function windowedFailures(accountId: string, cutoffMs: number | null) {
   return and(
-    byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
-    eq(failedPayments.isRenewalNoise, false),
+    ...baseFailedPaymentConditions(accountId),
     onOrAfter(failedPayments.detectedAt, cutoffMs),
   );
 }
@@ -162,8 +160,7 @@ export async function countFailuresByCustomer(
     .from(failedPayments)
     .where(
       and(
-        byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
-        eq(failedPayments.isRenewalNoise, false),
+        ...baseFailedPaymentConditions(accountId),
         inList(failedPayments.stripeCustomerId, known),
       ),
     );

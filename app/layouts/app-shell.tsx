@@ -328,7 +328,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         tabs={tabs}
         page={pageName}
         prefKey="foxhound-app"
-        logo={headerLogo("/")}
+        logo={headerLogo()}
         band="dark"
         switchers={business ? [business, products] : [products]}
         themePrefKey={THEME_PREF_KEY}
@@ -413,7 +413,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         siteHeader={
           <div className="fh-site-header">
             <SiteHeader
-              logo={headerLogo("/")}
+              logo={headerLogo()}
               themePrefKey={THEME_PREF_KEY}
               {...themeMemory("account", rootTheme)}
               sheetTitle="Foxhound menu"

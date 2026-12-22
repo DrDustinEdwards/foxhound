@@ -3,7 +3,11 @@ import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { accounts, billingInvoices, billingLineItems, getDb } from "~/db";
 import { accountBillingEligibleCondition } from "~/db/billable";
 import { readInvoiceLineItems, stripeLinesFromRows } from "./invoice-batch";
-import { STRIPE_CHARGEABLE_TYPES, type PlatformInvoiceLineInput } from "./stripe-invoice";
+import {
+  STRIPE_CHARGEABLE_TYPES,
+  STRIPE_SETTLED_STATUSES,
+  type PlatformInvoiceLineInput,
+} from "./stripe-invoice";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 
 /** A billing_invoices row that has not settled: what the sweep operates on. */
@@ -23,7 +27,7 @@ export interface StrandedInvoice {
  * Statuses that are already settled: nothing left to collect, ever. Also read
  * by the disputes list's "Fees owed" (app/lib/disputes/fees-owed.server.ts).
  */
-export const SETTLED_STATUSES = ["paid", "void", "uncollectible", "gave_up"];
+export const SETTLED_STATUSES = [...STRIPE_SETTLED_STATUSES, "gave_up"];
 
 /**
  * Unsettled fee invoices on billing-eligible accounts. Reuses
