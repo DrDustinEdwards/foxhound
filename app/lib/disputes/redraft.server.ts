@@ -2,10 +2,8 @@
 // without one. It only fills evidence fields that are empty, so nothing the merchant wrote is ever replaced.
 
 import { getDb } from "~/db";
-import { buildEvidenceFacts, draftDisputeEvidence, withStripeFacts } from "~/lib/disputes/evidence";
-import { readDisputeProductDescription, saveDisputeDraft } from "~/lib/disputes/queries.server";
-import { resolveDisputedRecovery } from "~/lib/webhooks/lookups";
-import { mergeEvidence, readDisputeIntakeContext } from "./context.server";
+import { saveDisputeDraft } from "~/lib/disputes/queries.server";
+import { readDisputeIntake } from "./context.server";
 
 export interface RedraftDispute {
   id: string;
@@ -40,42 +38,19 @@ export async function redraftDisputeEvidence(
   now: Date,
 ): Promise<RedraftResult> {
   if (!dispute.stripeConnectionId) return "no_connection";
-  const db = getDb(env);
-  const linked = await resolveDisputedRecovery(
-    env,
-    accountId,
-    dispute.stripeConnectionId,
-    dispute.stripePaymentIntentId,
-  );
-  const stripeContext = await readDisputeIntakeContext(env, {
+  const { evidence: drafted } = await readDisputeIntake(env, {
     accountId,
     connectionId: dispute.stripeConnectionId,
     stripeDisputeId: dispute.stripeDisputeId,
     chargeId: dispute.stripeChargeId,
-    customerId: linked?.failedPayment.stripeCustomerId ?? dispute.stripeCustomerId,
+    paymentIntentId: dispute.stripePaymentIntentId,
+    customerId: dispute.stripeCustomerId,
     amountCents: dispute.amountCents,
     currency: dispute.currency,
     reason: dispute.reason,
   });
-  const facts = withStripeFacts(
-    buildEvidenceFacts(
-      linked?.failedPayment ?? null,
-      linked?.steps ?? [],
-      await readDisputeProductDescription(db, accountId),
-    ),
-    stripeContext.context,
-    dispute.currency,
-  );
-  const drafted = mergeEvidence(
-    stripeContext.evidence,
-    await draftDisputeEvidence(env, facts, {
-      source: "dispute_evidence",
-      accountId,
-      relatedId: dispute.stripeDisputeId,
-    }),
-  );
   const fills = emptyFieldFills(drafted, existing);
   if (fills.length === 0) return "nothing_new";
-  const written = await saveDisputeDraft(db, accountId, dispute.id, existing, fills, now);
+  const written = await saveDisputeDraft(getDb(env), accountId, dispute.id, existing, fills, now);
   return written ? "drafted" : "changed";
 }

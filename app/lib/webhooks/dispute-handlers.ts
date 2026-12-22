@@ -1,10 +1,9 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { disputes, getDb } from "~/db";
-import { mergeEvidence, readDisputeIntakeContext } from "~/lib/disputes/context.server";
-import { buildEvidenceFacts, draftDisputeEvidence, withStripeFacts } from "~/lib/disputes/evidence";
+import { readDisputeIntake } from "~/lib/disputes/context.server";
 import { isDisputeResolved } from "~/lib/disputes/labels";
 import { sendDisputeCreatedNotice, sendDisputeOutcomeNotice } from "~/lib/disputes/notices.server";
-import { readDisputeProductDescription, readDisputesEnabled } from "~/lib/disputes/queries.server";
+import { readDisputesEnabled } from "~/lib/disputes/queries.server";
 import { resolveDisputeCap, type ResolvedDisputeCap } from "~/lib/billing/dispute-cap";
 import {
   CHARGEBACK_CREDIT_DESCRIPTION,
@@ -25,7 +24,7 @@ import {
   type WebhookOutcome,
   writeOutcome,
 } from "./handler-context";
-import { findDisputeByStripeId, resolveDisputedRecovery } from "./lookups";
+import { findDisputeByStripeId } from "./lookups";
 
 /**
  * The stamp is its own small batch through the money-write Durable Object, keyed on the dispute and
@@ -72,39 +71,17 @@ export async function handleStampDispute(
     );
     return claimOnly(ctx, "disputes_disabled");
   }
-  const linked = await resolveDisputedRecovery(
-    env,
-    accountId,
-    connectionId,
-    intent.paymentIntentId,
-  );
-  const stripeContext = await readDisputeIntakeContext(env, {
+  const intake = await readDisputeIntake(env, {
     accountId,
     connectionId,
     stripeDisputeId: intent.stripeDisputeId,
     chargeId: intent.chargeId,
-    customerId: linked?.failedPayment.stripeCustomerId ?? null,
+    paymentIntentId: intent.paymentIntentId,
+    customerId: null,
     amountCents: intent.amountCents,
     currency: intent.currency,
     reason: intent.reason,
   });
-  const facts = withStripeFacts(
-    buildEvidenceFacts(
-      linked?.failedPayment ?? null,
-      linked?.steps ?? [],
-      await readDisputeProductDescription(getDb(env), accountId),
-    ),
-    stripeContext.context,
-    intent.currency,
-  );
-  const evidence = mergeEvidence(
-    stripeContext.evidence,
-    await draftDisputeEvidence(env, facts, {
-      source: "dispute_evidence",
-      accountId,
-      relatedId: intent.stripeDisputeId,
-    }),
-  );
   const disputeId = crypto.randomUUID();
   const applied = await commitBatch(ctx, (db) =>
     buildDisputeIntakeBatch(db, {
@@ -115,18 +92,13 @@ export async function handleStampDispute(
       stripeDisputeId: intent.stripeDisputeId,
       stripeChargeId: intent.chargeId,
       stripePaymentIntentId: intent.paymentIntentId,
-      stripeCustomerId: linked?.failedPayment.stripeCustomerId ?? stripeContext.context.customerId,
-      customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,
-      customerName: linked?.failedPayment.customerName ?? stripeContext.context.customerName,
       amountCents: intent.amountCents,
       currency: intent.currency,
       reason: intent.reason,
       status: intent.status,
       evidenceDeadline: intent.evidenceDeadline,
       createdAt: intent.createdAt,
-      linkedFailedPaymentId: linked?.failedPayment.id ?? null,
-      evidence,
-      contextColumns: stripeContext.columns,
+      ...intake,
     }),
   );
   // THE NEW-DISPUTE NOTICE, after the intake has committed and changing nothing about it; on a
@@ -147,8 +119,11 @@ export async function handleStampDispute(
   // keyed on the fee line exactly as a refund is, so a refund and a dispute on the same payment
   // still credit it once. Only on `applied`, as the refund path: a failure here is picked up by the
   // daily credit-note-retry sweep, which reads the same disputed_at stamp.
-  if (applied && linked) {
-    for (const recoveredPaymentId of await disputedRecoveryIdsFor(env, linked.failedPayment.id)) {
+  if (applied && intake.linkedFailedPaymentId) {
+    for (const recoveredPaymentId of await disputedRecoveryIdsFor(
+      env,
+      intake.linkedFailedPaymentId,
+    )) {
       await issueCreditNoteForEvidence(
         env,
         { recoveredPaymentId },

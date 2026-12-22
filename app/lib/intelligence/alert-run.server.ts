@@ -49,7 +49,6 @@ import {
   CRITICAL_CUSTOMERS_METRIC,
   buildAlertHistoryInsert,
   buildCriticalAlertHistoryInsert,
-  buildAlertLastTriggeredUpdate,
   evaluateAlerts,
   type AlertConfig,
 } from "./alerts";
@@ -229,7 +228,7 @@ export async function evaluateAndRecordAlerts(
     const outcome = await notifyThresholdAlert(env, target, f, currency, now);
     await db.batch([
       buildAlertHistoryInsert(db, f, now, outcome.sent),
-      buildAlertLastTriggeredUpdate(db, f.alertId, now),
+      db.update(alerts).set({ lastTriggeredAt: now }).where(eq(alerts.id, f.alertId)),
     ]);
   }
   return firings.length;

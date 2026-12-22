@@ -6,6 +6,7 @@ import type { Db } from "~/db";
 import { disputeEvidence, disputes } from "~/db";
 import { DAY_MS, RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
 import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
+import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 
 // How long merchants' evidence files stay in R2 (Dustin, 2026-12-03): 90 days after the dispute closes, long enough
 // for the bank's ruling and any pre-arbitration round (docs.stripe.com/disputes/arbitration), then destroyed, since a
@@ -20,9 +21,6 @@ const R2_DELETE_MAX_KEYS = 1_000;
 
 /** Pages of 1,000 one account deletion removes at most: far above what five files a dispute gives any real account. */
 const MAX_ACCOUNT_PAGES = 1_000;
-
-/** A dispute that has a ruling or was closed: its files are no longer needed once the window passes. */
-const CLOSED_STATES = ["resolved_won", "resolved_lost", "inquiry_closed"] as const;
 
 /**
  * One night's batch: delete up to 1,000 file objects of disputes closed more than the window ago, then their rows.
@@ -48,7 +46,7 @@ export async function sweepClosedDisputeFiles(
     .where(
       and(
         eq(disputeEvidence.fieldName, EVIDENCE_FILE_FIELD),
-        inArray(disputes.state, [...CLOSED_STATES]),
+        inArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
         lt(disputes.resolvedAt, cutoff),
       ),
     )

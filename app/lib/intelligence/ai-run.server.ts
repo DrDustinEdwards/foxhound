@@ -7,6 +7,7 @@ import {
   getDb,
   healthScoreHistory,
   intelligenceReports,
+  predictions,
   type Db,
 } from "~/db";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
@@ -19,7 +20,7 @@ import {
   type NarrativeCustomer,
   type NarrativeResult,
 } from "./narrative";
-import { buildPredictionInsert, gradeDuePredictions } from "./predictions";
+import { gradeDuePredictions } from "./predictions";
 import type { CustomerRecommendation } from "./recommend";
 import { recommendForAccount } from "./recommendations.server";
 import { computeHealthScore, type HealthFactor } from "./risk";
@@ -119,7 +120,7 @@ function buildCustomerScoringWrites(
   ];
   if (c.mrrContributionCents > 0) {
     writes.push(
-      buildPredictionInsert(db, {
+      db.insert(predictions).values({
         accountId,
         stripeCustomerId: c.stripeCustomerId,
         score: c.score,

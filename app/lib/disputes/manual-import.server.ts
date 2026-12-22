@@ -1,13 +1,11 @@
 import { getDb } from "~/db";
-import { buildEvidenceFacts, draftDisputeEvidence, withStripeFacts } from "~/lib/disputes/evidence";
-import { readDisputeProductDescription, readDisputesEnabled } from "~/lib/disputes/queries.server";
+import { readDisputesEnabled } from "~/lib/disputes/queries.server";
 import { disputeIntakeFields, isStripeDisputeId } from "~/lib/disputes/stripe-dispute";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { findActiveConnection } from "~/lib/stripe/connections.server";
-import { mergeEvidence, readDisputeIntakeContext } from "./context.server";
+import { readDisputeIntake } from "./context.server";
 import { buildDisputeIntakeBatch } from "~/lib/webhooks/dispute-batches";
-import { resolveDisputedRecovery } from "~/lib/webhooks/lookups";
 
 // Importing one dispute by its Stripe id, for a dispute the webhook missed.
 //   1. The claim key is `manual_dispute:{stripeDisputeId}`: stable however many
@@ -86,41 +84,19 @@ export async function importDisputeFromStripe(
   // ignore. There is nothing to attach evidence or a recovery link to.
   if (!fields) return { status: "not_found" };
 
-  // The same enrichment seam the webhook runs, so the imported row carries the
-  // recovery link and the grounded evidence a webhook-imported one would.
-  const linked = await resolveDisputedRecovery(
-    env,
-    accountId,
-    connection.id,
-    fields.paymentIntentId,
-  );
-  const stripeContext = await readDisputeIntakeContext(env, {
+  // The same enrichment the webhook runs, so the imported row carries the recovery link and the grounded
+  // evidence a webhook-imported one would.
+  const intake = await readDisputeIntake(env, {
     accountId,
     connectionId: connection.id,
     stripeDisputeId: fields.stripeDisputeId,
     chargeId: fields.chargeId,
-    customerId: linked?.failedPayment.stripeCustomerId ?? null,
+    paymentIntentId: fields.paymentIntentId,
+    customerId: null,
     amountCents: fields.amountCents,
     currency: fields.currency,
     reason: fields.reason,
   });
-  const facts = withStripeFacts(
-    buildEvidenceFacts(
-      linked?.failedPayment ?? null,
-      linked?.steps ?? [],
-      await readDisputeProductDescription(getDb(env), accountId),
-    ),
-    stripeContext.context,
-    fields.currency,
-  );
-  const evidence = mergeEvidence(
-    stripeContext.evidence,
-    await draftDisputeEvidence(env, facts, {
-      source: "dispute_evidence",
-      accountId,
-      relatedId: fields.stripeDisputeId,
-    }),
-  );
 
   const disputeId = crypto.randomUUID();
   const { applied } = await executeMoneyWrite(env, {
@@ -141,19 +117,13 @@ export async function importDisputeFromStripe(
         stripeDisputeId: fields.stripeDisputeId,
         stripeChargeId: fields.chargeId,
         stripePaymentIntentId: fields.paymentIntentId,
-        stripeCustomerId:
-          linked?.failedPayment.stripeCustomerId ?? stripeContext.context.customerId,
-        customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,
-        customerName: linked?.failedPayment.customerName ?? stripeContext.context.customerName,
         amountCents: fields.amountCents,
         currency: fields.currency,
         reason: fields.reason,
         status: fields.status,
         evidenceDeadline: fields.evidenceDeadline,
         createdAt: fields.createdAt,
-        linkedFailedPaymentId: linked?.failedPayment.id ?? null,
-        evidence,
-        contextColumns: stripeContext.columns,
+        ...intake,
       }),
   });
 

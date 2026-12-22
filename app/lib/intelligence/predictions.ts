@@ -1,24 +1,10 @@
-// Churn predictions: the nightly run logs one per paying customer with a horizon, and gradeDuePredictions fills in
-// what happened once that horizon has passed.
+// Churn predictions: the nightly run logs one per paying customer with a horizon (ai-run.server.ts), and
+// gradeDuePredictions fills in what happened once that horizon has passed (realizedOutcome and gradedAt stay null until then).
 
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "~/db";
 import { changedRows, customerContext, predictions } from "~/db";
 import { DAY_MS } from "~/lib/constants";
-
-interface PredictionFields {
-  accountId: string;
-  stripeCustomerId: string;
-  score: number;
-  horizonDays: number;
-  predictedAt: Date;
-}
-
-/** The predictions insert for one customer's run; realizedOutcome and gradedAt stay null until gradeDuePredictions
- *  grades the row. Operational, not a money write. */
-export function buildPredictionInsert(db: Db, fields: PredictionFields) {
-  return db.insert(predictions).values(fields);
-}
 
 type PredictionOutcome = "retained" | "churned";
 
