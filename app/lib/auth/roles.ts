@@ -12,6 +12,11 @@ export const MEMBER_ROLE = {
   MEMBER: "member",
 } as const;
 
+/** False for a missing membership. */
+export function isOwner(m: { role: string } | null | undefined): m is { role: "owner" } {
+  return m?.role === MEMBER_ROLE.OWNER;
+}
+
 export const MEMBER_STATUS = {
   ACTIVE: "active",
   PENDING: "pending",

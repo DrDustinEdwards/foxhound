@@ -23,7 +23,7 @@ import {
   createAccountForUser,
   createAdditionalAccount,
   getSession,
-  MEMBER_ROLE,
+  isOwner,
   resolveActiveMembership,
   resolveMembership,
   setSessionActiveAccount,
@@ -86,7 +86,7 @@ export async function loader(args: Route.LoaderArgs) {
       ? (await findActiveConnection(db, membership.accountId)) !== null
       : false,
     // Only an owner may attach a live Stripe account; a member is told so rather than offered a button that is refused.
-    isOwner: membership?.role === MEMBER_ROLE.OWNER,
+    isOwner: isOwner(membership),
     // A test account takes no live Stripe connection, so the page offers only the test places there.
     testAccount: membership ? await isTestAccount(db, membership.accountId) : false,
     // Where the app can be installed from here: live mode, and Stripe's two test places when their links are set.
@@ -143,7 +143,7 @@ export async function action(args: Route.ActionArgs) {
       session.user.id,
       session.session.activeAccountId ?? null,
     );
-    if (active?.role !== MEMBER_ROLE.OWNER) {
+    if (!isOwner(active)) {
       return data({ error: OWNER_REQUIRED_MESSAGE }, { status: 403 });
     }
     // /stripe-app/installed refuses a live install on a test account; refusing here saves the trip to Stripe.

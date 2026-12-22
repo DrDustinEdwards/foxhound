@@ -6,7 +6,7 @@ import { Pill } from "capsomer/react/status";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
-import { MEMBER_ROLE } from "~/lib/auth";
+import { isOwner } from "~/lib/auth";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { readDisputeSettings } from "~/lib/disputes/queries.server";
 import { applyDisputeSettings, applyDisputesEnabled } from "~/lib/settings/apply.server";
@@ -25,7 +25,7 @@ export const meta = noindexMeta("Dispute settings - Foxhound");
 export async function loader({ context }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
   const settings = await readDisputeSettings(db, accountId);
-  return { ...settings, isOwner: auth.membership.role === MEMBER_ROLE.OWNER };
+  return { ...settings, isOwner: isOwner(auth.membership) };
 }
 
 type ActionResult = { ok: true; toggled?: true } | { ok: false; error?: string };
@@ -53,7 +53,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   const autoSubmit = form.get("dispute_auto_submit") === "on";
   // Auto-submit sends responses to Stripe without anyone pressing Approve, so only the account owner turns it on or off. A member may still save the other fields, with auto-submit posted as it stands.
-  if (auth.membership.role !== MEMBER_ROLE.OWNER) {
+  if (!isOwner(auth.membership)) {
     const current = await readDisputeSettings(db, accountId);
     if (current.autoSubmit !== autoSubmit) {
       return data<ActionResult>(

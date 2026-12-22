@@ -15,7 +15,7 @@ import "~/site-header.css";
 
 import { ConnectFrame, ConnectHeading } from "~/components/connect-frame";
 import { getDb, stripeConnections } from "~/db";
-import { getSession, listMemberships, MEMBER_ROLE, resolveActiveMembershipFrom } from "~/lib/auth";
+import { getSession, listMemberships, isOwner, resolveActiveMembershipFrom } from "~/lib/auth";
 import type { Membership } from "~/lib/auth/account";
 import { HELD_INSTALL_PATH } from "~/lib/auth/next-path";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
@@ -156,8 +156,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 function refusalOf(plan: Awaited<ReturnType<typeof planLink>>, memberships: Membership[]) {
   if (plan.kind === "held_elsewhere") return "stripe_account_already_connected";
   if (plan.kind === "test_account") return "test_account";
-  const owns = (accountId: string) =>
-    memberships.find((m) => m.accountId === accountId)?.role === MEMBER_ROLE.OWNER;
+  const owns = (accountId: string) => isOwner(memberships.find((m) => m.accountId === accountId));
   if (plan.kind === "not_owner" || (plan.kind === "linked" && !owns(plan.accountId))) {
     return "owner_required";
   }
@@ -180,7 +179,7 @@ async function forPerson(
   if (install.livemode && !active) {
     return leave("/connect", await holdInstall(env, install, sealed));
   }
-  if (install.livemode && active?.role !== MEMBER_ROLE.OWNER) return bounce("owner_required");
+  if (install.livemode && !isOwner(active)) return bounce("owner_required");
   const plan = await requestLink(
     env,
     session.user.id,

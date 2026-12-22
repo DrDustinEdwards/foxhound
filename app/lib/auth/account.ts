@@ -10,7 +10,7 @@ import {
 } from "~/db";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
-import { MEMBER_ROLE, MEMBER_STATUS } from "./roles";
+import { isOwner, MEMBER_ROLE, MEMBER_STATUS } from "./roles";
 
 // The Better Auth user -> business account relationship: memberships, creating
 // an account, listing and removing members. Invites are invites.ts.
@@ -236,7 +236,7 @@ export async function removeMember(
 
   const target = rows[0];
   if (!target) return { ok: false, reason: "not_found" };
-  if (target.role === MEMBER_ROLE.OWNER) return { ok: false, reason: "is_owner" };
+  if (isOwner(target)) return { ok: false, reason: "is_owner" };
 
   // A pending invite has no person yet, so nothing of theirs to end.
   if (!target.userId) {

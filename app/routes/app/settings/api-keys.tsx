@@ -18,7 +18,7 @@ import "capsomer/table.css";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { NewApiKey } from "~/components/new-api-key";
 import type { Db } from "~/db";
-import { MEMBER_ROLE } from "~/lib/auth";
+import { isOwner } from "~/lib/auth";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import {
   createAccountApiKey,
@@ -39,10 +39,6 @@ import { MCP_CALLS_SHOWN, outcomeWords } from "~/lib/admin/mcps";
 // THE SECRET IS SHOWN ONCE. It lives only on the action's response and in the one <pre>; it is never logged, never put in a URL, and never stored (only its hash is, in issueMcpToken).
 
 export const meta = noindexMeta("API keys - Foxhound");
-
-function isOwner(auth: { membership: { role: string } }): boolean {
-  return auth.membership.role === MEMBER_ROLE.OWNER;
-}
 
 /** The owner's own call log, or why it is not shown: a failed read says so rather than looking like no calls. */
 type CallLog =
@@ -73,7 +69,7 @@ async function readCallLog(
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
-  const owner = isOwner(auth);
+  const owner = isOwner(auth.membership);
   const callLog = await readCallLog(db, accountId, owner, request);
   try {
     const keys = await listAccountApiKeys(db, accountId);
@@ -98,7 +94,7 @@ interface ActionResult {
 export async function action({ request, context }: Route.ActionArgs) {
   const { auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
-  if (!isOwner(auth)) {
+  if (!isOwner(auth.membership)) {
     return data<ActionResult>({ action: intent, ok: false, error: OWNER_ONLY }, { status: 403 });
   }
 
