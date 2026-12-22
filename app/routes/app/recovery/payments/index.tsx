@@ -283,7 +283,14 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
       />
 
       {rows.length === 0 ? (
-        <Empty kind="no-match" title="No payments match your filters" />
+        globalCounts.all === 0 ? (
+          <Empty
+            kind="nothing-yet"
+            title="No failed payments yet. Foxhound is watching your Stripe account."
+          />
+        ) : (
+          <Empty kind="no-match" title="No payments match your filters" />
+        )
       ) : (
         <PaymentsTable
           rows={rows}

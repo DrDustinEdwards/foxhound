@@ -84,7 +84,7 @@ export function onboardingSteps({
       detail: "Customers will see this name in recovery emails",
       done: senderNameSet,
       action: (
-        <ButtonLink to="/settings" size="sm">
+        <ButtonLink to="/settings/email" size="sm">
           Go to settings
         </ButtonLink>
       ),
@@ -95,7 +95,7 @@ export function onboardingSteps({
       detail: "We'll send you an alert when a payment is recovered.",
       done: alertAddressSet,
       action: (
-        <ButtonLink to="/settings" size="sm">
+        <ButtonLink to="/settings/notifications" size="sm">
           Go to settings
         </ButtonLink>
       ),

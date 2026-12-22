@@ -332,7 +332,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   const refusal = oauthError ?? actionData?.error;
   const refusalAlert = refusal ? (
     <div className="fh-mb-6">
-      <Alert tone="crit">{refusal}</Alert>
+      <Alert tone="crit">{refusal} Still stuck? Email support@foxhoundapp.com.</Alert>
     </div>
   ) : null;
 
