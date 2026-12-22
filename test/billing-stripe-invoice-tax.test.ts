@@ -11,13 +11,21 @@ const stripe = vi.hoisted(() => ({
   invoices: {
     create: vi.fn(async (_params: unknown) => ({ id: "in_1" })),
     finalizeInvoice: vi.fn(async () => ({ id: "in_1", hosted_invoice_url: null })),
+    listLineItems: async function* () {
+      yield { id: "il_1", metadata: { fee_line_item_id: "fee_1" } };
+    },
   },
   invoiceItems: { create: vi.fn(async (_params: unknown) => ({ id: "ii_1" })) },
+  creditNotes: {
+    list: async function* () {},
+    preview: vi.fn(async (_params: unknown) => ({ total: 108 })),
+    create: vi.fn(async (_params: unknown, _options: unknown) => ({ id: "cn_1" })),
+  },
   customers: { retrieve: vi.fn(async () => stripe.customer.value) },
 }));
 vi.mock("~/lib/stripe/client", () => ({ getStripe: () => stripe }));
 
-const { createPlatformInvoice, hasTaxLocation, PLATFORM_TAX_CODE } =
+const { createPlatformInvoice, createCreditNote, hasTaxLocation, PLATFORM_TAX_CODE } =
   await import("~/lib/billing/stripe-invoice");
 
 const input = {
@@ -55,5 +63,20 @@ describe("platform invoice tax", () => {
     expect(hasTaxLocation({ tax: { automatic_tax: "not_collecting" } })).toBe(true);
     expect(hasTaxLocation({ tax: { automatic_tax: "unrecognized_location" } })).toBe(false);
     expect(hasTaxLocation({})).toBe(false);
+  });
+
+  it("credits a taxed fee against its invoice line and the balance by Stripe's previewed total", async () => {
+    await createCreditNote({} as Env, {
+      stripeInvoiceId: "in_1",
+      creditedTotalCents: 100,
+      feeLineItemId: "fee_1",
+      memo: "m",
+    });
+    const lines = [{ type: "invoice_line_item", invoice_line_item: "il_1", amount: 100 }];
+    expect(stripe.creditNotes.preview).toHaveBeenCalledWith({ invoice: "in_1", lines });
+    expect(stripe.creditNotes.create.mock.calls[0]![0]).toMatchObject({
+      lines,
+      credit_amount: 108,
+    });
   });
 });
