@@ -39,13 +39,15 @@ export function linksTo(bodyHtml: string, mintedUrl: string): boolean {
   return hrefsIn(bodyHtml).includes(mintedUrl);
 }
 
-/** What a dunning send's link must open: this step's click record, wrapping this payment's card-update page, on this account. */
+/** What a dunning send's link must open: this step's click record, wrapping the merchant's own card page or this payment's /p/ page, on this account. */
 export interface RecoveryLinkTarget {
   baseUrl: string;
   mintedUrl: string;
   stepId: string;
   accountId: string;
   failedPaymentId: string;
+  /** The merchant's own card page, when they set one. */
+  updatePageUrl?: string | null;
 }
 
 function tokenAfter(url: string, baseUrl: string, path: string): string | null {
@@ -57,8 +59,8 @@ function tokenAfter(url: string, baseUrl: string, path: string): string | null {
 
 /**
  * True when stored dunning copy carries a working update link for this send: the exact minted URL,
- * or a click link an earlier attempt minted for the same step whose card-update link still opens
- * the same payment's page.
+ * or a click link an earlier attempt minted for the same step that opens the merchant's own card page
+ * as it is set now, or whose card-update link still opens the same payment's page.
  */
 export async function storedCopyCarriesRecoveryLink(
   env: Env,
@@ -79,6 +81,7 @@ export async function storedCopyCarriesRecoveryLink(
     ) {
       continue;
     }
+    if (target.updatePageUrl && click.url === target.updatePageUrl) return true;
     const cardToken = tokenAfter(click.url, target.baseUrl, CARD_UPDATE_PATH);
     if (!cardToken) continue;
     const card = await verifyCardUpdateToken(env, cardToken);

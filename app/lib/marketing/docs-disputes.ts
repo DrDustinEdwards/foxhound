@@ -1,8 +1,13 @@
+import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import { SMALL_DISPUTE_MINOR_UNITS } from "~/lib/disputes/triage";
 import { RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
 import { DISPUTE_FEE_PERCENT, DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { EVIDENCE_FILES_LIMITS_LINE } from "~/lib/disputes/evidence-files";
 import { DEADLINE_SOON_DAYS, DEADLINE_URGENT_DAYS } from "~/lib/disputes/labels";
 import type { DocGuide } from "~/lib/marketing/docs-content";
+
+/** The amount under which every dispute is recommended accept (triage.ts). */
+const SMALL_DISPUTE = formatMoneyShort(SMALL_DISPUTE_MINOR_UNITS, "usd");
 
 export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "disputes",
@@ -14,7 +19,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "How Disputes works",
       body: [
         { kind: "h3", text: "How Foxhound handles disputes" },
-        "When a dispute opens on your connected Stripe account, Foxhound receives the webhook within seconds and begins building evidence. For each dispute it pulls the customer's prior charge history, the AVS and CVV results, the Stripe Radar score and 3D Secure result of the disputed charge, the customer's subscription, and, when the charge is a payment Foxhound recovered, the recovery sequence that payment went through: each step that ran, with when an email was opened and clicked.",
+        "When a dispute opens on your connected Stripe account, Foxhound receives the webhook within seconds and begins building evidence. For each dispute it pulls the customer's prior charge history, the AVS and CVV results, the Stripe Radar score and 3D Secure result of the disputed charge, the subscription or purchase that charge was for, and, when it is a payment Foxhound recovered, the emails the customer was sent about it, with when each was opened and clicked.",
         "Foxhound then scores the dispute with a triage recommendation, fight or accept, and a confidence percentage. The evidence is staged as a draft and the dispute waits in Pending review for a person on your team. You review it, add what only you know, and approve it, and Foxhound submits it to Stripe.",
         { kind: "widget", name: "dispute-states" },
         {
@@ -31,11 +36,11 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Dispute triage",
       body: [
         { kind: "h3", text: "The triage score" },
-        "Every dispute gets a recommendation, fight or accept, with a confidence from 0 to 100. It comes from the dispute reason, the customer's prior successful charges, the AVS and CVV results, the dispute amount, and whether you ship physical goods. The recommendation and its reason are shown at the top of the dispute's page and in the new-dispute email.",
+        `Every dispute gets a recommendation, fight or accept, with a confidence from 0 to 100. It comes from the dispute reason, the customer's prior successful charges, the AVS and CVV results, the dispute amount, and whether you ship physical goods. The amount comes first: a dispute under ${SMALL_DISPUTE} is always recommended accept, whatever its reason. The recommendation and its reason are shown at the top of the dispute's page and in the new-dispute email.`,
         { kind: "h3", text: "Fight recommendations" },
-        "A fight recommendation means the record supports you. Common signals: the customer has paid you before without a dispute, AVS and CVV passed, or the dispute is about a subscription Stripe's records show was active.",
+        "A fight recommendation means the dispute is large enough to answer and the record supports you. Common signals: the customer has paid you before without a dispute, AVS and CVV passed, or the dispute is about a subscription Stripe's records show was active.",
         { kind: "h3", text: "Accept recommendations" },
-        "An accept recommendation means the evidence is weak. Common signals: a physical-goods order with no proof of delivery, or a small amount where the time spent fighting costs more than the dispute.",
+        `An accept recommendation means the dispute is under ${SMALL_DISPUTE} (5,000 in a currency without cents), where answering costs more than it wins back, or the evidence is weak, such as a physical-goods order with no proof of delivery.`,
         { kind: "h3", text: "Dispute reasons" },
         "The reason code shapes both the evidence and the likely outcome:",
         {
@@ -71,7 +76,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               { strong: "Product description." },
-              " Your description from Dispute settings, or the plan the customer was on.",
+              " What the disputed payment was for, and your description from Dispute settings.",
             ],
             [
               { strong: "Service date." },
@@ -79,11 +84,11 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               { strong: "Subscription." },
-              " The customer's subscription, when it started and whether it was canceled.",
+              " The subscription the disputed payment was for, when it started and whether it was canceled.",
             ],
             [
               { strong: "Customer communication." },
-              " When the charge is a payment Foxhound recovered, the recovery sequence it went through, with when an email was opened and clicked.",
+              " When the charge is a payment Foxhound recovered, the emails the customer was sent about it, with when each was opened and clicked. Emails that were skipped or failed are never listed.",
             ],
             [
               { strong: "Additional notes." },
@@ -92,6 +97,8 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
           ],
         },
         "The dispute's page also shows the prior charge history, the AVS and CVV results, the Stripe Radar score and the 3D Secure result, for you to weigh before you approve. The Additional notes field at the bottom of the evidence form is for everything else: shipping details, support tickets, correspondence.",
+        { kind: "h3", text: "Evidence already in Stripe" },
+        "If your own system or someone in the Dashboard has already saved evidence on the dispute, Foxhound shows it, marked as in Stripe, and drafts only the fields that are still empty. It never replaces that evidence. Approving submits it together with Foxhound's.",
         { kind: "h3", text: "File uploads" },
         `You can attach files to a dispute as additional evidence: ${EVIDENCE_FILES_LIMITS_LINE} Common attachments: signed contracts, usage logs, email correspondence, screenshots. Foxhound deletes its copy of the files ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes; Stripe keeps the evidence it was sent.`,
       ],

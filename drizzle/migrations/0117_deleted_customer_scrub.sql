@@ -1,0 +1,1 @@
+ALTER TABLE `deleted_customers` ADD `events_scrub_cursor` integer DEFAULT 0;

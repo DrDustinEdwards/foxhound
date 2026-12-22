@@ -8,12 +8,14 @@ import {
 import {
   AUDIT_LOOKBACK_DAYS,
   EXPIRING_CARD_DAYS_AHEAD,
-  CUSTOMER_EMAILS_TOGGLE_LABEL,
+  RECOVERY_SWITCH_LABEL,
+  WINBACK_TOGGLE_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
   RECOVERY_MATURITY_DAYS,
 } from "~/lib/constants";
 import { AUDIT_ACCESS_ASK, AUDIT_ACCESS_PROMISE } from "~/lib/marketing/audit-access";
+import { WINBACK_METADATA_KEY } from "~/lib/recovery/winback-metadata";
 import { INTELLIGENCE_WINBACK_SENTENCE } from "~/lib/marketing/winback-copy";
 import type { DocGuide } from "~/lib/marketing/docs-content";
 
@@ -74,14 +76,16 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Disconnecting Stripe" },
         "Disconnect at any time from your Stripe dashboard or from Settings inside Foxhound, under Stripe connections, one connected Stripe account at a time. Disconnecting stops recovery work on that Stripe account immediately, and any other Stripe account you have connected keeps running. It does not close your Foxhound account and it does not waive fees already earned on recoveries Foxhound attributed, which still invoice. To stop everything, cancel the account under Danger zone in Settings and My account.",
         { kind: "h3", text: "Initial setup" },
-        "Three settings are worth putting in before your first failure, because all three change what your customers read. Then turn customer emails on.",
-        { kind: "h3", text: "Customer emails" },
-        `Settings and Email holds the "${CUSTOMER_EMAILS_TOGGLE_LABEL}" switch, and it starts off. Until you turn it on, Foxhound still retries failed payments, but no email reaches your customers: each recovery email in the sequence is marked "Skipped: customer emails off" on the payment's timeline. Set the sender name and send yourself a test email first.`,
-        `Below it sits "${ONE_TIME_EMAILS_TOGGLE_LABEL}", on by default. It covers the emails for Checkout and other one-time payments, and "${CUSTOMER_EMAILS_TOGGLE_LABEL}" still gates all sending. With it off, failed one-time payments are still shown in your dashboard.`,
+        "Three settings are worth putting in before your first failure, because all three change what your customers read. Then turn recovery on.",
+        { kind: "h3", text: "Turning recovery on" },
+        `Settings and Email holds the "${RECOVERY_SWITCH_LABEL}" switch, and it starts off. Until you turn it on, Foxhound records failed payments but contacts no customer and charges no card: each email and retry that comes due is marked "Skipped: customer emails and retries off" on the payment's timeline, and turning the switch on later does not go back to them. A connection in Stripe test mode never emails anyone and always retries, whatever the switch says, because only test cards can be charged there. Set the sender name and send yourself a test email first.`,
+        `Below it sits "${ONE_TIME_EMAILS_TOGGLE_LABEL}", on by default. It covers the emails for Checkout and other one-time payments, and "${RECOVERY_SWITCH_LABEL}" still gates all sending. With it off, failed one-time payments are still shown in your dashboard.`,
         { kind: "h3", text: "Sender name" },
         "Settings and Email holds the sender name, the name your customers see in the From line of every recovery email. Until you set it, recovery mail goes out under your account name. Send test email delivers a sample to your own address through the real sending path, so the From line you see is the one your customers get.",
         { kind: "h3", text: "Reply-to email" },
         "Also in Settings and Email. Set the address your customers reach when they reply to a recovery email. Use an inbox somebody reads, because a customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
+        { kind: "h3", text: "Update payment page" },
+        "Also in Settings and Email, and optional. Set the https address of your own page where a customer can change their card, and the emails about a failed subscription payment or an expiring card link there instead of to Foxhound's page. Clicks are still counted. When the new card is saved in Stripe as the customer's or the subscription's default, Foxhound charges it for the failed payment. Emails about one-time payments and invoices paid by hand still link to the page for that payment.",
         { kind: "h3", text: "Brand voice" },
         'Settings and Brand voice sets a different tone for each failure category. A category left on "Same as main voice" falls back to the main one.',
         {
@@ -141,14 +145,16 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         "Nothing about this alert is billable. It prevents a failure rather than recovering one, so there is no recovered payment and no fee.",
         `Stripe can send its own expiring-card email too, so a customer may get both. To turn off Foxhound's, switch off "${EXPIRING_CARD_TOGGLE_LABEL}" in Settings and Email. To turn off Stripe's, switch off "${STRIPE_EXPIRING_CARD_SETTING}" in your Stripe Dashboard. Foxhound's is on unless you turn it off.`,
         { kind: "h3", text: "Win-back sequences" },
-        `When a subscription is canceled voluntarily, Foxhound starts a win-back sequence: three emails, the first an hour after the cancellation, then one at four days and a last one at fourteen. ${INTELLIGENCE_WINBACK_SENTENCE} Each is written in your brand voice for the step it is, warmer at the first and lighter at the last, and each links to a page where that customer can restart the same plan through Stripe.`,
-        "It does not start for a subscription that ended because payments were failing, because that is a recovery and the recovery sequence already has it, and it does not start for a customer you chased in the last seven days. The sequence stops as soon as they come back.",
+        `When a customer chooses to cancel a subscription, Foxhound starts a win-back sequence: three emails, the first an hour after the cancellation, then one at four days and a last one at fourteen. ${INTELLIGENCE_WINBACK_SENTENCE} Each is written in your brand voice for the step it is, warmer at the first and lighter at the last, and each links to a page where that customer can restart the same plan through Stripe.`,
+        "Win-back never offers something you may not deliver. It starts only when Stripe's record shows the customer's own choice: they gave a cancellation reason, or the subscription was left to run to the end of its period. It does not start when the subscription was ended at once with no reason from the customer (by your own system or in the Dashboard), was set to end from the start or on a fixed date, or ended over a failed payment or a dispute. It does not start when the price or product is archived, or the price was created for that one purchase. Foxhound checks again before each email and when the customer presses the button, and also stops if the last payment was refunded or the customer already has the plan again.",
+        `To keep win-back away from one plan or one subscription, add the metadata ${WINBACK_METADATA_KEY} with the value off to the product, price or subscription in Stripe. The new subscription carries the old one's metadata and description, so your own system can tell what it is for.`,
+        "It also does not start for a customer you chased in the last seven days, and it stops as soon as they come back.",
         {
           kind: "note",
           body: "A customer who comes back is matched to their sequence by the identifier Foxhound put on the checkout, never by guessing from the customer. Matching on the customer alone would credit an ordinary renewal as a win-back.",
         },
         "A reactivation is not billed. Win-back brings back a customer who chose to leave, which is not the recovery of a failed payment, so there is no recovered payment and no fee.",
-        "Win-back sequences are on unless you turn them off in Settings and Email.",
+        `The switch is "${WINBACK_TOGGLE_LABEL}" in Settings and Email. It is on unless you turn it off, and "${RECOVERY_SWITCH_LABEL}" still gates all sending. An email that comes due while either is off is skipped for good. With win-back off, the buttons in emails already sent stop working.`,
         { kind: "h3", text: "Weekly digest" },
         "The weekly digest is a Monday morning summary of the previous seven days: revenue recovered, recovery rate, payments failed and recovered, revenue still at risk, active sequences, emails sent, and win-back sequences running. It is off until you enable it on the notifications page, it goes to the same notification email, and it arrives once a week even in a quiet week, so a week with nothing in it still tells you that.",
         { kind: "h3", text: "Slack notifications" },
@@ -198,8 +204,16 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
               "Where your customers' replies to recovery, win-back and expiring-card emails go. Use your support inbox. Until you set one, replies go to the address in the From line.",
             ],
             [
-              CUSTOMER_EMAILS_TOGGLE_LABEL,
-              "The master switch for customer emails. Off by default. While it is off, nothing reaches your customers.",
+              "Sending address",
+              "An address at your own domain that recovery, win-back and expiring-card emails go from. It needs one DNS record. Until the record is found, and if it later goes missing, emails go from Foxhound's address.",
+            ],
+            [
+              "Update payment page",
+              "Your own page for changing a card, which recovery and expiring-card emails link to. Leave it empty to use Foxhound's page.",
+            ],
+            [
+              RECOVERY_SWITCH_LABEL,
+              "The master switch for recovery. Off by default. While it is off, no customer is emailed and no card is retried.",
             ],
             [
               ONE_TIME_EMAILS_TOGGLE_LABEL,
@@ -272,7 +286,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         "It sends once per recovery: a repeated webhook from Stripe does not produce a second email. A payment that recovers gets the recovery email and never the sequence-complete one, so you never get both for one payment.",
         {
           kind: "note",
-          body: "Win-back and expiring-card emails are switches in Settings and Email rather than with your notifications, because they turn the engine off rather than changing who hears about it.",
+          body: "Win-back and expiring-card emails go to your customers, not to you, so their switches are in Settings and Email rather than here.",
         },
         { kind: "h3", text: "Alerts" },
         "The Alerts section of Settings and Notifications lets you set a threshold on any of eleven metrics: recovery rate, MRR at risk, active sequences, emails sent in the last 7 days, open disputes, disputes due in 48 hours, dispute amount at stake, high-risk customers, MRR at risk from Intelligence, audit revenue leaking, and the change in leaking since the prior audit. Choose whether the metric dropping below or rising above your number counts, and whether the alert goes by email or to Slack.",

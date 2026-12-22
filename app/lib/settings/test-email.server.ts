@@ -11,6 +11,7 @@ import { getPrimarySenderConnection } from "~/lib/settings/queries.server";
 // mints no card-update token or tracked click.
 
 const SAMPLE_AMOUNT_FORMATTED = "$99.00";
+const SAMPLE_PURCHASE = "Pro Plan";
 const SAMPLE_DECLINE_CATEGORY = "soft";
 const SAMPLE_CUSTOMER_NAME = "Alex";
 /** The step the sample is: the first recovery email a customer gets. */
@@ -33,6 +34,7 @@ function buildTestEmailCopy(
     merchantName: senderName ?? "your subscription",
     declineCategory: SAMPLE_DECLINE_CATEGORY,
     amountFormatted: SAMPLE_AMOUNT_FORMATTED,
+    purchase: SAMPLE_PURCHASE,
     updateUrl: `${baseUrl}/settings/email`,
     stepType: SAMPLE_STEP,
     customerName: SAMPLE_CUSTOMER_NAME,
@@ -53,6 +55,7 @@ export function buildTestEmailJob(input: {
   to: string;
   senderName: string | null;
   replyTo: string | null;
+  sendFrom: string | null;
   baseUrl: string;
   template: string;
   idempotencyKey: string;
@@ -64,6 +67,7 @@ export function buildTestEmailJob(input: {
     // customers will see, from the fields they just saved.
     fromName: input.senderName,
     replyTo: input.replyTo,
+    sendFrom: input.sendFrom,
     ...buildTestEmailCopy(input.senderName, input.baseUrl),
     template: input.template,
     audience: "preview",
@@ -99,6 +103,7 @@ export async function sendTestEmail(
     to: recipientEmail,
     senderName: connection?.senderName ?? null,
     replyTo: connection?.replyToEmail ?? null,
+    sendFrom: connection?.sendFrom ?? null,
     baseUrl: appOrigin(env),
     template: TEST_EMAIL_TEMPLATE,
     idempotencyKey: `settings-test:${accountId}:${crypto.randomUUID()}`,

@@ -6,7 +6,7 @@ import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
-import { CUSTOMER_EMAILS_TOGGLE_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
+import { RECOVERY_SWITCH_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
 
 import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -322,9 +322,7 @@ describe("the failed one-time payments switch", () => {
       "Turning it off also stops the emails still to come for one-time payments that have already failed.",
     );
     expect(html).toContain("Failed one-time payments still show in your dashboard either way.");
-    expect(html).toContain(
-      `Nothing is sent while &quot;${CUSTOMER_EMAILS_TOGGLE_LABEL}&quot; is off.`,
-    );
+    expect(html).toContain(`Nothing is sent while &quot;${RECOVERY_SWITCH_LABEL}&quot; is off.`);
   });
 
   it("reads an absent field as off, then turns back on, for this account only", async () => {

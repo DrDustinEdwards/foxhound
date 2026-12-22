@@ -37,6 +37,7 @@ import {
   describeDeauthorizeRetry,
   retryFailedDeauthorizations,
 } from "~/lib/stripe/deauthorize-retry.server";
+import { checkSenderDomains } from "~/lib/settings/sender-domain.server";
 import { deleteStaleHeldInstalls } from "~/lib/stripe-app/held-install.server";
 import { deleteStaleClaims } from "~/lib/stripe-app/link.server";
 import {
@@ -52,6 +53,7 @@ import {
   priceUnpricedDisputeFees,
 } from "~/lib/disputes/fee-pricing.server";
 import { describeWeeklyDigestRun, runWeeklyDigest } from "~/lib/cron/digest";
+import { sweepDeletedCustomerEvents } from "~/lib/webhooks/deleted-customer-events";
 import {
   describeMissedEventSweep,
   sweepMissedStripeEvents,
@@ -316,6 +318,7 @@ const retention = cronSteps([
   { name: "engagement-events", handler: sweepEngagementEvents },
   { name: "email-sends", handler: sweepEmailSends },
   { name: "webhook-events", handler: sweepWebhookEvents },
+  { name: "deleted-customer-events", handler: sweepDeletedCustomerEvents },
   { name: "health-score", handler: sweepHealthScoreHistory },
   { name: "predictions", handler: sweepPredictions },
   { name: "page-404", handler: retentionPage404 },
@@ -326,6 +329,15 @@ const retention = cronSteps([
   { name: "tool-call-log", handler: toolCallLogExport },
   { name: "stripe-app-claims", handler: retentionStripeAppClaims },
 ]);
+
+/** Merchants' own sending domains, checked with Amazon SES: a lost one moves its mail to Foxhound's address. */
+const senderDomains: CronHandler = async (env) => {
+  const { checked, changed, failed } = await checkSenderDomains(env, new Date());
+  if (failed.length > 0) {
+    throw new Error(`${failed.length} of ${checked} sender domains not checked: ${failed[0]}`);
+  }
+  return { rowsProcessed: checked, message: `${checked} domains checked, ${changed} changed` };
+};
 
 /** Sync first: the AI run reads the snapshot it writes. */
 const intelligence = cronSteps([
@@ -363,6 +375,7 @@ export const CRON_JOBS: CronJob[] = [
   { name: "backup", schedule: CRON_SCHEDULE_DAILY, handler: backup },
   { name: DEMO_RESET_CRON_NAME, schedule: CRON_SCHEDULE_DAILY, handler: demoReset },
   { name: "stripe-catch-up", schedule: CRON_SCHEDULE_DAILY, handler: stripeCatchUp },
+  { name: "sender-domains", schedule: CRON_SCHEDULE_DAILY, handler: senderDomains },
   { name: "dispute-fee-pricing", schedule: CRON_SCHEDULE_DAILY, handler: disputeFeePricing },
   { name: "billing-monthly", schedule: CRON_SCHEDULE_MONTHLY, handler: billingMonthly },
   { name: "intelligence", schedule: CRON_SCHEDULE_DAILY, handler: intelligence },

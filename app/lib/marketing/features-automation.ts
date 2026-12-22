@@ -42,7 +42,7 @@ export function automationSection({
       },
       {
         name: `${CardsCadence} expiring card alerts`,
-        description: `${CardsCadence}, finds cards on active subscriptions expiring within ${EXPIRING_CARD_DAYS_AHEAD} days and emails the customer a link to Foxhound's card-update page.`,
+        description: `${CardsCadence}, finds cards on active subscriptions expiring within ${EXPIRING_CARD_DAYS_AHEAD} days and emails the customer a link to your own card page, or to Foxhound's.`,
         product: "Recovery",
       },
       {

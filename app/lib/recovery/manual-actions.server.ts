@@ -2,7 +2,7 @@ import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { and, eq } from "drizzle-orm";
 import type { MoneyWriteBuilder } from "~/db/money-write";
 import { type Db, failedPayments, recoverySteps } from "~/db";
-import { toEmailContext, toRetryContext } from "~/lib/cron/due-steps";
+import { recoveryOff, toEmailContext, toRetryContext } from "~/lib/cron/due-steps";
 import type { EmailJobResult } from "~/lib/email/dispatch";
 import { stepAction } from "~/lib/engine/step-runner";
 import { FAILED_PAYMENT_STATUS_ACTIVE, FAILED_PAYMENT_STATUS_CANCELLED } from "~/lib/constants";
@@ -287,7 +287,7 @@ async function triggerNextStep(
   // remaining reason it can be missing is the ACCOUNT being ineligible: the emergency brake is
   // engaged, processing is paused, or the account is canceled.
   if (!row) return { ok: false, reason: "processing_paused" };
-  if (action === "email" && !row.liveSendsEnabled)
+  if (action === "retry" ? recoveryOff(row) : !row.liveSendsEnabled)
     return { ok: false, reason: "live_sends_disabled" };
 
   let suppressed = false;

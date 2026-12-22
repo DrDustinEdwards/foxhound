@@ -15,16 +15,17 @@ import {
   queryExhaustedSequences,
   buildExhaustedSequenceFlip,
   queryDueRecoverySteps,
-  queryPendingRetryStepsForCustomer,
   chooseStepsPerPayment,
+  recoveryOff,
   toRetryContext,
   toEmailContext,
 } from "./due-steps";
 import {
   checkTickGuards,
-  hasLostDispute,
+  findStoppingDispute,
   recordMissingTokenAttempt,
-  suppressRetryForLostDispute,
+  type StoppingDispute,
+  suppressRetryForDispute,
   type TickGuards,
 } from "./tick-guards";
 
@@ -53,7 +54,7 @@ export const FAILED_STEP_IDS_IN_MESSAGE = 5;
 export interface RecoveryTickDeps {
   query: (env: Env, now: Date) => Promise<DueStepRow[]>;
   runRetry: (env: Env, ctx: RetryStepContext) => Promise<{ recovered: boolean }>;
-  runEmail: (env: Env, ctx: EmailStepContext) => Promise<unknown>;
+  runEmail: (env: Env, ctx: EmailStepContext) => Promise<{ coveredStepIds?: readonly string[] }>;
   /** Whether this email step is not sent this tick. Default: the one-time payment check, which writes whenever it
    *  answers true, so a held step is never selected unchanged again. */
   holdEmail: (env: Env, row: DueStepRow, now: Date) => Promise<boolean>;
@@ -69,78 +70,55 @@ export interface RecoveryTickDeps {
   ) => Promise<string | null>;
   /** Re-read the enabled flag + account eligibility before each step. */
   checkGuards: (env: Env, accountId: string) => Promise<TickGuards>;
-  /** Whether the customer has a lost dispute with the account. */
-  hasLostDispute: (env: Env, accountId: string, stripeCustomerId: string) => Promise<boolean>;
+  /** The customer's lost or open dispute with the account, if any. */
+  stoppingDispute: (
+    env: Env,
+    accountId: string,
+    stripeCustomerId: string,
+  ) => Promise<StoppingDispute | null>;
   /** Stamp the step terminal and record the suppression. */
   suppressRetry: (
     env: Env,
     row: Pick<DueStepRow, "stepId" | "stepType" | "accountId" | "attemptCount"> & {
       stripeCustomerId: string;
     },
+    dispute: StoppingDispute,
     now: Date,
   ) => Promise<void>;
 }
 
+type GuardedRetryIo = Pick<RecoveryTickDeps, "runRetry" | "stoppingDispute" | "suppressRetry">;
+
+const GUARDED_RETRY_IO: GuardedRetryIo = {
+  runRetry: executeRetryStep,
+  stoppingDispute: findStoppingDispute,
+  suppressRetry: suppressRetryForDispute,
+};
+
 /**
- * One retry step through the per-step guards: a missing connected token (reported, so each caller decides what to
- * record), then a lost dispute (suppressed and recorded), then the executor. The tick and the card updater's
- * retry-now both use it, so their guards cannot drift apart.
+ * One retry step through the per-step guards, used by the tick and by a new card's charge (new-card.ts) so the two
+ * cannot drift apart. "no_connection" and "charges_off" leave the step pending for the caller; the rest is terminal.
  */
-async function runGuardedRetry(
+export async function runGuardedRetry(
   env: Env,
   row: DueStepRow,
   now: Date,
-  io: {
-    runRetry: RecoveryTickDeps["runRetry"];
-    lostDispute: RecoveryTickDeps["hasLostDispute"];
-    suppressRetry: RecoveryTickDeps["suppressRetry"];
-  },
-): Promise<"no_connection" | "dispute_lost" | { recovered: boolean }> {
+  io: GuardedRetryIo = GUARDED_RETRY_IO,
+): Promise<"no_connection" | "charges_off" | "disputed" | { recovered: boolean }> {
+  const off = recoveryOff(row);
+  // Charges are off on this connection (account.updated): a charge would fail and burn the step. With the switch off
+  // too it is ended instead, or turning the switch on later would charge an old invoice.
+  if (row.chargesEnabled === false && !off) return "charges_off";
   const ctx = toRetryContext(row);
   if (!ctx) return "no_connection";
   const customerId = row.stripeCustomerId;
-  if (customerId && (await io.lostDispute(env, row.accountId, customerId))) {
-    await io.suppressRetry(env, { ...row, stripeCustomerId: customerId }, now);
-    return "dispute_lost";
+  const dispute =
+    customerId && !off ? await io.stoppingDispute(env, row.accountId, customerId) : null;
+  if (customerId && dispute) {
+    await io.suppressRetry(env, { ...row, stripeCustomerId: customerId }, dispute, now);
+    return "disputed";
   }
   return io.runRetry(env, ctx);
-}
-
-/**
- * Stripe's card updater refreshed this customer's card (payment_method.automatically_updated), so each of their
- * active failed payments runs its next pending retry step NOW, on the new card: a success is the same
- * foxhound_retry, only sooner, and a failure leaves the rest of the sequence as planned.
- */
-export async function retryOnUpdatedCard(
-  env: Env,
-  accountId: string,
-  stripeCustomerId: string,
-): Promise<number> {
-  const io = {
-    runRetry: executeRetryStep,
-    lostDispute: hasLostDispute,
-    suppressRetry: suppressRetryForLostDispute,
-  };
-  let attempted = 0;
-  try {
-    const guards = await checkTickGuards(env, accountId);
-    if (!guards.tickEnabled || !guards.accountEligible) return 0;
-    const rows = chooseStepsPerPayment(
-      await queryPendingRetryStepsForCustomer(getDb(env), accountId, stripeCustomerId),
-    );
-    const now = new Date();
-    for (const row of rows) {
-      try {
-        const result = await runGuardedRetry(env, row, now, io);
-        if (typeof result === "object") attempted += 1;
-      } catch (err) {
-        console.error("card updater retry failed:", row.stepId, errorMessage(err));
-      }
-    }
-  } catch (err) {
-    console.error("card updater retry lookup failed:", errorMessage(err));
-  }
-  return attempted;
 }
 
 export interface ClaimedSequence {
@@ -180,19 +158,20 @@ export async function runRecoveryTick(
   cronRunId: string | null = null,
 ): Promise<CronJobResult> {
   const query = deps.query ?? queryDueRecoverySteps;
-  const runRetry = deps.runRetry ?? executeRetryStep;
   const runEmail = deps.runEmail ?? executeEmailStep;
   const holdEmail = deps.holdEmail ?? holdOneTimeEmail;
   const flipExhausted = deps.flipExhausted ?? flipExhaustedSequences;
   const startWaiting = deps.startWaiting ?? startWaitingOneTimeSequences;
   const recordMissingToken = deps.recordMissingToken ?? recordMissingTokenAttempt;
   const checkGuards = deps.checkGuards ?? checkTickGuards;
-  const lostDispute = deps.hasLostDispute ?? hasLostDispute;
-  const suppressRetry = deps.suppressRetry ?? suppressRetryForLostDispute;
+  const retryIo = { ...GUARDED_RETRY_IO, ...deps };
 
   const now = new Date();
   const due = await query(env, now);
-  const chosen = chooseStepsPerPayment(due);
+  // Retries first, so an email lists only what is still owed after them.
+  const picked = chooseStepsPerPayment(due);
+  const isRetry = (row: DueStepRow) => stepAction(row.stepType) === "retry";
+  const chosen = [...picked.filter(isRetry), ...picked.filter((row) => !isRetry(row))];
   const tally: TickTally = {
     due: due.length,
     chosen: chosen.length,
@@ -216,7 +195,14 @@ export async function runRecoveryTick(
     message: string;
   }[] = [];
 
+  // Emails this run did not send because an earlier one carried their payment (due-together.ts).
+  const covered = new Set<string>();
+
   for (const row of chosen) {
+    if (covered.has(row.stepId)) {
+      tally.skipped += 1;
+      continue;
+    }
     // Per step, so the brake or a disabled tick stops this run.
     const guards = await checkGuards(env, row.accountId);
     if (!guards.tickEnabled) {
@@ -232,16 +218,11 @@ export async function runRecoveryTick(
     const action = stepAction(row.stepType);
     try {
       if (action === "retry") {
-        if (row.chargesEnabled === false) {
-          // Charges are off on this connection (account.updated): a charge would fail and burn the step, so it stays pending.
+        const result = await runGuardedRetry(env, row, now, retryIo);
+        if (result === "charges_off") {
           tally.heldChargesDisabled += 1;
           continue;
         }
-        const result = await runGuardedRetry(env, row, now, {
-          runRetry,
-          lostDispute,
-          suppressRetry,
-        });
         if (result === "no_connection") {
           // No connected token: bounded grace, not pending forever and not killed outright (a brief reconnect keeps the retry).
           await recordMissingToken(
@@ -252,7 +233,7 @@ export async function runRecoveryTick(
           tally.skipped += 1;
           continue;
         }
-        if (result === "dispute_lost") {
+        if (result === "disputed") {
           tally.skipped += 1;
           continue;
         }
@@ -263,7 +244,8 @@ export async function runRecoveryTick(
           tally.skipped += 1;
           continue;
         }
-        await runEmail(env, { ...toEmailContext(row), cronRunId });
+        const sent = await runEmail(env, { ...toEmailContext(row), cronRunId });
+        for (const stepId of sent.coveredStepIds ?? []) covered.add(stepId);
         tally.emails += 1;
       } else {
         tally.skipped += 1; // unknown step type (e.g. the card_update signal row)

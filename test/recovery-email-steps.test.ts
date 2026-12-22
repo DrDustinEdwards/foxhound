@@ -27,8 +27,9 @@ const schema = await import("~/db/schema");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
 const { processEmailJob } = await import("~/lib/email/dispatch");
-const { executeEmailStep, buildRecoveryEmailJob, buildEngagementUrls, TEMPLATE_LABEL_FALLBACK } =
+const { executeEmailStep, buildRecoveryEmailJob, TEMPLATE_LABEL_FALLBACK } =
   await import("~/lib/engine/execute-step");
+const { buildEngagementUrls } = await import("~/lib/engine/engagement-urls");
 const { findBrandVoiceViolations } = await import("~/lib/recovery/email-generation");
 const { queryDueRecoverySteps, toEmailContext } = await import("~/lib/cron/due-steps");
 

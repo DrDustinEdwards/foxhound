@@ -4,6 +4,7 @@ import { accounts, stripeConnections } from "~/db/schema";
 import {
   activePrimaryConnectionWhere,
   senderNameOrAccountName,
+  verifiedSender,
 } from "~/lib/stripe/connections.server";
 import { isValidReplyToEmail } from "~/lib/settings/reply-to";
 
@@ -46,6 +47,7 @@ export interface MerchantEmailSettings {
   name: string | null;
   senderName: string | null;
   replyTo: string | null;
+  sendFrom: string | null;
   brandVoice: {
     default: string | null;
     soft: string | null;
@@ -73,6 +75,7 @@ export async function loadMerchantEmailSettings(
     .select({
       senderName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
       replyTo: stripeConnections.replyToEmail,
+      sendFrom: verifiedSender,
       brandVoice: stripeConnections.brandVoice,
       soft: stripeConnections.brandVoiceSoft,
       expired: stripeConnections.brandVoiceExpired,
@@ -88,6 +91,7 @@ export async function loadMerchantEmailSettings(
     name: account.name ?? null,
     senderName: connection?.senderName ?? null,
     replyTo: connection?.replyTo ?? null,
+    sendFrom: connection?.sendFrom ?? null,
     brandVoice: {
       default: connection?.brandVoice ?? null,
       soft: connection?.soft ?? null,

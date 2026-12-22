@@ -43,7 +43,11 @@ import { resendDepsFor, triggerDepsFor } from "~/lib/recovery/manual-action-deps
 import { sanitizeEmailPreviewHtml } from "~/lib/recovery/email-preview.server";
 import { recommendOneCustomer } from "~/lib/intelligence/recommendations.server";
 import { RecommendationBanner } from "~/components/recommendation-banner";
-import { FAILED_PAYMENT_STATUS_ACTIVE, type AttributionKind } from "~/lib/constants";
+import {
+  FAILED_PAYMENT_STATUS_ACTIVE,
+  RECOVERY_SWITCH_LABEL,
+  type AttributionKind,
+} from "~/lib/constants";
 import type { loader as appShellLoader } from "~/layouts/app-shell";
 
 import type { Route } from "./+types/detail";
@@ -177,9 +181,9 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     case "customer_unsubscribed":
       return data({ error: "Customer has unsubscribed from emails" }, { status: 409 });
     case "live_sends_disabled":
-      // Honest rather than a silent success, because nothing was mailed (the Email customers switch is off).
+      // Honest rather than a silent success, because nothing was mailed or charged.
       return data(
-        { error: "Customer emails are off. Turn them on in Settings > Email." },
+        { error: `"${RECOVERY_SWITCH_LABEL}" is off. Turn it on in Settings > Email.` },
         { status: 409 },
       );
     case "resend_failed":

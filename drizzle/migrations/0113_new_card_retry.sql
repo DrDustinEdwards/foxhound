@@ -1,0 +1,1 @@
+ALTER TABLE `recovery_steps` ADD `payment_method_id` text;

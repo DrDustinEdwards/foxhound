@@ -3,7 +3,7 @@ import { check, index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite
 
 import { id, ts } from "./columns";
 import { recoverySteps, winBackSteps } from "./recovery";
-import { optionalAccountRef } from "./tenancy";
+import { accountRef, optionalAccountRef } from "./tenancy";
 
 export const emailSends = sqliteTable(
   "email_sends",
@@ -66,10 +66,27 @@ export const engagementEvents = sqliteTable(
   ],
 );
 
+/** One person's opt-out from ONE account's email: unsubscribing from a merchant says nothing about the others. The
+ *  row outlives the account, so a merchant who links again under a new account still may not write to them. */
+export const emailOptOuts = sqliteTable(
+  "email_opt_outs",
+  {
+    id: id(),
+    accountId: accountRef(),
+    /** Stored lowercase. */
+    email: text("email").notNull(),
+    optedOutAt: ts("opted_out_at").notNull(),
+  },
+  (t) => [uniqueIndex("email_opt_outs_email_account_uq").on(t.email, t.accountId)],
+);
+
+/** Addresses no account may write to (email/suppression.ts). An "unsubscribe" row that names an account is from before
+ *  email_opt_outs and speaks for that account alone. */
 export const emailSuppressions = sqliteTable(
   "email_suppressions",
   {
     id: id(),
+    /** Stored lowercase. */
     email: text("email").notNull(),
     token: text("token").notNull(),
     suppressedAt: ts("suppressed_at"),
@@ -78,9 +95,8 @@ export const emailSuppressions = sqliteTable(
   },
   (t) => [
     index("email_suppressions_account_idx").on(t.accountId),
-    // Suppression is one row per address (hard bounce / complaint / opt-out kills
-    // the address platform-wide). Structural idempotency for the bounce consumer:
-    // a redelivered event collapses via onConflictDoNothing on this unique index.
+    // One row per address: a hard bounce or a complaint stops mail to it from every account. A redelivered event
+    // collapses on this unique index.
     uniqueIndex("email_suppressions_email_uq").on(t.email),
   ],
 );

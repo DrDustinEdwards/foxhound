@@ -7,7 +7,10 @@ import { PLAIN_WRITING_PROMPT, retryStockPhrasing } from "~/lib/ai/plain-writing
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
 import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
+import type { EvidenceField } from "~/lib/disputes/stripe-dispute";
 import type { DisputeContext } from "~/lib/disputes/triage";
+import { formatStepType } from "~/lib/recovery/labels";
+import { isEmailStep } from "~/lib/recovery/schedule";
 import { sanitizeCopy } from "~/lib/recovery/email-generation";
 
 // AI dispute-evidence drafting. This is the liability core: evidence must be grounded ONLY in real records, never fabricated.
@@ -44,8 +47,8 @@ interface StripeChargeFacts {
   threeDSecure: string | null;
 }
 
-/** The facts with what Stripe records about the charge added, and the charge date as the service date when no recovery
- *  gave one. Pure. */
+/** The facts with what Stripe records about the charge added, and what it bought and its date where no recovery gave
+ *  them. Pure. */
 export function withStripeFacts(
   facts: EvidenceFacts,
   context: DisputeContext,
@@ -54,6 +57,7 @@ export function withStripeFacts(
   const sub = context.subscriptionJson;
   return {
     ...facts,
+    productName: facts.productName ?? context.purchase,
     serviceDate: facts.serviceDate ?? context.serviceDate,
     stripe: {
       chargeDate: context.serviceDate,
@@ -78,6 +82,7 @@ export interface FailedPaymentFacts {
 export interface RecoveryStepFacts {
   stepType: string;
   executedAt: Date | null;
+  result: string | null;
   openedAt: Date | null;
   clickedAt: Date | null;
   /** Set when the click was a scanner's or the honeypot's, not the customer's. */
@@ -88,7 +93,9 @@ export interface RecoveryStepFacts {
  * Assemble grounding facts from real records only: the failed payment this
  * charge recovered from (if any) and the recovery_steps that were actually
  * executed. Pure. No record, no fact: a dispute on a charge with no matching
- * recovery yields an empty EvidenceFacts. A suspect click is no click, as in
+ * recovery yields an empty EvidenceFacts. A communication is an email that went
+ * out for this payment, never a retry or an email that was skipped, failed or
+ * covered by another payment's. A suspect click is no click, as in
  * billing and attribution.
  */
 export function buildEvidenceFacts(
@@ -102,6 +109,7 @@ export function buildEvidenceFacts(
     serviceDate: failedPayment?.subscriptionStart ?? failedPayment?.detectedAt ?? null,
     communications: steps
       .filter((s): s is RecoveryStepFacts & { executedAt: Date } => s.executedAt != null)
+      .filter((s) => isEmailStep(s.stepType) && s.result?.startsWith("email_sent"))
       .map((s) => ({
         stepType: s.stepType,
         sentAt: s.executedAt,
@@ -128,17 +136,12 @@ export function hasGroundingFacts(facts: EvidenceFacts): boolean {
 function formatCommunicationLog(communications: CommunicationRecord[]): string | null {
   if (communications.length === 0) return null;
   const lines = communications.map((c) => {
-    const parts = [`${c.stepType} sent ${dayKey(c.sentAt, "UTC")}`];
+    const parts = [`${formatStepType(c.stepType)} sent ${dayKey(c.sentAt, "UTC")}`];
     if (c.openedAt) parts.push(`opened ${dayKey(c.openedAt, "UTC")}`);
     if (c.clickedAt) parts.push(`clicked ${dayKey(c.clickedAt, "UTC")}`);
     return parts.join(", ");
   });
   return lines.join("\n");
-}
-
-export interface EvidenceField {
-  fieldName: string;
-  fieldValue: string;
 }
 
 const OUTPUT_SCHEMA = {
@@ -169,11 +172,7 @@ function buildUserPrompt(facts: EvidenceFacts): string {
     );
   }
   if (facts.productName) lines.push(`Product/plan: ${untrusted("plan_name", facts.productName)}`);
-  // Named for what it is, so a one-time payment is never drafted as a subscription.
-  if (facts.serviceDate) {
-    const label = facts.stripe?.subscription ? "Subscription start" : "Service date";
-    lines.push(`${label}: ${dayKey(facts.serviceDate, "UTC")}`);
-  }
+  if (facts.serviceDate) lines.push(`Service date: ${dayKey(facts.serviceDate, "UTC")}`);
   const log = formatCommunicationLog(facts.communications);
   if (log) lines.push(`Customer communication log:\n${log}`);
   const s = facts.stripe;
@@ -189,7 +188,7 @@ function buildUserPrompt(facts: EvidenceFacts): string {
       if (s.subscription.startDate) parts.push(`started ${s.subscription.startDate.slice(0, 10)}`);
       if (s.subscription.canceledAt)
         parts.push(`canceled ${s.subscription.canceledAt.slice(0, 10)}`);
-      lines.push(`Customer subscription: ${parts.join(", ")}`);
+      lines.push(`Subscription this payment was for: ${parts.join(", ")}`);
     }
     if (s.cvcCheck) lines.push(`Card security code check: ${s.cvcCheck}`);
     if (s.threeDSecure) lines.push(`3D Secure result: ${s.threeDSecure}`);
@@ -211,7 +210,10 @@ export async function draftDisputeEvidence(
   if (!hasGroundingFacts(facts)) return [];
 
   const fields: EvidenceField[] = [];
-  const productDescription = facts.merchantProductDescription ?? facts.productName;
+  // What this payment bought, then what the merchant says of everything they sell.
+  const productDescription = [facts.productName, facts.merchantProductDescription]
+    .filter(Boolean)
+    .join("\n");
   if (productDescription) {
     fields.push({ fieldName: "product_description", fieldValue: productDescription });
   }

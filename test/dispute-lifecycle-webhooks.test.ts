@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 
+import { getDisputeDetail } from "~/lib/disputes/queries.server";
 import { buildDisputeTimeline } from "~/lib/disputes/timeline";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -132,6 +133,79 @@ describe("charge.dispute.updated", () => {
       submittedAt: null,
       resolvedFeeCents: null,
     });
+  });
+});
+
+describe("evidence the merchant's own system staged on the dispute at Stripe", () => {
+  const update = (id: string, hours: number, evidence: object, submissions = 0) => {
+    const at = new Date(NOW.getTime() + hours * 3_600_000);
+    return processConnectedWebhook(
+      {} as Env,
+      disputeEvent(id, "charge.dispute.updated", at, {
+        status: "needs_response",
+        amount: 5000,
+        reason: "general",
+        evidence: evidence as Stripe.Dispute.Evidence,
+        evidence_details: {
+          due_by: sec(new Date(NOW.getTime() + 7 * DAY)),
+          has_evidence: true,
+          submission_count: submissions,
+        } as Stripe.Dispute.EvidenceDetails,
+      }),
+      at,
+    );
+  };
+  const shown = async (db: Awaited<ReturnType<typeof seed>>) =>
+    (await getDisputeDetail(db, ACCOUNT_ID, "dsp_1"))!.evidence
+      .map((e) => [e.fieldName, e.fieldValue, e.fromStripe])
+      .sort();
+  const withDraft = async () => {
+    const db = await seed({ withDispute: true });
+    await db.insert(schema.disputeEvidence).values({
+      id: "ev_ours",
+      disputeId: "dsp_1",
+      accountId: ACCOUNT_ID,
+      fieldName: "uncategorized_text",
+      fieldValue: "Our draft",
+      createdAt: NOW,
+    });
+    return db;
+  };
+
+  it("is shown in place of our draft, follows each change, and gives the draft back when cleared", async () => {
+    const db = await withDraft();
+    await update("evt_1", 1, { uncategorized_text: "Theirs", access_activity_log: "12 logins" });
+    expect(await shown(db)).toEqual([
+      ["access_activity_log", "12 logins", true],
+      ["uncategorized_text", "Theirs", true],
+    ]);
+
+    await update("evt_2", 2, { uncategorized_text: "Theirs, edited", access_activity_log: null });
+    expect(await shown(db)).toEqual([["uncategorized_text", "Theirs, edited", true]]);
+
+    // Delivered late, so it changes nothing.
+    await update("evt_late", 1.5, { uncategorized_text: "Stale" });
+    expect(await shown(db)).toEqual([["uncategorized_text", "Theirs, edited", true]]);
+
+    await update("evt_3", 3, { uncategorized_text: null });
+    expect(await shown(db)).toEqual([["uncategorized_text", "Our draft", false]]);
+  });
+
+  it("is left alone once the response was approved or submitted", async () => {
+    const submitted = await withDraft();
+    await update("evt_sub", 1, { uncategorized_text: "What was submitted" }, 1);
+    expect(await shown(submitted)).toEqual([["uncategorized_text", "Our draft", false]]);
+
+    const approved = await withDraft();
+    await approved.insert(schema.disputeApprovals).values({
+      id: "ap_1",
+      disputeId: "dsp_1",
+      accountId: ACCOUNT_ID,
+      evidenceVersionHash: "hash",
+      approvedAt: NOW,
+    });
+    await update("evt_app", 1, { uncategorized_text: "Late" });
+    expect(await shown(approved)).toEqual([["uncategorized_text", "Our draft", false]]);
   });
 });
 

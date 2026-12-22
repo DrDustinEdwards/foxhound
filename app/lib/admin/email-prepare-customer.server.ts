@@ -20,7 +20,7 @@ import {
   type PreparedEmail,
   type PrepareInput,
 } from "./email-catalog";
-import { SAMPLE_AMOUNT } from "./email-samples";
+import { SAMPLE_AMOUNT, SAMPLE_PURCHASE } from "./email-samples";
 
 /** The customer mail types; null when the type is not one of them. */
 export async function prepareCustomerEmail(
@@ -38,6 +38,7 @@ export async function prepareCustomerEmail(
     to,
     fromName: senderName,
     replyTo: merchant.replyTo,
+    sendFrom: merchant.sendFrom,
     unsubscribeToken: await signUnsubscribeToken(env, {
       email: to,
       accountId: merchant.accountId,
@@ -64,6 +65,7 @@ export async function prepareCustomerEmail(
       merchantName: senderName ?? "your subscription",
       declineCategory,
       amountFormatted: SAMPLE_AMOUNT,
+      purchase: SAMPLE_PURCHASE,
       updateUrl: standIn,
       stepType,
       customerName: null,
@@ -139,6 +141,7 @@ export async function prepareCustomerEmail(
         to,
         senderName,
         replyTo: merchant.replyTo,
+        sendFrom: merchant.sendFrom,
         baseUrl,
         template: base.template,
         idempotencyKey: base.idempotencyKey,

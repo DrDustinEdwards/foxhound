@@ -4,6 +4,7 @@ import { accounts, failedPayments, recoverySteps } from "~/db/schema";
 import { classifyStripeEvent } from "~/lib/webhooks/events";
 import { buildInvoluntaryStopBatch, buildWinbackStartBatch } from "~/lib/webhooks/batches";
 
+import { canceledSubscription } from "./helpers/canceled-subscription";
 import { commitBatch, createInMemoryDb, runStatement } from "./helpers/inmemory-db";
 
 // Win-back creation: the classifier maps a subscription deletion to a start intent, the start batch is exactly-once per
@@ -49,15 +50,7 @@ function subscriptionDeletedEvent(overrides: Record<string, unknown> = {}) {
     id: "evt_1",
     type: "customer.subscription.deleted",
     data: {
-      object: {
-        id: "sub_1",
-        customer: "cus_1",
-        cancellation_details: { reason: "cancellation_requested" },
-        items: {
-          data: [{ price: { unit_amount: 4900, currency: "usd", product: { name: "Growth" } } }],
-        },
-        ...overrides,
-      },
+      object: canceledSubscription(overrides),
     },
   } as never;
 }
@@ -73,6 +66,7 @@ describe("the classifier maps subscription deletion to a win-back intent", () =>
     expect(intent.planName).toBe("Growth");
     expect(intent.amountCents).toBe(4900);
     expect(intent.currency).toBe("usd");
+    expect(intent.refusal).toBeNull();
   });
 
   it("ignores an event with no customer", () => {

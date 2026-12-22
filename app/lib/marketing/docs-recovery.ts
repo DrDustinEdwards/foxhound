@@ -3,7 +3,8 @@ import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import {
   BULK_ACTION_CONFIRM_THRESHOLD,
   BULK_ACTION_MAX_PER_SUBMISSION,
-  CUSTOMER_EMAILS_TOGGLE_LABEL,
+  MAX_CARD_ATTEMPTS_PER_INVOICE,
+  RECOVERY_SWITCH_LABEL,
   EMAIL_ENGAGEMENT_WINDOW_DAYS,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
   RECOVERY_MATURITY_DAYS,
@@ -73,7 +74,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             "Each payment is dated when it failed, also for history read when you install. The emails start from when Foxhound took the payment in, so the first still waits an hour.",
           ],
         },
-        `The emails say only that the payment did not go through, that the customer was not charged, and where to finish it. The switch "${ONE_TIME_EMAILS_TOGGLE_LABEL}" in Settings and Email controls them. It is on by default and works apart from "${CUSTOMER_EMAILS_TOGGLE_LABEL}", which still gates all sending. With the one-time switch off, one-time failures are still shown in the dashboard.`,
+        `The emails say only that the payment did not go through, that the customer was not charged, and where to finish it. The switch "${ONE_TIME_EMAILS_TOGGLE_LABEL}" in Settings and Email controls them. It is on by default and works apart from "${RECOVERY_SWITCH_LABEL}", which still gates all sending. With the one-time switch off, one-time failures are still shown in the dashboard.`,
         {
           kind: "note",
           body: "The page for a one-time payment loads Stripe.js from js.stripe.com. Card details go straight to Stripe and never touch Foxhound's servers, the same as when a customer updates a card through Stripe Checkout.",
@@ -196,7 +197,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "p",
           body: [
             { strong: "Why so few retries for expired cards, and none for fraud?" },
-            ` A retry on an expired card fails every time until the card is updated, and the card networks do not allow retrying the same card number and expiry. So an expired card gets one retry, on day ${EXPIRED_RETRY_DAY}, and it charges only if the card has changed since the decline: Stripe's card updater gave it a new expiry, or the customer added a card on the card-update page. Otherwise the step is skipped. Retrying a blocked card can draw further flags with the issuer, so fraud gets no retry. In both cases the main path to recovery is the customer acting, which is what the emails are for, and a revoked mandate gets a single email for the same reason. An unknown decline gets no retry at all. Emails only, failing closed: no silent retry against a code that has not been classified.`,
+            ` A retry on an expired card fails every time until the card is updated, and the card networks do not allow retrying the same card number and expiry. So an expired card gets one retry, on day ${EXPIRED_RETRY_DAY}, and it charges only if the card has changed since the decline: Stripe's card updater gave it a new expiry, or the customer saved another card. Otherwise the step is skipped. Retrying a blocked card can draw further flags with the issuer, so fraud gets no retry. In both cases the main path to recovery is the customer acting, which is what the emails are for, and a revoked mandate gets a single email for the same reason. An unknown decline gets no retry at all. Emails only, failing closed: no silent retry against a code that has not been classified.`,
           ],
         },
         {
@@ -206,6 +207,34 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
               strong: `Why does network get an early retry at ${NETWORK_FIRST.offsetHours} hours?`,
             },
             " Network errors are usually passing: a processor hiccup or a bank briefly unavailable. Most clear within a few hours on their own, and the early retry catches those before any email is needed.",
+          ],
+        },
+        {
+          kind: "p",
+          body: [
+            { strong: "What happens when a customer saves a new card?" },
+            " Foxhound charges it for the failed payment at once, whatever the decline was, whether the customer saved it on Foxhound's card page, in Stripe's billing portal or on your own page, and for thirty days after a sequence has run out. A payment Stripe is still retrying is left to Stripe.",
+          ],
+        },
+        {
+          kind: "p",
+          body: [
+            { strong: "What if a customer has several failed payments?" },
+            " One email asks for all of them. When a customer owes you for more than one invoice, the first email due names every one and the total, and takes the place of the other payments' next emails when those were due within three days. An email you edited yourself is still sent. Each payment keeps its own timeline, and one-time payments are never combined.",
+          ],
+        },
+        {
+          kind: "p",
+          body: [
+            { strong: "What if I delete a customer in Stripe?" },
+            " Foxhound stops their emails and retries and removes their name, email and the text of the emails it sent them. It keeps the payments' amounts, dates and Stripe ids, any unsubscribe or bounce, and your dispute records.",
+          ],
+        },
+        {
+          kind: "p",
+          body: [
+            { strong: "What else changes the schedule?" },
+            ` A subscription's sequence ends a day before its next invoice, so on a monthly plan the last steps come sooner or are left out. One card is tried at most ${MAX_CARD_ATTEMPTS_PER_INVOICE} times on an invoice, Stripe's own attempts included. A customer with an open or lost dispute is not charged.`,
           ],
         },
         { kind: "h3", text: "Reading the sequence performance page" },
@@ -317,7 +346,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               { strong: "Is the right switch on?" },
-              ` Settings and Email holds "${CUSTOMER_EMAILS_TOGGLE_LABEL}", which gates every email, and "${ONE_TIME_EMAILS_TOGGLE_LABEL}", which gates the emails for Checkout and one-time payments.`,
+              ` Settings and Email holds "${RECOVERY_SWITCH_LABEL}", which gates every email and every retry, and "${ONE_TIME_EMAILS_TOGGLE_LABEL}", which gates the emails for Checkout and one-time payments.`,
             ],
             [
               { strong: "Is the step actually due?" },
@@ -327,7 +356,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         {
           kind: "note",
-          body: "Suppression is per address and it holds. It exists so a customer who asked to stop hearing from you is not mailed again by a later sequence.",
+          body: "An unsubscribe is between that customer and you, and it holds: no later sequence of yours mails them again, and other businesses' emails to them are not affected. An address that hard-bounced or reported spam is never mailed again by anyone on Foxhound.",
         },
         { kind: "h3", text: "Recovery rate seems low" },
         {

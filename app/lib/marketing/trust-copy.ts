@@ -20,6 +20,9 @@ export const SUBPROCESSORS = [
     role: "Cloud Computing Services, Database and File Storage, Email Delivery, and Website Analytics",
     name: "Cloudflare",
   },
-  { role: "Off-Site Backup Storage", name: "Amazon Web Services" },
+  {
+    role: "Off-Site Backup Storage, and Email Delivery (Amazon SES) for merchants who send from their own domain",
+    name: "Amazon Web Services",
+  },
   { role: "Sign-In, if you choose it", name: "Google and Apple" },
 ] as const;

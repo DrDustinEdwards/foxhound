@@ -7,6 +7,7 @@ import {
   WINBACK_UNFLAGGED_STEP1_HOURS,
 } from "~/lib/constants";
 
+import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // An unflagged customer's first win-back step is delayed to 4h; a winback_priority one keeps 1h.
@@ -51,14 +52,7 @@ function deletionEvent(eventId: string): Stripe.Event {
     account: CONNECTED_ACCOUNT,
     type: "customer.subscription.deleted",
     data: {
-      object: {
-        id: `sub_${eventId}`,
-        customer: CUSTOMER_ID,
-        cancellation_details: { reason: "cancellation_requested" },
-        items: {
-          data: [{ price: { unit_amount: 4900, currency: "usd", product: { name: "Growth" } } }],
-        },
-      },
+      object: canceledSubscription({ id: `sub_${eventId}`, customer: CUSTOMER_ID }),
     },
   } as unknown as Stripe.Event;
 }

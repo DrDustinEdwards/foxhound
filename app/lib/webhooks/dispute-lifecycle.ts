@@ -8,6 +8,7 @@ import { and, eq, isNull, lt, notInArray, or } from "drizzle-orm";
 
 import type { Db, MoneyWriteBatch } from "~/db";
 import { disputeBalanceTransactions, disputes } from "~/db";
+import { buildStagedEvidenceSync } from "~/lib/disputes/evidence-files.server";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 import type { DisputeFundsMovement } from "~/lib/disputes/stripe-dispute";
 
@@ -56,7 +57,8 @@ function buildFundsInserts(
 /**
  * charge.dispute.updated: Stripe's status (needs_response, under_review and the inquiry statuses),
  * the evidence deadline, has_evidence and submission_count, and the amount and reason. Only an open
- * row is touched, and only by an event newer than the last one applied.
+ * row is touched, and only by an event newer than the last one applied. Before anything is submitted, the evidence the
+ * dispute holds at Stripe is kept too; after that it is what was submitted.
  */
 function buildDisputeUpdatedBatch(
   db: Db,
@@ -68,8 +70,23 @@ function buildDisputeUpdatedBatch(
   },
 ): MoneyWriteBatch {
   const { intent } = input;
+  const target = and(
+    eq(disputes.stripeDisputeId, intent.stripeDisputeId),
+    eq(disputes.accountId, input.accountId),
+    OPEN_ONLY,
+    or(isNull(disputes.stripeSyncedAt), lt(disputes.stripeSyncedAt, intent.eventCreatedAt)),
+  )!;
   return [
     buildWebhookClaim(db, input.claim),
+    // Ahead of the row's own update, which moves stripe_synced_at past this event.
+    ...(intent.submissionCount === 0
+      ? buildStagedEvidenceSync(db, {
+          accountId: input.accountId,
+          dispute: target,
+          staged: intent.stagedEvidence,
+          now: intent.eventCreatedAt,
+        })
+      : []),
     db
       .update(disputes)
       .set({
@@ -81,14 +98,7 @@ function buildDisputeUpdatedBatch(
         reason: intent.reason,
         stripeSyncedAt: intent.eventCreatedAt,
       })
-      .where(
-        and(
-          eq(disputes.stripeDisputeId, intent.stripeDisputeId),
-          eq(disputes.accountId, input.accountId),
-          OPEN_ONLY,
-          or(isNull(disputes.stripeSyncedAt), lt(disputes.stripeSyncedAt, intent.eventCreatedAt)),
-        ),
-      ),
+      .where(target),
     ...buildFundsInserts(db, {
       ...input,
       stripeDisputeId: intent.stripeDisputeId,

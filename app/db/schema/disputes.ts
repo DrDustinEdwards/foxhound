@@ -136,6 +136,9 @@ export const disputeEvidence = sqliteTable(
     accountId: accountRef(),
     fieldName: text("field_name").notNull(),
     fieldValue: text("field_value").notNull(),
+    /** Read from the dispute at Stripe (the merchant's own system or the Dashboard put it there), not written here.
+     *  Shown ahead of a Foxhound row for the same field, and never sent back or replaced. */
+    fromStripe: bool("from_stripe").notNull().default(false),
     createdAt: ts("created_at").notNull(),
   },
   (t) => [

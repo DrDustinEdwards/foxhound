@@ -35,8 +35,11 @@ const BACKUP_EXCLUDED_TABLES = [
 /** Columns whose names read as credentials but are safe in a dump, each with the reason. */
 const BACKUP_CREDENTIAL_ALLOW: Record<string, string> = {
   "stripe_connections.stripe_access_token": "AES-256-GCM ciphertext; the keys are Worker secrets",
+  "stripe_connections.sender_dkim_private_key":
+    "AES-256-GCM ciphertext, kept only until Amazon SES verifies the domain",
   "account_members.invite_token": "SHA-256 of a pending invite's token, expiring in 7 days",
-  "email_suppressions.token": "the unsubscribe link's token; it only unsubscribes",
+  "email_suppressions.token":
+    "an old unsubscribe link's token or a bounce event's id; the token only unsubscribes",
   "admin_impersonations.token_hash":
     "SHA-256 of a view-as session that expires in hours; the row is the audit of who viewed which merchant",
   "passkey.credential_id": "a passkey's public credential id",

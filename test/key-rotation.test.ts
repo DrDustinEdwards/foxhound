@@ -4,6 +4,7 @@ import { stripeConnections, accounts } from "~/db/schema";
 import { decryptToken, encryptToken, keyIdOf } from "~/lib/stripe/encryption";
 import {
   reencryptConnectionTokens,
+  reencryptDkimKeys,
   reencryptSlackWebhooks,
 } from "~/lib/stripe/key-rotation.server";
 
@@ -113,5 +114,17 @@ describe("key rotation re-encrypts stored secrets", () => {
     const [row] = await db.select().from(accounts);
     expect(keyIdOf(row.slackWebhookUrl!)).toBe("k2");
     expect(await decryptToken(envRotated, row.slackWebhookUrl!)).toBe(url);
+  });
+
+  it("moves a sending domain's DKIM key too", async () => {
+    const { sqlite, db } = createInMemoryDb();
+    seed(sqlite, db, "c", null);
+    await db
+      .update(stripeConnections)
+      .set({ senderDkimPrivateKey: await encryptToken(envA, "dkim") });
+    expect(await reencryptDkimKeys(envRotated, db)).toMatchObject({ scanned: 1, rewritten: 1 });
+    const [row] = await db.select().from(stripeConnections);
+    expect(keyIdOf(row.senderDkimPrivateKey!)).toBe("k2");
+    expect(await decryptToken(envRotated, row.senderDkimPrivateKey!)).toBe("dkim");
   });
 });

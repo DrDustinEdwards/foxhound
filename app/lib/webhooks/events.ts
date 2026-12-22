@@ -10,6 +10,9 @@ import { detectSubscriptionChanges } from "~/lib/intelligence/subscription-chang
 import { readWinbackSequenceId } from "~/lib/recovery/winback-metadata";
 import { classifyDecline, pickDeclineCode } from "~/lib/recovery/decline";
 import { KIND_HAND_PAID_INVOICE, KIND_INVOICE } from "~/lib/recovery/payment-kind";
+import { winbackRefusal } from "~/lib/recovery/winback-offer";
+import { invoicePurchase } from "~/lib/recovery/purchase";
+import type { BillingPeriod } from "~/lib/recovery/schedule";
 import { readAccountHealth } from "~/lib/stripe/account-health";
 import { asId } from "~/lib/stripe/ids";
 import { stripeDate } from "~/lib/stripe/time";
@@ -19,13 +22,71 @@ import type { WebhookIntent } from "./intent";
 // Pure Stripe-event classification for the connected-account webhook. It makes no Stripe call: a
 // read an intent needs is the handler's.
 
-/** Stripe's card updater replaced the card details (a new expiry or number
- *  from the network). Whether the customer has a payment to retry is the
- *  processor's question. */
-function cardAutoUpdated(paymentMethod: Stripe.PaymentMethod): WebhookIntent {
-  const customerId = asId(paymentMethod.customer);
-  if (!customerId) return { kind: "ignore", reason: "no_customer" };
-  return { kind: "card_auto_updated", customerId };
+/** Stripe's name for payment_method.automatically_updated before 2020-08-27, with the same PaymentMethod payload. */
+const CARD_UPDATER_EVENTS = [
+  "payment_method.automatically_updated",
+  "payment_method.card_automatically_updated",
+];
+
+/** A card a customer's failed payments may now be charged on. */
+export interface CardChange {
+  customerId: string;
+  /** The card now in place; null when a subscription dropped its own card and falls back to the customer's. */
+  paymentMethodId: string | null;
+  /** Set when only this subscription's card changed. */
+  subscriptionId: string | null;
+}
+
+/**
+ * The card change an event reports, or null: Stripe's card updater refreshed a card, or the customer's or a
+ * subscription's default card was changed anywhere (Stripe's billing portal, the Dashboard, the merchant's own
+ * site). Stripe lists what changed in previous_attributes. Pure.
+ */
+export function cardChangeOf(event: Stripe.Event): CardChange | null {
+  if (CARD_UPDATER_EVENTS.includes(event.type)) {
+    const card = event.data.object as Stripe.PaymentMethod;
+    const customerId = asId(card.customer);
+    return customerId ? { customerId, paymentMethodId: card.id, subscriptionId: null } : null;
+  }
+  const previous = (event.data.previous_attributes ?? {}) as {
+    invoice_settings?: { default_payment_method?: unknown } | null;
+    default_payment_method?: unknown;
+  };
+  if (event.type === "customer.updated") {
+    const customer = event.data.object;
+    if (previous.invoice_settings?.default_payment_method === undefined) return null;
+    const paymentMethodId = asId(customer.invoice_settings?.default_payment_method);
+    return paymentMethodId
+      ? { customerId: customer.id, paymentMethodId, subscriptionId: null }
+      : null;
+  }
+  if (event.type === "customer.subscription.updated") {
+    const subscription = event.data.object;
+    const customerId = asId(subscription.customer);
+    if (previous.default_payment_method === undefined || !customerId) return null;
+    return {
+      customerId,
+      paymentMethodId: asId(subscription.default_payment_method),
+      subscriptionId: subscription.id,
+    };
+  }
+  return null;
+}
+
+/**
+ * The billing period of a subscription invoice, from its own lines (prorations aside), the shortest when they
+ * differ; null for any other invoice. The invoice's top-level period_end is no use here: on a renewal it is the end
+ * of the period before.
+ */
+function billingPeriodOf(invoice: Stripe.Invoice): BillingPeriod | null {
+  const periods = (invoice.lines?.data ?? [])
+    .filter((line) => line.parent?.subscription_item_details?.proration === false)
+    .map(({ period }) => ({
+      endsAt: stripeDate(period.end),
+      lengthMs: (period.end - period.start) * 1000,
+    }))
+    .filter((period) => period.lengthMs > 0);
+  return periods.sort((a, b) => a.lengthMs - b.lengthMs)[0] ?? null;
 }
 
 /** A subscription's id and customer id, or the ignore intent for the one that is missing. */
@@ -45,11 +106,8 @@ export function paidCents(pi: Stripe.PaymentIntent): number {
 
 /** Classify a verified Stripe event into the processor intent. Pure. */
 export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
-  // Stripe's name for payment_method.automatically_updated before 2020-08-27, with the same
-  // PaymentMethod payload.
-  if ((event.type as string) === "payment_method.card_automatically_updated") {
-    return cardAutoUpdated(event.data.object as Stripe.PaymentMethod);
-  }
+  // What it changes is read by cardChangeOf, for the processor.
+  if (CARD_UPDATER_EVENTS.includes(event.type)) return { kind: "ignore", reason: "card_updated" };
   switch (event.type) {
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
@@ -82,6 +140,8 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         currency: invoice.currency ?? "usd",
         declineCode,
         declineCategory: classifyDecline(declineCode),
+        billingPeriod: billingPeriodOf(invoice),
+        purchase: invoicePurchase(invoice),
       };
     }
     case "invoice.payment_succeeded": {
@@ -212,6 +272,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
             : null,
         amountCents: price?.unit_amount ?? null,
         currency: price?.currency ?? null,
+        refusal: winbackRefusal(subscription),
       };
     }
     case "checkout.session.completed": {
@@ -222,6 +283,16 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       const sequenceId = readWinbackSequenceId(session.metadata);
       if (!sequenceId) return { kind: "ignore", reason: "not_a_winback_checkout" };
       return { kind: "winback_reactivate", sequenceId };
+    }
+    case "customer.deleted": {
+      const customer = event.data.object;
+      if (!customer.id) return { kind: "ignore", reason: "no_customer" };
+      return {
+        kind: "customer_deleted",
+        customerId: customer.id,
+        customerEmail: customer.email ?? null,
+        customerName: customer.name ?? null,
+      };
     }
     case "customer.updated": {
       // The card the event carries (a legacy source), else the default payment method for the
@@ -295,12 +366,15 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         changes,
       };
     }
-    case "payment_method.automatically_updated":
-      return cardAutoUpdated(event.data.object as Stripe.PaymentMethod);
     case "invoice.marked_uncollectible": {
       const invoice = event.data.object as Stripe.Invoice;
       if (!invoice.id) return { kind: "ignore", reason: "no_invoice_id" };
-      return { kind: "stripe_gave_up", invoiceId: invoice.id };
+      return {
+        kind: "stripe_gave_up",
+        invoiceId: invoice.id,
+        billingPeriod: billingPeriodOf(invoice),
+        purchase: invoicePurchase(invoice),
+      };
     }
     case "invoice.voided": {
       const invoice = event.data.object as Stripe.Invoice;

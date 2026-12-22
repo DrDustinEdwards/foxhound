@@ -1,6 +1,8 @@
 import {
   type DeclineCategory,
   HOUR_MS,
+  MIN_FITTED_STEP_GAP_HOURS,
+  PERIOD_END_MARGIN_HOURS,
   STEP_TIMING_EMAIL_DAY14_HOURS,
   STEP_TIMING_EMAIL_DAY1_HOURS,
   STEP_TIMING_EMAIL_DAY30_HOURS,
@@ -28,6 +30,13 @@ export interface ScheduledStep {
   stepType: string;
   offsetHours: number;
 }
+
+/** A charge on a card the customer just saved (cron/new-card.ts). In no schedule: it is made when the card is. */
+export const RETRY_NEW_CARD = "retry_new_card";
+
+/** Another payment's email that asked for this one too, when no email of this payment's own was near enough to replace
+ *  (cron/due-together.ts). In no schedule. */
+export const EMAIL_LISTED = "email_listed";
 
 /** Step-type prefixes. A step is a silent retry iff it starts with `retry_`. */
 export function isRetryStep(stepType: string): boolean {
@@ -100,6 +109,37 @@ export const WIN_BACK_SCHEDULE: { stepNumber: number; offsetHours: number }[] = 
   { stepNumber: 3, offsetHours: WINBACK_STEP3_HOURS },
 ];
 
+/** The billing period behind a failed subscription invoice. */
+export interface BillingPeriod {
+  /** When a period ends and the next invoice is due. It may already have passed; the next one follows from the length. */
+  endsAt: Date;
+  lengthMs: number;
+}
+
+/** The first period end after `from`. */
+function nextPeriodEndMs(period: BillingPeriod, from: Date): number {
+  const behind = from.getTime() - period.endsAt.getTime();
+  if (behind < 0) return period.endsAt.getTime();
+  return period.endsAt.getTime() + (Math.floor(behind / period.lengthMs) + 1) * period.lengthMs;
+}
+
+/**
+ * Fit a schedule inside the time left before the next invoice, so a customer is not chased for two at once. Steps
+ * that fit keep their time. The last of those that do not are moved into what is left, evenly and at least
+ * MIN_FITTED_STEP_GAP_HOURS apart; the rest are dropped. However close the next invoice is, the steps through day 3 stay. A period longer than the schedule changes nothing.
+ */
+function fitToPeriod(schedule: ScheduledStep[], hoursLeft: number): ScheduledStep[] {
+  const end = Math.max(hoursLeft - PERIOD_END_MARGIN_HOURS, STEP_TIMING_EMAIL_DAY3_HOURS);
+  const kept = schedule.filter((s) => s.offsetHours <= end);
+  const late = schedule.slice(kept.length);
+  const last = kept.at(-1)?.offsetHours ?? 0;
+  const room = Math.min(late.length, Math.floor((end - last) / MIN_FITTED_STEP_GAP_HOURS));
+  const moved = late
+    .slice(late.length - room)
+    .map((s, i) => step(s.stepType, last + ((end - last) * (i + 1)) / room));
+  return [...kept, ...moved];
+}
+
 export interface PlanRecoveryInput {
   failedPaymentId: string;
   accountId: string;
@@ -110,6 +150,8 @@ export interface PlanRecoveryInput {
   /** failed_payments.kind, an invoice Stripe charges itself when absent. A one-time payment gets its own schedule,
    *  and any kind Foxhound may not charge a stored card for gets the category's schedule without its retries. */
   kind?: string;
+  /** The failed invoice's billing period, when it has one. */
+  billingPeriod?: BillingPeriod | null;
 }
 
 /** A recovery_steps insert row (subset of columns the planner sets). */
@@ -129,11 +171,18 @@ export function planRecoverySteps(input: PlanRecoveryInput): PlannedRecoveryStep
     : RECOVERY_SCHEDULES[input.declineCategory].filter(
         (step) => chargedByFoxhound(kind) || !isRetryStep(step.stepType),
       );
-  return schedule.map((step, i) => ({
+  const anchor = input.detectedAt;
+  const fitted = input.billingPeriod
+    ? fitToPeriod(
+        schedule,
+        (nextPeriodEndMs(input.billingPeriod, anchor) - anchor.getTime()) / HOUR_MS,
+      )
+    : schedule;
+  return fitted.map((step, i) => ({
     failedPaymentId: input.failedPaymentId,
     accountId: input.accountId,
     stepType: step.stepType,
     stepNumber: i + 1,
-    scheduledAt: new Date(input.detectedAt.getTime() + step.offsetHours * HOUR_MS),
+    scheduledAt: new Date(anchor.getTime() + step.offsetHours * HOUR_MS),
   }));
 }

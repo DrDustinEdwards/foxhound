@@ -28,6 +28,8 @@ const harness = vi.hoisted(() => ({
   seen: new Set<string>(),
   /** The invoice's status as Stripe reports it now (invoices.retrieve). */
   invoiceStatus: "open",
+  /** The invoice's subscription, as the expanded read returns it. */
+  subscriptionDescription: null as string | null,
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -58,7 +60,18 @@ vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_c
 vi.mock("~/lib/stripe/client", () => ({
   getConnectedStripe: () => ({
     invoicePayments: { list: async () => ({ data: [] }) },
-    invoices: { retrieve: async () => ({ status: harness.invoiceStatus }) },
+    invoices: {
+      retrieve: async (_id: string, params?: { expand?: string[] }) => ({
+        status: harness.invoiceStatus,
+        parent: {
+          subscription_details: {
+            subscription: params?.expand?.includes("parent.subscription_details.subscription")
+              ? { id: "sub_intake", description: harness.subscriptionDescription }
+              : "sub_intake",
+          },
+        },
+      }),
+    },
   }),
   getStripe: () => {
     throw new Error("platform stripe must not be used here");
@@ -88,6 +101,7 @@ function paymentFailed(
         customer_email: "payer@example.com",
         collection_method: "charge_automatically",
         next_payment_attempt: nextPaymentAttempt,
+        parent: { subscription_details: { subscription: "sub_intake" } },
         last_finalization_error: { decline_code: opts.declineCode ?? "insufficient_funds" },
       },
     },
@@ -320,6 +334,47 @@ describe("a closed invoice opens and keeps no dunning", () => {
     const [payment] = await payments(db);
     expect(payment.status).toBe("cancelled");
     expect((await steps(db)).every((s) => s.result === "cancelled")).toBe(true);
+  });
+});
+
+describe("what the payment was for", () => {
+  const withLines = (event: Stripe.Event): Stripe.Event => {
+    (event.data.object as unknown as { lines: unknown }).lines = {
+      data: [
+        {
+          description: "Unused time on Silver after 2 Aug 2026",
+          parent: { subscription_item_details: { proration: true } },
+          period: { start: 1, end: 2 },
+        },
+        {
+          description: "1 × Gold Plan (at $100.00 / month)",
+          parent: { subscription_item_details: { proration: false } },
+          period: { start: 1, end: 2_592_001 },
+        },
+      ],
+    };
+    return event;
+  };
+  const planName = async (db: Awaited<ReturnType<typeof seed>>) =>
+    (await db.select().from(schema.failedPayments))[0].planName;
+
+  it("is stored from the invoice's lines, and a later description of the subscription replaces it", async () => {
+    harness.subscriptionDescription = null;
+    const db = await seed();
+    await processConnectedWebhook(
+      {} as Env,
+      withLines(paymentFailed("evt_n1", 1_790_000_000)),
+      FIRST_FAILURE,
+    );
+    expect(await planName(db)).toBe("Gold Plan");
+    harness.subscriptionDescription = "Gold, billed monthly";
+    await processConnectedWebhook(
+      {} as Env,
+      withLines(paymentFailed("evt_n2", null)),
+      STRIPE_GAVE_UP_AT,
+    );
+    expect(await planName(db)).toBe("Gold, billed monthly");
+    harness.subscriptionDescription = null;
   });
 });
 

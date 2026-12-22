@@ -17,6 +17,14 @@ const EMAIL_AUTH_DOMAIN = "auth.foxhoundapp.com";
  */
 export const EMAIL_AUTH_SENDER_ADDRESS = `noreply@${EMAIL_AUTH_DOMAIN}`;
 /**
+ * Amazon SES, which delivers customer mail for a merchant's own verified domain. The region and the configuration
+ * set's name are fixed by the stack that makes them (aws/ses-sending.json).
+ */
+export const SES_REGION = "us-west-2";
+export const SES_CONFIGURATION_SET = "foxhound-merchant-mail";
+/** The header EventBridge sends SES_EVENTS_SECRET in, to /webhooks/ses. */
+export const SES_EVENTS_HEADER = "x-foxhound-ses-secret";
+/**
  * Public utility path bases for CAN-SPAM one-click unsubscribe and the hosted
  * card-update page.
  */

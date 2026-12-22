@@ -248,10 +248,15 @@ function fakeStripe(): unknown {
       return { id, url: `https://checkout.stripe.test/${id}` };
     },
     "checkout.sessions.retrieve": (id: string) => sim.sessions.get(id),
+    "paymentMethods.retrieve": (id: string) => ({
+      id,
+      card: sim.customers.get(id.replace(/^pm_|_new$/g, ""))!.card,
+    }),
     "customers.update": (id: string, params: Record<string, unknown>) => {
       sim.customerUpdates.push({ id, params });
       return { id };
     },
+    "subscriptions.retrieve": (id: string) => ({ id, status: "past_due" }),
     "subscriptions.update": (id: string, params: Record<string, unknown>) => {
       sim.subscriptionUpdates.push({ id, params });
       return { id };
@@ -501,7 +506,7 @@ describe("a pretend merchant, end to end", () => {
     expect(harness.sent.map((m) => [m.to, m.subject])).toEqual([
       ["support@foxhoundapp.com", "Foxhound recovery email failed for good"],
       ["ben@customer.test", "Two weeks since your payment failed"],
-      ["ben@customer.test", "Final notice on your account"],
+      ["ben@customer.test", "Last reminder about your payment"],
       [
         "owner@pretend.test",
         "Recovery sequence ended: $99.00 from ben@customer.test was not recovered",

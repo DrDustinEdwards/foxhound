@@ -16,8 +16,14 @@ import {
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
+import { invoiceSubscription } from "~/lib/stripe/invoice-charge";
 import { buildDeclineRefreshBatch } from "~/lib/webhooks/batches";
-import { type CardChangeVerdict, checkCardChanged, retryNeedsChangedCard } from "./card-change";
+import {
+  type CardChangeVerdict,
+  cardAttemptsUsedUp,
+  checkCardChanged,
+  retryNeedsChangedCard,
+} from "./card-change";
 import {
   decideRetryStep,
   notifySlack,
@@ -47,6 +53,12 @@ export interface RetryStepContext {
   declineCategory: string;
   /** failed_payments.network_advice_code. "do_not_try_again" stops the retry whatever the category says. */
   networkAdviceCode?: string | null;
+  /** The card the customer just saved, on a retry_new_card step: it is charged itself, whatever the last card's decline was. */
+  paymentMethodId?: string | null;
+  /** How many of the payment's retries Foxhound has already charged. */
+  chargesMade?: number;
+  /** The account's recovery switch is off (cron/due-steps.ts recoveryOff): the step ends with no charge. */
+  recoveryOff?: boolean;
 }
 
 /** Stripe idempotency key for a retry charge: stable per step, so a redelivered tick is deduped (no double charge). */
@@ -73,11 +85,16 @@ export function buildRetryAttemptPatch(db: Db, stepId: string, patch: StepStateP
   return updateUnexecutedStep(db, stepId, { ...patch, retryResult: patch.result });
 }
 
+/** Stripe's two final subscription statuses. */
+export const ENDED_SUBSCRIPTION: Stripe.Subscription.Status[] = ["canceled", "incomplete_expired"];
+
 /**
  * Read the invoice, then pay it on the connected account with the retry idempotency key, classifying the
  * outcome into a RetryAttempt. The read comes first because the invoice may have moved since planning:
  * only an open or uncollectible invoice is charged, and only once Stripe has no attempt of its own
- * scheduled (Foxhound's retries stay behind Stripe's).
+ * scheduled (Foxhound's retries stay behind Stripe's). A card the customer just saved does not wait for that
+ * attempt: once it pays the invoice, Stripe has nothing left to try. Nor is an invoice charged whose subscription has
+ * ended, which Stripe leaves open: the customer no longer has what it bills for.
  */
 export async function payInvoiceWithClient(
   stripe: Stripe,
@@ -88,13 +105,19 @@ export async function payInvoiceWithClient(
     if (current.status !== "open" && current.status !== "uncollectible") {
       return { invoiceClosedStatus: current.status ?? "unknown" };
     }
-    if (current.next_payment_attempt != null) return { stripeRetrying: true };
+    if (current.next_payment_attempt != null && !ctx.paymentMethodId)
+      return { stripeRetrying: true };
     // The backstop for every path that reaches a charge (a planned retry, a card the network updated): an invoice
     // the customer pays by hand is never charged by Foxhound, whatever card the customer has on file.
     if (current.collection_method === "send_invoice") return { handPaid: true };
+    const subscription = await invoiceSubscription(stripe, current);
+    if (subscription && ENDED_SUBSCRIPTION.includes(subscription.status)) {
+      return { subscriptionEnded: true };
+    }
+    if (await cardAttemptsUsedUp(stripe, current, ctx)) return { attemptLimit: true };
     const invoice = await stripe.invoices.pay(
       ctx.invoiceId,
-      {},
+      ctx.paymentMethodId ? { payment_method: ctx.paymentMethodId } : {},
       { idempotencyKey: retryIdempotencyKey(ctx.stepId) },
     );
     return { invoiceStatus: invoice.status ?? null };
@@ -152,7 +175,7 @@ async function defaultRecordDecline(
 async function defaultStopRecovery(env: Env, ctx: RetryStepContext, now: Date): Promise<void> {
   await executeMoneyWrite(env, {
     accountId: ctx.accountId,
-    idempotencyKey: `invoice-void-stop:${ctx.failedPaymentId}`,
+    idempotencyKey: `retry-stop:${ctx.failedPaymentId}`,
     build: (db) =>
       buildStopRecoveryBatch(db, {
         accountId: ctx.accountId,
@@ -200,12 +223,20 @@ export async function executeRetryStep(
     });
     return { action: "retry", executed: claimed, recovered: false, retryResult: skipped };
   };
-  // The card network said never to retry; a retry against that advice can cost a network fee. No charge.
-  if (ctx.networkAdviceCode === "do_not_try_again") return skip("retry_skipped_do_not_try_again");
-  // A hard decline, before any charge: an earlier retry's decline may have moved the row to a category no retry fixes.
-  if (retryCannotHelp(ctx.declineCategory)) return skip("retry_skipped_hard_decline");
-  // Expired-card guard: an unchanged (or unreadable) card ends the step with no charge.
-  if (retryNeedsChangedCard(ctx.declineCategory)) {
+  if (ctx.recoveryOff) return skip("retry_skipped_recovery_off");
+  // The card network said never to retry (a retry against that advice can cost a network fee), or the decline is a hard
+  // one, which an earlier retry's own decline may have made it. Both are about the declined card, so neither stops a
+  // card the customer saved since.
+  const cardIsDead =
+    ctx.networkAdviceCode === "do_not_try_again"
+      ? "retry_skipped_do_not_try_again"
+      : retryCannotHelp(ctx.declineCategory)
+        ? "retry_skipped_hard_decline"
+        : null;
+  if (cardIsDead && !ctx.paymentMethodId) return skip(cardIsDead);
+  // Expired-card guard, and the same for a dead card's replacement: an unchanged (or unreadable) card ends the step
+  // with no charge.
+  if (cardIsDead || retryNeedsChangedCard(ctx.declineCategory)) {
     const verdict = await checkChanged(env, ctx);
     if (verdict !== "changed") {
       return skip(
@@ -220,6 +251,12 @@ export async function executeRetryStep(
   }
   if (attempt.stripeRetrying) return skip("retry_skipped_stripe_retrying");
   if (attempt.handPaid) return skip("retry_skipped_hand_paid");
+  if (attempt.attemptLimit) return skip("retry_skipped_attempt_limit");
+  if (attempt.subscriptionEnded) {
+    const result = await skip("retry_skipped_subscription_ended");
+    if (result.executed) await stopRecovery(env, ctx, now);
+    return result;
+  }
   if (attempt.invoiceClosedStatus !== undefined) {
     const result = await skip("retry_skipped_invoice_closed");
     // A void invoice can never be paid, so recovery ends. A paid one is left to invoice.payment_succeeded.

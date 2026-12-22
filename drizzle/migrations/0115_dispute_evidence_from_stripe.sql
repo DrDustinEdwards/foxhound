@@ -1,0 +1,1 @@
+ALTER TABLE `dispute_evidence` ADD `from_stripe` integer DEFAULT false NOT NULL;

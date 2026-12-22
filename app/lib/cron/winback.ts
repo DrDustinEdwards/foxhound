@@ -1,6 +1,10 @@
 import { appOrigin } from "~/lib/app-origin";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
-import { primaryConnectionValue, senderNameOrAccountName } from "~/lib/stripe/connections.server";
+import {
+  primaryConnectionValue,
+  senderNameOrAccountName,
+  verifiedSender,
+} from "~/lib/stripe/connections.server";
 import { and, eq, isNull, lte, or } from "drizzle-orm";
 
 import type { Db } from "~/db";
@@ -24,8 +28,12 @@ import { readVoiceSamples } from "~/lib/recovery/voice-samples";
 import type { Block } from "capsomer/email";
 import { linksTo, storedCopyCarriesResubscribeLink } from "~/lib/recovery/update-link";
 import { isLastWinbackStep, WINBACK_STATUS } from "~/lib/recovery/winback";
-import { HOUR_MS } from "~/lib/constants";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { readWinbackOffer } from "~/lib/recovery/winback-offer";
+import { afterTransientFailureWith } from "~/lib/recovery/step-state";
+import { loadResubscribeTarget } from "~/lib/card-update/target.server";
+import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
+import { HOUR_MS, SEND_MAX_ATTEMPTS } from "~/lib/constants";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
 /** One tick's cap, matching the recovery tick's shape. */
 const WINBACK_SEND_LIMIT = 100;
@@ -45,9 +53,14 @@ export interface DueWinbackStep {
   planName: string | null;
   amountCents: number | null;
   notificationsEnabled: boolean | null;
+  /** The master switch (accounts.live_sends_enabled). */
+  liveSendsEnabled: boolean;
+  attemptCount: number;
   senderName: string | null;
   /** The primary connection's `reply_to_email`, for the Reply-To. */
   replyToEmail: string | null;
+  /** The primary connection's own verified sending address. */
+  sendFrom: string | null;
   cancelReason: string | null;
   /** The GENERAL brand voice. */
   brandVoice: string | null;
@@ -84,6 +97,8 @@ async function queryDueWinbackSteps(
       scheduledAt: winBackSteps.scheduledAt,
       sequenceCreatedAt: winBackSequences.createdAt,
       notificationsEnabled: accounts.winbackNotificationsEnabled,
+      liveSendsEnabled: accounts.liveSendsEnabled,
+      attemptCount: winBackSteps.attemptCount,
       brandVoice: primaryConnectionValue<string>(
         stripeConnections.brandVoice,
         winBackSequences.accountId,
@@ -96,6 +111,7 @@ async function queryDueWinbackSteps(
         primaryConnectionValue<string>(stripeConnections.senderName, winBackSequences.accountId),
         accounts.name,
       ),
+      sendFrom: primaryConnectionValue<string>(verifiedSender, winBackSequences.accountId),
       replyToEmail: primaryConnectionValue<string>(
         stripeConnections.replyToEmail,
         winBackSequences.accountId,
@@ -152,6 +168,43 @@ async function claimSequenceExhausted(db: Db, sequenceId: string, now: Date): Pr
     .where(
       and(eq(winBackSequences.id, sequenceId), eq(winBackSequences.status, WINBACK_STATUS.ACTIVE)),
     );
+}
+
+/** Asks Stripe, before an email that sells the subscription again, whether it still may be. A refusal ends the sequence;
+ *  a read that failed is tried again a few times and then given up on. */
+async function mayStillOffer(env: Env, db: Db, step: DueWinbackStep, now: Date): Promise<boolean> {
+  try {
+    const target = await loadResubscribeTarget(env, step.sequenceId, step.accountId);
+    const read = canReachConnection(target?.connection)
+      ? await readWinbackOffer(
+          await reachConnection(env, target.connection),
+          target.stripeSubscriptionId,
+        )
+      : ({ ok: false, refusal: "no_connection" } as const);
+    if (read.ok) return true;
+    await stampStep(db, step.stepId, `skipped_${read.refusal}`, now);
+    await db
+      .update(winBackSequences)
+      .set({ status: WINBACK_STATUS.RESOLVED, resolvedAt: now })
+      .where(
+        and(
+          eq(winBackSequences.id, step.sequenceId),
+          eq(winBackSequences.status, WINBACK_STATUS.ACTIVE),
+        ),
+      );
+  } catch (err) {
+    logEvent("winback_offer_read_failed", { step_id: step.stepId, error: err }, { level: "warn" });
+    await db
+      .update(winBackSteps)
+      .set(
+        afterTransientFailureWith(step.attemptCount, "Stripe could not be read", now, {
+          maxAttempts: SEND_MAX_ATTEMPTS,
+          terminalResult: "skipped_unconfirmed",
+        }),
+      )
+      .where(and(eq(winBackSteps.id, step.stepId), isNull(winBackSteps.executedAt)));
+  }
+  return false;
 }
 
 export type WinbackCopy = {
@@ -250,9 +303,15 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
   );
 
   for (const step of due) {
-    // NULL is ON.
-    if (step.notificationsEnabled === false) {
-      await stampStep(db, step.stepId, "skipped_notifications_disabled", now);
+    // Skipped, not held: a switch turned on later never mails the customers who left while it was off. For the
+    // win-back switch NULL is ON.
+    if (step.notificationsEnabled === false || !step.liveSendsEnabled) {
+      const off = step.liveSendsEnabled ? "notifications_disabled" : "recovery_off";
+      await stampStep(db, step.stepId, `skipped_${off}`, now);
+      result.skipped += 1;
+      continue;
+    }
+    if (!(await mayStillOffer(env, db, step, now))) {
       result.skipped += 1;
       continue;
     }
@@ -272,6 +331,7 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
           to: step.customerEmail,
           fromName: step.senderName,
           replyTo: step.replyToEmail,
+          sendFrom: step.sendFrom,
           subject: copy.subject,
           ...(copy.blocks ? { blocks: copy.blocks } : { bodyHtml: copy.bodyHtml }),
           footerNote: recoveryFooterNote(step.senderName, now.getUTCFullYear()),
@@ -298,11 +358,14 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
       }
       // A duplicate is a claim row an earlier run left (it sent, or may have, and died before the stamp),
       // so it is stamped like a send; leaving it due would re-select it every tick and block the sequence.
+      // Blocked here is a sandbox account, which never mails: skipped like a switch that is off, not tried every tick.
+      if (outcome.status === "blocked") {
+        await stampStep(db, step.stepId, "skipped_sends_blocked", now);
+        result.skipped += 1;
+        continue;
+      }
+      // Not stamped: a send that failed stays due and is tried again.
       if (outcome.status !== "sent" && outcome.status !== "duplicate") {
-        // NOT STAMPED, and this is where the win-back deliberately differs from
-        // the expiring-card alert. That alert stamps a blocked send because
-        // leaving it unstamped burns a Stripe call every night forever; a
-        // win-back step costs one query.
         result.skipped += 1;
         continue;
       }

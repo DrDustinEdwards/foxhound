@@ -40,6 +40,7 @@ const CLASSIFIED_EVENT_TYPES = [
   "customer.subscription.deleted",
   "checkout.session.completed",
   "customer.updated",
+  "customer.deleted",
   "customer.subscription.updated",
   "payment_method.automatically_updated",
   "invoice.marked_uncollectible",

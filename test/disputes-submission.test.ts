@@ -14,12 +14,108 @@ describe("buildStripeEvidencePayload", () => {
     ]);
     expect(payload).toEqual({ service_date: "2026-07-01" });
   });
+
+  it("sends the email log and the subscription as text, because Stripe takes customer_communication only as a file", () => {
+    expect(
+      buildStripeEvidencePayload([
+        { fieldName: "customer_communication", fieldValue: "Email (day 1) sent 2026-07-01" },
+        { fieldName: "subscription_information", fieldValue: "Subscription sub_1 status active." },
+        { fieldName: "uncategorized_text", fieldValue: "Summary." },
+        { fieldName: "receipt", fieldValue: "file_1", fromStripe: true },
+        { fieldName: "customer_name", fieldValue: "From Stripe", fromStripe: true },
+      ]),
+    ).toEqual({
+      uncategorized_text:
+        "Summary.\n\nEmails sent to the customer about this payment:\nEmail (day 1) sent 2026-07-01\n\nSubscription:\nSubscription sub_1 status active.",
+    });
+  });
 });
 
 describe("submitDisputeEvidenceWithClient", () => {
+  it("never replaces what the dispute holds at Stripe, even evidence added after the last webhook", async () => {
+    const update = vi.fn(async () => ({}));
+    const stripe = {
+      disputes: {
+        retrieve: async () => ({
+          evidence: { uncategorized_text: "The merchant's own", receipt: "file_theirs" },
+        }),
+        update,
+      },
+      files: { create: async () => ({ id: "file_ours" }) },
+    } as unknown as Stripe;
+
+    await submitDisputeEvidenceWithClient(stripe, {
+      stripeDisputeId: "dp_1",
+      evidence: { uncategorized_text: "Foxhound's", service_date: "2026-07-01" },
+      files: [
+        { name: "a.pdf", bytes: new Uint8Array([1]), contentType: "application/pdf", slot: 0 },
+      ],
+    });
+
+    expect(update).toHaveBeenCalledWith("dp_1", {
+      evidence: { service_date: "2026-07-01", service_documentation: "file_ours" },
+      submit: true,
+    });
+  });
+
+  /** A dispute holding `staged`, and what was uploaded and submitted. */
+  function disputeHolding(staged: Record<string, string>) {
+    const update = vi.fn(async () => ({}));
+    const create = vi.fn(async (params: { file: { name: string } }) => ({
+      id: `stripe_${params.file.name}`,
+    }));
+    const stripe = {
+      disputes: { retrieve: async () => ({ evidence: staged }), update },
+      files: { create },
+    } as unknown as Stripe;
+    return { stripe, create, update };
+  }
+  const file = (slot: number) => ({
+    name: `f${slot}`,
+    bytes: new Uint8Array([1]),
+    contentType: "application/pdf",
+    slot,
+  });
+
+  it("sends every file when Stripe already holds some, each in its own place while that is free", async () => {
+    const { stripe, update } = disputeHolding({ receipt: "a", shipping_documentation: "b" });
+    const result = await submitDisputeEvidenceWithClient(stripe, {
+      stripeDisputeId: "dp_1",
+      evidence: {},
+      files: [file(0), file(1), file(3)],
+    });
+    expect(result).toEqual({ ok: true });
+    expect(update).toHaveBeenCalledWith("dp_1", {
+      evidence: {
+        service_documentation: "stripe_f1",
+        customer_communication: "stripe_f3",
+        uncategorized_file: "stripe_f0",
+      },
+      submit: true,
+    });
+  });
+
+  it("submits nothing when a file has no place left, and says so", async () => {
+    const { stripe, create, update } = disputeHolding({
+      receipt: "a",
+      service_documentation: "b",
+      shipping_documentation: "c",
+      customer_communication: "d",
+    });
+    const result = await submitDisputeEvidenceWithClient(stripe, {
+      stripeDisputeId: "dp_1",
+      evidence: {},
+      files: [file(0), file(1)],
+    });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("room for 1") });
+    expect(create).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("classifies a thrown Stripe error as a clean failure, never an unhandled throw", async () => {
     const stripe = {
       disputes: {
+        retrieve: async () => ({}),
         update: async () => {
           throw new Error("evidence character limit exceeded");
         },
@@ -43,7 +139,7 @@ describe("submitDisputeEvidenceWithClient", () => {
           throw new Error("upload refused");
         },
       },
-      disputes: { update: async () => ({}) },
+      disputes: { retrieve: async () => ({}), update: async () => ({}) },
     } as unknown as Stripe;
 
     await submitDisputeEvidenceWithClient(stripe, {

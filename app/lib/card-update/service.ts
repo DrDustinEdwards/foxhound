@@ -4,6 +4,8 @@ import {
   WINBACK_SEQUENCE_METADATA_KEY,
   WINBACK_STEP_METADATA_KEY,
 } from "~/lib/recovery/winback-metadata";
+import { readWinbackOffer, type WinbackRefusal } from "~/lib/recovery/winback-offer";
+import { HOUR_MS } from "~/lib/constants";
 import {
   assertSessionBelongsToAccount,
   createSetupCheckoutSession,
@@ -50,16 +52,14 @@ export async function createCardUpdateSession(input: {
   });
 }
 
-interface FinalizeCardUpdateResult {
-  ok: boolean;
-  error?: string;
-}
+type FinalizeCardUpdateResult =
+  | { ok: true; paymentMethodId: string }
+  | { ok: false; error?: string };
 
 /**
  * Called on the success_url return: retrieves the completed setup session and
  * sets the collected payment method as the customer's default, and the
- * subscription's default if one is known, so the next recovery retry uses the
- * new card.
+ * subscription's default if one is known, so later charges use the new card.
  *
  * session_id comes from the URL, so the session must be the one THIS link made:
  * setup mode, this link's reference, this link's customer.
@@ -106,30 +106,15 @@ export async function finalizeCardUpdateSession(input: {
       default_payment_method: paymentMethodId,
     });
   }
-  return { ok: true };
-}
-
-interface ResubscribePlan {
-  priceId: string;
-  quantity: number;
-}
-
-/** Read the canceled subscription's price back off Stripe. */
-async function loadResubscribePlan(
-  stripe: Stripe,
-  subscriptionId: string,
-): Promise<ResubscribePlan | null> {
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-  const item = subscription.items?.data?.[0];
-  const priceId = typeof item?.price === "object" ? item.price?.id : undefined;
-  if (!priceId) return null;
-  return { priceId, quantity: item?.quantity ?? 1 };
+  return { ok: true, paymentMethodId };
 }
 
 /**
  * Create the Checkout Session on the CONNECTED account. Foxhound creates no
  * subscription of its own; Stripe does, on the merchant's account, when the
- * customer completes the session.
+ * customer completes the session. What the ended subscription allows is read
+ * again first (winback-offer.ts), so an old email never sells what the merchant
+ * no longer does.
  */
 export async function createResubscribeSession(input: {
   /** The connected account's client (reachConnection). */
@@ -140,10 +125,11 @@ export async function createResubscribeSession(input: {
   winBackStepNumber: number;
   successUrl: string;
   cancelUrl: string;
-}): Promise<CardUpdateSession | null> {
+}): Promise<({ ok: true } & CardUpdateSession) | { ok: false; refusal: WinbackRefusal }> {
   const { stripe } = input;
-  const plan = await loadResubscribePlan(stripe, input.subscriptionId);
-  if (!plan) return null;
+  const read = await readWinbackOffer(stripe, input.subscriptionId);
+  if (!read.ok) return read;
+  const { offer } = read;
   // The session and the subscription it creates both carry the sequence, so the webhook can tie either back.
   const metadata = {
     [WINBACK_SEQUENCE_METADATA_KEY]: input.winBackSequenceId,
@@ -152,14 +138,19 @@ export async function createResubscribeSession(input: {
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: input.customerId,
-    line_items: [{ price: plan.priceId, quantity: plan.quantity }],
+    line_items: offer.lineItems,
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
+    // The page is read once, so it stays open for a short time only.
+    expires_at: Math.floor((Date.now() + HOUR_MS) / 1000),
     metadata,
-    subscription_data: { metadata },
+    subscription_data: {
+      metadata: { ...offer.metadata, ...metadata },
+      ...(offer.description ? { description: offer.description } : {}),
+    },
   });
   if (!session.url) {
     throw new Error("stripe checkout session create returned no url");
   }
-  return { url: session.url };
+  return { ok: true, url: session.url };
 }

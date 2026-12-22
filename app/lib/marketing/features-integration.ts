@@ -27,9 +27,9 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
         product: "Platform",
       },
       {
-        name: "Cloudflare Email Service delivery",
+        name: "Email delivery",
         description:
-          "All outbound email sent through Cloudflare Email Service, behind one send module. Bounce and spam-complaint events arrive through a queue and go straight onto the suppression list.",
+          "Email goes out through Cloudflare Email Service, or through Amazon SES for a merchant sending from its own verified domain, behind one send module. Bounces and spam complaints from both go straight onto the suppression list.",
         product: "Platform",
       },
       {

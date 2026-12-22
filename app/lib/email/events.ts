@@ -1,7 +1,9 @@
-import { eq, isNull } from "drizzle-orm";
+import { eq, isNull, or } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { emailSends, emailSuppressions } from "~/db";
+
+import { isOptOutRow } from "./suppression";
 
 // Bounce/complaint handling: hard bounces and spam complaints add the recipient to email_suppressions so
 // the gate never sends to them again; a redelivered event is a no-op on the unique address. An event is
@@ -26,11 +28,56 @@ interface EmailSendingEnvelope {
   };
 }
 
+/** EventBridge's envelope around one SES event (docs.aws.amazon.com/ses/latest/dg/monitoring-eventbridge.html). */
+interface SesEnvelope {
+  source?: string;
+  id?: string;
+  detail?: {
+    eventType?: string;
+    mail?: { messageId?: string };
+    bounce?: {
+      bounceType?: string;
+      bounceSubType?: string;
+      bouncedRecipients?: { emailAddress?: string }[];
+    };
+    complaint?: {
+      complaintFeedbackType?: string;
+      complainedRecipients?: { emailAddress?: string }[];
+    };
+  };
+}
+
+/** An SES bounce or complaint, else null. Only a Permanent bounce is hard. Foxhound mails one recipient at a time, so
+ *  the first listed is the one. A "not-spam" report is someone clearing the mail, not complaining. Pure. */
+function normalizeSesEvent(raw: SesEnvelope): EmailServiceEvent | null {
+  const { eventType, mail, bounce, complaint } = raw.detail ?? {};
+  const common = { eventId: raw.id ?? "", messageId: mail?.messageId ?? null };
+  if (eventType === "Bounce" && bounce) {
+    return {
+      ...common,
+      type: bounce.bounceType === "Permanent" ? "hard_bounce" : "soft_bounce",
+      email: bounce.bouncedRecipients?.[0]?.emailAddress ?? "",
+      reason: bounce.bounceSubType ?? null,
+    };
+  }
+  if (eventType === "Complaint" && complaint) {
+    return {
+      ...common,
+      type: complaint.complaintFeedbackType === "not-spam" ? "not_spam" : "complaint",
+      email: complaint.complainedRecipients?.[0]?.emailAddress ?? "",
+      reason: null,
+    };
+  }
+  return null;
+}
+
 const ENVELOPE_PREFIX = "cf.email.sending.message.";
 
-/** A queue body (the Email Sending envelope) as an EmailServiceEvent, or null for anything else. A bounce is hard
- *  unless its bounce type says soft. Pure. */
+/** Cloudflare's queue body (the Email Sending envelope) or SES's EventBridge event as an EmailServiceEvent, or null for
+ *  anything else. A Cloudflare bounce is hard unless its bounce type says soft. Pure. */
 function normalizeEmailEvent(body: unknown): EmailServiceEvent | null {
+  const ses = (body ?? {}) as SesEnvelope;
+  if (ses.source === "aws.ses") return normalizeSesEvent(ses);
   const raw = (body ?? {}) as EmailSendingEnvelope;
   if (typeof raw.type !== "string" || !raw.type.startsWith(ENVELOPE_PREFIX) || !raw.payload) {
     return null;
@@ -74,7 +121,8 @@ async function resolveEventAccountId(db: Db, event: EmailServiceEvent): Promise<
 
 /**
  * The suppression upsert, the address stored lowercase. A duplicate address is a no-op via the unique
- * index, except a migrated row with suppressed_at NULL, which this suppresses.
+ * index, except two rows that do not stop every account, which this turns into one that does: a migrated
+ * row with suppressed_at NULL, and one account's old opt-out.
  */
 export function buildSuppressionInsert(
   db: Db,
@@ -97,7 +145,7 @@ export function buildSuppressionInsert(
         token: input.token,
         accountId: input.accountId,
       },
-      setWhere: isNull(emailSuppressions.suppressedAt),
+      setWhere: or(isNull(emailSuppressions.suppressedAt), isOptOutRow),
     });
 }
 

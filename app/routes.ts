@@ -190,6 +190,7 @@ export default [
 
   route("webhooks/stripe", "./routes/webhooks/stripe.ts"),
   route("webhooks/stripe-platform", "./routes/webhooks/stripe-platform.ts"),
+  route("webhooks/ses", "./routes/webhooks/ses.ts"),
 
   route("health", "./routes/health.ts"),
 

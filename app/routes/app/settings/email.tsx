@@ -9,55 +9,76 @@ import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
 import { accounts } from "~/db";
 import {
-  CUSTOMER_EMAILS_TOGGLE_LABEL,
+  RECOVERY_SWITCH_LABEL,
+  WINBACK_TOGGLE_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
 } from "~/lib/constants";
 import { eq } from "drizzle-orm";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { REPLY_TO_EMAIL_MAX_LENGTH } from "~/lib/settings/reply-to";
+import { UPDATE_PAGE_URL_MAX_LENGTH } from "~/lib/settings/update-page";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import { applyFeatureSettings } from "~/lib/settings/apply.server";
 import { applySenderName } from "~/lib/settings/apply-sender-voice.server";
 import { getPrimarySenderConnection } from "~/lib/settings/queries.server";
+import {
+  addSenderDomain,
+  checkSenderDomain,
+  readSenderDomain,
+  removeSenderDomain,
+  type SenderDomainResult,
+} from "~/lib/settings/sender-domain.server";
+import { sesConfig } from "~/lib/email/ses";
+import { SenderDomainCard } from "~/components/sender-domain";
 import { sendTestEmail } from "~/lib/settings/test-email.server";
 
+import { WINBACK_METADATA_KEY } from "~/lib/recovery/winback-metadata";
 import type { Route } from "./+types/email";
 import { noindexMeta } from "~/lib/seo/noindex";
-import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/email: the phone-only back link, the title and its line, one card holding Sender name, Reply-to email and the Send test email button, and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of `sender_name`; without it every recovery email's From display name fell back to "your subscription".
-// `sender_domain` has no reader and is deliberately not built. `reply_to_email` has its reader: send.ts sets Reply-To on merchant-customer email only when a valid address is saved, and none otherwise, so a reply goes to the From. It has a server-side format check and a 254-character bound (app/lib/settings/reply-to.ts).
+// THE SENDING ADDRESS (components/sender-domain.tsx, settings/sender-domain.server.ts): the merchant's own, delivered through Amazon SES once its domain is verified. `reply_to_email` has its reader: send.ts sets Reply-To on merchant-customer email only when a valid address is saved, and none otherwise, so a reply goes to the From. It has a server-side format check and a 254-character bound (app/lib/settings/reply-to.ts).
 // `sender_name` is OPTIONAL and BOUNDED AT 80: an empty box writes null and delivers through the `|| 'Support'` fallback.
 // The route's own action writes (no shared /settings/update handler).
 // THE TEST EMAIL'S OUTCOMES: "Sent! Check your inbox" or "Failed. Try again.", going back to "Send test email" after four seconds. Foxhound's send path also refuses a suppressed address, where "Try again" would not help, so that outcome says why nothing was sent.
 // THE TEST BUTTON SITS IN THE CARD BUT POSTS ITS OWN FORM, through the HTML `form` attribute: a submit button owned by the save form would be the one an Enter key in the sender name presses, and would send mail. Owned by its own ReadOnlyForm it keeps the demo refusal and works without script.
 
-// THE RECOVERY EMAILS CARD: Email customers (accounts.live_sends_enabled, off until the merchant turns it on: nothing reaches a customer before that), win-back sequences and expiring card alerts, the switches that turn emails to customers on or off. It keeps its own form and save bar, and the NULL-is-ON pair: a merchant who never touched it has both on.
+// THE RECOVERY EMAILS CARD: the master switch (accounts.live_sends_enabled, off until the merchant turns it on: no customer is emailed and no card retried before that), win-back sequences and expiring card alerts, the switches that turn emails to customers on or off. It keeps its own form and save bar, and the NULL-is-ON pair: a merchant who never touched it has both on.
 
 export const meta = noindexMeta("Email settings - Foxhound");
 
 const NULL_IS_ON = true;
 
-/** What the one-time switch does, and that it works inside the customer emails switch: with that off nothing is sent at all. */
-const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${CUSTOMER_EMAILS_TOGGLE_LABEL}" is off.`;
+const RECOVERY_SWITCH_HELP =
+  "While this is off, Foxhound records failed payments but emails no customer and retries no card. Recovery emails and retries that come due while it is off are skipped, and turning it on later does not send or charge them.";
+
+/** What the one-time switch does, and that it works inside the master switch: with that off nothing is sent at all. */
+const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${RECOVERY_SWITCH_LABEL}" is off.`;
+
+const WINBACK_HELP = `Win-back: up to three emails to a customer who chose to cancel, each with a button that starts the same plan again at the same price. Only for plans you still sell. Turn this off if a canceled plan should not be sold again; buttons already sent stop working too. To leave out one plan or subscription, set the metadata ${WINBACK_METADATA_KEY} to off on it in Stripe. Nothing is sent while "${RECOVERY_SWITCH_LABEL}" is off.`;
 
 const TEST_IDLE = "Send test email";
 const TEST_SENDING = "Sending...";
 const TEST_SENT = "Sent! Check your inbox";
 const TEST_FAILED = "Failed. Try again.";
-/** The suppressed outcome. The send path suppresses an address on an unsubscribe (suppression.ts) or a bounce or complaint event (events.ts), and on nothing else. */
+/** The suppressed outcome. The send path refuses an address after an unsubscribe from this account (suppression.ts) or a bounce or complaint event (events.ts), and on nothing else. */
 const TEST_SUPPRESSED =
   "Not sent. Your address is blocked after an unsubscribe, bounce or complaint.";
 const TEST_RESULT_MS = 4000;
 
+const UPDATE_PAGE_HELP =
+  "Your own page where a customer can change their card. Emails about a failed subscription payment or an expiring card link here instead of Foxhound's page. The new card must be saved in Stripe as the customer's or the subscription's default.";
+
 const TEST_FORM_ID = "settings-test-email";
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { auth, db } = accountScope(context);
-  const [connection, [features]] = await Promise.all([
+  const { env, auth, db } = accountScope(context);
+  const [connection, senderDomain, [features]] = await Promise.all([
     getPrimarySenderConnection(db, auth.membership.accountId),
+    readSenderDomain(db, auth.membership.accountId),
     db
       .select({
         winbackNotificationsEnabled: accounts.winbackNotificationsEnabled,
@@ -73,6 +94,9 @@ export async function loader({ context }: Route.LoaderArgs) {
     connectionId: connection?.id ?? null,
     senderName: connection?.senderName ?? "",
     replyToEmail: connection?.replyToEmail ?? "",
+    updatePageUrl: connection?.updatePageUrl ?? "",
+    senderDomain,
+    senderDomainAvailable: sesConfig(env) !== null,
     winbackNotificationsEnabled: features?.winbackNotificationsEnabled ?? NULL_IS_ON,
     expiringCardNotificationsEnabled: features?.expiringCardNotificationsEnabled ?? NULL_IS_ON,
     liveSendsEnabled: features?.liveSendsEnabled ?? false,
@@ -80,7 +104,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-type SenderField = "senderName" | "replyToEmail";
+type SenderField = "senderName" | "replyToEmail" | "updatePageUrl";
 
 interface ActionResult {
   action: string;
@@ -96,8 +120,19 @@ interface ActionResult {
 function fieldOf(error: string): SenderField | undefined {
   if (/^Sender name\b/.test(error)) return "senderName";
   if (/reply-to/i.test(error)) return "replyToEmail";
+  if (/^Update payment page\b/.test(error)) return "updatePageUrl";
   return undefined;
 }
+
+const SENDER_DOMAIN_ACTIONS: Record<
+  string,
+  ((env: Env, accountId: string, form: FormData) => Promise<SenderDomainResult>) | undefined
+> = {
+  "domain-add": (env, accountId, form) =>
+    addSenderDomain(env, accountId, form.get("senderAddress"), new Date()),
+  "domain-check": (env, accountId) => checkSenderDomain(env, accountId, new Date()),
+  "domain-remove": (env, accountId) => removeSenderDomain(env, accountId),
+};
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
@@ -111,6 +146,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         senderName: form.get("senderName"),
         // Sent only when the form carries the field (`formData.has('reply_to_email')`).
         replyToEmail: form.has("replyToEmail") ? form.get("replyToEmail") : undefined,
+        updatePageUrl: form.has("updatePageUrl") ? form.get("updatePageUrl") : undefined,
       });
     } catch (err) {
       // A failed update answers with the SaveBar sentence, not an error page. The error's message is logged through scrubText, which cuts out the bound parameters a Drizzle failure repeats (the reply-to address, the sender name), so the line carries no form values.
@@ -140,6 +176,23 @@ export async function action({ request, context }: Route.ActionArgs) {
       return data<ActionResult>({ action: intent, ok: false }, { status: 500 });
     }
     return data<ActionResult>({ action: intent, ok: true });
+  }
+
+  const domainAction = SENDER_DOMAIN_ACTIONS[intent];
+  if (domainAction) {
+    try {
+      const result = await domainAction(env, accountId, form);
+      return result.ok
+        ? data<ActionResult>({ action: intent, ok: true })
+        : data<ActionResult>({ action: intent, ok: false, error: result.error }, { status: 400 });
+    } catch (err) {
+      logEvent(
+        "sender_domain_write_failed",
+        { error: scrubText(errorMessage(err)) },
+        { level: "error" },
+      );
+      return data<ActionResult>({ action: intent, ok: false, error: SAVE_FAILED }, { status: 500 });
+    }
   }
 
   if (intent === "test-email") {
@@ -172,7 +225,7 @@ function testOutcome(result: ActionResult | undefined): string | null {
 }
 
 export default function EmailSettings({ loaderData, actionData }: Route.ComponentProps) {
-  const { connectionId, senderName, replyToEmail } = loaderData;
+  const { connectionId, senderName, replyToEmail, updatePageUrl } = loaderData;
   const result = actionData as ActionResult | undefined;
   const navigation = useNavigation();
   const pendingAction =
@@ -226,6 +279,20 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
               />
             </div>
 
+            <div className="fh-mb-6">
+              <TextField
+                announce
+                name="updatePageUrl"
+                type="url"
+                label="Update payment page (optional)"
+                help={UPDATE_PAGE_HELP}
+                defaultValue={updatePageUrl}
+                placeholder="https://yourapp.com/billing"
+                maxLength={UPDATE_PAGE_URL_MAX_LENGTH}
+                error={fieldError("updatePageUrl")}
+              />
+            </div>
+
             {/* The test button belongs to the test form below. Its words keep the button's own color: a Capsomer status inside a button measured 4.18:1 in dark. The live region repeats the outcome so it is announced. */}
             <div>
               <Button type="submit" form={TEST_FORM_ID} pending={pendingAction === "test-email"}>
@@ -246,17 +313,25 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
         />
       </DemoForm>
 
+      <SenderDomainCard
+        available={loaderData.senderDomainAvailable}
+        domain={loaderData.senderDomain}
+        pending={pendingAction}
+        error={result?.action.startsWith("domain-") ? result.error : undefined}
+      />
+
       {/* The recovery emails card. */}
       <DemoForm method="post" className="fh-email-sequence">
         <input type="hidden" name="_action" value="features" />
-        <h2 className="fh-mb-4 fh-semibold fh-text">Recovery emails</h2>
+        <h2 className="fh-mb-4 fh-semibold fh-text">Recovery</h2>
         <section className="cap-panel">
           <div className="cap-panel-body">
             <SwitchRow
               name="liveSendsEnabled"
-              label={CUSTOMER_EMAILS_TOGGLE_LABEL}
+              label={RECOVERY_SWITCH_LABEL}
               defaultChecked={loaderData.liveSendsEnabled}
             />
+            <p className="fh-mb-3 fh-tiny fh-quiet">{RECOVERY_SWITCH_HELP}</p>
             <SwitchRow
               name="oneTimeEmailsEnabled"
               label={ONE_TIME_EMAILS_TOGGLE_LABEL}
@@ -265,9 +340,10 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
             <p className="fh-mb-3 fh-tiny fh-quiet">{ONE_TIME_EMAILS_HELP}</p>
             <SwitchRow
               name="winbackNotificationsEnabled"
-              label="Win-back sequences"
+              label={WINBACK_TOGGLE_LABEL}
               defaultChecked={loaderData.winbackNotificationsEnabled}
             />
+            <p className="fh-mb-3 fh-tiny fh-quiet">{WINBACK_HELP}</p>
             <SwitchRow
               name="expiringCardNotificationsEnabled"
               label={EXPIRING_CARD_TOGGLE_LABEL}

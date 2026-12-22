@@ -1,0 +1,186 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Foxhound: customer mail from a merchant's own verified domain through Amazon SES. One configuration set, bounces and complaints delivered to Foxhound's webhook, and one IAM user that can only manage domain identities and send with that configuration set. Setup steps: aws/README.md.",
+  "Parameters": {
+    "EventsSecret": {
+      "Type": "String",
+      "NoEcho": true,
+      "MinLength": 32,
+      "AllowedPattern": "^[A-Za-z0-9]+$",
+      "Description": "The secret sent with every bounce and complaint. The same value goes into the Worker secret SES_EVENTS_SECRET."
+    },
+    "EventsUrl": {
+      "Type": "String",
+      "Default": "https://foxhoundapp.com/webhooks/ses",
+      "AllowedPattern": "^https://.+$",
+      "Description": "Foxhound's SES webhook."
+    }
+  },
+  "Rules": {
+    "OnlyUsWest2": {
+      "Assertions": [
+        {
+          "Assert": { "Fn::Equals": [{ "Ref": "AWS::Region" }, "us-west-2"] },
+          "AssertDescription": "Launch this stack in US West (Oregon), us-west-2: the Worker calls SES there."
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "ConfigurationSet": {
+      "Type": "AWS::SES::ConfigurationSet",
+      "Properties": {
+        "Name": "foxhound-merchant-mail",
+        "SuppressionOptions": { "SuppressedReasons": ["BOUNCE", "COMPLAINT"] }
+      }
+    },
+    "EventDestination": {
+      "Type": "AWS::SES::ConfigurationSetEventDestination",
+      "Properties": {
+        "ConfigurationSetName": { "Ref": "ConfigurationSet" },
+        "EventDestination": {
+          "Name": "foxhound-bounces-complaints",
+          "Enabled": true,
+          "MatchingEventTypes": ["BOUNCE", "COMPLAINT"],
+          "EventBridgeDestination": {
+            "EventBusArn": {
+              "Fn::Sub": "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:event-bus/default"
+            }
+          }
+        }
+      }
+    },
+    "WebhookConnection": {
+      "Type": "AWS::Events::Connection",
+      "Properties": {
+        "Description": "Adds Foxhound's secret header.",
+        "AuthorizationType": "API_KEY",
+        "AuthParameters": {
+          "ApiKeyAuthParameters": {
+            "ApiKeyName": "x-foxhound-ses-secret",
+            "ApiKeyValue": { "Ref": "EventsSecret" }
+          }
+        }
+      }
+    },
+    "WebhookDestination": {
+      "Type": "AWS::Events::ApiDestination",
+      "Properties": {
+        "ConnectionArn": { "Fn::GetAtt": ["WebhookConnection", "Arn"] },
+        "HttpMethod": "POST",
+        "InvocationEndpoint": { "Ref": "EventsUrl" }
+      }
+    },
+    "InvokeRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": { "Service": "events.amazonaws.com" },
+              "Action": "sts:AssumeRole",
+              "Condition": { "StringEquals": { "aws:SourceAccount": { "Ref": "AWS::AccountId" } } }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "invoke-foxhound-webhook",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "events:InvokeApiDestination",
+                  "Resource": { "Fn::GetAtt": ["WebhookDestination", "Arn"] }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "EventRule": {
+      "Type": "AWS::Events::Rule",
+      "Properties": {
+        "Description": "SES bounces and complaints on Foxhound's configuration set, to Foxhound.",
+        "EventPattern": {
+          "source": ["aws.ses"],
+          "detail": {
+            "eventType": ["Bounce", "Complaint"],
+            "mail": { "tags": { "ses:configuration-set": [{ "Ref": "ConfigurationSet" }] } }
+          }
+        },
+        "Targets": [
+          {
+            "Id": "foxhound-webhook",
+            "Arn": { "Fn::GetAtt": ["WebhookDestination", "Arn"] },
+            "RoleArn": { "Fn::GetAtt": ["InvokeRole", "Arn"] }
+          }
+        ]
+      }
+    },
+    "SenderUser": {
+      "Type": "AWS::IAM::User",
+      "Properties": {
+        "UserName": "foxhound-ses-sender",
+        "Policies": [
+          {
+            "PolicyName": "foxhound-merchant-mail",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "MerchantDomains",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ses:CreateEmailIdentity",
+                    "ses:GetEmailIdentity",
+                    "ses:DeleteEmailIdentity"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
+                  }
+                },
+                {
+                  "Sid": "SendWithThisConfigurationSet",
+                  "Effect": "Allow",
+                  "Action": "ses:SendEmail",
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSet}"
+                    }
+                  ]
+                },
+                {
+                  "Sid": "NeverFoxhoundsOwnDomains",
+                  "Effect": "Deny",
+                  "Action": "ses:*",
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/foxhoundapp.com"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*.foxhoundapp.com"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "SenderUserName": {
+      "Description": "Create this user's access key by hand (aws/README.md, step 3).",
+      "Value": { "Ref": "SenderUser" }
+    }
+  }
+}

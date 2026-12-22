@@ -7,17 +7,19 @@ import {
   isNotNull,
   isNull,
   lt,
+  not,
   notExists,
   notInArray,
   or,
   sql,
 } from "drizzle-orm";
 
-import { accounts, disputes, emailSends, emailSuppressions, getDb } from "~/db";
+import { accounts, disputes, emailSends, getDb } from "~/db";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 import { REMINDER_BANDS, reminderKey, type ReminderBucket } from "~/lib/disputes/notices";
 import { sendDisputeReminderNotice } from "~/lib/disputes/notices.server";
 import { recordOutcome } from "~/lib/engine/outcomes";
+import { addressBlocked } from "~/lib/email/suppression";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { HOUR_MS } from "~/lib/constants";
 
@@ -84,17 +86,7 @@ async function dueInBand(env: Env, now: Date, band: (typeof REMINDER_BANDS)[numb
               ),
             ),
         ),
-        notExists(
-          db
-            .select({ one: sql`1` })
-            .from(emailSuppressions)
-            .where(
-              and(
-                eq(emailSuppressions.email, accounts.notificationEmail),
-                isNotNull(emailSuppressions.suppressedAt),
-              ),
-            ),
-        ),
+        not(addressBlocked(db, accounts.notificationEmail, accounts.id)),
       ),
     )
     .orderBy(asc(disputes.evidenceDeadline))

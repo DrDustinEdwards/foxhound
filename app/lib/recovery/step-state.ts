@@ -79,6 +79,10 @@ export const EMAIL_SKIPPED_UNCONFIRMED = "email_skipped_unconfirmed";
 /** A Checkout payment's emails ended: the checkout expired and nothing is left to send the customer back to. */
 export const EMAIL_SKIPPED_CHECKOUT_CLOSED = "email_skipped_checkout_closed";
 
+/** Not sent, because the customer was asked for this payment in another payment's email (cron/due-together.ts). That
+ *  email is the one counted as sent; its opens and clicks are stamped on this step too. */
+export const EMAIL_COVERED = "email_covered";
+
 /** Why a failed one-time payment's emails never started, kept as the result of the steps it would have had. Its
  *  recipient is whatever the payer typed, so these are the guards against mailing a stranger. */
 export const EMAIL_SKIPPED_BLOCKED = "email_skipped_blocked";
@@ -92,12 +96,13 @@ export const NOT_STARTED_RESULTS: string[] = [
   EMAIL_SKIPPED_ACCOUNT_LIMIT,
 ];
 
-/** What an executed step's result reads when it did nothing: it was canceled, its send failed, or it was held
+/** What an executed step's result reads when it did nothing: it was canceled, its send failed, another email covered it, or it was held
  *  because the account's customer emails are off (every test account's are) or because of a one-time payment guard.
  *  No count of emails sent includes one. */
 export const NO_EFFECT_RESULTS: string[] = [
   "cancelled",
   "email_failed",
+  EMAIL_COVERED,
   EMAIL_SKIPPED_SENDS_OFF,
   EMAIL_SKIPPED_ONE_TIME_OFF,
   EMAIL_SKIPPED_UNCONFIRMED,
@@ -137,14 +142,21 @@ export type RetryResult =
   /** An expired card that has not changed since the decline, or whose change could not be checked. */
   | "retry_skipped_card_unchanged"
   | "retry_skipped_unverified"
-  /** The customer has a lost dispute with this account. */
+  /** The customer has a lost dispute with this account, or one still open. */
   | "retry_skipped_dispute_lost"
+  | "retry_skipped_dispute_open"
+  /** The account's recovery switch is off (accounts.live_sends_enabled), as email_skipped_sends_off. */
+  | "retry_skipped_recovery_off"
+  /** The card has been tried on this invoice as often as the card networks allow. */
+  | "retry_skipped_attempt_limit"
   /** The declined charge carried the network advice code do_not_try_again. */
   | "retry_skipped_do_not_try_again"
   /** The row's decline is one no retry can fix (fraud, revoked, unknown). */
   | "retry_skipped_hard_decline"
   /** Stripe reported the invoice paid, void or otherwise not payable when read just before the charge. */
   | "retry_skipped_invoice_closed"
+  /** The invoice's subscription has ended. */
+  | "retry_skipped_subscription_ended"
   /** Stripe still has its own attempt scheduled on the invoice. */
   | "retry_skipped_stripe_retrying"
   /** The customer pays the invoice by hand (collection_method send_invoice). */

@@ -1,5 +1,6 @@
 // "Draft response" on the dispute page: the same grounded draft intake writes, run again for a dispute that arrived
-// without one. It only fills evidence fields that are empty, so nothing the merchant wrote is ever replaced.
+// without one. It only fills evidence fields that are empty, here and at Stripe, so nothing the merchant wrote is ever
+// replaced.
 
 import { getDb } from "~/db";
 import { saveDisputeDraft } from "~/lib/disputes/queries.server";
@@ -34,7 +35,7 @@ export async function redraftDisputeEvidence(
   env: Env,
   accountId: string,
   dispute: RedraftDispute,
-  existing: { id: string; fieldName: string; fieldValue: string | null }[],
+  existing: { id: string; fieldName: string; fieldValue: string; fromStripe: boolean }[],
   now: Date,
 ): Promise<RedraftResult> {
   if (!dispute.stripeConnectionId) return "no_connection";

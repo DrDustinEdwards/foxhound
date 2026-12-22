@@ -21,7 +21,7 @@ import { buildRecoveryStepInserts } from "~/lib/engine/intake";
 import type { ResolvedAttribution } from "~/lib/recovery/attribution";
 import type { PaymentKind } from "~/lib/recovery/payment-kind";
 import { buildRecoveryBatch, type RecoveredChargeFee } from "~/lib/recovery/record-recovery";
-import { planRecoverySteps } from "~/lib/recovery/schedule";
+import { type BillingPeriod, planRecoverySteps } from "~/lib/recovery/schedule";
 import { buildStopRecoveryBatch } from "~/lib/recovery/manual-action-batches.server";
 import { planWinbackSteps, WINBACK_STATUS } from "~/lib/recovery/winback";
 
@@ -110,12 +110,16 @@ export interface IntakeBatchInput {
   subscriptionId: string | null;
   customerEmail: string;
   customerName: string | null;
+  /** What was bought, as the customer's emails name it (recovery/purchase.ts); null when Stripe holds no name. */
+  purchase: string | null;
   amountCents: number;
   currency: string;
   declineCode: string | null;
   declineCategory: DeclineCategory;
   /** What failed (failed_payments.kind). Only an invoice Stripe charges itself is planned with retries. */
   paymentKind: PaymentKind;
+  /** The invoice's billing period, which the sequence is planned inside. */
+  billingPeriod?: BillingPeriod | null;
   /** The Payment Link a checkout payment came from (failed_payments.stripe_payment_link_id). */
   paymentLinkId?: string | null;
   /** When the payment failed, per Stripe (the failure event's created time). Never moved, even when the sequence is planned later: the dashboard measures days-to-recover and failures-per-day from it. */
@@ -151,8 +155,10 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     stripeEventId: input.stripeEventId,
     stripeInvoiceId: input.invoiceId,
     stripeCustomerId: input.customerId,
+    subscriptionId: input.subscriptionId,
     customerEmail: input.customerEmail,
     customerName: input.customerName,
+    planName: input.purchase,
     amountCents: input.amountCents,
     currency: input.currency,
     declineCode: input.declineCode,
@@ -177,6 +183,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
       declineCategory: input.declineCategory,
       detectedAt: input.takenInAt,
       kind: input.paymentKind,
+      billingPeriod: input.billingPeriod,
     }),
     input.notEmailed,
   );
@@ -190,8 +197,10 @@ export interface SequenceStartBatchInput {
   declineCategory: DeclineCategory;
   /** THE SCHEDULE ANCHOR: when Stripe gave up, not when the payment first failed. */
   startedAt: Date;
-  /** Written only when known, so a promotion never erases the code intake stored. */
+  billingPeriod: BillingPeriod | null;
+  /** Written only when known, so a promotion never erases what intake stored. */
   declineCode?: string | null;
+  purchase?: string | null;
   /** Fresh charge facts from the final attempt, written when read. */
   chargeFacts?: ChargeFacts | null;
 }
@@ -209,6 +218,7 @@ export function buildSequenceStartBatch(db: Db, input: SequenceStartBatchInput):
       status: FAILED_PAYMENT_STATUS_ACTIVE,
       declineCategory: input.declineCategory,
       ...(input.declineCode ? { declineCode: input.declineCode } : {}),
+      ...(input.purchase ? { planName: input.purchase } : {}),
       ...input.chargeFacts,
     })
     .where(
@@ -225,6 +235,7 @@ export function buildSequenceStartBatch(db: Db, input: SequenceStartBatchInput):
       accountId: input.accountId,
       declineCategory: input.declineCategory,
       detectedAt: input.startedAt,
+      billingPeriod: input.billingPeriod,
     }),
   );
   return [claim, flip, ...stepInserts];

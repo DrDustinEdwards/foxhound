@@ -16,12 +16,12 @@ import {
 } from "./handler-context";
 import { resolveConnectedCustomer } from "./connected-reads";
 import { stopRecovery } from "./recovery-handlers";
+import { findWinbackSequence, resolveWinbackStep1Offset } from "./lookups";
 import {
-  findWinbackSequence,
+  cancelWaitingNewCardCharges,
   hasRecentlyResolvedFailedPayment,
   listActiveFailedPaymentIds,
-  resolveWinbackStep1Offset,
-} from "./lookups";
+} from "./subscription-payments";
 
 export async function handleWinbackReactivate(
   ctx: WebhookContext,
@@ -47,9 +47,16 @@ export async function handleWinbackStart(
   intent: IntentOf<"winback_start">,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, connectionId, claim } = ctx;
-  // 1. INVOLUNTARY CHURN. A customer whose card failed did not choose to leave, so their recovery
-  //    stops and no win-back starts.
-  const involuntaryIds = await listActiveFailedPaymentIds(env, accountId, intent.customerId);
+  const ended = {
+    accountId,
+    connectionId,
+    customerId: intent.customerId,
+    subscriptionId: intent.subscriptionId,
+  };
+  await cancelWaitingNewCardCharges(env, ended);
+  // 1. INVOLUNTARY CHURN. A customer whose card failed on this subscription did not choose to leave it, so its
+  //    recovery stops and no win-back starts.
+  const involuntaryIds = await listActiveFailedPaymentIds(env, ended);
   if (involuntaryIds.length > 0) {
     const stopped = await stopRecovery(ctx, involuntaryIds);
     return stopped.status === "applied"
@@ -57,19 +64,21 @@ export async function handleWinbackStart(
       : stopped;
   }
 
-  // 2. RECENTLY CHASED: a canceled or recovered payment resolved within
-  //    WINBACK_RECENT_RESOLVED_DAYS keeps us from chasing a customer we already chased.
+  // 2. NOT THE CUSTOMER'S CHOICE, or nothing the merchant still sells (winback-offer.ts).
+  if (intent.refusal) return claimOnly(ctx, `winback_${intent.refusal}`);
+
+  // 3. RECENTLY CHASED: a payment of this subscription canceled or recovered within
+  //    WINBACK_RECENT_RESOLVED_DAYS keeps us from chasing again for the same thing.
   const recentlyResolved = await hasRecentlyResolvedFailedPayment(
     env,
-    accountId,
-    intent.customerId,
+    ended,
     receivedAt.getTime() - WINBACK_RECENT_RESOLVED_DAYS * DAY_MS,
   );
   if (recentlyResolved) {
     return claimOnly(ctx, "recently_resolved");
   }
 
-  // 3. REPLAY GUARD: one win-back sequence per canceled subscription, ever. This SELECT is
+  // 4. REPLAY GUARD: one win-back sequence per canceled subscription, ever. This SELECT is
   //    the cheap pre-check; the real guarantee is the unique index, which
   //    makes a concurrent redelivery roll the whole batch back.
   const existing = await findWinbackSequence(env, accountId, intent.subscriptionId);
@@ -77,7 +86,7 @@ export async function handleWinbackStart(
     return claimOnly(ctx, "winback_exists");
   }
 
-  // 4. THE EMAIL GATE: a sequence with nobody to mail is three dead rows. The read is
+  // 5. THE EMAIL GATE: a sequence with nobody to mail is three dead rows. The read is
   //    best-effort, so a Stripe failure ignores rather than 500s.
   const customer = await resolveConnectedCustomer(env, connectionId, intent.customerId);
   const customerEmail = customer?.email;
@@ -85,7 +94,7 @@ export async function handleWinbackStart(
     return claimOnly(ctx, "no_customer_email");
   }
 
-  // 5. The flagged branch needs `winback_priority` in recommended_action; a customer without it
+  // 6. The flagged branch needs `winback_priority` in recommended_action; a customer without it
   // takes the unflagged 4h branch.
   const step1OffsetHours = await resolveWinbackStep1Offset(env, accountId, intent.customerId);
 

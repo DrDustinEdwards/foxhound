@@ -24,7 +24,7 @@ export const accounts = sqliteTable("accounts", {
   slackNotificationsEnabled: bool("slack_notifications_enabled"),
   digestEmail: text("digest_email"),
   billingExempt: bool("billing_exempt").notNull().default(false),
-  /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit send kill switch for customer mail. */
+  /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit kill switch for customer mail, and for charging customers' cards (cron/due-steps.ts recoveryOff). */
   liveSendsEnabled: bool("live_sends_enabled").notNull().default(false),
   /** The "Email customers about failed one-time payments" switch on /settings/email. While off, a failed one-time
    *  payment is still recorded and shown, and no email is planned for it. */
@@ -132,8 +132,24 @@ export const stripeConnections = sqliteTable(
     webhookEndpointId: text("webhook_endpoint_id"),
     createdAt: ts("created_at").notNull(),
     senderName: text("sender_name"),
+    // The merchant's own sending address and its domain, mailed through Amazon SES once the domain is verified
+    // (app/lib/settings/sender-domain.server.ts). The selector and public key are the TXT record this claim asks the
+    // merchant to publish. The private key is encrypted like the Stripe token, and is dropped once SES has verified
+    // the domain with it.
     senderDomain: text("sender_domain"),
+    senderAddress: text("sender_address"),
+    senderDkimSelector: text("sender_dkim_selector"),
+    senderDkimPublicKey: text("sender_dkim_public_key"),
+    senderDkimPrivateKey: text("sender_dkim_private_key"),
+    // "pending": the record has not been found. "proven": found, so the domain is this claim's, and SES is confirming it.
+    // "lost": it was verified and the record has since gone. Only "verified" sends from the address.
+    senderDomainStatus: text("sender_domain_status", {
+      enum: ["pending", "proven", "verified", "lost"],
+    }),
+    senderDomainClaimedAt: ts("sender_domain_claimed_at"),
     replyToEmail: text("reply_to_email"),
+    /** The merchant's own page for changing a card (settings/update-page.ts), which emails link to instead of /p/:token. */
+    updatePageUrl: text("update_page_url"),
     brandVoice: text("brand_voice"),
     brandVoiceSoft: text("brand_voice_soft"),
     brandVoiceExpired: text("brand_voice_expired"),
@@ -159,6 +175,11 @@ export const stripeConnections = sqliteTable(
     uniqueIndex("stripe_connections_live_stripe_account_mode_uq")
       .on(t.stripeUserId, t.livemode)
       .where(sql`${t.disconnectedAt} is null`),
+    // One merchant per domain once its record is found, so none can send as a domain another holds. A pending claim
+    // proves nothing and keeps nobody out.
+    uniqueIndex("stripe_connections_sender_domain_uq")
+      .on(t.senderDomain)
+      .where(sql`${t.senderDomainStatus} <> 'pending'`),
   ],
 );
 

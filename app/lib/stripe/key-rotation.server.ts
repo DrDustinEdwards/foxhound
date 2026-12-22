@@ -38,9 +38,24 @@ export async function reencryptConnectionTokens(env: Env, db: Db): Promise<Rotat
   });
 }
 
+/** The same step for the sending domains' DKIM keys still kept (app/lib/settings/sender-domain.server.ts). */
+export async function reencryptDkimKeys(env: Env, db: Db): Promise<RotationReport> {
+  const keyring = loadKeyring(env);
+  const rows = await db
+    .select({ id: stripeConnections.id, token: stripeConnections.senderDkimPrivateKey })
+    .from(stripeConnections)
+    .where(isNotNull(stripeConnections.senderDkimPrivateKey));
+  return reencryptRows(env, keyring.activeId, rows, async (id, next) => {
+    await db
+      .update(stripeConnections)
+      .set({ senderDkimPrivateKey: next })
+      .where(eq(stripeConnections.id, id));
+  });
+}
+
 /** The same step for the sealed Slack webhook URLs on accounts
  *  (app/lib/notify/slack-webhook-secret.server.ts), which share the keyring, so a
- *  rotation is finished only when both report zero failures. `connectionId` in
+ *  rotation is finished only when all three report zero failures. `connectionId` in
  *  the report carries the account id here. */
 export async function reencryptSlackWebhooks(env: Env, db: Db): Promise<RotationReport> {
   const keyring = loadKeyring(env);

@@ -5,7 +5,7 @@ import { disputeEvidence, disputes, failedPayments, recoveredPayments } from "~/
 import type { ResolvedDisputeCap } from "~/lib/billing/dispute-cap";
 import { disputeFeeCents, feeForCurrency } from "~/lib/billing/fees";
 import type { DisputeState } from "~/lib/constants";
-import type { EvidenceField } from "~/lib/disputes/evidence";
+import type { EvidenceField } from "~/lib/disputes/stripe-dispute";
 import type { DisputeContextColumns } from "~/lib/disputes/triage";
 
 import { buildWebhookClaim, type WebhookClaimInput } from "./batches";
@@ -58,6 +58,8 @@ export interface DisputeIntakeInput {
   linkedFailedPaymentId: string | null;
   /** AI-drafted evidence, grounded only in real records (app/lib/disputes/evidence.ts). */
   evidence: EvidenceField[];
+  /** What the dispute already held at Stripe. */
+  stagedEvidence: EvidenceField[];
   /** Absent on a caller that read nothing. */
   contextColumns?: DisputeContextColumns;
 }
@@ -90,13 +92,15 @@ export function buildDisputeIntakeBatch(db: Db, input: DisputeIntakeInput): Mone
       : { state: "pending_review" as const }),
     ...input.contextColumns,
   });
-  const evidenceInserts = input.evidence.map((field) =>
+  const evidenceInserts = [
+    ...input.stagedEvidence.map((field) => ({ ...field, fromStripe: true })),
+    ...input.evidence.map((field) => ({ ...field, fromStripe: false })),
+  ].map((field) =>
     db.insert(disputeEvidence).values({
       id: crypto.randomUUID(),
       disputeId: input.disputeId,
       accountId: input.accountId,
-      fieldName: field.fieldName,
-      fieldValue: field.fieldValue,
+      ...field,
       createdAt: input.createdAt,
     }),
   );

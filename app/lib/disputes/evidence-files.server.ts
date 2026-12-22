@@ -1,4 +1,16 @@
-import { and, count, eq, exists, notExists, notInArray, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  exists,
+  inArray,
+  notExists,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Db } from "~/db";
 import { countRows } from "~/db/scope";
@@ -16,6 +28,7 @@ import {
   type EvidenceFileOutcome,
   type EvidenceFileUpload,
 } from "~/lib/disputes/evidence-files";
+import type { EvidenceField } from "~/lib/disputes/stripe-dispute";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // Merchant evidence files on R2, the bucket half.
@@ -39,9 +52,9 @@ function storedContentType(object: { httpMetadata?: { contentType?: string } }):
  * True while the evidence may still change: no approval row for the dispute,
  * and the dispute is not submitted or resolved. Joined into each write.
  */
-function evidenceOpen(db: Db, accountId: string, disputeId: string) {
+function evidenceOpen(db: Db, accountId: string, dispute: SQL) {
   return and(
-    eq(disputes.id, disputeId),
+    dispute,
     eq(disputes.accountId, accountId),
     notInArray(disputes.state, [...SUBMITTED_OR_RESOLVED]),
     notExists(
@@ -49,10 +62,42 @@ function evidenceOpen(db: Db, accountId: string, disputeId: string) {
         .select({ one: sql`1` })
         .from(disputeApprovals)
         .where(
-          and(eq(disputeApprovals.disputeId, disputeId), eq(disputeApprovals.accountId, accountId)),
+          and(
+            eq(disputeApprovals.disputeId, disputes.id),
+            eq(disputeApprovals.accountId, accountId),
+          ),
         ),
     ),
   );
+}
+
+/**
+ * Bring the rows read from Stripe in line with what the dispute holds there now. Foxhound's and the merchant's own rows
+ * are untouched, so one returns to the page when the field is cleared at Stripe. `dispute` picks the
+ * dispute.
+ */
+export function buildStagedEvidenceSync(
+  db: Db,
+  input: { accountId: string; dispute: SQL; staged: EvidenceField[]; now: Date },
+): [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] {
+  const open = evidenceOpen(db, input.accountId, input.dispute);
+  return [
+    db
+      .delete(disputeEvidence)
+      .where(
+        and(
+          eq(disputeEvidence.accountId, input.accountId),
+          eq(disputeEvidence.fromStripe, true),
+          inArray(
+            disputeEvidence.disputeId,
+            db.select({ id: disputes.id }).from(disputes).where(open),
+          ),
+        ),
+      ),
+    ...input.staged.map((field) =>
+      buildEvidenceInsert(db, { ...field, now: input.now, fromStripe: true }, open),
+    ),
+  ];
 }
 
 function fileRowsOf(accountId: string, disputeId: string) {
@@ -63,13 +108,28 @@ function fileRowsOf(accountId: string, disputeId: string) {
   );
 }
 
+/** The rows that take one of the places a file can go: an upload here, or a file Stripe already holds in that place. */
+function filePlacesOf(accountId: string, disputeId: string) {
+  return and(
+    eq(disputeEvidence.disputeId, disputeId),
+    eq(disputeEvidence.accountId, accountId),
+    or(
+      eq(disputeEvidence.fieldName, EVIDENCE_FILE_FIELD),
+      and(
+        eq(disputeEvidence.fromStripe, true),
+        inArray(disputeEvidence.fieldName, [...STRIPE_FILE_SLOTS]),
+      ),
+    ),
+  );
+}
+
 /**
  * An evidence row inserted from the disputes row, so `guard` (the caller's conditions on the dispute,
  * evaluated at write time) decides whether it lands.
  */
 export function buildEvidenceInsert(
   db: Db,
-  row: { fieldName: string; fieldValue: string; now: Date },
+  row: { fieldName: string; fieldValue: string; now: Date; fromStripe?: boolean },
   guard: SQL | undefined,
 ) {
   return db.insert(disputeEvidence).select(
@@ -80,6 +140,7 @@ export function buildEvidenceInsert(
         accountId: disputes.accountId,
         fieldName: sql<string>`${row.fieldName}`.as("field_name"),
         fieldValue: sql<string>`${row.fieldValue}`.as("field_value"),
+        fromStripe: sql<boolean>`${row.fromStripe ? 1 : 0}`.as("from_stripe"),
         createdAt: sql<Date>`${row.now.getTime()}`.as("created_at"),
       })
       .from(disputes)
@@ -124,7 +185,7 @@ export async function uploadEvidenceFile(
   if (!bytesMatchType(bytes, file.type)) return "file_type_not_allowed";
 
   if (
-    (await countRows(db, disputeEvidence, fileRowsOf(input.accountId, input.disputeId))) >=
+    (await countRows(db, disputeEvidence, filePlacesOf(input.accountId, input.disputeId))) >=
     DISPUTE_EVIDENCE_MAX_FILES
   )
     return "max_files_exceeded";
@@ -144,13 +205,13 @@ export async function uploadEvidenceFile(
   const underLimit = sql`(${db
     .select({ n: count() })
     .from(disputeEvidence)
-    .where(fileRowsOf(input.accountId, input.disputeId))}) < ${DISPUTE_EVIDENCE_MAX_FILES}`;
+    .where(filePlacesOf(input.accountId, input.disputeId))}) < ${DISPUTE_EVIDENCE_MAX_FILES}`;
   let written = 0;
   try {
     const result = await buildEvidenceInsert(
       db,
       { fieldName: EVIDENCE_FILE_FIELD, fieldValue: key, now: input.now },
-      and(evidenceOpen(db, input.accountId, input.disputeId), underLimit),
+      and(evidenceOpen(db, input.accountId, eq(disputes.id, input.disputeId)), underLimit),
     );
     written = changedRows(result);
   } catch (err) {
@@ -185,7 +246,7 @@ export async function deleteEvidenceFile(
         db
           .select({ one: sql`1` })
           .from(disputes)
-          .where(evidenceOpen(db, input.accountId, input.disputeId)),
+          .where(evidenceOpen(db, input.accountId, eq(disputes.id, input.disputeId))),
       ),
     ),
   );

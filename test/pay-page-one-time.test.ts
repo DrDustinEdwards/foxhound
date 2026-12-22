@@ -123,6 +123,7 @@ const target = (kind: string, over: Record<string, unknown> = {}) => ({
   subscriptionId: null,
   invoiceId: "pi_1",
   connection,
+  merchantName: "Teamflow",
   resolved: false,
   amountCents: 4200,
   currency: "usd",
@@ -130,6 +131,7 @@ const target = (kind: string, over: Record<string, unknown> = {}) => ({
   customerEmail: "",
   ...over,
 });
+const NOTHING_TO_DO = { state: "resolved", merchantName: "Teamflow" };
 const get = (query = "") => new Request(`https://foxhoundapp.com/p/tok${query}`);
 
 beforeEach(() => {
@@ -221,18 +223,18 @@ describe("the loader for a one-time payment kind: payment", () => {
   it("thanks a customer who comes back after the webhook recorded the payment", async () => {
     for (const kind of [KIND_PAYMENT, KIND_CHECKOUT]) {
       world.target = target(kind, { resolved: true, recovered: true });
-      expect((await load("?returned=1")).data).toEqual({ state: "paid" });
+      expect((await load("?returned=1")).data).toEqual({ state: "paid", merchantName: "Teamflow" });
       // A later visit to the same link is not a return from paying.
-      expect((await load("")).data).toEqual({ state: "resolved" });
+      expect((await load("")).data).toEqual(NOTHING_TO_DO);
     }
     expect(world.stripeCalls).toEqual([]);
   });
 
   it("still says resolved on the way back when the row ended without a payment, or is not a one-time payment", async () => {
     world.target = target(KIND_PAYMENT, { resolved: true, recovered: false });
-    expect((await load("?returned=1")).data).toEqual({ state: "resolved" });
+    expect((await load("?returned=1")).data).toEqual(NOTHING_TO_DO);
     world.target = target("invoice", { resolved: true, recovered: true });
-    expect((await load("?returned=1")).data).toEqual({ state: "resolved" });
+    expect((await load("?returned=1")).data).toEqual(NOTHING_TO_DO);
   });
 
   it("says the payment was declined on the way back, and shows the paid and processing states from the live status", async () => {
@@ -518,18 +520,15 @@ describe("the tab's title", () => {
     merchantName: null,
   } as const;
 
-  it("names what the page asks for or says", () => {
-    expect(titleOf(FINISH)).toBe("Finish your payment - Foxhound");
-    expect(titleOf(PAY)).toBe("Finish your payment - Foxhound");
-    expect(titleOf({ state: "paid" })).toBe("Payment received - Foxhound");
-    expect(titleOf({ state: "ready", payInvoice: true })).toBe("Pay your invoice - Foxhound");
-    expect(titleOf({ state: "resubscribe", planName: null })).toBe(
-      "Reactivate your subscription - Foxhound",
-    );
-    expect(titleOf({ state: "ready" })).toBe("Update your payment method - Foxhound");
-    expect(titleOf({ state: "setup_failed" })).toBe("Update your payment method - Foxhound");
-    // No loader data: the loader threw.
-    expect(titleOf(undefined)).toBe("Update your payment method - Foxhound");
+  it("names what the page asks for or says, and whose page it is", () => {
+    expect(titleOf(FINISH)).toBe("Finish your payment");
+    expect(titleOf(PAY)).toBe("Finish your payment - Teamflow");
+    expect(titleOf({ state: "paid" })).toBe("Payment received");
+    expect(titleOf({ state: "ready", payInvoice: true })).toBe("Pay your invoice");
+    expect(titleOf({ state: "resubscribe", planName: null })).toBe("Reactivate your subscription");
+    expect(titleOf({ state: "ready" })).toBe("Update your payment method");
+    expect(titleOf({ state: "setup_failed" })).toBe("Update your payment method");
+    expect(titleOf(undefined), "the loader threw").toBe("Update your payment method");
   });
 
   it("is the page's own heading in every state that does not ask for a card", () => {
@@ -549,7 +548,7 @@ describe("the tab's title", () => {
       { state: "unavailable", merchantName: null },
     ];
     for (const loaded of states) {
-      const heading = titleOf(loaded).replace(/ - Foxhound$/, "");
+      const heading = titleOf(loaded).replace(/ - Teamflow$/, "");
       const html = render(loaded).replaceAll("&#x27;", "'");
       expect(html, loaded.state).toContain(`>${heading}</h1>`);
     }

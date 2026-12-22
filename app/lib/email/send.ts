@@ -9,10 +9,12 @@ import { sendEmail as send } from "@dustinedwards/site-runtime/email";
 import type { Rendered } from "capsomer/email";
 
 import { manageEmailSettingsLine, renderFoxhoundEmail } from "./templates";
+import { SES_REFUSED, sesBinding, sesConfig } from "./ses";
 import type { EmailAudience, OutboundEmailJob } from "./types";
 import { isValidReplyToEmail } from "~/lib/settings/reply-to";
 
-// The one send module: only this file touches the EMAIL binding. Every message is rendered by templates.ts
+// The one send module: only this file touches the EMAIL binding, and only this file sends through Amazon SES, the
+// delivery route for a merchant's own verified domain. Every message is rendered by templates.ts
 // on Capsomer's email component (HTML and text parts from the same content). A refused URL Foxhound
 // supplies itself throws from the render, before the binding, like the CAN-SPAM guards below.
 
@@ -25,7 +27,11 @@ function fromDisplayName(name: string | null | undefined): string {
 
 /** Build the message from a job. Pure. A merchant-customer send must carry a postal address and a
  *  one-click unsubscribe; missing either throws, so a non-compliant send never reaches the binding. */
-export function buildEmailMessage(job: OutboundEmailJob, baseUrl: string): EmailSendMessage {
+export function buildEmailMessage(
+  job: OutboundEmailJob,
+  baseUrl: string,
+  fromAddress: string = EMAIL_FROM_ADDRESS,
+): EmailSendMessage {
   // Fail closed: an absent audience is the customer case, so it gets the CAN-SPAM guard.
   const audience: EmailAudience = job.audience ?? "customer";
 
@@ -68,7 +74,7 @@ export function buildEmailMessage(job: OutboundEmailJob, baseUrl: string): Email
   );
   const message: EmailSendMessage = {
     // Structured, so a name like "Acme (US)" reaches the binding as a name, never parsed as an address.
-    from: { email: EMAIL_FROM_ADDRESS, name: fromName },
+    from: { email: fromAddress, name: fromName },
     to: job.to,
     subject: rendered.subject,
     html: rendered.html,
@@ -89,8 +95,18 @@ export function buildEmailMessage(job: OutboundEmailJob, baseUrl: string): Email
   return message;
 }
 
-/** Send one message through the Email Service binding. Throws when not sent. Returns the message id,
- *  which bounce events carry as payload.messageId (events.ts). */
+/** The address the job's mail goes from: the merchant's own while SES is set up, else Foxhound's. Only customer mail and
+ *  its previews carry a `sendFrom`; platform mail to a merchant is always Foxhound's. */
+export function jobFromAddress(env: Env, job: OutboundEmailJob): string {
+  const audience = job.audience ?? "customer";
+  const own = audience === "customer" || audience === "preview" ? job.sendFrom : null;
+  return own && sesConfig(env) ? own : EMAIL_FROM_ADDRESS;
+}
+
+/** Send one message: through Amazon SES from the merchant's own address when the job has one, else through the Email
+ *  Service binding. Mail SES refuses (the domain's verification lapsed, the account is paused) goes out from
+ *  Foxhound's address in the same call; a timeout or a 5xx does not, since SES may have sent it. Throws when not sent.
+ *  Returns the message id, which bounce events carry (events.ts). */
 export async function sendJobEmail(
   env: Env,
   job: OutboundEmailJob,
@@ -99,6 +115,15 @@ export async function sendJobEmail(
     throw new Error("EMAIL binding is not configured");
   }
   const baseUrl = appOrigin(env);
+  const ses = sesConfig(env);
+  const from = jobFromAddress(env, job);
+  if (ses && from !== EMAIL_FROM_ADDRESS) {
+    const own = await send(sesBinding(ses), buildEmailMessage(job, baseUrl, from), {
+      secrets: job.redact,
+    });
+    if (own.sent) return { providerMessageId: own.messageId };
+    if (own.code !== SES_REFUSED) throw new Error(own.error);
+  }
   const sent = await send(env.EMAIL, buildEmailMessage(job, baseUrl), { secrets: job.redact });
   if (!sent.sent) throw new Error(sent.error);
   return { providerMessageId: sent.messageId };

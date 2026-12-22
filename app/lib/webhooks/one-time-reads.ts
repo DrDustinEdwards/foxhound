@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 
 import { resolveCheckoutDestination } from "~/lib/card-update/checkout-destination";
 import { CLOSED_STATUSES } from "~/lib/card-update/payment-intent-state";
+import { purchaseName } from "~/lib/recovery/purchase";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { KIND_CHECKOUT, KIND_PAYMENT, type PaymentKind } from "~/lib/recovery/payment-kind";
 import { asId } from "~/lib/stripe/ids";
@@ -40,6 +41,8 @@ type OneTimeFailure =
       customerId: string | null;
       email: string | null;
       name: string | null;
+      /** What the Checkout Session sold; null for a payment made without one, which names nothing for the customer. */
+      purchase: string | null;
       decline: DeclineFacts | null;
       /** Stripe itself refused the attempt (Radar or a block rule): no bank ever saw it. */
       blocked: boolean;
@@ -97,6 +100,7 @@ export async function readOneTimeFailure(
   const sessions = await stripe.checkout.sessions.list({
     payment_intent: intent.paymentIntentId,
     limit: 1,
+    expand: ["data.line_items"],
   });
   const session = sessions.data[0] ?? null;
   if (canceled && !(await canceledButPayable(stripe, paymentIntent, session, now))) {
@@ -126,6 +130,7 @@ export async function readOneTimeFailure(
     customerId,
     email,
     name,
+    purchase: purchaseName({ lines: session?.line_items?.data.map((line) => line.description) }),
     decline: charge ? declineFactsOf(paymentIntent, charge) : null,
     blocked: charge?.outcome?.type === "blocked",
   };

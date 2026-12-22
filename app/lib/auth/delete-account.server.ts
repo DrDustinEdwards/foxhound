@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
@@ -26,6 +26,7 @@ import {
   revokeDisconnectedGrants,
 } from "~/lib/stripe/deauthorize-retry.server";
 import { MEMBER_ROLE, MEMBER_STATUS } from "./roles";
+import { dropIdentities } from "~/lib/settings/sender-domain.server";
 import { buildAccountScrubStatements } from "./account-scrub.server";
 
 // What deleting a person does to each account they own:
@@ -50,6 +51,7 @@ type DeletionBatch = [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
 interface DeletedConnection {
   id: string;
   stripeUserId: string;
+  senderDomain: string | null;
 }
 
 interface DeletionPlan {
@@ -93,7 +95,14 @@ async function readDeletionPlan(db: Db, userId: string): Promise<DeletionPlan | 
     ownedAccountIds.length === 0
       ? []
       : await db
-          .select({ id: stripeConnections.id, stripeUserId: stripeConnections.stripeUserId })
+          .select({
+            id: stripeConnections.id,
+            stripeUserId: stripeConnections.stripeUserId,
+            // Only a proven claim: its SES identity is this account's to delete.
+            senderDomain: sql<
+              string | null
+            >`case when ${stripeConnections.senderDomainStatus} <> 'pending' then ${stripeConnections.senderDomain} end`,
+          })
           .from(stripeConnections)
           .where(
             and(
@@ -281,6 +290,10 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
         await clearAccountEvidenceFiles(env, accountId, deps.deleteEvidenceFiles);
       }
       toClear.delete(deleted.id);
+      await dropIdentities(
+        env,
+        connections.flatMap((c) => c.senderDomain ?? []),
+      );
       const failures = await revokeDisconnectedGrants(env, connections, new Date(), deauthorize);
       for (const failure of failures) {
         // Nobody is signed in to see this once the account is gone, so the

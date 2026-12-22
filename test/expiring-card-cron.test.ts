@@ -205,6 +205,25 @@ describe("the send", () => {
       .run(id, ACCOUNT);
   }
 
+  it.each([
+    ["Foxhound's page", null, "https://foxhoundapp.test/p/"],
+    [
+      "the merchant's own page when they set one",
+      "https://acme.example/billing",
+      "https://acme.example/billing",
+    ],
+  ])("links %s", async (_label, page, link) => {
+    seedAccount({ enabled: null });
+    sqlite.prepare("UPDATE stripe_connections SET update_page_url = ?").run(page);
+    await seedCandidate();
+
+    await sendExpiringCardAlerts(env, NOW);
+
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.sent[0].html).toContain(`href="${link}`);
+    expect(harness.sent[0].html.includes("/p/")).toBe(page === null);
+  });
+
   it("the outcome is recorded on a send", async () => {
     seedAccount({ enabled: null });
     await seedCandidate();

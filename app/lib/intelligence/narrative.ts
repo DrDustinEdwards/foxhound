@@ -165,21 +165,24 @@ export function writeIntelligenceNarrative(facts: NarrativeFacts): NarrativeResu
   };
 }
 
+/** The names to replace in a narrative, longest first so a name inside a longer one is not half-replaced. A
+ *  one-character name is skipped: it identifies nobody and would mangle the sentence. */
+export function replaceableNames(names: readonly string[]): string[] {
+  return [...new Set(names.map((name) => name.trim()))]
+    .filter((name) => name.length > 1)
+    .sort((a, b) => b.length - a.length);
+}
+
 /** A stored narrative with every customer's name replaced by their Stripe customer id, for an agent
  *  (agent tools carry no customer name). The field redactor cannot see into text, and an older stored report may
- *  name customers anywhere, so every name the account holds is replaced, longest first so a name inside a longer
- *  one is not half-replaced. A one-character name is skipped: it identifies nobody and would mangle the sentence. */
+ *  name customers anywhere, so every name the account holds is replaced. */
 export function narrativeWithCustomerIds(
   narrative: string,
   customers: readonly { stripeCustomerId: string; customerName: string | null }[],
 ): string {
-  const named = customers
-    .filter(
-      (c): c is { stripeCustomerId: string; customerName: string } =>
-        (c.customerName?.trim().length ?? 0) > 1,
-    )
-    .sort((a, b) => b.customerName.length - a.customerName.length);
+  const idOf = new Map(customers.map((c) => [c.customerName?.trim() ?? "", c.stripeCustomerId]));
   let text = narrative;
-  for (const c of named) text = text.split(c.customerName.trim()).join(c.stripeCustomerId);
+  for (const name of replaceableNames([...idOf.keys()]))
+    text = text.split(name).join(idOf.get(name)!);
   return text;
 }

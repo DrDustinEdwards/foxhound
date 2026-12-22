@@ -529,6 +529,7 @@ function recordingStripe() {
       },
     },
     disputes: {
+      retrieve: async () => ({ evidence: {} }),
       update: async (id: string, params: { evidence: Record<string, string>; submit: boolean }) => {
         updates.push({ id, params });
         return {};

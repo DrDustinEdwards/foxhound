@@ -47,6 +47,10 @@ export interface RetryAttempt {
   stripeRetrying?: boolean;
   /** Not charged: the customer pays this invoice by hand, so no stored card is Foxhound's to charge. */
   handPaid?: boolean;
+  /** Not charged: the card has already been tried MAX_CARD_ATTEMPTS_PER_INVOICE times on this invoice. */
+  attemptLimit?: boolean;
+  /** Not charged: the invoice's subscription has ended. */
+  subscriptionEnded?: boolean;
 }
 
 export interface RetryStepDecision {

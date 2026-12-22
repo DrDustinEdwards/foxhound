@@ -9,6 +9,7 @@ import {
   stripeConnections,
   winBackSequences,
 } from "~/db";
+import { FAILED_PAYMENT_STATUS_CANCELLED } from "~/lib/constants";
 import { listActiveConnections, senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
@@ -49,6 +50,8 @@ export interface CardUpdateTarget {
   connection: ConnectionCandidate | null;
   /** Whose payment this is, as their emails name them. */
   merchantName: string | null;
+  /** What the failed payment was for (failed_payments.plan_name), when Stripe named it. */
+  purchase?: string | null;
   resolved: boolean;
   /** The failed payment was paid. Absent for an alert, which has no payment. */
   recovered?: boolean;
@@ -115,7 +118,10 @@ interface ResubscribeTarget {
   stripeCustomerId: string;
   stripeSubscriptionId: string;
   planName: string | null;
+  merchantName: string | null;
   status: string;
+  /** The merchant's switch for win-back emails. Off, the links already sent stop working too. */
+  enabled: boolean;
   connection: ConnectionCandidate | null;
 }
 
@@ -133,9 +139,13 @@ export async function loadResubscribeTarget(
         stripeSubscriptionId: winBackSequences.stripeSubscriptionId,
         planName: winBackSequences.planName,
         status: winBackSequences.status,
+        enabled: accounts.winbackNotificationsEnabled,
         stripeConnectionId: winBackSequences.stripeConnectionId,
+        merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
       })
       .from(winBackSequences)
+      .innerJoin(accounts, eq(accounts.id, winBackSequences.accountId))
+      .leftJoin(stripeConnections, eq(stripeConnections.id, winBackSequences.stripeConnectionId))
       .where(and(eq(winBackSequences.id, sequenceId), eq(winBackSequences.accountId, accountId)))
       .limit(1),
   );
@@ -146,7 +156,9 @@ export async function loadResubscribeTarget(
     stripeCustomerId: sequence.stripeCustomerId,
     stripeSubscriptionId: sequence.stripeSubscriptionId,
     planName: sequence.planName,
+    merchantName: sequence.merchantName,
     status: sequence.status,
+    enabled: sequence.enabled !== false,
     connection,
   };
 }
@@ -170,6 +182,7 @@ export async function resolveTarget(
           amountCents: failedPayments.amountCents,
           currency: failedPayments.currency,
           kind: failedPayments.kind,
+          purchase: failedPayments.planName,
           customerEmail: failedPayments.customerEmail,
           stripeConnectionId: failedPayments.stripeConnectionId,
           merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
@@ -191,7 +204,9 @@ export async function resolveTarget(
       invoiceId: failedPayment.stripeInvoiceId,
       connection,
       merchantName: failedPayment.merchantName,
-      resolved: failedPayment.status !== "active",
+      purchase: failedPayment.purchase,
+      // Paid or stopped. A sequence that ran out leaves the payment still owed, and its last link still works.
+      resolved: ["recovered", FAILED_PAYMENT_STATUS_CANCELLED].includes(failedPayment.status),
       recovered: failedPayment.status === "recovered",
       amountCents: failedPayment.amountCents,
       currency: failedPayment.currency,

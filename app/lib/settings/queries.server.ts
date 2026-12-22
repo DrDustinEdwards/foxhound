@@ -5,6 +5,7 @@ import { accounts, stripeConnections } from "~/db";
 import {
   activeConnectionWhere,
   activePrimaryConnectionWhere,
+  verifiedSender,
 } from "~/lib/stripe/connections.server";
 
 type AccountRow = typeof accounts.$inferSelect;
@@ -66,6 +67,10 @@ interface SenderSettingsConnection {
   senderName: string | null;
   /** `reply_to_email`, the Reply-To on customer mail. */
   replyToEmail: string | null;
+  /** `update_page_url`, the merchant's own page for changing a card. */
+  updatePageUrl: string | null;
+  /** The verified sending address, or null: mail then goes from Foxhound's. */
+  sendFrom: string | null;
 }
 
 /** The account's PRIMARY live connection and its sender name, or null. */
@@ -78,6 +83,8 @@ export async function getPrimarySenderConnection(
       id: stripeConnections.id,
       senderName: stripeConnections.senderName,
       replyToEmail: stripeConnections.replyToEmail,
+      updatePageUrl: stripeConnections.updatePageUrl,
+      sendFrom: verifiedSender,
     })
     .from(stripeConnections)
     .where(activePrimaryConnectionWhere(accountId))

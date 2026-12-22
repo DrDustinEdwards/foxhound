@@ -63,7 +63,7 @@ export const policy = privacyPolicy({
       id: "email",
       title: "Emails Foxhound sends for you",
       blocks: [
-        "Foxhound sends recovery and win-back emails to your customers on your behalf, from Cloudflare's email service. When someone opens one or clicks a link in it, Foxhound records the open or the click through its own link and image, not through a third-party tracking service.",
+        "Foxhound sends recovery and win-back emails to your customers on your behalf, from Cloudflare's email service, or through Amazon SES if you set up your own sending address. When someone opens one or clicks a link in it, Foxhound records the open or the click through its own link and image, not through a third-party tracking service.",
       ],
     },
     {

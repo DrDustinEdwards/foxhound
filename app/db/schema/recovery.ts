@@ -34,6 +34,7 @@ export const failedPayments = sqliteTable(
     processorPaymentId: text("processor_payment_id"),
     processorCustomerId: text("processor_customer_id"),
     subscriptionStart: ts("subscription_start"),
+    /** The invoice's subscription, null when it has none. A subscription that ends stops only its own payments. */
     subscriptionId: text("subscription_id"),
     customerAgeDays: integer("customer_age_days"),
     accountId: accountRef(),
@@ -60,6 +61,22 @@ export const failedPayments = sqliteTable(
       .on(t.accountId, t.stripeInvoiceId)
       .where(sql`${t.status} = 'active'`),
   ],
+);
+
+/** A Stripe customer the merchant deleted, by id alone. Their personal data is erased here when it happens
+ *  (webhooks/customer-deleted.ts), and an event that arrives late must not write it back. */
+export const deletedCustomers = sqliteTable(
+  "deleted_customers",
+  {
+    id: id(),
+    accountId: accountRef(),
+    stripeCustomerId: text("stripe_customer_id").notNull(),
+    deletedAt: ts("deleted_at").notNull(),
+    /** How far the account's stored Stripe events have been scrubbed of them, by webhook_events rowid; null once all
+     *  have (webhooks/deleted-customer-events.ts). */
+    eventsScrubCursor: integer("events_scrub_cursor").default(0),
+  },
+  (t) => [uniqueIndex("deleted_customers_account_customer_uq").on(t.accountId, t.stripeCustomerId)],
 );
 
 /** The columns a recovery step and a win-back step share: when it runs and ran,
@@ -97,12 +114,20 @@ export const recoverySteps = sqliteTable(
     retryResult: text("retry_result"),
     abVariant: text("ab_variant"),
     customBody: text("custom_body"),
+    /** The payment method a retry_new_card step charges (cron/new-card.ts). Null on every scheduled step, which charges the default. */
+    paymentMethodId: text("payment_method_id"),
     accountId: accountRef(),
     attemptCount: integer("attempt_count").notNull().default(0),
     lastAttemptError: text("last_attempt_error"),
     nextRetryAt: ts("next_retry_at"),
+    /** Set when this payment was listed in ANOTHER payment's email (cron/due-together.ts): that email's step. An open or
+     *  click of the email is stamped on both, because it asked for both payments. */
+    sentWithStepId: text("sent_with_step_id"),
   },
   (t) => [
+    index("recovery_steps_sent_with_idx")
+      .on(t.sentWithStepId)
+      .where(sql`${t.sentWithStepId} is not null`),
     index("recovery_steps_account_idx").on(t.accountId),
     index("recovery_steps_failed_payment_idx").on(t.failedPaymentId),
   ],

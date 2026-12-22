@@ -88,7 +88,7 @@ describe("account deletion: the fee survives", () => {
 });
 
 describe("account deletion: email suppressions", () => {
-  it("keeps a suppressed address, cut loose from the account, and drops rows that suppress nothing", async () => {
+  it("keeps a bounced address cut loose from the account and an opt-out with it, and drops rows that suppress nothing", async () => {
     const { me } = await seedBoth();
     await db.insert(schema.emailSuppressions).values([
       {
@@ -98,17 +98,30 @@ describe("account deletion: email suppressions", () => {
         suppressedAt: NOW,
         reason: "unsubscribe",
       },
+      {
+        email: "bounced@example.com",
+        token: "tok_3",
+        accountId: me.accountId,
+        suppressedAt: NOW,
+        reason: "hard_bounce",
+      },
       { email: "never@example.com", token: "tok_2", accountId: me.accountId, suppressedAt: null },
     ]);
 
     await deleteUserAccountLocal(db, me.userId, NOW);
 
     const rows = (await db.select().from(schema.emailSuppressions)).filter((r) =>
-      ["opted-out@example.com", "never@example.com"].includes(r.email),
+      ["opted-out@example.com", "bounced@example.com", "never@example.com"].includes(r.email),
     );
-    expect(rows.map((r) => r.email)).toEqual(["opted-out@example.com"]);
-    expect(rows[0]).toMatchObject({ accountId: null, token: "", reason: "unsubscribe" });
-    expect(rows[0].suppressedAt).toEqual(NOW);
+    const byEmail = Object.fromEntries(rows.map((r) => [r.email, r]));
+    expect(Object.keys(byEmail).sort()).toEqual(["bounced@example.com", "opted-out@example.com"]);
+    expect(byEmail["bounced@example.com"]).toMatchObject({ accountId: null, token: "" });
+    expect(byEmail["opted-out@example.com"]).toMatchObject({
+      accountId: me.accountId,
+      token: "",
+      reason: "unsubscribe",
+      suppressedAt: NOW,
+    });
   });
 });
 

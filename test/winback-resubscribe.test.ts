@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { canceledSubscription, livePrice } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // /p/:token resubscribe mode: a click creates exactly one Checkout Session on the connected account with
@@ -15,6 +16,8 @@ const harness = vi.hoisted(() => ({
   sessionsCreated: [] as Record<string, unknown>[],
   subscriptionsRetrieved: [] as string[],
   subscription: null as unknown,
+  current: [] as unknown[],
+  lastCharge: { id: "ch_last", refunded: false, disputed: false },
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -43,7 +46,14 @@ vi.mock("~/lib/stripe/client", () => {
         if (!harness.subscription) throw new Error("no such subscription");
         return harness.subscription;
       },
+      list: async () => ({ data: harness.current }),
     },
+    invoicePayments: {
+      list: async function* () {
+        yield { created: 1, payment: { payment_intent: "pi_last" } };
+      },
+    },
+    paymentIntents: { retrieve: async () => ({ latest_charge: harness.lastCharge }) },
   };
   return {
     getConnectedStripe: (accessToken: string) => {
@@ -81,9 +91,14 @@ beforeEach(() => {
   harness.platformClientCalls = 0;
   harness.sessionsCreated = [];
   harness.subscriptionsRetrieved = [];
-  harness.subscription = {
-    items: { data: [{ price: { id: "price_pro" }, quantity: 3 }] },
-  };
+  harness.subscription = canceledSubscription({
+    latest_invoice: "in_last",
+    metadata: { order_id: "order_7" },
+    description: "The Tuesday club",
+    items: { data: [{ price: livePrice(), quantity: 3 }] },
+  });
+  harness.current = [];
+  harness.lastCharge = { id: "ch_last", refunded: false, disputed: false };
   seedAccount(ACCOUNT);
 });
 
@@ -219,8 +234,10 @@ describe("the click creates exactly one Checkout Session", () => {
     expect(harness.subscriptionsRetrieved).toEqual(["sub_dead"]);
     expect(params.line_items).toEqual([{ price: "price_pro", quantity: 3 }]);
     expect(params.metadata).toEqual({ win_back_sequence_id: "wb_1", win_back_step_number: "3" });
+    // The merchant's own metadata and description come along, so its system knows what this is for.
     expect(params.subscription_data).toEqual({
-      metadata: { win_back_sequence_id: "wb_1", win_back_step_number: "3" },
+      metadata: { order_id: "order_7", win_back_sequence_id: "wb_1", win_back_step_number: "3" },
+      description: "The Tuesday club",
     });
     expect(params.success_url).toBe(`https://foxhoundapp.test/p/${token}?done=1`);
     expect(params.cancel_url).toBe(`https://foxhoundapp.test/p/${token}`);
@@ -243,7 +260,7 @@ describe("the click creates exactly one Checkout Session", () => {
 
   it("a subscription whose price cannot be read refuses, and creates no session", async () => {
     seedSequence();
-    harness.subscription = { items: { data: [] } };
+    harness.subscription = canceledSubscription({ items: { data: [] } });
 
     const res = (await post(await resubscribeToken())) as unknown as {
       data: { error: string };
@@ -265,18 +282,85 @@ describe("the click creates exactly one Checkout Session", () => {
   });
 });
 
-describe("sequences that must not reach Stripe", () => {
-  it.each(["reactivated", "resolved"])(
-    "a %s sequence renders already-handled and creates no session",
-    async (status) => {
-      seedSequence({ status });
-      const token = await resubscribeToken();
+describe("what changed since the email was sent stops the sale", () => {
+  it.each([
+    [
+      "the price was archived",
+      () => {
+        harness.subscription = canceledSubscription({
+          items: { data: [{ price: livePrice({ active: false }), quantity: 1 }] },
+        });
+      },
+      "no longer available",
+    ],
+    [
+      "the last payment was refunded",
+      () => {
+        harness.lastCharge.refunded = true;
+      },
+      "no longer available",
+    ],
+    [
+      "the customer was deleted",
+      () => {
+        harness.subscription = canceledSubscription({ customer: { id: "cus_1", deleted: true } });
+      },
+      "no longer available",
+    ],
+    [
+      "the customer already has the plan again",
+      () => {
+        harness.current = [{ id: "sub_new" }];
+      },
+      "already have this subscription",
+    ],
+  ])("%s", async (_label, change, message) => {
+    seedSequence();
+    change();
+    expect(JSON.stringify(await post(await resubscribeToken()))).toContain(message);
+    expect(harness.sessionsCreated).toEqual([]);
+  });
 
-      expect(await load(token)).toEqual({ state: "handled" });
-      await post(token);
-      expect(harness.sessionsCreated).toEqual([]);
-    },
-  );
+  it("the merchant turned win-back off", async () => {
+    seedSequence();
+    sqlite.prepare("UPDATE accounts SET winback_notifications_enabled = 0").run();
+    const token = await resubscribeToken();
+    expect(await load(token)).toEqual({ state: "ended", merchantName: "Acme" });
+    await post(token);
+    expect(harness.subscriptionsRetrieved).toEqual([]);
+    expect(harness.sessionsCreated).toEqual([]);
+  });
+
+  it("sells every item, and a metered one without a quantity", async () => {
+    seedSequence();
+    harness.subscription = canceledSubscription({
+      items: {
+        data: [
+          { price: livePrice(), quantity: 2 },
+          { price: livePrice({ id: "price_usage", recurring: { usage_type: "metered" } }) },
+        ],
+      },
+    });
+    await post(await resubscribeToken());
+    expect(harness.sessionsCreated[0].line_items).toEqual([
+      { price: "price_pro", quantity: 2 },
+      { price: "price_usage" },
+    ]);
+  });
+});
+
+describe("sequences that must not reach Stripe", () => {
+  it.each([
+    ["reactivated", "handled"],
+    ["resolved", "ended"],
+  ])("a %s sequence renders %s and creates no session", async (status, state) => {
+    seedSequence({ status });
+    const token = await resubscribeToken();
+
+    expect(await load(token)).toEqual({ state, merchantName: "Acme" });
+    await post(token);
+    expect(harness.sessionsCreated).toEqual([]);
+  });
 
   it("a demo account refuses at the Stripe-call gate", async () => {
     seedAccount("demo_teamflow", "c_demo");

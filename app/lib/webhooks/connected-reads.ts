@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { eq } from "drizzle-orm";
 import { getDb, stripeConnections } from "~/db";
 import { pickDeclineCode } from "~/lib/recovery/decline";
+import { purchaseName } from "~/lib/recovery/purchase";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
 import { stripeForConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
@@ -85,14 +86,25 @@ export interface DeclineFacts extends ChargeFacts {
   declineCode: string | null;
 }
 
-/** What intake reads from Stripe about a failure; either is null when it could not be read. */
+/** What intake reads from Stripe about a failure; each is null when it could not be read. */
 export interface FailureFacts {
   decline: DeclineFacts | null;
   /** The invoice's status now: a late or redelivered payment_failed carries it as it was then. */
   invoiceStatus: string | null;
+  /** The subscription's own description, when the merchant wrote one. */
+  purchase: string | null;
 }
 
-/** The decline facts of an invoice's latest charge and its current status. Each half is null on any failure (logged): intake is never blocked by a read. */
+/** The subscription behind an invoice, expanded with the invoice so the one read serves both. */
+const INVOICE_SUBSCRIPTION = "parent.subscription_details.subscription";
+
+function subscriptionPurchase(invoice: Stripe.Invoice): string | null {
+  const subscription = invoice.parent?.subscription_details?.subscription;
+  if (!subscription || typeof subscription === "string") return null;
+  return purchaseName({ subscriptionDescription: subscription.description });
+}
+
+/** The decline facts of an invoice's latest charge, its current status and its subscription's name. Each is null on any failure (logged): intake is never blocked by a read. */
 export async function resolveFailureFacts(
   env: Env,
   connectionId: string,
@@ -103,16 +115,19 @@ export async function resolveFailureFacts(
     stripe = await connectedStripeFor(env, connectionId);
   } catch (err) {
     console.error("intake connection read failed:", errorMessage(err));
-    return { decline: null, invoiceStatus: null };
+    return { decline: null, invoiceStatus: null, purchase: null };
   }
-  if (!stripe) return { decline: null, invoiceStatus: null };
+  if (!stripe) return { decline: null, invoiceStatus: null, purchase: null };
   let invoiceStatus: string | null = null;
+  let purchase: string | null = null;
   try {
-    invoiceStatus = (await stripe.invoices.retrieve(invoiceId)).status ?? null;
+    const invoice = await stripe.invoices.retrieve(invoiceId, { expand: [INVOICE_SUBSCRIPTION] });
+    invoiceStatus = invoice.status ?? null;
+    purchase = subscriptionPurchase(invoice);
   } catch (err) {
     console.error("intake invoice read failed:", errorMessage(err));
   }
-  return { decline: await readDeclineFacts(stripe, invoiceId), invoiceStatus };
+  return { decline: await readDeclineFacts(stripe, invoiceId), invoiceStatus, purchase };
 }
 
 /** What a declined charge and its PaymentIntent say about the decline. Pure. */

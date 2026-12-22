@@ -22,7 +22,7 @@ export const FEE_INVOICE_MAX_RETRY_AGE_DAYS = 90;
 /** Demo accounts are excluded from all billing; demo seeding must create ids with this prefix. */
 export const DEMO_ACCOUNT_ID_PREFIX = "demo_";
 
-const MINUTE_MS = 60 * 1000;
+export const MINUTE_MS = 60 * 1000;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
 
@@ -135,6 +135,10 @@ export const STEP_TIMING_EMAIL_DAY14_HOURS = 336;
 export const STEP_TIMING_RETRY_DAY21_HOURS = 504;
 export const STEP_TIMING_EMAIL_DAY30_HOURS = 720;
 export const STEP_TIMING_FRAUD_EMAIL_DAY1_HOURS = 2;
+/** A sequence ends this long before the customer's next invoice (recovery/schedule.ts fitToPeriod). */
+export const PERIOD_END_MARGIN_HOURS = 24;
+/** The least time between steps moved earlier to fit the billing period. */
+export const MIN_FITTED_STEP_GAP_HOURS = 48;
 // Revoked: one cancel-or-update email, the ONLY step.
 export const STEP_TIMING_REVOKED_EMAIL_HOURS = 2;
 
@@ -159,6 +163,8 @@ export const SEND_RETRY_BACKOFF_MINUTES = [15, 60, 240, 720] as const;
 
 /** Ticks a retry step waits for a usable connected-account token before going terminal on `retry_no_connection`; a missing token is usually transient. */
 export const RETRY_TOKEN_MAX_ATTEMPTS = 3;
+/** Charges tried on one invoice with one card, Stripe's and Foxhound's together. Card networks limit reattempts and Stripe recommends no more than eight (docs.stripe.com/declines/card). */
+export const MAX_CARD_ATTEMPTS_PER_INVOICE = 8;
 
 // "unknown" is the fail-closed default: no auto-retry.
 export const DECLINE_CATEGORIES = [
@@ -171,7 +177,7 @@ export const DECLINE_CATEGORIES = [
 ] as const;
 export type DeclineCategory = (typeof DECLINE_CATEGORIES)[number];
 
-/** Max age of a /p/:token card-update link; matches the longest step schedule (EMAIL_DAY30). */
+/** Max age of a /p/:token card-update link, and so how long after a sequence ran out a newly saved card is still charged for it; matches the longest step schedule (EMAIL_DAY30). */
 export const CARD_UPDATE_TOKEN_MAX_AGE_MS = 30 * DAY_MS;
 /** Per-cron DO lock lease: outlives the tick period and Cloudflare's 15-minute invocation cap, so an expired lease means a dead holder. */
 export const CRON_LOCK_LEASE_MS = 16 * MINUTE_MS;
@@ -181,10 +187,12 @@ export const CRON_LOCK_PEEK_TIMEOUT_MS = 2000;
 export const EXPIRING_CARD_DAYS_AHEAD = 30;
 export const INVOICE_DAYS_UNTIL_DUE = 30;
 
-/** The Settings > Email master switch (accounts.live_sends_enabled): off, no email reaches a merchant's customer. The docs and the setup checklist name it the same way. */
-export const CUSTOMER_EMAILS_TOGGLE_LABEL = "Email your customers";
-/** The switch for emailing about a failed one-time payment (accounts.one_time_emails_enabled). It sits under the customer emails switch, which still gates every send. */
+/** The Settings > Email master switch (accounts.live_sends_enabled): off, no email reaches a merchant's customer and no card is retried. The docs and the setup checklist name it the same way. */
+export const RECOVERY_SWITCH_LABEL = "Email customers and retry cards";
+/** The switch for emailing about a failed one-time payment (accounts.one_time_emails_enabled). It sits under the master switch, which still gates every send. */
 export const ONE_TIME_EMAILS_TOGGLE_LABEL = "Email customers about failed one-time payments";
+/** The switch for win-back emails (accounts.winback_notifications_enabled): emails to customers, not notices to the merchant. */
+export const WINBACK_TOGGLE_LABEL = "Email customers who cancel an offer to restart";
 /** The Settings > Email switch for that alert; the docs name it the same way. */
 export const EXPIRING_CARD_TOGGLE_LABEL = `Email customers ${EXPIRING_CARD_DAYS_AHEAD} days before their card expires`;
 

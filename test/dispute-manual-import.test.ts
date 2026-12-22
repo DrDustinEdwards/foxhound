@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accounts, disputes, stripeConnections, type Db } from "~/db";
+import { accounts, disputeEvidence, disputes, stripeConnections, type Db } from "~/db";
 import {
   MANUAL_CLAIM_EVENT_TYPE,
   importDisputeFromStripe,
@@ -105,6 +105,7 @@ function intake(db: Db, claim: WebhookClaimInput, disputeRowId: string) {
     createdAt: NOW,
     linkedFailedPaymentId: null,
     evidence: [],
+    stagedEvidence: [{ fieldName: "access_activity_log", fieldValue: "12 logins" }],
   });
 }
 
@@ -143,6 +144,17 @@ describe("the unique backstop", () => {
     expect(() => insert("dsp_second")).toThrow(
       /UNIQUE constraint failed: disputes\.account_id, disputes\.stripe_dispute_id/,
     );
+  });
+});
+
+describe("intake", () => {
+  it("keeps the evidence the dispute already held at Stripe, marked as Stripe's", async () => {
+    const { db } = createInMemoryDb();
+    await seed(db);
+    await db.batch(intake(db, manualClaim, "dsp_1") as never);
+    expect(await db.select().from(disputeEvidence)).toMatchObject([
+      { fieldName: "access_activity_log", fieldValue: "12 logins", fromStripe: true },
+    ]);
   });
 });
 

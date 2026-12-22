@@ -1,5 +1,7 @@
 import type { DeclineCategory } from "~/lib/constants";
 import type { PaymentKind } from "~/lib/recovery/payment-kind";
+import type { WinbackRefusal } from "~/lib/recovery/winback-offer";
+import type { BillingPeriod } from "~/lib/recovery/schedule";
 import type { DisputeFundsMovement, DisputeLiveFields } from "~/lib/disputes/stripe-dispute";
 import type { SubscriptionChange } from "~/lib/intelligence/subscription-change";
 import type { AccountHealth } from "~/lib/stripe/account-health";
@@ -9,7 +11,7 @@ export type WebhookIntent =
       kind: "intake";
       invoiceId: string;
       customerId: string;
-      /** So the card-update page can move the subscription itself onto the new card (its default outranks the customer's). */
+      /** Stored, so a subscription that ends stops only its own payments, and the card-update page can move the subscription itself onto the new card (its default outranks the customer's). */
       subscriptionId: string | null;
       customerEmail: string;
       customerName: string | null;
@@ -26,6 +28,9 @@ export type WebhookIntent =
       /** What failed (failed_payments.kind). Only "invoice" is retried on a stored card; every other kind is
        *  emails with a link to pay. */
       paymentKind: PaymentKind;
+      billingPeriod: BillingPeriod | null;
+      /** What the invoice's own lines say was bought (failed_payments.plan_name). */
+      purchase: string | null;
     }
   | {
       /** payment_intent.payment_failed: a payment failed. Whether it is a one-time payment (no invoice behind it)
@@ -60,6 +65,8 @@ export type WebhookIntent =
       /** invoice.marked_uncollectible: Stripe is finished with it. Promotes a stripe_retrying row like a final payment_failed. */
       kind: "stripe_gave_up";
       invoiceId: string;
+      billingPeriod: BillingPeriod | null;
+      purchase: string | null;
     }
   | {
       /** invoice.voided: can never be paid, so a live recovery stops. */
@@ -112,6 +119,13 @@ export type WebhookIntent =
     } & DisputeLiveFields)
   | { kind: "dispute_funds"; stripeDisputeId: string; funds: DisputeFundsMovement[] }
   | {
+      /** customer.deleted: the merchant deleted the customer, whose emails stop and whose personal data goes. */
+      kind: "customer_deleted";
+      customerId: string;
+      customerEmail: string | null;
+      customerName: string | null;
+    }
+  | {
       kind: "winback_start";
       subscriptionId: string;
       customerId: string;
@@ -119,6 +133,8 @@ export type WebhookIntent =
       planName: string | null;
       amountCents: number | null;
       currency: string | null;
+      /** Why this subscription may not be offered again; its failed payments still stop. */
+      refusal: WinbackRefusal | null;
     }
   | {
       /** customer.updated carrying a card inside the expiring-card lead window. */
@@ -175,11 +191,6 @@ export type WebhookIntent =
       /** The charge's payment method sources, as card-change.ts resolves them. */
       invoiceDefault: string | null;
       subscription: string | { default_payment_method: string | null } | null;
-    }
-  | {
-      /** payment_method.automatically_updated: an active failed payment is retried on the refreshed card now. */
-      kind: "card_auto_updated";
-      customerId: string;
     }
   | {
       /** account.application.deauthorized: the grant is already gone at Stripe, so the live connection is marked disconnected and nothing calls deauthorize again. */

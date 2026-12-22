@@ -103,8 +103,8 @@ export function onboardingSteps({
     },
     {
       id: "customer-emails",
-      title: "Turn on customer emails",
-      detail: "No email reaches your customers until this is on",
+      title: "Turn on recovery",
+      detail: "No customer is emailed and no card is retried until this is on",
       done: customerEmailsOn,
       action: (
         <ButtonLink to="/settings/email" size="sm">

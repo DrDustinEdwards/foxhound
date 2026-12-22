@@ -4,6 +4,7 @@ import type { AuditResult } from "~/lib/audit/types";
 // one.
 export const SAMPLE_AMOUNT_CENTS = 9900;
 export const SAMPLE_AMOUNT = "$99.00";
+export const SAMPLE_PURCHASE = "Pro Plan";
 export const SAMPLE_CURRENCY = "usd";
 export const SAMPLE_CUSTOMER_LABEL = "Sample Customer";
 

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import type { RecoveryTickDeps } from "~/lib/cron/recovery-tick";
 
-// A lost dispute stops card retries: never charged, the step goes terminal, the suppression is recorded.
+// A lost or open dispute stops card retries: never charged, the step goes terminal, the suppression is recorded.
 
 const T0 = new Date("2026-07-26T00:00:00.000Z");
 
@@ -27,7 +27,9 @@ const schema = await import("~/db/schema");
 async function seed(disputeState: string) {
   const { db } = createInMemoryDb();
   harness.db = db;
-  await db.insert(schema.accounts).values({ id: "acc_1", name: "Live Co", createdAt: T0 });
+  await db
+    .insert(schema.accounts)
+    .values({ id: "acc_1", name: "Live Co", createdAt: T0, liveSendsEnabled: true });
   await db.insert(schema.stripeConnections).values({
     id: "conn_1",
     accountId: "acc_1",
@@ -84,9 +86,13 @@ beforeEach(() => {
   harness.outcomes = [];
 });
 
-describe("a lost dispute stops card retries", () => {
-  it("skips the charge, stamps the step and records the suppression", async () => {
-    const db = await seed("resolved_lost");
+describe("a lost or open dispute stops card retries", () => {
+  it.each([
+    ["resolved_lost", "retry_skipped_dispute_lost"],
+    ["pending_review", "retry_skipped_dispute_open"],
+    ["submitted", "retry_skipped_dispute_open"],
+  ])("%s: skips the charge, stamps the step and records why", async (state, result) => {
+    const db = await seed(state);
     const runRetry = vi.fn(async () => ({ recovered: false }));
 
     await runRecoveryTick({} as Env, deps(runRetry));
@@ -96,7 +102,7 @@ describe("a lost dispute stops card retries", () => {
       .select()
       .from(schema.recoverySteps)
       .where(eq(schema.recoverySteps.id, "step_1"));
-    expect(step.result).toBe("retry_skipped_dispute_lost");
+    expect(step.result).toBe(result);
     expect(step.executedAt).not.toBeNull();
     expect(harness.outcomes).toEqual([
       expect.objectContaining({
@@ -108,8 +114,8 @@ describe("a lost dispute stops card retries", () => {
     ]);
   });
 
-  it("still charges when the customer's dispute was won", async () => {
-    await seed("resolved_won");
+  it.each(["resolved_won", "inquiry_closed"])("%s: still charges", async (state) => {
+    await seed(state);
     const runRetry = vi.fn(async () => ({ recovered: false }));
 
     await runRecoveryTick({} as Env, deps(runRetry));

@@ -14,7 +14,7 @@ import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
 import { recoveryFunnel } from "~/lib/dashboard/stats.server";
 import { canApproveDispute } from "~/lib/disputes/approval";
-import { NARRATIVE_FIELD, evidenceFieldLabel } from "~/lib/disputes/detail";
+import { NARRATIVE_FIELD, evidenceFieldLabel, evidenceFieldText } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
@@ -25,7 +25,7 @@ import { heldReason } from "~/lib/recovery/held-reason.server";
 import { stepResultWords } from "~/lib/recovery/payment-detail";
 import { paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
-import { stepTookEffect, NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
+import { EMAIL_COVERED, stepTookEffect, NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
 import { type DisputeState, FAILED_PAYMENT_STATUS_UNRECOVERED } from "~/lib/constants";
 
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
@@ -156,6 +156,9 @@ export function panelStep(s: RecoveryStepRow, open: boolean): PanelStep {
   else if (r.startsWith("retry_skipped_") || r === "retry_no_connection")
     outcome = stepResultWords(r, true);
   else if (r.startsWith("retry_")) outcome = "Declined";
+  // Asked for in another payment's email, whose clicks are on this step too.
+  else if (r === EMAIL_COVERED)
+    outcome = s.clickedAt && !s.clickSuspectReason ? "Clicked" : "Sent with another payment";
   else if (NO_EFFECT_RESULTS.includes(r)) outcome = label === "Email" ? "Not sent" : "Skipped";
   else if (r.startsWith("email_"))
     outcome =
@@ -372,7 +375,7 @@ export async function disputeReview(
     narrative: filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",
     fields: filled
       .filter((e) => e.fieldName !== NARRATIVE_FIELD && e.fieldName !== EVIDENCE_FILE_FIELD)
-      .map((e) => ({ label: evidenceFieldLabel(e.fieldName), value: e.fieldValue })),
+      .map((e) => ({ label: evidenceFieldLabel(e.fieldName), value: evidenceFieldText(e) })),
     files: filled
       .filter((e) => e.fieldName === EVIDENCE_FILE_FIELD)
       .map((e) => fileNameFromPath(e.fieldValue)),

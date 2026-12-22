@@ -114,14 +114,19 @@ export async function getDisputeDetail(
 
   const [evidence, approvals, funds] = await Promise.all([
     // Oldest first, then by id: a fixed order, so the page, the draft save and
-    // the Stripe payload all take the same row if a field ever has two.
+    // the Stripe payload all take the same row if a field ever has two. What
+    // Stripe already holds stands in for a row of ours on the same field.
     db
       .select()
       .from(disputeEvidence)
       .where(
         and(eq(disputeEvidence.disputeId, disputeId), eq(disputeEvidence.accountId, accountId)),
       )
-      .orderBy(asc(disputeEvidence.createdAt), asc(disputeEvidence.id)),
+      .orderBy(asc(disputeEvidence.createdAt), asc(disputeEvidence.id))
+      .then((rows) => {
+        const staged = new Set(rows.filter((r) => r.fromStripe).map((r) => r.fieldName));
+        return rows.filter((r) => r.fromStripe || !staged.has(r.fieldName));
+      }),
     db
       .select()
       .from(disputeApprovals)
@@ -153,7 +158,7 @@ export async function saveDisputeDraft(
   db: Db,
   accountId: string,
   disputeId: string,
-  existing: { id: string; fieldName: string }[],
+  existing: { id: string; fieldName: string; fromStripe: boolean }[],
   fields: { fieldName: string; fieldValue: string }[],
   now: Date,
 ): Promise<boolean> {
@@ -168,6 +173,8 @@ export async function saveDisputeDraft(
   const statements: BatchItem<"sqlite">[] = [];
   for (const field of fields) {
     const row = existing.find((e) => e.fieldName === field.fieldName);
+    // Changed in Stripe, where it came from, never here.
+    if (row?.fromStripe) continue;
     if (row) {
       statements.push(
         db
