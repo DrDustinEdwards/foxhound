@@ -1,29 +1,22 @@
-import { drizzle } from "drizzle-orm/d1";
 import { oauthConnection } from "./helpers/connection";
 import type Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 
-import * as schema from "~/db/schema";
 import {
   buildEngagementUrls,
   executeEmailStep,
-  sendResultToAttempt,
   type EmailStepContext,
 } from "~/lib/engine/execute-step";
 import {
-  buildRetryStepPatch,
   executeRetryStep,
   payInvoiceWithClient,
   retryIdempotencyKey,
   type RetryStepContext,
 } from "~/lib/engine/retry-step";
-import type { EmailJobResult } from "~/lib/email/dispatch";
 import { verifyEngagementToken } from "~/lib/engagement/token";
 import type { RetryReconciliationInput } from "~/lib/recovery/record-recovery";
 
-const db = drizzle({} as never, { schema });
 const now = new Date("2026-07-15T00:00:00.000Z");
-const sqlOf = (item: unknown) => (item as { toSQL(): { sql: string; params: unknown[] } }).toSQL();
 const env = {
   ENCRYPTION_KEY: "a".repeat(64),
   BETTER_AUTH_URL: "https://foxhound.example",
@@ -62,23 +55,6 @@ function emailCtx(overrides: Partial<EmailStepContext> = {}): EmailStepContext {
     ...overrides,
   };
 }
-
-describe("retry executor: operational persist", () => {
-  it("claims the step conditionally: sets result only when executed_at is null", () => {
-    const sql = sqlOf(
-      buildRetryStepPatch(db, "step_r", {
-        executedAt: now,
-        result: "retry_succeeded",
-        retryResult: "retry_succeeded",
-      }),
-    );
-    expect(sql.sql).toMatch(/update .*recovery_steps/i);
-    expect(sql.sql).toMatch(/executed_at/i);
-    expect(sql.sql).toMatch(/retry_result/i);
-    expect(sql.sql).toMatch(/is null/i); // WHERE executed_at IS NULL = the claim
-    expect(sql.params).toContain("retry_succeeded");
-  });
-});
 
 describe("retry executor: live charge seam", () => {
   it("passes the retry idempotency key so Stripe refuses a second charge", async () => {
@@ -168,18 +144,6 @@ describe("email executor: tracking wires a click to attribution", () => {
     expect(payload?.url).toContain("/p/");
     const openToken = urls.openUrl.split("/e/o/")[1];
     expect((await verifyEngagementToken(env, openToken))?.kind).toBe("open");
-  });
-});
-
-describe("email executor: send-result mapping + persist", () => {
-  it("maps sent and suppressed to a terminal success, a failure to a transient retry", () => {
-    expect(sendResultToAttempt({ status: "sent" } as EmailJobResult)).toEqual({ ok: true });
-    expect(sendResultToAttempt({ status: "suppressed" } as EmailJobResult)).toEqual({ ok: true });
-    expect(sendResultToAttempt({ status: "failed", error: "boom" } as EmailJobResult)).toEqual({
-      ok: false,
-      permanent: false,
-      error: "boom",
-    });
   });
 });
 

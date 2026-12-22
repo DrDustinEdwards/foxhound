@@ -27,7 +27,9 @@ const schema = await import("~/db/schema");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
 const { processEmailJob } = await import("~/lib/email/dispatch");
-const { executeEmailStep, buildRecoveryEmailJob } = await import("~/lib/engine/execute-step");
+const { executeEmailStep, buildRecoveryEmailJob, buildEngagementUrls } = await import(
+  "~/lib/engine/execute-step"
+);
 const { queryDueRecoverySteps, toEmailContext } = await import("~/lib/cron/due-steps");
 
 type EmailStepContext = import("~/lib/engine/execute-step").EmailStepContext;
@@ -109,6 +111,15 @@ describe("the executor sends the step's template when generation cannot be used"
     }));
     expect(result.templateReason).toBe("missing_update_link");
     expect(jobs[0].bodyHtml).toContain(minted);
+  });
+
+  it("a generation failure keeps the merchant's custom body", async () => {
+    const { clickTrackedUpdateUrl } = await buildEngagementUrls(env, ctx(), BASE);
+    const customBody = `<p>Merchant wrote this. <a href="${clickTrackedUpdateUrl}">Update</a></p>`;
+    const { jobs } = await runStep({
+      cached: { customBody, cachedSubject: null, cachedBodyHtml: null },
+    });
+    expect(jobs[0].bodyHtml).toContain("Merchant wrote this.");
   });
 
   it("good generated copy is sent as generated, not replaced by the template", async () => {
