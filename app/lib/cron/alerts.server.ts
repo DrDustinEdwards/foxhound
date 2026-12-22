@@ -34,12 +34,8 @@ import type { Rendered } from "capsomer/email";
 import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 
 /**
- * Cron alerting: a failing, stale or never-run job mails the support inbox,
- * once per job and kind per day.
- *
- * FAIL-OPEN, ALWAYS: the alerting path must never take down the cron it
- * observes. Every send is caught, its outcome returned for the caller to
- * record, and never rethrown.
+ * Cron alerting: a failing, stale or never-run job mails the support inbox, once per job and kind per day.
+ * FAIL-OPEN, ALWAYS: every send is caught and its outcome returned, never rethrown, so alerting cannot take down the cron it observes.
  */
 
 type AlertKind = "failure" | "stale" | "email_failed";
@@ -68,10 +64,7 @@ export interface JobSchedule {
 /** A job the health check found not well, for the stale mail. */
 export interface StaleFinding {
   cronName: string;
-  /**
-   * The last success (cron_runs.last_ok_at); null when it never succeeded,
-   * which is the billing-monthly case.
-   */
+  /** cron_runs.last_ok_at; null when it never succeeded. */
   lastRunAt: Date | null;
 }
 
@@ -192,10 +185,7 @@ async function sendAlert(
   });
 }
 
-/**
- * One alert mail out: true when it went, else the reason. Throws are
- * alertOnce's to catch.
- */
+/** One alert mail out: true when it went, else the reason. alertOnce catches throws. */
 async function deliver(
   env: Env,
   message: { subject: string; bodyHtml: string } | CronAlertMessage,
@@ -216,10 +206,7 @@ async function deliver(
   return { sent: true };
 }
 
-/**
- * The last successful run of a cron, for the failure email's context: cron_runs
- * keeps it however long ago it was.
- */
+/** The last successful run of a cron, for the failure email's context. */
 async function lastSuccessAt(db: Db, cronName: string): Promise<Date | null> {
   const [row] = await db
     .select({ okAt: cronRuns.lastOkAt })
@@ -262,10 +249,7 @@ export async function alertEmailFailed(
   }
 }
 
-/**
- * The last failed (or refused) run of a cron, for a failure the health check
- * finds.
- */
+/** The last failed (or refused) run of a cron, for a failure the health check finds. */
 async function lastFailedRun(
   db: Db,
   cronName: string,
@@ -279,12 +263,7 @@ async function lastFailedRun(
   return run ? { id: cronRunId(cronName, run.startedAt), message: run.reason || null } : null;
 }
 
-/**
- * The failing, overdue and never-run detector, as a cron handler:
- * site-runtime's cronAlert over `cron_runs`, one Foxhound mail per job and kind
- * per day. The caller passes CRON_JOBS, so the expectations come from the
- * registry, never a hand list.
- */
+/** The failing, overdue and never-run detector: site-runtime's cronAlert over `cron_runs`, one mail per job and kind per day, with expectations from the CRON_JOBS the caller passes. */
 export async function runCronHealthCheck(
   env: Env,
   db: Db,
