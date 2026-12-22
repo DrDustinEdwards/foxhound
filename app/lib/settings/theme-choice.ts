@@ -1,7 +1,6 @@
 import type { Theme } from "~/lib/theme";
 
-// The account page's theme save, apart from the component so it can be tested without a browser.
-// Client-safe.
+// The account page's theme save. Client-safe.
 
 type ThemeChoiceOutcome = "saved" | "failed" | "demo";
 
@@ -12,20 +11,15 @@ type ThemeChoiceOutcome = "saved" | "failed" | "demo";
  */
 export async function chooseTheme(
   theme: Theme,
-  opts: { isDemo: boolean; fetcher?: typeof fetch },
+  opts: { isDemo: boolean },
 ): Promise<ThemeChoiceOutcome> {
   if (opts.isDemo) return "demo";
-  const init: RequestInit = {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ theme }),
-  };
   try {
-    // The global fetch is called as itself, never as a detached reference,
-    // which some browsers refuse ("Illegal invocation").
-    const res = opts.fetcher
-      ? await opts.fetcher("/api/theme", init)
-      : await fetch("/api/theme", init);
+    const res = await fetch("/api/theme", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme }),
+    });
     return res.ok ? "saved" : "failed";
   } catch {
     return "failed";
