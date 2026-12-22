@@ -13,6 +13,7 @@ import type { DeclineCodeContent } from "./content";
 
 export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   fraudulent: {
+    guide: "stripe-fraudulent-decline",
     meaning:
       "Stripe declined this payment because its fraud detection flagged the transaction as suspicious. This is Stripe's own risk system speaking, not the issuing bank. Stripe's systems look at the card details, the device, the IP address, the transaction pattern, and a range of other signals before a charge ever reaches the bank, and when enough of those signals line up wrong, Stripe blocks the charge itself.\n\nThe decline code `fraudulent` is Stripe stating, in its own words, that \"the payment was declined because Stripe suspects that it's fraudulent.\" That distinction matters. Most decline codes on this list come from the cardholder's bank. This one comes from Stripe's Radar fraud engine sitting in front of the transaction. The card itself might be perfectly valid and the cardholder might be the legitimate account owner, but something about the attempt (a mismatched billing address, a device with a bad reputation, a velocity pattern that looks like card testing) tripped a rule.",
     whyItHappens:
@@ -49,6 +50,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   lost_card: {
+    guide: "stripe-lost-card",
     meaning:
       'Stripe declined this payment because the cardholder has reported the card lost. The card is gone, the bank has been told, and the card is dead as a payment instrument regardless of who is presenting the number.\n\nStripe\'s official definition is direct: "the payment was declined because the card is reported lost." The cardholder (or someone with access to their account) told the issuing bank that the physical card is missing, and the bank shut it down. This is not a temporary hold and not a balance issue. It is a permanent block on that specific card number.',
     whyItHappens:
@@ -86,6 +88,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   stolen_card: {
+    guide: "stripe-stolen-card",
     meaning:
       "Stripe declined this payment because the card on file has been reported stolen. The issuing bank has permanently blocked the card, and no charge against it will succeed, regardless of how many times it is retried.\n\nStripe's official definition states plainly that the payment was declined because the card is reported stolen. Unlike a lost card, which usually points to a customer's own mishap, a stolen card carries a real possibility that the card number itself was compromised or that the subscription was set up using someone else's payment details in the first place. Both explanations are possible, and telling them apart matters before you do anything else.",
     whyItHappens:
@@ -232,6 +235,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   revocation_of_authorization: {
+    guide: "stripe-revocation-of-authorization",
     meaning:
       "Stripe declined this payment because the cardholder told their bank to stop authorizing recurring charges from this specific merchant. This is not a card problem or a balance problem. It is the customer's bank acting on an instruction the customer gave directly.\n\nStripe's official definition is: \"the card was declined for an unknown reason.\" What sits behind that generic label is specific and important: the cardholder has explicitly revoked their authorization for your business to charge this card, typically by calling their bank and asking them to block future charges from your merchant ID. The card itself may still work fine everywhere else. It just won't work for you.",
     whyItHappens:
@@ -268,6 +272,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   do_not_try_again: {
+    guide: "stripe-do-not-try-again",
     meaning:
       "Stripe declined this payment with the card network's own instruction attached to the response: don't try this charge again. Whatever specific reason sits behind the decline, the network has made the retry decision for you already.\n\nStripe's official definition for this code is: \"the card was declined for an unknown reason.\" That definition is generic, but the code's name is unusually explicit for a Stripe decline code. In practice, `do_not_try_again` functions as the network's own statement that the transaction should not be retried, which effectively makes this a permanent decline even though the exact underlying reason isn't disclosed to the merchant.",
     whyItHappens:

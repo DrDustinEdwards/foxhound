@@ -39,6 +39,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   incorrect_cvc: {
+    guide: "stripe-incorrect-cvc",
     meaning:
       "`incorrect_cvc` means the CVC or CVV security code submitted with the charge does not match what the card's issuing bank has on file. Stripe's own definition: \"The CVC number is incorrect.\" The card itself is fine and the account is in good standing. What failed is a single piece of submitted data.",
     whyItHappens:
@@ -261,6 +262,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   call_issuer: {
+    guide: "stripe-call-issuer",
     meaning:
       "Stripe declined this payment with an instruction for the cardholder to call their bank before the charge can go through. This code puts the next step in the cardholder's hands, not the merchant's.\n\nStripe's official definition is: \"the card was declined for an unknown reason.\" In practice, this code typically means the issuing bank wants to speak with the cardholder directly before allowing the charge, often tied to a security hold, a verification step, or something on the account that only the cardholder can clear by contacting the bank themselves. The merchant has no visibility into what specifically triggered the hold and no way to resolve it directly.",
     whyItHappens:

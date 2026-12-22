@@ -2,6 +2,7 @@ import type { DeclineCodeContent } from "./content";
 
 export const EXPIRED_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   expired_card: {
+    guide: "stripe-expired-card",
     meaning:
       '`expired_card` means Stripe declined the charge because the expiration date on file for the card has already passed. Stripe\'s own definition is blunt: "The card has expired." The card is not being rejected for fraud, insufficient funds, or a bank-side hold. It is being rejected because the expiration date stored on the payment method is no longer valid.',
     whyItHappens:
