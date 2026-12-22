@@ -130,11 +130,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             }
             actions={
               <div className="fh-density" data-density="comfortable">
-                <ButtonLink to="/audit" className="fh-semibold" variant="primary" size="lg">
-                  Run your free audit
-                </ButtonLink>
-                <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="secondary" size="lg">
+                <ButtonLink
+                  href={STRIPE_APP_LISTING_URL}
+                  away
+                  className="fh-semibold"
+                  variant="primary"
+                  size="lg"
+                >
                   Install from Stripe
+                </ButtonLink>
+                <ButtonLink to="/demos/recovery" rel="nofollow" variant="secondary" size="lg">
+                  See it live
                 </ButtonLink>
               </div>
             }
@@ -219,11 +225,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 ))}
               </div>
             </div>
-          </div>
-          <div className="fh-home-row-2">
-            <ButtonLink to="/demos/recovery" rel="nofollow" variant="secondary" size="lg">
-              See it live
-            </ButtonLink>
           </div>
         </div>
       </section>
