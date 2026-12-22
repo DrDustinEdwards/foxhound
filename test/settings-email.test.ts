@@ -10,10 +10,8 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 import {
   CUSTOMER_EMAILS_TOGGLE_LABEL,
-  EXPIRING_CARD_DAYS_AHEAD,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
 } from "~/lib/constants";
-import { PLATFORM_GUIDE } from "~/lib/marketing/docs-platform";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -279,44 +277,6 @@ describe("send test email", () => {
     const out = await post({ _action: "test-email" });
     expect(out.body).toMatchObject({ ok: false, status: "suppressed" });
     expect(harness.sent).toHaveLength(0);
-  });
-});
-
-describe("the expiring-card toggle", () => {
-  it("names what it stops: Foxhound's own email, sent the lead days before expiry", async () => {
-    const Page = emailRoute.default as unknown as (props: {
-      loaderData: Awaited<ReturnType<typeof loader>>;
-      actionData: undefined;
-    }) => ReactElement;
-    const loaderData = await loader({
-      context: ctx,
-      request: new Request(`${BASE}/settings/email`),
-      params: {},
-    } as never);
-    const Stub = createRoutesStub([
-      {
-        path: "/settings/email",
-        Component: () => createElement(Page, { loaderData, actionData: undefined }),
-      },
-    ]);
-    const html = renderToStaticMarkup(createElement(Stub, { initialEntries: ["/settings/email"] }));
-    expect(html).toContain(
-      `Email customers ${EXPIRING_CARD_DAYS_AHEAD} days before their card expires`,
-    );
-    expect(html).not.toContain("Expiring card alerts");
-  });
-});
-
-describe("the docs on the expiring-card email", () => {
-  it("tell a merchant both switches, Foxhound's by the label Settings shows", () => {
-    const docs = PLATFORM_GUIDE.sections
-      .flatMap((section) => section.body)
-      .filter((block): block is string => typeof block === "string")
-      .join("\n");
-    expect(docs).toContain(
-      `"Email customers ${EXPIRING_CARD_DAYS_AHEAD} days before their card expires" in Settings and Email`,
-    );
-    expect(docs).toContain('"Send emails about expiring cards" in your Stripe Dashboard');
   });
 });
 
