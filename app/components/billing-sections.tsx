@@ -10,6 +10,7 @@ import "capsomer/button.css";
 import "capsomer/panel.css";
 import "capsomer/row-list.css";
 import "capsomer/status.css";
+import { PLATFORM_CHARGES_ENABLED } from "~/lib/billing/charges-switch";
 import "capsomer/link.css";
 
 import { DemoForm } from "~/lib/demo/use-demo-guard";
@@ -152,6 +153,10 @@ function FeeRow({
 }
 
 /** Where a "Next invoice" line would be false: an exempt account is never invoiced, and a paused one is not invoiced while paused. */
+const BILLING_NOT_STARTED = PLATFORM_CHARGES_ENABLED
+  ? ""
+  : " Billing has not started: fees are tracked but nothing is charged yet, and we will email you first.";
+
 function billingStateNote(state: AccountBillingState): string | null {
   if (state.billingExempt) {
     return "Billing exempt. Foxhound does not invoice this account, so no fee is building up.";
@@ -189,7 +194,8 @@ export function RecoverySection({
           />
         </div>
         <p className="fh-mt-4 fh-tiny fh-quiet">
-          {stateNote ?? `Next invoice: ${formatDate(nextRunAtMs, { style: "long" })}`}
+          {stateNote ??
+            `Next invoice: ${formatDate(nextRunAtMs, { style: "long" })}.${BILLING_NOT_STARTED}`}
         </p>
         {accountBillingState.cancelledAt && !stateNote ? (
           <p className="fh-mt-2 fh-tiny fh-quiet">
@@ -253,7 +259,7 @@ export function DisputeFeesSection({
         <SummaryRow label="Pending fees this month" value={estimatedDisputeFees} fee />
         <p className="fh-mt-2 fh-tiny fh-quiet">
           {stateNote ??
-            `Added to your next monthly invoice on ${formatDate(nextRunAtMs, { style: "long" })}.`}
+            `Added to your next monthly invoice on ${formatDate(nextRunAtMs, { style: "long" })}.${BILLING_NOT_STARTED}`}
         </p>
       </SummaryBox>
 
@@ -294,7 +300,7 @@ export function PaymentMethodSection({ card, busy }: { card: CardSummary | null;
             <p className="fh-small fh-quiet">No payment method on file.</p>
             <p className="fh-mt-2 fh-tiny fh-quiet">
               Add one so Foxhound can charge each monthly invoice automatically on the {INVOICE_DAY}
-              .
+              {PLATFORM_CHARGES_ENABLED ? "." : " once billing starts."}
             </p>
           </div>
         )}

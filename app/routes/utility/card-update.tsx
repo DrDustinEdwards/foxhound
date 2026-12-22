@@ -101,7 +101,8 @@ const TITLES = {
 
 /** The states that are one sentence under the heading: a crit banner for a bad link, an ok one for the rest. */
 const NOTICES = {
-  invalid: "This link is invalid or has expired.",
+  invalid:
+    "This link is invalid or has expired. Reply to the email you received and ask for a new one.",
   resolved: "This payment has already been resolved. No action is needed.",
   done: "Your payment method has been updated. Thank you.",
   handled: "This subscription has already been reactivated. No action is needed.",
