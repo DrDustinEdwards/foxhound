@@ -10,7 +10,7 @@ import {
 } from "~/lib/mcp/registry";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import { mcpRequest, readMcp, type McpCallInit, toolCallLogStub } from "./helpers/mcp-client";
+import { mcpEnv, mcpRequest, readMcp, type McpCallInit } from "./helpers/mcp-client";
 
 // The transport, driven with one inert tool so every assertion is about the door and the protocol,
 // not a tool: origin, the byte-stable 401, the scope and demo refusals, the two rate-limit buckets,
@@ -30,18 +30,6 @@ const ACCOUNT = "acct_alpha";
 const DEMO_ACCOUNT = "demo_teamflow";
 const NOW = new Date("2026-08-25T12:00:00.000Z");
 const ORIGIN = "https://foxhoundapp.test";
-
-/** An env whose limiter always allows, unless a test replaces it. */
-function env(allowed = true): Env {
-  return {
-    DB: {},
-    TOOL_CALL_LOG: toolCallLogStub(),
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: allowed, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
-}
 
 async function seed() {
   const { db } = createInMemoryDb();
@@ -85,7 +73,7 @@ interface CallOptions extends McpCallInit {
 async function call(opts: CallOptions = {}) {
   const res = (await handleMcpRequest(
     mcpRequest(opts),
-    env(opts.allowed ?? true),
+    mcpEnv({}, opts.allowed ?? true),
     PROBE,
   )) as Response;
   return readMcp(res);
@@ -134,7 +122,7 @@ describe("the endpoint's shape", () => {
     // site-runtime's refusal (mcpOriginRefusal), plain text, never cached.
     const foreign = (await handleMcpRequest(
       mcpRequest({ token: good, headers: { Origin: "https://evil.test" } }),
-      env(),
+      mcpEnv(),
       PROBE,
     )) as Response;
     expect(foreign.status).toBe(403);
@@ -178,7 +166,7 @@ describe("both eras on one route, through the SDK", () => {
     const { status, json } = await readMcp(
       (await handleMcpRequest(
         request,
-        { ...env(), MCP_PROBE_KEY: probeKey } as Env,
+        { ...mcpEnv(), MCP_PROBE_KEY: probeKey } as Env,
         PROBE,
       )) as Response,
     );

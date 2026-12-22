@@ -8,13 +8,7 @@ import { accounts, alertHistory, alerts, apiKeys, mcpWrites, stripeConnections }
 import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 
-import {
-  mcpRequest,
-  readMcp,
-  toolCallLogStub,
-  confirmedCall,
-  TEST_LINK_KEY,
-} from "./helpers/mcp-client";
+import { mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The settings and alert writers, folded into two tools: foxhound_update_settings (one section per
@@ -45,18 +39,6 @@ const THEIRS = "acct_theirs";
 const NOW = new Date("2026-08-25T12:00:00.000Z");
 const UPDATE = "foxhound_update_settings";
 const ALERTS = "foxhound_manage_alerts";
-
-function env(): Env {
-  return {
-    DB: {},
-    TOOL_CALL_LOG: toolCallLogStub(),
-    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: true, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
-}
 
 /**
  * Two accounts, each with a connection carrying ALL FIVE voices set, a
@@ -139,7 +121,7 @@ async function callTool(token: string, name: string, args: Record<string, unknow
     (a) =>
       handleMcpRequest(
         mcpRequest({ token, method: "tools/call", params: { name, arguments: a } }),
-        env(),
+        mcpEnv(),
         MERCHANT_TOOLS,
       ),
     args,
@@ -500,7 +482,7 @@ describe("a destructive call is confirmed first, by a code tied to that exact ca
                 method: "tools/call",
                 params: { name: ALERTS, arguments: args },
               }),
-              env(),
+              mcpEnv(),
               MERCHANT_TOOLS,
             )) as Response,
           )

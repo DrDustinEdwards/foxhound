@@ -101,6 +101,20 @@ export function toolCallLogStub() {
   };
 }
 
+/** The Worker env an /mcp test runs on: a limiter that answers `allowed`, the log stub and a link key. */
+export function mcpEnv(over: Record<string, unknown> = {}, allowed = true): Env {
+  return {
+    DB: {},
+    TOOL_CALL_LOG: toolCallLogStub(),
+    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
+    RATE_LIMITER: {
+      idFromName: (n: string) => n,
+      get: () => ({ hit: async () => ({ ok: allowed, retryAfterSeconds: 60 }) }),
+    },
+    ...over,
+  } as unknown as Env;
+}
+
 /** A link key for the tests: the merchant MCP signs its confirm codes with the link keys. */
 export const TEST_LINK_KEY = "a".repeat(64);
 

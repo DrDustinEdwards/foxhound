@@ -16,14 +16,7 @@ import {
 import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import {
-  mcpRequest,
-  readMcp,
-  toolOutput,
-  toolCallLogStub,
-  confirmedCall,
-  TEST_LINK_KEY,
-} from "./helpers/mcp-client";
+import { mcpEnv, mcpRequest, readMcp, toolOutput, confirmedCall } from "./helpers/mcp-client";
 
 // Every tool that takes an id proves the caller owns it: one merchant must not read or change
 // another's row. The other merchant's row is real and carries a distinctive marker, so a tool that
@@ -46,18 +39,6 @@ const THEIRS = "acct_theirs";
 const NOW = new Date("2026-10-10T12:00:00.000Z");
 /** Distinctive, so a substring search over the answer cannot match by accident. */
 const THEIR_MARK = "Quillon-Marsh-7731";
-
-function env(): Env {
-  return {
-    DB: {},
-    TOOL_CALL_LOG: toolCallLogStub(),
-    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: true, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
-}
 
 type Db = ReturnType<typeof createInMemoryDb>["db"];
 
@@ -181,7 +162,7 @@ async function callTool(token: string, name: string, args: Record<string, unknow
     (a) =>
       handleMcpRequest(
         mcpRequest({ token, method: "tools/call", params: { name, arguments: a } }),
-        env(),
+        mcpEnv(),
         MERCHANT_TOOLS,
       ),
     args,

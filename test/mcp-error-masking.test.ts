@@ -5,7 +5,7 @@ import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 import { defineToolRegistry, ToolInputError, type McpTool } from "~/lib/mcp/registry";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import { mcpRequest, readMcp, toolOutput, toolCallLogStub } from "./helpers/mcp-client";
+import { mcpEnv, mcpRequest, readMcp, toolOutput } from "./helpers/mcp-client";
 
 // A tool's error text is masked like its result: a ToolInputError goes out with emails masked; any
 // other failure's message stays on the server and the agent is told to retry.
@@ -23,17 +23,6 @@ const MINE = "acct_mine";
 const NOW = new Date("2026-10-10T12:00:00.000Z");
 const NAME = "Ottoline Brackenbury";
 const EMAIL = "ottoline.brackenbury@example.test";
-
-function env(): Env {
-  return {
-    DB: {},
-    TOOL_CALL_LOG: toolCallLogStub(),
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: true, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
-}
 
 function throwing(name: string, error: () => Error): McpTool {
   return {
@@ -84,7 +73,7 @@ async function seed() {
 async function call(token: string, name: string) {
   const res = (await handleMcpRequest(
     mcpRequest({ token, method: "tools/call", params: { name, arguments: {} } }),
-    env(),
+    mcpEnv(),
     REGISTRY,
   )) as Response;
   return readMcp(res);

@@ -21,14 +21,7 @@ import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import {
-  mcpRequest,
-  readMcp,
-  toolOutput,
-  toolCallLogStub,
-  confirmedCall,
-  TEST_LINK_KEY,
-} from "./helpers/mcp-client";
+import { mcpEnv, mcpRequest, readMcp, toolOutput, confirmedCall } from "./helpers/mcp-client";
 
 // What the read tools return. The redaction is structural: no tool returns a customer name or a
 // raw email, asserted over the response bytes rather than field by field (a field list is a guess
@@ -59,18 +52,6 @@ const MY_EMAIL = "zebulon.quicksilver@example.test";
 const THEIR_NAME = "Persephone Nightingale";
 const THEIR_EMAIL = "persephone.nightingale@other.test";
 const MY_WEBHOOK = "https://hooks.slack.com/services/T0MINE/B0MINE/zanzibarQuokkaSecret";
-
-function env(): Env {
-  return {
-    DB: {},
-    TOOL_CALL_LOG: toolCallLogStub(),
-    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: true, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
-}
 
 /** Two accounts, each with a customer, a failed payment, a dispute, a recovery step and a
  *  connection. `extraPayments` adds that many more failed payments to MINE only. */
@@ -209,7 +190,7 @@ async function callTool(token: string, name: string, args: Record<string, unknow
     (a) =>
       handleMcpRequest(
         mcpRequest({ token, method: "tools/call", params: { name, arguments: a } }),
-        env(),
+        mcpEnv(),
         MERCHANT_TOOLS,
       ),
     args,

@@ -5,7 +5,7 @@ import { accounts, apiKeys, stripeConnections } from "~/db/schema";
 import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import { mcpRequest, readMcp, confirmedCall, TEST_LINK_KEY } from "./helpers/mcp-client";
+import { mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
 
 // An append-only log of every tool call, written at the door from the request and the response, so
 // refused, schema-rejected and unknown-tool calls leave a row too. Append-only is a database fact
@@ -29,10 +29,8 @@ const NOW = new Date("2026-10-10T12:00:00.000Z");
 const auditRows: Record<string, unknown>[] = [];
 
 function env(): Env {
-  return {
-    DB: {},
+  return mcpEnv({
     ENCRYPTION_KEY: "ab".repeat(32),
-    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
     TOOL_CALL_LOG: {
       idFromName: () => "tool-calls",
       get: () => ({
@@ -42,11 +40,7 @@ function env(): Env {
         },
       }),
     },
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: true, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
+  });
 }
 
 async function seed() {
