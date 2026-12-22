@@ -81,13 +81,20 @@ export function commitBatch(sqlite: Database.Database, batch: unknown[]): { appl
 }
 
 /** The `~/lib/money/execute` stand-in for a test whose `getDb` returns the in-memory db: builds the write's batch,
- *  runs it through `db.batch`, and reads a UNIQUE violation (a replayed claim) as `applied: false`.
+ *  runs it through `db.batch`, and reads a UNIQUE violation (a replayed claim) as `applied: false`. With `getSeen`,
+ *  an idempotency key already in that set is a replay too, and a key is added once its batch commits.
  *  Use as `vi.mock("~/lib/money/execute", async () => ({ executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db) }))`. */
-export function moneyWriteOn(getDb: () => unknown) {
-  return async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
+export function moneyWriteOn(getDb: () => unknown, getSeen?: () => Set<string>) {
+  return async (
+    _env: Env,
+    write: { build: (db: unknown) => unknown[]; idempotencyKey?: string },
+  ) => {
+    const seen = getSeen?.();
+    if (seen && write.idempotencyKey && seen.has(write.idempotencyKey)) return { applied: false };
     const db = getDb() as { batch: (s: unknown[]) => Promise<unknown> };
     try {
       await db.batch(write.build(db));
+      if (seen && write.idempotencyKey) seen.add(write.idempotencyKey);
       return { applied: true };
     } catch (err) {
       if (String(err).includes("UNIQUE")) return { applied: false };

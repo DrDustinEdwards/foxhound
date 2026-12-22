@@ -17,18 +17,11 @@ vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { idempotencyKey: string; build: (db: unknown) => unknown[] },
-  ) => {
-    if (harness.keys.has(write.idempotencyKey)) return { applied: false };
-    harness.keys.add(write.idempotencyKey);
-    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-      write.build(harness.db),
-    );
-    return { applied: true };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.keys,
+  ),
 }));
 vi.mock("~/lib/stripe-app/tokens.server", () => ({
   openTokens: async () => ({

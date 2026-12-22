@@ -14,7 +14,7 @@ import "~/site-header.css";
 
 import { Wordmark } from "~/components/wordmark";
 import { getDb } from "~/db";
-import { MEMBER_ROLE } from "~/lib/auth";
+import { isOwner } from "~/lib/auth";
 import { resolveActiveMembership } from "~/lib/auth/account";
 import { getSession } from "~/lib/auth/session";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -105,7 +105,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   );
   if (!membership) throw redirect("/connect");
   // The grant carries write tools, so only the account owner approves one, as only an owner creates an API key (/settings/api-keys).
-  if (membership.role !== MEMBER_ROLE.OWNER) {
+  if (!isOwner(membership)) {
     return data<Refusal>(
       { ok: false, title: "Owner approval needed", message: OWNER_ONLY },
       { status: 403 },
@@ -179,7 +179,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     session.session.activeAccountId ?? null,
   );
   if (!membership) throw redirect("/connect");
-  if (membership.role !== MEMBER_ROLE.OWNER) return data({ error: OWNER_ONLY }, { status: 403 });
+  if (!isOwner(membership)) return data({ error: OWNER_ONLY }, { status: 403 });
 
   // THE ACCOUNT THE CARD SHOWED MUST BE THE ONE APPROVED. The session's active account is the only authority; the posted id can only refuse, never choose, so a switch in another tab after the card rendered is stopped here.
   if (params.get("account_id") !== membership.accountId) {

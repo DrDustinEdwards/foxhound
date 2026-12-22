@@ -12,7 +12,7 @@ import {
 } from "~/components/billing-sections";
 import { LedgerFreeRow, LedgerLineItemRow } from "~/components/billing-ledger-row";
 import { accounts, type Db } from "~/db";
-import { MEMBER_ROLE } from "~/lib/auth";
+import { isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { buildDisputeFeeRows, buildRecoveryHistory } from "~/lib/billing/page.server";
 import {
@@ -88,7 +88,7 @@ export async function action({ context, request }: Route.ActionArgs) {
 
   // OWNERS ONLY: the card on file pays every fee the account owes, so only the
   // owner puts one there, as only an owner disconnects Stripe or mints an API key.
-  if (auth.membership.role !== MEMBER_ROLE.OWNER) {
+  if (!isOwner(auth.membership)) {
     return data({ error: "Only the account owner can set up billing." }, { status: 403 });
   }
 

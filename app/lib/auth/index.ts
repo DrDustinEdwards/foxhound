@@ -1,6 +1,6 @@
 export { getBetterAuth } from "./auth.server";
 export { getSession } from "./session";
-export { MEMBER_ROLE } from "./roles";
+export { isOwner } from "./roles";
 export {
   listMemberships,
   resolveActiveMembership,

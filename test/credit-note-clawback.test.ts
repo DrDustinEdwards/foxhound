@@ -68,22 +68,11 @@ vi.mock("~/lib/stripe/client", () => ({
 }));
 
 // The money DO, modeled with its seen-set.
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { build: (db: unknown) => unknown[]; idempotencyKey: string },
-  ): Promise<{ applied: boolean }> => {
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    const batch = write.build(harness.db);
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
-      harness.seen.add(write.idempotencyKey);
-      return { applied: true };
-    } catch (err) {
-      if (String(err).match(/UNIQUE|constraint/i)) return { applied: false };
-      throw err;
-    }
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.seen,
+  ),
 }));
 
 const { issueCreditNoteForEvidence, findCreditableFeeLine, creditOwedFeeLines } =

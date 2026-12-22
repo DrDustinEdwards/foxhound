@@ -20,18 +20,11 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { idempotencyKey: string; build: (db: unknown) => unknown[] },
-  ) => {
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-      write.build(harness.db),
-    );
-    harness.seen.add(write.idempotencyKey);
-    return { applied: true };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.seen,
+  ),
 }));
 
 // Stripe's side of the one submission path, recorded instead of called.

@@ -20,7 +20,7 @@ import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { findActiveMembership } from "./account";
 import { buildAccountScrubStatements } from "./account-scrub.server";
-import { MEMBER_ROLE, MEMBER_STATUS } from "./roles";
+import { isOwner, MEMBER_ROLE, MEMBER_STATUS } from "./roles";
 
 const REMOVE_TEST_ACCOUNT_AUDIT_ACTION = "user_removed_test_account";
 
@@ -162,7 +162,7 @@ export async function removeTestAccount(
   if (account?.deletedAt && (await removedBy(db, userId, accountId)))
     return { status: "already_removed" };
   const membership = await findActiveMembership(db, userId, accountId);
-  if (membership?.role !== MEMBER_ROLE.OWNER) return { status: "not_owner" };
+  if (!isOwner(membership)) return { status: "not_owner" };
   if (!(await isRemovableTestAccount(db, accountId))) return { status: "not_test" };
 
   try {
@@ -184,7 +184,7 @@ export async function removeTestAccount(
     });
   } catch (err) {
     // Refused at commit because the account stopped qualifying: report that, as the check above would have.
-    if ((await findActiveMembership(db, userId, accountId))?.role !== MEMBER_ROLE.OWNER) {
+    if (!isOwner(await findActiveMembership(db, userId, accountId))) {
       return { status: "not_owner" };
     }
     if (!(await isRemovableTestAccount(db, accountId))) return { status: "not_test" };

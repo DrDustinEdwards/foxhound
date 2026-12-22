@@ -36,7 +36,7 @@ import {
   removeTestAccount,
 } from "~/lib/auth/remove-test-account.server";
 import { accountFormAction } from "@dustinedwards/site-runtime/sign-in-form";
-import { MEMBER_ROLE } from "~/lib/auth/roles";
+import { isOwner } from "~/lib/auth/roles";
 import { isThemeChoice } from "capsomer/theme-server";
 import { DEFAULT_THEME } from "~/lib/theme";
 
@@ -78,10 +78,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // The theme this account stores, which is the one the root drew the page in: accounts.theme is NOT NULL, so for a signed-in merchant resolveThemePreference always takes it (lib/theme.ts).
     theme: isThemeChoice(account.theme) ? account.theme : DEFAULT_THEME,
     // Only the owner may cancel the account; the action enforces it, this only decides whether to draw the control (team.tsx does the same).
-    isOwner: auth.membership.role === MEMBER_ROLE.OWNER,
+    isOwner: isOwner(auth.membership),
     // Whether the owner may remove this account as a test account (lib/auth/remove-test-account.server.ts).
     removableTestAccount:
-      auth.membership.role === MEMBER_ROLE.OWNER && !auth.isDemo && !auth.viewingAs
+      isOwner(auth.membership) && !auth.isDemo && !auth.viewingAs
         ? await removableTestAccountDetails(db, accountId)
         : null,
     // The demo saves nothing, the theme included (lib/settings/theme-choice.ts).
@@ -218,7 +218,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
     case "cancel-account": {
       // OWNER ONLY, refused before any read or write. Canceling disconnects every Stripe connection and stops all recovery on the account, so a member never does it (same shape as team.tsx's gate).
-      if (auth.membership.role !== MEMBER_ROLE.OWNER) {
+      if (!isOwner(auth.membership)) {
         return data<ActionResult>(
           {
             intent,
@@ -242,7 +242,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       });
     }
     case "remove-test-account": {
-      if (auth.membership.role !== MEMBER_ROLE.OWNER) {
+      if (!isOwner(auth.membership)) {
         return data<ActionResult>(
           { intent, ok: false, error: "Only the account owner can remove a test account." },
           { status: 403 },

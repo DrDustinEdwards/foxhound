@@ -8,7 +8,7 @@ import "capsomer/banner.css";
 
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout } from "capsomer/react/settings-row";
-import { MEMBER_ROLE } from "~/lib/auth";
+import { isOwner } from "~/lib/auth";
 import { ADD_ACCOUNT_PATH } from "~/lib/nav/paths";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import {
@@ -58,14 +58,14 @@ export async function loader({ context }: Route.LoaderArgs) {
     connections: connections
       .filter((c) => !c.disconnectedAt)
       .map((c) => ({ ...c, healthWarning: warnings.get(c.id) ?? [] })),
-    isOwner: auth.membership.role === MEMBER_ROLE.OWNER,
+    isOwner: isOwner(auth.membership),
   };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
-  if (auth.membership.role !== MEMBER_ROLE.OWNER) {
+  if (!isOwner(auth.membership)) {
     return data<DisconnectResult>(
       { action: intent, ok: false, error: OWNER_ONLY },
       { status: 403 },
