@@ -132,24 +132,27 @@ export async function createDomainIdentity(
   }
 }
 
-/** Whether SES finds the domain's DKIM record. "unknown" is a DNS lookup that failed for now. */
+/** Whether SES finds the DKIM record of the claim with this selector. "unknown" is a DNS lookup that failed for now;
+ *  "absent", that SES holds no identity made for this claim. */
 export async function domainVerification(
   config: SesConfig,
-  domain: string,
-): Promise<"verified" | "unverified" | "unknown"> {
+  { domain, selector }: { domain: string; selector: string },
+): Promise<"verified" | "unverified" | "unknown" | "absent"> {
   try {
     const identity = (await call(config, "GET", identityPath(domain))) as {
       VerifiedForSendingStatus?: boolean;
-      DkimAttributes?: { Status?: string };
+      DkimAttributes?: { Status?: string; Tokens?: string[] };
     } | null;
-    const dkim = identity?.DkimAttributes?.Status;
+    // For a key we supplied, Tokens is its selector.
+    if (!identity?.DkimAttributes?.Tokens?.includes(selector)) return "absent";
+    const dkim = identity.DkimAttributes.Status;
     if (dkim === "TEMPORARY_FAILURE") return "unknown";
     // Both: a domain SES would send for without a signature fails the merchant's DMARC.
-    return identity?.VerifiedForSendingStatus === true && dkim === "SUCCESS"
+    return identity.VerifiedForSendingStatus === true && dkim === "SUCCESS"
       ? "verified"
       : "unverified";
   } catch (err) {
-    if (isType(err, "NotFoundException")) return "unverified";
+    if (isType(err, "NotFoundException")) return "absent";
     throw err;
   }
 }

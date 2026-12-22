@@ -1,8 +1,10 @@
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import { accounts, type Db, getDb, stripeConnections } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
+import { DAY_MS } from "~/lib/constants";
+import { lookupTxt } from "~/lib/dns";
 import { processEmailJob } from "~/lib/email/dispatch";
 import {
   createDomainIdentity,
@@ -13,6 +15,7 @@ import {
 } from "~/lib/email/ses";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { activePrimaryConnectionWhere } from "~/lib/stripe/connections.server";
+import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
 import {
   NO_SENDER_DOMAIN,
@@ -22,16 +25,21 @@ import {
   type SenderDomainView,
 } from "./sender-domain";
 
-// A merchant's own sending address. Adding one CLAIMS its domain: one claim per domain (a unique index), and a DKIM key
-// made for that claim alone, so only DNS records published for this claim verify it. Records a former holder left
-// behind, or published for someone else's claim, never do.
+// A merchant's own sending address. Adding one makes a claim with a DKIM key of its own, so only the DNS record published
+// for this claim verifies it. Records a former holder left behind, or published for someone else's claim, never do.
+//   - pending: anyone can type any domain, so any number of accounts may have a pending claim on one, and none of them
+//     keeps another out or reaches SES, which holds one identity per domain. We look for the record in DNS ourselves.
+//   - proven: the record is there, so the domain is this merchant's: one account per domain from here (a unique index),
+//     and SES is given the key. A domain another account has verified stays theirs, and only someone who has just
+//     proved it is theirs too is told so.
+//   - verified, lost: what SES says of it since.
 //
 // WHEN VERIFICATION IS LOST the mail goes from Foxhound's address instead of being held: a recovery email is worth
 // sending only while the payment can still be saved, and Foxhound's address is what the merchant used before. The
 // merchant is emailed once, and the address comes back by itself when the record does.
 
-/** An unverified claim older than this no longer keeps the domain from another account. */
-const PENDING_CLAIM_MS = 7 * 24 * 60 * 60 * 1000;
+/** A pending claim older than this is looked up only when its merchant presses Check. */
+const PENDING_CLAIM_MS = 30 * DAY_MS;
 
 const LOST_TEMPLATE = "sender_domain_lost";
 
@@ -42,6 +50,7 @@ const claimColumns = {
   address: stripeConnections.senderAddress,
   selector: stripeConnections.senderDkimSelector,
   publicKey: stripeConnections.senderDkimPublicKey,
+  sealedKey: stripeConnections.senderDkimPrivateKey,
   status: stripeConnections.senderDomainStatus,
   claimedAt: stripeConnections.senderDomainClaimedAt,
   disconnectedAt: stripeConnections.disconnectedAt,
@@ -54,6 +63,8 @@ interface Claim {
   address: string;
   selector: string;
   publicKey: string;
+  /** The private key, encrypted; null once SES has verified the domain with it. */
+  sealedKey: string | null;
   status: SenderDomainStatus;
 }
 
@@ -105,7 +116,8 @@ export type SenderDomainResult =
 
 const refuse = (error: string): SenderDomainResult => ({ ok: false, error });
 
-const TAKEN = "That domain is already in use on another Foxhound account.";
+const TAKEN =
+  "Your record was found, but that domain is already verified on another Foxhound account. Remove it there first.";
 
 const base64 = (bytes: ArrayBuffer) => Buffer.from(bytes).toString("base64");
 
@@ -128,94 +140,115 @@ async function dkimKeyPair() {
   return { privateKey: base64(privateKey), publicKey: base64(publicKey) };
 }
 
-/** Claim the address's domain for the account's primary connection and register it with SES. */
+/** Claim the address's domain for the account's primary connection. */
 export async function addSenderDomain(
   env: Env,
   accountId: string,
   value: unknown,
   now: Date,
 ): Promise<SenderDomainResult> {
-  const config = sesConfig(env);
-  if (!config) return refuse(SENDER_DOMAIN_UNAVAILABLE);
+  if (!sesConfig(env)) return refuse(SENDER_DOMAIN_UNAVAILABLE);
   const parsed = parseSenderAddress(value);
   if (!parsed.ok) return parsed;
-  const { address, domain } = parsed;
 
   const db = getDb(env);
   const own = await primaryConnection(db, accountId);
   if (!own) return refuse("Connect Stripe before adding a sending address.");
-  if (own.selector) return refuse("Remove the current sending address before adding another.");
+  const { privateKey, publicKey } = await dkimKeyPair();
+  const claimed = own.selector
+    ? []
+    : await db
+        .update(stripeConnections)
+        .set({
+          senderDomain: parsed.domain,
+          senderAddress: parsed.address,
+          senderDkimSelector: `fh${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`,
+          senderDkimPublicKey: publicKey,
+          senderDkimPrivateKey: await encryptToken(env, privateKey),
+          senderDomainStatus: "pending",
+          senderDomainClaimedAt: now,
+        })
+        .where(heldBy(own))
+        .returning({ id: stripeConnections.id });
+  return claimed.length > 0
+    ? { ok: true, status: "pending" }
+    : refuse("Remove the current sending address before adding another.");
+}
 
+/** Whether the claim's own record is in DNS. */
+async function recordPublished(claim: Claim): Promise<boolean> {
+  const texts = await lookupTxt(`${claim.selector}._domainkey.${claim.domain}`);
+  return texts.some((text) => text.replace(/\s/g, "").split(";").includes(`p=${claim.publicKey}`));
+}
+
+/** Make a claim whose record was found the domain's one holder. False when another account has it verified. */
+async function takeDomain(db: Db, claim: Claim): Promise<boolean> {
   const [holder] = await db
     .select(claimColumns)
     .from(stripeConnections)
     .where(
       and(
-        eq(stripeConnections.senderDomain, domain),
-        isNotNull(stripeConnections.senderDkimSelector),
+        eq(stripeConnections.senderDomain, claim.domain),
+        ne(stripeConnections.senderDomainStatus, "pending"),
       ),
     )
     .limit(1);
   if (holder) {
-    const expired =
-      holder.status === "pending" &&
-      (holder.claimedAt?.getTime() ?? 0) < now.getTime() - PENDING_CLAIM_MS;
-    if (holder.accountId !== accountId && !holder.disconnectedAt && !expired) return refuse(TAKEN);
-    await db.update(stripeConnections).set(NO_SENDER_DOMAIN).where(heldBy(holder));
-  }
-
-  const selector = `fh${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
-  const { privateKey, publicKey } = await dkimKeyPair();
-  // The claim is written before SES is called: the unique index decides a race, and the loser never touches SES.
-  try {
-    const claimed = await db
-      .update(stripeConnections)
-      .set({
-        senderDomain: domain,
-        senderAddress: address,
-        senderDkimSelector: selector,
-        senderDkimPublicKey: publicKey,
-        senderDomainStatus: "pending",
-        senderDomainClaimedAt: now,
-      })
-      .where(heldBy(own))
-      .returning({ id: stripeConnections.id });
-    if (claimed.length === 0)
-      return refuse("Remove the current sending address before adding another.");
-  } catch (err) {
-    if (isUniqueConstraintError(err)) return refuse(TAKEN);
-    throw err;
-  }
-
-  try {
-    await createDomainIdentity(config, { domain, selector, privateKey });
-  } catch (err) {
+    const keeps =
+      holder.status === "verified" &&
+      !holder.disconnectedAt &&
+      holder.accountId !== claim.accountId;
+    if (keeps) return false;
     await db
       .update(stripeConnections)
       .set(NO_SENDER_DOMAIN)
-      .where(heldBy({ id: own.id, selector }));
-    logEvent("sender_domain_create_failed", { error: errorMessage(err) }, { level: "error" });
-    return refuse("The domain could not be added. Try again in a few minutes.");
+      .where(and(heldBy(holder), eq(stripeConnections.senderDomainStatus, holder.status!)));
   }
-  return { ok: true, status: "pending" };
+  // The unique index decides a race.
+  try {
+    const taken = await db
+      .update(stripeConnections)
+      .set({ senderDomainStatus: "proven" })
+      .where(and(heldBy(claim), eq(stripeConnections.senderDomainStatus, "pending")))
+      .returning({ id: stripeConnections.id });
+    return taken.length > 0;
+  } catch (err) {
+    if (isUniqueConstraintError(err)) return false;
+    throw err;
+  }
 }
 
-/** Read the domain's state from SES and store it. */
+/** Bring a claim up to date with DNS and SES. "taken": its record was found, but the domain is another account's. */
 async function refresh(
   env: Env,
   config: SesConfig,
   claim: Claim,
   now: Date,
-): Promise<SenderDomainStatus> {
-  const found = await domainVerification(config, claim.domain);
-  if (found === "unknown") return claim.status;
-  const status =
-    found === "verified" ? "verified" : claim.status === "pending" ? "pending" : "lost";
-  if (status === claim.status) return status;
-  const changed = await getDb(env)
+): Promise<SenderDomainStatus | "taken"> {
+  const { domain, selector, sealedKey } = claim;
+  const db = getDb(env);
+  let known = claim.status;
+  if (known === "pending") {
+    if (!(await recordPublished(claim))) return "pending";
+    if (!(await takeDomain(db, claim))) return "taken";
+    known = "proven";
+  }
+  const found = await domainVerification(config, { domain, selector });
+  if (known === "proven" && found === "absent" && sealedKey) {
+    await createDomainIdentity(config, {
+      domain,
+      selector,
+      privateKey: await decryptToken(env, sealedKey),
+    });
+    return "proven";
+  }
+  if (found === "unknown") return known;
+  const status = found === "verified" ? "verified" : known === "proven" ? "proven" : "lost";
+  if (status === known) return status;
+  const changed = await db
     .update(stripeConnections)
-    .set({ senderDomainStatus: status })
-    .where(and(heldBy(claim), eq(stripeConnections.senderDomainStatus, claim.status)))
+    .set({ senderDomainStatus: status, senderDkimPrivateKey: null })
+    .where(and(heldBy(claim), eq(stripeConnections.senderDomainStatus, known)))
     .returning({ id: stripeConnections.id });
   if (status === "lost" && changed.length > 0) await notifyLost(env, claim, now);
   return status;
@@ -231,7 +264,8 @@ export async function checkSenderDomain(
   const claim = claimOf(await primaryConnection(getDb(env), accountId));
   if (!claim) return refuse("There is no sending address to check.");
   try {
-    return { ok: true, status: await refresh(env, config, claim, now) };
+    const status = await refresh(env, config, claim, now);
+    return status === "taken" ? refuse(TAKEN) : { ok: true, status };
   } catch (err) {
     logEvent("sender_domain_check_failed", { error: errorMessage(err) }, { level: "error" });
     return refuse("The domain could not be checked. Try again in a few minutes.");
@@ -244,7 +278,8 @@ export async function removeSenderDomain(env: Env, accountId: string): Promise<S
   const claim = claimOf(await primaryConnection(db, accountId));
   if (claim) {
     await db.update(stripeConnections).set(NO_SENDER_DOMAIN).where(heldBy(claim));
-    await dropIdentities(env, [claim.domain]);
+    // SES's identity is a proven claim's; a pending one has none, and another account may.
+    if (claim.status !== "pending") await dropIdentities(env, [claim.domain]);
   }
   return { ok: true, status: null };
 }
@@ -291,7 +326,7 @@ async function notifyLost(env: Env, claim: Claim, now: Date): Promise<void> {
   });
 }
 
-/** The daily check of every claim: a record that went missing, or came back, or was published since. */
+/** The daily check of every claim but the old pending ones: a record that went missing, or came back, or was published since. */
 export async function checkSenderDomains(
   env: Env,
   now: Date,
@@ -306,6 +341,10 @@ export async function checkSenderDomains(
       and(
         isNotNull(stripeConnections.senderDkimSelector),
         isNull(stripeConnections.disconnectedAt),
+        or(
+          ne(stripeConnections.senderDomainStatus, "pending"),
+          gt(stripeConnections.senderDomainClaimedAt, new Date(now.getTime() - PENDING_CLAIM_MS)),
+        ),
       ),
     );
   for (const row of rows) {
@@ -313,7 +352,8 @@ export async function checkSenderDomains(
     if (!claim) continue;
     result.checked += 1;
     try {
-      if ((await refresh(env, config, claim, now)) !== claim.status) result.changed += 1;
+      const status = await refresh(env, config, claim, now);
+      if (status !== "taken" && status !== claim.status) result.changed += 1;
     } catch (err) {
       result.failed.push(`${claim.id}: ${errorMessage(err)}`);
     }

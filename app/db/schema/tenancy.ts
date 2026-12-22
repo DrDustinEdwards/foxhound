@@ -134,13 +134,18 @@ export const stripeConnections = sqliteTable(
     senderName: text("sender_name"),
     // The merchant's own sending address and its domain, mailed through Amazon SES once the domain is verified
     // (app/lib/settings/sender-domain.server.ts). The selector and public key are the TXT record this claim asks the
-    // merchant to publish; the private key goes to SES and is never kept.
+    // merchant to publish. The private key is encrypted like the Stripe token, and is dropped once SES has verified
+    // the domain with it.
     senderDomain: text("sender_domain"),
     senderAddress: text("sender_address"),
     senderDkimSelector: text("sender_dkim_selector"),
     senderDkimPublicKey: text("sender_dkim_public_key"),
+    senderDkimPrivateKey: text("sender_dkim_private_key"),
+    // "pending": the record has not been found. "proven": found, so the domain is this claim's, and SES is confirming it.
     // "lost": it was verified and the record has since gone. Only "verified" sends from the address.
-    senderDomainStatus: text("sender_domain_status", { enum: ["pending", "verified", "lost"] }),
+    senderDomainStatus: text("sender_domain_status", {
+      enum: ["pending", "proven", "verified", "lost"],
+    }),
     senderDomainClaimedAt: ts("sender_domain_claimed_at"),
     replyToEmail: text("reply_to_email"),
     /** The merchant's own page for changing a card (settings/update-page.ts), which emails link to instead of /p/:token. */
@@ -170,11 +175,11 @@ export const stripeConnections = sqliteTable(
     uniqueIndex("stripe_connections_live_stripe_account_mode_uq")
       .on(t.stripeUserId, t.livemode)
       .where(sql`${t.disconnectedAt} is null`),
-    // One claim per domain, so a merchant can never send as a domain another holds. A row with no selector (a value
-    // from before claims existed) claims nothing.
+    // One merchant per domain once its record is found, so none can send as a domain another holds. A pending claim
+    // proves nothing and keeps nobody out.
     uniqueIndex("stripe_connections_sender_domain_uq")
       .on(t.senderDomain)
-      .where(sql`${t.senderDkimSelector} is not null`),
+      .where(sql`${t.senderDomainStatus} <> 'pending'`),
   ],
 );
 

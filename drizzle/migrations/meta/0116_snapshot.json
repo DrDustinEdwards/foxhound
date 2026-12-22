@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6199d032-396a-4039-a34d-57a5973e6be9",
+  "id": "06642acc-b2d9-4a84-a4b3-c9a5a04fdd8f",
   "prevId": "56879f18-4d51-4d51-9fe5-72572ee2e5fd",
   "tables": {
     "audit_digest_runs": {
@@ -3719,6 +3719,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "sender_dkim_private_key": {
+          "name": "sender_dkim_private_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "sender_domain_status": {
           "name": "sender_domain_status",
           "type": "text",
@@ -3855,7 +3862,7 @@
             "sender_domain"
           ],
           "isUnique": true,
-          "where": "\"stripe_connections\".\"sender_dkim_selector\" is not null"
+          "where": "\"stripe_connections\".\"sender_domain_status\" <> 'pending'"
         }
       },
       "foreignKeys": {

@@ -2,7 +2,7 @@
 // bound to Foxhound's ENCRYPTION_KEY* names; a decrypted token is never logged.
 //
 // Rotating the key: set ENCRYPTION_KEYS_OLD to the current "id:hex", then a new ENCRYPTION_KEY and
-// ENCRYPTION_KEY_ID; re-encrypt the stored values (key-rotation.server.ts) until both writers report
+// ENCRYPTION_KEY_ID; re-encrypt the stored values (key-rotation.server.ts) until every writer reports
 // zero failures; then drop ENCRYPTION_KEYS_OLD. Each ciphertext names its key id, so rows on the old
 // key still read during the move.
 

@@ -98,10 +98,10 @@ async function readDeletionPlan(db: Db, userId: string): Promise<DeletionPlan | 
           .select({
             id: stripeConnections.id,
             stripeUserId: stripeConnections.stripeUserId,
-            // Only a claimed domain: its SES identity is this account's to delete.
+            // Only a proven claim: its SES identity is this account's to delete.
             senderDomain: sql<
               string | null
-            >`case when ${stripeConnections.senderDkimSelector} is not null then ${stripeConnections.senderDomain} end`,
+            >`case when ${stripeConnections.senderDomainStatus} <> 'pending' then ${stripeConnections.senderDomain} end`,
           })
           .from(stripeConnections)
           .where(

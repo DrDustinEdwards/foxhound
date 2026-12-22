@@ -18,7 +18,12 @@ const STATUS: Record<SenderDomainStatus, { tone: Tone; label: string; text: stri
   pending: {
     tone: "warn",
     label: "Waiting for DNS",
-    text: "Add this record where your domain's DNS is managed, then check it. DNS can take up to 72 hours. Until it is found, emails go from Foxhound's address. If it is not found within 72 hours, remove the address and add it again to get a new record.",
+    text: "Add this record where your domain's DNS is managed, then check it. DNS can take up to 72 hours. Until it is found, emails go from Foxhound's address.",
+  },
+  proven: {
+    tone: "warn",
+    label: "Record found",
+    text: "The record is in your DNS and Amazon SES is confirming it, usually within minutes. Check again soon. Until then, emails go from Foxhound's address.",
   },
   verified: {
     tone: "ok",

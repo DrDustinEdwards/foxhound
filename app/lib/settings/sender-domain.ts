@@ -2,7 +2,7 @@ import { isEmail } from "@dustinedwards/site-runtime/email";
 
 // The words and rules of a merchant's own sending address, client-safe; sender-domain.server.ts claims and checks it.
 
-export type SenderDomainStatus = "pending" | "verified" | "lost";
+export type SenderDomainStatus = "pending" | "proven" | "verified" | "lost";
 
 /** What /settings/email shows of a claim. */
 export interface SenderDomainView {
@@ -21,6 +21,7 @@ export const NO_SENDER_DOMAIN = {
   senderAddress: null,
   senderDkimSelector: null,
   senderDkimPublicKey: null,
+  senderDkimPrivateKey: null,
   senderDomainStatus: null,
   senderDomainClaimedAt: null,
 };

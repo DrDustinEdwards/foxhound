@@ -31,8 +31,8 @@ domain identities and send with that configuration set. The region is us-west-2,
 
    Undo: delete any one of them; the feature turns itself off and that mail goes through Cloudflare again.
 
-6. **Check it.** Add an address at a domain you control in Settings, Email, publish the record, press **Check now**,
-   then **Send test email**: it should arrive from that address.
+6. **Check it.** Add an address at a domain you control in Settings, Email, publish the record, press **Check now**
+   until it says Verified (first the record is found, then SES confirms it), then **Send test email**: it should arrive from that address.
 
 Leave Virtual Deliverability Manager's engagement tracking off in SES: it rewrites links and adds a pixel, and Foxhound
 does its own tracking.

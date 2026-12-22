@@ -42,6 +42,8 @@ interface Identity {
 
 let sqlite: Database.Database;
 let identities: Map<string, Identity>;
+/** The TXT records in DNS, by name. */
+let dns: Map<string, string>;
 let sesDown: boolean;
 let mail: EmailSendMessage[];
 
@@ -50,6 +52,8 @@ const env = {
   SES_ACCESS_KEY_ID: "AKIDEXAMPLE",
   SES_SECRET_ACCESS_KEY: "secret-example",
   SES_EVENTS_SECRET: "s".repeat(64),
+  ENCRYPTION_KEY: "ab".repeat(32),
+  ENCRYPTION_KEY_ID: "k1",
   EMAIL: {
     send: async (m: EmailSendMessage) => {
       mail.push(m);
@@ -62,7 +66,14 @@ const unset = { ...env, SES_ACCESS_KEY_ID: undefined } as unknown as Env;
 const refusal = (status: number, type: string) =>
   new Response("{}", { status, headers: { "x-amzn-errortype": type } });
 
-async function fakeSes(request: Request): Promise<Response> {
+async function fakeSes(input: Request | string): Promise<Response> {
+  if (typeof input === "string") {
+    const record = dns.get(new URL(input).searchParams.get("name")!);
+    // A resolver answers a long TXT as quoted parts.
+    const data = record?.replace(/.{1,255}/g, '"$&" ').trim();
+    return Response.json(data ? { Status: 0, Answer: [{ type: 16, data }] } : { Status: 3 });
+  }
+  const request = input;
   if (sesDown) return refusal(500, "InternalFailure");
   const domain = decodeURIComponent(new URL(request.url).pathname.split("/")[4] ?? "");
   if (request.method === "POST") {
@@ -84,7 +95,7 @@ async function fakeSes(request: Request): Promise<Response> {
   }
   return Response.json({
     VerifiedForSendingStatus: found.status === "SUCCESS",
-    DkimAttributes: { Status: found.status },
+    DkimAttributes: { Status: found.status, Tokens: [found.selector] },
   });
 }
 
@@ -93,6 +104,7 @@ beforeEach(() => {
   sqlite = made.sqlite;
   harness.db = made.db;
   identities = new Map();
+  dns = new Map();
   sesDown = false;
   mail = [];
   vi.stubGlobal("fetch", fakeSes);
@@ -116,11 +128,27 @@ const view = (account: string) => readSenderDomain(harness.db as never, account)
 const publish = (domain = "acme.test", status = "SUCCESS") => {
   identities.get(domain)!.status = status;
 };
+/** The merchant puts the record they were shown in their DNS. */
+const putRecord = async (account: string) => {
+  const shown = (await view(account))!;
+  dns.set(shown.recordName, shown.recordValue);
+};
+/** Added, its record found, and confirmed by SES. */
+async function verify(account: string, address?: string) {
+  await add(account, address);
+  await putRecord(account);
+  expect(await checkSenderDomain(env, account, NOW)).toEqual({ ok: true, status: "proven" });
+  publish();
+  expect(await checkSenderDomain(env, account, NOW)).toEqual({ ok: true, status: "verified" });
+}
 
 describe("adding an address", () => {
   it("shows the one DNS record, whose key is the pair of the one SES signs with", async () => {
     expect(await add("a", " Billing@Acme.test ")).toEqual({ ok: true, status: "pending" });
     const shown = (await view("a"))!;
+    expect(identities.size).toBe(0);
+    await putRecord("a");
+    await checkSenderDomain(env, "a", NOW);
     const made = identities.get("acme.test")!;
     expect(shown).toMatchObject({ address: "billing@acme.test", status: "pending" });
     expect(shown.recordName).toBe(`${made.selector}._domainkey.acme.test`);
@@ -134,9 +162,16 @@ describe("adding an address", () => {
     expect(shown.recordValue).toBe(
       `p=${pair.export({ format: "der", type: "spki" }).toString("base64")}`,
     );
-    // The private key is SES's alone.
-    const row = JSON.stringify(sqlite.prepare("SELECT * FROM stripe_connections").all());
-    expect(row).not.toContain(made.privateKey.slice(0, 60));
+    // The private key is kept sealed, and only until SES confirms the domain.
+    const kept = () =>
+      sqlite
+        .prepare("SELECT sender_dkim_private_key FROM stripe_connections WHERE id = 'c_a'")
+        .pluck()
+        .get();
+    expect(kept()).toMatch(/^v1:k1:/);
+    publish();
+    await checkSenderDomain(env, "a", NOW);
+    expect(kept()).toBeNull();
   });
 
   it("refuses Foxhound's own domains, mailbox providers and anything that is not an address", () => {
@@ -153,62 +188,95 @@ describe("adding an address", () => {
     expect(parseSenderAddress("x@notfoxhoundapp.com")).toMatchObject({ ok: true });
   });
 
-  it("releases the claim when SES cannot make the identity", async () => {
+  it("tries again when SES could not make the identity, or lost it", async () => {
+    await add("a");
+    await putRecord("a");
     sesDown = true;
-    expect(await add("a")).toMatchObject({ ok: false });
-    expect(await view("a")).toBeNull();
+    expect(await checkSenderDomain(env, "a", NOW)).toMatchObject({ ok: false });
     sesDown = false;
-    expect(await add("b")).toMatchObject({ ok: true });
+    await checkSenderDomain(env, "a", NOW);
+    expect(identities.size).toBe(1);
+    identities.clear();
+    expect(await checkSenderDomain(env, "a", NOW)).toEqual({ ok: true, status: "proven" });
+    expect(identities.size).toBe(1);
   });
 });
 
 describe("one merchant per domain", () => {
-  it("refuses a domain another merchant holds, and leaves theirs alone", async () => {
+  it("an address nobody proved keeps no one else out, however often it is added again", async () => {
     await add("a");
-    const before = await view("a");
-    expect(await add("b", "other@acme.test")).toMatchObject({ ok: false });
+    await removeSenderDomain(env, "a");
+    await add("a");
+    expect(await add("b")).toEqual({ ok: true, status: "pending" });
+    await putRecord("b");
+    await checkSenderDomain(env, "b", NOW);
     publish();
-    await checkSenderDomain(env, "a", NOW);
-    expect(await add("b", "other@acme.test", later(60))).toMatchObject({ ok: false });
-    expect(await view("a")).toEqual({ ...before, status: "verified" });
-    expect(await view("b")).toBeNull();
+    expect(await checkSenderDomain(env, "b", NOW)).toEqual({ ok: true, status: "verified" });
+    // The other claim neither verifies on it nor takes it down.
+    expect(await checkSenderDomain(env, "a", NOW)).toEqual({ ok: true, status: "pending" });
+    await removeSenderDomain(env, "a");
+    expect(identities.size).toBe(1);
   });
 
-  it("the database refuses a second claim even when both passed the check", async () => {
-    await add("a");
+  it("keeps a verified domain, and says so only to someone who proved it is theirs too", async () => {
+    await verify("a");
+    const before = await view("a");
+    const { selector } = identities.get("acme.test")!;
+    expect(await add("b", "other@acme.test")).toEqual({ ok: true, status: "pending" });
+    expect(await checkSenderDomain(env, "b", NOW)).toEqual({ ok: true, status: "pending" });
+    await putRecord("b");
+    expect(await checkSenderDomain(env, "b", NOW)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("another Foxhound account"),
+    });
+    expect((await checkSenderDomains(env, NOW)).failed).toEqual([]);
+    expect(await view("a")).toEqual(before);
+    expect((await view("b"))!.status).toBe("pending");
+    expect(identities.get("acme.test")!.selector).toBe(selector);
+  });
+
+  it("the database refuses a second proven claim even when both passed the check", async () => {
+    await verify("a");
+    await add("b");
     expect(() =>
-      sqlite.exec(
-        "UPDATE stripe_connections SET sender_domain = 'acme.test', sender_dkim_selector = 'fh2' WHERE id = 'c_b'",
-      ),
+      sqlite.exec("UPDATE stripe_connections SET sender_domain_status = 'proven' WHERE id = 'c_b'"),
     ).toThrow(/UNIQUE/);
   });
 
-  it("lets a claim nobody verified in a week go to another merchant, with a new key", async () => {
-    await add("a");
-    const old = identities.get("acme.test")!.selector;
-    expect(await add("b", "billing@acme.test", later(6))).toMatchObject({ ok: false });
-    expect(await add("b", "billing@acme.test", later(8))).toMatchObject({ ok: true });
-    expect(await view("a")).toBeNull();
-    expect(identities.get("acme.test")!.selector).not.toBe(old);
-  });
-
-  it("never verifies a new claim on the records a former holder left", async () => {
-    await add("a");
-    publish();
-    await checkSenderDomain(env, "a", NOW);
+  it.each([
+    ["was lost", "sender_domain_status = 'lost'"],
+    ["is on a disconnected Stripe account", "disconnected_at = 5"],
+  ])("goes to a merchant who proves it once the former holder's %s", async (_label, change) => {
+    await verify("a");
     const old = (await view("a"))!;
-    // The merchant disconnects Stripe; the identity and the DNS record stay behind.
-    sqlite.exec("UPDATE stripe_connections SET disconnected_at = 5 WHERE id = 'c_a'");
-    expect(await add("b")).toMatchObject({ ok: true });
+    sqlite.exec(`UPDATE stripe_connections SET ${change} WHERE id = 'c_a'`);
+    await add("b");
+    // The records the former holder left behind verify nothing here.
     expect(await checkSenderDomain(env, "b", NOW)).toEqual({ ok: true, status: "pending" });
     expect((await view("b"))!.recordName).not.toBe(old.recordName);
+    await putRecord("b");
+    expect(await checkSenderDomain(env, "b", NOW)).toEqual({ ok: true, status: "proven" });
+    expect(await view("a")).toBeNull();
   });
 });
 
 describe("checking and removing", () => {
+  it("stops looking a claim up after a month, until the merchant checks it themselves", async () => {
+    await add("a");
+    await putRecord("a");
+    expect(await checkSenderDomains(env, later(31))).toEqual({
+      checked: 0,
+      changed: 0,
+      failed: [],
+    });
+    expect(await checkSenderDomain(env, "a", later(31))).toEqual({ ok: true, status: "proven" });
+  });
+
   it("moves a lost domain off its address, tells the merchant once, and takes it back when the record returns", async () => {
     await add("a");
     expect(await checkSenderDomains(env, NOW)).toEqual({ checked: 1, changed: 0, failed: [] });
+    await putRecord("a");
+    expect(await checkSenderDomains(env, NOW)).toMatchObject({ changed: 1 });
     publish();
     expect(await checkSenderDomains(env, later(1))).toMatchObject({ changed: 1 });
     publish("acme.test", "TEMPORARY_FAILURE");
@@ -228,9 +296,7 @@ describe("checking and removing", () => {
   });
 
   it("an SES outage changes nothing and is reported", async () => {
-    await add("a");
-    publish();
-    await checkSenderDomain(env, "a", NOW);
+    await verify("a");
     sesDown = true;
     expect((await checkSenderDomains(env, NOW)).failed).toHaveLength(1);
     expect(await checkSenderDomain(env, "a", NOW)).toMatchObject({ ok: false });
@@ -242,10 +308,10 @@ describe("checking and removing", () => {
   });
 
   it("removes the claim and SES's identity, and the claim even when SES is down", async () => {
-    await add("a");
+    await verify("a");
     await removeSenderDomain(env, "a");
     expect(identities.size).toBe(0);
-    await add("a");
+    await verify("a");
     sesDown = true;
     expect(await removeSenderDomain(env, "a")).toEqual({ ok: true, status: null });
     expect(await view("a")).toBeNull();
@@ -290,6 +356,9 @@ describe("/settings/email", () => {
     const html = await render(env);
     expect(html).toContain(shown.recordName);
     expect(html).toContain("Waiting for DNS");
+    await putRecord("a");
+    await post(env, { _action: "domain-check" });
+    expect(await render(env)).toContain("Record found");
     publish();
     await post(env, { _action: "domain-check" });
     expect(await render(env)).toContain("Verified");
