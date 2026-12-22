@@ -49,7 +49,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Decline code - Foxhound" }];
   const { view } = loaderData;
   return pageMeta(loaderData, {
-    title: `${view.displayName} decline: meaning and fix (${view.code})`,
+    title: `${view.displayName} decline code: meaning and fix (${view.code})`,
     description: `What "${view.displayName}" means on a declined card, why it happens and how to fix it. Stripe decline code ${view.code}.`,
     path: declineCodePath(view.code),
   });
