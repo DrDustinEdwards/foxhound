@@ -46,15 +46,6 @@ describe("countBillingChanges", () => {
 });
 
 describe("collapseBillingObservations", () => {
-  it("a proration credit (negative valueCents) never wins over the real charge line at the same instant", () => {
-    const collapsed = collapseBillingObservations([
-      { at: 2000, priceId: "old_plan", quantity: 1, interval: "month", valueCents: -2000 },
-      { at: 2000, priceId: "new_plan", quantity: 1, interval: "month", valueCents: 9000 },
-    ]);
-    expect(collapsed).toHaveLength(1);
-    expect(collapsed[0].priceId).toBe("new_plan");
-  });
-
   it("an upgrade invoice (proration credit + new charge, same instant) registers exactly the ONE real plan change", () => {
     const raw = [
       { at: 1000, priceId: "p1", quantity: 1, interval: "month" as const, valueCents: 5000 }, // subscription created on plan p1

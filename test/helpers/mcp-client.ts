@@ -1,3 +1,10 @@
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
+
+import { apiKeys } from "~/db/schema";
+import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
+
+import type { createInMemoryDb } from "./inmemory-db";
+
 // A small MCP client for the /mcp tests: builds a request in either protocol
 // era and reads the answer back whether the SDK sent JSON or an SSE stream.
 //
@@ -101,8 +108,22 @@ export function toolCallLogStub() {
   };
 }
 
+/** The Worker env an /mcp test runs on: a limiter that answers `allowed`, the log stub and a link key. */
+export function mcpEnv(over: Record<string, unknown> = {}, allowed = true): Env {
+  return {
+    DB: {},
+    TOOL_CALL_LOG: toolCallLogStub(),
+    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
+    RATE_LIMITER: {
+      idFromName: (n: string) => n,
+      get: () => ({ hit: async () => ({ ok: allowed, retryAfterSeconds: 60 }) }),
+    },
+    ...over,
+  } as unknown as Env;
+}
+
 /** A link key for the tests: the merchant MCP signs its confirm codes with the link keys. */
-export const TEST_LINK_KEY = "a".repeat(64);
+const TEST_LINK_KEY = "a".repeat(64);
 
 /**
  * One tools/call through the confirmation step (app/lib/mcp/confirm.server.ts):
@@ -122,4 +143,23 @@ export async function confirmedCall(
   )?.result?.structuredContent;
   if (!pending?.confirmation_required || !pending.confirm) return first;
   return (await send({ ...args, confirm: pending.confirm })) as Response;
+}
+
+/** A merchant key that may read and change `accountId`, as one made in Settings; returns its token. */
+export async function mintMerchantKey(
+  db: ReturnType<typeof createInMemoryDb>["db"],
+  accountId: string,
+  now: Date,
+): Promise<string> {
+  const token = `${MCP_TOKEN_PREFIX}${accountId}`;
+  await db.insert(apiKeys).values({
+    id: `key_${accountId}`,
+    accountId,
+    keyHash: await sha256Hex(token),
+    label: "agent",
+    scope: MCP_TOKEN_SCOPE.MERCHANT,
+    scopes: ["merchant.read", "merchant.write"],
+    createdAt: now,
+  });
+  return token;
 }

@@ -197,6 +197,23 @@ const DETAIL_SURFACES: {
   },
 ];
 
+/** Every surface, as `accountId`, each rendered to a string. */
+async function renderSurfaces(
+  accountId: string,
+  accountName: string,
+): Promise<Record<string, string>> {
+  const ctx = contextFor(accountId, accountName);
+  const out: Record<string, string> = {};
+  for (const surface of SURFACES) {
+    out[surface.name] = JSON.stringify(await surface.run(ctx, ""));
+  }
+  const px = accountId.slice(5, 9);
+  for (const surface of DETAIL_SURFACES) {
+    out[surface.name] = JSON.stringify(await surface.run(ctx, px));
+  }
+  return out;
+}
+
 /** Render every surface as `accountId`. `withOther` decides whether the OTHER
  *  account exists in the database AT ALL, which is the whole experiment: if a
  *  loader's output moves when a stranger's rows appear, some query in its chain
@@ -216,16 +233,7 @@ async function renderAll(accountId: string, withOther: boolean): Promise<Record<
     if (withOther) seedAccount(sqlite, A, "Alpha Ltd", 1, 2);
   }
 
-  const out: Record<string, string> = {};
-  const ctx = contextFor(accountId, accountId === A ? "Alpha Ltd" : "Beta Ltd");
-  for (const surface of SURFACES) {
-    out[surface.name] = JSON.stringify(await surface.run(ctx, ""));
-  }
-  const px = accountId.slice(5, 9);
-  for (const surface of DETAIL_SURFACES) {
-    out[surface.name] = JSON.stringify(await surface.run(ctx, px));
-  }
-  return out;
+  return renderSurfaces(accountId, accountId === A ? "Alpha Ltd" : "Beta Ltd");
 }
 
 const ALL_SURFACE_NAMES = [...SURFACES, ...DETAIL_SURFACES].map((s) => s.name);
@@ -343,16 +351,10 @@ async function renderFromSession(): Promise<{ accountId: string; render: Record<
   const memberships = await listMemberships(db, USER);
   const membership = resolveActiveMembershipFrom(memberships, markerOf());
   if (!membership) throw new Error("no membership resolved");
-  const ctx = contextFor(membership.accountId, membership.accountName ?? "");
-  const render: Record<string, string> = {};
-  for (const surface of SURFACES) {
-    render[surface.name] = JSON.stringify(await surface.run(ctx, ""));
-  }
-  const px = membership.accountId.slice(5, 9);
-  for (const surface of DETAIL_SURFACES) {
-    render[surface.name] = JSON.stringify(await surface.run(ctx, px));
-  }
-  return { accountId: membership.accountId, render };
+  return {
+    accountId: membership.accountId,
+    render: await renderSurfaces(membership.accountId, membership.accountName ?? ""),
+  };
 }
 
 describe("the evidence file route serves the merchant's own stored file", () => {
