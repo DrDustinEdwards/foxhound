@@ -63,14 +63,9 @@ async function queryScanAccounts(env: Env): Promise<ScanAccount[]> {
   return rows.filter((r): r is ScanAccount => canReachConnection(r.connection));
 }
 
-export function isInsideLeadWindow(
-  expMonth: number,
-  expYear: number,
-  now: Date,
-  leadDays: number = EXPIRING_CARD_DAYS_AHEAD,
-): boolean {
+export function isInsideLeadWindow(expMonth: number, expYear: number, now: Date): boolean {
   const expiry = new Date(Date.UTC(expYear, expMonth - 1, 1));
-  const horizon = new Date(now.getTime() + leadDays * DAY_MS);
+  const horizon = new Date(now.getTime() + EXPIRING_CARD_DAYS_AHEAD * DAY_MS);
   return expiry <= horizon && expiry >= now;
 }
 
