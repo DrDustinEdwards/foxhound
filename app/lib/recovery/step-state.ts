@@ -137,8 +137,13 @@ export type RetryResult =
   /** An expired card that has not changed since the decline, or whose change could not be checked. */
   | "retry_skipped_card_unchanged"
   | "retry_skipped_unverified"
-  /** The customer has a lost dispute with this account. */
+  /** The customer has a lost dispute with this account, or one still open. */
   | "retry_skipped_dispute_lost"
+  | "retry_skipped_dispute_open"
+  /** The account's recovery switch is off (accounts.live_sends_enabled), as email_skipped_sends_off. */
+  | "retry_skipped_recovery_off"
+  /** The card has been tried on this invoice as often as the card networks allow. */
+  | "retry_skipped_attempt_limit"
   /** The declined charge carried the network advice code do_not_try_again. */
   | "retry_skipped_do_not_try_again"
   /** The row's decline is one no retry can fix (fraud, revoked, unknown). */

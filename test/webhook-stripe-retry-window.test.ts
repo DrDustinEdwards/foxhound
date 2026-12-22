@@ -88,6 +88,7 @@ function paymentFailed(
         customer_email: "payer@example.com",
         collection_method: "charge_automatically",
         next_payment_attempt: nextPaymentAttempt,
+        parent: { subscription_details: { subscription: "sub_intake" } },
         last_finalization_error: { decline_code: opts.declineCode ?? "insufficient_funds" },
       },
     },

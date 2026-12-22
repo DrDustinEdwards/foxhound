@@ -1,7 +1,7 @@
 import type Database from "better-sqlite3";
 import { oauthConnection } from "./helpers/connection";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Db } from "~/db";
 import { accounts, failedPayments, recoverySteps } from "~/db/schema";
@@ -370,6 +370,19 @@ describe("trigger", () => {
     );
     expect(out).toEqual({ ok: false, reason: "live_sends_disabled" });
     expect(ran).toBe(0);
+  });
+
+  it("recovery off: a retry is refused before it runs too", async () => {
+    const { sqlite, db } = seed({ steps: [{ ...PENDING, stepType: "retry_day2" }] });
+    const runRetry = vi.fn();
+    const out = await dispatchManualAction(
+      triggerReq(db, sqlite, {
+        loadStep: async () => stepRow({ liveSendsEnabled: false }),
+        runRetry,
+      }),
+    );
+    expect(out).toEqual({ ok: false, reason: "live_sends_disabled" });
+    expect(runRetry).not.toHaveBeenCalled();
   });
 
   it("a sent email is a 200 carrying the stored subject", async () => {

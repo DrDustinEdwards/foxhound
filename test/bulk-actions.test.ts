@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "~/db";
 import { accounts, failedPayments, recoverySteps } from "~/db/schema";
 import { BULK_ACTION_CONCURRENCY, BULK_ACTION_MAX_PER_SUBMISSION } from "~/lib/constants";
-import { queryStepForManualTrigger, type DueStepRow } from "~/lib/cron/due-steps";
+import { queryRunnableStep, type DueStepRow } from "~/lib/cron/due-steps";
 import { mapWithConcurrency, runBulkAction } from "~/lib/recovery/bulk-actions.server";
 import {
   BULK_ACTION_INTENTS,
@@ -144,7 +144,7 @@ function realLoadStepDeps(
   over: Partial<TriggerDeps> = {},
 ): TriggerDeps {
   return {
-    loadStep: (accountId, stepId) => queryStepForManualTrigger(db, accountId, stepId),
+    loadStep: (accountId, stepId) => queryRunnableStep(db, accountId, stepId),
     runRetry: async () => {
       throw new Error("runRetry called unexpectedly");
     },

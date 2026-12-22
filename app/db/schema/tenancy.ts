@@ -24,7 +24,7 @@ export const accounts = sqliteTable("accounts", {
   slackNotificationsEnabled: bool("slack_notifications_enabled"),
   digestEmail: text("digest_email"),
   billingExempt: bool("billing_exempt").notNull().default(false),
-  /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit send kill switch for customer mail. */
+  /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit kill switch for customer mail, and for charging customers' cards (cron/due-steps.ts recoveryOff). */
   liveSendsEnabled: bool("live_sends_enabled").notNull().default(false),
   /** The "Email customers about failed one-time payments" switch on /settings/email. While off, a failed one-time
    *  payment is still recorded and shown, and no email is planned for it. */

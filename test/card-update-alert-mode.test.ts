@@ -48,7 +48,7 @@ vi.mock("~/lib/card-update/service", () => ({
     subscriptionId?: string | null;
   }) => {
     harness.finalized.push({ sessionId: input.sessionId, subscriptionId: input.subscriptionId });
-    return { ok: true };
+    return { ok: true, paymentMethodId: "pm_new" };
   },
 }));
 
@@ -196,6 +196,12 @@ describe("the failed-payment mode", () => {
     expect(steps).toHaveLength(1);
     expect(steps[0].stepType).toBe("card_update");
     expect(steps[0].result).toBe("card_updated");
+  });
+
+  it("a payment whose sequence ran out is still owed, so its link still takes a card", async () => {
+    seedFailedPayment("fp_1", "failed_unrecovered");
+    const token = await signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
+    expect(await load(token)).toMatchObject({ state: "ready", amountCents: 9900 });
   });
 
   it("still reports a resolved payment as resolved", async () => {

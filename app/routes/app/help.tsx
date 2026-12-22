@@ -16,7 +16,7 @@ import "~/site-header.css";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { RECOVERY_RATE_CAUTION_MAX, RECOVERY_RATE_RED_MAX } from "~/lib/dashboard/recovery-rate";
-import { CUSTOMER_EMAILS_TOGGLE_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
+import { RECOVERY_SWITCH_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
 import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { getVisibleCronStatus, type CronDisplayStatus } from "~/lib/help/platform-status.server";
@@ -37,7 +37,7 @@ const QUICK_ANSWERS = [
   },
   {
     q: "Which failed payments does Foxhound recover?",
-    a: `Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customers pay by hand, Checkout and Payment Link payments, and other one-time payments. Foxhound retries the card only for the first kind. For the others it emails the customer a link to finish paying, up to three times, and never retries. A payment with no customer email is shown as not recoverable by email and nothing is sent. The "${ONE_TIME_EMAILS_TOGGLE_LABEL}" switch in Settings, Email controls the one-time emails, and "${CUSTOMER_EMAILS_TOGGLE_LABEL}" still gates all sending.`,
+    a: `Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customers pay by hand, Checkout and Payment Link payments, and other one-time payments. Foxhound retries the card only for the first kind. For the others it emails the customer a link to finish paying, up to three times, and never retries. A payment with no customer email is shown as not recoverable by email and nothing is sent. The "${ONE_TIME_EMAILS_TOGGLE_LABEL}" switch in Settings, Email controls the one-time emails, and "${RECOVERY_SWITCH_LABEL}" still gates all sending.`,
   },
   {
     q: "How do I know if a sequence is running?",

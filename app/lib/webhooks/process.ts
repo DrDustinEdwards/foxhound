@@ -1,7 +1,9 @@
 import type Stripe from "stripe";
 
+import { chargeNewCard } from "~/lib/cron/new-card";
+
 import { claimEventWithoutPayload } from "./batches";
-import { classifyStripeEvent } from "./events";
+import { cardChangeOf, classifyStripeEvent } from "./events";
 import { claimOnly, type WebhookContext, type WebhookOutcome } from "./handler-context";
 import { handleDisputeResolved, handleStampDispute } from "./dispute-handlers";
 import {
@@ -11,8 +13,8 @@ import {
 } from "./account-handlers";
 import { handleDisputeFunds, handleDisputeUpdated, handleInquiryClosed } from "./dispute-lifecycle";
 import { handleEarlyFraudWarning } from "./fraud-warning-handlers";
+import type { WebhookIntent } from "./intent";
 import {
-  handleCardAutoUpdated,
   handleIntake,
   handleRecordExpiringCard,
   handleRecover,
@@ -86,41 +88,47 @@ export async function processConnectedWebhook(
     },
     idempotencyKey: `webhook:${event.id}`,
   };
-  const intent = classifyStripeEvent(event);
 
   try {
-    // An ignored event keeps its claim but not its payload, so no customer address or email is
-    // held for nothing.
-    if (intent.kind === "ignore")
-      return await claimOnly(ctx, intent.reason, { keepPayload: false });
-
-    if (intent.kind === "intake") return await handleIntake(ctx, intent);
-    if (intent.kind === "one_time_failed") return await handleOneTimeFailed(ctx, intent);
-    if (intent.kind === "one_time_paid") return await handleOneTimePaid(ctx, intent);
-    if (intent.kind === "one_time_canceled") return await handleOneTimeCanceled(ctx, intent);
-    if (intent.kind === "stripe_gave_up") return await handleStripeGaveUp(ctx, intent);
-    if (intent.kind === "invoice_voided") return await handleInvoiceVoided(ctx, intent);
-    if (intent.kind === "winback_reactivate") return await handleWinbackReactivate(ctx, intent);
-    if (intent.kind === "recover") return await handleRecover(ctx, intent);
-    if (intent.kind === "record_expiring_card") return await handleRecordExpiringCard(ctx, intent);
-    if (intent.kind === "renewal_card_check") return await handleRenewalCardCheck(ctx, intent);
-    if (intent.kind === "stamp_dispute") return await handleStampDispute(ctx, intent);
-    if (intent.kind === "dispute_resolved") return await handleDisputeResolved(ctx, intent);
-    if (intent.kind === "dispute_updated") return await handleDisputeUpdated(ctx, intent);
-    if (intent.kind === "dispute_funds") return await handleDisputeFunds(ctx, intent);
-    if (intent.kind === "inquiry_closed") return await handleInquiryClosed(ctx, intent);
-    if (intent.kind === "winback_start") return await handleWinbackStart(ctx, intent);
-    if (intent.kind === "record_subscription_change")
-      return await handleRecordSubscriptionChange(ctx, intent);
-    if (intent.kind === "account_health") return await handleAccountHealth(ctx, intent);
-    if (intent.kind === "connection_deauthorized") return await handleConnectionDeauthorized(ctx);
-    if (intent.kind === "app_uninstalled") return await handleAppUninstalled(ctx);
-    if (intent.kind === "early_fraud_warning") return await handleEarlyFraudWarning(ctx, intent);
-    if (intent.kind === "card_auto_updated") return await handleCardAutoUpdated(ctx, intent);
-    return await handleStampRefund(ctx, intent);
+    const outcome = await handleIntent(ctx, classifyStripeEvent(event));
+    // A customer's changed card is charged after the event's own write, and only on its first delivery. chargeNewCard
+    // never throws, so a failed charge cannot fail the webhook.
+    const change = cardChangeOf(event);
+    if (!change || (outcome.status !== "applied" && outcome.status !== "ignored")) return outcome;
+    return (await chargeNewCard(env, accountId, change)) > 0 ? { status: "applied" } : outcome;
   } catch (err) {
     // Money path: surface so the endpoint 500s and Stripe retries (the batch is
     // atomic + idempotent, so a retry is safe). Never include token material.
     return { status: "error", message: err instanceof Error ? err.message : "webhook error" };
   }
+}
+
+async function handleIntent(ctx: WebhookContext, intent: WebhookIntent): Promise<WebhookOutcome> {
+  // An ignored event keeps its claim but not its payload, so no customer address or email is
+  // held for nothing.
+  if (intent.kind === "ignore") return await claimOnly(ctx, intent.reason, { keepPayload: false });
+
+  if (intent.kind === "intake") return await handleIntake(ctx, intent);
+  if (intent.kind === "one_time_failed") return await handleOneTimeFailed(ctx, intent);
+  if (intent.kind === "one_time_paid") return await handleOneTimePaid(ctx, intent);
+  if (intent.kind === "one_time_canceled") return await handleOneTimeCanceled(ctx, intent);
+  if (intent.kind === "stripe_gave_up") return await handleStripeGaveUp(ctx, intent);
+  if (intent.kind === "invoice_voided") return await handleInvoiceVoided(ctx, intent);
+  if (intent.kind === "winback_reactivate") return await handleWinbackReactivate(ctx, intent);
+  if (intent.kind === "recover") return await handleRecover(ctx, intent);
+  if (intent.kind === "record_expiring_card") return await handleRecordExpiringCard(ctx, intent);
+  if (intent.kind === "renewal_card_check") return await handleRenewalCardCheck(ctx, intent);
+  if (intent.kind === "stamp_dispute") return await handleStampDispute(ctx, intent);
+  if (intent.kind === "dispute_resolved") return await handleDisputeResolved(ctx, intent);
+  if (intent.kind === "dispute_updated") return await handleDisputeUpdated(ctx, intent);
+  if (intent.kind === "dispute_funds") return await handleDisputeFunds(ctx, intent);
+  if (intent.kind === "inquiry_closed") return await handleInquiryClosed(ctx, intent);
+  if (intent.kind === "winback_start") return await handleWinbackStart(ctx, intent);
+  if (intent.kind === "record_subscription_change")
+    return await handleRecordSubscriptionChange(ctx, intent);
+  if (intent.kind === "account_health") return await handleAccountHealth(ctx, intent);
+  if (intent.kind === "connection_deauthorized") return await handleConnectionDeauthorized(ctx);
+  if (intent.kind === "app_uninstalled") return await handleAppUninstalled(ctx);
+  if (intent.kind === "early_fraud_warning") return await handleEarlyFraudWarning(ctx, intent);
+  return await handleStampRefund(ctx, intent);
 }

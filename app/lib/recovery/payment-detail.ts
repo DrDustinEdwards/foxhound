@@ -17,7 +17,7 @@ export const PILL_TONE: Record<Tone, StatusTone | undefined> = {
 const STEP_RESULT_WORDS: Record<string, string> = {
   email_sent: "Email sent",
   email_failed: "Email failed",
-  email_skipped_sends_off: "Skipped: customer emails off",
+  email_skipped_sends_off: "Skipped: customer emails and retries off",
   email_skipped_one_time_off: "Skipped: one-time payment emails off",
   email_skipped_unconfirmed: "Skipped: could not confirm the payment was still owed",
   email_skipped_checkout_closed: "Skipped: the checkout has closed",
@@ -37,6 +37,9 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   retry_skipped_unverified: "Skipped: card update not confirmed",
   // A customer who won a dispute against the merchant is not charged again.
   retry_skipped_dispute_lost: "Skipped: lost dispute on record",
+  retry_skipped_dispute_open: "Skipped: the customer has an open dispute",
+  retry_skipped_recovery_off: "Skipped: customer emails and retries off",
+  retry_skipped_attempt_limit: "Skipped: this card has reached the retry limit",
   retry_skipped_do_not_try_again: "Skipped: the card network said not to retry",
   retry_skipped_hard_decline: "Skipped: a retry cannot fix this decline",
   retry_skipped_invoice_closed: "Skipped: the invoice was no longer open",

@@ -9,6 +9,7 @@ import {
   stripeConnections,
   winBackSequences,
 } from "~/db";
+import { FAILED_PAYMENT_STATUS_CANCELLED } from "~/lib/constants";
 import { listActiveConnections, senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
@@ -191,7 +192,8 @@ export async function resolveTarget(
       invoiceId: failedPayment.stripeInvoiceId,
       connection,
       merchantName: failedPayment.merchantName,
-      resolved: failedPayment.status !== "active",
+      // Paid or stopped. A sequence that ran out leaves the payment still owed, and its last link still works.
+      resolved: ["recovered", FAILED_PAYMENT_STATUS_CANCELLED].includes(failedPayment.status),
       recovered: failedPayment.status === "recovered",
       amountCents: failedPayment.amountCents,
       currency: failedPayment.currency,

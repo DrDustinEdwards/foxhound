@@ -50,16 +50,14 @@ export async function createCardUpdateSession(input: {
   });
 }
 
-interface FinalizeCardUpdateResult {
-  ok: boolean;
-  error?: string;
-}
+type FinalizeCardUpdateResult =
+  | { ok: true; paymentMethodId: string }
+  | { ok: false; error?: string };
 
 /**
  * Called on the success_url return: retrieves the completed setup session and
  * sets the collected payment method as the customer's default, and the
- * subscription's default if one is known, so the next recovery retry uses the
- * new card.
+ * subscription's default if one is known, so later charges use the new card.
  *
  * session_id comes from the URL, so the session must be the one THIS link made:
  * setup mode, this link's reference, this link's customer.
@@ -106,7 +104,7 @@ export async function finalizeCardUpdateSession(input: {
       default_payment_method: paymentMethodId,
     });
   }
-  return { ok: true };
+  return { ok: true, paymentMethodId };
 }
 
 interface ResubscribePlan {

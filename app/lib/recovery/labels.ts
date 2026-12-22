@@ -1,4 +1,5 @@
 import type { AttributionKind, DeclineCategory } from "~/lib/constants";
+import { RETRY_NEW_CARD } from "./schedule";
 
 // Human-readable labels + status-taxonomy tones for the recovery surfaces.
 
@@ -113,6 +114,7 @@ export function recoveryLifecycleTone(recovery: RecoveryLifecycleInput): Tone {
  *  not a scheduled step, so it reads as a plain label, not a "(detail)"). */
 export function formatStepType(stepType: string): string {
   if (stepType === "card_update") return "Card update";
+  if (stepType === RETRY_NEW_CARD) return "Retry (new card)";
   const [kind, ...rest] = stepType.split("_");
   const kindLabel = kind === "retry" ? "Retry" : kind === "email" ? "Email" : kind;
   const detail = rest.join(" ").replace(/day(\d+)/, "day $1");

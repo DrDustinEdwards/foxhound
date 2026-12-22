@@ -7,7 +7,7 @@ import { resolveAttribution } from "~/lib/recovery/attribution";
 import { DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
 import { buildRecoverBatch, type WebhookClaimInput } from "~/lib/webhooks/batches";
 import { buildDisputeResolutionBatch } from "~/lib/webhooks/dispute-batches";
-import { classifyStripeEvent } from "~/lib/webhooks/events";
+import { cardChangeOf, classifyStripeEvent } from "~/lib/webhooks/events";
 
 const now = new Date("2026-07-12T00:00:00.000Z");
 const db = drizzle({} as never, { schema });
@@ -110,14 +110,15 @@ describe("classifyStripeEvent", () => {
     expect(classifyStripeEvent(event("customer.updated", {})).kind).toBe("ignore");
   });
 
-  it("routes the card updater's pre-2020 event name to the same retry as the current one", () => {
+  it("reads the card updater's pre-2020 event name as the same card change as the current one", () => {
     for (const type of [
       "payment_method.automatically_updated",
       "payment_method.card_automatically_updated",
     ]) {
-      expect(classifyStripeEvent(event(type, { id: "pm_1", customer: "cus_1" }))).toEqual({
-        kind: "card_auto_updated",
+      expect(cardChangeOf(event(type, { id: "pm_1", customer: "cus_1" }))).toEqual({
         customerId: "cus_1",
+        paymentMethodId: "pm_1",
+        subscriptionId: null,
       });
     }
   });

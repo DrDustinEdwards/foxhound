@@ -1,6 +1,6 @@
 // Read-side lookups for the connected-account webhook processor (process.ts). None of them writes money.
 
-import { and, desc, eq, gte, inArray, notInArray, type SQL } from "drizzle-orm";
+import { and, between, desc, eq, gte, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import {
   customerContext,
   disputes,
@@ -13,6 +13,7 @@ import {
 import {
   FAILED_PAYMENT_STATUS_CANCELLED,
   LIVE_FAILED_PAYMENT_STATUSES,
+  MINUTE_MS,
   RECOVERABLE_FAILED_PAYMENT_STATUSES,
   WINBACK_PRIORITY_ACTION,
   WINBACK_UNFLAGGED_STEP1_HOURS,
@@ -27,7 +28,6 @@ import type { RecoveryStepFacts } from "~/lib/disputes/evidence";
 import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
 import { connectedStripeFor, requireConnectedStripe } from "./connected-reads";
-import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 import { findOneTimeByPaymentIntent } from "./one-time-lookups";
 
 /**
@@ -104,6 +104,40 @@ export async function findActiveFailedPayment(
   return rows[0] ?? null;
 }
 
+/** How far a charge's failure event can be from the step that made the charge. */
+const OWN_CHARGE_EVENT_MS = 10 * MINUTE_MS;
+
+/** Whether an invoice's payment failing at `at` is Foxhound's own charge of a newly saved card. The event
+ *  can arrive before the step is marked, so one still pending counts. */
+export async function isNewCardDecline(
+  env: Env,
+  accountId: string,
+  invoiceId: string,
+  at: Date,
+): Promise<boolean> {
+  const rows = await getDb(env)
+    .select({ id: recoverySteps.id })
+    .from(recoverySteps)
+    .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
+    .where(
+      and(
+        eq(failedPayments.accountId, accountId),
+        eq(failedPayments.stripeInvoiceId, invoiceId),
+        isNotNull(recoverySteps.paymentMethodId),
+        or(
+          isNull(recoverySteps.executedAt),
+          between(
+            recoverySteps.executedAt,
+            new Date(at.getTime() - OWN_CHARGE_EVENT_MS),
+            new Date(at.getTime() + OWN_CHARGE_EVENT_MS),
+          ),
+        ),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /** A query for the ids of one account's failed_payments rows matching every condition. */
 function failedPaymentIds(env: Env, accountId: string, ...conditions: SQL[]) {
   return getDb(env)
@@ -129,20 +163,18 @@ export async function findRecoverableFailedPayment(
   return rows[0]?.id ?? null;
 }
 
-/** Not a one-time payment. A subscription ending says nothing about a one-time purchase that failed, so the churn
- *  questions below (was this cancellation involuntary, did the customer just come back) never read one. */
-const billedPayment = notInArray(failedPayments.kind, ONE_TIME_KINDS);
+// The churn questions below (was this cancellation involuntary, was it chased a moment ago) are asked of the
+// SUBSCRIPTION that ended: a customer's other subscriptions, invoices and one-time payments go on as they were.
 
 export async function listActiveFailedPaymentIds(
   env: Env,
   accountId: string,
-  stripeCustomerId: string,
+  subscriptionId: string,
 ): Promise<string[]> {
   const rows = await failedPaymentIds(
     env,
     accountId,
-    eq(failedPayments.stripeCustomerId, stripeCustomerId),
-    billedPayment,
+    eq(failedPayments.subscriptionId, subscriptionId),
     inArray(failedPayments.status, LIVE_FAILED_PAYMENT_STATUSES),
   );
   return rows.map((r) => r.id);
@@ -177,14 +209,13 @@ export async function resolveWinbackStep1Offset(
 export async function hasRecentlyResolvedFailedPayment(
   env: Env,
   accountId: string,
-  stripeCustomerId: string,
+  subscriptionId: string,
   cutoffMs: number,
 ): Promise<boolean> {
   const rows = await failedPaymentIds(
     env,
     accountId,
-    eq(failedPayments.stripeCustomerId, stripeCustomerId),
-    billedPayment,
+    eq(failedPayments.subscriptionId, subscriptionId),
     inArray(failedPayments.status, [FAILED_PAYMENT_STATUS_CANCELLED, "recovered"]),
     gte(failedPayments.resolvedAt, new Date(cutoffMs)),
   ).limit(1);

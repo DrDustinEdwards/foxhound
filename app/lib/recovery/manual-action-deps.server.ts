@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { accounts, type Db, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
 import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
-import { queryStepForManualTrigger, type DueStepRow } from "~/lib/cron/due-steps";
+import { queryRunnableStep, type DueStepRow } from "~/lib/cron/due-steps";
 import {
   executeEmailStep,
   type EmailStepContext,
@@ -110,7 +110,7 @@ export function resendDepsFor(env: Env): ResendDeps {
 /** Bind the real executors to `env`. The route's only job is to call this. */
 export function triggerDepsFor(env: Env, db: Db): TriggerDeps {
   return {
-    loadStep: (accountId, stepId) => queryStepForManualTrigger(db, accountId, stepId),
+    loadStep: (accountId, stepId) => queryRunnableStep(db, accountId, stepId),
     runRetry: (ctx) => executeRetryStep(env, ctx),
     runEmail: (ctx) => executeEmailStep(env, ctx),
   };

@@ -40,7 +40,7 @@ vi.mock("~/lib/money/execute", () => ({
 
 const { buildEmailMessage, sendJobEmail } = await import("~/lib/email/send");
 const { buildRecoveryEmailJob } = await import("~/lib/engine/execute-step");
-const { queryStepForManualTrigger, toEmailContext } = await import("~/lib/cron/due-steps");
+const { queryRunnableStep, toEmailContext } = await import("~/lib/cron/due-steps");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
 const { applySenderName } = await import("~/lib/settings/apply-sender-voice.server");
 const { REPLY_TO_EMAIL_MAX_LENGTH } = await import("~/lib/settings/reply-to");
@@ -129,7 +129,7 @@ describe("buildEmailMessage Reply-To", () => {
 describe("Reply-To is the merchant's address on a recovery send", () => {
   it("recovery: both step queries read reply_to_email from the payment's connection", async () => {
     seed(REPLY);
-    const row = await queryStepForManualTrigger(db as never, ACCOUNT, "step_1");
+    const row = await queryRunnableStep(db as never, ACCOUNT, "step_1");
     expect(row).not.toBeNull();
     const ctx = toEmailContext(row!);
     expect(ctx.replyTo).toBe(REPLY);

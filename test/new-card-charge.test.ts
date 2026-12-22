@@ -1,0 +1,385 @@
+import type Stripe from "stripe";
+import { and, eq, like } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+
+// A card the customer newly saves is charged now, once, wherever they saved it.
+
+type Card = { fingerprint: string; exp_month: number; exp_year: number };
+const OLD: Card = { fingerprint: "fp_old", exp_month: 1, exp_year: 2030 };
+const NEW: Card = { fingerprint: "fp_new", exp_month: 2, exp_year: 2031 };
+
+const stripe = vi.hoisted(() => ({
+  db: null as unknown,
+  invoice: {} as Record<string, unknown>,
+  customerDefault: "pm_new" as string | null,
+  subscriptionDefault: null as string | null,
+  cards: {} as Record<string, unknown>,
+  charges: [] as { payment_method: string; payment_method_details: unknown }[],
+  paid: [] as { invoiceId: string; params: unknown; key: string }[],
+  payError: null as unknown,
+}));
+
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => stripe.db,
+}));
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => stripe.db),
+}));
+vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
+vi.mock("~/lib/stripe/client", () => ({
+  getConnectedStripe: () => ({
+    invoicePayments: {
+      list: async function* () {
+        if (stripe.charges.length > 0) yield { created: 1, payment: { payment_intent: "pi_1" } };
+      },
+    },
+    charges: {
+      list: async function* () {
+        yield* stripe.charges;
+      },
+    },
+    paymentIntents: { retrieve: async () => ({ latest_charge: stripe.charges.at(-1) ?? null }) },
+    paymentMethods: { retrieve: async (id: string) => ({ id, card: stripe.cards[id] }) },
+    subscriptions: {
+      retrieve: async () => ({ default_payment_method: stripe.subscriptionDefault }),
+    },
+    customers: {
+      retrieve: async () => ({
+        invoice_settings: { default_payment_method: stripe.customerDefault },
+      }),
+    },
+    invoices: {
+      retrieve: async (id: string) => ({ id, ...stripe.invoice }),
+      pay: async (invoiceId: string, params: unknown, opts: { idempotencyKey: string }) => {
+        stripe.paid.push({ invoiceId, params, key: opts.idempotencyKey });
+        if (stripe.payError) throw stripe.payError;
+        return { status: "paid" };
+      },
+    },
+  }),
+}));
+
+const { processConnectedWebhook } = await import("~/lib/webhooks/process");
+const { chargeNewCard } = await import("~/lib/cron/new-card");
+const { runRecoveryTick } = await import("~/lib/cron/recovery-tick");
+const schema = await import("~/db/schema");
+
+const ACCOUNT = "acc_1";
+const CUSTOMER = "cus_1";
+const DAY = 86_400_000;
+const NOW = new Date();
+type Payment = Partial<typeof schema.failedPayments.$inferInsert>;
+
+const declinedOn = (id: string, card: Card) => ({
+  payment_method: id,
+  payment_method_details: { card },
+});
+
+async function seed(opts: { on?: boolean; livemode?: boolean; payment?: Payment } = {}) {
+  const { db } = createInMemoryDb();
+  stripe.db = db;
+  await db.insert(schema.accounts).values({
+    id: ACCOUNT,
+    name: "Acme",
+    createdAt: NOW,
+    liveSendsEnabled: opts.on ?? true,
+  });
+  await db.insert(schema.stripeConnections).values({
+    id: "conn_1",
+    accountId: ACCOUNT,
+    stripeUserId: "acct_1",
+    isPrimary: true,
+    stripeAccessToken: "cipher",
+    livemode: opts.livemode ?? true,
+    connectedAt: NOW,
+    createdAt: NOW,
+  });
+  await db.insert(schema.failedPayments).values({
+    id: "fp_1",
+    accountId: ACCOUNT,
+    stripeConnectionId: "conn_1",
+    stripeEventId: "evt_0",
+    stripeInvoiceId: "in_1",
+    stripeCustomerId: CUSTOMER,
+    subscriptionId: "sub_1",
+    customerEmail: "payer@example.com",
+    amountCents: 5_000,
+    currency: "usd",
+    declineCategory: "soft",
+    status: "active",
+    detectedAt: NOW,
+    ...opts.payment,
+  });
+  return db;
+}
+type Db = Awaited<ReturnType<typeof seed>>;
+
+async function result(db: Db) {
+  const steps = await db
+    .select()
+    .from(schema.recoverySteps)
+    .where(eq(schema.recoverySteps.stepType, "retry_new_card"));
+  expect(steps.length).toBeLessThanOrEqual(1);
+  return steps[0]?.result;
+}
+
+/** The customer picks another default card, in Stripe's billing portal say. */
+function defaultCardChanged(id = "evt_1", livemode = true): Stripe.Event {
+  return {
+    id,
+    type: "customer.updated",
+    account: "acct_1",
+    livemode,
+    data: {
+      object: { id: CUSTOMER, invoice_settings: { default_payment_method: "pm_new" } },
+      previous_attributes: { invoice_settings: { default_payment_method: "pm_old" } },
+    },
+  } as unknown as Stripe.Event;
+}
+const send = (event: Stripe.Event) => processConnectedWebhook({} as Env, event, NOW);
+
+beforeEach(() => {
+  stripe.invoice = {
+    status: "open",
+    attempt_count: 1,
+    next_payment_attempt: null,
+    collection_method: "charge_automatically",
+    customer: CUSTOMER,
+    parent: { subscription_details: { subscription: "sub_1" } },
+  };
+  stripe.customerDefault = "pm_new";
+  stripe.subscriptionDefault = null;
+  stripe.cards = { pm_old: OLD, pm_new: NEW };
+  stripe.charges = [declinedOn("pm_old", OLD)];
+  stripe.paid = [];
+  stripe.payError = null;
+});
+
+describe("a newly saved card is charged", () => {
+  it.each([
+    ["with no retry step left", {}],
+    ["after a fraud decline", { declineCategory: "fraud" }],
+    ["after an unknown decline", { declineCategory: "unknown" }],
+    ["after a revoked card", { declineCategory: "revoked" }],
+    ["after an expired card", { declineCategory: "expired" }],
+    ["after the network said not to retry the old one", { networkAdviceCode: "do_not_try_again" }],
+    ["after the sequence ran out", { status: "failed_unrecovered", resolvedAt: NOW }],
+  ] as [string, Payment][])("%s", async (_label, payment) => {
+    const db = await seed({ payment });
+    expect(await send(defaultCardChanged())).toEqual({ status: "applied" });
+    expect(stripe.paid).toHaveLength(1);
+    expect(stripe.paid[0]).toMatchObject({
+      invoiceId: "in_1",
+      params: { payment_method: "pm_new" },
+    });
+    expect(await result(db)).toBe("retry_succeeded");
+  });
+
+  it("while Stripe still has an attempt scheduled", async () => {
+    stripe.invoice.next_payment_attempt = 1_900_000_000;
+    const db = await seed();
+    await send(defaultCardChanged());
+    expect(await result(db)).toBe("retry_succeeded");
+  });
+
+  it("when no card was ever declined, because there was none", async () => {
+    stripe.charges = [];
+    const db = await seed({ payment: { declineCategory: "unknown" } });
+    await send(defaultCardChanged());
+    expect(await result(db)).toBe("retry_succeeded");
+  });
+
+  it("refreshed by Stripe's card updater", async () => {
+    const db = await seed({ payment: { declineCategory: "expired" } });
+    await send({
+      ...defaultCardChanged(),
+      type: "payment_method.automatically_updated",
+      data: { object: { id: "pm_new", customer: CUSTOMER } },
+    } as unknown as Stripe.Event);
+    expect(await result(db)).toBe("retry_succeeded");
+  });
+
+  it("saved on the subscription itself, for that subscription only", async () => {
+    stripe.subscriptionDefault = "pm_new";
+    const changed = (subscription: string) =>
+      ({
+        ...defaultCardChanged(`evt_${subscription}`),
+        type: "customer.subscription.updated",
+        data: {
+          object: { id: subscription, customer: CUSTOMER, default_payment_method: "pm_new" },
+          previous_attributes: { default_payment_method: "pm_old" },
+        },
+      }) as unknown as Stripe.Event;
+    const db = await seed();
+    await send(changed("sub_other"));
+    expect(stripe.paid).toEqual([]);
+    await send(changed("sub_1"));
+    expect(await result(db)).toBe("retry_succeeded");
+  });
+});
+
+describe("exactly once", () => {
+  it("the card page and the events its own save causes make one charge", async () => {
+    await seed();
+    const change = { customerId: CUSTOMER, paymentMethodId: "pm_new", subscriptionId: null };
+    await Promise.all([
+      chargeNewCard({} as Env, ACCOUNT, change, "fp_1"),
+      send(defaultCardChanged("evt_1")),
+      send(defaultCardChanged("evt_2")),
+    ]);
+    await chargeNewCard({} as Env, ACCOUNT, change, "fp_1");
+    expect(stripe.paid).toHaveLength(1);
+  });
+
+  it("a charge the worker never finished is run by the tick under the same key", async () => {
+    const db = await seed({ payment: { status: "failed_unrecovered", resolvedAt: NOW } });
+    stripe.payError = { type: "StripeIdempotencyError" };
+    await send(defaultCardChanged());
+    expect(await result(db)).toBeNull();
+    stripe.payError = null;
+    await runRecoveryTick({} as Env, { startWaiting: async () => 0 });
+    expect(await result(db)).toBe("retry_succeeded");
+    expect(stripe.paid[1]).toEqual(stripe.paid[0]);
+  });
+
+  it("its decline after the sequence ran out opens no second recovery", async () => {
+    const db = await seed({ payment: { status: "failed_unrecovered", resolvedAt: NOW } });
+    stripe.payError = { type: "StripeCardError", decline_code: "insufficient_funds" };
+    await send(defaultCardChanged());
+    const failed = {
+      ...defaultCardChanged("evt_failed"),
+      type: "invoice.payment_failed",
+      created: Math.floor(Date.now() / 1000),
+      data: { object: { id: "in_1", amount_due: 5_000, ...stripe.invoice } },
+    } as unknown as Stripe.Event;
+    expect(await send(failed)).toEqual({ status: "ignored", reason: "new_card_declined" });
+    expect(await db.select().from(schema.failedPayments)).toHaveLength(1);
+  });
+});
+
+describe("a card that is not charged", () => {
+  it.each([
+    ["a paid invoice", { status: "paid" }, {}],
+    ["an invoice the customer pays by hand", { collection_method: "send_invoice" }, {}],
+    ["a payment recovery was stopped for", {}, { status: "cancelled", resolvedAt: NOW }],
+    ["one Stripe is still working on by itself", {}, { status: "stripe_retrying" }],
+    [
+      "one that ran out long ago",
+      {},
+      { status: "failed_unrecovered", resolvedAt: new Date(NOW.getTime() - 31 * DAY) },
+    ],
+    ["a hand-paid row", {}, { kind: "hand_paid_invoice" }],
+  ] as [string, object, Payment][])("%s", async (_label, invoice, payment) => {
+    Object.assign(stripe.invoice, invoice);
+    await seed({ payment });
+    await send(defaultCardChanged());
+    expect(stripe.paid).toEqual([]);
+  });
+
+  it("a subscription that still has its own card", async () => {
+    stripe.subscriptionDefault = "pm_old";
+    const db = await seed();
+    await send(defaultCardChanged());
+    expect(stripe.paid).toEqual([]);
+    expect(await result(db)).toBeUndefined();
+  });
+
+  it("the same card saved again after a decline no retry can fix", async () => {
+    stripe.cards = { pm_new: OLD };
+    const db = await seed({ payment: { declineCategory: "fraud" } });
+    await send(defaultCardChanged());
+    expect(stripe.paid).toEqual([]);
+    expect(await result(db)).toBe("retry_skipped_card_unchanged");
+  });
+
+  it("another change to the customer", async () => {
+    const event = defaultCardChanged();
+    event.data.previous_attributes = { email: "old@example.com" };
+    await seed();
+    await send(event);
+    expect(stripe.paid).toEqual([]);
+  });
+});
+
+describe("the recovery switch covers charges", () => {
+  async function dueRetry(db: Db) {
+    await db.insert(schema.recoverySteps).values({
+      id: "step_1",
+      failedPaymentId: "fp_1",
+      accountId: ACCOUNT,
+      stepType: "retry_day2",
+      scheduledAt: new Date(NOW.getTime() - DAY),
+    });
+    await runRecoveryTick({} as Env, { startWaiting: async () => 0 });
+    const [step] = await db
+      .select()
+      .from(schema.recoverySteps)
+      .where(eq(schema.recoverySteps.id, "step_1"));
+    return step.result;
+  }
+
+  it("off: a due retry ends uncharged, and so does a new card", async () => {
+    const db = await seed({ on: false });
+    await send(defaultCardChanged());
+    expect(await result(db)).toBe("retry_skipped_recovery_off");
+    expect(await dueRetry(db)).toBe("retry_skipped_recovery_off");
+    expect(stripe.paid).toEqual([]);
+  });
+
+  it("off with Stripe charges held: still ended, not kept for later", async () => {
+    const db = await seed({ on: false });
+    await db.update(schema.stripeConnections).set({ chargesEnabled: false });
+    expect(await dueRetry(db)).toBe("retry_skipped_recovery_off");
+  });
+
+  it("a test connection retries whatever the switch says", async () => {
+    const db = await seed({ on: false, livemode: false });
+    expect(await dueRetry(db)).toBe("retry_succeeded");
+  });
+});
+
+describe("one card is tried at most eight times on an invoice", () => {
+  /** Stripe's attempts, and as many real charges, on the old card; then a scheduled retry comes due. */
+  async function retryAfter(attempts: number, foxhoundCharges: number, card = "pm_old") {
+    stripe.invoice.attempt_count = attempts;
+    stripe.charges = Array.from({ length: attempts + foxhoundCharges }, () =>
+      declinedOn("pm_old", OLD),
+    );
+    stripe.customerDefault = card;
+    const db = await seed();
+    const step = (id: string, done: boolean) => ({
+      id,
+      failedPaymentId: "fp_1",
+      accountId: ACCOUNT,
+      stepType: "retry_day2",
+      scheduledAt: new Date(NOW.getTime() - DAY),
+      executedAt: done ? NOW : null,
+      result: done ? "retry_card_declined" : null,
+    });
+    for (let i = 0; i < foxhoundCharges; i += 1) {
+      await db.insert(schema.recoverySteps).values(step(`done_${i}`, true));
+    }
+    await db.insert(schema.recoverySteps).values(step("due", false));
+    await runRecoveryTick({} as Env, { startWaiting: async () => 0 });
+    const [due] = await db
+      .select()
+      .from(schema.recoverySteps)
+      .where(
+        and(eq(schema.recoverySteps.id, "due"), like(schema.recoverySteps.stepType, "retry%")),
+      );
+    return due.result;
+  }
+
+  it("counts Stripe's attempts and Foxhound's together", async () => {
+    expect(await retryAfter(6, 1)).toBe("retry_succeeded");
+    expect(await retryAfter(6, 2)).toBe("retry_skipped_attempt_limit");
+    expect(await retryAfter(8, 0)).toBe("retry_skipped_attempt_limit");
+  });
+
+  it("a new card starts from none", async () => {
+    expect(await retryAfter(8, 0, "pm_new")).toBe("retry_succeeded");
+  });
+});

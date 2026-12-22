@@ -6,7 +6,19 @@ import {
   primaryConnectionValue,
   senderNameOrAccountName,
 } from "~/lib/stripe/connections.server";
-import { and, asc, eq, isNull, lte, notExists, notLike, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  isNotNull,
+  isNull,
+  lte,
+  notExists,
+  notLike,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import { type Db, accounts, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
 import {
@@ -20,13 +32,12 @@ import { accountCurrencyOf } from "~/lib/money/totals";
 import type { RetryStepContext } from "~/lib/engine/retry-step";
 import { HAND_PAID_COPY, ONE_TIME_COPY } from "~/lib/recovery/email-template";
 import { isOneTimePayment, KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
-import { isRetryStep } from "~/lib/recovery/schedule";
 import { readVoiceSamples } from "~/lib/recovery/voice-samples";
 
 // The recovery tick's sweep of due recovery_steps, run through runScheduledJobs (run.ts), which owns overlap, enabled and min-interval gating.
 //   - Exactly-once: executors are idempotent (Stripe idempotency key, conditional executed_at claim); a recovery is recorded only by recovery-write.ts.
 //   - Isolation: each step has its own try/catch.
-//   - Stop: only steps whose parent failed_payment is 'active' are selected, at most one per payment per tick (silent-first ordering is in the schedule).
+//   - Stop: only steps whose parent failed_payment is 'active' are selected (a new card's charge also when the sequence has run out), at most one per payment per tick (silent-first ordering is in the schedule).
 //   - Termination: a step must reach a terminal result or be rescheduled, or it is re-selected forever (see recordMissingTokenAttempt). Finished sequences flip to failed_unrecovered (flipExhaustedSequences), its only writer.
 //   - Gating: demo, processing-paused and canceled accounts are excluded in the query. billing_exempt is NOT a processing gate (only the fee is waived; see app/db/billable.ts), and cancelledAt is deliberately not a billing gate.
 
@@ -58,6 +69,17 @@ export function stepPendingCondition(): SQL {
     isNull(recoverySteps.executedAt),
     isNull(recoverySteps.result),
     isNull(recoverySteps.deletedAt),
+  ) as SQL;
+}
+
+/** The payment's own gate on running a step: it is active, or its sequence ran out and the step charges a card the customer saved since. */
+function paymentRunnableCondition(): SQL {
+  return or(
+    eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+    and(
+      eq(failedPayments.status, FAILED_PAYMENT_STATUS_UNRECOVERED),
+      isNotNull(recoverySteps.paymentMethodId),
+    ),
   ) as SQL;
 }
 
@@ -158,6 +180,10 @@ export interface DueStepRow {
   chargesEnabled?: boolean | null;
   /** failed_payments.network_advice_code, for the do-not-try-again stop. */
   networkAdviceCode?: string | null;
+  /** The card a retry_new_card step charges. */
+  paymentMethodId?: string | null;
+  /** How many of the payment's retries Foxhound has already charged. */
+  chargesMade?: number;
 }
 
 // Sample emails are saved on the account's primary connection (/settings/brand-voice), read from there whichever connection the payment used.
@@ -165,6 +191,13 @@ const primarySamples = primaryConnectionValue<string>(
   stripeConnections.brandVoiceSamples,
   recoverySteps.accountId,
 );
+
+/** The payment's retry steps that reached Stripe's charge: every retry result but the ones that made none. */
+const chargesMade = sql<number>`(
+  select count(*) from recovery_steps as made
+  where made.failed_payment_id = ${failedPayments.id}
+    and made.result in ('retry_succeeded', 'retry_card_declined', 'retry_failed', 'retry_error')
+)`;
 
 /** One recovery step joined to its payment, account and connection. */
 function selectStepRows(db: Db) {
@@ -207,6 +240,8 @@ function selectStepRows(db: Db) {
       stripeCustomerId: failedPayments.stripeCustomerId,
       chargesEnabled: stripeConnections.chargesEnabled,
       networkAdviceCode: failedPayments.networkAdviceCode,
+      paymentMethodId: recoverySteps.paymentMethodId,
+      chargesMade,
     })
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
@@ -218,11 +253,7 @@ function selectStepRows(db: Db) {
 export async function queryDueRecoverySteps(env: Env, now: Date): Promise<DueStepRow[]> {
   return selectStepRows(getDb(env))
     .where(
-      and(
-        stepDueCondition(now),
-        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
-        accountProcessingEligibleCondition(),
-      ),
+      and(stepDueCondition(now), paymentRunnableCondition(), accountProcessingEligibleCondition()),
     )
     .orderBy(asc(recoverySteps.scheduledAt))
     .limit(RECOVERY_TICK_LIMIT);
@@ -249,8 +280,8 @@ export function chooseStepsPerPayment(rows: DueStepRow[]): DueStepRow[] {
   return [...best.values()];
 }
 
-/** The joined row queryDueRecoverySteps builds, for ONE step a merchant chose. The caller enforces it is unexecuted via nextPendingStep. */
-export async function queryStepForManualTrigger(
+/** The joined row queryDueRecoverySteps builds, for ONE step run before its time: one a merchant chose, or a new card's charge. The caller knows it is unexecuted. */
+export async function queryRunnableStep(
   db: Db,
   accountId: string,
   stepId: string,
@@ -260,33 +291,12 @@ export async function queryStepForManualTrigger(
       and(
         eq(recoverySteps.id, stepId),
         eq(recoverySteps.accountId, accountId),
-        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+        paymentRunnableCondition(),
         accountProcessingEligibleCondition(),
       ),
     )
     .limit(1);
   return rows[0] ?? null;
-}
-
-/** Pending RETRY steps of one customer's active failed payments, for the card updater's retry-now. stepDueCondition is not applied (it runs early); the processing gate is. */
-export async function queryPendingRetryStepsForCustomer(
-  db: Db,
-  accountId: string,
-  stripeCustomerId: string,
-): Promise<DueStepRow[]> {
-  const rows = await selectStepRows(db)
-    .where(
-      and(
-        eq(recoverySteps.accountId, accountId),
-        eq(failedPayments.stripeCustomerId, stripeCustomerId),
-        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
-        isNull(failedPayments.deletedAt),
-        stepPendingCondition(),
-        accountProcessingEligibleCondition(),
-      ),
-    )
-    .orderBy(asc(recoverySteps.scheduledAt));
-  return rows.filter((row) => isRetryStep(row.stepType));
 }
 
 export function toRetryContext(row: DueStepRow): RetryStepContext | null {
@@ -301,7 +311,17 @@ export function toRetryContext(row: DueStepRow): RetryStepContext | null {
     connection: row.connection,
     declineCategory: row.declineCategory,
     networkAdviceCode: row.networkAdviceCode ?? null,
+    paymentMethodId: row.paymentMethodId ?? null,
+    chargesMade: row.chargesMade ?? 0,
+    recoveryOff: recoveryOff(row),
   };
+}
+
+/** The account's switch is off, so its customers' cards are not charged, as they are not emailed. A test connection is
+ *  the exception the other way round from emails: it never mails anyone, and it always retries, because only test cards
+ *  can be charged there and a merchant trying Foxhound in a sandbox needs to see a retry work. */
+export function recoveryOff(row: Pick<DueStepRow, "liveSendsEnabled" | "connection">): boolean {
+  return !row.liveSendsEnabled && row.connection?.livemode !== false;
 }
 
 /** The copy's category. An invoice the customer pays by hand is asked to pay it, and a one-time payment to finish it:

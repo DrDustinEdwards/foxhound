@@ -16,7 +16,7 @@ import {
   pickDeclineCode,
 } from "~/lib/recovery/decline";
 import { buildCandidateUpsert, isInsideLeadWindow } from "~/lib/cron/expiring-cards";
-import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
+import type { BillingPeriod } from "~/lib/recovery/schedule";
 import { stripeDate } from "~/lib/stripe/time";
 
 import {
@@ -45,6 +45,7 @@ import { recordRecovery } from "./recovery-write";
 import {
   findActiveFailedPayment,
   findRecoverableFailedPayment,
+  isNewCardDecline,
   resolveRefundedFailedPayment,
   tryWinbackReactivationFromInvoice,
 } from "./lookups";
@@ -88,6 +89,11 @@ function invoiceClosed(status: string | null): boolean {
   return status === "paid" || status === "void";
 }
 
+/** When the payment failed. Every Stripe event has a created time; receipt stands in only for an event built without one. */
+function failedAt(ctx: WebhookContext): Date {
+  return stripeDate(ctx.event.created as number | undefined) ?? ctx.receivedAt;
+}
+
 /** Who and when a new failed payment is: it failed when Stripe recorded the failure (the event's created time), and
  *  Foxhound took it in on receipt, which for a delivery Stripe retried or the history read when an account is linked
  *  can be hours or days later. */
@@ -98,8 +104,7 @@ export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
     accountId: ctx.accountId,
     stripeConnectionId: ctx.connectionId,
     stripeEventId: ctx.event.id,
-    // Every Stripe event has a created time; receipt stands in only for an event built without one.
-    detectedAt: stripeDate(ctx.event.created as number | undefined) ?? ctx.receivedAt,
+    detectedAt: failedAt(ctx),
     takenInAt: ctx.receivedAt,
   };
 }
@@ -113,6 +118,7 @@ async function startSequenceNow(
   ctx: WebhookContext,
   failedPaymentId: string,
   decline: ReturnType<typeof bestDecline>,
+  billingPeriod: BillingPeriod | null,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, claim } = ctx;
   const { applied } = await executeMoneyWrite(env, {
@@ -125,6 +131,7 @@ async function startSequenceNow(
         accountId,
         ...decline,
         startedAt: receivedAt,
+        billingPeriod,
       }),
   });
   return writeOutcome(applied);
@@ -142,6 +149,10 @@ export async function handleIntake(
   if (existing && existing.status !== FAILED_PAYMENT_STATUS_STRIPE_RETRYING) {
     return claimOnly(ctx, "duplicate_attempt");
   }
+  // A new card charged after the sequence ran out, and declined: the same failure, not a fresh one to chase again.
+  if (!existing && (await isNewCardDecline(env, accountId, intent.invoiceId, failedAt(ctx)))) {
+    return claimOnly(ctx, "new_card_declined");
+  }
   // The charge is read first, so the cadence is planned from the best
   // category known, and the invoice with it: a late or redelivered
   // payment_failed for an invoice since paid or voided opens no dunning.
@@ -157,7 +168,7 @@ export async function handleIntake(
     // Stripe has stopped retrying, or never will on this card. The sequence
     // starts NOW, anchored on this moment rather than on the original
     // failure, which is what makes "Foxhound starts when Stripe stops" true.
-    return startSequenceNow(ctx, existing.id, decline);
+    return startSequenceNow(ctx, existing.id, decline, intent.billingPeriod);
   }
   const failedPaymentId = crypto.randomUUID();
   return writeOutcome(
@@ -172,6 +183,7 @@ export async function handleIntake(
         amountCents: intent.amountCents,
         currency: intent.currency,
         paymentKind: intent.paymentKind,
+        billingPeriod: intent.billingPeriod,
         ...decline,
         sequence: startSequence ? "start" : "wait",
       }),
@@ -195,7 +207,7 @@ export async function handleStripeGaveUp(
     (await resolveFailureFacts(env, connectionId, intent.invoiceId)).decline,
     existing,
   );
-  return startSequenceNow(ctx, existing.id, decline);
+  return startSequenceNow(ctx, existing.id, decline, intent.billingPeriod);
 }
 
 // invoice.voided: the invoice can never be paid now, so a live recovery for it stops through the
@@ -293,23 +305,6 @@ export async function handleRecordExpiringCard(
       ),
     ]),
   );
-}
-
-// payment_method.automatically_updated: Stripe's card updater gave the customer a new card, so an
-// active failed payment is retried on it now. The claim commits first; the retry follows, only on a
-// first delivery, and through the recovery tick's own guarded retry path (retryOnUpdatedCard),
-// never a second charging path. It never throws, so a failed retry cannot fail the webhook; the
-// step stays pending for its scheduled run.
-export async function handleCardAutoUpdated(
-  ctx: WebhookContext,
-  intent: IntentOf<"card_auto_updated">,
-): Promise<WebhookOutcome> {
-  const { env, accountId, claim } = ctx;
-  if (!(await commitBatch(ctx, (db) => [buildWebhookClaim(db, claim)]))) {
-    return { status: "duplicate" };
-  }
-  const attempted = await retryOnUpdatedCard(env, accountId, intent.customerId);
-  return attempted > 0 ? { status: "applied" } : { status: "ignored", reason: "no_retry_due" };
 }
 
 export async function handleStampRefund(

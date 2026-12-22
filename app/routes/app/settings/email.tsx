@@ -9,7 +9,7 @@ import { SettingsLayout, SwitchRow } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
 import { accounts } from "~/db";
 import {
-  CUSTOMER_EMAILS_TOGGLE_LABEL,
+  RECOVERY_SWITCH_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
 } from "~/lib/constants";
@@ -34,14 +34,17 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 // THE TEST EMAIL'S OUTCOMES: "Sent! Check your inbox" or "Failed. Try again.", going back to "Send test email" after four seconds. Foxhound's send path also refuses a suppressed address, where "Try again" would not help, so that outcome says why nothing was sent.
 // THE TEST BUTTON SITS IN THE CARD BUT POSTS ITS OWN FORM, through the HTML `form` attribute: a submit button owned by the save form would be the one an Enter key in the sender name presses, and would send mail. Owned by its own ReadOnlyForm it keeps the demo refusal and works without script.
 
-// THE RECOVERY EMAILS CARD: Email customers (accounts.live_sends_enabled, off until the merchant turns it on: nothing reaches a customer before that), win-back sequences and expiring card alerts, the switches that turn emails to customers on or off. It keeps its own form and save bar, and the NULL-is-ON pair: a merchant who never touched it has both on.
+// THE RECOVERY EMAILS CARD: the master switch (accounts.live_sends_enabled, off until the merchant turns it on: no customer is emailed and no card retried before that), win-back sequences and expiring card alerts, the switches that turn emails to customers on or off. It keeps its own form and save bar, and the NULL-is-ON pair: a merchant who never touched it has both on.
 
 export const meta = noindexMeta("Email settings - Foxhound");
 
 const NULL_IS_ON = true;
 
-/** What the one-time switch does, and that it works inside the customer emails switch: with that off nothing is sent at all. */
-const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${CUSTOMER_EMAILS_TOGGLE_LABEL}" is off.`;
+const RECOVERY_SWITCH_HELP =
+  "While this is off, Foxhound records failed payments but emails no customer and retries no card. Recovery emails and retries that come due while it is off are skipped, and turning it on later does not send or charge them.";
+
+/** What the one-time switch does, and that it works inside the master switch: with that off nothing is sent at all. */
+const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${RECOVERY_SWITCH_LABEL}" is off.`;
 
 const TEST_IDLE = "Send test email";
 const TEST_SENDING = "Sending...";
@@ -249,14 +252,15 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
       {/* The recovery emails card. */}
       <DemoForm method="post" className="fh-email-sequence">
         <input type="hidden" name="_action" value="features" />
-        <h2 className="fh-mb-4 fh-semibold fh-text">Recovery emails</h2>
+        <h2 className="fh-mb-4 fh-semibold fh-text">Recovery</h2>
         <section className="cap-panel">
           <div className="cap-panel-body">
             <SwitchRow
               name="liveSendsEnabled"
-              label={CUSTOMER_EMAILS_TOGGLE_LABEL}
+              label={RECOVERY_SWITCH_LABEL}
               defaultChecked={loaderData.liveSendsEnabled}
             />
+            <p className="fh-mb-3 fh-tiny fh-quiet">{RECOVERY_SWITCH_HELP}</p>
             <SwitchRow
               name="oneTimeEmailsEnabled"
               label={ONE_TIME_EMAILS_TOGGLE_LABEL}

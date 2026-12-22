@@ -102,7 +102,7 @@ describe("finalizeCardUpdateSession: only the session this link made", () => {
   it("accepts the session this link made", async () => {
     stripe.session = made;
     stripe.updated = [];
-    expect(await finalizeCardUpdateSession(link)).toEqual({ ok: true });
+    expect(await finalizeCardUpdateSession(link)).toEqual({ ok: true, paymentMethodId: "pm_new" });
     expect(stripe.updated).toEqual(["cus_link"]);
   });
 });

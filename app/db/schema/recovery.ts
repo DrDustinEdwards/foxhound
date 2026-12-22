@@ -34,6 +34,7 @@ export const failedPayments = sqliteTable(
     processorPaymentId: text("processor_payment_id"),
     processorCustomerId: text("processor_customer_id"),
     subscriptionStart: ts("subscription_start"),
+    /** The invoice's subscription, null when it has none. A subscription that ends stops only its own payments. */
     subscriptionId: text("subscription_id"),
     customerAgeDays: integer("customer_age_days"),
     accountId: accountRef(),
@@ -97,6 +98,8 @@ export const recoverySteps = sqliteTable(
     retryResult: text("retry_result"),
     abVariant: text("ab_variant"),
     customBody: text("custom_body"),
+    /** The payment method a retry_new_card step charges (cron/new-card.ts). Null on every scheduled step, which charges the default. */
+    paymentMethodId: text("payment_method_id"),
     accountId: accountRef(),
     attemptCount: integer("attempt_count").notNull().default(0),
     lastAttemptError: text("last_attempt_error"),

@@ -248,6 +248,10 @@ function fakeStripe(): unknown {
       return { id, url: `https://checkout.stripe.test/${id}` };
     },
     "checkout.sessions.retrieve": (id: string) => sim.sessions.get(id),
+    "paymentMethods.retrieve": (id: string) => ({
+      id,
+      card: sim.customers.get(id.replace(/^pm_|_new$/g, ""))!.card,
+    }),
     "customers.update": (id: string, params: Record<string, unknown>) => {
       sim.customerUpdates.push({ id, params });
       return { id };

@@ -28,7 +28,7 @@ import { oneTimeLoader, payOneTimePayment } from "~/lib/card-update/one-time.ser
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
+import { chargeNewCard } from "~/lib/cron/new-card";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
@@ -243,9 +243,17 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
             occurredAt: new Date(),
           });
         }
-        // Charge the new card now through the recovery tick's guarded retry rather than wait days for the next
-        // scheduled one. It never throws; a failed charge leaves the schedule as it was.
-        await retryOnUpdatedCard(env, payload.accountId, target.stripeCustomerId);
+        // Charge the new card now. It never throws; a failed charge leaves the schedule as it was.
+        await chargeNewCard(
+          env,
+          payload.accountId,
+          {
+            customerId: target.stripeCustomerId,
+            paymentMethodId: result.paymentMethodId,
+            subscriptionId: null,
+          },
+          target.failedPaymentId,
+        );
       }
     } catch {
       // Never log the error object: it can carry request/token context.

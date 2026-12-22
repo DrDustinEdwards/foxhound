@@ -3,7 +3,7 @@
 // signed for that Stripe account (confirmLink), carrying the one-time code only that person can get at
 // /stripe-app/authorize (docs.stripe.com/stripe-apps/pkce-oauth-flow) and its PKCE verifier. A live install joins the
 // person's active account, which they must own and which must not be a test account. A test-mode or sandbox install
-// gets its own billing-exempt account with customer emails off, so test data never sits beside a live merchant's.
+// gets its own billing-exempt account with the recovery switch off, so test data never sits beside a live merchant's.
 
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";

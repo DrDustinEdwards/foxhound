@@ -30,7 +30,7 @@ const { applyBrandVoice } = await import("~/lib/settings/apply-sender-voice.serv
 const { getPrimaryBrandVoices } = await import("~/lib/settings/queries.server");
 const { readVoiceSamples } = await import("~/lib/recovery/voice-samples");
 const { buildGenerateEmailInput } = await import("~/lib/engine/execute-step");
-const { queryStepForManualTrigger, toEmailContext } = await import("~/lib/cron/due-steps");
+const { queryRunnableStep, toEmailContext } = await import("~/lib/cron/due-steps");
 const { buildPrompts, generateDunningEmail, passesQualityGate } =
   await import("~/lib/recovery/email-generation");
 const { buildWinbackPrompt, generateWinbackEmail } =
@@ -107,7 +107,7 @@ describe("sample emails", () => {
       )
       .run();
 
-    const row = await queryStepForManualTrigger(db as never, "acct_a", "step_1");
+    const row = await queryRunnableStep(db as never, "acct_a", "step_1");
     expect(toEmailContext(row!).voiceSamples).toEqual([SAMPLE]);
   });
 
