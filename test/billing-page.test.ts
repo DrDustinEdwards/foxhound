@@ -46,6 +46,26 @@ function invoice(over: Partial<BillingInvoiceRow> & { id: string }): BillingInvo
   } as BillingInvoiceRow;
 }
 
+const LINE_AT = T("2026-07-01T04:00:00.000Z");
+
+/** A ledger line as the page reads it: the item's own fields over a shared base. */
+const baseLine = (id: string, invoiceId: string, feeCents: number, over: object) => ({
+  id,
+  invoiceId,
+  accountId: "acct_1",
+  currency: "usd",
+  amountCents: feeCents,
+  feeCents,
+  recoveredPaymentId: null,
+  disputeId: null,
+  adminAuditLogId: null,
+  description: null,
+  createdAt: LINE_AT,
+  stripeCreditNoteId: null,
+  creditsLineItemId: null,
+  ...over,
+});
+
 function recoveryLine(
   id: string,
   invoiceId: string,
@@ -53,22 +73,10 @@ function recoveryLine(
   feeCents: number,
 ): EnrichedLineItem {
   return {
-    lineItem: {
-      id,
-      invoiceId,
-      accountId: "acct_1",
+    lineItem: baseLine(id, invoiceId, feeCents, {
       type: "recovery_fee",
-      currency: "usd",
-      amountCents: feeCents,
-      feeCents,
       recoveredPaymentId: `rp_${id}`,
-      disputeId: null,
-      adminAuditLogId: null,
-      description: null,
-      createdAt: T("2026-07-01T04:00:00.000Z"),
-      stripeCreditNoteId: null,
-      creditsLineItemId: null,
-    },
+    }),
     recoveredPayment: {
       id: `rp_${id}`,
       accountId: "acct_1",
@@ -89,25 +97,14 @@ function disputeLine(
   invoiceId: string,
   disputeCents: number,
   feeCents: number,
-  createdAt = T("2026-07-01T04:00:00.000Z"),
+  createdAt = LINE_AT,
 ): EnrichedLineItem {
   return {
-    lineItem: {
-      id,
-      invoiceId,
-      accountId: "acct_1",
+    lineItem: baseLine(id, invoiceId, feeCents, {
       type: "dispute_fee",
-      currency: "usd",
-      amountCents: feeCents,
-      feeCents,
-      recoveredPaymentId: null,
       disputeId: `dsp_${id}`,
-      adminAuditLogId: null,
-      description: null,
       createdAt,
-      stripeCreditNoteId: null,
-      creditsLineItemId: null,
-    },
+    }),
     recoveredPayment: null,
     creditedStepType: null,
     dispute: { id: `dsp_${id}`, amountCents: disputeCents, currency: "usd" },
