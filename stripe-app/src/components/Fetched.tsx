@@ -2,7 +2,7 @@ import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Banner, Spinner } from "@stripe/ui-extension-sdk/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { asError, callerKey, type FoxhoundError } from "../lib/foxhound";
+import { asError, callerKey, objectId, type FoxhoundError } from "../lib/foxhound";
 import { refusalMessage } from "./LinkPanel";
 
 type Loaded<T> =
@@ -19,7 +19,7 @@ export interface FetchedProps<T> {
 /** One backend read for a linked account, made once per caller and object: a spinner, then what it shows, or the
  *  refusal in a caution banner so the link state above it stays. */
 export function Fetched<T>({ context, load, children }: FetchedProps<T>) {
-  const key = `${callerKey(context)}:${context.environment.objectContext?.id ?? ""}`;
+  const key = `${callerKey(context)}:${objectId(context)}`;
   // What was read, kept with whom and what it was read for: a new caller or object shows the spinner again.
   const [held, setHeld] = useState<{ key: string; loaded: Loaded<T> } | null>(null);
   const loaded: Loaded<T> = held?.key === key ? held.loaded : { kind: "loading" };
