@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { accounts } from "~/db/schema";
+import { accounts, failedPayments, recoverySteps } from "~/db/schema";
 import { classifyStripeEvent } from "~/lib/webhooks/events";
-import { buildWinbackStartBatch } from "~/lib/webhooks/batches";
+import { buildInvoluntaryStopBatch, buildWinbackStartBatch } from "~/lib/webhooks/batches";
 
-import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { commitBatch, createInMemoryDb, runStatement } from "./helpers/inmemory-db";
 
-// Win-back creation: the classifier maps a subscription deletion to a start intent, and the start batch is exactly-once per subscription.
+// Win-back creation: the classifier maps a subscription deletion to a start intent, the start batch is exactly-once per
+// subscription, and the involuntary stop batch cancels recoveries once.
 
 const now = new Date("2026-08-14T00:00:00.000Z");
 
@@ -41,23 +42,6 @@ function startInput(subscriptionId: string, eventId = "evt_" + subscriptionId) {
     cancelReason: "cancellation_requested",
     canceledAt: now,
   };
-}
-
-/** Models the money-write DO: the batch commits atomically, and a UNIQUE violation is an idempotent no-op. */
-function commitBatch(
-  sqlite: ReturnType<typeof createInMemoryDb>["sqlite"],
-  batch: unknown[],
-): { applied: boolean } {
-  sqlite.exec("BEGIN");
-  try {
-    for (const stmt of batch) runStatement(sqlite, stmt);
-    sqlite.exec("COMMIT");
-    return { applied: true };
-  } catch (err) {
-    sqlite.exec("ROLLBACK");
-    if (String(err).match(/UNIQUE|constraint/i)) return { applied: false };
-    throw err;
-  }
 }
 
 function subscriptionDeletedEvent(overrides: Record<string, unknown> = {}) {
@@ -113,5 +97,100 @@ describe("exactly-once on the subscription", () => {
     };
     expect(seqCount.n).toBe(1);
     expect(stepCount.n).toBe(3);
+  });
+});
+
+describe("the involuntary flip", () => {
+  function seedActive(ids: string[]) {
+    const { sqlite, db } = seed();
+    ids.forEach((id, i) => {
+      runStatement(
+        sqlite,
+        db.insert(failedPayments).values({
+          id,
+          accountId: "acc_1",
+          stripeEventId: `evt_${id}`,
+          stripeInvoiceId: `in_${id}`,
+          stripeCustomerId: "cus_1",
+          customerEmail: "c@example.com",
+          amountCents: 1000,
+          currency: "usd",
+          declineCategory: "soft",
+          status: "active",
+          detectedAt: now,
+        }),
+      );
+      runStatement(
+        sqlite,
+        db.insert(recoverySteps).values({
+          id: `step_${id}_${i}`,
+          failedPaymentId: id,
+          accountId: "acc_1",
+          stepType: "email_1",
+          stepNumber: 1,
+          scheduledAt: now,
+        }),
+      );
+    });
+    return { sqlite, db };
+  }
+
+  const stopClaim = claimFor("evt_sub");
+
+  it("stops every active recovery for the customer and cancels their steps", () => {
+    const { sqlite, db } = seedActive(["fp_a", "fp_b"]);
+    expect(
+      commitBatch(
+        sqlite,
+        buildInvoluntaryStopBatch(db, {
+          claim: stopClaim,
+          accountId: "acc_1",
+          failedPaymentIds: ["fp_a", "fp_b"],
+          now,
+        }),
+      ).applied,
+    ).toBe(true);
+    const statuses = sqlite.prepare("select status from failed_payments order by id").all() as {
+      status: string;
+    }[];
+    expect(statuses.map((s) => s.status)).toEqual(["cancelled", "cancelled"]);
+    const results = sqlite.prepare("select result from recovery_steps order by id").all() as {
+      result: string | null;
+    }[];
+    expect(results.every((r) => r.result === "cancelled")).toBe(true);
+  });
+
+  it("a redelivered stop does not double-resolve", () => {
+    const { sqlite, db } = seedActive(["fp_x"]);
+    commitBatch(
+      sqlite,
+      buildInvoluntaryStopBatch(db, {
+        claim: stopClaim,
+        accountId: "acc_1",
+        failedPaymentIds: ["fp_x"],
+        now,
+      }),
+    );
+    const first = sqlite
+      .prepare("select resolved_at from failed_payments where id = ?")
+      .get("fp_x") as {
+      resolved_at: number;
+    };
+    const later = new Date(now.getTime() + 90 * 60 * 1000);
+    commitBatch(
+      sqlite,
+      buildInvoluntaryStopBatch(db, {
+        claim: { ...stopClaim, stripeEventId: "evt_sub_2" },
+        accountId: "acc_1",
+        failedPaymentIds: ["fp_x"],
+        now: later,
+      }),
+    );
+    const second = sqlite
+      .prepare("select resolved_at from failed_payments where id = ?")
+      .get("fp_x") as {
+      resolved_at: number;
+    };
+    expect(second.resolved_at).toBe(first.resolved_at);
   });
 });

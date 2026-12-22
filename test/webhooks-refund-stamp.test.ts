@@ -28,22 +28,8 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { build: (db: unknown) => unknown[] },
-  ): Promise<{ applied: boolean }> => {
-    const batch = write.build(harness.db);
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
-      return { applied: true };
-    } catch (err) {
-      // Mirrors the money DO: a UNIQUE violation (the webhook_events claim on a
-      // replay) rolls the whole batch back as an idempotent no-op.
-      if (String(err).includes("UNIQUE")) return { applied: false };
-      throw err;
-    }
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db),
 }));
 
 vi.mock("~/lib/stripe/encryption", () => ({
@@ -90,7 +76,8 @@ function refundEvent(id: string, fullyRefunded: boolean): Stripe.Event {
   } as unknown as Stripe.Event;
 }
 
-async function seedRecoveredPayment() {
+/** The account, its connection and one failed payment, on a fresh in-memory database. */
+async function seedPayment(failed: { status: string; detectedAt: Date; resolvedAt?: Date }) {
   const { sqlite, db } = createInMemoryDb();
   harness.db = db;
 
@@ -114,6 +101,13 @@ async function seedRecoveredPayment() {
     amountCents: 10_000,
     currency: "usd",
     declineCategory: "soft",
+    ...failed,
+  });
+  return { sqlite, db };
+}
+
+async function seedRecoveredPayment() {
+  const { sqlite, db } = await seedPayment({
     status: "recovered",
     detectedAt: new Date(RECOVERED_AT.getTime() - 60_000),
     resolvedAt: RECOVERED_AT,
@@ -168,29 +162,7 @@ describe("a refund that arrives BEFORE the recovery still unbills it", () => {
    *  attributes to email_engaged and is genuinely BILLABLE), and deliberately
    *  NO recovered_payments row yet. */
   async function seedAwaitingRecovery() {
-    const { db } = createInMemoryDb();
-    harness.db = db;
-
-    await db.insert(schema.accounts).values({ id: ACCOUNT_ID, name: "Refund Co", createdAt: NOW });
-    await db.insert(schema.stripeConnections).values({
-      id: CONNECTION_ID,
-      accountId: ACCOUNT_ID,
-      stripeUserId: "acct_connected_1",
-      stripeAccessToken: "encrypted:token",
-      isPrimary: true,
-      createdAt: NOW,
-    });
-    await db.insert(schema.failedPayments).values({
-      id: "fp_1",
-      accountId: ACCOUNT_ID,
-      stripeConnectionId: CONNECTION_ID,
-      stripeEventId: "evt_intake",
-      stripeInvoiceId: "in_recovered_1",
-      stripeCustomerId: "cus_1",
-      customerEmail: "payer@example.com",
-      amountCents: 10_000,
-      currency: "usd",
-      declineCategory: "soft",
+    const { db } = await seedPayment({
       status: "active",
       detectedAt: new Date(RECOVERED_AT.getTime() - 5 * 60_000),
     });
