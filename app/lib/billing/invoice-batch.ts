@@ -89,6 +89,7 @@ export function stripeLinesFromRows(
     type: row.type,
     amountCents: row.amountCents,
     description: row.description ?? row.type,
+    lineItemId: row.id,
     idempotencyKey: lineItemIdempotencyKey(row, ctx),
   }));
 }

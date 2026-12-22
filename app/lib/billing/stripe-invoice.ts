@@ -16,6 +16,8 @@ export interface PlatformInvoiceLineInput {
   /** Billed amount in the invoice currency's minor units. */
   amountCents: number;
   description: string;
+  /** billing_line_items.id, stamped on the Stripe item so a credit note can find its invoice line. */
+  lineItemId?: string;
   /** Idempotency key for this line's invoiceItems.create, derived from its evidence, never a run-scoped value. */
   idempotencyKey: string;
 }
@@ -184,6 +186,7 @@ export async function createPlatformInvoice(
         currency: input.currency,
         amount: line.amountCents,
         description: line.description,
+        ...(line.lineItemId ? { metadata: { fee_line_item_id: line.lineItemId } } : {}),
         ...(PLATFORM_TAX_ENABLED
           ? { tax_behavior: "exclusive" as const, tax_code: PLATFORM_TAX_CODE }
           : {}),
@@ -292,6 +295,17 @@ export interface CreditNoteInput {
   memo: string;
 }
 
+async function findInvoiceLineId(
+  stripe: Stripe,
+  stripeInvoiceId: string,
+  feeLineItemId: string,
+): Promise<string> {
+  for await (const line of stripe.invoices.listLineItems(stripeInvoiceId, { limit: 100 })) {
+    if (line.metadata?.fee_line_item_id === feeLineItemId) return line.id;
+  }
+  throw new Error(`no invoice line for fee line ${feeLineItemId} on ${stripeInvoiceId}`);
+}
+
 /** Credit a fee line back on its platform invoice, up to `creditedTotalCents`. `credit_amount` applies to the customer's balance (not `refund_amount`, which moves cash), so no card is touched. */
 export async function createCreditNote(
   env: Env,
@@ -310,22 +324,35 @@ export async function createCreditNote(
         `credit note ${existing.id} for fee line ${input.feeLineItemId} was voided at Stripe`,
       );
     }
-    credited += existing.amount ?? 0;
+    credited += existing.total_excluding_tax ?? existing.amount ?? 0;
     latest ??= existing.id;
   }
   if (latest && credited >= input.creditedTotalCents) return { creditNoteId: latest };
-  const note = await stripe.creditNotes.create(
-    {
-      invoice: input.stripeInvoiceId,
-      credit_amount: input.creditedTotalCents - credited,
-      memo: input.memo,
-      metadata: {
-        fee_line_item_id: input.feeLineItemId,
-        credited_total: String(input.creditedTotalCents),
-      },
+  const delta = input.creditedTotalCents - credited;
+  const params: Stripe.CreditNoteCreateParams = {
+    invoice: input.stripeInvoiceId,
+    credit_amount: delta,
+    memo: input.memo,
+    metadata: {
+      fee_line_item_id: input.feeLineItemId,
+      credited_total: String(input.creditedTotalCents),
     },
-    { idempotencyKey: creditNoteIdempotencyKey(input.feeLineItemId, input.creditedTotalCents) },
-  );
+  };
+  if (PLATFORM_TAX_ENABLED) {
+    // A taxed invoice rejects a bare amount: credit against the invoice line so Stripe credits its tax too, then credit the balance by the total Stripe worked out (docs.stripe.com/invoicing/dashboard/credit-notes).
+    const lineId = await findInvoiceLineId(stripe, input.stripeInvoiceId, input.feeLineItemId);
+    params.lines = [{ type: "invoice_line_item", invoice_line_item: lineId, amount: delta }];
+    const preview = await stripe.creditNotes.preview({
+      invoice: input.stripeInvoiceId,
+      lines: params.lines,
+    });
+    params.credit_amount = preview.total;
+  } else {
+    params.amount = delta;
+  }
+  const note = await stripe.creditNotes.create(params, {
+    idempotencyKey: creditNoteIdempotencyKey(input.feeLineItemId, input.creditedTotalCents),
+  });
   if (!note.id) throw new Error("stripe credit note create returned no id");
   return { creditNoteId: note.id };
 }
