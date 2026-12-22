@@ -146,26 +146,29 @@ describe("who is never emailed about a failed one-time payment", () => {
   it.each([
     ["as they arrive", undefined],
     ["counting failures read days late", Math.floor(NOW.getTime() / 1000) - 2 * 86_400],
-  ])("anyone, once the account has started its hour's worth of sequences, %s", async (_when, at) => {
-    const db = await seed();
-    // A burst well past the limit: a sequence that was refused is not one that started, so every failure after
-    // the limit is refused, however many arrive.
-    const burst = ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR + 5;
-    for (let i = 0; i < burst; i += 1) {
-      pis[`pi_${i}`] = { status: "requires_payment_method" };
-      await failed(`pi_${i}`, { receipt_email: `buyer${i}@example.com` }, at);
-    }
-    const rows = await payments(db);
-    expect(rows.filter((r) => r.status === "active")).toHaveLength(
-      ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR,
-    );
-    for (let i = ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR; i < burst; i += 1) {
-      expect(await notEmailed(db, `pi_${i}`), `pi_${i}`).toEqual({
-        status: "failed_unrecovered",
-        results: ["email_skipped_account_limit"],
-      });
-    }
-  });
+  ])(
+    "anyone, once the account has started its hour's worth of sequences, %s",
+    async (_when, at) => {
+      const db = await seed();
+      // A burst well past the limit: a sequence that was refused is not one that started, so every failure after
+      // the limit is refused, however many arrive.
+      const burst = ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR + 5;
+      for (let i = 0; i < burst; i += 1) {
+        pis[`pi_${i}`] = { status: "requires_payment_method" };
+        await failed(`pi_${i}`, { receipt_email: `buyer${i}@example.com` }, at);
+      }
+      const rows = await payments(db);
+      expect(rows.filter((r) => r.status === "active")).toHaveLength(
+        ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR,
+      );
+      for (let i = ONE_TIME_SEQUENCES_PER_ACCOUNT_PER_HOUR; i < burst; i += 1) {
+        expect(await notEmailed(db, `pi_${i}`), `pi_${i}`).toEqual({
+          status: "failed_unrecovered",
+          results: ["email_skipped_account_limit"],
+        });
+      }
+    },
+  );
 });
 
 describe("a payment waiting its turn behind another of the same customer", () => {
