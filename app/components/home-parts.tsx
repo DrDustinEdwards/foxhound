@@ -12,6 +12,7 @@ import {
 import { Link } from "capsomer/react/link";
 import { SourceLine } from "capsomer/react/source-line";
 import { CARD } from "~/components/marketing-card";
+import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import {
   BILLING_FAQ_PARTS,
   citation,
@@ -41,7 +42,7 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     body: (
       <>
         Install the Foxhound{" "}
-        <a href="https://docs.stripe.com/stripe-apps" rel="external">
+        <a href={STRIPE_APP_LISTING_URL} rel="external">
           Stripe App
         </a>{" "}
         and approve the permissions Stripe lists. Foxhound leaves your Stripe Billing settings as

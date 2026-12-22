@@ -2,6 +2,7 @@ import { copyright } from "capsomer/behavior/family-footer";
 import { useLocation } from "react-router";
 import { Link } from "capsomer/react/link";
 
+import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { Wordmark } from "./wordmark";
 
 export const COLUMNS: { heading: string; links: { to: string; label: string }[] }[] = [
@@ -12,6 +13,7 @@ export const COLUMNS: { heading: string; links: { to: string; label: string }[] 
       { to: "/product/recovery", label: "Recovery" },
       { to: "/product/disputes", label: "Disputes" },
       { to: "/product/intelligence", label: "Intelligence" },
+      { to: STRIPE_APP_LISTING_URL, label: "Stripe App" },
     ],
   },
   {

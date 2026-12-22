@@ -8,7 +8,7 @@ import "capsomer/disclosure.css";
 import "capsomer/source-line.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part on this page reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
-import { Link, ButtonLink } from "capsomer/react/link";
+import { AwayLink, Link, ButtonLink } from "capsomer/react/link";
 import { SourceLine } from "capsomer/react/source-line";
 import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
@@ -19,6 +19,7 @@ import { CARD, ConnectStripeAction } from "~/components/marketing-card";
 import { RecoveryQueueDemo } from "~/components/recovery-queue-demo";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
 import { getDb } from "~/db";
+import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { getFeaturedPost, listLivePosts } from "~/lib/blog/queries.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { blogStripCards } from "~/lib/marketing/blog-strip";
@@ -155,12 +156,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <ul className="fh-home-list">
               <li className="fh-home-item">
                 {/* Its line box keeps the link a 24px target. */}
-                <a
-                  href="https://docs.stripe.com/stripe-apps"
+                <AwayLink
+                  href={STRIPE_APP_LISTING_URL}
                   className="fh-mk-fade-link fh-home-link-2 fh-mono fh-caption"
                 >
-                  Installs as a Stripe App
-                </a>
+                  On the Stripe App Marketplace
+                </AwayLink>
                 <span aria-hidden="true" className="fh-home-label">
                   &middot;
                 </span>

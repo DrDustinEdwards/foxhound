@@ -8,6 +8,7 @@ import {
 } from "@drdustinedwards/site-helpers/schema";
 
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
+import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 
 // Every absolute URL (JSON-LD @id, canonical links) derives from siteUrl(env), never a hardcoded domain.
 /** The production origin, for code that has no Env to ask (and siteUrl's
@@ -33,6 +34,7 @@ export function organizationJsonLd(url: string) {
     description:
       "Pay-on-lift recovery, review-and-sign disputes, and free MRR intelligence for Stripe merchants.",
     email: SUPPORT_EMAIL,
+    sameAs: [STRIPE_APP_LISTING_URL],
     knowsAbout: [
       "Failed payment recovery",
       "Stripe dunning",
