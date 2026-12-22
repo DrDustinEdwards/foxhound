@@ -42,12 +42,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const reauth = params.has(REAUTH_PARAM);
   const session = await getSession(env, request);
   if (session && !reauth) throw redirect(await signedInLanding(env, session, next));
-  const code = params.get("error");
   return {
     next,
     reauth,
     methods: signInMethods(env, { social: true }),
-    error: loginErrorMessage(code),
+    error: loginErrorMessage(params.get("error")),
   };
 }
 
