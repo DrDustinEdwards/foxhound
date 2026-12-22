@@ -1,3 +1,4 @@
+import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import {
   DISPUTE_FEE_PERCENT,
@@ -49,9 +50,19 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         {
           kind: "steps",
           items: [
-            [{ link: "Open /connect", to: "/connect" }, " and give the account a name."],
-            [{ strong: "Connect Stripe" }, " opens Stripe's install page for the Foxhound app."],
+            [
+              {
+                link: "Install Foxhound from the Stripe App Marketplace",
+                to: STRIPE_APP_LISTING_URL,
+              },
+              ", or ",
+              { link: "open /connect", to: "/connect" },
+              ", name the account and press ",
+              { strong: "Connect Stripe" },
+              ".",
+            ],
             "Choose the Stripe account you want watched and approve the permissions Stripe lists.",
+            "If you started on Stripe, it sends you to foxhoundapp.com: sign in or create your login, then press Link.",
             "Stripe opens Foxhound in your Dashboard. Press Confirm there and approve on foxhoundapp.com to link the two.",
             "Monitoring starts, and Foxhound reads the last 30 days of failed payments and disputes.",
           ],
