@@ -32,7 +32,7 @@ import { accessAdmin } from "@dustinedwards/site-runtime/access";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { useReadAt } from "~/lib/use-read-at";
 import { DEFAULT_THEME, type Theme } from "~/lib/theme";
-import { noindexHeader } from "~/lib/seo/noindex";
+import { noindexHeader } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/admin-shell";
 import type { loader as rootLoader } from "~/root";

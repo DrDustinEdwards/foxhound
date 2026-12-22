@@ -85,7 +85,7 @@ import { DEFAULT_THEME } from "~/lib/theme";
 import { resolveThemeForRequest } from "~/lib/theme.server";
 import { useReadAt } from "~/lib/use-read-at";
 
-import { noindexHeader } from "~/lib/seo/noindex";
+import { noindexHeader } from "~/lib/seo/meta";
 
 import type { loader as rootLoader } from "~/root";
 

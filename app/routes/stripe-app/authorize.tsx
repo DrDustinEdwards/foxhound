@@ -20,7 +20,7 @@ import { CHALLENGE_SHAPE, MAX_FIELD } from "~/lib/oauth/provider.server";
 import { isSameOriginPost } from "~/lib/oauth/redirects";
 import { appOAuthReturn } from "~/lib/stripe-app/install";
 import { issueClaimCode, pendingClaim, type AppInstall } from "~/lib/stripe-app/link.server";
-import { noindexHeader, noindexMeta } from "~/lib/seo/noindex";
+import { noindexHeader, noindexMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/authorize";
 

@@ -2,7 +2,7 @@ import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { Outlet } from "react-router";
 
 import { Footer } from "~/components/footer";
-import { noindexHeader } from "~/lib/seo/noindex";
+import { noindexHeader } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/auth";
 

@@ -14,7 +14,7 @@ import { getBetterAuth } from "~/lib/auth";
 import { EMAIL_CHANGE_EXPIRES_IN_WORDS } from "@dustinedwards/site-runtime/sign-in-words";
 import { getSession } from "~/lib/auth/session";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { noindexMeta } from "~/lib/seo/noindex";
+import { noindexMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/email-confirm";
 

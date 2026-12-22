@@ -25,7 +25,7 @@ import { answerSignInForm, loginErrorMessage } from "~/lib/auth/sign-in-link.ser
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import type { Route } from "./+types/login";
-import { noindexMeta } from "~/lib/seo/noindex";
+import { noindexMeta } from "~/lib/seo/meta";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
