@@ -24,15 +24,8 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { build: (db: unknown) => unknown[] },
-  ): Promise<{ applied: boolean }> => {
-    const batch = write.build(harness.db);
-    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
-    return { applied: true };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db),
 }));
 
 // The sweep's real Stripe seams go through getStripe, so the runMonthlyBilling

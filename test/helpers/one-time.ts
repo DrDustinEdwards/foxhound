@@ -48,18 +48,11 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { build: (db: unknown) => unknown[]; idempotencyKey: string },
-  ): Promise<{ applied: boolean }> => {
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    harness.seen.add(write.idempotencyKey);
-    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-      write.build(harness.db),
-    );
-    return { applied: true };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.seen,
+  ),
 }));
 
 vi.mock("~/lib/recovery/merchant-notification.server", () => ({

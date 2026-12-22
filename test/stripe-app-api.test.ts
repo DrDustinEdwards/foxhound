@@ -20,13 +20,8 @@ vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
-    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-      write.build(harness.db),
-    );
-    return { applied: true };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db),
 }));
 vi.mock("~/lib/stripe/connection-client", () => ({
   stripeForConnection: async () => null,

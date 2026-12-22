@@ -17,12 +17,8 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
-    const batch = write.build(harness.db);
-    await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
-    return { applied: true };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db),
 }));
 
 // The one function every customer email goes through. Recording its calls is what makes "never sends" checkable.
