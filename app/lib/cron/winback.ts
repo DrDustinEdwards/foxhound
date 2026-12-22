@@ -358,11 +358,14 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
       }
       // A duplicate is a claim row an earlier run left (it sent, or may have, and died before the stamp),
       // so it is stamped like a send; leaving it due would re-select it every tick and block the sequence.
+      // Blocked here is a sandbox account, which never mails: skipped like a switch that is off, not tried every tick.
+      if (outcome.status === "blocked") {
+        await stampStep(db, step.stepId, "skipped_sends_blocked", now);
+        result.skipped += 1;
+        continue;
+      }
+      // Not stamped: a send that failed stays due and is tried again.
       if (outcome.status !== "sent" && outcome.status !== "duplicate") {
-        // NOT STAMPED, and this is where the win-back deliberately differs from
-        // the expiring-card alert. That alert stamps a blocked send because
-        // leaving it unstamped burns a Stripe call every night forever; a
-        // win-back step costs one query.
         result.skipped += 1;
         continue;
       }

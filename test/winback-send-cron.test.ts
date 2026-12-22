@@ -241,6 +241,16 @@ describe("the refusals", () => {
     expect(harness.jobs).toEqual([]);
   });
 
+  it("a blocked send is skipped once, not tried every tick", async () => {
+    seedSequence();
+    seedStep();
+    harness.outcome = { status: "blocked" } as typeof harness.outcome;
+    await runWinbackSends(env, NOW);
+    await runWinbackSends(env, NOW);
+    expect(stepRows()[0].result).toBe("skipped_sends_blocked");
+    expect(harness.jobs).toHaveLength(1);
+  });
+
   it("an offer the merchant no longer makes is not mailed, and ends the sequence", async () => {
     seedSequence();
     seedStep();
