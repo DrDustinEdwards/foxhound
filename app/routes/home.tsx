@@ -220,6 +220,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               </div>
             </div>
           </div>
+          <div className="fh-home-row-2">
+            <ButtonLink to="/demos/recovery" rel="nofollow" variant="secondary" size="lg">
+              See it live
+            </ButtonLink>
+          </div>
         </div>
       </section>
 
