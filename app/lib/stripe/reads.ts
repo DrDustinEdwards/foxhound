@@ -34,17 +34,16 @@ export async function collectPaginated<T, R>(
 export const AUDIT_READ_ROW_CAP = 2_000;
 
 /**
- * Like collectPaginated, but stops at `cap` rows. `truncated` is true only when the list had a row past
- * the cap, so a list of exactly `cap` rows is complete.
+ * Like collectPaginated, but stops at AUDIT_READ_ROW_CAP rows. `truncated` is true only when the list had a row
+ * past the cap, so a list of exactly that many rows is complete.
  */
 async function collectCapped<T, R>(
   list: AsyncIterable<T>,
   narrow: (item: T) => R,
-  cap: number = AUDIT_READ_ROW_CAP,
 ): Promise<{ rows: R[]; truncated: boolean }> {
   const rows: R[] = [];
   for await (const item of list) {
-    if (rows.length >= cap) return { rows, truncated: true };
+    if (rows.length >= AUDIT_READ_ROW_CAP) return { rows, truncated: true };
     rows.push(narrow(item));
   }
   return { rows, truncated: false };
