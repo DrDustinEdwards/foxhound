@@ -20,7 +20,7 @@ import type { Membership } from "~/lib/auth/account";
 import { HELD_INSTALL_PATH } from "~/lib/auth/next-path";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { isSameOriginPost } from "~/lib/oauth/redirects";
-import { noindexHeader, noindexMeta } from "~/lib/seo/meta";
+import { noindexHeader, noindexMeta } from "~/lib/seo/noindex";
 import {
   clearHeldInstallCookie,
   hasHeldInstall,

@@ -17,10 +17,10 @@ import "capsomer/segmented.css";
 import "capsomer/select.css";
 import "capsomer/table.css";
 
+import { ALERT_METRICS, type AlertDirection } from "~/lib/constants";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import {
   ALERT_DIRECTION_LABELS,
-  ALERT_METRICS,
   ALERT_METRIC_LABELS,
   alertConditionLabel,
   alertFormMetric,
@@ -29,7 +29,6 @@ import {
   alertThresholdPrefix,
   alertThresholdSuffix,
   formatThresholdValue,
-  type AlertDirection,
 } from "~/lib/settings/alert-metrics";
 import type { AlertActionResult, loadAlertsSection } from "~/lib/settings/alerts-section.server";
 

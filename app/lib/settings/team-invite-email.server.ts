@@ -18,23 +18,6 @@ const TEAM_INVITE_TEMPLATE = "team_invite";
 const TEAM_NAME_FALLBACK = "a team";
 const FOOTER_SENDER_FALLBACK = "Foxhound";
 
-/** The subject and body of the invite. Pure. The team name is escaped: it is
- *  the merchant's own text, and the body is read as HTML. */
-function buildTeamInviteCopy(
-  accountName: string | null | undefined,
-  inviteUrl: string,
-): { subject: string; bodyHtml: string } {
-  const team = escapeHtml(accountName?.trim() || TEAM_NAME_FALLBACK);
-  return {
-    subject: TEAM_INVITE_SUBJECT,
-    bodyHtml: [
-      `<p>You've been invited to join ${team} on Foxhound.</p>`,
-      `<p><a href="${escapeHtml(inviteUrl)}">Accept Invite</a></p>`,
-      `<p><small>This invite expires in 7 days.</small></p>`,
-    ].join("\n"),
-  };
-}
-
 /** The invite as a job for the send module. Pure. */
 export function buildTeamInviteJob(input: {
   accountId: string;
@@ -53,7 +36,13 @@ export function buildTeamInviteJob(input: {
     accountId: input.accountId,
     to: input.to,
     fromName: TEAM_INVITE_FROM_NAME,
-    ...buildTeamInviteCopy(input.accountName, input.inviteUrl),
+    subject: TEAM_INVITE_SUBJECT,
+    // The team name is the merchant's own text, so it is escaped: the body is read as HTML.
+    bodyHtml: [
+      `<p>You've been invited to join ${escapeHtml(input.accountName?.trim() || TEAM_NAME_FALLBACK)} on Foxhound.</p>`,
+      `<p><a href="${escapeHtml(input.inviteUrl)}">Accept Invite</a></p>`,
+      `<p><small>This invite expires in 7 days.</small></p>`,
+    ].join("\n"),
     template: TEAM_INVITE_TEMPLATE,
     audience: "merchant",
     footerNote: recoveryFooterNote(input.senderName?.trim() || FOOTER_SENDER_FALLBACK, input.year),

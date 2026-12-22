@@ -59,13 +59,6 @@ const FILE_FIELDS = new Set([
   "uncategorized_file",
 ]);
 
-function withKind(rows: { field: string; hint: string }[]): EvidenceHint[] {
-  return rows.map((row) => ({
-    ...row,
-    kind: FILE_FIELDS.has(row.field) ? "file" : "text",
-  }));
-}
-
 export interface LetterInput {
   reason: string;
   company: string;
@@ -129,10 +122,6 @@ function opening(input: LetterInput): string {
   const date = token(input.chargeDate, "charge date");
   const reference = token(input.reference, "invoice or subscription id");
   return `This letter responds to the dispute on a charge of ${amount} on ${date} for ${product} from ${company}. The customer on the charge is ${customer}. The reference is ${reference}. We are contesting the dispute.`;
-}
-
-function closing(): string {
-  return "We ask that the dispute be resolved in our favor.";
 }
 
 function cardLine(input: LetterInput): string {
@@ -210,10 +199,6 @@ function reasonParagraph(input: LetterInput, reason: RebuttalReason): string {
     case "noncompliant":
       return `The dispute says the charge of ${token(input.amount, "amount")} on ${token(input.chargeDate, "charge date")} did not follow a network rule.${extra}`;
   }
-}
-
-function evidenceFor(reason: RebuttalReason): EvidenceHint[] {
-  return withKind(evidenceRows(reason));
 }
 
 function evidenceRows(reason: RebuttalReason): { field: string; hint: string }[] {
@@ -387,8 +372,16 @@ export function letterInputFromForm(data: FormData): LetterInput {
 /** The letter and the Stripe evidence fields for one dispute reason. Empty inputs stay as bracketed blanks. */
 export function rebuttalLetter(input: LetterInput): LetterResult {
   const reason = reasonOf(input.reason);
-  const letter = [opening(input), reasonParagraph(input, reason), closing()].join("\n\n");
-  return { reason, letter, evidence: evidenceFor(reason) };
+  const letter = [
+    opening(input),
+    reasonParagraph(input, reason),
+    "We ask that the dispute be resolved in our favor.",
+  ].join("\n\n");
+  const evidence = evidenceRows(reason).map((row): EvidenceHint => ({
+    ...row,
+    kind: FILE_FIELDS.has(row.field) ? "file" : "text",
+  }));
+  return { reason, letter, evidence };
 }
 
 /** Which extra inputs the form shows for a reason. The common fields are always shown. */

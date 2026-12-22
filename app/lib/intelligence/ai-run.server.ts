@@ -26,7 +26,7 @@ import { recommendForAccount } from "./recommendations.server";
 import { computeHealthScore, type HealthFactor } from "./risk";
 import { healthScoreInput, loadScoreExtras, scoreColumns } from "./score-inputs.server";
 import { accountMoneyCurrency } from "./directory.server";
-import { accountProcessingEligible } from "./sync.server";
+import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { chunked } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
@@ -222,7 +222,7 @@ export async function runIntelligenceAiForAllAccounts(
   const eligible = await db
     .select({ id: accounts.id })
     .from(accounts)
-    .where(accountProcessingEligible());
+    .where(accountProcessingEligibleCondition());
 
   const results: AccountAiRunResult[] = [];
   for (const { id } of eligible) {

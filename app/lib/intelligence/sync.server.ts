@@ -1,11 +1,10 @@
 import type Stripe from "stripe";
 import type { BatchItem } from "drizzle-orm/batch";
-import { and, eq, isNull, notLike, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { accounts, customerContext, getDb, mrrSnapshots } from "~/db";
 import {
   DAY_MS,
-  DEMO_ACCOUNT_ID_PREFIX,
   INTELLIGENCE_MAX_CHARGES_PER_CUSTOMER,
   INTELLIGENCE_MAX_CUSTOMERS_SCANNED,
   INTELLIGENCE_MAX_INVOICES_PER_CUSTOMER,
@@ -13,10 +12,12 @@ import {
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { disconnectConnectionLocal } from "~/lib/admin/merchant-cancel.server";
+import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { findActiveConnection } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
 import { collectPaginated } from "~/lib/stripe/reads";
 import {
+  billingInterval,
   buildCustomerContextFields,
   monthlyEquivalentCents,
   type ActiveSubscriptionSnapshot,
@@ -36,7 +37,7 @@ import { chunked } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { stripeMs } from "~/lib/stripe/time";
 import { cached, resolveDiscounts, type StripeObjectCaches } from "./sync-stripe-cache.server";
-import { narrowSubscriptionForSync, priceInterval } from "./sync-narrow.server";
+import { narrowSubscriptionForSync } from "./sync-narrow.server";
 import { buildCustomerContextUpsert, fetchFoxhoundHistoryByCustomer } from "./sync-writes.server";
 
 // The live Stripe + D1 seam for the deterministic Intelligence engine: one enumeration per account per run
@@ -170,7 +171,7 @@ async function fetchCustomerStripeSnapshot(
         at: stripeMs(invoice.created),
         priceId,
         quantity: line.quantity ?? 1,
-        interval: priceInterval(price),
+        interval: billingInterval(price?.recurring?.interval),
         // The line's own signed amount (negative for a proration credit), so an upgrade's new-plan charge outranks its credit.
         valueCents: line.amount,
       });
@@ -393,17 +394,6 @@ async function runIntelligenceSyncForAccount(
   };
 }
 
-/** Account-level gate for the sync: respects processing_paused and cancelledAt, excludes demo accounts
- *  (demo accounts are excluded from all processing). Does not gate on billing_exempt: the free MRR tier is
- *  not a billing action. Exported so its SQL shape is testable. */
-export function accountProcessingEligible() {
-  return and(
-    eq(accounts.processingPaused, false),
-    isNull(accounts.cancelledAt),
-    notLike(accounts.id, `${DEMO_ACCOUNT_ID_PREFIX}%`),
-  );
-}
-
 export async function runIntelligenceSyncForAllAccounts(
   env: Env,
   nowMs: number,
@@ -412,7 +402,7 @@ export async function runIntelligenceSyncForAllAccounts(
   const eligible = await db
     .select({ id: accounts.id })
     .from(accounts)
-    .where(accountProcessingEligible());
+    .where(accountProcessingEligibleCondition());
 
   const results: AccountSyncResult[] = [];
   for (const { id } of eligible) {

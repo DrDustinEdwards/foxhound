@@ -2,10 +2,8 @@ import { type SQL } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { accounts } from "~/db";
-import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
-import { accountProcessingEligible } from "~/lib/intelligence/sync.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -38,15 +36,7 @@ describe("demo account is firewalled out of every Stripe/AI account enumeration"
     return db;
   }
 
-  it("intelligence sync + AI (accountProcessingEligible) excludes both demo accounts", async () => {
-    const db = await setup();
-    const eligible = await ids(db, accountProcessingEligible());
-    expect(eligible).toContain("acc_real");
-    expect(eligible).not.toContain(DEMO_ACCOUNT_ID);
-    expect(eligible).not.toContain("demo_probe");
-  });
-
-  it("the recovery tick's gate excludes demo and paused accounts, but not billing_exempt", async () => {
+  it("the processing gate (recovery tick, intelligence sync, AI) excludes demo and paused accounts, but not billing_exempt", async () => {
     const db = await setup();
     await db.insert(accounts).values([
       { id: "acc_paused", name: "Paused", processingPaused: true },

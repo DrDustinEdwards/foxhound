@@ -4,9 +4,6 @@ import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 // Shared meta-tag builder, so every marketing route emits the same tag set. /og/default (app/routes/files/og.ts) is the shared fallback card image, a
 // real 1200x630; callers with per-entity art (blog posts) pass `image` with that picture's own
 // size, or none where it is not known.
-// The noindex helpers live in ./noindex, which imports nothing heavy, so a signed-in page's meta does not load the head and schema
-// builders below. They are re-exported here for the routes that still import them from this module.
-export { noindexHeader, noindexMeta } from "./noindex";
 
 /** The section pages a breadcrumb trail passes through, by path. */
 const SECTIONS = {
