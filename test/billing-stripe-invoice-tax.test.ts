@@ -33,7 +33,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("platform invoice tax", () => {
   it("turns on automatic tax and tags each item exclusive with the SaaS code", async () => {
-    stripe.customer.value = { ...card, address: { country: "US", postal_code: "78701" } };
+    stripe.customer.value = { ...card, tax: { automatic_tax: "supported" } };
     await createPlatformInvoice({} as Env, input);
     expect(stripe.invoices.create.mock.calls[0]![0]).toMatchObject({
       automatic_tax: { enabled: true },
@@ -50,9 +50,10 @@ describe("platform invoice tax", () => {
     expect(stripe.invoices.create).not.toHaveBeenCalled();
   });
 
-  it("needs a postal code in the US but only a country elsewhere", () => {
-    expect(hasTaxLocation({ address: { country: "US" } as never })).toBe(false);
-    expect(hasTaxLocation({ address: { country: "GB" } as never })).toBe(true);
-    expect(hasTaxLocation({ address: null })).toBe(false);
+  it("accepts supported and not_collecting, refuses the rest", () => {
+    expect(hasTaxLocation({ tax: { automatic_tax: "supported" } })).toBe(true);
+    expect(hasTaxLocation({ tax: { automatic_tax: "not_collecting" } })).toBe(true);
+    expect(hasTaxLocation({ tax: { automatic_tax: "unrecognized_location" } })).toBe(false);
+    expect(hasTaxLocation({})).toBe(false);
   });
 });

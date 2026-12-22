@@ -232,7 +232,10 @@ export async function retryInvoiceCharge(
   // expire in 24 hours, the sweep runs monthly), so the draft is left for review.
   if (liveStatus === "draft") {
     const { lines } = await loadLines(env, invoice.id);
-    if (existing.total !== chargeableLines(lines).reduce((sum, l) => sum + l.amountCents, 0)) {
+    if (
+      (existing.total_excluding_tax ?? existing.total) !==
+      chargeableLines(lines).reduce((sum, l) => sum + l.amountCents, 0)
+    ) {
       return { invoiceId: invoice.id, outcome: "skipped", reason: "draft_lines_incomplete" };
     }
   }

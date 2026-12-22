@@ -179,6 +179,8 @@ export async function createSetupCheckoutSession(
     customerId: string;
     currency: string;
     clientReferenceId?: string;
+    /** Platform billing collects the card's billing address, which Stripe Tax uses to place the merchant. */
+    collectBillingAddress?: boolean;
     successUrl: string;
     cancelUrl: string;
   },
@@ -192,6 +194,7 @@ export async function createSetupCheckoutSession(
     // cards.
     currency: input.currency,
     allowed_payment_method_types: ["card"],
+    ...(input.collectBillingAddress ? { billing_address_collection: "required" as const } : {}),
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
   });
@@ -209,7 +212,11 @@ export function createBillingSetupSession(
   env: Env,
   input: { customerId: string; successUrl: string; cancelUrl: string },
 ): Promise<BillingSetupSession> {
-  return createSetupCheckoutSession(getStripe(env), { ...input, currency: "usd" });
+  return createSetupCheckoutSession(getStripe(env), {
+    ...input,
+    currency: "usd",
+    collectBillingAddress: true,
+  });
 }
 
 export interface FinalizeSetupResult {
