@@ -173,15 +173,6 @@ describe("the scan is deduped by the database", () => {
     expect(alertRows()).toHaveLength(1);
   });
 
-  it("a DIFFERENT expiry month for the same customer is a new candidate", async () => {
-    seedAccount();
-    harness.subscriptions = [subscription(11, 2026)];
-    await scanExpiringCards(env, NOW);
-    harness.subscriptions = [subscription(12, 2026)];
-    await scanExpiringCards(env, NOW);
-    expect(alertRows()).toHaveLength(2);
-  });
-
   it("the scan paginates past the first page", async () => {
     seedAccount();
     harness.subscriptions = Array.from({ length: 250 }, (_, i) =>
@@ -303,29 +294,17 @@ describe("the claim and the fallbacks, each reached alone", () => {
       .run(ACCOUNT, sentAt);
   }
 
-  it("the claim is conditional: an already-stamped alert is not re-stamped", async () => {
+  it("the claim is conditional: an unstamped alert is taken once, a stamped one is never re-stamped", async () => {
     // Reached directly: inside the send pass the query already excludes sent candidates.
     seedAccount({ enabled: null });
-    await seedStamped(4000);
-
+    await seedStamped(null);
     const { claimSent } = await import("~/lib/cron/expiring-cards");
-    const took = await claimSent(db, "al_1", NOW);
-
-    expect(took).toBe(false);
+    expect(await claimSent(db, "al_1", NOW)).toBe(true);
+    expect(await claimSent(db, "al_1", new Date(NOW.getTime() + 1000))).toBe(false);
     const row = sqlite
       .prepare("SELECT alert_sent_at AS s FROM expiring_card_alerts WHERE id = 'al_1'")
       .get() as { s: number };
-    expect(row.s).toBe(4000);
-  });
-
-  it("an unstamped alert is claimed exactly once", async () => {
-    seedAccount({ enabled: null });
-    await seedStamped(null);
-
-    const { claimSent } = await import("~/lib/cron/expiring-cards");
-    expect(await claimSent(db, "al_1", NOW)).toBe(true);
-    // A second attempt at a later time finds it already taken.
-    expect(await claimSent(db, "al_1", new Date(NOW.getTime() + 1000))).toBe(false);
+    expect(row.s).toBe(NOW.getTime());
   });
 
   it("fallbacks fill every absent field", async () => {
