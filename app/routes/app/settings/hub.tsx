@@ -32,20 +32,13 @@ interface SettingsHubEntry {
   label: string;
 }
 
-/** The entries, in order: Features is combined into Email, Alerts into Notifications, and Intelligence (no working control) is removed. */
 export const SETTINGS_HUB_ENTRIES: SettingsHubEntry[] = [
   { to: "/settings/stripe", label: "Stripe connections" },
-  {
-    to: "/settings/email",
-    label: "Email",
-  },
+  { to: "/settings/email", label: "Email" },
   { to: "/settings/brand-voice", label: "Brand voice" },
   { to: "/settings/disputes", label: "Disputes" },
   { to: "/settings/audit", label: "Audit" },
-  {
-    to: "/settings/notifications",
-    label: "Notifications and alerts",
-  },
+  { to: "/settings/notifications", label: "Notifications and alerts" },
   { to: "/settings/team", label: "Team" },
   { to: "/settings/api-keys", label: "API keys" },
   { to: "/settings/account", label: "My account" },

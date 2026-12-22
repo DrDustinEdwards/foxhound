@@ -122,9 +122,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   if (!result.ok) {
     return data<ActionResult>(
-      result.error === SLACK_WEBHOOK_ERROR
-        ? { ok: false, error: result.error, field: "slackWebhookUrl" }
-        : { ok: false, error: result.error },
+      {
+        ok: false,
+        error: result.error,
+        field: result.error === SLACK_WEBHOOK_ERROR ? "slackWebhookUrl" : undefined,
+      },
       { status: 400 },
     );
   }
