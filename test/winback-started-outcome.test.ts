@@ -94,7 +94,7 @@ function outcomeRows() {
 }
 
 describe("a started sequence records exactly one started outcome", () => {
-  it("with its event_type, outcome and fields", async () => {
+  it("with its event_type, outcome and fields, and no billing row", async () => {
     const result = await processConnectedWebhook(env, deletedEvent(), RECEIVED);
 
     expect(result).toEqual({ status: "applied" });
@@ -110,11 +110,7 @@ describe("a started sequence records exactly one started outcome", () => {
       cancelReason: "cancellation_requested",
     });
     expect(rows[0].key).toBe("winback-started:sub_1");
-  });
-
-  it("no recovered_payments row, so nothing about a win-back enters the fee base", async () => {
-    await processConnectedWebhook(env, deletedEvent(), RECEIVED);
-
+    // Nothing about a win-back enters the fee base.
     expect(sqlite.prepare("SELECT id FROM recovered_payments").all()).toEqual([]);
     expect(sqlite.prepare("SELECT id FROM recovery_steps").all()).toEqual([]);
   });

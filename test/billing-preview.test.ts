@@ -95,9 +95,7 @@ const RECOVERIES: RecoverySpec[] = [
   { id: "rec_last_month", recoveredAt: new Date("2026-06-20T00:00:00.000Z"), amountCents: 8_000 },
 ];
 
-async function seed(
-  opts: { billingExempt?: boolean; processingPaused?: boolean; cancelledAt?: Date } = {},
-) {
+async function seed(opts: { billingExempt?: boolean; cancelledAt?: Date } = {}) {
   const { db } = createInMemoryDb();
   harness.db = db;
 
@@ -109,7 +107,6 @@ async function seed(
     // what this test compares, not the charge dispatch.
     platformStripeCustomerId: null,
     billingExempt: opts.billingExempt ?? false,
-    processingPaused: opts.processingPaused ?? false,
     cancelledAt: opts.cancelledAt ?? null,
   });
 

@@ -74,6 +74,26 @@ function seedSecondInviteToA(sqlite: Parameters<typeof runStatement>[0], db: Db)
   );
 }
 
+/** A db whose first update() is preceded by a competitor's write: acceptInvite's read-then-write window. */
+function racingBefore(db: Db, competitor: () => void): Db {
+  let injected = false;
+  return new Proxy(db as object, {
+    get(target, prop, receiver) {
+      if (prop === "update") {
+        return (...args: unknown[]) => {
+          if (!injected) {
+            injected = true;
+            competitor();
+          }
+          return (db.update as (...a: unknown[]) => unknown)(...args);
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as Db;
+}
+
 function activeMemberships(db: Db) {
   return db
     .select({ id: accountMembers.id, accountId: accountMembers.accountId })
@@ -163,33 +183,20 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
     const { sqlite, db } = seedTwoInvites();
 
     // A competitor commits an active membership on acc_A inside acceptInvite's read-then-write window.
-    let injected = false;
-    const racingDb = new Proxy(db as object, {
-      get(target, prop, receiver) {
-        if (prop === "update") {
-          return (...args: unknown[]) => {
-            if (!injected) {
-              injected = true;
-              runStatement(
-                sqlite,
-                db
-                  .update(accountMembers)
-                  .set({
-                    userId: USER,
-                    status: MEMBER_STATUS.ACTIVE,
-                    inviteToken: null,
-                    inviteExpiresAt: null,
-                  })
-                  .where(eq(accountMembers.id, "mem_A")),
-              );
-            }
-            return (db.update as (...a: unknown[]) => unknown)(...args);
-          };
-        }
-        const value = Reflect.get(target, prop, receiver);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    }) as Db;
+    const racingDb = racingBefore(db, () =>
+      runStatement(
+        sqlite,
+        db
+          .update(accountMembers)
+          .set({
+            userId: USER,
+            status: MEMBER_STATUS.ACTIVE,
+            inviteToken: null,
+            inviteExpiresAt: null,
+          })
+          .where(eq(accountMembers.id, "mem_A")),
+      ),
+    );
 
     const result = await acceptInvite(racingDb, "tok_B", USER, EMAIL);
 
@@ -202,28 +209,15 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
   it("an invite whose token changed between the read and the write is refused and activates nothing", async () => {
     const { sqlite, db } = seedTwoInvites();
     // The owner resends (a new token) after acceptInvite has read the old one.
-    let injected = false;
-    const racingDb = new Proxy(db as object, {
-      get(target, prop, receiver) {
-        if (prop === "update") {
-          return (...args: unknown[]) => {
-            if (!injected) {
-              injected = true;
-              runStatement(
-                sqlite,
-                db
-                  .update(accountMembers)
-                  .set({ inviteToken: "tok_A_new" })
-                  .where(eq(accountMembers.id, "mem_A")),
-              );
-            }
-            return (db.update as (...a: unknown[]) => unknown)(...args);
-          };
-        }
-        const value = Reflect.get(target, prop, receiver);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    }) as Db;
+    const racingDb = racingBefore(db, () =>
+      runStatement(
+        sqlite,
+        db
+          .update(accountMembers)
+          .set({ inviteToken: "tok_A_new" })
+          .where(eq(accountMembers.id, "mem_A")),
+      ),
+    );
 
     const result = await acceptInvite(racingDb, "tok_A", USER, EMAIL);
 

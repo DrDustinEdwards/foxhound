@@ -1,5 +1,4 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
-import type Stripe from "stripe";
 
 import type { Db } from "~/db";
 import { accounts, earlyFraudWarnings, getDb, stripeConnections } from "~/db";
@@ -165,10 +164,6 @@ function refused(reason: RefundRefusal, detail?: string): RefundWarningResult {
   return { status: "error", reason, message: detail ?? REFUND_MESSAGES[reason] };
 }
 
-function refundIdempotencyKey(stripeWarningId: string): string {
-  return `early-fraud-warning-refund:${stripeWarningId}`;
-}
-
 /**
  * Refund the charge behind one warning. Never throws for an expected refusal; a
  * database failure after Stripe refunded is reported in words that say so.
@@ -176,7 +171,6 @@ function refundIdempotencyKey(stripeWarningId: string): string {
 export async function refundEarlyFraudWarning(
   env: Env,
   input: { accountId: string; warningId: string; now: Date },
-  deps: { stripe?: Stripe } = {},
 ): Promise<RefundWarningResult> {
   const db = getDb(env);
   const warning = await findEarlyFraudWarning(db, input.accountId, input.warningId);
@@ -185,17 +179,10 @@ export async function refundEarlyFraudWarning(
   if (warning.dismissedAt) return refused("dismissed");
   if (!warning.actionable) return refused("not_actionable");
 
-  let stripe = deps.stripe;
-  if (!stripe) {
-    const found = warning.stripeConnectionId
-      ? await stripeForConnection(
-          env,
-          await getConnectionCredential(db, warning.stripeConnectionId),
-        )
-      : null;
-    if (!found) return refused("no_connection");
-    stripe = found;
-  }
+  const stripe = warning.stripeConnectionId
+    ? await stripeForConnection(env, await getConnectionCredential(db, warning.stripeConnectionId))
+    : null;
+  if (!stripe) return refused("no_connection");
 
   // Stripe's own word on the charge, read now: the warning row can be behind
   // it.
@@ -206,7 +193,7 @@ export async function refundEarlyFraudWarning(
     if (charge.disputed) return refused("stripe_disputed");
     const refund = await stripe.refunds.create(
       { charge: warning.stripeChargeId, reason: "fraudulent" },
-      { idempotencyKey: refundIdempotencyKey(warning.stripeWarningId) },
+      { idempotencyKey: `early-fraud-warning-refund:${warning.stripeWarningId}` },
     );
     refundId = refund.id;
   } catch (error) {

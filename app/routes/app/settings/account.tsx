@@ -72,7 +72,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       signalAs: auth.isDemo || auth.viewingAs ? null : { id: auth.userId, email: auth.email },
     },
     account,
-    cancelledAt: account.cancelledAt,
     userEmail: auth.email,
     // Every account this person owns, which a deletion clears, so the confirmation can say which. From the session's memberships, so this loader reads no other account's rows.
     ownedAccountNames: ownedAccountNames(auth.memberships),
@@ -308,16 +307,8 @@ async function moveToNextAccount(env: Env, request: Request, userId: string, lea
 }
 
 export default function AccountSettings({ loaderData, actionData }: Route.ComponentProps) {
-  const {
-    account,
-    cancelledAt,
-    userEmail,
-    ownedAccountNames,
-    theme,
-    isOwner,
-    removableTestAccount,
-    isDemo,
-  } = loaderData;
+  const { account, userEmail, ownedAccountNames, theme, isOwner, removableTestAccount, isDemo } =
+    loaderData;
   const result = actionData as ActionResult | undefined;
 
   return (
@@ -338,7 +329,7 @@ export default function AccountSettings({ loaderData, actionData }: Route.Compon
             <SignedIn userEmail={userEmail} />
             {isDemo ? null : <ChangeEmail result={result} />}
             <DangerZone
-              cancelledAt={cancelledAt}
+              cancelledAt={account.cancelledAt}
               isOwner={isOwner}
               removableTestAccount={
                 removableTestAccount ? { name: account.name, ...removableTestAccount } : null

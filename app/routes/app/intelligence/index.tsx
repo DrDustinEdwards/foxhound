@@ -76,11 +76,12 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-type ActionResult = GenerateReportResult;
-
 /** A refusal, with the status that says what it is. */
 function refused(error: GenerateReportError) {
-  return data<ActionResult>({ ok: false, error }, { status: GENERATE_REPORT_ERROR_STATUS[error] });
+  return data<GenerateReportResult>(
+    { ok: false, error },
+    { status: GENERATE_REPORT_ERROR_STATUS[error] },
+  );
 }
 
 /** The Generate report button. The account is the session's, never the form's; the demo never reaches here. */
@@ -102,7 +103,7 @@ export async function action({ context, request }: Route.ActionArgs) {
       Date.now(),
     );
     if (!result.ok) return refused(result.error);
-    return data<ActionResult>(result);
+    return data<GenerateReportResult>(result);
   } catch (err) {
     console.error(`intelligence report action failed for account ${accountId}:`, err);
     return refused("server_error");

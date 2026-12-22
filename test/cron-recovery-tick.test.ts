@@ -174,12 +174,16 @@ describe("the brake stops work already in flight, not just the next run", () => 
     expect(result.message).toMatch(/0 failed/);
   });
 
-  it("exits cleanly when the tick is disabled mid-run, leaving the rest re-selectable", async () => {
+  it("exits cleanly when the tick is disabled mid-run, leaving the rest re-selectable and skipping the sweep", async () => {
     const charged: string[] = [];
+    let swept = 0;
     let checks = 0;
     const result = await runRecoveryTick({} as Env, {
       query: async () => threeSteps,
-      flipExhausted: async () => [],
+      flipExhausted: async () => {
+        swept += 1;
+        return [];
+      },
       runRetry: async (_env, ctx) => {
         charged.push(ctx.stepId);
         return { recovered: false };
@@ -192,6 +196,8 @@ describe("the brake stops work already in flight, not just the next run", () => 
     });
 
     expect(charged).toEqual(["s1", "s2"]);
+    expect(swept).toBe(0);
+    expect(result.message).toMatch(/exhausted-sweep skipped \(halted\)/);
     expect(result.message).toMatch(/HALTED \(tick disabled mid-run\)/);
     expect(result.message).toMatch(/0 failed/);
     expect(result.message).not.toMatch(/skipped \(account paused mid-run\)/);
@@ -202,29 +208,6 @@ describe("RECOVERY_TICK_LIMIT is inside an honest subrequest budget", () => {
   // Five subrequests a step (guard read, Stripe or AI call, send, state write) plus four fixed per-run costs.
   it("a full batch fits the budget", () => {
     expect(RECOVERY_TICK_LIMIT * 5 + 4).toBeLessThan(SUBREQUEST_BUDGET);
-  });
-});
-
-describe("a halted tick does nothing further", () => {
-  it("skips the exhausted sweep when the tick was disabled mid-run", async () => {
-    let swept = 0;
-    const result = await runRecoveryTick({} as Env, {
-      query: async () => [row({ stepId: "s1", stepType: "retry_early" })],
-      runRetry: async () => ({ recovered: false }),
-      runEmail: async () => ({}),
-      flipExhausted: async () => {
-        swept += 1;
-        return [
-          { failedPaymentId: "fp1", accountId: "acc1" },
-          { failedPaymentId: "fp2", accountId: "acc1" },
-          { failedPaymentId: "fp3", accountId: "acc1" },
-        ];
-      },
-      checkGuards: async () => ({ tickEnabled: false, accountEligible: true }),
-    });
-
-    expect(swept).toBe(0);
-    expect(result.message).toMatch(/exhausted-sweep skipped \(halted\)/);
   });
 });
 

@@ -32,12 +32,20 @@ import { readAdminPost } from "~/lib/admin/action.server";
 
 export const handle: AdminHandle = { page: "Merchants" };
 
-export const meta = noindexMeta("Merchants - Foxhound admin");
+const TITLES = {
+  all: "Merchants",
+  paused: "Paused merchants",
+  "billing-exempt": "Billing exempt merchants",
+};
 
-// Serves three addresses (routes.ts): every merchant here, and the Paused and Billing exempt lists, which re-export this action and page.
+export function meta({ loaderData }: Route.MetaArgs) {
+  return noindexMeta(`${TITLES[loaderData?.view ?? "all"]} - Foxhound admin`)();
+}
+
+// Serves three addresses (routes.ts): every merchant, and the Paused and Billing exempt lists.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  return loadMerchantsPage(env, request, "all");
+  return loadMerchantsPage(env, request);
 }
 
 interface Refused {

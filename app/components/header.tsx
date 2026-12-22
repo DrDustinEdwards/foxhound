@@ -2,8 +2,8 @@ import { useLocation, useRouteLoaderData, useSubmit } from "react-router";
 import { SiteHeader, type HeaderSection, type HeaderSwitcher } from "capsomer/react/site-header";
 
 import { businessSwitcher, type SwitcherAccount } from "./nav/account-switcher";
+import { headerLogo } from "./header-logo";
 import {
-  headerLogo,
   isOn,
   merchantAccountMenu,
   renderHeaderLink,

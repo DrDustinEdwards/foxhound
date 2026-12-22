@@ -192,32 +192,27 @@ describe("a one-time payment fails", () => {
     expect(await payments(db)).toHaveLength(0);
   });
 
-  it("with no email anywhere is recorded as not recovered, with nothing to send", async () => {
-    const db = await seed();
-    pis.pi_guest = { status: "requires_payment_method" };
-    await failed("pi_guest");
-    const [row] = await payments(db);
-    expect(row.status).toBe("failed_unrecovered");
-    expect(row.customerEmail).toBe("");
-    expect(await steps(db)).toHaveLength(0);
-  });
-
-  it("is recorded but not emailed while the merchant has one-time emails off", async () => {
-    const db = await seed({ oneTimeEmailsEnabled: false });
-    pis.pi_off = { status: "requires_payment_method" };
-    await failed("pi_off", { receipt_email: "buyer@example.com" });
-    const [row] = await payments(db);
-    expect(row.status).toBe("failed_unrecovered");
-    expect(await steps(db)).toHaveLength(0);
-  });
-
-  it("that is already more than a week old when first seen is recorded but not emailed", async () => {
-    const db = await seed();
-    pis.pi_old = { status: "requires_payment_method" };
-    await failed("pi_old", { receipt_email: "buyer@example.com" }, NOW_S - 8 * 86_400);
-    expect((await payments(db))[0].status).toBe("failed_unrecovered");
-    expect(await steps(db)).toHaveLength(0);
-  });
+  it.each([
+    ["with no email anywhere", {}, "", NOW_S],
+    [
+      "while the merchant has one-time emails off",
+      { oneTimeEmailsEnabled: false },
+      "buyer@example.com",
+      NOW_S,
+    ],
+    ["already more than a week old when first seen", {}, "buyer@example.com", NOW_S - 8 * 86_400],
+  ] as const)(
+    "%s is recorded as not recovered, with nothing to send",
+    async (_case, account, email, createdS) => {
+      const db = await seed(account);
+      pis.pi_1 = { status: "requires_payment_method" };
+      await failed("pi_1", email ? { receipt_email: email } : {}, createdS);
+      const [row] = await payments(db);
+      expect(row.status).toBe("failed_unrecovered");
+      expect(row.customerEmail).toBe(email);
+      expect(await steps(db)).toHaveLength(0);
+    },
+  );
 
   it("a second failure of the same PaymentIntent is the same debt, never a second row", async () => {
     const db = await seed();

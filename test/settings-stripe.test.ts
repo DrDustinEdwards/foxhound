@@ -1,9 +1,7 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // A disconnect decides whether a merchant's Stripe account keeps feeding the
@@ -35,27 +33,8 @@ const OTHER = "acct_other";
 
 let sqlite: Database.Database;
 
-function ctxFor(role = "owner") {
-  return {
-    get(key: unknown) {
-      if (key === cloudflareContext) return { env: {} as Env, ctx: {} as ExecutionContext };
-      if (key === authContext) {
-        return {
-          userId: "user_1",
-          userName: "Owner",
-          email: "owner@acme.test",
-          membership: { memberId: "m1", accountId: ACTIVE, accountName: "Active Co", role },
-          memberships: [{ memberId: "m1", accountId: ACTIVE, accountName: "Active Co", role }],
-          activeAccountId: ACTIVE,
-          isAdmin: false,
-          isDemo: false,
-          demoSignedIn: false,
-        };
-      }
-      throw new Error("unexpected context key");
-    },
-  } as unknown as Parameters<typeof action>[0]["context"];
-}
+const ctxFor = (role = "owner") =>
+  merchantContext({ accountId: ACTIVE, accountName: "Active Co", role });
 
 async function post(fields: Record<string, string>, role = "owner"): Promise<unknown> {
   const form = new FormData();

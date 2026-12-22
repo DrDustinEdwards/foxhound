@@ -77,16 +77,14 @@ function cadenceNote(category: DeclineCategory): string {
 
 function situation(category: DeclineCategory, company: string): string {
   switch (category) {
-    case "soft":
-      return `A payment to ${company} did not go through.`;
     case "network":
       return `A payment to ${company} did not go through because the connection to your bank failed. The card may be fine.`;
     case "expired":
       return `The card ${company} has on file has expired, so the payment could not be collected. Charging that same card again will not clear it.`;
-    case "fraud":
-      return `A payment to ${company} did not go through.`;
     case "revoked":
       return `A payment to ${company} did not go through. If you need the reason, contact your bank.`;
+    case "soft":
+    case "fraud":
     case "unknown":
       return `A payment to ${company} did not go through.`;
   }
@@ -180,6 +178,11 @@ export function dunningInputFromForm(data: FormData): {
 /** Subject line plus body, which is what Copy email puts on the clipboard. */
 export function dunningEmailText(email: { subject: string; body: string }): string {
   return `Subject: ${email.subject}\n\n${email.body}`;
+}
+
+/** The cadence note and the line about tokens that sits under it, in the React form and its island. */
+export function dunningNoteLine(note: string): string {
+  return `${note} Tokens in brackets stay for you to replace. [update link] is the page where the customer enters a card.`;
 }
 
 /** Email steps only, on the days the recovery schedule already uses for this category. */

@@ -5,7 +5,6 @@ import {
   accounts,
   alertHistory,
   alerts,
-  apiKeys,
   auditRuns,
   billingInvoices,
   customerContext,
@@ -13,16 +12,15 @@ import {
   failedPayments,
   stripeConnections,
 } from "~/db/schema";
-import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import {
+  mintMerchantKey,
+  mcpEnv,
   mcpRequest,
   readMcp,
   toolOutput,
-  toolCallLogStub,
   confirmedCall,
-  TEST_LINK_KEY,
 } from "./helpers/mcp-client";
 
 // Every tool that takes an id proves the caller owns it: one merchant must not read or change
@@ -38,7 +36,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
-const { sha256Hex } = await import("@dustinedwards/site-runtime/encoding");
 const { MERCHANT_TOOLS } = await import("~/lib/mcp/tools.server");
 
 const MINE = "acct_mine";
@@ -46,18 +43,6 @@ const THEIRS = "acct_theirs";
 const NOW = new Date("2026-10-10T12:00:00.000Z");
 /** Distinctive, so a substring search over the answer cannot match by accident. */
 const THEIR_MARK = "Quillon-Marsh-7731";
-
-function env(): Env {
-  return {
-    DB: {},
-    TOOL_CALL_LOG: toolCallLogStub(),
-    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: true, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
-}
 
 type Db = ReturnType<typeof createInMemoryDb>["db"];
 
@@ -70,18 +55,7 @@ async function seed() {
     await db
       .insert(accounts)
       .values({ id: account, name: account, createdAt: NOW, currency: "usd" });
-    const token = `${MCP_TOKEN_PREFIX}${account}`;
-    tokens[account] = token;
-    await db.insert(apiKeys).values({
-      id: `key_${account}`,
-      accountId: account,
-      keyHash: await sha256Hex(token),
-      label: "agent",
-      scope: MCP_TOKEN_SCOPE.MERCHANT,
-      // A key that may change the account, as one made in Settings.
-      scopes: ["merchant.read", "merchant.write"],
-      createdAt: NOW,
-    });
+    tokens[account] = await mintMerchantKey(db, account, NOW);
     await db.insert(failedPayments).values({
       id: `fp_${account}`,
       stripeEventId: `evt_${account}`,
@@ -181,7 +155,7 @@ async function callTool(token: string, name: string, args: Record<string, unknow
     (a) =>
       handleMcpRequest(
         mcpRequest({ token, method: "tools/call", params: { name, arguments: a } }),
-        env(),
+        mcpEnv(),
         MERCHANT_TOOLS,
       ),
     args,

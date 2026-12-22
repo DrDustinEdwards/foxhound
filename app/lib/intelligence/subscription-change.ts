@@ -6,7 +6,7 @@
 
 import { DAY_MS } from "~/lib/constants";
 
-import { monthlyEquivalentCents, type BillingInterval } from "./signals";
+import { billingInterval, monthlyEquivalentCents } from "./signals";
 import { stripeDate } from "~/lib/stripe/time";
 
 type SubscriptionChangeKind =
@@ -40,11 +40,6 @@ export interface SubscriptionLike {
   items?: { data?: ItemLike[] | null } | null;
 }
 
-function interval(item: ItemLike): BillingInterval {
-  const i = item.price?.recurring?.interval;
-  return i === "day" || i === "week" || i === "year" ? i : "month";
-}
-
 /** The items' monthly-equivalent total, the same normalization as the daily sync's MRR (signals.ts). */
 function itemsMrrCents(items: ItemLike[]): number {
   return items.reduce(
@@ -53,7 +48,7 @@ function itemsMrrCents(items: ItemLike[]): number {
       monthlyEquivalentCents(
         item.price?.unit_amount ?? 0,
         item.quantity ?? 1,
-        interval(item),
+        billingInterval(item.price?.recurring?.interval),
         item.price?.recurring?.interval_count ?? 1,
       ),
     0,

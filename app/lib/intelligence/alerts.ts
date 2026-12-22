@@ -1,10 +1,8 @@
 // Alert evaluation: pure evaluation plus the statements that record a firing. Sending is alert-notify.server.ts;
 // evaluateAndRecordAlerts (alert-run.server.ts) sends and then records.
 
-import { eq } from "drizzle-orm";
-
 import type { Db } from "~/db";
-import { alertHistory, alerts } from "~/db";
+import { alertHistory } from "~/db";
 import { DAY_MS, HOUR_MS } from "~/lib/constants";
 
 export interface AlertConfig {
@@ -101,11 +99,6 @@ export function buildAlertHistoryInsert(
     firedAt,
     notificationSent,
   });
-}
-
-/** Stamps the alert's lastTriggeredAt: the page's "last fired" and the start of its cooldown. */
-export function buildAlertLastTriggeredUpdate(db: Db, alertId: string, firedAt: Date) {
-  return db.update(alerts).set({ lastTriggeredAt: firedAt }).where(eq(alerts.id, alertId));
 }
 
 //

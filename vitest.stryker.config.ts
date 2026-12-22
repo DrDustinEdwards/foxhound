@@ -20,7 +20,6 @@ const SOURCE_TEXT_TEST_FILES = [
   "test/settings-email.test.ts",
   "test/settings-stripe.test.ts",
   "test/winback-creation.test.ts",
-  "test/winback-gate-and-stop.test.ts",
 ];
 
 export default mergeConfig(

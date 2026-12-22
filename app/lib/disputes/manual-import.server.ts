@@ -1,13 +1,14 @@
+import { data } from "react-router";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
+import { SYNC_RESULT_MESSAGES } from "~/components/sync-dispute-link";
 import { getDb } from "~/db";
-import { buildEvidenceFacts, draftDisputeEvidence, withStripeFacts } from "~/lib/disputes/evidence";
-import { readDisputeProductDescription, readDisputesEnabled } from "~/lib/disputes/queries.server";
+import { readDisputesEnabled } from "~/lib/disputes/queries.server";
 import { disputeIntakeFields, isStripeDisputeId } from "~/lib/disputes/stripe-dispute";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { findActiveConnection } from "~/lib/stripe/connections.server";
-import { mergeEvidence, readDisputeIntakeContext } from "./context.server";
+import { readDisputeIntake } from "./context.server";
 import { buildDisputeIntakeBatch } from "~/lib/webhooks/dispute-batches";
-import { resolveDisputedRecovery } from "~/lib/webhooks/lookups";
 
 // Importing one dispute by its Stripe id, for a dispute the webhook missed.
 //   1. The claim key is `manual_dispute:{stripeDisputeId}`: stable however many
@@ -86,41 +87,19 @@ export async function importDisputeFromStripe(
   // ignore. There is nothing to attach evidence or a recovery link to.
   if (!fields) return { status: "not_found" };
 
-  // The same enrichment seam the webhook runs, so the imported row carries the
-  // recovery link and the grounded evidence a webhook-imported one would.
-  const linked = await resolveDisputedRecovery(
-    env,
-    accountId,
-    connection.id,
-    fields.paymentIntentId,
-  );
-  const stripeContext = await readDisputeIntakeContext(env, {
+  // The same enrichment the webhook runs, so the imported row carries the recovery link and the grounded
+  // evidence a webhook-imported one would.
+  const intake = await readDisputeIntake(env, {
     accountId,
     connectionId: connection.id,
     stripeDisputeId: fields.stripeDisputeId,
     chargeId: fields.chargeId,
-    customerId: linked?.failedPayment.stripeCustomerId ?? null,
+    paymentIntentId: fields.paymentIntentId,
+    customerId: null,
     amountCents: fields.amountCents,
     currency: fields.currency,
     reason: fields.reason,
   });
-  const facts = withStripeFacts(
-    buildEvidenceFacts(
-      linked?.failedPayment ?? null,
-      linked?.steps ?? [],
-      await readDisputeProductDescription(getDb(env), accountId),
-    ),
-    stripeContext.context,
-    fields.currency,
-  );
-  const evidence = mergeEvidence(
-    stripeContext.evidence,
-    await draftDisputeEvidence(env, facts, {
-      source: "dispute_evidence",
-      accountId,
-      relatedId: fields.stripeDisputeId,
-    }),
-  );
 
   const disputeId = crypto.randomUUID();
   const { applied } = await executeMoneyWrite(env, {
@@ -141,19 +120,13 @@ export async function importDisputeFromStripe(
         stripeDisputeId: fields.stripeDisputeId,
         stripeChargeId: fields.chargeId,
         stripePaymentIntentId: fields.paymentIntentId,
-        stripeCustomerId:
-          linked?.failedPayment.stripeCustomerId ?? stripeContext.context.customerId,
-        customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,
-        customerName: linked?.failedPayment.customerName ?? stripeContext.context.customerName,
         amountCents: fields.amountCents,
         currency: fields.currency,
         reason: fields.reason,
         status: fields.status,
         evidenceDeadline: fields.evidenceDeadline,
         createdAt: fields.createdAt,
-        linkedFailedPaymentId: linked?.failedPayment.id ?? null,
-        evidence,
-        contextColumns: stripeContext.columns,
+        ...intake,
       }),
   });
 
@@ -168,4 +141,27 @@ function isStripeNotFound(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const e = err as { statusCode?: unknown; code?: unknown };
   return e.statusCode === 404 || e.code === "resource_missing";
+}
+
+/** The manual import as a route's answer, the one both the disputes list and a dispute's page post: the outcome in words, or a 500 with one line for the merchant (a transient Stripe or D1 failure throws and writes nothing). */
+export async function syncDisputeAnswer(
+  env: Env,
+  accountId: string,
+  posted: FormDataEntryValue | null,
+) {
+  try {
+    const result = await importDisputeFromStripe(
+      env,
+      accountId,
+      typeof posted === "string" ? posted : "",
+      new Date(),
+    );
+    return data({ sync: SYNC_RESULT_MESSAGES[result.status] });
+  } catch (err) {
+    logEvent("dispute_sync_failed", { error: errorMessage(err) }, { level: "error" });
+    return data(
+      { sync: { ok: false, message: "Could not import the dispute. Please try again." } },
+      { status: 500 },
+    );
+  }
 }

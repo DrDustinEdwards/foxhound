@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   accounts,
   adminAuditLog,
-  apiKeys,
   billingInvoices,
   billingLineItems,
   customerContext,
@@ -17,17 +16,16 @@ import {
   stripeConnections,
   winBackSequences,
 } from "~/db/schema";
-import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import {
+  mintMerchantKey,
+  mcpEnv,
   mcpRequest,
   readMcp,
   toolOutput,
-  toolCallLogStub,
   confirmedCall,
-  TEST_LINK_KEY,
 } from "./helpers/mcp-client";
 
 // What the read tools return. The redaction is structural: no tool returns a customer name or a
@@ -45,7 +43,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
-const { sha256Hex } = await import("@dustinedwards/site-runtime/encoding");
 const { MERCHANT_TOOLS } = await import("~/lib/mcp/tools.server");
 
 const MINE = "acct_mine";
@@ -59,18 +56,6 @@ const MY_EMAIL = "zebulon.quicksilver@example.test";
 const THEIR_NAME = "Persephone Nightingale";
 const THEIR_EMAIL = "persephone.nightingale@other.test";
 const MY_WEBHOOK = "https://hooks.slack.com/services/T0MINE/B0MINE/zanzibarQuokkaSecret";
-
-function env(): Env {
-  return {
-    DB: {},
-    TOOL_CALL_LOG: toolCallLogStub(),
-    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: true, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
-}
 
 /** Two accounts, each with a customer, a failed payment, a dispute, a recovery step and a
  *  connection. `extraPayments` adds that many more failed payments to MINE only. */
@@ -91,17 +76,7 @@ async function seed(extraPayments = 0) {
       primaryCustomerType: `customers of ${account}`,
       slackWebhookUrl: account === MINE ? MY_WEBHOOK : null,
     });
-    const token = `${MCP_TOKEN_PREFIX}${account}`;
-    tokens[account] = token;
-    await db.insert(apiKeys).values({
-      id: `key_${account}`,
-      accountId: account,
-      keyHash: await sha256Hex(token),
-      label: "agent",
-      scope: MCP_TOKEN_SCOPE.MERCHANT,
-      scopes: ["merchant.read", "merchant.write"],
-      createdAt: NOW,
-    });
+    tokens[account] = await mintMerchantKey(db, account, NOW);
     await db.insert(stripeConnections).values({
       id: `sc_${account}`,
       accountId: account,
@@ -209,7 +184,7 @@ async function callTool(token: string, name: string, args: Record<string, unknow
     (a) =>
       handleMcpRequest(
         mcpRequest({ token, method: "tools/call", params: { name, arguments: a } }),
-        env(),
+        mcpEnv(),
         MERCHANT_TOOLS,
       ),
     args,
@@ -279,7 +254,7 @@ describe("customer names and addresses never leave", () => {
 });
 
 describe("the settings reader", () => {
-  it("never returns the Slack webhook URL, only that one is configured", async () => {
+  it("never returns the Slack webhook URL (only that one is configured) or the brand voice samples", async () => {
     const { tokens } = await seed();
     const { isError, data, text } = await callTool(tokens[MINE], "foxhound_get_settings");
     expect(isError, text).toBe(false);
@@ -294,6 +269,11 @@ describe("the settings reader", () => {
     ]) {
       expect(text, leaked).not.toContain(leaked);
     }
+    // The brand voice comes back without the pasted sample emails.
+    const voice = data.brand_voice as Record<string, unknown>;
+    expect(voice.general).toBe("warm");
+    expect("samples" in voice).toBe(false);
+    expect(text).not.toContain("Zebulon");
   });
 
   it("intelligence_context round-trips: changing the industry leaves the other fields alone", async () => {
@@ -386,16 +366,6 @@ describe("text the field walk cannot see into", () => {
     expect((data.overview as { narrative: string }).narrative).toBe(
       `The lowest health score is cus_${MINE} at 12/100. Reach out to cus_${MINE} this week.`,
     );
-    expect(text).not.toContain("Zebulon");
-  });
-
-  it("foxhound_get_settings returns the brand voice without the pasted sample emails", async () => {
-    const { tokens } = await seed();
-    const { isError, data, text } = await callTool(tokens[MINE], "foxhound_get_settings");
-    expect(isError, text).toBe(false);
-    const voice = data.brand_voice as Record<string, unknown>;
-    expect(voice.general).toBe("warm");
-    expect("samples" in voice).toBe(false);
     expect(text).not.toContain("Zebulon");
   });
 });

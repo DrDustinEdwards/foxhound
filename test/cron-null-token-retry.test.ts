@@ -22,7 +22,7 @@ const { RETRY_TOKEN_MAX_ATTEMPTS, SEND_RETRY_BACKOFF_MINUTES } = await import("~
 const schema = await import("~/db/schema");
 
 /** `mode`: a connection whose token was cleared, or no connection on the payment. */
-async function seed(mode: "null-token" | "no-connection", extraSteps: string[] = []) {
+async function seed(mode: "null-token" | "no-connection") {
   const { db } = createInMemoryDb();
   harness.db = db;
 
@@ -59,17 +59,6 @@ async function seed(mode: "null-token" | "no-connection", extraSteps: string[] =
     stepNumber: 1,
     scheduledAt: DETECTED_AT,
   });
-  for (const [i, stepType] of extraSteps.entries()) {
-    await db.insert(schema.recoverySteps).values({
-      id: `step_extra_${i}`,
-      accountId: ACCOUNT_ID,
-      failedPaymentId: "fp_1",
-      stepType,
-      stepNumber: i + 2,
-      // Far future, so it is not due in these ticks.
-      scheduledAt: new Date("2026-09-01T00:00:00.000Z"),
-    });
-  }
   return db;
 }
 

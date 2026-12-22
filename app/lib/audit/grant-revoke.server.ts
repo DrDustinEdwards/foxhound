@@ -9,7 +9,7 @@
 
 import { getDb } from "~/db";
 import { AUDIT_TOKEN_TTL_SECONDS } from "~/lib/stripe/constants";
-import { type DeauthorizeResult, deauthorizeConnectedAccount } from "~/lib/stripe/connect";
+import { deauthorizeConnectedAccount } from "~/lib/stripe/connect";
 import { findLiveAttachment } from "~/lib/stripe/connections.server";
 
 /**
@@ -21,8 +21,6 @@ interface AuditGrantRevokeMessage {
   kind: typeof AUDIT_GRANT_REVOKE_KIND;
   stripeAccountId: string;
 }
-
-type Deauthorize = (env: Env, stripeUserId: string) => Promise<DeauthorizeResult>;
 
 type AuditGrantRevokeOutcome = "revoked" | "skipped_live_connection" | "failed";
 
@@ -53,11 +51,10 @@ export async function scheduleAuditGrantRevoke(env: Env, stripeAccountId: string
 export async function revokeAuditGrant(
   env: Env,
   stripeAccountId: string,
-  deauthorize: Deauthorize = deauthorizeConnectedAccount,
 ): Promise<AuditGrantRevokeOutcome> {
   const live = await findLiveAttachment(getDb(env), stripeAccountId, []);
   if (live.status !== "unattached") return "skipped_live_connection";
-  const result = await deauthorize(env, stripeAccountId);
+  const result = await deauthorizeConnectedAccount(env, stripeAccountId);
   return result.ok ? "revoked" : "failed";
 }
 
@@ -66,11 +63,10 @@ export async function processAuditGrantRevokeMessage(
   env: Env,
   message: AuditGrantRevokeMessage,
   attempts: number,
-  deauthorize: Deauthorize = deauthorizeConnectedAccount,
 ): Promise<"ack" | "retry"> {
   let outcome: AuditGrantRevokeOutcome;
   try {
-    outcome = await revokeAuditGrant(env, message.stripeAccountId, deauthorize);
+    outcome = await revokeAuditGrant(env, message.stripeAccountId);
   } catch {
     // A D1 read that threw. The error object is not logged: nothing in this
     // path holds a token, but the line stays fixed like the callback's.

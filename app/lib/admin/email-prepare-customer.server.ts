@@ -32,6 +32,7 @@ export async function prepareCustomerEmail(
   const standIn = `${baseUrl}${ADMIN_EMAIL_STAND_IN_PATH}`;
   if (!merchant) throw new Error("customer mail needs a merchant");
   const senderName = merchant.senderName;
+  const footerNote = recoveryFooterNote(senderName, now.getUTCFullYear());
   const base = {
     accountId: merchant.accountId,
     to,
@@ -58,18 +59,20 @@ export async function prepareCustomerEmail(
     job: { ...base, ...content },
   });
 
-  const step = RECOVERY_STEPS[type.type];
-  if (step) {
-    const copy = buildTemplateEmail({
+  const templateCopy = (declineCategory: string, stepType: string) =>
+    buildTemplateEmail({
       merchantName: senderName ?? "your subscription",
-      declineCategory: step.declineCategory,
+      declineCategory,
       amountFormatted: SAMPLE_AMOUNT,
       updateUrl: standIn,
-      stepType: step.stepType,
+      stepType,
       customerName: null,
       senderName,
     });
-    return job({ ...copy, footerNote: recoveryFooterNote(senderName, now.getUTCFullYear()) });
+
+  const step = RECOVERY_STEPS[type.type];
+  if (step) {
+    return job({ ...templateCopy(step.declineCategory, step.stepType), footerNote });
   }
   const winback = /^winback_step([123])$/.exec(type.type);
   if (winback) {
@@ -83,7 +86,7 @@ export async function prepareCustomerEmail(
         senderName,
         resubscribeUrl: standIn,
       }),
-      footerNote: recoveryFooterNote(senderName, now.getUTCFullYear()),
+      footerNote,
     });
   }
   if (type.type === "expiring_card") {
@@ -99,7 +102,7 @@ export async function prepareCustomerEmail(
         senderName,
         updateUrl: standIn,
       }),
-      footerNote: recoveryFooterNote(senderName, now.getUTCFullYear()),
+      footerNote,
     });
   }
   if (type.type === "expiring_card_no_payment_method") {
@@ -115,23 +118,17 @@ export async function prepareCustomerEmail(
         senderName,
         updateUrl: standIn,
       }),
-      footerNote: recoveryFooterNote(senderName, now.getUTCFullYear()),
+      footerNote,
     });
   }
   if (type.type === "recovery_resend") {
     // The manual resend sends the step's stored subject and body with its own
     // footer line (manual-action-deps.server.ts); the first email's template
     // stands in for the stored copy.
-    const copy = buildTemplateEmail({
-      merchantName: senderName ?? "your subscription",
-      declineCategory: "soft",
-      amountFormatted: SAMPLE_AMOUNT,
-      updateUrl: standIn,
-      stepType: "email_day1",
-      customerName: null,
-      senderName,
+    return job({
+      ...templateCopy("soft", "email_day1"),
+      footerNote: resendFooterNote(senderName, now.getUTCFullYear()),
     });
-    return job({ ...copy, footerNote: resendFooterNote(senderName, now.getUTCFullYear()) });
   }
   if (type.type === "settings_test") {
     return {

@@ -3,7 +3,7 @@ import {
   sessionLookup,
   shouldOfferPasskey,
 } from "@dustinedwards/site-runtime/sign-in";
-import { canOfferPasskey } from "@dustinedwards/site-runtime/sign-in-client";
+import { canOfferPasskey, signInAgainIfStale } from "@dustinedwards/site-runtime/sign-in-client";
 import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { useEffect, useState } from "react";
@@ -11,7 +11,6 @@ import { Form, redirect, useNavigation } from "react-router";
 
 import { AuthCard, AuthFootnote, AuthHeading } from "~/components/auth-card";
 import { getBetterAuth } from "~/lib/auth";
-import { signInAgainIfStale } from "@dustinedwards/site-runtime/sign-in-client";
 import { betterAuthClient, reauthHref } from "~/lib/auth/client.client";
 import { signedInLanding } from "~/lib/auth/landing.server";
 import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
@@ -19,7 +18,7 @@ import { DEFAULT_NEXT_PATH } from "~/lib/auth/next-path";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import type { Route } from "./+types/passkey-offer";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 // /passkey, where a sign-in by emailed link, typed code, Google or Apple lands (passkeyOfferURL, app/lib/auth/sign-in-link.server.ts): it offers a passkey, so the next sign-in has no email to wait for, and goes on to `next`. site-runtime's shouldOfferPasskey decides: someone with a passkey, or who said "Not now" in the last 30 days, goes straight on, and so does a browser with no platform authenticator (canOfferPasskey). "Not now" posts here and is kept for the person, not the browser (dismissPasskeyOffer).
 

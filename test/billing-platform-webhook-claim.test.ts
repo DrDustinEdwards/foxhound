@@ -139,25 +139,14 @@ beforeEach(() => {
 });
 
 describe("platform webhook: a dispatch failure must not claim the event", () => {
-  it("returns 5xx and commits NO webhook_events row when the batch fails", async () => {
-    const db = await seed();
-    harness.event = invoicePaidEvent("evt_lost_paid", BILLING_INVOICE_ID);
-    harness.failNextCommit = true;
-
-    const res = await post();
-
-    expect(res.status).toBe(500);
-    expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
-    const [invoice] = await db.select().from(schema.billingInvoices);
-    expect(invoice.status).toBe("finalized");
-  });
-
-  it("the redelivery after that failure then applies exactly once", async () => {
+  it("returns 5xx and commits no claim when the batch fails, then the redelivery applies exactly once", async () => {
     const db = await seed();
     harness.event = invoicePaidEvent("evt_lost_paid", BILLING_INVOICE_ID);
 
     harness.failNextCommit = true;
     expect((await post()).status).toBe(500);
+    expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
+    expect((await db.select().from(schema.billingInvoices))[0].status).toBe("finalized");
 
     // Stripe redelivers the same event id.
     harness.failNextCommit = false;

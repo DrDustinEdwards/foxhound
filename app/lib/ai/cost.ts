@@ -3,6 +3,19 @@ import { costMicros } from "@dustinedwards/site-runtime/ai-engine";
 import type { Db } from "~/db";
 import { aiCalls } from "~/db";
 
+/**
+ * A call's input as input-priced tokens, rounded up: a cache read costs 0.1x
+ * the input price and a five-minute cache write 1.25x (platform.claude.com
+ * prompt-caching pricing).
+ */
+export function promptTokens(usage: {
+  input: number;
+  cacheRead: number;
+  cacheWrite: number;
+}): number {
+  return Math.ceil(usage.input + usage.cacheRead * 0.1 + usage.cacheWrite * 1.25);
+}
+
 /** Cost of one AI call in whole USD cents, rounded UP. Pure. */
 export function computeAiCallCostCents(
   model: string,

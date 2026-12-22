@@ -199,6 +199,22 @@ describe("createPlatformInvoice call shape", () => {
     expect(line("li_3", "credit", null, null)).not.toBe(line("li_4", "credit", null, null));
   });
 
+  it("refuses a missing customer id or no chargeable line before any Stripe call", async () => {
+    const adjustment = {
+      type: "adjustment",
+      amountCents: -500,
+      description: "Goodwill credit",
+      idempotencyKey: "item_adjustment_neg500",
+    };
+    await expect(
+      createPlatformInvoice({} as Env, { ...baseInput, platformCustomerId: "" }),
+    ).rejects.toThrow("no platform customer id for account billing");
+    await expect(
+      createPlatformInvoice({} as Env, { ...baseInput, lines: [adjustment] }),
+    ).rejects.toThrow("no chargeable line items for platform invoice");
+    expect(mockStripe.calls).toEqual([]);
+  });
+
   it("drops adjustment lines and zero amounts before ever calling Stripe", async () => {
     await createPlatformInvoice({} as Env, {
       ...baseInput,

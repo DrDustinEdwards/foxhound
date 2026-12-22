@@ -134,19 +134,9 @@ const fakeImages = {
 interface Answer {
   id: string;
   version: string;
-  width: number;
-  height: number;
-  alt: string;
   placeholder: string | null;
   usedCount: number;
   usedBy: Array<{ type: string; id: string }>;
-  currentVersion: string;
-  resizedFrom?: { width: number; height: number };
-  duplicateOf?: string;
-  revisions: Array<{ rev: string; reason: string }>;
-  changeCursor: string;
-  items: Array<{ id: string }>;
-  removed: string[];
 }
 
 function setup() {
@@ -187,8 +177,8 @@ function setup() {
     const response = await call(path, init);
     return { status: response.status, body: (await response.json()) as Answer };
   };
-  const upload = (bytes: Uint8Array, name = "declines-chart.png", query = "") =>
-    json(`/media?filename=${name}&decorative=yes&changeId=up-${++uploads}${query}`, {
+  const upload = (bytes: Uint8Array) =>
+    json(`/media?filename=declines-chart.png&decorative=yes&changeId=up-${++uploads}`, {
       method: "POST",
       headers: { "content-type": "image/png" },
       body: new Blob([bytes as BlobPart]),

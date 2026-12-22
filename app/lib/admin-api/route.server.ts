@@ -27,7 +27,7 @@ export function noMerchant(status: number, accountId: string): ApiError {
   );
 }
 
-export function page(url: URL, route: string): number {
+function page(url: URL, route: string): number {
   const raw = url.searchParams.get("cursor");
   if (!raw) return 1;
   const p = readPageCursor(route, raw);
@@ -38,7 +38,9 @@ export function page(url: URL, route: string): number {
   );
 }
 
-export function slice<T>(route: string, rows: T[], pageNumber: number) {
+/** The page of `rows` the request's cursor names, with the paging fields every list answers with. */
+export function paged<T>(url: URL, route: string, rows: T[]) {
+  const pageNumber = page(url, route);
   const items = rows.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE);
   const hasMore = pageNumber * PAGE_SIZE < rows.length;
   return {

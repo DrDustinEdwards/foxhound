@@ -15,7 +15,7 @@ import { accountScope } from "~/lib/auth/context";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, PREDICTION_HORIZON_DAYS } from "~/lib/constants";
 import { WATCH_CEILING, type HealthScoreBand } from "~/lib/intelligence/health-band";
 import { CustomerCell, HealthCell, MrrCell } from "~/components/intelligence-cells";
-import { drawChurnRate, type ChurnRatePointLike } from "~/lib/intelligence/churn";
+import { drawChurnRate } from "~/lib/intelligence/churn";
 import { getChurnView } from "~/lib/intelligence/trends.server";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
@@ -69,7 +69,10 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
             title="Churn rate over time"
             meta="Last 90 days · involuntary is payment failures, voluntary is cancellations"
           >
-            <ChurnRateChart points={view.ratePoints} />
+            <ChartFrame
+              gridlines="none"
+              draw={(width, fit) => drawChurnRate(view.ratePoints, width, fit)}
+            />
           </Panel>
         </div>
       ) : null}
@@ -140,8 +143,4 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
       )}
     </ConsolePage>
   );
-}
-
-function ChurnRateChart({ points }: { points: readonly ChurnRatePointLike[] }) {
-  return <ChartFrame gridlines="none" draw={(width, fit) => drawChurnRate(points, width, fit)} />;
 }

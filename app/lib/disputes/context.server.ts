@@ -5,7 +5,15 @@ import { getDb, stripeConnections } from "~/db";
 import { stripeForConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 
-import { readDisputeSettings } from "./queries.server";
+import {
+  buildEvidenceFacts,
+  draftDisputeEvidence,
+  type EvidenceField,
+  withStripeFacts,
+} from "./evidence";
+import { readDisputeProductDescription, readDisputeSettings } from "./queries.server";
+import type { DisputeIntakeInput } from "~/lib/webhooks/dispute-batches";
+import { resolveDisputedRecovery } from "~/lib/webhooks/lookups";
 import {
   calculateTriage,
   contextEvidenceFields,
@@ -165,14 +173,14 @@ async function fetchDisputeContext(
   }
 }
 
-export interface DisputeIntakeContext {
+interface DisputeIntakeContext {
   context: DisputeContext;
   columns: DisputeContextColumns;
   /** Stripe-read evidence fields, ahead of the grounded draft's. */
-  evidence: { fieldName: string; fieldValue: string }[];
+  evidence: EvidenceField[];
 }
 
-export async function readDisputeIntakeContext(
+async function readDisputeIntakeContext(
   env: Env,
   input: {
     accountId: string;
@@ -199,10 +207,73 @@ export async function readDisputeIntakeContext(
 }
 
 /** The Stripe-read fields first, then the draft's, one per field name. */
-export function mergeEvidence(
-  fromStripe: { fieldName: string; fieldValue: string }[],
-  drafted: { fieldName: string; fieldValue: string }[],
-): { fieldName: string; fieldValue: string }[] {
+function mergeEvidence(fromStripe: EvidenceField[], drafted: EvidenceField[]): EvidenceField[] {
   const seen = new Set(fromStripe.map((f) => f.fieldName));
   return [...fromStripe, ...drafted.filter((f) => !seen.has(f.fieldName))];
+}
+
+/**
+ * What a dispute takes in when it is imported (webhook or manual) or redrafted: the recovery its charge came from,
+ * what Stripe records about the charge and customer, and the grounded evidence draft built from both. `customerId`
+ * is the customer to read when no recovery names one.
+ */
+export async function readDisputeIntake(
+  env: Env,
+  input: {
+    accountId: string;
+    connectionId: string;
+    stripeDisputeId: string;
+    chargeId: string;
+    paymentIntentId: string | null;
+    customerId: string | null;
+    amountCents: number;
+    currency: string;
+    reason: string;
+  },
+): Promise<
+  Pick<
+    DisputeIntakeInput,
+    | "stripeCustomerId"
+    | "customerEmail"
+    | "customerName"
+    | "linkedFailedPaymentId"
+    | "evidence"
+    | "contextColumns"
+  >
+> {
+  const { accountId, stripeDisputeId } = input;
+  const linked = await resolveDisputedRecovery(
+    env,
+    accountId,
+    input.connectionId,
+    input.paymentIntentId,
+  );
+  const stripeContext = await readDisputeIntakeContext(env, {
+    ...input,
+    customerId: linked?.failedPayment.stripeCustomerId ?? input.customerId,
+  });
+  const facts = withStripeFacts(
+    buildEvidenceFacts(
+      linked?.failedPayment ?? null,
+      linked?.steps ?? [],
+      await readDisputeProductDescription(getDb(env), accountId),
+    ),
+    stripeContext.context,
+    input.currency,
+  );
+  return {
+    stripeCustomerId: linked?.failedPayment.stripeCustomerId ?? stripeContext.context.customerId,
+    customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,
+    customerName: linked?.failedPayment.customerName ?? stripeContext.context.customerName,
+    linkedFailedPaymentId: linked?.failedPayment.id ?? null,
+    evidence: mergeEvidence(
+      stripeContext.evidence,
+      await draftDisputeEvidence(env, facts, {
+        source: "dispute_evidence",
+        accountId,
+        relatedId: stripeDisputeId,
+      }),
+    ),
+    contextColumns: stripeContext.columns,
+  };
 }

@@ -40,6 +40,18 @@ async function seedAccounts(db: Awaited<ReturnType<typeof createInMemoryDb>>["db
   ]);
 }
 
+/** 30 eligible accounts span two chunks at BRAKE_CHUNK_ACCOUNTS=25. */
+async function seedThirty(db: Awaited<ReturnType<typeof createInMemoryDb>>["db"]) {
+  await db.insert(schema.accounts).values(
+    Array.from({ length: 30 }, (_, i) => ({
+      id: `acc_${String(i).padStart(2, "0")}`,
+      name: `M${i}`,
+      billingExempt: false,
+      processingPaused: false,
+    })),
+  );
+}
+
 async function brakePausedCount(db: Awaited<ReturnType<typeof createInMemoryDb>>["db"]) {
   return (await getBrakeStatus(db)).brakePausedCount;
 }
@@ -85,15 +97,7 @@ describe("engage", () => {
 describe("a mid-engage failure is diagnosable and releasable", () => {
   it("keeps the umbrella intent row, commits whole chunks, and release cleans up exactly those", async () => {
     const { db } = createInMemoryDb();
-    // 30 eligible accounts spans two chunks at BRAKE_CHUNK_ACCOUNTS=25.
-    await db.insert(schema.accounts).values(
-      Array.from({ length: 30 }, (_, i) => ({
-        id: `acc_${String(i).padStart(2, "0")}`,
-        name: `M${i}`,
-        billingExempt: false,
-        processingPaused: false,
-      })),
-    );
+    await seedThirty(db);
 
     // Each chunk runs [flag writes, audit rows], so call 3 is the second
     // chunk's flag write: chunk one is fully committed, chunk two not at all.
@@ -142,16 +146,7 @@ describe("engage cannot steal a merchant paused for cause mid-write", () => {
   // The race is simulated at the runBatch seam, between the eligibility read and the chunk write.
   it("a for-cause pause landing between the read and the write survives, and release never resumes it", async () => {
     const { db } = createInMemoryDb();
-    // 30 eligible accounts spans two chunks at BRAKE_CHUNK_ACCOUNTS=25, so the
-    // victim sits in a chunk that has not been written when the pause lands.
-    await db.insert(schema.accounts).values(
-      Array.from({ length: 30 }, (_, i) => ({
-        id: `acc_${String(i).padStart(2, "0")}`,
-        name: `M${i}`,
-        billingExempt: false,
-        processingPaused: false,
-      })),
-    );
+    await seedThirty(db);
     const VICTIM = "acc_29"; // second chunk
 
     let batchCalls = 0;

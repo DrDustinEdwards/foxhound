@@ -149,17 +149,23 @@ export async function cancelMerchant(
   return { cancelledAt: now, connectionsDisconnected: disconnected.length, deauthorizeErrors };
 }
 
-// Disconnecting one connection takes cancel's posture: a plain batch, the local
-// commit first, the Stripe revoke best-effort after. The stamp matches only a live connection of this account and returns the row
-// it changed, so a connection that is unknown, another account's or already
-// disconnected matches nothing and is told apart (CLAUDE.md, Money writes).
-function buildDisconnectConnectionBatch(
+/**
+ * The local half of disconnectConnection alone, for a grant Stripe has already
+ * revoked (account.application.deauthorized): the merchant cut Foxhound off
+ * from their Stripe dashboard, so there is nothing left to revoke and no retry
+ * to queue. Cancel's posture: a plain batch, the local commit first. The stamp
+ * matches only a live connection of this account and returns the row it
+ * changed, so a connection that is unknown, another account's or already
+ * disconnected matches nothing and is told apart (CLAUDE.md, Money writes).
+ * stripe_connections.disconnected_at keeps one writer.
+ */
+export async function disconnectConnectionLocal(
   db: Db,
   accountId: string,
   connectionId: string,
   now: Date,
-) {
-  return [
+): Promise<boolean> {
+  const [stamped] = await db.batch([
     db
       .update(stripeConnections)
       .set(disconnectedColumns(now))
@@ -171,25 +177,7 @@ function buildDisconnectConnectionBatch(
         ),
       )
       .returning({ id: stripeConnections.id }),
-  ] as const;
-}
-
-/**
- * The local half of disconnectConnection alone, for a grant Stripe has already
- * revoked (account.application.deauthorized): the merchant cut Foxhound off
- * from their Stripe dashboard, so there is nothing left to revoke and no retry
- * to queue. The same batch, so stripe_connections.disconnected_at keeps one
- * writer.
- */
-export async function disconnectConnectionLocal(
-  db: Db,
-  accountId: string,
-  connectionId: string,
-  now: Date,
-): Promise<boolean> {
-  const [stamped] = await db.batch(
-    buildDisconnectConnectionBatch(db, accountId, connectionId, now),
-  );
+  ]);
   return stamped.length > 0;
 }
 

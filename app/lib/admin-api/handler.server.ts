@@ -34,8 +34,7 @@ import {
   ADMIN_API_PREFIX,
   ApiError,
   noMerchant,
-  page,
-  slice,
+  paged,
   type ApiRoute,
   type Caller,
   type Json,
@@ -151,7 +150,7 @@ const ROUTES: ApiRoute[] = [
     pattern: "/audit-log",
     handler: async ({ db, url }) => {
       const rows = await listAdminAuditLog(db, 500);
-      const { items, ...rest } = slice("/audit-log", rows, page(url, "/audit-log"));
+      const { items, ...rest } = paged(url, "/audit-log", rows);
       return { entries: items, ...rest };
     },
   },
@@ -196,7 +195,7 @@ const ROUTES: ApiRoute[] = [
     handler: async ({ db, url }) => {
       const status = url.searchParams.get("status");
       const rows = await listStagedChanges(db, status);
-      const { items, ...rest } = slice("/staged", rows, page(url, "/staged"));
+      const { items, ...rest } = paged(url, "/staged", rows);
       return { staged: items.map(stagedForAgent), ...rest };
     },
   },

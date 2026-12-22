@@ -49,12 +49,11 @@ import {
   CRITICAL_CUSTOMERS_METRIC,
   buildAlertHistoryInsert,
   buildCriticalAlertHistoryInsert,
-  buildAlertLastTriggeredUpdate,
   evaluateAlerts,
   type AlertConfig,
 } from "./alerts";
 import { accountMoneyCurrency } from "./directory.server";
-import { accountProcessingEligible } from "./sync.server";
+import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 // Evaluates each account's enabled alerts against the eleven metrics, then the always-on critical customers
@@ -229,7 +228,7 @@ export async function evaluateAndRecordAlerts(
     const outcome = await notifyThresholdAlert(env, target, f, currency, now);
     await db.batch([
       buildAlertHistoryInsert(db, f, now, outcome.sent),
-      buildAlertLastTriggeredUpdate(db, f.alertId, now),
+      db.update(alerts).set({ lastTriggeredAt: now }).where(eq(alerts.id, f.alertId)),
     ]);
   }
   return firings.length;
@@ -365,7 +364,7 @@ export async function runAlertsForAllAccounts(
       ).mapWith(Boolean),
     })
     .from(accounts)
-    .where(accountProcessingEligible());
+    .where(accountProcessingEligibleCondition());
   let fired = 0;
   for (const account of eligible) {
     const { id } = account;

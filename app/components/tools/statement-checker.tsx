@@ -3,6 +3,7 @@ import { TextField } from "capsomer/react/field";
 
 import {
   checkMark,
+  checkMarkClass,
   checkStatementDescriptor,
   descriptorInputFromForm,
   descriptorSummary,
@@ -88,17 +89,10 @@ export function StatementChecker() {
   );
 }
 
-function markClass(check: DescriptorCheck): string {
-  const mark = checkMark(check);
-  if (mark === "Pass") return "fh-success fh-small fh-medium";
-  if (mark === "Warning") return "fh-brand fh-small fh-medium";
-  return "fh-error fh-small fh-medium";
-}
-
 function CheckRow({ check }: { check: DescriptorCheck }) {
   return (
     <li data-rule={check.id} className="fh-tool-check">
-      <span className={markClass(check)}>{checkMark(check)}</span>
+      <span className={checkMarkClass(check)}>{checkMark(check)}</span>
       <div>
         <div className="fh-small fh-medium fh-text">{check.label}</div>
         <div className="fh-small fh-soft">{check.detail}</div>

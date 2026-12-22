@@ -6,7 +6,6 @@ import { DISPUTE_EVIDENCE_MAX_SIZE_BYTES, type DisputeState } from "~/lib/consta
 import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { data, redirect } from "react-router";
-import { SYNC_RESULT_MESSAGES } from "~/components/sync-dispute-link";
 import { MEMBER_ROLE } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { ACCEPT_APPROVED_MESSAGE, acceptDispute } from "~/lib/disputes/accept.server";
@@ -26,7 +25,7 @@ import {
   type EvidenceFileOutcome,
 } from "~/lib/disputes/evidence-files";
 import { deleteEvidenceFile, uploadEvidenceFile } from "~/lib/disputes/evidence-files.server";
-import { importDisputeFromStripe } from "~/lib/disputes/manual-import.server";
+import { syncDisputeAnswer } from "~/lib/disputes/manual-import.server";
 import { redraftDisputeEvidence, type RedraftResult } from "~/lib/disputes/redraft.server";
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 import {
@@ -197,27 +196,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
 
   if (intent === "sync_dispute") {
     // The same manual import the disputes list runs, on the signed-in account's own Stripe connection.
-    const posted = form.get("stripe_dispute_id");
-    try {
-      const result = await importDisputeFromStripe(
-        env,
-        accountId,
-        typeof posted === "string" ? posted : "",
-        new Date(),
-      );
-      return data({ sync: SYNC_RESULT_MESSAGES[result.status] });
-    } catch (err) {
-      console.error("dispute sync failed", err);
-      return data(
-        {
-          sync: {
-            ok: false,
-            message: "Could not import the dispute. Please try again.",
-          },
-        },
-        { status: 500 },
-      );
-    }
+    return syncDisputeAnswer(env, accountId, form.get("stripe_dispute_id"));
   }
 
   if (intent === "accept") {

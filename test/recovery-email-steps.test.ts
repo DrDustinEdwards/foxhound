@@ -1,6 +1,6 @@
 import { BUSINESS_ADDRESS as ADDRESS } from "@dustinedwards/site-runtime/business";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -27,7 +27,9 @@ const schema = await import("~/db/schema");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
 const { processEmailJob } = await import("~/lib/email/dispatch");
-const { executeEmailStep, buildRecoveryEmailJob } = await import("~/lib/engine/execute-step");
+const { executeEmailStep, buildRecoveryEmailJob, buildEngagementUrls, TEMPLATE_LABEL_FALLBACK } =
+  await import("~/lib/engine/execute-step");
+const { findBrandVoiceViolations } = await import("~/lib/recovery/email-generation");
 const { queryDueRecoverySteps, toEmailContext } = await import("~/lib/cron/due-steps");
 
 type EmailStepContext = import("~/lib/engine/execute-step").EmailStepContext;
@@ -111,6 +113,15 @@ describe("the executor sends the step's template when generation cannot be used"
     expect(jobs[0].bodyHtml).toContain(minted);
   });
 
+  it("a generation failure keeps the merchant's custom body", async () => {
+    const { clickTrackedUpdateUrl } = await buildEngagementUrls(env, ctx(), BASE);
+    const customBody = `<p>Merchant wrote this. <a href="${clickTrackedUpdateUrl}">Update</a></p>`;
+    const { jobs } = await runStep({
+      cached: { customBody, cachedSubject: null, cachedBodyHtml: null },
+    });
+    expect(jobs[0].bodyHtml).toContain("Merchant wrote this.");
+  });
+
   it("good generated copy is sent as generated, not replaced by the template", async () => {
     const { result, jobs } = await runStep({ stepType: "email_day3" }, (url) => ({
       subject: "Card trouble",
@@ -118,6 +129,117 @@ describe("the executor sends the step's template when generation cannot be used"
     }));
     expect(result.usedTemplate).toBe(false);
     expect(jobs[0].subject).toBe("Card trouble");
+  });
+});
+
+describe("cached copy must carry a valid update link for its own step and payment", () => {
+  /** The href values of a body, so a test reads links, not loose substrings. */
+  const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A click link minted for `c` at an EARLIER moment, as a prior attempt would
+   *  have minted it, so it differs from this attempt's link. */
+  async function earlierLink(c: EmailStepContext): Promise<string> {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 9, 1));
+    const urls = await buildEngagementUrls(env, c, BASE);
+    // This attempt runs four days later unless a test moves the clock again.
+    clock.mockReturnValue(Date.UTC(2026, 9, 5));
+    return urls.clickTrackedUpdateUrl;
+  }
+
+  const cachedWith = (link: string) => ({
+    customBody: null,
+    cachedSubject: "Cached subject",
+    cachedBodyHtml: `<p>Cached body. <a href="${link}">Update</a></p>`,
+  });
+
+  it("sends cached copy carrying the link an earlier attempt minted for this step", async () => {
+    const earlier = await earlierLink(ctx());
+    // What THIS attempt mints is a different string, so only the verified path can accept it.
+    const fresh = (await buildEngagementUrls(env, ctx(), BASE)).clickTrackedUpdateUrl;
+    const { result, jobs } = await runStep({ attemptCount: 1, cached: cachedWith(earlier) });
+    expect(earlier).not.toBe(fresh);
+    expect(result.usedTemplate).toBe(false);
+    expect(jobs[0].subject).toBe("Cached subject");
+    expect(hrefs(jobs[0].bodyHtml)).toContain(earlier);
+  });
+
+  it.each([
+    ["another step", { stepId: "step_other" }],
+    ["another payment's card page", { failedPaymentId: "fp_other" }],
+  ])("replaces cached copy whose link belongs to %s", async (_name, other) => {
+    const link = await earlierLink(ctx(other));
+    const { result, jobs } = await runStep({ cached: cachedWith(link) });
+    expect(result.usedTemplate).toBe(true);
+    expect(hrefs(jobs[0].bodyHtml)).not.toContain(link);
+  });
+});
+
+// One violating sample per rule class; the generated copy is replaced by the template.
+const VIOLATIONS: { name: string; copy: EmailCopy; expect: string }[] = [
+  {
+    name: "em_dash in body",
+    copy: { subject: "Payment issue", bodyHtml: "<p>Your card failed — please update it.</p>" },
+    expect: "em_dash",
+  },
+  {
+    name: "en_dash in subject",
+    copy: { subject: "Payment – action needed", bodyHtml: "<p>Please update your card.</p>" },
+    expect: "em_dash",
+  },
+  {
+    name: "timing_leak, day N",
+    copy: { subject: "Payment issue", bodyHtml: "<p>This is your day 3 reminder.</p>" },
+    expect: "timing_leak",
+  },
+  {
+    name: "timing_leak, hours ago",
+    copy: { subject: "Payment issue", bodyHtml: "<p>Your payment failed 72 hours ago.</p>" },
+    expect: "timing_leak",
+  },
+  {
+    name: "timing_leak, since N days",
+    copy: { subject: "Payment issue", bodyHtml: "<p>It has been failing since 3 days.</p>" },
+    expect: "timing_leak",
+  },
+  {
+    name: "empty subject",
+    copy: { subject: "   ", bodyHtml: "<p>Please update your card.</p>" },
+    expect: "empty",
+  },
+  { name: "empty body", copy: { subject: "Payment issue", bodyHtml: "" }, expect: "empty" },
+];
+
+describe("the brand-voice gate is wired into the send path", () => {
+  it.each(VIOLATIONS)("replaces violating copy with the template: $name", async (v) => {
+    expect(findBrandVoiceViolations(v.copy)).toContain(v.expect);
+    const { result, jobs } = await runStep({}, () => v.copy);
+    expect(result.usedTemplate).toBe(true);
+    expect(result.templateReason).toBe("quality_gate");
+    expect(jobs[0].template).toBe(TEMPLATE_LABEL_FALLBACK);
+    // The violating text must not reach the customer.
+    expect(jobs[0].bodyHtml).not.toContain("—");
+    expect(jobs[0].bodyHtml).not.toContain("day 3");
+  });
+
+  it("polices the model, not the merchant: the template subject replaces a violating generated one beside the merchant's body", async () => {
+    const { clickTrackedUpdateUrl } = await buildEngagementUrls(env, ctx(), BASE);
+    const { result, jobs } = await runStep(
+      {
+        cached: {
+          customBody: `<p>Merchant body. <a href="${clickTrackedUpdateUrl}">Update</a></p>`,
+          cachedSubject: null,
+          cachedBodyHtml: null,
+        },
+      },
+      () => ({ subject: "Your day 3 reminder", bodyHtml: "<p>Generated body.</p>" }),
+    );
+    expect(result.templateReason).toBe("quality_gate");
+    expect(jobs[0].bodyHtml).toContain("Merchant body.");
+    expect(jobs[0].subject).not.toContain("day 3");
   });
 });
 

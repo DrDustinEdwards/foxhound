@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { accounts, failedPayments, recoverySteps } from "~/db/schema";
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
 
 // /recovery/payments on Foxhound's engine: the loader and the CSV export.
@@ -24,32 +23,7 @@ type LoaderData = Awaited<ReturnType<typeof route.loader>>;
 const A = "acct_alpha";
 const B = "acct_beta";
 
-function contextFor(accountId: string): unknown {
-  return {
-    get(key: unknown) {
-      if (key === cloudflareContext) {
-        return {
-          env: {} as Env,
-          ctx: { waitUntil() {} } as unknown as ExecutionContext,
-        };
-      }
-      if (key === authContext) {
-        return {
-          userId: "u",
-          userName: "u",
-          email: "owner@alpha.test",
-          membership: { memberId: "m", accountId, accountName: "Alpha", role: "owner" },
-          memberships: [],
-          activeAccountId: accountId,
-          isAdmin: false,
-          isDemo: false,
-          demoSignedIn: false,
-        };
-      }
-      throw new Error("unexpected context key");
-    },
-  };
-}
+const contextFor = (accountId: string) => merchantContext({ accountId, accountName: "Alpha" });
 
 async function load(path: string, accountId = A): Promise<LoaderData> {
   return (await route.loader({

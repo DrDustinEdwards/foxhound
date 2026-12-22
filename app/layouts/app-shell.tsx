@@ -56,12 +56,12 @@ import {
 import {
   businessRows,
   currentRow,
-  headerLogo,
   isOn,
   renderHeaderLink,
   THEME_PREF_KEY,
   themeMemory,
 } from "~/components/site-header";
+import { headerLogo } from "~/components/header-logo";
 import { isSplashPath } from "~/lib/navigation/route-splash";
 import { pagePathname } from "~/lib/nav/paths";
 import { appShellMiddleware } from "~/lib/auth/guards";
@@ -85,7 +85,7 @@ import { DEFAULT_THEME } from "~/lib/theme";
 import { resolveThemeForRequest } from "~/lib/theme.server";
 import { useReadAt } from "~/lib/use-read-at";
 
-import { noindexHeader } from "~/lib/seo/meta";
+import { noindexHeader } from "~/lib/seo/noindex";
 
 import type { loader as rootLoader } from "~/root";
 

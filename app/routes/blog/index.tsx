@@ -58,11 +58,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   const bySlug = new Map(sectionPosts.map((p) => [p.slug, p]));
   const publishedTags = new Set(tagSet);
   const sections = SECTIONS.map((section) => {
-    const posts = section.slugs.flatMap((slug) => {
-      const p = bySlug.get(slug);
-      return p ? [p] : [];
-    });
-    return { section, posts };
+    return { section, posts: section.slugs.flatMap((slug) => bySlug.get(slug) ?? []) };
   }).filter((s) => s.posts.length > 0 && publishedTags.has(sectionTag(s.section)));
 
   const latest = latest8.filter((p) => p.slug !== featured?.slug).slice(0, 4);
@@ -130,15 +126,13 @@ function BlogHero({
           <p className="fh-blog-text fh-body fh-relaxed fh-soft">{post.excerpt}</p>
           <div className="cap-cluster fh-mt-5 fh-mono fh-copy fh-quiet" data-gap="3">
             {post.tags[0] ? (
-              <>
-                <Link
-                  to={`/blog/tag/${encodeURIComponent(post.tags[0])}`}
-                  className="cap-pill"
-                  data-variant="outline"
-                >
-                  {titleCase(post.tags[0])}
-                </Link>
-              </>
+              <Link
+                to={`/blog/tag/${encodeURIComponent(post.tags[0])}`}
+                className="cap-pill"
+                data-variant="outline"
+              >
+                {titleCase(post.tags[0])}
+              </Link>
             ) : null}
           </div>
           {/* Wrapped so the spacing above is the page's, not a class on the button. */}

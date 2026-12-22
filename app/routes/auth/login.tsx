@@ -25,7 +25,7 @@ import { answerSignInForm, loginErrorMessage } from "~/lib/auth/sign-in-link.ser
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import type { Route } from "./+types/login";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
@@ -42,12 +42,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const reauth = params.has(REAUTH_PARAM);
   const session = await getSession(env, request);
   if (session && !reauth) throw redirect(await signedInLanding(env, session, next));
-  const code = params.get("error");
   return {
     next,
     reauth,
     methods: signInMethods(env, { social: true }),
-    error: loginErrorMessage(code),
+    error: loginErrorMessage(params.get("error")),
   };
 }
 

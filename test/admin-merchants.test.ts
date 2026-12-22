@@ -44,8 +44,6 @@ vi.mock("~/lib/stripe/connect", async (importOriginal) => ({
 }));
 
 const indexRoute: Record<string, unknown> = await import("~/routes/admin/merchants/index");
-const exemptRoute: Record<string, unknown> =
-  await import("~/routes/admin/merchants/billing-exempt");
 
 /** What a toggle's answer offers as Undo. */
 const toggleUndo = (answer: unknown) => toggleMessage(answer as never).undo;
@@ -616,7 +614,7 @@ describe("the action from a list", () => {
   it("ends an exemption, so the billing run bills the merchant again", async () => {
     const answer = await post(
       { intent: "billing-exempt", accountId: "acct_lumen", value: "false" },
-      exemptRoute,
+      indexRoute,
       "/admin/merchants/billing-exempt",
     );
     expect(answer.data).toMatchObject({
@@ -627,6 +625,6 @@ describe("the action from a list", () => {
     });
     expect((await account(seeded.db, "acct_lumen")).billingExempt).toBe(false);
     expect(await auditActions(seeded.db)).toEqual(["merchant.billing_exempt.disable"]);
-    expect(ids(await load(exemptRoute, "/admin/merchants/billing-exempt"))).toEqual(["acct_both"]);
+    expect(ids(await load(indexRoute, "/admin/merchants/billing-exempt"))).toEqual(["acct_both"]);
   });
 });

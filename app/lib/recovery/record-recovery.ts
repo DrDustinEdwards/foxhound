@@ -121,10 +121,7 @@ export interface RetryReconciliationInput {
  * the payment before this retry's step patch landed, so it fell back to a lesser attribution (usually
  * stripe_baseline). It never inserts, so it cannot collide with the webhook's insert.
  */
-export function buildRetryReconciliationBatch(
-  db: Db,
-  input: RetryReconciliationInput,
-): MoneyWriteBatch {
+function buildRetryReconciliationBatch(db: Db, input: RetryReconciliationInput): MoneyWriteBatch {
   const key = `recovery:${input.failedPaymentId}`;
   return [
     db

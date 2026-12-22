@@ -7,6 +7,7 @@ import {
   getDb,
   healthScoreHistory,
   intelligenceReports,
+  predictions,
   type Db,
 } from "~/db";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
@@ -19,13 +20,13 @@ import {
   type NarrativeCustomer,
   type NarrativeResult,
 } from "./narrative";
-import { buildPredictionInsert, gradeDuePredictions } from "./predictions";
+import { gradeDuePredictions } from "./predictions";
 import type { CustomerRecommendation } from "./recommend";
 import { recommendForAccount } from "./recommendations.server";
 import { computeHealthScore, type HealthFactor } from "./risk";
 import { healthScoreInput, loadScoreExtras, scoreColumns } from "./score-inputs.server";
 import { accountMoneyCurrency } from "./directory.server";
-import { accountProcessingEligible } from "./sync.server";
+import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { chunked } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
@@ -119,7 +120,7 @@ function buildCustomerScoringWrites(
   ];
   if (c.mrrContributionCents > 0) {
     writes.push(
-      buildPredictionInsert(db, {
+      db.insert(predictions).values({
         accountId,
         stripeCustomerId: c.stripeCustomerId,
         score: c.score,
@@ -221,7 +222,7 @@ export async function runIntelligenceAiForAllAccounts(
   const eligible = await db
     .select({ id: accounts.id })
     .from(accounts)
-    .where(accountProcessingEligible());
+    .where(accountProcessingEligibleCondition());
 
   const results: AccountAiRunResult[] = [];
   for (const { id } of eligible) {

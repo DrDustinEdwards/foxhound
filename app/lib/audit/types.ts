@@ -105,8 +105,6 @@ export interface FailedPaymentsScope {
   byCategoryTotals: Record<DeclineCategory, MoneyTotals>;
 }
 
-export type FailedInvoicesScope = FailedPaymentsScope;
-
 export interface ExpiringCardsScope {
   count: number;
   /** In the run's currency only. */
@@ -122,8 +120,6 @@ export interface CountedMoney {
   totalCents: number;
   totals: MoneyTotals;
 }
-
-export type PastDueScope = CountedMoney;
 
 export interface CardUpdaterScope {
   eventsInWindow: number;
@@ -150,11 +146,11 @@ export interface HealthScope {
 }
 
 export interface AuditResult {
-  failedInvoices: ScopeOutcome<FailedInvoicesScope>;
+  failedInvoices: ScopeOutcome<FailedPaymentsScope>;
   /** Failed one-time payments: PaymentIntents that failed, are still unpaid and pay no invoice. */
   failedOneTimePayments: ScopeOutcome<FailedPaymentsScope>;
   expiringCards: ScopeOutcome<ExpiringCardsScope>;
-  pastDueSubscriptions: ScopeOutcome<PastDueScope>;
+  pastDueSubscriptions: ScopeOutcome<CountedMoney>;
   cardUpdater: ScopeOutcome<CardUpdaterScope>;
   disputes: ScopeOutcome<DisputesScope>;
   health: ScopeOutcome<HealthScope>;

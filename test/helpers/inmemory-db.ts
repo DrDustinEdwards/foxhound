@@ -65,6 +65,37 @@ export function runStatement(sqlite: Database.Database, statement: unknown): num
   return info.changes;
 }
 
+/** Commit a built batch as the money write does: one transaction, and a UNIQUE or constraint violation is an
+ *  idempotent no-op (`applied: false`), anything else throws. */
+export function commitBatch(sqlite: Database.Database, batch: unknown[]): { applied: boolean } {
+  sqlite.exec("BEGIN");
+  try {
+    for (const stmt of batch) runStatement(sqlite, stmt);
+    sqlite.exec("COMMIT");
+    return { applied: true };
+  } catch (err) {
+    sqlite.exec("ROLLBACK");
+    if (String(err).match(/UNIQUE|constraint/i)) return { applied: false };
+    throw err;
+  }
+}
+
+/** The `~/lib/money/execute` stand-in for a test whose `getDb` returns the in-memory db: builds the write's batch,
+ *  runs it through `db.batch`, and reads a UNIQUE violation (a replayed claim) as `applied: false`.
+ *  Use as `vi.mock("~/lib/money/execute", async () => ({ executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db) }))`. */
+export function moneyWriteOn(getDb: () => unknown) {
+  return async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
+    const db = getDb() as { batch: (s: unknown[]) => Promise<unknown> };
+    try {
+      await db.batch(write.build(db));
+      return { applied: true };
+    } catch (err) {
+      if (String(err).includes("UNIQUE")) return { applied: false };
+      throw err;
+    }
+  };
+}
+
 /** A stand-in for the env.MONEY_WRITER Durable Object namespace that commits
  *  through the REAL SerialMoneyCommitter, one per partition as the DO is, and
  *  runs each batch as one transaction on the in-memory SQLite the getter

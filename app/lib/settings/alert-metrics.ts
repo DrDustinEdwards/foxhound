@@ -105,6 +105,3 @@ export function alertThresholdSuffix(metric: string): string | null {
 export function alertFormMetric(requested: string | null): AlertMetric {
   return requested != null && isAlertMetric(requested) ? requested : ALERT_METRICS[0];
 }
-
-export { ALERT_METRICS };
-export type { AlertDirection };

@@ -33,7 +33,7 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
   openTokens: async () => ({ access: "at", refresh: "rt", expiresAt: 1 }),
 }));
 
-const { loader, action, default: installedPage } = await import("~/routes/stripe-app/installed");
+const { loader, action } = await import("~/routes/stripe-app/installed");
 const { appOnboardingUrl } = await import("~/lib/stripe-app/install");
 const authorize = await import("~/routes/stripe-app/authorize");
 const { pendingClaim, requestLink } = await import("~/lib/stripe-app/link.server");
@@ -504,42 +504,6 @@ describe("an install that did not start on /connect (a code with no state) waits
 });
 
 describe("the confirm page and the way back to Stripe", () => {
-  const page = (loaderData: unknown) => {
-    const Page = installedPage as unknown as (props: {
-      loaderData: unknown;
-      actionData: undefined;
-    }) => ReactElement;
-    const Stub = createRoutesStub([
-      { path: "/i", Component: () => createElement(Page, { loaderData, actionData: undefined }) },
-    ]);
-    return renderToStaticMarkup(createElement(Stub, { initialEntries: ["/i"] }));
-  };
-
-  it("names the Stripe account, its mode, the sign-in and the Foxhound account it joins, with Link and Cancel posted here", () => {
-    const html = page({
-      stripeAccountId: "acct_x",
-      livemode: false,
-      email: "o@t.test",
-      accountName: "Acme",
-      renews: false,
-    });
-    expect(html).toContain("acct_x (test data)");
-    expect(html).toContain("signed in as o@t.test");
-    expect(html).toContain("It joins your Foxhound account Acme.");
-    expect(html).toMatch(/<form [^>]*method="post"/);
-    expect(html).toMatch(/value="link"[^>]*>Link and return to Stripe/);
-    expect(html).toMatch(/value="cancel"[^>]*>Cancel/);
-    expect(
-      page({
-        stripeAccountId: "acct_t",
-        livemode: false,
-        email: "o@t.test",
-        accountName: null,
-        renews: false,
-      }),
-    ).toContain("Foxhound makes a new test account for it");
-  });
-
   it("opens the app's onboarding in the Dashboard of the account and mode, and drops an id that is not a Stripe account's", () => {
     expect(appOnboardingUrl("acct_x", true)).toBe(BACK_LIVE);
     expect(appOnboardingUrl("acct_t", false)).toBe(BACK_TEST);

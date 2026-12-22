@@ -19,11 +19,8 @@ export interface ApiKeyRow {
  * Admin-scoped keys carry `account_id = null` by construction in `issueMcpToken`, so they cannot
  * appear in an account-scoped list on either side.
  */
-export async function listAccountApiKeys(
-  db: Db,
-  accountId: string,
-  now: Date = new Date(),
-): Promise<ApiKeyRow[]> {
+export async function listAccountApiKeys(db: Db, accountId: string): Promise<ApiKeyRow[]> {
+  const now = new Date();
   return db
     .select({
       id: apiKeys.id,

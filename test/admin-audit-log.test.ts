@@ -177,23 +177,12 @@ describe("a post to an id that is not an account", () => {
     const made = createInMemoryDb();
     sqlite = made.sqlite;
     harness.db = made.db;
-    const c = new RouterContextProvider();
-    c.set(cloudflareContext, {
-      env: { MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding } as unknown as Env,
-      ctx: {} as ExecutionContext,
-    });
-    c.set(adminContext, { email: "admin@example.com" });
-    const body = new FormData();
-    body.append("intent", "toggle-billing-exempt");
-    body.append("nextExempt", "true");
-    const result = (await merchantAction({
-      request: new Request("https://foxhoundapp.com/admin/merchants/nope", {
-        method: "POST",
-        body,
-      }),
-      context: c,
-      params: { id: "nope" },
-    } as never)) as { init: { status: number } };
+    const result = (await postMerchant({
+      intent: "toggle-billing-exempt",
+      nextExempt: "true",
+    })) as {
+      init: { status: number };
+    };
     expect(result.init.status).toBe(404);
     expect(sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log").get()).toEqual({ n: 0 });
   });

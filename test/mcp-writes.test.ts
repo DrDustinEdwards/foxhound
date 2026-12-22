@@ -4,17 +4,10 @@ import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts, alertHistory, alerts, apiKeys, mcpWrites, stripeConnections } from "~/db/schema";
-import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
+import { accounts, alertHistory, alerts, mcpWrites, stripeConnections } from "~/db/schema";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 
-import {
-  mcpRequest,
-  readMcp,
-  toolCallLogStub,
-  confirmedCall,
-  TEST_LINK_KEY,
-} from "./helpers/mcp-client";
+import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The settings and alert writers, folded into two tools: foxhound_update_settings (one section per
@@ -34,7 +27,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
-const { sha256Hex } = await import("@dustinedwards/site-runtime/encoding");
 const { MERCHANT_TOOLS, MERCHANT_WRITE_TOOL_NAMES } = await import("~/lib/mcp/tools.server");
 
 const ROOT = new URL("../", import.meta.url);
@@ -45,18 +37,6 @@ const THEIRS = "acct_theirs";
 const NOW = new Date("2026-08-25T12:00:00.000Z");
 const UPDATE = "foxhound_update_settings";
 const ALERTS = "foxhound_manage_alerts";
-
-function env(): Env {
-  return {
-    DB: {},
-    TOOL_CALL_LOG: toolCallLogStub(),
-    EMAIL_TOKEN_KEY: TEST_LINK_KEY,
-    RATE_LIMITER: {
-      idFromName: (n: string) => n,
-      get: () => ({ hit: async () => ({ ok: true, retryAfterSeconds: 60 }) }),
-    },
-  } as unknown as Env;
-}
 
 /**
  * Two accounts, each with a connection carrying ALL FIVE voices set, a
@@ -81,18 +61,7 @@ async function seed() {
       primaryCustomerType: `customers of ${account}`,
       merchantMrrSelfReported: 500_000,
     });
-    const token = `${MCP_TOKEN_PREFIX}${account}`;
-    tokens[account] = token;
-    await db.insert(apiKeys).values({
-      id: `key_${account}`,
-      accountId: account,
-      keyHash: await sha256Hex(token),
-      label: "agent",
-      scope: MCP_TOKEN_SCOPE.MERCHANT,
-      // A key that may change the account, as one made in Settings.
-      scopes: ["merchant.read", "merchant.write"],
-      createdAt: NOW,
-    });
+    tokens[account] = await mintMerchantKey(db, account, NOW);
     await db.insert(stripeConnections).values({
       id: `sc_${account}`,
       accountId: account,
@@ -139,7 +108,7 @@ async function callTool(token: string, name: string, args: Record<string, unknow
     (a) =>
       handleMcpRequest(
         mcpRequest({ token, method: "tools/call", params: { name, arguments: a } }),
-        env(),
+        mcpEnv(),
         MERCHANT_TOOLS,
       ),
     args,
@@ -500,7 +469,7 @@ describe("a destructive call is confirmed first, by a code tied to that exact ca
                 method: "tools/call",
                 params: { name: ALERTS, arguments: args },
               }),
-              env(),
+              mcpEnv(),
               MERCHANT_TOOLS,
             )) as Response,
           )

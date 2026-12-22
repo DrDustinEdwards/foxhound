@@ -79,9 +79,6 @@ export interface RecoveryDashboardWindow {
     clickRatePct: number;
     emailCount: number;
   }[];
-  totalEmailsSent: number;
-  openRatePct: number;
-  clickRatePct: number;
   /**
    * The same engagement, counted over email steps executed inside this call's
    * range: the "Emails sent" stat card reads it from the 30-day window, as
@@ -208,11 +205,6 @@ export async function getRecoveryDashboardWindow(
       };
     },
   );
-  const totalEmailsSent = emailSteps.length;
-  const totalOpened = emailSteps.filter((s) => s.openedAt).length;
-  const totalClicked = emailSteps.filter((s) => s.clickedAt).length;
-  const openRatePct = percent(totalOpened, totalEmailsSent);
-  const clickRatePct = percent(totalClicked, totalEmailsSent);
   const stepsInRange =
     cutoffMs === null
       ? emailSteps
@@ -264,9 +256,6 @@ export async function getRecoveryDashboardWindow(
     categorySparkline,
     recoveryRateDaily,
     emailCategoryPerformance,
-    totalEmailsSent,
-    openRatePct,
-    clickRatePct,
     emailsSentInRange,
     reactivatedCount: reactivated.length,
     reactivatedRevenue: groupSumByCurrency(

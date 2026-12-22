@@ -133,7 +133,7 @@ export function mrrMovementAlt(m: MovementTotals, currency: string): string {
 /**
  * Whether the daily intelligence-sync will write this account an MRR snapshot:
  * it writes nothing without a Stripe connection (runIntelligenceSyncForAccount)
- * and skips paused and canceled accounts (accountProcessingEligible).
+ * and skips paused and canceled accounts (accountProcessingEligibleCondition).
  */
 export type MrrSyncState = "eligible" | "unconnected" | "paused" | "cancelled";
 
