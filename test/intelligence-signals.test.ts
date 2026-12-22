@@ -23,20 +23,25 @@ describe("monthlyEquivalentCents", () => {
 });
 
 describe("countBillingChanges", () => {
-  it("counts a seat (quantity) change independently of plan", () => {
-    const result = countBillingChanges([
-      { at: 1, priceId: "p1", quantity: 1, interval: "month" },
-      { at: 2, priceId: "p1", quantity: 3, interval: "month" },
-    ]);
-    expect(result).toEqual({ planChangeCount: 0, seatChangeCount: 1, intervalSwitchCount: 0 });
-  });
-
-  it("counts an interval switch (e.g. annual -> monthly)", () => {
-    const result = countBillingChanges([
-      { at: 1, priceId: "p1", quantity: 1, interval: "year" },
-      { at: 2, priceId: "p1", quantity: 1, interval: "month" },
-    ]);
-    expect(result).toEqual({ planChangeCount: 0, seatChangeCount: 0, intervalSwitchCount: 1 });
+  it.each([
+    [
+      "a seat (quantity) change, independently of plan",
+      [
+        { at: 1, priceId: "p1", quantity: 1, interval: "month" as const },
+        { at: 2, priceId: "p1", quantity: 3, interval: "month" as const },
+      ],
+      { planChangeCount: 0, seatChangeCount: 1, intervalSwitchCount: 0 },
+    ],
+    [
+      "an interval switch (annual -> monthly)",
+      [
+        { at: 1, priceId: "p1", quantity: 1, interval: "year" as const },
+        { at: 2, priceId: "p1", quantity: 1, interval: "month" as const },
+      ],
+      { planChangeCount: 0, seatChangeCount: 0, intervalSwitchCount: 1 },
+    ],
+  ])("counts %s", (_name, history, expected) => {
+    expect(countBillingChanges(history)).toEqual(expected);
   });
 });
 
