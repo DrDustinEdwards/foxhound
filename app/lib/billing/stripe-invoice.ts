@@ -112,10 +112,10 @@ function platformInvoiceDescription(periodStart: Date): string {
 /** Stripe's "Software as a service (SaaS) - business use" product tax code (docs.stripe.com/tax/tax-codes). Texas taxes data processing at 80% of the charge; Stripe Tax applies that share from the code and the registration. */
 export const PLATFORM_TAX_CODE = "txcd_10103001";
 
-/** Stripe Tax needs a country on the customer, and a postal code in the US (docs.stripe.com/tax/invoicing). Pure. */
-export function hasTaxLocation(customer: { address?: Stripe.Address | null }): boolean {
-  const a = customer.address;
-  return Boolean(a?.country && (a.country !== "US" || a.postal_code));
+/** Whether Stripe Tax can place a customer, read from the customer's expanded `tax.automatic_tax` (docs.stripe.com/tax/invoicing). Stripe looks at shipping, billing address, then the card's billing details, so this does not read `address` itself. Pure. */
+export function hasTaxLocation(customer: { tax?: { automatic_tax?: string } | null }): boolean {
+  const status = customer.tax?.automatic_tax;
+  return status === "supported" || status === "not_collecting";
 }
 
 const FINALIZE_PARAMS: Stripe.InvoiceFinalizeInvoiceParams = { auto_advance: true };
@@ -135,7 +135,7 @@ export async function createPlatformInvoice(
   }
   const stripe = getStripe(env); // throws if STRIPE_SECRET_KEY unset
 
-  const customer = await stripe.customers.retrieve(input.platformCustomerId);
+  const customer = await stripe.customers.retrieve(input.platformCustomerId, { expand: ["tax"] });
   const sendByEmail = !hasDefaultPaymentMethod(customer);
   if (sendByEmail && !("email" in customer && customer.email)) {
     // Stripe emails only to an address on the customer. With none, stop so the row stays draft.
