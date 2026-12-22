@@ -139,8 +139,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 >
                   Install from Stripe
                 </ButtonLink>
-                <ButtonLink to="/demos/recovery" rel="nofollow" variant="secondary" size="lg">
-                  See it live
+                <ButtonLink to="/audit" variant="secondary" size="lg">
+                  Run your free audit
                 </ButtonLink>
               </div>
             }
