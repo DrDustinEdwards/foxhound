@@ -16,6 +16,7 @@ import {
 import { eq } from "drizzle-orm";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { REPLY_TO_EMAIL_MAX_LENGTH } from "~/lib/settings/reply-to";
+import { UPDATE_PAGE_URL_MAX_LENGTH } from "~/lib/settings/update-page";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import { applyFeatureSettings } from "~/lib/settings/apply.server";
@@ -50,10 +51,13 @@ const TEST_IDLE = "Send test email";
 const TEST_SENDING = "Sending...";
 const TEST_SENT = "Sent! Check your inbox";
 const TEST_FAILED = "Failed. Try again.";
-/** The suppressed outcome. The send path suppresses an address on an unsubscribe (suppression.ts) or a bounce or complaint event (events.ts), and on nothing else. */
+/** The suppressed outcome. The send path refuses an address after an unsubscribe from this account (suppression.ts) or a bounce or complaint event (events.ts), and on nothing else. */
 const TEST_SUPPRESSED =
   "Not sent. Your address is blocked after an unsubscribe, bounce or complaint.";
 const TEST_RESULT_MS = 4000;
+
+const UPDATE_PAGE_HELP =
+  "Your own page where a customer can change their card. Emails about a failed subscription payment or an expiring card link here instead of Foxhound's page. The new card must be saved in Stripe as the customer's or the subscription's default.";
 
 const TEST_FORM_ID = "settings-test-email";
 
@@ -76,6 +80,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     connectionId: connection?.id ?? null,
     senderName: connection?.senderName ?? "",
     replyToEmail: connection?.replyToEmail ?? "",
+    updatePageUrl: connection?.updatePageUrl ?? "",
     winbackNotificationsEnabled: features?.winbackNotificationsEnabled ?? NULL_IS_ON,
     expiringCardNotificationsEnabled: features?.expiringCardNotificationsEnabled ?? NULL_IS_ON,
     liveSendsEnabled: features?.liveSendsEnabled ?? false,
@@ -83,7 +88,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-type SenderField = "senderName" | "replyToEmail";
+type SenderField = "senderName" | "replyToEmail" | "updatePageUrl";
 
 interface ActionResult {
   action: string;
@@ -99,6 +104,7 @@ interface ActionResult {
 function fieldOf(error: string): SenderField | undefined {
   if (/^Sender name\b/.test(error)) return "senderName";
   if (/reply-to/i.test(error)) return "replyToEmail";
+  if (/^Update payment page\b/.test(error)) return "updatePageUrl";
   return undefined;
 }
 
@@ -114,6 +120,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         senderName: form.get("senderName"),
         // Sent only when the form carries the field (`formData.has('reply_to_email')`).
         replyToEmail: form.has("replyToEmail") ? form.get("replyToEmail") : undefined,
+        updatePageUrl: form.has("updatePageUrl") ? form.get("updatePageUrl") : undefined,
       });
     } catch (err) {
       // A failed update answers with the SaveBar sentence, not an error page. The error's message is logged through scrubText, which cuts out the bound parameters a Drizzle failure repeats (the reply-to address, the sender name), so the line carries no form values.
@@ -175,7 +182,7 @@ function testOutcome(result: ActionResult | undefined): string | null {
 }
 
 export default function EmailSettings({ loaderData, actionData }: Route.ComponentProps) {
-  const { connectionId, senderName, replyToEmail } = loaderData;
+  const { connectionId, senderName, replyToEmail, updatePageUrl } = loaderData;
   const result = actionData as ActionResult | undefined;
   const navigation = useNavigation();
   const pendingAction =
@@ -226,6 +233,20 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
                 placeholder="support@yourapp.com"
                 maxLength={REPLY_TO_EMAIL_MAX_LENGTH}
                 error={fieldError("replyToEmail")}
+              />
+            </div>
+
+            <div className="fh-mb-6">
+              <TextField
+                announce
+                name="updatePageUrl"
+                type="url"
+                label="Update payment page (optional)"
+                help={UPDATE_PAGE_HELP}
+                defaultValue={updatePageUrl}
+                placeholder="https://yourapp.com/billing"
+                maxLength={UPDATE_PAGE_URL_MAX_LENGTH}
+                error={fieldError("updatePageUrl")}
               />
             </div>
 

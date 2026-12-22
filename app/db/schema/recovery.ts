@@ -63,6 +63,19 @@ export const failedPayments = sqliteTable(
   ],
 );
 
+/** A Stripe customer the merchant deleted, by id alone. Their personal data is erased here when it happens
+ *  (webhooks/customer-deleted.ts), and an event that arrives late must not write it back. */
+export const deletedCustomers = sqliteTable(
+  "deleted_customers",
+  {
+    id: id(),
+    accountId: accountRef(),
+    stripeCustomerId: text("stripe_customer_id").notNull(),
+    deletedAt: ts("deleted_at").notNull(),
+  },
+  (t) => [uniqueIndex("deleted_customers_account_customer_uq").on(t.accountId, t.stripeCustomerId)],
+);
+
 /** The columns a recovery step and a win-back step share: when it runs and ran,
  *  its result, the AI-written mail and its first open and click. */
 const sentStepColumns = () => ({
@@ -104,8 +117,14 @@ export const recoverySteps = sqliteTable(
     attemptCount: integer("attempt_count").notNull().default(0),
     lastAttemptError: text("last_attempt_error"),
     nextRetryAt: ts("next_retry_at"),
+    /** Set when this payment was listed in ANOTHER payment's email (cron/due-together.ts): that email's step. An open or
+     *  click of the email is stamped on both, because it asked for both payments. */
+    sentWithStepId: text("sent_with_step_id"),
   },
   (t) => [
+    index("recovery_steps_sent_with_idx")
+      .on(t.sentWithStepId)
+      .where(sql`${t.sentWithStepId} is not null`),
     index("recovery_steps_account_idx").on(t.accountId),
     index("recovery_steps_failed_payment_idx").on(t.failedPaymentId),
   ],

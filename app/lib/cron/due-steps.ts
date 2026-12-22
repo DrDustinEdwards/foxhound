@@ -13,6 +13,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   notExists,
   notLike,
   or,
@@ -22,6 +23,7 @@ import {
 import { inList } from "@dustinedwards/site-runtime/d1";
 import { type Db, accounts, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
 import {
+  type DeclineCategory,
   DEMO_ACCOUNT_ID_PREFIX,
   FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
@@ -31,7 +33,11 @@ import type { EmailStepContext } from "~/lib/engine/execute-step";
 import { accountCurrencyOf } from "~/lib/money/totals";
 import type { RetryStepContext } from "~/lib/engine/retry-step";
 import { HAND_PAID_COPY, ONE_TIME_COPY } from "~/lib/recovery/email-template";
-import { isOneTimePayment, KIND_HAND_PAID_INVOICE } from "~/lib/recovery/payment-kind";
+import {
+  isOneTimePayment,
+  KIND_HAND_PAID_INVOICE,
+  KIND_INVOICE,
+} from "~/lib/recovery/payment-kind";
 import { readVoiceSamples } from "~/lib/recovery/voice-samples";
 
 // The recovery tick's sweep of due recovery_steps, run through runScheduledJobs (run.ts), which owns overlap, enabled and min-interval gating.
@@ -149,6 +155,8 @@ export interface DueStepRow {
   customerEmail: string;
   /** failed_payments.customer_name, for the day 1, 3 and 7 greeting. */
   customerName: string | null;
+  /** failed_payments.plan_name: what the payment was for. */
+  purchase?: string | null;
   declineCategory: string;
   /** failed_payments.kind. */
   kind: string;
@@ -174,8 +182,12 @@ export interface DueStepRow {
   brandVoiceSamples?: string | null;
   /** The payment's connection's `reply_to_email`, for the Reply-To. */
   replyToEmail?: string | null;
+  /** The payment's connection's `update_page_url`. */
+  updatePageUrl?: string | null;
   /** failed_payments.stripe_customer_id, for the lost-dispute retry check. */
   stripeCustomerId?: string | null;
+  /** failed_payments.stripe_connection_id. */
+  stripeConnectionId?: string | null;
   /** The connection's stored charges_enabled (account.updated). False holds a retry step; NULL (never told) does not. */
   chargesEnabled?: boolean | null;
   /** failed_payments.network_advice_code, for the do-not-try-again stop. */
@@ -219,6 +231,7 @@ function selectStepRows(db: Db) {
       currency: failedPayments.currency,
       customerEmail: failedPayments.customerEmail,
       customerName: failedPayments.customerName,
+      purchase: failedPayments.planName,
       declineCategory: failedPayments.declineCategory,
       kind: failedPayments.kind,
       liveSendsEnabled: accounts.liveSendsEnabled,
@@ -237,7 +250,9 @@ function selectStepRows(db: Db) {
       brandVoiceFraud: stripeConnections.brandVoiceFraud,
       brandVoiceSamples: primarySamples,
       replyToEmail: stripeConnections.replyToEmail,
+      updatePageUrl: stripeConnections.updatePageUrl,
       stripeCustomerId: failedPayments.stripeCustomerId,
+      stripeConnectionId: failedPayments.stripeConnectionId,
       chargesEnabled: stripeConnections.chargesEnabled,
       networkAdviceCode: failedPayments.networkAdviceCode,
       paymentMethodId: recoverySteps.paymentMethodId,
@@ -332,6 +347,31 @@ function copyCategory(row: DueStepRow): string {
   return row.declineCategory;
 }
 
+/** The kinds of payment one email can ask for together: the ones the customer already owes. */
+const DUE_TOGETHER_KINDS: string[] = [KIND_INVOICE, KIND_HAND_PAID_INVOICE];
+const REVOKED: DeclineCategory = "revoked";
+
+/** Whether a payment is one that shares its customer's emails (due-together.ts). */
+export function dueTogetherCondition(): SQL {
+  return and(
+    inList(failedPayments.kind, DUE_TOGETHER_KINDS),
+    ne(failedPayments.declineCategory, REVOKED),
+  ) as SQL;
+}
+
+/** What finds the payments due with one: the same customer of the same Stripe account. */
+export interface DueTogetherKey {
+  stripeConnectionId: string;
+  stripeCustomerId: string;
+}
+
+/** dueTogetherCondition and the key, read off a row; null for a payment that is emailed about alone. */
+function dueTogetherKey(row: DueStepRow): DueTogetherKey | null {
+  const { stripeConnectionId, stripeCustomerId } = row;
+  if (!DUE_TOGETHER_KINDS.includes(row.kind) || row.declineCategory === REVOKED) return null;
+  return stripeConnectionId && stripeCustomerId ? { stripeConnectionId, stripeCustomerId } : null;
+}
+
 export function toEmailContext(row: DueStepRow): EmailStepContext {
   return {
     stepId: row.stepId,
@@ -347,6 +387,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     customerName: row.customerName,
     amountCents: row.amountCents,
     currency: row.currency,
+    purchase: row.purchase ?? null,
     merchantName: row.merchantName ?? "your subscription",
     // Raw for the From header: send.ts applies the default.
     senderName: row.merchantName,
@@ -361,6 +402,9 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     brandVoiceFraud: row.brandVoiceFraud,
     voiceSamples: readVoiceSamples(row.brandVoiceSamples),
     replyTo: row.replyToEmail ?? null,
+    kind: row.kind,
+    dueTogether: dueTogetherKey(row),
+    updatePageUrl: row.updatePageUrl ?? null,
     cached: {
       customBody: row.customBody,
       cachedSubject: row.aiSubject,

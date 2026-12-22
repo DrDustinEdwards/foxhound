@@ -134,6 +134,8 @@ export const stripeConnections = sqliteTable(
     senderName: text("sender_name"),
     senderDomain: text("sender_domain"),
     replyToEmail: text("reply_to_email"),
+    /** The merchant's own page for changing a card (settings/update-page.ts), which emails link to instead of /p/:token. */
+    updatePageUrl: text("update_page_url"),
     brandVoice: text("brand_voice"),
     brandVoiceSoft: text("brand_voice_soft"),
     brandVoiceExpired: text("brand_voice_expired"),

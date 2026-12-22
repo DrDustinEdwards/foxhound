@@ -1,7 +1,9 @@
-import { eq, isNull } from "drizzle-orm";
+import { eq, isNull, or } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { emailSends, emailSuppressions } from "~/db";
+
+import { isOptOutRow } from "./suppression";
 
 // Bounce/complaint handling: hard bounces and spam complaints add the recipient to email_suppressions so
 // the gate never sends to them again; a redelivered event is a no-op on the unique address. An event is
@@ -74,7 +76,8 @@ async function resolveEventAccountId(db: Db, event: EmailServiceEvent): Promise<
 
 /**
  * The suppression upsert, the address stored lowercase. A duplicate address is a no-op via the unique
- * index, except a migrated row with suppressed_at NULL, which this suppresses.
+ * index, except two rows that do not stop every account, which this turns into one that does: a migrated
+ * row with suppressed_at NULL, and one account's old opt-out.
  */
 export function buildSuppressionInsert(
   db: Db,
@@ -97,7 +100,7 @@ export function buildSuppressionInsert(
         token: input.token,
         accountId: input.accountId,
       },
-      setWhere: isNull(emailSuppressions.suppressedAt),
+      setWhere: or(isNull(emailSuppressions.suppressedAt), isOptOutRow),
     });
 }
 

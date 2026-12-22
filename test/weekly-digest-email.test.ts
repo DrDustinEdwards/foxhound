@@ -299,11 +299,11 @@ describe("a digest Unsubscribe switches off that account's digest and nothing el
   it("the visit reads done, only that account's toggle is off, and no suppression row is written", async () => {
     const token = await digestTokenForFirstAccount();
 
-    expect(await visit(token)).toEqual({ state: "done" });
+    expect(await visit(token)).toEqual({ state: "done", sender: null });
     expect(digestOn(ACCOUNT)).toBe(0);
     expect(digestOn(OTHER)).toBe(1);
     expect(suppressionCount()).toBe(0);
-    expect(await visit(token)).toEqual({ state: "already", email: OWNER });
+    expect(await visit(token)).toEqual({ state: "already", email: OWNER, sender: null });
   });
 
   it("the RFC 8058 POST does the same", async () => {

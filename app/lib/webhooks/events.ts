@@ -10,6 +10,7 @@ import { detectSubscriptionChanges } from "~/lib/intelligence/subscription-chang
 import { readWinbackSequenceId } from "~/lib/recovery/winback-metadata";
 import { classifyDecline, pickDeclineCode } from "~/lib/recovery/decline";
 import { KIND_HAND_PAID_INVOICE, KIND_INVOICE } from "~/lib/recovery/payment-kind";
+import { purchaseName } from "~/lib/recovery/purchase";
 import type { BillingPeriod } from "~/lib/recovery/schedule";
 import { readAccountHealth } from "~/lib/stripe/account-health";
 import { asId } from "~/lib/stripe/ids";
@@ -87,6 +88,19 @@ function billingPeriodOf(invoice: Stripe.Invoice): BillingPeriod | null {
   return periods.sort((a, b) => a.lengthMs - b.lengthMs)[0] ?? null;
 }
 
+/** A price change part way through a period: not what the customer bought, but what a change to it cost. */
+function isProration(line: Stripe.InvoiceLineItem): boolean {
+  const details = line.parent?.subscription_item_details ?? line.parent?.invoice_item_details;
+  return details?.proration === true;
+}
+
+/** What an invoice's own lines say was bought. The subscription's description, which outranks them, is not in the
+ *  event; intake reads it (connected-reads.ts). */
+function invoicePurchase(invoice: Stripe.Invoice): string | null {
+  const lines = (invoice.lines?.data ?? []).filter((line) => !isProration(line));
+  return purchaseName({ lines: lines.map((line) => line.description) });
+}
+
 /** A subscription's id and customer id, or the ignore intent for the one that is missing. */
 function subscriptionRefs(
   subscription: Stripe.Subscription,
@@ -139,6 +153,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         declineCode,
         declineCategory: classifyDecline(declineCode),
         billingPeriod: billingPeriodOf(invoice),
+        purchase: invoicePurchase(invoice),
       };
     }
     case "invoice.payment_succeeded": {
@@ -280,6 +295,16 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       if (!sequenceId) return { kind: "ignore", reason: "not_a_winback_checkout" };
       return { kind: "winback_reactivate", sequenceId };
     }
+    case "customer.deleted": {
+      const customer = event.data.object;
+      if (!customer.id) return { kind: "ignore", reason: "no_customer" };
+      return {
+        kind: "customer_deleted",
+        customerId: customer.id,
+        customerEmail: customer.email ?? null,
+        customerName: customer.name ?? null,
+      };
+    }
     case "customer.updated": {
       // The card the event carries (a legacy source), else the default payment method for the
       // handler to retrieve.
@@ -359,6 +384,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         kind: "stripe_gave_up",
         invoiceId: invoice.id,
         billingPeriod: billingPeriodOf(invoice),
+        purchase: invoicePurchase(invoice),
       };
     }
     case "invoice.voided": {

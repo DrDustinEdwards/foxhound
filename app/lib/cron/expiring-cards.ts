@@ -232,6 +232,10 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
         stripeConnections.replyToEmail,
         expiringCardAlerts.accountId,
       ),
+      updatePageUrl: primaryConnectionValue<string>(
+        stripeConnections.updatePageUrl,
+        expiringCardAlerts.accountId,
+      ),
     })
     .from(expiringCardAlerts)
     .innerJoin(accounts, eq(accounts.id, expiringCardAlerts.accountId))
@@ -258,10 +262,12 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
     }
 
     try {
-      const token = await signCardUpdateToken(env, {
-        expiringCardAlertId: alert.id,
-        accountId: alert.accountId,
-      });
+      const updateUrl =
+        alert.updatePageUrl ??
+        `${appOrigin(env)}/p/${await signCardUpdateToken(env, {
+          expiringCardAlertId: alert.id,
+          accountId: alert.accountId,
+        })}`;
       const outcome = await processEmailJob(env, {
         accountId: alert.accountId,
         to: alert.customerEmail,
@@ -275,7 +281,7 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
           expiresMonth: alert.expiresMonth,
           expiresYear: alert.expiresYear,
           senderName: alert.senderName,
-          updateUrl: `${appOrigin(env)}/p/${token}`,
+          updateUrl,
         }),
         footerNote: recoveryFooterNote(alert.senderName, now.getUTCFullYear()),
         template: EXPIRING_CARD_TEMPLATE,

@@ -26,6 +26,7 @@ import {
   type WebhookOutcome,
   writeOutcome,
 } from "./handler-context";
+import { isDeletedCustomer } from "./customer-deleted";
 import {
   findOneTimeByPaymentIntent,
   findSameAmountOneTimes,
@@ -74,6 +75,9 @@ export async function handleOneTimeFailed(
   }
   const failure = await readOneTimeFailure(env, connectionId, intent, receivedAt);
   if (failure.skip) return notOurs(ctx, failure.skip);
+  if (failure.customerId && (await isDeletedCustomer(env, accountId, failure.customerId))) {
+    return notOurs(ctx, "customer_deleted");
+  }
   const email = failure.email ?? "";
   const decline = bestDecline(intent.declineCode, failure.decline);
   // Recorded either way, so the merchant sees it. No sequence runs with nobody to write to, with the emails
@@ -111,6 +115,7 @@ export async function handleOneTimeFailed(
       subscriptionId: null,
       customerEmail: email,
       customerName: failure.name,
+      purchase: failure.purchase,
       amountCents: intent.amountCents,
       currency: intent.currency,
       paymentKind: failure.kind,

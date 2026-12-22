@@ -72,6 +72,15 @@
       padding-block: var(--space-9);
     }
   }
+  .fh-card-update-from {
+    font-size: var(--fs-lead);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .fh-card-update-by {
+    margin-block-start: var(--space-4);
+    text-align: center;
+  }
   .fh-card-update-head {
     display: flex;
     flex-direction: column;

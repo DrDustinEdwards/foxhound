@@ -119,6 +119,7 @@ async function startSequenceNow(
   failedPaymentId: string,
   decline: ReturnType<typeof bestDecline>,
   billingPeriod: BillingPeriod | null,
+  purchase: string | null,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, claim } = ctx;
   const { applied } = await executeMoneyWrite(env, {
@@ -132,6 +133,7 @@ async function startSequenceNow(
         ...decline,
         startedAt: receivedAt,
         billingPeriod,
+        purchase,
       }),
   });
   return writeOutcome(applied);
@@ -159,6 +161,7 @@ export async function handleIntake(
   const facts = await resolveFailureFacts(env, connectionId, intent.invoiceId);
   if (invoiceClosed(facts.invoiceStatus)) return claimOnly(ctx, "invoice_closed");
   const decline = bestDecline(intent.declineCode, facts.decline, existing ?? undefined);
+  const purchase = facts.purchase ?? intent.purchase;
   // A hard decline starts its email-led sequence now even while Stripe keeps a next attempt
   // scheduled, because Stripe runs that attempt only after a new payment method (decline.ts
   // isHardDecline).
@@ -168,7 +171,7 @@ export async function handleIntake(
     // Stripe has stopped retrying, or never will on this card. The sequence
     // starts NOW, anchored on this moment rather than on the original
     // failure, which is what makes "Foxhound starts when Stripe stops" true.
-    return startSequenceNow(ctx, existing.id, decline, intent.billingPeriod);
+    return startSequenceNow(ctx, existing.id, decline, intent.billingPeriod, purchase);
   }
   const failedPaymentId = crypto.randomUUID();
   return writeOutcome(
@@ -180,6 +183,7 @@ export async function handleIntake(
         subscriptionId: intent.subscriptionId,
         customerEmail: intent.customerEmail,
         customerName: intent.customerName,
+        purchase,
         amountCents: intent.amountCents,
         currency: intent.currency,
         paymentKind: intent.paymentKind,
@@ -202,12 +206,14 @@ export async function handleStripeGaveUp(
   if (!existing || existing.status !== FAILED_PAYMENT_STATUS_STRIPE_RETRYING) {
     return claimOnly(ctx, existing ? "sequence_already_started" : "no_failed_payment");
   }
-  const decline = bestDecline(
-    null,
-    (await resolveFailureFacts(env, connectionId, intent.invoiceId)).decline,
-    existing,
+  const facts = await resolveFailureFacts(env, connectionId, intent.invoiceId);
+  return startSequenceNow(
+    ctx,
+    existing.id,
+    bestDecline(null, facts.decline, existing),
+    intent.billingPeriod,
+    facts.purchase ?? intent.purchase,
   );
-  return startSequenceNow(ctx, existing.id, decline, intent.billingPeriod);
 }
 
 // invoice.voided: the invoice can never be paid now, so a live recovery for it stops through the

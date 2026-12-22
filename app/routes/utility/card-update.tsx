@@ -2,21 +2,18 @@ import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { ButtonLink } from "capsomer/react/link";
-import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 
 import "capsomer/banner.css";
 import "capsomer/button.css";
-import "capsomer/panel.css";
-import "~/site-header.css";
 
-import { Header } from "~/components/header";
+import { CardUpdateFrame } from "~/components/card-update-frame";
 import {
+  failedLine,
   ONE_TIME_TITLES,
   oneTimeContent,
   type OneTimeViewState,
 } from "~/components/one-time-payment";
-import { Wordmark } from "~/components/wordmark";
 import { getDb } from "~/db";
 import { hasCardUpdateSignal, insertCardUpdateSignal } from "~/lib/card-update/signal";
 import {
@@ -30,7 +27,6 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { chargeNewCard } from "~/lib/cron/new-card";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
-import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
   KIND_HAND_PAID_INVOICE,
   KIND_PAYMENT,
@@ -59,7 +55,12 @@ export const handle = { hydrate: true, privatePage: true };
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: `${tabTitle(loaderData)} - Foxhound` }];
+  const title = tabTitle(loaderData);
+  return [
+    {
+      title: loaderData?.merchantName ? `${title} - ${loaderData.merchantName}` : title,
+    },
+  ];
 }
 
 // The no-login page every customer link opens. The token (card-update/token.ts) is verified before anything else
@@ -75,7 +76,6 @@ type LoaderState =
   // the button opens Stripe's page for it; `openFailed`: that page could not be opened.
   | {
       state: "ready";
-      merchantName?: string | null;
       amountCents?: number;
       currency?: string;
       payInvoice?: boolean;
@@ -88,6 +88,24 @@ type LoaderState =
   | { state: "resubscribed" }
   // A failed one-time payment (app/lib/card-update/one-time.server.ts).
   | OneTimeViewState;
+
+/** One answer: the state, and whose page this is. The page is the merchant's to the customer, so their name leads it.
+ *  `purchase` is what the failed payment was for. Both are absent only where the link leads to nothing. */
+type PageData = LoaderState & {
+  merchantName?: string | null;
+  purchase?: string | null;
+};
+
+function answer(
+  target: { merchantName: string | null; purchase?: string | null },
+  state: LoaderState,
+) {
+  return data<PageData>({
+    merchantName: target.merchantName,
+    ...(target.purchase ? { purchase: target.purchase } : {}),
+    ...state,
+  });
+}
 
 /** The page's headings, which the tab's title repeats; the card form's is drawn where it is asked for. */
 const TITLES = {
@@ -111,7 +129,7 @@ const NOTICES = {
 } as const;
 
 /** The tab's title: the page's heading. */
-function tabTitle(loaded: LoaderState | undefined): string {
+function tabTitle(loaded: PageData | undefined): string {
   if (!loaded || loaded.state === "ready" || loaded.state === "setup_failed") {
     return loaded?.state === "ready" && loaded.payInvoice
       ? "Pay your invoice"
@@ -129,17 +147,17 @@ async function resubscribeLoader(
 ) {
   const target = await loadResubscribeTarget(env, sequenceId, accountId);
   if (!target || !canReachConnection(target.connection)) {
-    return data<LoaderState>({ state: "invalid" });
+    return data<PageData>({ state: "invalid" });
   }
   if (!isWinbackResubscribable(target.status)) {
-    return data<LoaderState>({ state: "handled" });
+    return answer(target, { state: "handled" });
   }
   // Back from a completed session. Nothing is written here: the webhook records the reactivation from the session's
   // metadata, which a browser redirect cannot fake.
   if (new URL(request.url).searchParams.get("done") === "1") {
-    return data<LoaderState>({ state: "resubscribed" });
+    return answer(target, { state: "resubscribed" });
   }
-  return data<LoaderState>({ state: "resubscribe", planName: target.planName });
+  return answer(target, { state: "resubscribe", planName: target.planName });
 }
 
 /** Resubscribe mode's POST: creates the Checkout Session on the connected account and redirects to Stripe. A click
@@ -147,7 +165,12 @@ async function resubscribeLoader(
 async function resubscribeAction(
   env: Env,
   request: Request,
-  input: { token: string; sequenceId: string; accountId: string; stepNumber: number },
+  input: {
+    token: string;
+    sequenceId: string;
+    accountId: string;
+    stepNumber: number;
+  },
 ) {
   // A demo account never reaches Stripe.
   if (input.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) {
@@ -187,7 +210,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const token = params.token;
   const payload = await verifyCardUpdateToken(env, token);
   if (!payload) {
-    return data<LoaderState>({ state: "invalid" });
+    return data<PageData>({ state: "invalid" });
   }
 
   if (payload.winBackSequenceId) {
@@ -198,7 +221,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   // Bound here rather than read through the object later: narrowing a property does not survive being copied to another const.
   const connection = target?.connection;
   if (!target || !canReachConnection(connection)) {
-    return data<LoaderState>({ state: "invalid" });
+    return data<PageData>({ state: "invalid" });
   }
   // Stripe returns the customer from a 3D Secure or bank page with the PaymentIntent's client secret in the query.
   // It is dropped before anything else answers, so it never stays in the address bar, history or a Referer;
@@ -212,11 +235,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     // A customer who has just paid here is usually back after the webhook recorded the recovery, and is told the
     // payment went through. A row that ended any other way has nothing to thank them for.
     const paidHere = oneTime && target.recovered && url.searchParams.get("returned") === "1";
-    return data<LoaderState>({ state: paidHere ? "paid" : "resolved" });
+    return answer(target, { state: paidHere ? "paid" : "resolved" });
   }
 
   if (oneTime) {
-    return data<LoaderState>(await oneTimeLoader(env, request, { ...target, connection }));
+    return answer(target, await oneTimeLoader(env, request, { ...target, connection }));
   }
 
   const sessionId = url.searchParams.get("session_id");
@@ -231,7 +254,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         invoiceId: target.invoiceId ?? null,
       });
       if (!result.ok) {
-        return data<LoaderState>({ state: "setup_failed" });
+        return answer(target, { state: "setup_failed" });
       }
       // Recovery mode only: an alert has no failed payment to attribute to or retry.
       if (target.failedPaymentId) {
@@ -257,29 +280,28 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       }
     } catch {
       // Never log the error object: it can carry request/token context.
-      return data<LoaderState>({ state: "setup_failed" });
+      return answer(target, { state: "setup_failed" });
     }
     // Redirect to the clean URL so a refresh never re-finalizes the same session_id.
     throw redirect(`/p/${token}?done=1`);
   }
 
-  if (url.searchParams.get("done") === "1") return data<LoaderState>({ state: "done" });
+  if (url.searchParams.get("done") === "1") return answer(target, { state: "done" });
   const ready = {
     state: "ready",
-    merchantName: target.merchantName,
     amountCents: target.amountCents,
     currency: target.currency,
   } as const;
-  if (target.kind !== KIND_HAND_PAID_INVOICE) return data<LoaderState>(ready);
+  if (target.kind !== KIND_HAND_PAID_INVOICE) return answer(target, ready);
   // AN INVOICE THE CUSTOMER PAYS BY HAND: the button is a link to this page with ?go=1, answered with a redirect to
   // Stripe's own page for that invoice, which can be on the merchant's own domain. Why a link and not a form is
   // told at the checkout button in app/lib/card-update/one-time.server.ts.
-  if (url.searchParams.get("go") !== "1") return data<LoaderState>({ ...ready, payInvoice: true });
+  if (url.searchParams.get("go") !== "1") return answer(target, { ...ready, payInvoice: true });
   const hosted = target.invoiceId
     ? await hostedInvoiceUrl(env, connection, target.invoiceId)
     : null;
   if (hosted) throw redirect(hosted);
-  return data<LoaderState>({ ...ready, payInvoice: true, openFailed: true });
+  return answer(target, { ...ready, payInvoice: true, openFailed: true });
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -311,7 +333,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (target.kind === KIND_PAYMENT) {
     const attemptKey = target.failedPaymentId ?? target.linkRef;
     const within = (bucket: string, rule: { max: number; windowMs: number }) =>
-      isWithinRateLimit(env, bucket, attemptKey, rule.max, rule.windowMs, { failClosed: true });
+      isWithinRateLimit(env, bucket, attemptKey, rule.max, rule.windowMs, {
+        failClosed: true,
+      });
     if (
       !(await within("pay-attempt", RATE_LIMIT_PAY_ATTEMPT)) ||
       !(await within("pay-attempt-day", RATE_LIMIT_PAY_ATTEMPT_DAILY))
@@ -357,39 +381,14 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 }
 
-/** The page's frame: Capsomer's panel through its HTML contract, body only, because the React Panel always draws an
- *  h2 header band and this page's one heading must be its h1. */
-function CardUpdateFrame({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  children: ReactNode;
-}) {
-  return (
-    <main className="fh-card-update">
-      <div className="fh-cap" data-cap-site="foxhound" data-family="amber" data-card-update="">
-        <section className="cap-panel">
-          <div className="cap-panel-body">
-            <Wordmark />
-            <div className="fh-card-update-head">
-              <h1 className="fh-title fh-medium fh-text">{title}</h1>
-              {subtitle ? <p className="fh-small fh-quiet">{subtitle}</p> : null}
-            </div>
-            {children}
-          </div>
-        </section>
-      </div>
-    </main>
-  );
-}
-
-function OneTimeFrame({ loaded, token }: { loaded: OneTimeViewState; token: string }) {
+function OneTimeFrame({ loaded, token }: { loaded: OneTimeViewState & PageData; token: string }) {
   const { subtitle, body } = oneTimeContent(loaded, token);
   return (
-    <CardUpdateFrame title={ONE_TIME_TITLES[loaded.state]} subtitle={subtitle}>
+    <CardUpdateFrame
+      merchantName={loaded.merchantName}
+      title={ONE_TIME_TITLES[loaded.state]}
+      subtitle={subtitle}
+    >
       {body}
     </CardUpdateFrame>
   );
@@ -399,17 +398,19 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
   const busy = useNavigation().state !== "idle";
   const state = loaderData.state;
   const payInvoice = loaderData.state === "ready" && loaderData.payInvoice === true;
-  const toMerchant =
-    loaderData.state === "ready" && loaderData.merchantName ? ` to ${loaderData.merchantName}` : "";
+  const merchantName = loaderData.merchantName;
   const amountLine =
     loaderData.state === "ready" &&
     loaderData.amountCents !== undefined &&
     loaderData.currency !== undefined
-      ? payInvoice
-        ? `Your payment of ${formatMoney(loaderData.amountCents, loaderData.currency)}${toMerchant} did not go through, so the invoice is still open.`
-        : `A recent payment of ${formatMoney(loaderData.amountCents, loaderData.currency)}${toMerchant} did not go through.`
-      : toMerchant
-        ? `For your payments${toMerchant}.`
+      ? `${failedLine({
+          amountCents: loaderData.amountCents,
+          currency: loaderData.currency,
+          merchantName,
+          purchase: loaderData.purchase,
+        })}${payInvoice ? " The invoice is still open." : ""}`
+      : merchantName
+        ? `For your payments to ${merchantName}.`
         : undefined;
   const notice = Object.hasOwn(NOTICES, state) ? (state as keyof typeof NOTICES) : null;
   const resubscribeLine =
@@ -419,15 +420,18 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
 
   return (
     <>
-      <Header isAuthenticated={false} />
       {notice ? (
-        <CardUpdateFrame title={TITLES[notice]}>
+        <CardUpdateFrame merchantName={merchantName} title={TITLES[notice]}>
           <Banner tone={notice === "invalid" ? "crit" : "ok"}>{NOTICES[notice]}</Banner>
         </CardUpdateFrame>
       ) : Object.hasOwn(ONE_TIME_TITLES, state) ? (
-        <OneTimeFrame loaded={loaderData as OneTimeViewState} token={params.token} />
+        <OneTimeFrame loaded={loaderData as OneTimeViewState & PageData} token={params.token} />
       ) : state === "resubscribe" ? (
-        <CardUpdateFrame title={TITLES.resubscribe} subtitle={resubscribeLine}>
+        <CardUpdateFrame
+          merchantName={merchantName}
+          title={TITLES.resubscribe}
+          subtitle={resubscribeLine}
+        >
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
           <Form method="post">
             <Button type="submit" variant="primary" pending={busy}>
@@ -436,7 +440,11 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
           </Form>
         </CardUpdateFrame>
       ) : (
-        <CardUpdateFrame title={tabTitle(loaderData)} subtitle={amountLine}>
+        <CardUpdateFrame
+          merchantName={merchantName}
+          title={tabTitle(loaderData)}
+          subtitle={amountLine}
+        >
           {state === "setup_failed" ? (
             <Alert tone="crit">
               We could not confirm your payment method update. Please try again.

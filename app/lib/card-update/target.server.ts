@@ -50,6 +50,8 @@ export interface CardUpdateTarget {
   connection: ConnectionCandidate | null;
   /** Whose payment this is, as their emails name them. */
   merchantName: string | null;
+  /** What the failed payment was for (failed_payments.plan_name), when Stripe named it. */
+  purchase?: string | null;
   resolved: boolean;
   /** The failed payment was paid. Absent for an alert, which has no payment. */
   recovered?: boolean;
@@ -116,6 +118,7 @@ interface ResubscribeTarget {
   stripeCustomerId: string;
   stripeSubscriptionId: string;
   planName: string | null;
+  merchantName: string | null;
   status: string;
   connection: ConnectionCandidate | null;
 }
@@ -135,8 +138,11 @@ export async function loadResubscribeTarget(
         planName: winBackSequences.planName,
         status: winBackSequences.status,
         stripeConnectionId: winBackSequences.stripeConnectionId,
+        merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
       })
       .from(winBackSequences)
+      .innerJoin(accounts, eq(accounts.id, winBackSequences.accountId))
+      .leftJoin(stripeConnections, eq(stripeConnections.id, winBackSequences.stripeConnectionId))
       .where(and(eq(winBackSequences.id, sequenceId), eq(winBackSequences.accountId, accountId)))
       .limit(1),
   );
@@ -147,6 +153,7 @@ export async function loadResubscribeTarget(
     stripeCustomerId: sequence.stripeCustomerId,
     stripeSubscriptionId: sequence.stripeSubscriptionId,
     planName: sequence.planName,
+    merchantName: sequence.merchantName,
     status: sequence.status,
     connection,
   };
@@ -171,6 +178,7 @@ export async function resolveTarget(
           amountCents: failedPayments.amountCents,
           currency: failedPayments.currency,
           kind: failedPayments.kind,
+          purchase: failedPayments.planName,
           customerEmail: failedPayments.customerEmail,
           stripeConnectionId: failedPayments.stripeConnectionId,
           merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
@@ -192,6 +200,7 @@ export async function resolveTarget(
       invoiceId: failedPayment.stripeInvoiceId,
       connection,
       merchantName: failedPayment.merchantName,
+      purchase: failedPayment.purchase,
       // Paid or stopped. A sequence that ran out leaves the payment still owed, and its last link still works.
       resolved: ["recovered", FAILED_PAYMENT_STATUS_CANCELLED].includes(failedPayment.status),
       recovered: failedPayment.status === "recovered",

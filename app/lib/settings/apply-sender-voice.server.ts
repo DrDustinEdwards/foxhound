@@ -10,6 +10,7 @@ import {
   ownConnection,
 } from "./persist.server";
 import { isValidReplyToEmail, REPLY_TO_EMAIL_MAX_LENGTH } from "./reply-to";
+import { parseUpdatePageUrl, UPDATE_PAGE_URL_MAX_LENGTH } from "./update-page";
 import { SENDER_NAME_MAX_LENGTH } from "./sender-name";
 import { asOptionalText, asVoice } from "./setting-input";
 import { type ApplyResult, type WriteTrace, commit } from "./apply.server";
@@ -19,13 +20,19 @@ interface SenderNameState {
   senderName: string | null;
   /** Present only when the caller sent the field. */
   replyToEmail?: string | null;
+  updatePageUrl?: string | null;
 }
 
-/** The sender name, and the reply-to address when the caller sends it, on one connection. */
+/** The sender name, and the reply-to address and the card page's address when the caller sends them, on one connection. */
 export async function applySenderName(
   db: Db,
   accountId: string,
-  input: { connectionId: unknown; senderName: unknown; replyToEmail?: unknown },
+  input: {
+    connectionId: unknown;
+    senderName: unknown;
+    replyToEmail?: unknown;
+    updatePageUrl?: unknown;
+  },
   trace?: WriteTrace,
 ): Promise<ApplyResult<SenderNameState>> {
   const connectionId = typeof input.connectionId === "string" ? input.connectionId.trim() : "";
@@ -53,6 +60,22 @@ export async function applySenderName(
     return { ok: false, error: "Enter a valid reply-to email address." };
   }
 
+  const writesPage = input.updatePageUrl !== undefined;
+  const pageText = writesPage ? asOptionalText(input.updatePageUrl) : null;
+  if (pageText && pageText.length > UPDATE_PAGE_URL_MAX_LENGTH) {
+    return {
+      ok: false,
+      error: `Update payment page must be ${UPDATE_PAGE_URL_MAX_LENGTH} characters or fewer.`,
+    };
+  }
+  const updatePageUrl = pageText ? parseUpdatePageUrl(pageText) : null;
+  if (pageText && !updatePageUrl) {
+    return {
+      ok: false,
+      error: "Update payment page must be a full web address that starts with https://.",
+    };
+  }
+
   const owned = await db
     .select({ id: stripeConnections.id })
     .from(stripeConnections)
@@ -62,16 +85,23 @@ export async function applySenderName(
     return { ok: false, error: "Connect Stripe before setting a sender name." };
   }
 
-  const fields = writesReplyTo ? ["sender_name", "reply_to_email"] : ["sender_name"];
+  const fields = ["sender_name"];
+  if (writesReplyTo) fields.push("reply_to_email");
+  if (writesPage) fields.push("update_page_url");
   await commit(
     db,
     accountId,
     fields,
-    buildSenderSettingsUpdate(db, accountId, connectionId, { senderName, replyToEmail }),
+    buildSenderSettingsUpdate(db, accountId, connectionId, {
+      senderName,
+      replyToEmail,
+      updatePageUrl: writesPage ? updatePageUrl : undefined,
+    }),
     trace,
   );
   const state: SenderNameState = { connectionId, senderName };
   if (writesReplyTo) state.replyToEmail = replyToEmail ?? null;
+  if (writesPage) state.updatePageUrl = updatePageUrl;
   return { ok: true, fields, state };
 }
 

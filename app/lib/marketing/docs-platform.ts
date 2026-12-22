@@ -82,6 +82,8 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         "Settings and Email holds the sender name, the name your customers see in the From line of every recovery email. Until you set it, recovery mail goes out under your account name. Send test email delivers a sample to your own address through the real sending path, so the From line you see is the one your customers get.",
         { kind: "h3", text: "Reply-to email" },
         "Also in Settings and Email. Set the address your customers reach when they reply to a recovery email. Use an inbox somebody reads, because a customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
+        { kind: "h3", text: "Update payment page" },
+        "Also in Settings and Email, and optional. Set the https address of your own page where a customer can change their card, and the emails about a failed subscription payment or an expiring card link there instead of to Foxhound's page. Clicks are still counted. When the new card is saved in Stripe as the customer's or the subscription's default, Foxhound charges it for the failed payment. Emails about one-time payments and invoices paid by hand still link to the page for that payment.",
         { kind: "h3", text: "Brand voice" },
         'Settings and Brand voice sets a different tone for each failure category. A category left on "Same as main voice" falls back to the main one.',
         {
@@ -196,6 +198,10 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
             [
               "Reply-to email",
               "Where your customers' replies to recovery, win-back and expiring-card emails go. Use your support inbox. Until you set one, replies go to the address in the From line.",
+            ],
+            [
+              "Update payment page",
+              "Your own page for changing a card, which recovery and expiring-card emails link to. Leave it empty to use Foxhound's page.",
             ],
             [
               RECOVERY_SWITCH_LABEL,

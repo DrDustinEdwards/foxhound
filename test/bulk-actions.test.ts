@@ -163,6 +163,7 @@ function realLoadStepDeps(
         usedTemplate: false,
         templateReason: null,
         suppressed: false,
+        coveredStepIds: [],
       };
     },
     ...over,
@@ -279,6 +280,7 @@ describe("bulk trigger: every executor status keeps its own name", () => {
           usedTemplate: false,
           templateReason: null,
           suppressed,
+          coveredStepIds: [],
         }),
       }),
     });

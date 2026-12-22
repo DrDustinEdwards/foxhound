@@ -8,7 +8,7 @@ import { markup } from "capsomer/behavior/trusted-html";
 import { clickSuspectLabel, stepResultTone, type Tone } from "~/lib/recovery/labels";
 import { PILL_TONE, stepResultWords } from "~/lib/recovery/payment-detail";
 import { isEmailStep } from "~/lib/recovery/schedule";
-import { stepTookEffect } from "~/lib/recovery/step-state";
+import { EMAIL_COVERED, stepTookEffect } from "~/lib/recovery/step-state";
 import type { loader } from "~/routes/app/recovery/payments/detail";
 
 type Steps = Awaited<ReturnType<typeof loader>>["steps"];
@@ -42,7 +42,9 @@ export function RecoveryTimeline({
               const executed = step.executedAt !== null;
               const pending = !executed && step.result === null && !settled;
               const email = isEmailStep(step.stepType);
-              const showEngagement = email && stepTookEffect(step);
+              // An email that carried this payment with another's is opened and clicked for both.
+              const showEngagement =
+                email && (stepTookEffect(step) || step.result === EMAIL_COVERED);
               const showExpander = executed && step.previewHtml !== null;
               const expanded = expandedStepId === step.id;
               return (

@@ -10,6 +10,8 @@ export interface TemplateEmailInput {
   declineCategory: string;
   /** Already formatted for display, e.g. "$49.00". */
   amountFormatted: string;
+  /** What was bought (failed_payments.plan_name), raw; null names the amount alone. */
+  purchase?: string | null;
   /** The click-tracked card-update URL, used as the single call to action. */
   updateUrl: string;
   /** The recovery step being sent. */
@@ -20,11 +22,14 @@ export interface TemplateEmailInput {
   senderName?: string | null;
 }
 
+// No template says what happens to the customer's account or service: Foxhound does not know what the merchant does
+// about an unpaid payment, so a warning would be false for some of them.
 // Names are escaped, so a customer called "<b>" is text. Each of these passes the quality gate: no
 // dash, no AI tell, no schedule leak.
 
 interface StepTemplateVars {
   customerName: string;
+  /** "$49.00 for Gold Plan", or the amount alone. */
   amount: string;
   senderName: string;
   updateUrl: string;
@@ -57,17 +62,17 @@ const STEP_TEMPLATES: Record<string, { subject: string; body: (v: StepTemplateVa
     body: (v) =>
       [
         `<p>Hi ${v.customerName},</p>`,
-        `<p>We still haven't been able to process your payment of ${v.amount}. Your account may be suspended if this isn't resolved.</p>`,
+        `<p>We still haven't been able to process your payment of ${v.amount}. Updating your payment method is usually all it takes.</p>`,
         button(v.updateUrl),
         `<p>${v.senderName}</p>`,
       ].join("\n"),
   },
   email_day7: {
-    subject: "Account access at risk",
+    subject: "Your payment is still unpaid",
     body: (v) =>
       [
         `<p>Hi ${v.customerName},</p>`,
-        `<p>It has been a week since your payment of ${v.amount} failed. Update your payment method now to keep your access.</p>`,
+        `<p>It has been a week since your payment of ${v.amount} failed. You can settle it by updating your payment method.</p>`,
         button(v.updateUrl),
         `<p>${v.senderName}</p>`,
       ].join("\n"),
@@ -84,11 +89,11 @@ const STEP_TEMPLATES: Record<string, { subject: string; body: (v: StepTemplateVa
       ].join("\n"),
   },
   email_day30: {
-    subject: "Final notice on your account",
+    subject: "Last reminder about your payment",
     body: (v) =>
       [
         `<p>Hi ${v.customerName},</p>`,
-        `<p>This is the final automated notice on your unpaid balance of ${v.amount}. Without an updated payment method, your account may be canceled.</p>`,
+        `<p>This is the last automatic reminder about your payment of ${v.amount}, which has not gone through. You can still settle it by updating your payment method.</p>`,
         button(v.updateUrl),
         `<p>${v.senderName}</p>`,
       ].join("\n"),
@@ -167,6 +172,12 @@ function bodyFor(input: TemplateEmailInput): string {
   }
 }
 
+/** The amount and what it was for, as HTML: "$49.00 for Gold Plan". */
+function amountHtml(input: Pick<TemplateEmailInput, "amountFormatted" | "purchase">): string {
+  const amount = escapeHtml(input.amountFormatted);
+  return input.purchase ? `${amount} for ${escapeHtml(input.purchase)}` : amount;
+}
+
 function subjectFor(input: TemplateEmailInput): string {
   switch (input.declineCategory) {
     case "expired":
@@ -176,7 +187,7 @@ function subjectFor(input: TemplateEmailInput): string {
     case "network":
       return "We could not reach your bank";
     case "revoked":
-      return "Your subscription payment was canceled";
+      return "Your payment authorization was withdrawn";
     default:
       return `A payment issue with ${input.merchantName}`;
   }
@@ -205,13 +216,13 @@ export function buildTemplateEmail(input: TemplateEmailInput): EmailCopy {
   // for the one thing that settles it, paying the invoice.
   if (input.declineCategory === HAND_PAID_COPY) {
     return didNotGoThrough(input, [
-      `The card you used to pay your invoice of ${escapeHtml(input.amountFormatted)} was declined, so the invoice is still open.`,
+      `The card you used to pay your invoice of ${amountHtml(input)} was declined, so the invoice is still open.`,
       `You can ${link(input.updateUrl, "pay the invoice here")} with another card or payment method.`,
     ]);
   }
   if (input.declineCategory === ONE_TIME_COPY) {
     return didNotGoThrough(input, [
-      `Your payment of ${escapeHtml(input.amountFormatted)} to ${escapeHtml(input.merchantName)} did not go through, so you have not been charged.`,
+      `Your payment of ${amountHtml(input)} to ${escapeHtml(input.merchantName)} did not go through, so you have not been charged.`,
       `If you still want to complete it, you can ${link(input.updateUrl, "finish your payment here")}. If you have already paid another way, you can ignore this email.`,
     ]);
   }
@@ -221,7 +232,7 @@ export function buildTemplateEmail(input: TemplateEmailInput): EmailCopy {
       subject: template.subject,
       bodyHtml: template.body({
         customerName: escapeHtml(orFallback(input.customerName, "there")),
-        amount: escapeHtml(input.amountFormatted),
+        amount: amountHtml(input),
         senderName: escapeHtml(orFallback(input.senderName, "Support")),
         updateUrl: input.updateUrl,
       }),
@@ -232,7 +243,7 @@ export function buildTemplateEmail(input: TemplateEmailInput): EmailCopy {
     bodyHtml: bodyFor({
       ...input,
       merchantName: escapeHtml(input.merchantName),
-      amountFormatted: escapeHtml(input.amountFormatted),
+      amountFormatted: amountHtml(input),
     }),
   };
 }

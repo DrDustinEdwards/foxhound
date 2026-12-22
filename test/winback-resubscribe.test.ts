@@ -272,7 +272,7 @@ describe("sequences that must not reach Stripe", () => {
       seedSequence({ status });
       const token = await resubscribeToken();
 
-      expect(await load(token)).toEqual({ state: "handled" });
+      expect(await load(token)).toEqual({ state: "handled", merchantName: "Acme" });
       await post(token);
       expect(harness.sessionsCreated).toEqual([]);
     },

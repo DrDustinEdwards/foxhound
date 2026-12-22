@@ -4,6 +4,8 @@
 import { and, eq, exists, inArray, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { PAYER_COLUMNS_ERASED, STEP_TEXT_ERASED } from "~/lib/recovery/payer-erasure";
+import { suppressionAccount } from "~/lib/email/suppression";
 import {
   type Db,
   accountMembers,
@@ -16,6 +18,7 @@ import {
   auditRuns,
   billingLineItems,
   customerContext,
+  deletedCustomers,
   disputeApprovals,
   disputeBalanceTransactions,
   disputeEvidence,
@@ -173,6 +176,7 @@ export function buildAccountScrubStatements(
         senderName: null,
         senderDomain: null,
         replyToEmail: null,
+        updatePageUrl: null,
         brandVoice: null,
         brandVoiceSoft: null,
         brandVoiceExpired: null,
@@ -214,10 +218,7 @@ export function buildAccountScrubStatements(
           not(paymentRecovered(db, recoverySteps.failedPaymentId)),
         ),
       ),
-    db
-      .update(recoverySteps)
-      .set({ aiSubject: null, aiBodyHtml: null, customBody: null, lastAttemptError: null })
-      .where(eq(recoverySteps.accountId, accountId)),
+    db.update(recoverySteps).set(STEP_TEXT_ERASED).where(eq(recoverySteps.accountId, accountId)),
     db
       .delete(failedPayments)
       .where(
@@ -225,28 +226,15 @@ export function buildAccountScrubStatements(
       ),
     db
       .update(failedPayments)
-      .set({
-        // NOT NULL in the schema, so the address is replaced with an empty
-        // string rather than nulled: relaxing NOT NULL on D1 means recreating
-        // the table, a migration this job does not need.
-        customerEmail: "",
-        customerName: null,
-        planName: null,
-        customerSince: null,
-        notes: null,
-        cardBrand: null,
-        cardCountry: null,
-        cardFunding: null,
-        subscriptionStart: null,
-        customerAgeDays: null,
-      })
+      .set({ ...PAYER_COLUMNS_ERASED, planName: null })
       .where(eq(failedPayments.accountId, accountId)),
 
     db.delete(expiringCardAlerts).where(eq(expiringCardAlerts.accountId, accountId)),
-    // An opt-out, bounce or complaint is kept as a bare suppression (address and time), cut loose from the account: the address stays suppressed platform-wide, so deleting a merchant never makes a customer mailable again. Rows that suppress nothing (suppressed_at null) go.
+    db.delete(deletedCustomers).where(eq(deletedCustomers.accountId, accountId)),
+    // A bounce or complaint is kept as a bare suppression (address and time), cut loose from the account, so the address stays suppressed platform-wide. An opt-out is kept with its account's id, here and in email_opt_outs: it speaks for that account alone, and still binds the merchant if they link again. Rows that suppress nothing (suppressed_at null) go.
     db
       .update(emailSuppressions)
-      .set({ accountId: null, token: "" })
+      .set({ accountId: suppressionAccount, token: "" })
       .where(
         and(eq(emailSuppressions.accountId, accountId), isNotNull(emailSuppressions.suppressedAt)),
       ),

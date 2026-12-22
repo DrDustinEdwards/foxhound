@@ -74,7 +74,7 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
         name: "Email settings",
         // The notification email is the account's, on the notifications page, not the connection's.
         description:
-          "Sender name and reply-to address per Stripe connection, and a test email to your own address.",
+          "Sender name, reply-to address and your own card page per Stripe connection, and a test email to your own address.",
         product: "Platform",
       },
       {

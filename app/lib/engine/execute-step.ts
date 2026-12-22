@@ -1,28 +1,23 @@
 import { appOrigin } from "~/lib/app-origin";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { type Db, getDb } from "~/db";
-import {
-  CARD_UPDATE_PATH,
-  ENGAGEMENT_CLICK_PATH,
-  ENGAGEMENT_HONEYPOT_PATH,
-  ENGAGEMENT_OPEN_PATH,
-} from "~/lib/email/constants";
-import { signCardUpdateToken } from "~/lib/card-update/token";
 import { processEmailJob, type EmailJobResult } from "~/lib/email/dispatch";
 import { recoveryFooterNote } from "~/lib/email/templates";
 import type { EmailJob } from "~/lib/email/types";
 import { signUnsubscribeToken } from "~/lib/email/unsubscribe-token";
-import { signEngagementToken } from "~/lib/engagement/token";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
   applyCustomBody,
   generateDunningEmail,
   passesQualityGate,
+  purchaseForEmail,
   resolveContentPlan,
+  threatensAccess,
   type CachedStepContent,
   type EmailCopy,
   type GenerateEmailInput,
 } from "~/lib/recovery/email-generation";
+import { KIND_INVOICE } from "~/lib/recovery/payment-kind";
 import { buildTemplateEmail } from "~/lib/recovery/email-template";
 import { linksTo, storedCopyCarriesRecoveryLink } from "~/lib/recovery/update-link";
 import {
@@ -30,7 +25,15 @@ import {
   EMAIL_SKIPPED_SENDS_OFF,
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
+import {
+  type AlsoDuePayment,
+  buildCarriedRecords,
+  loadAlsoDue,
+  withAlsoDue,
+} from "~/lib/cron/due-together";
+import type { DueTogetherKey } from "~/lib/cron/due-steps";
 import { alertEmailFailed } from "~/lib/cron/alerts.server";
+import { buildEngagementUrls, cardPageFor, clickTrackedPayUrl } from "./engagement-urls";
 import {
   decideEmailStep,
   notifySlack,
@@ -39,6 +42,10 @@ import {
 } from "./step-runner";
 
 export interface EmailStepContext {
+  /** failed_payments.kind; absent is an invoice Stripe charges itself. */
+  kind?: string;
+  /** Finds the customer's other payments due, to ask for them in this email; null asks for this one alone. */
+  dueTogether?: DueTogetherKey | null;
   /** The cron run executing this step, stamped on email_sends; null for request-thread callers (manual actions, tests). */
   cronRunId?: string | null;
   stepId: string;
@@ -55,6 +62,8 @@ export interface EmailStepContext {
   customerName?: string | null;
   amountCents: number;
   currency: string;
+  /** failed_payments.plan_name, raw: what the payment was for. */
+  purchase?: string | null;
   /** Merchant name for the copy's voice, with a readable fallback ("your subscription"). NOT the From header: see senderName. */
   merchantName: string;
   /** The merchant's configured `sender_name`, raw, for the From header only. Kept separate from merchantName
@@ -62,6 +71,9 @@ export interface EmailStepContext {
   senderName: string | null;
   /** The connection's `reply_to_email`, raw, for Reply-To only; unset means a reply goes to the From. */
   replyTo?: string | null;
+  /** The merchant's own page for changing a card, which the link opens instead of /p/:token when this payment's
+   *  customer is asked for a card. The other kinds are finished on Stripe's pages for that one payment. */
+  updatePageUrl?: string | null;
   voiceDescription?: string | null;
   /** Merchant-context fields carried to the generation prompt. */
   merchantIndustry?: string | null;
@@ -76,47 +88,6 @@ export interface EmailStepContext {
   brandVoiceFraud?: string | null;
   voiceSamples?: readonly string[];
   cached: CachedStepContent;
-}
-
-/** The first-party tracking URLs for a recovery send. The card-update link is wrapped in a click-redirect
- *  so a click is the billable email_engaged signal. */
-export interface EngagementUrls {
-  clickTrackedUpdateUrl: string;
-  openUrl: string;
-  honeypotUrl: string;
-}
-
-export async function buildEngagementUrls(
-  env: Env,
-  ctx: EmailStepContext,
-  baseUrl: string,
-): Promise<EngagementUrls> {
-  const cardToken = await signCardUpdateToken(env, {
-    failedPaymentId: ctx.failedPaymentId,
-    accountId: ctx.accountId,
-  });
-  const cardUpdateUrl = `${baseUrl}${CARD_UPDATE_PATH}/${cardToken}`;
-  const clickToken = await signEngagementToken(env, {
-    stepId: ctx.stepId,
-    accountId: ctx.accountId,
-    kind: "click",
-    url: cardUpdateUrl,
-  });
-  const openToken = await signEngagementToken(env, {
-    stepId: ctx.stepId,
-    accountId: ctx.accountId,
-    kind: "open",
-  });
-  const honeypotToken = await signEngagementToken(env, {
-    stepId: ctx.stepId,
-    accountId: ctx.accountId,
-    kind: "honeypot",
-  });
-  return {
-    clickTrackedUpdateUrl: `${baseUrl}${ENGAGEMENT_CLICK_PATH}/${clickToken}`,
-    openUrl: `${baseUrl}${ENGAGEMENT_OPEN_PATH}/${openToken}`,
-    honeypotUrl: `${baseUrl}${ENGAGEMENT_HONEYPOT_PATH}/${honeypotToken}`,
-  };
 }
 
 const TEMPLATE_LABEL_GENERATED = "recovery_dunning";
@@ -178,6 +149,12 @@ export function buildEmailStepPatch(
   });
 }
 
+interface CarriedPayments {
+  accountId: string;
+  payments: readonly AlsoDuePayment[];
+  at: Date;
+}
+
 export interface EmailStepDeps {
   send: (env: Env, job: EmailJob) => Promise<EmailJobResult>;
   persistPatch: (
@@ -185,7 +162,10 @@ export interface EmailStepDeps {
     stepId: string,
     patch: StepStatePatch,
     cache?: EmailCopy,
+    /** The payments this email also asked for, recorded with it. */
+    carried?: CarriedPayments,
   ) => Promise<void>;
+  alsoDue: typeof loadAlsoDue;
   generate: (env: Env, updateUrl: string, ctx: EmailStepContext) => Promise<EmailCopy>;
 }
 
@@ -194,9 +174,20 @@ async function defaultPersistEmailPatch(
   stepId: string,
   patch: StepStatePatch,
   cache?: EmailCopy,
+  carried?: CarriedPayments,
 ): Promise<void> {
   const db = getDb(env);
-  await db.batch([buildEmailStepPatch(db, stepId, patch, cache)]);
+  const records = carried
+    ? buildCarriedRecords(
+        db,
+        { stepId, accountId: carried.accountId },
+        carried.payments,
+        carried.at,
+      )
+    : [];
+  // Before the step's own patch: they land only while it is unexecuted.
+  const own = buildEmailStepPatch(db, stepId, patch, cache);
+  await db.batch(records.length > 0 ? ([...records, own] as unknown as [typeof own]) : [own]);
 }
 
 /** The generation input for one step. Pure and exported so the assembly where merchant context is
@@ -222,6 +213,7 @@ export function buildGenerateEmailInput(
     stepType: ctx.stepType,
     declineCategory: ctx.declineCategory,
     amountFormatted: formatMoney(ctx.amountCents, ctx.currency),
+    purchase: purchaseForEmail(ctx.purchase),
     updateUrl,
   };
 }
@@ -244,6 +236,8 @@ export interface EmailStepResult {
    *  but a merchant pressing "Trigger next step now" needs "not emailed, unsubscribed" told apart from
    *  "emailed". Read-only: the cron ignores this field. */
   suppressed: boolean;
+  /** Other payments' steps this email replaced, so a run that had already chosen one does not send it. */
+  coveredStepIds: string[];
 }
 
 /** Build the deterministic fallback for this step, honoring a merchant custom body. */
@@ -257,6 +251,7 @@ function templateCopyFor(
       merchantName: ctx.merchantName,
       declineCategory: ctx.declineCategory,
       amountFormatted: formatMoney(ctx.amountCents, ctx.currency),
+      purchase: purchaseForEmail(ctx.purchase),
       updateUrl,
       stepType: ctx.stepType,
       customerName: ctx.customerName ?? null,
@@ -309,7 +304,7 @@ async function resolveCopyForSend(
 
   // The quality gate: dunning bodies are the only ungrounded AI output with no other backstop (disputes need
   // merchant approval, the narrative is merchant-read-only).
-  if (!passesQualityGate(generated)) {
+  if (!passesQualityGate(generated) || threatensAccess(generated)) {
     return {
       copy: templateCopyFor(ctx, updateUrl, plan.customBody),
       usedTemplate: true,
@@ -349,6 +344,7 @@ async function withUpdateLink(
         stepId: ctx.stepId,
         accountId: ctx.accountId,
         failedPaymentId: ctx.failedPaymentId,
+        updatePageUrl: cardPageFor(ctx),
       })
     : linksTo(resolved.copy.bodyHtml, updateUrl);
   if (carries) return resolved;
@@ -370,6 +366,7 @@ export async function executeEmailStep(
   const send = deps.send ?? processEmailJob;
   const persistPatch = deps.persistPatch ?? defaultPersistEmailPatch;
   const generate = deps.generate ?? defaultGenerate;
+  const alsoDue = deps.alsoDue ?? loadAlsoDue;
 
   const now = new Date();
   // Customer emails off: skipped before any AI copy is paid for; not a send failure, so no backoff and no alert.
@@ -394,6 +391,7 @@ export async function executeEmailStep(
       usedTemplate: false,
       templateReason: null,
       suppressed: false,
+      coveredStepIds: [],
     };
   }
   const baseUrl = appOrigin(env);
@@ -403,6 +401,7 @@ export async function executeEmailStep(
   let usedTemplate = false;
   let templateReason: TemplateReason | null = null;
   let suppressed = false;
+  let others: AlsoDuePayment[] = [];
   try {
     const urls = await buildEngagementUrls(env, ctx, baseUrl);
     // Token signing must succeed before either path: the template needs the same click-tracked CTA.
@@ -420,7 +419,25 @@ export async function executeEmailStep(
       email: ctx.customerEmail,
       accountId: ctx.accountId,
     });
-    const job = buildRecoveryEmailJob(ctx, resolved.copy, {
+    others = ctx.dueTogether ? await alsoDue(env, ctx, ctx.dueTogether, now) : [];
+    // A card is given once for all the invoices Stripe charges itself (cron/new-card.ts), so those need no link of
+    // their own.
+    const lines = await Promise.all(
+      others.map(async (other) => ({
+        ...other,
+        payUrl:
+          other.kind === KIND_INVOICE && (ctx.kind ?? KIND_INVOICE) === KIND_INVOICE
+            ? null
+            : await clickTrackedPayUrl(env, ctx, baseUrl, other),
+      })),
+    );
+    // Only the mail carries the list. The step keeps the copy without it: a later attempt or a resend must not name a
+    // payment that has been settled since.
+    const mailed = {
+      ...resolved.copy,
+      bodyHtml: withAlsoDue(resolved.copy.bodyHtml, baseUrl, ctx, lines),
+    };
+    const job = buildRecoveryEmailJob(ctx, mailed, {
       unsubscribeToken,
       physicalAddress: BUSINESS_ADDRESS,
       honeypotUrl: urls.honeypotUrl,
@@ -441,7 +458,15 @@ export async function executeEmailStep(
   }
 
   const patch = decideEmailStep({ attemptCount: ctx.attemptCount }, attempt, now);
-  await persistPatch(env, ctx.stepId, patch, resolvedCopy);
+  // A suppressed address got no email, so nothing was asked for in it.
+  const carried = attempt.ok && !suppressed ? others : [];
+  await persistPatch(
+    env,
+    ctx.stepId,
+    patch,
+    resolvedCopy,
+    carried.length > 0 ? { accountId: ctx.accountId, payments: carried, at: now } : undefined,
+  );
   // Slack after the step is persisted, only on a successful send; a Slack failure cannot unwind the send.
   if (attempt.ok) {
     await notifySlack(env, ctx, { type: "email_sent", stepType: ctx.stepType });
@@ -459,5 +484,6 @@ export async function executeEmailStep(
     usedTemplate,
     templateReason,
     suppressed,
+    coveredStepIds: carried.flatMap((other) => other.coversStepId ?? []),
   };
 }

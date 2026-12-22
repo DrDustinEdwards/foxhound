@@ -153,9 +153,26 @@ describe("an invoice the customer pays by hand", () => {
   it("asks the customer to pay the invoice, not to update a card", async () => {
     const html = await renderSubmitting({ ...READY, payInvoice: true } as LoaderData);
     expect(html).toContain("Pay your invoice");
-    expect(html).toContain("the invoice is still open");
+    expect(html).toContain("The invoice is still open");
     const card = await renderSubmitting(READY);
     expect(card).not.toContain("Pay your invoice");
-    expect(card).toContain("A recent payment of $99.00 to Teamflow did not go through.");
+    expect(card).toContain("Your payment of $99.00 to Teamflow did not go through.");
+  });
+});
+
+describe("whose page it is", () => {
+  it("leads with the merchant and what was bought, and names Foxhound only below the panel", async () => {
+    const html = await renderSubmitting({ ...READY, purchase: "Gold Plan" } as LoaderData);
+    expect(html).toContain("Your payment of $99.00 to Teamflow for Gold Plan did not go through.");
+    expect(html.indexOf("Teamflow")).toBeLessThan(html.indexOf("<h1"));
+    const [panel, below] = html.split("</section>");
+    // The wordmark sets its x apart in a span.
+    expect(panel).not.toMatch(/fo<span[^>]*>x<|Foxhound/);
+    expect(below).toContain("Powered by Foxhound");
+  });
+
+  it("still names the merchant once the payment is settled", async () => {
+    const html = await renderSubmitting({ state: "resolved", merchantName: "Teamflow" });
+    expect(html).toContain(">Teamflow</p>");
   });
 });

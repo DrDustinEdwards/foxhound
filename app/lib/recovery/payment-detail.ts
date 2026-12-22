@@ -17,6 +17,7 @@ export const PILL_TONE: Record<Tone, StatusTone | undefined> = {
 const STEP_RESULT_WORDS: Record<string, string> = {
   email_sent: "Email sent",
   email_failed: "Email failed",
+  email_covered: "Included in another payment's email",
   email_skipped_sends_off: "Skipped: customer emails and retries off",
   email_skipped_one_time_off: "Skipped: one-time payment emails off",
   email_skipped_unconfirmed: "Skipped: could not confirm the payment was still owed",

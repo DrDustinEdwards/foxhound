@@ -174,4 +174,54 @@ describe("the settings writer", () => {
     expect(res.ok).toBe(false);
     expect(replyToRow()).toBe(REPLY);
   });
+
+  it("keeps a valid card page, clears it on an empty box, and refuses any other address", async () => {
+    seed(REPLY);
+    const save = (updatePageUrl?: string) =>
+      applySenderName(db as never, ACCOUNT, {
+        connectionId: "c1",
+        senderName: "Acme",
+        updatePageUrl,
+      });
+    const stored = () =>
+      (
+        sqlite.prepare("SELECT update_page_url AS u FROM stripe_connections").get() as {
+          u: unknown;
+        }
+      ).u;
+
+    expect((await save(" https://Acme.example/billing?tab=card ")).ok).toBe(true);
+    expect(stored()).toBe("https://acme.example/billing?tab=card");
+    // A caller that does not send the fields leaves them alone.
+    await save();
+    expect(stored()).toBe("https://acme.example/billing?tab=card");
+    expect(replyToRow()).toBe(REPLY);
+
+    for (const bad of [
+      "http://acme.example/billing",
+      "javascript:alert(1)",
+      "acme.example/billing",
+      "https://localhost/billing",
+      "https://127.0.0.1/billing",
+      "https://2130706433/billing",
+      "https://[::1]/billing",
+      "https://app.localhost/billing",
+      "https://user:pass@acme.example/",
+      "https://acme.example:8443/",
+      `https://acme.example/${"a".repeat(500)}`,
+    ]) {
+      const res = await save(bad);
+      expect(res, bad).toMatchObject({
+        ok: false,
+        error: expect.stringMatching(/^Update payment page/),
+      });
+    }
+    expect(stored()).toBe("https://acme.example/billing?tab=card");
+
+    const row = await queryRunnableStep(db as never, ACCOUNT, "step_1");
+    expect(toEmailContext(row!).updatePageUrl).toBe("https://acme.example/billing?tab=card");
+
+    await save("");
+    expect(stored()).toBeNull();
+  });
 });

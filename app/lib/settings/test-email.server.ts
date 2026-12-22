@@ -11,6 +11,7 @@ import { getPrimarySenderConnection } from "~/lib/settings/queries.server";
 // mints no card-update token or tracked click.
 
 const SAMPLE_AMOUNT_FORMATTED = "$99.00";
+const SAMPLE_PURCHASE = "Pro Plan";
 const SAMPLE_DECLINE_CATEGORY = "soft";
 const SAMPLE_CUSTOMER_NAME = "Alex";
 /** The step the sample is: the first recovery email a customer gets. */
@@ -33,6 +34,7 @@ function buildTestEmailCopy(
     merchantName: senderName ?? "your subscription",
     declineCategory: SAMPLE_DECLINE_CATEGORY,
     amountFormatted: SAMPLE_AMOUNT_FORMATTED,
+    purchase: SAMPLE_PURCHASE,
     updateUrl: `${baseUrl}/settings/email`,
     stepType: SAMPLE_STEP,
     customerName: SAMPLE_CUSTOMER_NAME,

@@ -110,6 +110,8 @@ export interface IntakeBatchInput {
   subscriptionId: string | null;
   customerEmail: string;
   customerName: string | null;
+  /** What was bought, as the customer's emails name it (recovery/purchase.ts); null when Stripe holds no name. */
+  purchase: string | null;
   amountCents: number;
   currency: string;
   declineCode: string | null;
@@ -156,6 +158,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
     subscriptionId: input.subscriptionId,
     customerEmail: input.customerEmail,
     customerName: input.customerName,
+    planName: input.purchase,
     amountCents: input.amountCents,
     currency: input.currency,
     declineCode: input.declineCode,
@@ -195,8 +198,9 @@ export interface SequenceStartBatchInput {
   /** THE SCHEDULE ANCHOR: when Stripe gave up, not when the payment first failed. */
   startedAt: Date;
   billingPeriod: BillingPeriod | null;
-  /** Written only when known, so a promotion never erases the code intake stored. */
+  /** Written only when known, so a promotion never erases what intake stored. */
   declineCode?: string | null;
+  purchase?: string | null;
   /** Fresh charge facts from the final attempt, written when read. */
   chargeFacts?: ChargeFacts | null;
 }
@@ -214,6 +218,7 @@ export function buildSequenceStartBatch(db: Db, input: SequenceStartBatchInput):
       status: FAILED_PAYMENT_STATUS_ACTIVE,
       declineCategory: input.declineCategory,
       ...(input.declineCode ? { declineCode: input.declineCode } : {}),
+      ...(input.purchase ? { planName: input.purchase } : {}),
       ...input.chargeFacts,
     })
     .where(

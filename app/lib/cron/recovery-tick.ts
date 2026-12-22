@@ -54,7 +54,7 @@ export const FAILED_STEP_IDS_IN_MESSAGE = 5;
 export interface RecoveryTickDeps {
   query: (env: Env, now: Date) => Promise<DueStepRow[]>;
   runRetry: (env: Env, ctx: RetryStepContext) => Promise<{ recovered: boolean }>;
-  runEmail: (env: Env, ctx: EmailStepContext) => Promise<unknown>;
+  runEmail: (env: Env, ctx: EmailStepContext) => Promise<{ coveredStepIds?: readonly string[] }>;
   /** Whether this email step is not sent this tick. Default: the one-time payment check, which writes whenever it
    *  answers true, so a held step is never selected unchanged again. */
   holdEmail: (env: Env, row: DueStepRow, now: Date) => Promise<boolean>;
@@ -168,7 +168,10 @@ export async function runRecoveryTick(
 
   const now = new Date();
   const due = await query(env, now);
-  const chosen = chooseStepsPerPayment(due);
+  // Retries first, so an email lists only what is still owed after them.
+  const picked = chooseStepsPerPayment(due);
+  const isRetry = (row: DueStepRow) => stepAction(row.stepType) === "retry";
+  const chosen = [...picked.filter(isRetry), ...picked.filter((row) => !isRetry(row))];
   const tally: TickTally = {
     due: due.length,
     chosen: chosen.length,
@@ -192,7 +195,14 @@ export async function runRecoveryTick(
     message: string;
   }[] = [];
 
+  // Emails this run did not send because an earlier one carried their payment (due-together.ts).
+  const covered = new Set<string>();
+
   for (const row of chosen) {
+    if (covered.has(row.stepId)) {
+      tally.skipped += 1;
+      continue;
+    }
     // Per step, so the brake or a disabled tick stops this run.
     const guards = await checkGuards(env, row.accountId);
     if (!guards.tickEnabled) {
@@ -234,7 +244,8 @@ export async function runRecoveryTick(
           tally.skipped += 1;
           continue;
         }
-        await runEmail(env, { ...toEmailContext(row), cronRunId });
+        const sent = await runEmail(env, { ...toEmailContext(row), cronRunId });
+        for (const stepId of sent.coveredStepIds ?? []) covered.add(stepId);
         tally.emails += 1;
       } else {
         tally.skipped += 1; // unknown step type (e.g. the card_update signal row)

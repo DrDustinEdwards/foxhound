@@ -213,7 +213,21 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "p",
           body: [
             { strong: "What happens when a customer saves a new card?" },
-            " Foxhound charges it for the failed payment at once, whatever the decline was, whether the customer saved it on Foxhound's card page or in Stripe's billing portal, and for thirty days after a sequence has run out. A payment Stripe is still retrying is left to Stripe.",
+            " Foxhound charges it for the failed payment at once, whatever the decline was, whether the customer saved it on Foxhound's card page, in Stripe's billing portal or on your own page, and for thirty days after a sequence has run out. A payment Stripe is still retrying is left to Stripe.",
+          ],
+        },
+        {
+          kind: "p",
+          body: [
+            { strong: "What if a customer has several failed payments?" },
+            " One email asks for all of them. When a customer owes you for more than one invoice, the first email due names every one and the total, and takes the place of the other payments' next emails when those were due within three days. An email you edited yourself is still sent. Each payment keeps its own timeline, and one-time payments are never combined.",
+          ],
+        },
+        {
+          kind: "p",
+          body: [
+            { strong: "What if I delete a customer in Stripe?" },
+            " Foxhound stops their emails and retries and removes their name, email and the text of the emails it sent them. It keeps the payments' amounts, dates and Stripe ids, any unsubscribe or bounce, and your dispute records.",
           ],
         },
         {
@@ -342,7 +356,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         {
           kind: "note",
-          body: "Suppression is per address and it holds. It exists so a customer who asked to stop hearing from you is not mailed again by a later sequence.",
+          body: "An unsubscribe is between that customer and you, and it holds: no later sequence of yours mails them again, and other businesses' emails to them are not affected. An address that hard-bounced or reported spam is never mailed again by anyone on Foxhound.",
         },
         { kind: "h3", text: "Recovery rate seems low" },
         {

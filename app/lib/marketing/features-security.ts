@@ -46,7 +46,7 @@ export function securitySection(): FeatureSection {
       {
         name: "CAN-SPAM compliance",
         description:
-          "List-Unsubscribe headers, signed unsubscribe tokens, a suppression list, and a physical address in all commercial emails. A send without one is refused.",
+          "List-Unsubscribe headers, signed unsubscribe tokens, opt-outs honored per business, and a physical address in all commercial emails. A send without one is refused.",
         product: "Platform",
       },
       {

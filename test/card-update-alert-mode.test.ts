@@ -207,7 +207,7 @@ describe("the failed-payment mode", () => {
   it("still reports a resolved payment as resolved", async () => {
     seedFailedPayment("fp_1", "recovered");
     const token = await signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
-    expect(await load(token)).toEqual({ state: "resolved" });
+    expect(await load(token)).toEqual({ state: "resolved", merchantName: "Acme" });
   });
 });
 

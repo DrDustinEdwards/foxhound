@@ -108,9 +108,11 @@ interface SenderSettingsInput {
   senderName: string | null;
   /** `reply_to_email`. */
   replyToEmail?: string | null;
+  /** `update_page_url`. */
+  updatePageUrl?: string | null;
 }
 
-/** Writes `sender_name`, and `reply_to_email` when the input carries it, and NOTHING ELSE. */
+/** Writes `sender_name`, and `reply_to_email` and `update_page_url` when the input carries them, and NOTHING ELSE. */
 export function buildSenderSettingsUpdate(
   db: Db,
   accountId: string,
@@ -119,11 +121,12 @@ export function buildSenderSettingsUpdate(
 ) {
   return db
     .update(stripeConnections)
-    .set(
-      input.replyToEmail === undefined
-        ? { senderName: input.senderName }
-        : { senderName: input.senderName, replyToEmail: input.replyToEmail },
-    )
+    .set({
+      senderName: input.senderName,
+      // Drizzle leaves an undefined column out of the SET.
+      replyToEmail: input.replyToEmail,
+      updatePageUrl: input.updatePageUrl,
+    })
     .where(ownConnection(accountId, connectionId));
 }
 

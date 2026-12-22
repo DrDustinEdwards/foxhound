@@ -7,7 +7,7 @@ governed by `SCHEMA.md` in Capsid (namespace `foxhound`).
 
 | Path                    | What                                                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/db/schema/`        | The Drizzle SQLite schema, one file per area (54 tables; Better Auth's 6 more are in `app/db/auth-schema.ts`, 60 in all). Single source of table definitions. |
+| `app/db/schema/`        | The Drizzle SQLite schema, one file per area (56 tables; Better Auth's 6 more are in `app/db/auth-schema.ts`, 62 in all). Single source of table definitions. |
 | `app/db/client.ts`      | `getDb(env)` -> typed Drizzle client bound to the `DB` D1 binding.                                                                                            |
 | `app/db/scope.ts`       | Account-scoping helpers (`byAccount`, `byAccountActive`).                                                                                                     |
 | `app/db/billable.ts`    | THE billable-recovery predicate (`getBillableRecoveries`). No phase reimplements it.                                                                          |

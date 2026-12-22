@@ -28,6 +28,8 @@ export type WebhookIntent =
        *  emails with a link to pay. */
       paymentKind: PaymentKind;
       billingPeriod: BillingPeriod | null;
+      /** What the invoice's own lines say was bought (failed_payments.plan_name). */
+      purchase: string | null;
     }
   | {
       /** payment_intent.payment_failed: a payment failed. Whether it is a one-time payment (no invoice behind it)
@@ -63,6 +65,7 @@ export type WebhookIntent =
       kind: "stripe_gave_up";
       invoiceId: string;
       billingPeriod: BillingPeriod | null;
+      purchase: string | null;
     }
   | {
       /** invoice.voided: can never be paid, so a live recovery stops. */
@@ -114,6 +117,13 @@ export type WebhookIntent =
       funds: DisputeFundsMovement[];
     } & DisputeLiveFields)
   | { kind: "dispute_funds"; stripeDisputeId: string; funds: DisputeFundsMovement[] }
+  | {
+      /** customer.deleted: the merchant deleted the customer, whose emails stop and whose personal data goes. */
+      kind: "customer_deleted";
+      customerId: string;
+      customerEmail: string | null;
+      customerName: string | null;
+    }
   | {
       kind: "winback_start";
       subscriptionId: string;

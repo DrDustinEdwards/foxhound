@@ -11,8 +11,11 @@ import "~/site-header.css";
 
 import { Header } from "~/components/header";
 import { Wordmark } from "~/components/wordmark";
+import { eq } from "drizzle-orm";
+import { accounts, getDb, stripeConnections } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { RATE_LIMIT_UNSUBSCRIBE } from "~/lib/http/rate-limit-buckets";
+import { primaryConnectionValue, senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { recordDigestUnsubscribe, recordUnsubscribe } from "~/lib/email/suppression";
 import {
   verifyUnsubscribeToken,
@@ -37,8 +40,8 @@ export const headers = () => PRIVATE_PAGE_HEADERS;
 
 // CAN-SPAM one-click unsubscribe (/u/:token), also the RFC 8058 List-Unsubscribe-Post target (send.ts). The signed
 // token (app/lib/email/unsubscribe-token.ts) is verified before anything runs, so a tampered link renders "invalid",
-// never a stack trace. A valid one writes an idempotent, account-scoped email_suppressions row that every later send
-// is gated on (dispatch.ts).
+// never a stack trace. A valid one writes one email_opt_outs row for the token's account, which every later send
+// from that account is gated on (dispatch.ts); no other merchant's mail is touched, so the page names whose it stops.
 // ONLY A POST WRITES. A GET verifies the token and shows a confirm button: mail security scanners and link previews fetch every link in a message, and a write on GET unsubscribed customers who never clicked. The button posts back to this URL; so does a mail client's RFC 8058 one-click request.
 // No auth: the visitor is a merchant's customer. Account scope comes from the signed token, never a query param.
 
@@ -60,23 +63,39 @@ export const middleware: Route.MiddlewareFunction[] = [
 
 type LoaderState =
   | { state: "invalid" }
-  | { state: "confirm" }
+  // `sender` is the merchant whose emails stop; null for a digest link, or an account with no name.
+  | { state: "confirm"; sender: string | null }
   | { state: "changed" }
-  | { state: "done" }
-  | { state: "already"; email: string };
+  | { state: "done"; sender: string | null }
+  | { state: "already"; email: string; sender: string | null };
 
-/** Follow one valid link. A customer token suppresses the address. A digest token switches off that account's weekly digest and writes no suppression row, so the merchant's notices and every other account sharing the address carry on; "changed" when the account no longer mails the digest to that address. */
-async function follow(
-  env: Env,
-  payload: UnsubscribeTokenPayload,
-  token: string,
-): Promise<LoaderState> {
+/** Follow one valid link. A customer token opts the address out of that merchant's email. A digest token switches off that account's weekly digest and writes no opt-out, so the merchant's notices carry on; "changed" when the account no longer mails the digest to that address. */
+async function follow(env: Env, payload: UnsubscribeTokenPayload): Promise<LoaderState> {
   const outcome =
     payload.list === "digest"
       ? await recordDigestUnsubscribe(env, payload)
-      : await recordUnsubscribe(env, payload, token);
+      : await recordUnsubscribe(env, payload);
   if (outcome === "changed") return { state: "changed" };
-  return outcome === "already" ? { state: "already", email: payload.email } : { state: "done" };
+  const sender = await senderOf(env, payload);
+  return outcome === "already"
+    ? { state: "already", email: payload.email, sender }
+    : { state: "done", sender };
+}
+
+/** The merchant's name, as the emails this link came in are signed. */
+async function senderOf(env: Env, payload: UnsubscribeTokenPayload): Promise<string | null> {
+  if (payload.list === "digest") return null;
+  const [row] = await getDb(env)
+    .select({
+      name: senderNameOrAccountName(
+        primaryConnectionValue<string>(stripeConnections.senderName, accounts.id),
+        accounts.name,
+      ),
+    })
+    .from(accounts)
+    .where(eq(accounts.id, payload.accountId))
+    .limit(1);
+  return row?.name ?? null;
 }
 
 // GET: verify the link and offer the confirm button. Writes nothing, so a
@@ -84,13 +103,15 @@ async function follow(
 export async function loader({ params, context }: Route.LoaderArgs): Promise<LoaderState> {
   const { env } = context.get(cloudflareContext);
   const payload = await verifyUnsubscribeToken(env, params.token);
-  return payload ? { state: "confirm" } : { state: "invalid" };
+  return payload
+    ? { state: "confirm", sender: await senderOf(env, payload) }
+    : { state: "invalid" };
 }
 
 /** The confirm button's field, which tells the page's own POST from a mail client's. */
 const CONFIRM_FIELD = "confirm";
 
-// POST: the page's confirm button, or the RFC 8058 one-click List-Unsubscribe-Post request. Both write the suppression. The button gets the page's outcome back; a mail client only needs a 200 and no page, whether the token was good or not, so token validity never leaks to it. The first confirm reads "unsubscribed", any later one (or one for an address a bounce already suppressed) "already unsubscribed".
+// POST: the page's confirm button, or the RFC 8058 one-click List-Unsubscribe-Post request. Both write the opt-out. The button gets the page's outcome back; a mail client only needs a 200 and no page, whether the token was good or not, so token validity never leaks to it. The first confirm reads "unsubscribed", any later one "already unsubscribed".
 export async function action({
   params,
   context,
@@ -101,7 +122,7 @@ export async function action({
   const fromPage =
     (await readForm(request, BODY_MAX_BYTES).catch(() => null))?.get(CONFIRM_FIELD) === "1";
   const payload = await verifyUnsubscribeToken(env, token);
-  const outcome: LoaderState = payload ? await follow(env, payload, token) : { state: "invalid" };
+  const outcome: LoaderState = payload ? await follow(env, payload) : { state: "invalid" };
   return fromPage ? outcome : new Response(null, { status: 200 });
 }
 
@@ -112,11 +133,17 @@ function message(data: LoaderState): string {
     case "changed":
       return "This unsubscribe link is invalid or has expired.";
     case "confirm":
-      return "Confirm to stop receiving these emails.";
+      return data.sender
+        ? `Confirm to stop receiving these emails from ${data.sender}.`
+        : "Confirm to stop receiving these emails.";
     case "already":
-      return `${data.email} is already unsubscribed.`;
+      return data.sender
+        ? `${data.email} is already unsubscribed from ${data.sender}.`
+        : `${data.email} is already unsubscribed.`;
     case "done":
-      return "You've been unsubscribed. You won't receive any more recovery emails.";
+      return data.sender
+        ? `You've been unsubscribed. You won't receive any more of these emails from ${data.sender}.`
+        : "You've been unsubscribed. You won't receive any more of these emails.";
   }
 }
 

@@ -2,11 +2,8 @@ import { oauthConnection } from "./helpers/connection";
 import type Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 
-import {
-  buildEngagementUrls,
-  executeEmailStep,
-  type EmailStepContext,
-} from "~/lib/engine/execute-step";
+import { buildEngagementUrls } from "~/lib/engine/engagement-urls";
+import { executeEmailStep, type EmailStepContext } from "~/lib/engine/execute-step";
 import {
   executeRetryStep,
   payInvoiceWithClient,
@@ -177,6 +174,7 @@ describe("email executor: orchestration + failure isolation", () => {
       usedTemplate: false,
       templateReason: null,
       suppressed: false,
+      coveredStepIds: [],
     });
     expect(persistedResult).toBe("email_sent");
   });
@@ -197,5 +195,55 @@ describe("email executor: orchestration + failure isolation", () => {
     // attemptCount 0 -> transient failure reschedules (not terminal yet).
     expect(patchResult).toBeNull();
     expect(nextRetry).not.toBeNull();
+  });
+});
+
+describe("email executor: the merchant's own card page", () => {
+  const page = "https://acme.example/billing";
+  const run = async (over: Partial<EmailStepContext>, generate?: (url: string) => string) => {
+    const sent: string[] = [];
+    await executeEmailStep(env, emailCtx(over), {
+      generate: async (_env, url) => ({ subject: "Quick note", bodyHtml: generate?.(url) ?? "" }),
+      send: async (_env, job) => {
+        sent.push((job as { bodyHtml: string }).bodyHtml);
+        return { status: "sent" } as never;
+      },
+      persistPatch: async () => {},
+    });
+    return sent[0];
+  };
+  const opens = async (body: string) => {
+    const [, token] = /\/e\/c\/([^"]+)"/.exec(body) ?? [];
+    return verifyEngagementToken(env, token);
+  };
+  const none = { customBody: null, cachedSubject: null, cachedBodyHtml: null };
+
+  it("is where the email's tracked link goes, so a click is still this step's", async () => {
+    const link = (url: string) => `<p>Hi,</p><p><a href="${url}">Update your card</a></p>`;
+    expect(await opens(await run({ updatePageUrl: page, cached: none }, link))).toMatchObject({
+      kind: "click",
+      stepId: "step_e",
+      url: page,
+    });
+  });
+
+  it("a retry reuses copy that links the page, and replaces copy that links an address set before", async () => {
+    const minted = async (updatePageUrl: string) => {
+      const urls = await buildEngagementUrls(env, emailCtx({ updatePageUrl }), env.BETTER_AUTH_URL);
+      return `<p>Stored copy.</p><p><a href="${urls.clickTrackedUpdateUrl}">Update</a></p>`;
+    };
+    const cachedWith = async (url: string) => ({
+      customBody: null,
+      cachedSubject: "Subject",
+      cachedBodyHtml: await minted(url),
+    });
+    const same = await run({ updatePageUrl: page, cached: await cachedWith(page) });
+    expect(same).toContain("Stored copy.");
+    const old = await run({
+      updatePageUrl: page,
+      cached: await cachedWith("https://old.example/billing"),
+    });
+    expect(old).not.toContain("Stored copy.");
+    expect((await opens(old))?.url).toBe(page);
   });
 });

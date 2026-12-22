@@ -1,13 +1,21 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, eq, exists, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
-import { accounts, getDb, emailSends, emailSuppressions, stripeConnections } from "~/db";
+import {
+  accounts,
+  getDb,
+  emailOptOuts,
+  emailSends,
+  emailSuppressions,
+  stripeConnections,
+} from "~/db";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 
 import { redact } from "@dustinedwards/site-runtime/email";
 import { sendJobEmail } from "./send";
+import { accountsOfSameMerchant, suppressionAccount } from "./suppression";
 import type { OutboundEmailJob } from "./types";
 
 // Email dispatch: suppression and live-send gates -> send claim -> send -> email_sends log. Callers send
@@ -230,8 +238,12 @@ function connectionsInMode(db: Db, livemode: boolean) {
 
 type GatedJob = Pick<OutboundEmailJob, "to" | "accountId">;
 
+/** One address as one account may not write to it. */
+const optOutKey = (accountId: string, email: string) => `${accountId}:${email.toLowerCase()}`;
+
 /**
- * The two gates processEmailJob passes before the provider is called: the address is not suppressed
+ * The two gates processEmailJob passes before the provider is called: the address is not suppressed,
+ * for everyone or by an opt-out from this account (a job with no account meets only the first kind),
  * and the account has live sends on. `read` loads them for a set of jobs in one D1 batch, so a loop of
  * N mails reads once; a suppression written mid-batch is honored from the next batch. Asking about an
  * address or account the read did not cover throws. Live sends fail closed: a missing account or a job
@@ -241,18 +253,23 @@ type GatedJob = Pick<OutboundEmailJob, "to" | "accountId">;
 export class SendGates {
   readonly #emails: ReadonlySet<string>;
   readonly #accounts: ReadonlySet<string>;
+  /** Addresses no account may write to, lowercase. */
   readonly #suppressed: ReadonlySet<string>;
+  /** optOutKey of each opt-out. */
+  readonly #optedOut: ReadonlySet<string>;
   readonly #live: ReadonlySet<string>;
 
   private constructor(
     emails: ReadonlySet<string>,
     accountIds: ReadonlySet<string>,
     suppressed: ReadonlySet<string>,
+    optedOut: ReadonlySet<string>,
     live: ReadonlySet<string>,
   ) {
     this.#emails = emails;
     this.#accounts = accountIds;
     this.#suppressed = suppressed;
+    this.#optedOut = optedOut;
     this.#live = live;
   }
 
@@ -262,9 +279,12 @@ export class SendGates {
     const emails = new Set(jobs.map((j) => j.to));
     const lowered = [...emails].map((e) => e.toLowerCase());
     const accountIds = new Set(jobs.flatMap((j) => (j.accountId ? [j.accountId] : [])));
-    const [suppressed, live] = await db.batch([
+    const [suppressed, optedOut, live] = await db.batch([
       db
-        .select({ email: sql<string>`lower(${emailSuppressions.email})` })
+        .select({
+          email: sql<string>`lower(${emailSuppressions.email})`,
+          accountId: suppressionAccount,
+        })
         .from(emailSuppressions)
         .where(
           and(
@@ -273,6 +293,17 @@ export class SendGates {
             isNotNull(emailSuppressions.suppressedAt),
           ),
         ),
+      db
+        .select({ email: emailOptOuts.email, accountId: accounts.id })
+        .from(accounts)
+        .innerJoin(
+          emailOptOuts,
+          or(
+            eq(emailOptOuts.accountId, accounts.id),
+            inArray(emailOptOuts.accountId, accountsOfSameMerchant(db, accounts.id)),
+          ),
+        )
+        .where(and(inList(accounts.id, [...accountIds]), inList(emailOptOuts.email, lowered))),
       db
         .select({ id: accounts.id })
         .from(accounts)
@@ -289,14 +320,22 @@ export class SendGates {
     return new SendGates(
       emails,
       accountIds,
-      new Set(suppressed.map((r) => r.email)),
+      new Set(suppressed.filter((r) => r.accountId === null).map((r) => r.email)),
+      new Set(
+        [...suppressed, ...optedOut].flatMap((r) =>
+          r.accountId ? [optOutKey(r.accountId, r.email)] : [],
+        ),
+      ),
       new Set(live.map((r) => r.id)),
     );
   }
 
   suppressed(job: GatedJob): boolean {
     if (!this.#emails.has(job.to)) throw new Error("SendGates: this address was not read");
-    return this.#suppressed.has(job.to.toLowerCase());
+    return (
+      this.#suppressed.has(job.to.toLowerCase()) ||
+      (job.accountId !== null && this.#optedOut.has(optOutKey(job.accountId, job.to)))
+    );
   }
 
   liveSends(job: GatedJob): boolean {

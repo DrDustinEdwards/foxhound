@@ -41,7 +41,7 @@ function updateLink(label: string): string {
  * that category's schedule (app/lib/recovery/schedule.ts RECOVERY_SCHEDULES),
  * so the copy escalates the way the cadence does: an early note that assumes a
  * bank hiccup, a middle reminder that asks for an action, and a last send that
- * states the consequence plainly.
+ * says it is the last. None warns of losing the account, as no real one does.
  */
 type StepCopyBuilder = (ctx: DemoEmailContext) => DemoEmailCopy;
 
@@ -63,7 +63,7 @@ const SOFT: Record<string, StepCopyBuilder> = {
   })),
   email_day3: mail((c) => ({
     subject: `Still cannot process your payment`,
-    body: `<p>We have tried your card a couple of times and it is still being declined. Nothing has changed on your account yet, and ${planPhrase(c.planName)} is still active.</p><p>The quickest fix is to ${updateLink("add a working payment method")}. It takes about a minute.</p>`,
+    body: `<p>We have tried your card a couple of times and it is still being declined. The payment is for ${planPhrase(c.planName)}.</p><p>The quickest fix is to ${updateLink("add a working payment method")}. It takes about a minute.</p>`,
   })),
   email_day7: mail((c) => ({
     subject: `Your account needs a payment method`,
@@ -71,11 +71,11 @@ const SOFT: Record<string, StepCopyBuilder> = {
   })),
   email_day14: mail((c) => ({
     subject: `Action needed on ${planPhrase(c.planName)}`,
-    body: `<p>We have not been able to collect <strong>${formatMoney(c.amountCents, c.currency)}</strong> for two weeks. We would rather not interrupt your access, so this is a nudge before anything changes.</p><p>${updateLink("Add a payment method")} to keep everything running.</p>`,
+    body: `<p>We have not been able to collect <strong>${formatMoney(c.amountCents, c.currency)}</strong> for two weeks. Most of the time a different card settles it.</p><p>${updateLink("Add a payment method")} when you have a minute.</p>`,
   })),
   email_day30: mail((c) => ({
-    subject: `Last notice before your subscription ends`,
-    body: `<p>This is the last reminder about the unpaid <strong>${formatMoney(c.amountCents, c.currency)}</strong> on ${planPhrase(c.planName)}. Without a working payment method we will close the subscription, and you will lose access to your data after the usual retention window.</p><p>If you want to keep it, ${updateLink("update your payment method")}. If you would rather stop, no action is needed and nothing further will be charged.</p>`,
+    subject: `Last reminder about your payment`,
+    body: `<p>This is the last reminder about the unpaid <strong>${formatMoney(c.amountCents, c.currency)}</strong> on ${planPhrase(c.planName)}. You can still settle it by ${updateLink("updating your payment method")}.</p>`,
   })),
 };
 
@@ -90,11 +90,11 @@ const NETWORK: Record<string, StepCopyBuilder> = {
   })),
   email_day14: mail((c) => ({
     subject: `Action needed on ${planPhrase(c.planName)}`,
-    body: `<p>We still cannot collect <strong>${formatMoney(c.amountCents, c.currency)}</strong>. Your subscription is active for now, but we cannot leave it unpaid indefinitely.</p><p>${updateLink("Add a working payment method")} to avoid an interruption.</p>`,
+    body: `<p>We still cannot collect <strong>${formatMoney(c.amountCents, c.currency)}</strong>. The connection to your bank has not come back on its own.</p><p>${updateLink("Add a working payment method")} to settle it.</p>`,
   })),
   email_day30: mail((c) => ({
-    subject: `Last notice before your subscription ends`,
-    body: `<p>After a month of failed attempts on <strong>${formatMoney(c.amountCents, c.currency)}</strong>, we are going to close ${planPhrase(c.planName)} unless we hear from you.</p><p>${updateLink("Update your payment method")} to keep your account open.</p>`,
+    subject: `Last reminder about your payment`,
+    body: `<p>After a month of failed attempts on <strong>${formatMoney(c.amountCents, c.currency)}</strong>, this is our last reminder about ${planPhrase(c.planName)}.</p><p>${updateLink("Update your payment method")} if you still want to settle it.</p>`,
   })),
 };
 
@@ -109,15 +109,15 @@ const EXPIRED: Record<string, StepCopyBuilder> = {
   })),
   email_day7: mail((c) => ({
     subject: `Your subscription needs a current card`,
-    body: `<p>A week has passed and the card on ${planPhrase(c.planName)} is still expired. Your access has not changed yet.</p><p>${updateLink("Update your card")} to settle the <strong>${formatMoney(c.amountCents, c.currency)}</strong> balance.</p>`,
+    body: `<p>A week has passed and the card on ${planPhrase(c.planName)} is still expired.</p><p>${updateLink("Update your card")} to settle the <strong>${formatMoney(c.amountCents, c.currency)}</strong> balance.</p>`,
   })),
   email_day14: mail((c) => ({
     subject: `Action needed on ${planPhrase(c.planName)}`,
-    body: `<p>We have been unable to charge an expired card for two weeks. We would rather not close ${planPhrase(c.planName)} over something this small.</p><p>${updateLink("Add a current card")} and everything picks up where it left off.</p>`,
+    body: `<p>We have been unable to charge an expired card for two weeks. The payment for ${planPhrase(c.planName)} is still waiting on a new card.</p><p>${updateLink("Add a current card")} to settle it.</p>`,
   })),
   email_day30: mail((c) => ({
-    subject: `Last notice before your subscription ends`,
-    body: `<p>The card on your account expired a month ago and <strong>${formatMoney(c.amountCents, c.currency)}</strong> is still unpaid. Unless a current card is added, we will close ${planPhrase(c.planName)}.</p><p>${updateLink("Update your card")} if you want to keep it.</p>`,
+    subject: `Last reminder about your payment`,
+    body: `<p>The card on your account expired a month ago and <strong>${formatMoney(c.amountCents, c.currency)}</strong> is still unpaid for ${planPhrase(c.planName)}. This is our last reminder.</p><p>${updateLink("Update your card")} if you still want to settle it.</p>`,
   })),
 };
 
@@ -136,11 +136,11 @@ const FRAUD: Record<string, StepCopyBuilder> = {
   })),
   email_day14: mail((c) => ({
     subject: `Action needed on ${planPhrase(c.planName)}`,
-    body: `<p>We have not been able to collect <strong>${formatMoney(c.amountCents, c.currency)}</strong> for two weeks because of the block on your card.</p><p>${updateLink("Add a payment method")} to keep your subscription active.</p>`,
+    body: `<p>We have not been able to collect <strong>${formatMoney(c.amountCents, c.currency)}</strong> for two weeks because of the block on your card.</p><p>${updateLink("Add a payment method")} to settle it.</p>`,
   })),
   email_day30: mail((c) => ({
-    subject: `Last notice before your subscription ends`,
-    body: `<p>The <strong>${formatMoney(c.amountCents, c.currency)}</strong> charge on ${planPhrase(c.planName)} has been blocked for a month. Without a working payment method we will close the subscription.</p><p>${updateLink("Update your payment method")} if you want to keep it open.</p>`,
+    subject: `Last reminder about your payment`,
+    body: `<p>The <strong>${formatMoney(c.amountCents, c.currency)}</strong> charge on ${planPhrase(c.planName)} has been blocked for a month. This is our last reminder about it.</p><p>${updateLink("Update your payment method")} if you still want to settle it.</p>`,
   })),
 };
 
@@ -149,7 +149,7 @@ const FRAUD: Record<string, StepCopyBuilder> = {
 // quiet. No cadence, no chasing.
 const REVOKED: Record<string, StepCopyBuilder> = {
   email_revoked: mail((c) => ({
-    subject: `Your subscription payment was canceled`,
+    subject: `Your payment authorization was withdrawn`,
     body: `<p>Your bank tells us the authorization for ${planPhrase(c.planName)} has been withdrawn, so we will not attempt any further charges. The outstanding amount is <strong>${formatMoney(c.amountCents, c.currency)}</strong>.</p><p>If that was deliberate, there is nothing more to do and you will not hear from us about it again. If it was not, you can ${updateLink("add a new payment method")} to carry on.</p>`,
   })),
 };
@@ -168,15 +168,15 @@ const UNKNOWN: Record<string, StepCopyBuilder> = {
   })),
   email_day7: mail((c) => ({
     subject: `Your subscription needs a working payment method`,
-    body: `<p>A week on, the payment for ${planPhrase(c.planName)} is still being declined without explanation. Your access has not changed.</p><p>${updateLink("Update your payment details")} when you can.</p>`,
+    body: `<p>A week on, the payment for ${planPhrase(c.planName)} is still being declined without explanation.</p><p>${updateLink("Update your payment details")} when you can.</p>`,
   })),
   email_day14: mail((c) => ({
     subject: `Action needed on ${planPhrase(c.planName)}`,
-    body: `<p>Two weeks of declines on <strong>${formatMoney(c.amountCents, c.currency)}</strong>, with no reason given by the bank. We would rather fix this than close your account.</p><p>${updateLink("Add a payment method")} to keep things running.</p>`,
+    body: `<p>Two weeks of declines on <strong>${formatMoney(c.amountCents, c.currency)}</strong>, with no reason given by the bank. A different card is the most reliable fix.</p><p>${updateLink("Add a payment method")} to settle it.</p>`,
   })),
   email_day30: mail((c) => ({
-    subject: `Last notice before your subscription ends`,
-    body: `<p>We have been unable to collect <strong>${formatMoney(c.amountCents, c.currency)}</strong> on ${planPhrase(c.planName)} for a month. Unless a working payment method is added, we will close the subscription.</p><p>${updateLink("Update your payment method")} if you want to keep it.</p>`,
+    subject: `Last reminder about your payment`,
+    body: `<p>We have been unable to collect <strong>${formatMoney(c.amountCents, c.currency)}</strong> on ${planPhrase(c.planName)} for a month. This is our last reminder about it.</p><p>${updateLink("Update your payment method")} if you still want to settle it.</p>`,
   })),
 };
 

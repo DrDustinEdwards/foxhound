@@ -79,6 +79,10 @@ export const EMAIL_SKIPPED_UNCONFIRMED = "email_skipped_unconfirmed";
 /** A Checkout payment's emails ended: the checkout expired and nothing is left to send the customer back to. */
 export const EMAIL_SKIPPED_CHECKOUT_CLOSED = "email_skipped_checkout_closed";
 
+/** Not sent, because the customer was asked for this payment in another payment's email (cron/due-together.ts). That
+ *  email is the one counted as sent; its opens and clicks are stamped on this step too. */
+export const EMAIL_COVERED = "email_covered";
+
 /** Why a failed one-time payment's emails never started, kept as the result of the steps it would have had. Its
  *  recipient is whatever the payer typed, so these are the guards against mailing a stranger. */
 export const EMAIL_SKIPPED_BLOCKED = "email_skipped_blocked";
@@ -92,12 +96,13 @@ export const NOT_STARTED_RESULTS: string[] = [
   EMAIL_SKIPPED_ACCOUNT_LIMIT,
 ];
 
-/** What an executed step's result reads when it did nothing: it was canceled, its send failed, or it was held
+/** What an executed step's result reads when it did nothing: it was canceled, its send failed, another email covered it, or it was held
  *  because the account's customer emails are off (every test account's are) or because of a one-time payment guard.
  *  No count of emails sent includes one. */
 export const NO_EFFECT_RESULTS: string[] = [
   "cancelled",
   "email_failed",
+  EMAIL_COVERED,
   EMAIL_SKIPPED_SENDS_OFF,
   EMAIL_SKIPPED_ONE_TIME_OFF,
   EMAIL_SKIPPED_UNCONFIRMED,

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { getDb, engagementEvents, recoverySteps } from "~/db";
@@ -20,6 +20,11 @@ import type { EngagementTokenPayload } from "./token";
 // Both recorders require an `EngagementSource` and write NOTHING when it is automated: required (not
 // defaulting to human) so a new caller fails to compile, and enforced here at the write so no caller
 // can route around ./agents.ts.
+
+/** The steps an email's open or click is stamped on: its own, and those of the payments it listed
+ *  (cron/due-together.ts), so each payment the customer was asked for has its own signal. */
+const stepsOfEmail = (stepId: string) =>
+  or(eq(recoverySteps.id, stepId), eq(recoverySteps.sentWithStepId, stepId));
 
 function buildEngagementInsert(
   db: Db,
@@ -78,7 +83,7 @@ function buildOpenStamp(db: Db, stepId: string, now: Date) {
         else ${recoverySteps.timeToOpenMinutes}
       end`,
     })
-    .where(eq(recoverySteps.id, stepId));
+    .where(stepsOfEmail(stepId));
 }
 
 /**
@@ -107,7 +112,7 @@ function buildClickStamp(db: Db, stepId: string, now: Date) {
         else ${recoverySteps.clickSuspectReason}
       end`,
     })
-    .where(eq(recoverySteps.id, stepId));
+    .where(stepsOfEmail(stepId));
 }
 
 /** Mark a step's click suspect because the honeypot link was fetched. Unconditional on clicked_at (fetch
@@ -116,7 +121,7 @@ function buildHoneypotStamp(db: Db, stepId: string) {
   return db
     .update(recoverySteps)
     .set({ clickSuspectReason: CLICK_SUSPECT_HONEYPOT })
-    .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.clickSuspectReason)));
+    .where(and(stepsOfEmail(stepId), isNull(recoverySteps.clickSuspectReason)));
 }
 
 export const recordOpen = humanOnly(async (env, payload) => {

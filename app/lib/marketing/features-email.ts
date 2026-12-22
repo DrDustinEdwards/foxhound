@@ -63,7 +63,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       {
         name: "Email suppression",
         description:
-          "The suppression list is checked before every send. Addresses that hard-bounced, marked an email as spam, or unsubscribed never receive another recovery email.",
+          "The suppression list is checked before every send. An address that hard-bounced or marked an email as spam is never mailed again. A customer who unsubscribed from you gets no more of your emails, and other businesses' emails to them are not affected.",
         product: "Recovery",
       },
       {
@@ -79,7 +79,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       {
         name: "Expiring card email",
         description:
-          "Templated email with a link to Foxhound's card-update page. A unique constraint prevents duplicate alerts for the same card and month.",
+          "Templated email with a link to your own card page, or to Foxhound's. A unique constraint prevents duplicate alerts for the same card and month.",
         product: "Recovery",
       },
       {
@@ -102,7 +102,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       {
         name: "Signed unsubscribe tokens",
         description:
-          "Unsubscribe links use signed tokens. Confirming, or a mail client's one-click unsubscribe, adds the address to the suppression list immediately.",
+          "Unsubscribe links use signed tokens. Confirming, or a mail client's one-click unsubscribe, stops your emails to that address immediately.",
         product: "Platform",
       },
     ],

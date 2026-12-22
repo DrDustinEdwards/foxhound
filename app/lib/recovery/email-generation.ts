@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
 
@@ -190,6 +191,22 @@ export function findBrandVoiceViolations(copy: EmailCopy): BrandVoiceViolation[]
   return [...violations];
 }
 
+/** A warning about the customer's account or service, which Foxhound cannot know to be true. */
+const THREAT_PATTERN =
+  /\b(?:account|access|subscription|service|membership|plan)\b[^.!?<]{0,60}\b(?:be|being|get|is|are)\s+(?:suspended|paused|cancell?ed|closed|terminated|deactivated|interrupted|cut off|revoked)\b|\b(?:los(?:e|ing)|keep|risk)\s+(?:your\s+)?access\b|\baccess\b[^.!?<]{0,20}\bat risk\b/i;
+
+/** Whether generated copy warns the customer about losing something. Checked on what the model wrote only. */
+export function threatensAccess(copy: EmailCopy): boolean {
+  return THREAT_PATTERN.test(readableText(copy));
+}
+
+/** A purchase name that can stand in an email as it is, else null: one that reads as a schedule or a timing word would
+ *  fail the quality gate, and one carrying an address would put a link in the email nobody chose. */
+export function purchaseForEmail(name: string | null | undefined): string | null {
+  if (!name || /https?:|www\.|@/i.test(name)) return null;
+  return passesQualityGate({ subject: name, bodyHtml: escapeHtml(name) }) ? name : null;
+}
+
 /** True when the copy is clean enough to send. */
 export function passesQualityGate(copy: EmailCopy): boolean {
   return findBrandVoiceViolations(copy).length === 0;
@@ -307,6 +324,8 @@ export interface GenerateEmailInput {
   /** Decline category, for tone (e.g. expired -> "update your card"). */
   declineCategory: string;
   amountFormatted: string;
+  /** What was bought (failed_payments.plan_name), the merchant's own words from Stripe; null when Stripe has none. */
+  purchase?: string | null;
   /** Hosted card-update link the body must include as the primary call to action. */
   updateUrl: string;
 }
@@ -333,6 +352,11 @@ function buildSystemPrompt(brandVoice: string, samples: readonly string[]): stri
     "- Never use timing words like 'today', 'tonight', 'yesterday', 'this morning',",
     "  'this afternoon', 'this evening', 'right now', 'immediately' or 'by end of day'",
     "  in the subject or the body. You do not know when the customer will read this.",
+    "- Never say or hint that the customer's account, access, subscription or service",
+    "  will be suspended, paused, canceled, closed or lost. You do not know what this",
+    "  business does about an unpaid payment.",
+    "- When the prompt says what the payment was for, name it once, in those words,",
+    "  and claim nothing else about it.",
     "- No corporate filler and no AI-sounding phrases.",
     "- Sound like a real person from the business, not a template.",
     "- Keep it short. One clear call to action: the update link provided.",
@@ -348,7 +372,7 @@ function categoryGuidance(declineCategory: string): string | null {
       "IMPORTANT FRAMING: the customer has revoked authorization for this recurring",
       "payment with their bank, so this is not an ordinary failed payment. Do not ask",
       "them to pay, do not imply they owe money, and do not use urgency. Acknowledge",
-      "that the subscription will end, and offer a clean choice: they can let it stop,",
+      "that no further charge will be attempted, and offer a clean choice: do nothing,",
       "or, only if they meant to keep it, add a new payment method using the link.",
       "Keep the tone respectful, brief, and low pressure.",
     ].join(" ");
@@ -382,7 +406,9 @@ export function buildUserPrompt(input: GenerateEmailInput): string {
   return [
     `Business: ${untrusted("business_name", input.merchant.merchantName)}`,
     merchantContext ? untrusted("business_context", merchantContext) : "",
-    `A customer's payment of ${input.amountFormatted} did not go through`,
+    `A customer's payment of ${input.amountFormatted}${
+      input.purchase ? ` for ${untrusted("purchase", input.purchase)}` : ""
+    } did not go through`,
     `(reason category: ${input.declineCategory}).`,
     guidance ?? `Write a brief note asking them to fix it using this link: ${input.updateUrl}`,
     guidance ? `The link to add a new payment method is: ${input.updateUrl}` : "",

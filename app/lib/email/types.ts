@@ -6,8 +6,8 @@ import type { EmailNotice, EmailTracking } from "./templates";
 /**
  * Who the message is addressed to, which decides whether CAN-SPAM applies.
  * "customer": commercial mail on a merchant's behalf; needs a postal address and one-click unsubscribe.
- * "merchant": platform-to-own-user notice; no unsubscribe, since the suppression table is keyed by address
- * and a click would silence that address for everything.
+ * "merchant": platform-to-own-user notice; no unsubscribe, since an opt-out covers all of an account's mail and
+ * a click would silence every notice the merchant is owed.
  * "preview": a sample sent to the signed-in user's own address; no unsubscribe or postal address, not held
  * by the live-send gate.
  * "digest": the weekly digest only; carries the unsubscribe and postal address like customer mail, but

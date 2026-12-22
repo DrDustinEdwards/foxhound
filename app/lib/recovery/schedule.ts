@@ -34,6 +34,10 @@ export interface ScheduledStep {
 /** A charge on a card the customer just saved (cron/new-card.ts). In no schedule: it is made when the card is. */
 export const RETRY_NEW_CARD = "retry_new_card";
 
+/** Another payment's email that asked for this one too, when no email of this payment's own was near enough to replace
+ *  (cron/due-together.ts). In no schedule. */
+export const EMAIL_LISTED = "email_listed";
+
 /** Step-type prefixes. A step is a silent retry iff it starts with `retry_`. */
 export function isRetryStep(stepType: string): boolean {
   return stepType.startsWith("retry_");

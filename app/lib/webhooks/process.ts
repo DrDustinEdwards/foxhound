@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 
 import { chargeNewCard } from "~/lib/cron/new-card";
 
+import { handleCustomerDeleted, isDeletedCustomer } from "./customer-deleted";
 import { claimEventWithoutPayload } from "./batches";
 import { cardChangeOf, classifyStripeEvent } from "./events";
 import { claimOnly, type WebhookContext, type WebhookOutcome } from "./handler-context";
@@ -107,6 +108,18 @@ async function handleIntent(ctx: WebhookContext, intent: WebhookIntent): Promise
   // An ignored event keeps its claim but not its payload, so no customer address or email is
   // held for nothing.
   if (intent.kind === "ignore") return await claimOnly(ctx, intent.reason, { keepPayload: false });
+
+  if (intent.kind === "customer_deleted") return await handleCustomerDeleted(ctx, intent);
+  // An event from before the deletion that arrives after it would write the person back.
+  if (
+    (intent.kind === "intake" ||
+      intent.kind === "record_expiring_card" ||
+      intent.kind === "renewal_card_check" ||
+      intent.kind === "winback_start") &&
+    (await isDeletedCustomer(ctx.env, ctx.accountId, intent.customerId))
+  ) {
+    return await claimOnly(ctx, "customer_deleted", { keepPayload: false });
+  }
 
   if (intent.kind === "intake") return await handleIntake(ctx, intent);
   if (intent.kind === "one_time_failed") return await handleOneTimeFailed(ctx, intent);

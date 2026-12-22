@@ -27,19 +27,27 @@ export const ONE_TIME_TITLES: Record<OneTimeViewState["state"], string> = {
   unavailable: "This payment can't be finished here",
 };
 
-function failedLine(amountCents: number, currency: string, merchantName: string | null): string {
-  return `Your payment of ${formatMoney(amountCents, currency)} to ${merchantName ?? THE_MERCHANT} did not go through.`;
+/** What failed, as this page says it for every kind of payment. `purchase` is what it was for, when Stripe named it. */
+export function failedLine(payment: {
+  amountCents: number;
+  currency: string;
+  merchantName?: string | null;
+  purchase?: string | null;
+}): string {
+  const amount = formatMoney(payment.amountCents, payment.currency);
+  const what = payment.purchase ? ` for ${payment.purchase}` : "";
+  return `Your payment of ${amount} to ${payment.merchantName ?? THE_MERCHANT}${what} did not go through.`;
 }
 
 /** The line under the heading and the body for one state. `token` builds the checkout button's link. */
 export function oneTimeContent(
-  loaded: OneTimeViewState,
+  loaded: OneTimeViewState & { purchase?: string | null },
   token: string,
 ): { subtitle?: string; body: ReactNode } {
   switch (loaded.state) {
     case "finish":
       return {
-        subtitle: failedLine(loaded.amountCents, loaded.currency, loaded.merchantName),
+        subtitle: failedLine(loaded),
         body: (
           <>
             {loaded.openFailed ? (
@@ -53,7 +61,7 @@ export function oneTimeContent(
       };
     case "pay":
       return {
-        subtitle: failedLine(loaded.amountCents, loaded.currency, loaded.merchantName),
+        subtitle: failedLine(loaded),
         body: (
           <PaymentElementForm
             publishableKey={loaded.publishableKey}

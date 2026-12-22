@@ -505,7 +505,7 @@ describe("a pretend merchant, end to end", () => {
     expect(harness.sent.map((m) => [m.to, m.subject])).toEqual([
       ["support@foxhoundapp.com", "Foxhound recovery email failed for good"],
       ["ben@customer.test", "Two weeks since your payment failed"],
-      ["ben@customer.test", "Final notice on your account"],
+      ["ben@customer.test", "Last reminder about your payment"],
       [
         "owner@pretend.test",
         "Recovery sequence ended: $99.00 from ben@customer.test was not recovered",

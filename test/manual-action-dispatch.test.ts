@@ -405,6 +405,7 @@ describe("trigger", () => {
             usedTemplate: false,
             templateReason: null,
             suppressed: false,
+            coveredStepIds: [],
           };
         },
       }),
@@ -438,6 +439,7 @@ describe("trigger", () => {
             usedTemplate: false,
             templateReason: null,
             suppressed: false,
+            coveredStepIds: [],
           };
         },
       }),
@@ -501,6 +503,7 @@ describe("trigger: the concurrent-claim race", () => {
               usedTemplate: false,
               templateReason: null,
               suppressed: false,
+              coveredStepIds: [],
             };
           },
         },
