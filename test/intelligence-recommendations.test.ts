@@ -81,7 +81,7 @@ beforeEach(() => {
 });
 
 describe("recommendations, from the nightly batch to the page", () => {
-  it("the batch writes the action and logs it with an empty outcome slot", async () => {
+  it("the batch writes the action, and the page reads it, highest MRR first", async () => {
     await runIntelligenceAiForAccount(env, ACCOUNT, NOW);
 
     const actions = sqlite
@@ -95,10 +95,6 @@ describe("recommendations, from the nightly batch to the page", () => {
       { stripe_customer_id: "cus_small", recommended_action: "continue_automated" },
       { stripe_customer_id: "cus_two", recommended_action: "continue_automated" },
     ]);
-  });
-
-  it("the page reads the action the batch wrote, highest MRR first", async () => {
-    await runIntelligenceAiForAccount(env, ACCOUNT, NOW);
 
     const data = (await route.loader({
       context: ctx(),
