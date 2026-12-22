@@ -326,10 +326,6 @@ export function sendDisputeReminderNotice(
   });
 }
 
-function autoSubmittedKey(disputeId: string): string {
-  return `dispute-auto-submitted:${disputeId}`;
-}
-
 export function sendDisputeAutoSubmittedNotice(
   env: Env,
   ctx: { accountId: string; disputeId: string; cronRunId: string | null },
@@ -344,6 +340,6 @@ export function sendDisputeAutoSubmittedNotice(
         disputeUrl: appUrl(env, `/disputes/${row.id}`),
       }),
     template: DISPUTE_AUTO_SUBMITTED_TEMPLATE,
-    key: (row) => autoSubmittedKey(row.id),
+    key: (row) => `dispute-auto-submitted:${row.id}`,
   });
 }

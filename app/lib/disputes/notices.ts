@@ -67,14 +67,12 @@ export interface NoticeMail {
   notice: EmailNotice;
 }
 
-const DISPUTE_FOOTER_FALLBACK_SENDER = "Foxhound";
-
 export function disputeNoticeFooterNote(
   senderName: string | null | undefined,
   year: number,
 ): string {
   return recoveryFooterNote(
-    senderName?.trim() ? senderName.trim() : DISPUTE_FOOTER_FALLBACK_SENDER,
+    senderName?.trim() ? senderName.trim() : DISPUTE_NOTICE_FROM_NAME,
     year,
   );
 }
