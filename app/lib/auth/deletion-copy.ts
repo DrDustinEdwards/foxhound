@@ -4,7 +4,7 @@
 // one owned account by name, or every owned account by name when there are
 // several.
 
-import { MEMBER_ROLE } from "./roles";
+import { isOwner } from "./roles";
 import { listText } from "capsomer/behavior/hooks";
 
 /**
@@ -16,7 +16,7 @@ import { listText } from "capsomer/behavior/hooks";
 export function ownedAccountNames(
   memberships: Array<{ accountName: string | null; role: string }>,
 ): Array<string | null> {
-  return memberships.filter((m) => m.role === MEMBER_ROLE.OWNER).map((m) => m.accountName);
+  return memberships.filter(isOwner).map((m) => m.accountName);
 }
 
 const KEPT =

@@ -19,7 +19,7 @@ import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/stat-tile.css";
 import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
 import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
-import { MEMBER_ROLE } from "~/lib/auth";
+import { isOwner } from "~/lib/auth";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import {
   daysUntilDeadline,
@@ -119,7 +119,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     withEvidence,
     nowMs,
     isDemo: auth.isDemo,
-    isOwner: auth.membership.role === MEMBER_ROLE.OWNER,
+    isOwner: isOwner(auth.membership),
     warnings: warnings.any ? warnings.open : null,
   };
 }
@@ -132,7 +132,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, accountId, form, intent } = await accountPost(context, request);
   if (isWarningIntent(intent)) {
     // A refund cannot be undone, so only the account owner makes one.
-    if (intent !== "dismiss_warning" && auth.membership.role !== MEMBER_ROLE.OWNER) {
+    if (intent !== "dismiss_warning" && !isOwner(auth.membership)) {
       return data(
         { efw: { ok: false, message: "Only the account owner can do this." } },
         { status: 403 },

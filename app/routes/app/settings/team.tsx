@@ -17,7 +17,7 @@ import {
   hasOpenInviteForEmail,
   listAccountMembers,
   removeMember,
-  MEMBER_ROLE,
+  isOwner,
 } from "~/lib/auth";
 import { RATE_LIMIT_INVITE } from "~/lib/http/rate-limit-buckets";
 import { isIpWithinRateLimit } from "~/lib/http/rate-limit";
@@ -41,11 +41,11 @@ export async function loader({ context }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
   const { membership } = auth;
   const members = await listAccountMembers(db, accountId);
-  const isOwner = membership.role === MEMBER_ROLE.OWNER;
+  const owner = isOwner(membership);
   // No account name: the heading is "Team" alone, and the header's business tile already names the account this page is scoped to.
   return {
-    isOwner,
-    // THE THREE REFUSALS, RESOLVED HERE rather than in the render: owners only, never yourself, never another owner. It is a plain boolean on purpose: deciding it in the component would mean importing MEMBER_ROLE, and `~/lib/auth` is a server module the build refuses in client code. The server enforces all three again inside removeMember; this only decides what to draw.
+    isOwner: owner,
+    // THE THREE REFUSALS, RESOLVED HERE rather than in the render: owners only, never yourself, never another owner. It is a plain boolean on purpose: deciding it in the component would mean importing `isOwner`, and `~/lib/auth` is a server module the build refuses in client code. The server enforces all three again inside removeMember; this only decides what to draw.
     // OWNER FIRST; everyone else keeps the order they were added (listAccountMembers' order). Array sort is stable.
     members: members
       .map((m) => ({
@@ -54,8 +54,8 @@ export async function loader({ context }: Route.LoaderArgs) {
         ...(m.userId === auth.userId
           ? { userName: m.userName || auth.userName, userEmail: m.userEmail || auth.email }
           : {}),
-        isOwnerRole: m.role === MEMBER_ROLE.OWNER,
-        removable: isOwner && m.userId !== auth.userId && m.role !== MEMBER_ROLE.OWNER,
+        isOwnerRole: isOwner(m),
+        removable: owner && m.userId !== auth.userId && !isOwner(m),
       }))
       .sort((a, b) => Number(b.isOwnerRole) - Number(a.isOwnerRole)),
   };
@@ -82,7 +82,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       );
 
     // The actor's role, checked on the server before anything else.
-    if (membership.role !== MEMBER_ROLE.OWNER) {
+    if (!isOwner(membership)) {
       return refuse("Only the account owner can remove members.", 403);
     }
     if (!memberId) return refuse("Select a member to remove.", 400);
@@ -112,7 +112,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       { status },
     );
 
-  if (membership.role !== MEMBER_ROLE.OWNER) {
+  if (!isOwner(membership)) {
     return refuse("Only the account owner can invite teammates.", 403);
   }
 

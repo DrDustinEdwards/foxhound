@@ -6,7 +6,7 @@ import { DISPUTE_EVIDENCE_MAX_SIZE_BYTES, type DisputeState } from "~/lib/consta
 import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { data, redirect } from "react-router";
-import { MEMBER_ROLE } from "~/lib/auth";
+import { isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { ACCEPT_APPROVED_MESSAGE, acceptDispute } from "~/lib/disputes/accept.server";
 import { canApproveDispute } from "~/lib/disputes/approval";
@@ -59,7 +59,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   const approvable = canApproveDispute(detail.dispute.state as DisputeState);
 
   // Approving submits evidence to Stripe and accepting concedes the dispute; neither can be undone, so only the account owner does either.
-  if ((intent === "approve" || intent === "accept") && auth.membership.role !== MEMBER_ROLE.OWNER) {
+  if ((intent === "approve" || intent === "accept") && !isOwner(auth.membership)) {
     return data({ error: "Only the account owner can do this.", intent }, { status: 403 });
   }
 

@@ -25,7 +25,7 @@ import {
   resolveActiveMembershipFrom,
   type Membership,
 } from "~/lib/auth/account";
-import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
+import { isOwner, MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
 import { generateSecret } from "~/lib/auth/mcp-tokens";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { verifyPkceS256 } from "~/lib/oauth/token.server";
@@ -70,7 +70,7 @@ async function earlierTestAccount(env: Env, install: AppInstall, memberships: Me
     .orderBy(desc(stripeConnections.disconnectedAt));
   for (const row of rows) {
     const mine = memberships.find((m) => m.accountId === row.accountId);
-    if (mine?.role === MEMBER_ROLE.OWNER) return mine;
+    if (isOwner(mine)) return mine;
   }
   return null;
 }
@@ -118,8 +118,7 @@ export async function planLink(
       : { kind: "create" };
   }
   const active = resolveActiveMembershipFrom(memberships, activeAccountId);
-  if (active?.role !== MEMBER_ROLE.OWNER)
-    return { kind: "not_owner", accountName: active?.accountName ?? null };
+  if (!isOwner(active)) return { kind: "not_owner", accountName: active?.accountName ?? null };
   // A test account is billing exempt, so a live connection on it would never be billed.
   if (await isTestAccount(getDb(env), active.accountId)) return { kind: "test_account" };
   return {

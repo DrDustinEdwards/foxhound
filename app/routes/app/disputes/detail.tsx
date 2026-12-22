@@ -16,7 +16,7 @@ import { Banner } from "capsomer/react/banner";
 import { Panel } from "capsomer/react/panel";
 import { Pill, Status } from "capsomer/react/status";
 import { SyncDisputeLink } from "~/components/sync-dispute-link";
-import { MEMBER_ROLE } from "~/lib/auth";
+import { isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { canApproveDispute } from "~/lib/disputes/approval";
 import {
@@ -76,7 +76,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     filesAvailable: Boolean(env.EVIDENCE),
     isDemo: auth.isDemo,
     // Approve and accept are the owner's (detail.action.server.ts).
-    isOwner: auth.membership.role === MEMBER_ROLE.OWNER,
+    isOwner: isOwner(auth.membership),
     nowMs,
     // A read failure leaves the recommendation banner out rather than failing the page.
     prediction: await recommendOneCustomer(
