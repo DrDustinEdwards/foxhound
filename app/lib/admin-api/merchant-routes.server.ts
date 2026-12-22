@@ -4,7 +4,7 @@ import { getMerchantDetail, listMerchants } from "~/lib/admin/merchants.server";
 import { ToolInputError } from "~/lib/mcp/registry";
 import { MERCHANT_TOOLS } from "~/lib/mcp/tools.server";
 
-import { ApiError, noMerchant, page, slice, type ApiRoute } from "./route.server";
+import { ApiError, noMerchant, paged, type ApiRoute } from "./route.server";
 
 const MERCHANT_FILTERS = ["paused", "billing_exempt", "canceled"] as const;
 type MerchantFilter = (typeof MERCHANT_FILTERS)[number];
@@ -67,7 +67,7 @@ export const MERCHANT_ROUTES: ApiRoute[] = [
               m.id.toLowerCase().includes(query) || (m.name ?? "").toLowerCase().includes(query),
           )
         : all;
-      const { items, ...rest } = slice("/merchants", matching, page(url, "/merchants"));
+      const { items, ...rest } = paged(url, "/merchants", matching);
       return { merchants: items, ...rest };
     },
   },
