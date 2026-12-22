@@ -1,4 +1,4 @@
-import { callAdminApi, segment, type ApiResult } from "./api-client";
+import { callAdminApi, type ApiResult } from "./api-client";
 import type { AdminMcpEnv } from "./env";
 
 // THE FOXHOUND ADMIN TOOLS: eight read tools and three write tools. Previewing an email and sending the owner's test mail are separate tools, so each carries honest hints and a read-only grant can still preview. Test mail goes only to the signed-in admin's own inbox or one on the API's allow list, and moves no money. Pause is the one direct write, because pausing stops money moving. Everything that starts or changes money (resuming a merchant, releasing the brake, enabling a cron, billing exemption) can only be STAGED: the API records it, and an admin confirms it, signed in, in /admin/staged on foxhoundapp.com. There is no tool for refunds, adjustments, cancel or Stripe disconnect, and the API offers no route for one either.
@@ -156,7 +156,7 @@ export const ADMIN_TOOLS: AdminTool[] = [
     annotations: READ,
     run: (session, args) => {
       const accountId = text(args, "account_id");
-      if (accountId) return get(session, `/merchants/${segment(accountId)}`);
+      if (accountId) return get(session, `/merchants/${encodeURIComponent(accountId)}`);
       return get(session, "/merchants", {
         query: text(args, "query"),
         filter: text(args, "filter"),
@@ -209,7 +209,7 @@ export const ADMIN_TOOLS: AdminTool[] = [
             "account_id and tool are required. Find an account with foxhound_admin_find_merchant.",
           ),
         );
-      return post(session, `/merchants/${segment(accountId)}/view`, {
+      return post(session, `/merchants/${encodeURIComponent(accountId)}/view`, {
         tool,
         arguments: args.arguments,
       });

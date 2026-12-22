@@ -29,9 +29,6 @@ export interface ApiCall {
   signal?: AbortSignal;
 }
 
-/** One path segment, encoded, so an id can never step onto another route. */
-export const segment = (value: string) => encodeURIComponent(value);
-
 export async function callAdminApi(
   env: AdminMcpEnv,
   actor: string,

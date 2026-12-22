@@ -1,10 +1,7 @@
 #!/usr/bin/env node
-// Sample data for looking at /admin locally (screenshots, review): a few merchants (one paused), cron runs including one FAILED run on a registered cron, webhook events, a blog post, audit entries with real targets, and what the Overview's figures and Needs attention read: a new Stripe connection, a dispute a week old with no response, a fee invoice whose charge failed, recoveries this month in two currencies and an MRR snapshot. Times are relative to now. LOCAL ONLY: it runs `wrangler d1 execute foxhound --local` and nothing else; there is no flag that points it at the remote database, which is production (see devkit-db-migrate). Run `npm run db:migrate` first. Re-runnable: every row has a fixed id and is replaced. Usage: node scripts/seed-admin-sample.mjs
+// Sample data for looking at /admin locally (screenshots, review): a few merchants (one paused), cron runs including one FAILED run on a registered cron, webhook events, a blog post, audit entries with real targets, and what the Overview's figures and Needs attention read: a new Stripe connection, a dispute a week old with no response, a fee invoice whose charge failed, recoveries this month in two currencies and an MRR snapshot. Times are relative to now. LOCAL ONLY: it runs `cf d1 raw --local` and nothing else; there is no flag that points it at the remote database, which is production (see devkit-db-migrate). Run `npm run db:migrate` first. Re-runnable: every row has a fixed id and is replaced. Usage: node scripts/seed-admin-sample.mjs
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 const now = Date.now();
 const HOUR = 60 * 60 * 1000;
@@ -213,27 +210,18 @@ const sql = [
   }),
 ].join("\n");
 
-const dir = mkdtempSync(join(tmpdir(), "foxhound-seed-"));
-const file = join(dir, "seed.sql");
-writeFileSync(file, sql);
-try {
-  const result = spawnSync(
-    "npx",
-    [
-      "--no-install",
-      "cf",
-      "d1",
-      "raw",
-      "3ad240ed-de30-4684-a181-1da33ea08b65",
-      "--local",
-      "--sql",
-      sql,
-    ],
-    {
-      stdio: "inherit",
-    },
-  );
-  process.exitCode = result.status ?? 1;
-} finally {
-  rmSync(dir, { recursive: true, force: true });
-}
+const result = spawnSync(
+  "npx",
+  [
+    "--no-install",
+    "cf",
+    "d1",
+    "raw",
+    "3ad240ed-de30-4684-a181-1da33ea08b65",
+    "--local",
+    "--sql",
+    sql,
+  ],
+  { stdio: "inherit" },
+);
+process.exitCode = result.status ?? 1;
