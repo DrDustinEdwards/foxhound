@@ -182,6 +182,11 @@ export function dunningEmailText(email: { subject: string; body: string }): stri
   return `Subject: ${email.subject}\n\n${email.body}`;
 }
 
+/** The cadence note and the line about tokens that sits under it, in the React form and its island. */
+export function dunningNoteLine(note: string): string {
+  return `${note} Tokens in brackets stay for you to replace. [update link] is the page where the customer enters a card.`;
+}
+
 /** Email steps only, on the days the recovery schedule already uses for this category. */
 export function dunningSequence(input: {
   company: string;

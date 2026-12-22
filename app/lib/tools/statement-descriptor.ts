@@ -209,6 +209,12 @@ export function checkMark(check: DescriptorCheck): "Pass" | "Fail" | "Warning" {
   return check.pass ? "Pass" : "Fail";
 }
 
+/** The mark's text classes, shared by the React checker and its island. */
+export function checkMarkClass(check: DescriptorCheck): string {
+  const mark = checkMark(check);
+  return `${mark === "Pass" ? "fh-success" : mark === "Warning" ? "fh-brand" : "fh-error"} fh-small fh-medium`;
+}
+
 export function checkStatementDescriptor(input: DescriptorInput): DescriptorResult {
   const descriptor = input.descriptor;
   const prefix = input.prefix;

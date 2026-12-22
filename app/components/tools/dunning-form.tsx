@@ -8,6 +8,7 @@ import {
   DUNNING_TONES,
   dunningEmailText,
   dunningInputFromForm,
+  dunningNoteLine,
   dunningSequence,
 } from "~/lib/tools/dunning-sequence";
 import { SelectField } from "./tool-parts";
@@ -48,8 +49,7 @@ export function DunningForm() {
         }))}
       />
       <p data-out="note" className="fh-body fh-relaxed fh-soft" role="status">
-        {result.note} Tokens in brackets stay for you to replace. [update link] is the page where
-        the customer enters a card.
+        {dunningNoteLine(result.note)}
       </p>
       <div data-out="emails" className="cap-stack" data-gap="5">
         {result.emails.map((email) => (

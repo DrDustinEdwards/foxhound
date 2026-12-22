@@ -1,5 +1,6 @@
 import {
   checkMark,
+  checkMarkClass,
   checkStatementDescriptor,
   descriptorInputFromForm,
   descriptorSummary,
@@ -43,12 +44,6 @@ function checkRow(check: DescriptorCheck): HTMLLIElement {
   li.className = "fh-tool-check";
   const status = document.createElement("span");
   const mark = checkMark(check);
-  status.className =
-    mark === "Pass"
-      ? "fh-success fh-small fh-medium"
-      : mark === "Warning"
-        ? "fh-brand fh-small fh-medium"
-        : "fh-error fh-small fh-medium";
   status.textContent = mark;
   const body = document.createElement("div");
   const label = document.createElement("div");
