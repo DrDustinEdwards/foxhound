@@ -9,10 +9,10 @@ vi.mock("~/lib/billing/charges-switch", () => ({
 const stripe = vi.hoisted(() => ({
   customer: { value: {} as Record<string, unknown> },
   invoices: {
-    create: vi.fn(async () => ({ id: "in_1" })),
+    create: vi.fn(async (_params: unknown) => ({ id: "in_1" })),
     finalizeInvoice: vi.fn(async () => ({ id: "in_1", hosted_invoice_url: null })),
   },
-  invoiceItems: { create: vi.fn(async () => ({ id: "ii_1" })) },
+  invoiceItems: { create: vi.fn(async (_params: unknown) => ({ id: "ii_1" })) },
   customers: { retrieve: vi.fn(async () => stripe.customer.value) },
 }));
 vi.mock("~/lib/stripe/client", () => ({ getStripe: () => stripe }));
