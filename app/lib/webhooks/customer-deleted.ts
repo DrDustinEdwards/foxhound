@@ -1,4 +1,5 @@
 import { inList } from "@dustinedwards/site-runtime/d1";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import {
@@ -16,7 +17,6 @@ import {
   predictions,
   recoverySteps,
   subscriptionChanges,
-  webhookEvents,
   winBackSequences,
   winBackSteps,
 } from "~/db";
@@ -27,11 +27,12 @@ import {
   FAILED_PAYMENT_STATUS_WAITING,
 } from "~/lib/constants";
 import { hashRecipient } from "~/lib/email/dispatch";
-import { narrativeWithCustomerIds } from "~/lib/intelligence/narrative";
+import { replaceableNames } from "~/lib/intelligence/narrative";
 import { PAYER_COLUMNS_ERASED, STEP_TEXT_ERASED } from "~/lib/recovery/payer-erasure";
 import { WINBACK_STATUS } from "~/lib/recovery/winback";
 
 import { buildWebhookClaim } from "./batches";
+import { startEventScrub } from "./deleted-customer-events";
 import {
   commitBatch,
   type IntentOf,
@@ -41,7 +42,8 @@ import {
 } from "./handler-context";
 
 // customer.deleted: the merchant deleted a customer in Stripe, which is how they erase a person. Everything Foxhound
-// was still going to send that person stops, and what it holds about them goes.
+// was still going to send that person stops, and what it holds about them goes, in one batch; the stored Stripe events
+// about them follow a page at a time (deleted-customer-events.ts).
 //   - Kept: the payments, steps and recoveries themselves, by Stripe id, with their amounts, dates, results and clicks.
 //     They are the merchant's history and the evidence for Foxhound's fee, and name nobody.
 //   - Kept: an opt-out or bounce, which is what stops the address being written to again.
@@ -112,32 +114,26 @@ export async function handleCustomerDeleted(
   const names = [
     ...new Set([...known.names, ...(intent.customerName ? [intent.customerName] : [])]),
   ];
-  const reports = (
-    await db
-      .select({ id: intelligenceReports.id, narrative: intelligenceReports.narrative })
-      .from(intelligenceReports)
-      .where(eq(intelligenceReports.accountId, accountId))
-  ).flatMap((report) => {
-    const narrative = narrativeWithCustomerIds(
-      report.narrative,
-      names.map((customerName) => ({ stripeCustomerId: customerId, customerName })),
-    );
-    return narrative === report.narrative ? [] : [{ id: report.id, narrative }];
-  });
-
-  return writeOutcome(
-    await commitBatch(ctx, (tx) => [
-      // The event itself is the customer's record, so only its id is kept.
-      buildWebhookClaim(tx, { ...claim, payload: {} }),
-      ...buildCustomerErasure(tx, {
-        accountId,
-        customerId,
-        recipientHashes,
-        reports,
-        now: receivedAt,
-      }),
-    ]),
-  );
+  const applied = await commitBatch(ctx, (tx) => [
+    // The event itself is the customer's record, so only its id is kept.
+    buildWebhookClaim(tx, { ...claim, payload: {} }),
+    ...buildCustomerErasure(tx, {
+      accountId,
+      customerId,
+      recipientHashes,
+      names,
+      now: receivedAt,
+    }),
+  ]);
+  if (applied) {
+    try {
+      await startEventScrub(env, accountId, customerId);
+    } catch (err) {
+      // The nightly job goes on from where this stopped.
+      logEvent("deleted_customer_scrub_failed", { error: errorMessage(err) }, { level: "error" });
+    }
+  }
+  return writeOutcome(applied);
 }
 
 function buildCustomerErasure(
@@ -146,8 +142,7 @@ function buildCustomerErasure(
     accountId: string;
     customerId: string;
     recipientHashes: string[];
-    /** Reports that named the customer, rewritten with their Stripe id. */
-    reports: { id: string; narrative: string }[];
+    names: string[];
     now: Date;
   },
 ): MoneyWriteBatch {
@@ -262,21 +257,17 @@ function buildCustomerErasure(
         .delete(table)
         .where(and(eq(table.accountId, accountId), eq(table.stripeCustomerId, customerId))),
     ),
-    ...input.reports.map((report) =>
+    // One report a month, rewritten in place with their Stripe id where it names them.
+    ...replaceableNames(input.names).map((name) =>
       db
         .update(intelligenceReports)
-        .set({ narrative: report.narrative })
-        .where(eq(intelligenceReports.id, report.id)),
-    ),
-    // The stored Stripe events about them. The claim rows stay: they are what stops a redelivery being handled twice.
-    db
-      .update(webhookEvents)
-      .set({ payload: {} })
-      .where(
-        and(
-          eq(webhookEvents.accountId, accountId),
-          sql`instr(${webhookEvents.payload}, ${customerId}) > 0`,
+        .set({ narrative: sql`replace(${intelligenceReports.narrative}, ${name}, ${customerId})` })
+        .where(
+          and(
+            eq(intelligenceReports.accountId, accountId),
+            sql`instr(${intelligenceReports.narrative}, ${name}) > 0`,
+          ),
         ),
-      ),
+    ),
   ];
 }

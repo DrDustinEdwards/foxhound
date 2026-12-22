@@ -72,6 +72,9 @@ export const deletedCustomers = sqliteTable(
     accountId: accountRef(),
     stripeCustomerId: text("stripe_customer_id").notNull(),
     deletedAt: ts("deleted_at").notNull(),
+    /** How far the account's stored Stripe events have been scrubbed of them, by webhook_events rowid; null once all
+     *  have (webhooks/deleted-customer-events.ts). */
+    eventsScrubCursor: integer("events_scrub_cursor").default(0),
   },
   (t) => [uniqueIndex("deleted_customers_account_customer_uq").on(t.accountId, t.stripeCustomerId)],
 );

@@ -8,21 +8,34 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 // customer.deleted: the merchant erased a person in Stripe, so Foxhound stops writing to them and holds nothing
 // personal about them, while the payments and the fee evidence stay.
 
-const harness = vi.hoisted(() => ({ db: null as unknown, seen: new Set<string>() }));
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  seen: new Set<string>(),
+  /** The SQL of each money batch. */
+  batches: [] as string[][],
+}));
 
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
-vi.mock("~/lib/money/execute", async () => ({
-  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+vi.mock("~/lib/money/execute", async () => {
+  const commit = (await import("./helpers/inmemory-db")).moneyWriteOn(
     () => harness.db,
     () => harness.seen,
-  ),
-}));
+  );
+  return {
+    executeMoneyWrite: (e: Env, write: Parameters<typeof commit>[1]) => {
+      const batch = write.build(harness.db) as { toSQL(): { sql: string } }[];
+      harness.batches.push(batch.map((s) => s.toSQL().sql));
+      return commit(e, write);
+    },
+  };
+});
 
 const schema = await import("~/db/schema");
 const { processConnectedWebhook } = await import("~/lib/webhooks/process");
+const { sweepDeletedCustomerEvents } = await import("~/lib/webhooks/deleted-customer-events");
 const { hashRecipient } = await import("~/lib/email/dispatch");
 const { queryDueRecoverySteps } = await import("~/lib/cron/due-steps");
 
@@ -160,6 +173,7 @@ beforeEach(async () => {
   ({ db, sqlite } = createInMemoryDb());
   harness.db = db;
   harness.seen = new Set();
+  harness.batches = [];
   await db
     .insert(schema.accounts)
     .values({ id: "a1", name: "Acme", createdAt: PAST, liveSendsEnabled: true });
@@ -256,5 +270,56 @@ describe("customer.deleted", () => {
     expect(await processConnectedWebhook(env, deleted(), NOW)).toEqual({ status: "duplicate" });
     const stranger = event("evt_x", "customer.deleted", { id: "cus_x", email: null, name: null });
     expect(await processConnectedWebhook(env, stranger, NOW)).toEqual({ status: "applied" });
+  });
+
+  describe("on an account with more stored events than one pass reads", () => {
+    const EVENTS = 6_000;
+    const naming = () =>
+      column("SELECT count(*) FROM webhook_events WHERE payload LIKE '%ada.secret%'")[0];
+    const cursors = () => column("SELECT events_scrub_cursor FROM deleted_customers");
+
+    beforeEach(() => {
+      const insert = sqlite.prepare(
+        "INSERT INTO webhook_events (id, stripe_event_id, event_type, received_at, account_id, processed, payload) VALUES (?, ?, 'invoice.paid', 1, 'a1', 1, ?)",
+      );
+      const payload = JSON.stringify({ customer: "cus_1", customer_email: EMAIL });
+      sqlite.transaction(() => {
+        for (let i = 0; i < EVENTS; i += 1) insert.run(`w${i}`, `evt_w${i}`, payload);
+      })();
+    });
+
+    it("stops and erases at once, outside any scan of the events, and the nightly job finishes them", async () => {
+      await processConnectedWebhook(env, deleted(), NOW);
+      expect(harness.batches.flat().join("\n")).not.toMatch(/instr\("webhook_events/);
+      expect(column("SELECT status FROM failed_payments WHERE id = 'cus_1_active'")).toEqual([
+        "cancelled",
+      ]);
+      expect(naming()).toBeGreaterThan(0);
+      expect(naming()).toBeLessThan(EVENTS);
+      expect(cursors()[0]).toBeGreaterThan(0);
+
+      await sweepDeletedCustomerEvents(env);
+      expect(cursors()).toEqual([null]);
+      expect(dump()).not.toContain(EMAIL);
+      expect(dump()).toContain("bea.other@example.com");
+      expect(await sweepDeletedCustomerEvents(env)).toMatchObject({ rowsProcessed: 0 });
+    });
+
+    it("a run that dies part way is taken up where it stopped", async () => {
+      await processConnectedWebhook(env, deleted(), NOW);
+      const [before] = cursors() as number[];
+      const real = harness.db as { batch: (s: unknown[]) => Promise<unknown> };
+      const batch = real.batch;
+      let left = 1;
+      real.batch = (statements) => {
+        if (left-- <= 0) throw new Error("D1 is down");
+        return batch(statements);
+      };
+      await expect(sweepDeletedCustomerEvents(env)).rejects.toThrow("D1 is down");
+      expect(cursors()[0]).toBeGreaterThan(before!);
+      real.batch = batch;
+      await sweepDeletedCustomerEvents(env);
+      expect(naming()).toBe(0);
+    });
   });
 });

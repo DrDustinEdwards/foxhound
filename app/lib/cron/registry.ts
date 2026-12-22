@@ -53,6 +53,7 @@ import {
   priceUnpricedDisputeFees,
 } from "~/lib/disputes/fee-pricing.server";
 import { describeWeeklyDigestRun, runWeeklyDigest } from "~/lib/cron/digest";
+import { sweepDeletedCustomerEvents } from "~/lib/webhooks/deleted-customer-events";
 import {
   describeMissedEventSweep,
   sweepMissedStripeEvents,
@@ -317,6 +318,7 @@ const retention = cronSteps([
   { name: "engagement-events", handler: sweepEngagementEvents },
   { name: "email-sends", handler: sweepEmailSends },
   { name: "webhook-events", handler: sweepWebhookEvents },
+  { name: "deleted-customer-events", handler: sweepDeletedCustomerEvents },
   { name: "health-score", handler: sweepHealthScoreHistory },
   { name: "predictions", handler: sweepPredictions },
   { name: "page-404", handler: retentionPage404 },

@@ -114,6 +114,7 @@
     "0113_new_card_retry.sql": "481dc69d76fbc5e5ea17547cffb74c2b5905dc752d69ff4f1348da762173461d",
     "0114_payer_controls.sql": "13c6fcf603fa2064bdd1419d44f9ee7286fcabd35dbeb3ef785329316e6bfdab",
     "0115_dispute_evidence_from_stripe.sql": "cd7889d495ee94efa4e687553f8a1888ab89dad2a3d42a73e24d5706a32e3aeb",
-    "0116_sender_domain.sql": "7f12a37efa49c1f4ae64cfa84ab6f5425638316512bbbe602a705978208a6263"
+    "0116_sender_domain.sql": "7f12a37efa49c1f4ae64cfa84ab6f5425638316512bbbe602a705978208a6263",
+    "0117_deleted_customer_scrub.sql": "524e9765ffe326c93961b3516f848379c5bceef889454c92407d2e1d50c51ac3"
   }
 }
