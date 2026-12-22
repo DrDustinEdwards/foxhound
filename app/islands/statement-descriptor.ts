@@ -43,8 +43,8 @@ function checkRow(check: DescriptorCheck): HTMLLIElement {
   li.dataset.rule = check.id;
   li.className = "fh-tool-check";
   const status = document.createElement("span");
-  const mark = checkMark(check);
-  status.textContent = mark;
+  status.className = checkMarkClass(check);
+  status.textContent = checkMark(check);
   const body = document.createElement("div");
   const label = document.createElement("div");
   label.className = "fh-small fh-medium fh-text";

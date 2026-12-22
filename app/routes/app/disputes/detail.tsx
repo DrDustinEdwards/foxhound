@@ -453,7 +453,9 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
       </saveFetcher.Form>
       {draftEditable && filesAvailable ? <EvidenceFileForms /> : null}
 
-      {!isDemo ? <SyncDisputeLink result={syncResult} linkLabel="Sync a different dispute from Stripe" /> : null}
+      {!isDemo ? (
+        <SyncDisputeLink result={syncResult} linkLabel="Sync a different dispute from Stripe" />
+      ) : null}
 
       <DisputeApproval
         dispute={dispute}
