@@ -10,7 +10,7 @@ export interface RouteConfigEntry {
 }
 
 /** One entry of the tree with the full path it serves; a layout (no path, no index) carries its parent's. */
-export interface RouteTableRow {
+interface RouteTableRow {
   path: string;
   file?: string;
   /** A layout serves no URL of its own. */

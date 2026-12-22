@@ -243,7 +243,7 @@ export const monthMessage = (accountId: string) => ({
 
 // The email body
 
-export type EmailInput = Parameters<typeof buildMonthlyAuditEmail>[0];
+type EmailInput = Parameters<typeof buildMonthlyAuditEmail>[0];
 export type EmailResult = EmailInput["result"];
 
 export const ok = <T>(data: T) => ({ ok: true as const, data });
