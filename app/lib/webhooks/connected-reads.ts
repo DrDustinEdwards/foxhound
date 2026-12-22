@@ -10,9 +10,14 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 import type { ChargeFacts } from "./batches";
 
-// The Stripe-side reads of the connected-account webhook processor: the
-// connected account's customer, card and charge facts. Each is best effort
-// unless its own comment says it throws.
+// The Stripe-side reads of the connected-account webhook processor, best effort unless noted.
+
+interface ExpiringCard {
+  expMonth: number;
+  expYear: number;
+  brand: string | null;
+  last4: string | null;
+}
 
 /** The connected-account customer, for the email a win-back sequence needs. */
 export async function resolveConnectedCustomer(
@@ -31,25 +36,12 @@ export async function resolveConnectedCustomer(
   }
 }
 
-/**
- * The card behind a customer.updated, retrieving the payment method only when the event did not
- * already carry one. Returns null when there is no card to read, which the caller treats as a
- * claim-only ignore rather than an error: a customer update that touches no card is an ordinary
- * event, not a failure.
- */
+/** The card behind a customer.updated, retrieving the payment method only when the event did not carry one. Null when there is no card (the caller claims and ignores). */
 export async function resolveExpiringCard(
   env: Env,
   connectionId: string,
-  intent: {
-    card: { expMonth: number; expYear: number; brand: string | null; last4: string | null } | null;
-    paymentMethodId: string | null;
-  },
-): Promise<{
-  expMonth: number;
-  expYear: number;
-  brand: string | null;
-  last4: string | null;
-} | null> {
+  intent: { card: ExpiringCard | null; paymentMethodId: string | null },
+): Promise<ExpiringCard | null> {
   if (intent.card) return intent.card;
   if (!intent.paymentMethodId) return null;
   try {
@@ -64,8 +56,7 @@ export async function resolveExpiringCard(
       last4: pm.card.last4 ?? null,
     };
   } catch (err) {
-    // A Stripe failure here loses one candidate; the nightly scan finds the
-    // same card again. Never fail the webhook for it.
+    // Loses one candidate; the nightly scan finds the card again.
     console.error("expiring-card payment method lookup failed:", errorMessage(err));
     return null;
   }
@@ -89,28 +80,19 @@ export async function requireConnectedStripe(env: Env, connectionId: string): Pr
   return stripe;
 }
 
-/** What the declined charge says about a failure, beyond what the invoice event
- *  carries. Every field is nullable: Stripe fills them per network and card. */
+/** What the declined charge says about a failure beyond the invoice event; Stripe fills each field per network and card. */
 export interface DeclineFacts extends ChargeFacts {
   declineCode: string | null;
 }
 
-/** What intake reads from Stripe about a failure: the declined charge's facts
- *  and the invoice's status now. Either is null when it could not be read. */
+/** What intake reads from Stripe about a failure; either is null when it could not be read. */
 export interface FailureFacts {
   decline: DeclineFacts | null;
-  /** The invoice's current status ("open", "paid", "void" and so on). A late
-   *  or redelivered payment_failed can arrive after the invoice was paid or
-   *  voided, and the event carries the invoice as it was then. */
+  /** The invoice's status now: a late or redelivered payment_failed carries it as it was then. */
   invoiceStatus: string | null;
 }
 
-/**
- * The decline facts of an invoice's latest charge, and the invoice's current status, for intake.
- * BEST EFFORT. Each half is null on any failure (no token, a decrypt failure, any Stripe error) and
- * logs it: intake must never be blocked by a read, and the caller falls back to what the event
- * carried.
- */
+/** The decline facts of an invoice's latest charge and its current status. Each half is null on any failure (logged): intake is never blocked by a read. */
 export async function resolveFailureFacts(
   env: Env,
   connectionId: string,
@@ -177,12 +159,7 @@ export function chargeFeeOf(charge: Stripe.Charge): RecoveredChargeFee | null {
   };
 }
 
-/**
- * The fee and net of a paid invoice's charge, for the recovery record. BEST EFFORT, like
- * resolveFailureFacts. Null on any failure, and on a charge whose balance transaction Stripe has
- * not created yet: the recovery and its billing never wait on this read, and the columns stay null
- * for a later backfill.
- */
+/** The fee and net of a paid invoice's charge. Null on any failure or while Stripe has no balance transaction: the recovery never waits on this read. */
 export async function resolveRecoveredChargeFee(
   env: Env,
   connectionId: string,

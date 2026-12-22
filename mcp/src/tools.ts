@@ -84,6 +84,9 @@ const refuse = (error: string): ApiResult => ({ ok: false, status: 400, error })
 const get = (session: AdminToolSession, path: string, query?: Record<string, string | undefined>) =>
   callAdminApi(session.env, session.actor, { signal: session.signal, method: "GET", path, query });
 
+const post = (session: AdminToolSession, path: string, body: Record<string, unknown>) =>
+  callAdminApi(session.env, session.actor, { signal: session.signal, method: "POST", path, body });
+
 /** The merchant MCP's read tools, which View as a merchant may run. test/admin-mcp-worker.test.ts holds this list equal to the merchant registry's reads, so it cannot drift. */
 export const MERCHANT_READ_TOOLS = [
   "foxhound_get_overview",
@@ -206,11 +209,9 @@ export const ADMIN_TOOLS: AdminTool[] = [
             "account_id and tool are required. Find an account with foxhound_admin_find_merchant.",
           ),
         );
-      return callAdminApi(session.env, session.actor, {
-        signal: session.signal,
-        method: "POST",
-        path: `/merchants/${segment(accountId)}/view`,
-        body: { tool, arguments: args.arguments },
+      return post(session, `/merchants/${segment(accountId)}/view`, {
+        tool,
+        arguments: args.arguments,
       });
     },
   },
@@ -266,20 +267,10 @@ export const ADMIN_TOOLS: AdminTool[] = [
     run: (session, args) => {
       const accountId = text(args, "account_id");
       if (args.all === true && !accountId) {
-        return callAdminApi(session.env, session.actor, {
-          signal: session.signal,
-          method: "POST",
-          path: "/pause",
-          body: { all: true },
-        });
+        return post(session, "/pause", { all: true });
       }
       if (accountId && args.all !== true) {
-        return callAdminApi(session.env, session.actor, {
-          signal: session.signal,
-          method: "POST",
-          path: "/pause",
-          body: { account_id: accountId },
-        });
+        return post(session, "/pause", { account_id: accountId });
       }
       return Promise.resolve(
         refuse(
@@ -323,17 +314,12 @@ export const ADMIN_TOOLS: AdminTool[] = [
       openWorldHint: false,
     },
     run: async (session, args) => {
-      const result = await callAdminApi(session.env, session.actor, {
-        signal: session.signal,
-        method: "POST",
-        path: "/staged",
-        body: {
-          kind: args.kind,
-          account_id: args.account_id,
-          cron_name: args.cron_name,
-          exempt: args.exempt,
-          note: args.note,
-        },
+      const result = await post(session, "/staged", {
+        kind: args.kind,
+        account_id: args.account_id,
+        cron_name: args.cron_name,
+        exempt: args.exempt,
+        note: args.note,
       });
       if (!result.ok) return result;
       return {
@@ -391,11 +377,10 @@ export const ADMIN_TOOLS: AdminTool[] = [
     run: (session, args) => {
       const type = text(args, "type");
       if (!type) return get(session, "/emails");
-      return callAdminApi(session.env, session.actor, {
-        signal: session.signal,
-        method: "POST",
-        path: "/emails/preview",
-        body: { type, account_id: text(args, "account_id"), to: text(args, "to") },
+      return post(session, "/emails/preview", {
+        type,
+        account_id: text(args, "account_id"),
+        to: text(args, "to"),
       });
     },
   },
@@ -439,11 +424,10 @@ export const ADMIN_TOOLS: AdminTool[] = [
       openWorldHint: true,
     },
     run: (session, args) =>
-      callAdminApi(session.env, session.actor, {
-        signal: session.signal,
-        method: "POST",
-        path: "/emails/send",
-        body: { types: args.types, account_id: text(args, "account_id"), to: text(args, "to") },
+      post(session, "/emails/send", {
+        types: args.types,
+        account_id: text(args, "account_id"),
+        to: text(args, "to"),
       }),
   },
 ];

@@ -25,8 +25,7 @@ import { planRecoverySteps } from "~/lib/recovery/schedule";
 import { buildStopRecoveryBatch } from "~/lib/recovery/manual-action-batches.server";
 import { planWinbackSteps, WINBACK_STATUS } from "~/lib/recovery/winback";
 
-// The atomic DO batches for connected-account webhooks. Each side effect commits with the
-// webhook_events CLAIM in ONE batch through the per-account money-write DO, keyed by account_id.
+// The atomic batches for connected-account webhooks: each side effect commits with the webhook_events CLAIM through the per-account money-write DO.
 
 export interface WebhookClaimInput {
   stripeEventId: string;
@@ -58,11 +57,9 @@ export function buildWebhookClaim(db: Db, claim: WebhookClaimInput) {
 }
 
 /**
- * Claim an event that resolved to nothing we own via a plain insert (not a money write): the id and
- * type are the claim, the payload (customer name, email, address) is never kept. Returns false when
- * the event was already claimed, with or without an account: idempotent on the unique index for a
- * claim with no account, and an event an account already claimed is not claimed again here. Anything
- * else throws, so the route 500s and Stripe retries instead of a 200 that drops the event.
+ * Claim an event that resolved to nothing we own via a plain insert: the id and type are the claim, the payload is
+ * never kept. False when already claimed, by any account or none. Anything else throws, so the route 500s and Stripe
+ * retries instead of a 200 that drops the event.
  */
 export async function claimEventWithoutPayload(
   env: Env,
@@ -91,8 +88,7 @@ export async function claimEventWithoutPayload(
   }
 }
 
-/** The declined charge's network and card facts, stored on the failed payment
- *  when intake could read the charge. */
+/** The declined charge's network and card facts, stored when intake could read the charge. */
 export interface ChargeFacts {
   networkAdviceCode: string | null;
   networkDeclineCode: string | null;
@@ -105,11 +101,7 @@ export interface IntakeBatchInput {
   claim: WebhookClaimInput;
   failedPaymentId: string;
   accountId: string;
-  /**
-   * The stripe_connections row this failed payment belongs to: recorded so the card-update page
-   * (app/routes/utility/card-update.tsx) can resolve the CORRECT connection for an account with
-   * more than one, instead of an arbitrary active one.
-   */
+  /** The stripe_connections row this payment belongs to, so the card-update page resolves the right connection for an account with several. */
   stripeConnectionId: string;
   stripeEventId: string;
   invoiceId: string;
@@ -126,20 +118,14 @@ export interface IntakeBatchInput {
   paymentKind: PaymentKind;
   /** The Payment Link a checkout payment came from (failed_payments.stripe_payment_link_id). */
   paymentLinkId?: string | null;
-  /** When the payment failed, as Stripe recorded it (the failure event's created time), shown as the row's date.
-   *  Recorded once and never moved, including when the sequence is planned later: the dashboard measures
-   *  days-to-recover and failures-per-day from it, so moving it would rewrite history to say the payment failed
-   *  on the day Stripe gave up. */
+  /** When the payment failed, per Stripe (the failure event's created time). Never moved, even when the sequence is planned later: the dashboard measures days-to-recover and failures-per-day from it. */
   detectedAt: Date;
-  /** When Foxhound took the failure in. THE SCHEDULE ANCHOR of a sequence that starts now, and the resolved time of
-   *  one recorded as not emailed. Not detectedAt: a failure read days late (the history read when an account is
-   *  linked) still gets its first email an hour after Foxhound sees it, never all of them at once. */
+  /** When Foxhound took the failure in: THE SCHEDULE ANCHOR of a sequence that starts now, and the resolved time of one recorded as not emailed. Not detectedAt, so a failure read days late never sends all its emails at once. */
   takenInAt: Date;
   /**
-   * "start": the sequence starts now, because Stripe has stopped retrying or the decline is hard and Stripe will
-   * not retry it on this card (decline.ts isHardDecline). "wait": Stripe is still retrying. "none": a one-time
-   * payment nobody can be emailed about (no address on it, or the merchant turned those emails off), recorded as
-   * not recovered from the start, with no step. A later payment can still recover it.
+   * "start": Stripe has stopped retrying or the decline is hard (decline.ts isHardDecline). "wait": Stripe is still
+   * retrying. "none": a one-time payment nobody can be emailed about, recorded as not recovered with no step; a later
+   * payment can still recover it.
    */
   sequence: "start" | "wait" | "none";
   /** With "none": why a payment that has an address is not emailed (step-state.ts NOT_STARTED_RESULTS). The emails
@@ -155,10 +141,7 @@ const INTAKE_STATUS = {
   none: FAILED_PAYMENT_STATUS_UNRECOVERED,
 } as const;
 
-/**
- * A new failure: claim + insert the failed_payments row and, when its sequence starts now or is
- * recorded as not emailed, its recovery_steps. All atomic.
- */
+/** A new failure: claim + the failed_payments row and, when its sequence starts now or is recorded as not emailed, its recovery_steps. */
 export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBatch {
   const claim = buildWebhookClaim(db, input.claim);
   const fpInsert = db.insert(failedPayments).values({
@@ -205,20 +188,17 @@ export interface SequenceStartBatchInput {
   failedPaymentId: string;
   accountId: string;
   declineCategory: DeclineCategory;
-  /** THE SCHEDULE ANCHOR: the moment Stripe gave up, not the moment the payment first failed. */
+  /** THE SCHEDULE ANCHOR: when Stripe gave up, not when the payment first failed. */
   startedAt: Date;
-  /** The decline code the category came from, written only when one is known
-   *  so a promotion never erases the code intake stored. */
+  /** Written only when known, so a promotion never erases the code intake stored. */
   declineCode?: string | null;
   /** Fresh charge facts from the final attempt, written when read. */
   chargeFacts?: ChargeFacts | null;
 }
 
 /**
- * Stripe has stopped retrying: flip a `stripe_retrying` row to `active` and plan its sequence,
- * atomically with the claim. What actually stops it is the caller's idempotency key, which is
- * scoped to the PAYMENT rather than the event (recovery-handlers.ts startSequenceNow), so the money Durable Object treats
- * a second promotion of the same payment as already done.
+ * Stripe has stopped retrying: flip a `stripe_retrying` row to `active` and plan its sequence, with the claim. A second
+ * promotion is stopped by the caller's payment-scoped idempotency key (recovery-handlers.ts startSequenceNow).
  */
 export function buildSequenceStartBatch(db: Db, input: SequenceStartBatchInput): MoneyWriteBatch {
   const claim = buildWebhookClaim(db, input.claim);
@@ -260,11 +240,8 @@ export interface DeclineRefreshInput {
 }
 
 /**
- * A Foxhound retry was declined: store what that decline said, so the steps still to run read the
- * newest category and network advice (the tick loads both from the row). The decline code is
- * written only when the error carried one, as the sequence-start flip does. Only on a row still
- * `active`: a payment recovered or stopped meanwhile keeps its record, and nothing else rides this
- * batch for a zero-row match to leak into.
+ * A Foxhound retry was declined: store what it said so the steps still to run read the newest category and network
+ * advice. Only on a row still `active`: a payment recovered or stopped meanwhile keeps its record.
  */
 export function buildDeclineRefreshBatch(db: Db, input: DeclineRefreshInput): MoneyWriteBatch {
   return [
@@ -304,19 +281,16 @@ export interface RecoverBatchInput {
   paidByPaymentIntentId?: string;
 }
 
-/**
- * invoice.payment_succeeded: claim + flip failed_payments active->recovered (this webhook OWNS the
- * recovered status, never a cron) + record the recovery (recovered_payments + outcomes, attributed
- * or free baseline). All atomic.
- */
+/** Claim + flip failed_payments to recovered (this webhook OWNS that status, never a cron) + record the recovery. */
 export function buildRecoverBatch(db: Db, input: RecoverBatchInput): MoneyWriteBatch {
+  const { claim, amountPaidCents, paidByPaymentIntentId, ...recoveryInput } = input;
   // Conditional so a replay or concurrent event touches zero rows.
   const statusFlip = db
     .update(failedPayments)
     .set({
       status: "recovered",
       resolvedAt: input.recoveredAt,
-      ...(input.paidByPaymentIntentId ? { processorPaymentId: input.paidByPaymentIntentId } : {}),
+      ...(paidByPaymentIntentId ? { processorPaymentId: paidByPaymentIntentId } : {}),
     })
     .where(
       and(
@@ -325,28 +299,17 @@ export function buildRecoverBatch(db: Db, input: RecoverBatchInput): MoneyWriteB
         inArray(failedPayments.status, [...RECOVERABLE_FAILED_PAYMENT_STATUSES]),
       ),
     );
-  const recovery = buildRecoveryBatch(db, {
-    accountId: input.accountId,
-    failedPaymentId: input.failedPaymentId,
-    amountCents: input.amountPaidCents,
-    currency: input.currency,
-    recoveredAt: input.recoveredAt,
-    attribution: input.attribution,
-    recoveredByStepId: input.recoveredByStepId,
-    recoveryMethod: input.recoveryMethod,
-    idempotencyKey: input.idempotencyKey,
-    chargeFee: input.chargeFee,
-  });
-  const writes: MoneyWriteBatch = [statusFlip, ...recovery];
-  return input.claim ? [buildWebhookClaim(db, input.claim), ...writes] : writes;
+  const writes: MoneyWriteBatch = [
+    statusFlip,
+    ...buildRecoveryBatch(db, { ...recoveryInput, amountCents: amountPaidCents }),
+  ];
+  return claim ? [buildWebhookClaim(db, claim), ...writes] : writes;
 }
 
 /**
- * charge.refunded: claim + the refund MARKER on failed_payments + the recovered_payments stamp, in
- * one atomic batch, so a claim without its marker is impossible. A full refund means no fee.
- * refunded_at is stamped only once the charge is FULLY refunded, which takes the recovery out of
- * billing altogether. Stripe sends a cumulative figure on every event and may deliver them out of
- * order, so the amount only ever grows (max) and the first full refund's time is kept.
+ * charge.refunded: claim + the refund marker on failed_payments + the recovered_payments stamp. refunded_at is stamped
+ * only once the charge is FULLY refunded, which takes the recovery out of billing. Stripe's figure is cumulative and
+ * may arrive out of order, so the amount only grows (max) and the first full refund's time is kept.
  */
 export function buildRefundStampBatch(
   db: Db,
@@ -405,11 +368,7 @@ export interface InvoluntaryStopInput {
   now: Date;
 }
 
-/**
- * Claim + stop each payment's recovery through buildStopRecoveryBatch, the one active-to-canceled
- * transition: its status UPDATE claims on `status = 'active'` and its steps UPDATE runs only where
- * that claim landed, so a raced or redelivered stop cannot resolve a payment twice.
- */
+/** Claim + stop each payment's recovery through buildStopRecoveryBatch, the one active-to-canceled transition, which a raced or redelivered stop cannot repeat. */
 export function buildInvoluntaryStopBatch(db: Db, input: InvoluntaryStopInput): MoneyWriteBatch {
   return [
     buildWebhookClaim(db, input.claim),
@@ -441,11 +400,8 @@ export interface WinbackStartInput {
 }
 
 /**
- * customer.subscription.deleted: claim + the win-back sequence + its steps, all atomic.
- * EXACTLY-ONCE IS STRUCTURAL, not a second mechanism: win_back_sequences carries a real UNIQUE
- * index on (account_id, stripe_subscription_id) (win_back_sequences_account_subscription_uq), so a
- * redelivery's insert violates it, the whole atomic batch rolls back INCLUDING the steps and the
- * claim, and executeMoneyWrite reports applied=false.
+ * Claim + the win-back sequence + its steps. Exactly-once is structural: the UNIQUE index on (account_id,
+ * stripe_subscription_id) makes a redelivery roll the whole batch back, and executeMoneyWrite reports applied=false.
  */
 export function buildWinbackStartBatch(db: Db, input: WinbackStartInput): MoneyWriteBatch {
   const sequenceId = crypto.randomUUID();

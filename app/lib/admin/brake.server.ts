@@ -197,11 +197,11 @@ async function applyBrakeTransition(
   });
 
   const committed: string[] = [];
+  let error: string | undefined;
   for (const group of chunked(accountIds, BRAKE_CHUNK_ACCOUNTS)) {
     const flagWrites: BatchStatements = group.map((accountId) =>
       buildSetProcessingPaused(db, accountId, input.paused, input.reason, input.guard),
     );
-    if (flagWrites.length === 0) continue;
     try {
       const moved = transitionedIds(await runBatch(db, flagWrites));
       // Pushed before the audit batch: these rows ARE written and marked, so
@@ -219,15 +219,9 @@ async function applyBrakeTransition(
         await runBatch(db, auditRows);
       }
     } catch (err) {
-      const message = errorMessage(err);
-      console.error(`brake ${input.umbrellaAction} chunk failed:`, message);
-      return {
-        affectedCount: committed.length,
-        accountIds: committed,
-        auditLogId,
-        intendedCount: accountIds.length,
-        error: message,
-      };
+      error = errorMessage(err);
+      console.error(`brake ${input.umbrellaAction} chunk failed:`, error);
+      break;
     }
   }
 
@@ -236,6 +230,7 @@ async function applyBrakeTransition(
     accountIds: committed,
     auditLogId,
     intendedCount: accountIds.length,
+    ...(error === undefined ? {} : { error }),
   };
 }
 

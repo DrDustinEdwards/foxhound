@@ -1,7 +1,6 @@
 import { appOrigin } from "~/lib/app-origin";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
-import { and, eq, isNull } from "drizzle-orm";
-import { type Db, getDb, recoverySteps } from "~/db";
+import { type Db, getDb } from "~/db";
 import {
   CARD_UPDATE_PATH,
   ENGAGEMENT_CLICK_PATH,
@@ -32,7 +31,12 @@ import {
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
 import { alertEmailFailed } from "~/lib/cron/alerts.server";
-import { decideEmailStep, notifySlack, type SendAttempt } from "./step-runner";
+import {
+  decideEmailStep,
+  notifySlack,
+  type SendAttempt,
+  updateUnexecutedStep,
+} from "./step-runner";
 
 export interface EmailStepContext {
   /** The cron run executing this step, stamped on email_sends; null for request-thread callers (manual actions, tests). */
@@ -161,27 +165,17 @@ export function sendResultToAttempt(result: EmailJobResult): SendAttempt {
   return { ok: false, permanent: false, error: result.error ?? "send failed" };
 }
 
-/** The operational email-step patch: the state transition, plus caching the resolved copy onto
- *  ai_subject/ai_body_html so a backoff retry reuses it. Plain db, not the money DO. Claims the step
- *  conditionally (WHERE executed_at IS NULL) so no second caller (e.g. manual "Trigger next step now")
- *  can re-send an already-executed step; a step in backoff has executed_at NULL, so its transition lands. */
+/** The claim-on-write email-step patch: the state transition, plus the resolved copy cached onto ai_subject/ai_body_html so a backoff retry reuses it. A step in backoff has executed_at NULL, so its transition lands. */
 export function buildEmailStepPatch(
   db: Db,
   stepId: string,
   patch: StepStatePatch,
   cache?: EmailCopy,
 ) {
-  return db
-    .update(recoverySteps)
-    .set({
-      attemptCount: patch.attemptCount,
-      lastAttemptError: patch.lastAttemptError,
-      nextRetryAt: patch.nextRetryAt,
-      executedAt: patch.executedAt,
-      result: patch.result,
-      ...(cache ? { aiSubject: cache.subject, aiBodyHtml: cache.bodyHtml } : {}),
-    })
-    .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.executedAt)));
+  return updateUnexecutedStep(db, stepId, {
+    ...patch,
+    ...(cache ? { aiSubject: cache.subject, aiBodyHtml: cache.bodyHtml } : {}),
+  });
 }
 
 export interface EmailStepDeps {

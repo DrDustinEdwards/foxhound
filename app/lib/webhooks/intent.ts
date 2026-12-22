@@ -9,9 +9,7 @@ export type WebhookIntent =
       kind: "intake";
       invoiceId: string;
       customerId: string;
-      /** The invoice's subscription, so the card-update page can move the
-       *  subscription itself onto the new card (a subscription's own default
-       *  card outranks the customer's). */
+      /** So the card-update page can move the subscription itself onto the new card (its default outranks the customer's). */
       subscriptionId: string | null;
       customerEmail: string;
       customerName: string | null;
@@ -20,12 +18,9 @@ export type WebhookIntent =
       declineCode: string | null;
       declineCategory: DeclineCategory;
       /**
-       * TRUE when Stripe has stopped retrying this invoice, read from `next_payment_attempt` being
-       * null. Hard declines (expired, fraud, revoked) are the exception, decided in handleIntake
-       * once the charge's real decline code is read: Stripe keeps a next_payment_attempt on those
-       * invoices but runs it only after a new payment method is attached
-       * (docs.stripe.com/billing/revenue-recovery/smart-retries), so their email-led sequence
-       * starts on the first failure.
+       * TRUE when `next_payment_attempt` is null (Stripe stopped retrying). Hard declines are the exception, decided in
+       * handleIntake from the charge's real decline code: Stripe runs their next attempt only after a new payment
+       * method is attached (docs.stripe.com/billing/revenue-recovery/smart-retries), so their sequence starts at once.
        */
       stripeGaveUp: boolean;
       /** What failed (failed_payments.kind). Only "invoice" is retried on a stored card; every other kind is
@@ -62,15 +57,12 @@ export type WebhookIntent =
       paymentIntentId: string;
     }
   | {
-      /** invoice.marked_uncollectible: Stripe has written the invoice off, so
-       *  it is unambiguously finished with it. Promotes a stripe_retrying row
-       *  the same way a final payment_failed does. */
+      /** invoice.marked_uncollectible: Stripe is finished with it. Promotes a stripe_retrying row like a final payment_failed. */
       kind: "stripe_gave_up";
       invoiceId: string;
     }
   | {
-      /** invoice.voided: the invoice is canceled and can never be paid, so a
-       *  live recovery for it stops. */
+      /** invoice.voided: can never be paid, so a live recovery stops. */
       kind: "invoice_voided";
       invoiceId: string;
     }
@@ -78,22 +70,15 @@ export type WebhookIntent =
       kind: "recover";
       invoiceId: string;
       customerId: string | null;
-      /** The invoice's subscription, when it has one. A win-back reactivation
-       *  is read off THIS subscription's metadata. */
+      /** A win-back reactivation is read off THIS subscription's metadata. */
       subscriptionId: string | null;
-      /**
-       * When the customer actually paid (Stripe's paid_at), not when the event reached Foxhound:
-       * attribution compares signals against it, so a late or replayed event cannot credit Foxhound
-       * with a payment the customer made before the click or card update.
-       */
+      /** Stripe's paid_at, not event arrival: attribution compares signals against it, so a late or replayed event cannot credit Foxhound for an earlier payment. */
       paidAt: Date | null;
       amountPaidCents: number;
       currency: string;
     }
   | {
-      /** A Checkout Session completed carrying a win-back sequence id, which is
-       *  the EXACT reactivation signal: the session Foxhound created on the
-       *  resubscribe click carries the id in its own metadata. */
+      /** A Checkout Session carrying a win-back sequence id in its metadata: the EXACT reactivation signal. */
       kind: "winback_reactivate";
       sequenceId: string;
     }
@@ -152,9 +137,7 @@ export type WebhookIntent =
       paymentMethodId: string | null;
     }
   | {
-      /** customer.subscription.updated that scheduled or took back a
-       *  cancellation, paused or resumed collection, or lowered the monthly
-       *  amount: recorded for Intelligence the moment Stripe sends it. */
+      /** customer.subscription.updated that scheduled or took back a cancellation, paused or resumed collection, or lowered the amount. */
       kind: "record_subscription_change";
       customerId: string;
       subscriptionId: string;
@@ -163,8 +146,7 @@ export type WebhookIntent =
       changes: SubscriptionChange[];
     }
   | {
-      /** account.updated for the connected account itself. `observedAt` is the
-       *  event's created time, so a late older event cannot overwrite newer state. */
+      /** account.updated; `observedAt` is the event's created time, so a late older event cannot overwrite newer state. */
       kind: "account_health";
       health: AccountHealth;
       observedAt: Date;
@@ -182,9 +164,7 @@ export type WebhookIntent =
       createdAt: Date;
     }
   | {
-      /** invoice.upcoming or customer.subscription.trial_will_end: a charge is
-       *  coming at `chargeAt`, so the card it will use is checked now. Records
-       *  through the expiring-card table and never sends. */
+      /** invoice.upcoming or trial_will_end: a charge is coming at `chargeAt`, so its card is checked now. Records through the expiring-card table and never sends. */
       kind: "renewal_card_check";
       source: "invoice_upcoming" | "trial_will_end";
       customerId: string;
@@ -192,23 +172,17 @@ export type WebhookIntent =
       customerEmail: string | null;
       customerName: string | null;
       chargeAt: Date;
-      /** The charge's payment method sources, as card-change.ts resolves them:
-       *  the invoice's own default (invoice.upcoming only), then the
-       *  subscription (its id, or the event's own subscription object). */
+      /** The charge's payment method sources, as card-change.ts resolves them. */
       invoiceDefault: string | null;
       subscription: string | { default_payment_method: string | null } | null;
     }
   | {
-      /** payment_method.automatically_updated: the customer's card was
-       *  refreshed by Stripe's card updater, so an active failed payment is
-       *  retried on it now. */
+      /** payment_method.automatically_updated: an active failed payment is retried on the refreshed card now. */
       kind: "card_auto_updated";
       customerId: string;
     }
   | {
-      /** account.application.deauthorized: the merchant revoked the grant from
-       *  their Stripe dashboard, so the live connection is marked disconnected.
-       *  The grant is already gone at Stripe; nothing calls deauthorize again. */
+      /** account.application.deauthorized: the grant is already gone at Stripe, so the live connection is marked disconnected and nothing calls deauthorize again. */
       kind: "connection_deauthorized";
     }
   | {

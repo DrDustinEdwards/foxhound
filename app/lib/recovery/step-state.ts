@@ -126,6 +126,7 @@ export function afterPermanentFailure(
   };
 }
 
+/** What a retry step ended as. The retry_skipped_* results are terminal: no charge was made (engine/retry-step.ts, card-change.ts). */
 export type RetryResult =
   | "retry_succeeded"
   | "retry_card_declined"
@@ -133,31 +134,20 @@ export type RetryResult =
   | "retry_failed"
   /** The account has no usable connected-account token, so the charge was never attempted. */
   | "retry_no_connection"
-  /** An expired card's retry that was not attempted because the card has not
-   *  changed since the decline, or because the change could not be checked
-   *  (app/lib/engine/card-change.ts). Terminal: no charge was made. */
+  /** An expired card that has not changed since the decline, or whose change could not be checked. */
   | "retry_skipped_card_unchanged"
   | "retry_skipped_unverified"
-  /**
-   * A retry not attempted because the customer has a lost dispute with this account. Terminal: no
-   * charge.
-   */
+  /** The customer has a lost dispute with this account. */
   | "retry_skipped_dispute_lost"
-  /** A retry not attempted because the declined charge carried the network
-   *  advice code do_not_try_again (engine/retry-step.ts). Terminal: no charge. */
+  /** The declined charge carried the network advice code do_not_try_again. */
   | "retry_skipped_do_not_try_again"
-  /** A retry not attempted because the row's decline is one no retry can fix
-   *  (fraud, revoked, unknown), as a declined earlier retry can leave it
-   *  (engine/retry-step.ts). Terminal: no charge. */
+  /** The row's decline is one no retry can fix (fraud, revoked, unknown). */
   | "retry_skipped_hard_decline"
-  /** A retry not attempted because Stripe reported the invoice paid, void or
-   *  otherwise not payable when read just before the charge. Terminal. */
+  /** Stripe reported the invoice paid, void or otherwise not payable when read just before the charge. */
   | "retry_skipped_invoice_closed"
-  /** A retry not attempted because Stripe still has its own attempt scheduled
-   *  on the invoice: Foxhound's retries wait for Stripe to stop. Terminal. */
+  /** Stripe still has its own attempt scheduled on the invoice. */
   | "retry_skipped_stripe_retrying"
-  /** A retry not attempted because the customer pays the invoice by hand
-   *  (collection_method send_invoice): no stored card is charged. Terminal. */
+  /** The customer pays the invoice by hand (collection_method send_invoice). */
   | "retry_skipped_hand_paid";
 
 /** Classify a completed invoices.pay call by the resulting invoice status. */

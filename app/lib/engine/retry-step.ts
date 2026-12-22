@@ -1,6 +1,5 @@
-import { and, eq, isNull } from "drizzle-orm";
 import type Stripe from "stripe";
-import { changedRows, type Db, getDb, recoverySteps } from "~/db";
+import { changedRows, type Db, getDb } from "~/db";
 import type { DeclineCategory } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { isRetryable } from "~/lib/recovery/decline";
@@ -19,7 +18,12 @@ import {
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 import { buildDeclineRefreshBatch } from "~/lib/webhooks/batches";
 import { type CardChangeVerdict, checkCardChanged, retryNeedsChangedCard } from "./card-change";
-import { decideRetryStep, notifySlack, type RetryAttempt } from "./step-runner";
+import {
+  decideRetryStep,
+  notifySlack,
+  type RetryAttempt,
+  updateUnexecutedStep,
+} from "./step-runner";
 
 // Money-path rules: the recovery_steps write is operational (plain db.batch); only reconcileRetryRecovery
 // rides the per-account money-write DO. Exactly-once under overlapping or redelivered ticks: the charge
@@ -50,33 +54,23 @@ export function retryIdempotencyKey(stepId: string): string {
   return `foxhound_retry_${stepId}`;
 }
 
-/** The conditional operational patch for a retry step: sets the terminal result only if the step has not
- *  already been executed (claim-on-write). Plain db, not the money DO. */
+/** The claim-on-write patch that sets a retry step's terminal result. */
 export function buildRetryStepPatch(
   db: Db,
   stepId: string,
   patch: Pick<StepStatePatch, "executedAt" | "result"> & { retryResult: string },
 ) {
-  return db
-    .update(recoverySteps)
-    .set({ executedAt: patch.executedAt, result: patch.result, retryResult: patch.retryResult })
-    .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.executedAt)));
+  return updateUnexecutedStep(db, stepId, {
+    executedAt: patch.executedAt,
+    result: patch.result,
+    retryResult: patch.retryResult,
+  });
 }
 
 /** The patch for a retry step that could not be attempted, carrying the bounded-retry state (attempt count,
  *  error, backoff). Same claim-on-write as buildRetryStepPatch. */
 export function buildRetryAttemptPatch(db: Db, stepId: string, patch: StepStatePatch) {
-  return db
-    .update(recoverySteps)
-    .set({
-      attemptCount: patch.attemptCount,
-      lastAttemptError: patch.lastAttemptError,
-      nextRetryAt: patch.nextRetryAt,
-      executedAt: patch.executedAt,
-      result: patch.result,
-      retryResult: patch.result,
-    })
-    .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.executedAt)));
+  return updateUnexecutedStep(db, stepId, { ...patch, retryResult: patch.result });
 }
 
 /**
