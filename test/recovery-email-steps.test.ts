@@ -1,6 +1,6 @@
 import { BUSINESS_ADDRESS as ADDRESS } from "@dustinedwards/site-runtime/business";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -129,6 +129,52 @@ describe("the executor sends the step's template when generation cannot be used"
     }));
     expect(result.usedTemplate).toBe(false);
     expect(jobs[0].subject).toBe("Card trouble");
+  });
+});
+
+describe("cached copy must carry a valid update link for its own step and payment", () => {
+  /** The href values of a body, so a test reads links, not loose substrings. */
+  const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A click link minted for `c` at an EARLIER moment, as a prior attempt would
+   *  have minted it, so it differs from this attempt's link. */
+  async function earlierLink(c: EmailStepContext): Promise<string> {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 9, 1));
+    const urls = await buildEngagementUrls(env, c, BASE);
+    // This attempt runs four days later unless a test moves the clock again.
+    clock.mockReturnValue(Date.UTC(2026, 9, 5));
+    return urls.clickTrackedUpdateUrl;
+  }
+
+  const cachedWith = (link: string) => ({
+    customBody: null,
+    cachedSubject: "Cached subject",
+    cachedBodyHtml: `<p>Cached body. <a href="${link}">Update</a></p>`,
+  });
+
+  it("sends cached copy carrying the link an earlier attempt minted for this step", async () => {
+    const earlier = await earlierLink(ctx());
+    // What THIS attempt mints is a different string, so only the verified path can accept it.
+    const fresh = (await buildEngagementUrls(env, ctx(), BASE)).clickTrackedUpdateUrl;
+    const { result, jobs } = await runStep({ attemptCount: 1, cached: cachedWith(earlier) });
+    expect(earlier).not.toBe(fresh);
+    expect(result.usedTemplate).toBe(false);
+    expect(jobs[0].subject).toBe("Cached subject");
+    expect(hrefs(jobs[0].bodyHtml)).toContain(earlier);
+  });
+
+  it.each([
+    ["another step", { stepId: "step_other" }],
+    ["another payment's card page", { failedPaymentId: "fp_other" }],
+  ])("replaces cached copy whose link belongs to %s", async (_name, other) => {
+    const link = await earlierLink(ctx(other));
+    const { result, jobs } = await runStep({ cached: cachedWith(link) });
+    expect(result.usedTemplate).toBe(true);
+    expect(hrefs(jobs[0].bodyHtml)).not.toContain(link);
   });
 });
 
