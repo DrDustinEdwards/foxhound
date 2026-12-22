@@ -7,6 +7,11 @@ import { DAY_MS } from "~/lib/constants";
 
 export type BillingInterval = "day" | "week" | "month" | "year";
 
+/** A price's recurring interval as one of the four Stripe knows; anything else counts as monthly. */
+export function billingInterval(interval: string | null | undefined): BillingInterval {
+  return interval === "day" || interval === "week" || interval === "year" ? interval : "month";
+}
+
 export interface ActiveSubscriptionSnapshot {
   priceId: string;
   productName: string | null;

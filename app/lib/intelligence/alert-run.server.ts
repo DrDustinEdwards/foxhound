@@ -54,7 +54,7 @@ import {
   type AlertConfig,
 } from "./alerts";
 import { accountMoneyCurrency } from "./directory.server";
-import { accountProcessingEligible } from "./sync.server";
+import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 // Evaluates each account's enabled alerts against the eleven metrics, then the always-on critical customers
@@ -365,7 +365,7 @@ export async function runAlertsForAllAccounts(
       ).mapWith(Boolean),
     })
     .from(accounts)
-    .where(accountProcessingEligible());
+    .where(accountProcessingEligibleCondition());
   let fired = 0;
   for (const account of eligible) {
     const { id } = account;

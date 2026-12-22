@@ -377,7 +377,7 @@ export async function getConsoleView(
   const audit = lastAudit[0] ?? null;
 
   // The same three conditions the daily sync applies before it writes a
-  // snapshot (sync.server.ts: accountProcessingEligible, then a connection).
+  // snapshot (accountProcessingEligibleCondition, then a connection).
   const account = accountRow[0] ?? null;
   const mrrSync: MrrSyncState = account?.cancelledAt
     ? "cancelled"

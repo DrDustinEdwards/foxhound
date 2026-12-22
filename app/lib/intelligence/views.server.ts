@@ -13,10 +13,9 @@ import {
   recoveredPayments,
   type Db,
 } from "~/db";
-import { byCurrencyCode, groupSumByCurrency } from "~/lib/money/totals";
+import { accountCurrencyOf, byCurrencyCode, groupSumByCurrency } from "~/lib/money/totals";
 import { DAY_MS, FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import { accountMoneyCurrency } from "./directory.server";
-import { accountCurrencyOf } from "~/lib/money/totals";
 import { accountEngagementEvents, ENGAGEMENT_WINDOW_DAYS } from "./recommendations.server";
 import type { CustomerActivity } from "./customer-detail";
 import { healthScoreBand } from "./health-band";

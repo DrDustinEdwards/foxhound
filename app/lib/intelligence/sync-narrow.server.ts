@@ -3,25 +3,11 @@ import type Stripe from "stripe";
 import { asId } from "~/lib/stripe/ids";
 import { stripeMs } from "~/lib/stripe/time";
 import { churnReasonOf, type ChurnReason } from "./mrr";
-import type { BillingInterval } from "./signals";
+import { billingInterval, type BillingInterval } from "./signals";
 import type { ScheduleTerms } from "./subscription-terms";
 import type { RawDiscount } from "./sync-stripe-cache.server";
 
 // Cuts a Stripe subscription down to what the Intelligence sync reads.
-
-export function priceInterval(price: Stripe.Price | null | undefined): BillingInterval {
-  // The SDK types Stripe's enums as open, so equality does not narrow them: each known value is returned by name.
-  switch (price?.recurring?.interval) {
-    case "day":
-      return "day";
-    case "week":
-      return "week";
-    case "year":
-      return "year";
-    default:
-      return "month";
-  }
-}
 
 interface NarrowSubscriptionItem {
   priceId: string;
@@ -97,7 +83,7 @@ export function narrowSubscriptionForSync(sub: Stripe.Subscription): NarrowSubsc
       productId: asId(item.price.product) || null,
       unitAmountCents: item.price.unit_amount ?? 0,
       quantity: item.quantity ?? 1,
-      interval: priceInterval(item.price),
+      interval: billingInterval(item.price.recurring?.interval),
       intervalCount: Math.max(1, item.price.recurring?.interval_count ?? 1),
       discounts: narrowDiscounts(item.discounts),
     })),

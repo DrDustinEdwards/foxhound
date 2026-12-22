@@ -104,8 +104,7 @@ export async function setBillingExempt(
 
 /**
  * Pause or resume recovery/dispute processing. Honored by
- * app/lib/cron/recovery-tick.ts's accountProcessingEligibleCondition and
- * app/lib/intelligence/sync.server.ts's accountProcessingEligible, and (per
+ * app/lib/cron/due-steps.ts's accountProcessingEligibleCondition, and (per
  * PRICING.md) ALSO by the billing gate (app/db/billable.ts): a paused merchant
  * is not billed while paused, which is deliberate and distinct from cancel (see
  * cancelMerchant).
