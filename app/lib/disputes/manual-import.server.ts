@@ -1,3 +1,6 @@
+import { data } from "react-router";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
+import { SYNC_RESULT_MESSAGES } from "~/components/sync-dispute-link";
 import { getDb } from "~/db";
 import { readDisputesEnabled } from "~/lib/disputes/queries.server";
 import { disputeIntakeFields, isStripeDisputeId } from "~/lib/disputes/stripe-dispute";
@@ -138,4 +141,27 @@ function isStripeNotFound(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const e = err as { statusCode?: unknown; code?: unknown };
   return e.statusCode === 404 || e.code === "resource_missing";
+}
+
+/** The manual import as a route's answer, the one both the disputes list and a dispute's page post: the outcome in words, or a 500 with one line for the merchant (a transient Stripe or D1 failure throws and writes nothing). */
+export async function syncDisputeAnswer(
+  env: Env,
+  accountId: string,
+  posted: FormDataEntryValue | null,
+) {
+  try {
+    const result = await importDisputeFromStripe(
+      env,
+      accountId,
+      typeof posted === "string" ? posted : "",
+      new Date(),
+    );
+    return data({ sync: SYNC_RESULT_MESSAGES[result.status] });
+  } catch (err) {
+    logEvent("dispute_sync_failed", { error: errorMessage(err) }, { level: "error" });
+    return data(
+      { sync: { ok: false, message: "Could not import the dispute. Please try again." } },
+      { status: 500 },
+    );
+  }
 }

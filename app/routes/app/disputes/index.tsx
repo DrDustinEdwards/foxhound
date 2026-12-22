@@ -14,8 +14,7 @@ import "capsomer/table.css";
 import "~/site-header.css";
 
 import { EarlyFraudWarnings } from "~/components/early-fraud-warnings";
-import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { SYNC_RESULT_MESSAGES, SyncDisputeLink } from "~/components/sync-dispute-link";
+import { SyncDisputeLink } from "~/components/sync-dispute-link";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/stat-tile.css";
 import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
@@ -37,7 +36,7 @@ import {
   listEarlyFraudWarnings,
   runWarningAction,
 } from "~/lib/disputes/fraud-warnings.server";
-import { importDisputeFromStripe } from "~/lib/disputes/manual-import.server";
+import { syncDisputeAnswer } from "~/lib/disputes/manual-import.server";
 import {
   disputeStatGroups,
   getCustomerHealthScores,
@@ -147,24 +146,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     );
     return data(result.data, { status: result.status });
   }
-  const posted = form.get("stripe_dispute_id");
-  try {
-    const result = await importDisputeFromStripe(
-      env,
-      accountId,
-      typeof posted === "string" ? posted : "",
-      new Date(),
-    );
-    return { sync: SYNC_RESULT_MESSAGES[result.status] };
-  } catch (err) {
-    // A transient Stripe or D1 failure throws (resolveDisputedRecovery's
-    // contract) and writes nothing, the same answer the detail page gives.
-    logEvent("dispute_sync_failed", { error: errorMessage(err) }, { level: "error" });
-    return data(
-      { sync: { ok: false, message: "Could not import the dispute. Please try again." } },
-      { status: 500 },
-    );
-  }
+  return syncDisputeAnswer(env, accountId, form.get("stripe_dispute_id"));
 }
 
 /** The status tones on Capsomer's pill: won is ok, lost is critical, every other status has no tone (Capsomer has no blue for in-progress states, and the brand accent is amber). */

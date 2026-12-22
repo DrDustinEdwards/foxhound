@@ -14,10 +14,8 @@ import { formatBytes } from "capsomer/behavior/format";
 import { D1_ALERT_THRESHOLD, D1_CAP_BYTES } from "~/lib/admin/format";
 import { LOCK_STATUS, OPERATIONS_PATH, settingKindWord } from "~/lib/admin/operations";
 import { issueAdminApiKey, loadMcpOverview, revokeAdminApiKey } from "~/lib/admin/mcps.server";
-import { adminContext } from "~/lib/admin/context";
+import { readAdminPost } from "~/lib/admin/action.server";
 import { API_KEY_LABEL_MAX_LENGTH } from "~/lib/settings/api-key-label";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { data } from "react-router";
 import { formatCount, plural } from "@drdustinedwards/site-helpers/text";
 import { type AdminHandle } from "~/lib/admin/page";
@@ -74,10 +72,12 @@ export interface AdminKeyActionResult {
 
 /** Issue and revoke the Admin API key, the admin area's alone. Each write commits with its audit row. */
 export async function action({ context, request }: Route.ActionArgs) {
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const {
+    auth: { email },
+    db,
+    form,
+  } = await readAdminPost({ context, request });
   const intent = String(form.get("intent") ?? "");
-  const { email } = context.get(adminContext);
-  const db = getDb(context.get(cloudflareContext).env);
 
   if (intent === "issue-admin-key") {
     const label = String(form.get("label") ?? "").trim();
