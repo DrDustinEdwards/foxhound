@@ -48,6 +48,7 @@ export interface RecoveryDashboardWindow {
 
   // Stat cards, scoped to this call's range.
   totalFailedCount: number;
+  recoveredCount: number;
   recoveryRatePct: number | null;
   recoveredRevenue: CurrencyAmount[];
   recoveryDaysCount: number;
@@ -230,6 +231,7 @@ export async function getRecoveryDashboardWindow(
     rangeDays,
     currency,
     totalFailedCount: failuresWithOutcome.length,
+    recoveredCount: recoveredInCohortCount,
     recoveryRatePct:
       failuresWithOutcome.length > 0
         ? percent(recoveredInCohortCount, failuresWithOutcome.length)
