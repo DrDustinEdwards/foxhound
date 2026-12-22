@@ -52,13 +52,6 @@ export { AdminApi } from "./admin-api";
 
 const serverBuild = () => import("virtual:react-router/server-build") as Promise<ServerBuild>;
 
-/**
- * The public request bucket, before anything else of Foxhound's runs. Sign-in, signup, reset and Better Auth's own
- * endpoints are limited inside their actions by site-runtime's limiter, where a ".data" spelling of the path cannot
- * slip past it.
- */
-const rateLimit: GatewayStep<Env> = (request, env) => limitPublicActions(request, env);
-
 /** CARREL'S SITE API with its preview links (/preview/<token>, site-api's PREVIEW_LINK_PATH). Inside /api/carrel/v1 the package enforces rate limit, key and route in that order. The path is checked before the import so the adapter graph stays off every page render. A preview link is noindex, private, no-store and no-referrer from the package (the set does not overwrite them, so the token, which is the address, is never sent on) and writes nothing; any write Carrel makes (a post, its schedule, a media library picture a post shows) can change a stored page, so the pages are purged. */
 const carrel = siteApiStep<Env>(async (env, kit) => {
   const { carrelSiteApi } = await import("~/lib/carrel/handler.server");
@@ -122,7 +115,8 @@ const site = defineSite<Env>({
   // robots.txt, ai.txt, site.webmanifest and the IndexNow key file (Prelum's standardFiles, app/lib/seo/files.ts).
   files: siteFiles,
   speculationExclude: SPECULATION_OPTIONS.exclude,
-  steps: [rateLimit, carrel, operator, mcp, stripeApp],
+  // limitPublicActions is the public request bucket, before anything else of Foxhound's runs. Sign-in, signup, reset and Better Auth's own endpoints are limited inside their actions by site-runtime's limiter, where a ".data" spelling of the path cannot slip past it.
+  steps: [limitPublicActions, carrel, operator, mcp, stripeApp],
   // A cross-site write is refused before the steps, except here. Better Auth's own endpoints (the default), and the
   // Stripe App's backend: its calls come from the Dashboard extension's null-origin iframe, carry no cookie, and are
   // proved by Stripe's signature alone (app/lib/stripe-app/api.server.ts).
@@ -205,9 +199,7 @@ export default siteWorker(site, {
   },
   // Cron Triggers: Foxhound's own, not the shared `cron`, because each job runs behind Foxhound's gates (config + interval + DO lock, app/lib/cron/run.ts) and the five-minute ticker must be re-armed on every trigger. Jobs are independent, run sequentially to keep D1 load bounded.
   async scheduled(controller, env) {
-    // Every trigger, on every schedule, makes sure the five-minute ticker's
-    // alarm is set, so the daily 03:00 UTC run re-arms it even while the
-    // "*/5 * * * *" trigger is not firing. Idempotent, and it never throws.
+    // Every trigger re-arms the ticker, so the daily 03:00 UTC run does it even while "*/5 * * * *" is not firing.
     await ensureCronTickerArmed(env);
     // Dynamic, not static: keeps the billing/Intelligence-AI/recovery-tick import graph (app/lib/cron/registry.ts) out of the fetch()/queue() code paths, which never call this.
     const { jobsForSchedule } = await import("~/lib/cron/registry");

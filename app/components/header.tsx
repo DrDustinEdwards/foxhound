@@ -104,7 +104,7 @@ export function Header({
     >
       <SiteHeader
         hydrate={hydrates}
-        logo={headerLogo("/")}
+        logo={headerLogo()}
         links="right"
         sections={sections}
         switchers={switchers}
