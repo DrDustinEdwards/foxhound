@@ -28,18 +28,18 @@ const FONT = "DM Mono";
 const FONT_SANS = "DM Sans";
 
 // Renderer constraints: no <span>, every element is a <div>, every <div> has an explicit display:flex, no `gap` (use margins instead).
-function wordmarkHtml(fontSize: number, extraStyle = ""): string {
-  return `<div style="display:flex;align-items:center;${extraStyle}">
-    <div style="display:flex;font-family:'${FONT}';font-size:${fontSize}px;font-weight:500;color:${COLOR_WORDMARK};">fo</div>
-    <div style="display:flex;font-family:'${FONT}';font-size:${fontSize}px;font-weight:500;color:${COLOR_BRAND};">x</div>
-    <div style="display:flex;font-family:'${FONT}';font-size:${fontSize}px;font-weight:500;color:${COLOR_WORDMARK};">hound</div>
+function wordmarkHtml(): string {
+  return `<div style="display:flex;align-items:center;margin-bottom:24px;">
+    <div style="display:flex;font-family:'${FONT}';font-size:80px;font-weight:500;color:${COLOR_WORDMARK};">fo</div>
+    <div style="display:flex;font-family:'${FONT}';font-size:80px;font-weight:500;color:${COLOR_BRAND};">x</div>
+    <div style="display:flex;font-family:'${FONT}';font-size:80px;font-weight:500;color:${COLOR_WORDMARK};">hound</div>
   </div>`;
 }
 
 // The default card: wordmark 80px with 24px below it, tagline 28px at letter-spacing -0.01em with 24px below it, then an 18px amber line at weight 500 with 8px above it, so the amber line sits 32px under the tagline (24 + 8). No max-width or text-align here; the centered container does it.
 function defaultCardHtml(): string {
   return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:1200px;height:630px;background-color:${COLOR_BG};font-family:'${FONT_SANS}';">
-    ${wordmarkHtml(80, "margin-bottom:24px;")}
+    ${wordmarkHtml()}
     <div style="display:flex;font-size:28px;color:${COLOR_TEXT_SECONDARY};letter-spacing:-0.01em;margin-bottom:24px;">Recover failed Stripe payments without overbilling for it.</div>
     <div style="display:flex;margin-top:8px;font-size:18px;font-weight:500;color:${COLOR_BRAND};">Pay only on Foxhound-attributed recoveries</div>
   </div>`;
