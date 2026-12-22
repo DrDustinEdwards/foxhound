@@ -37,7 +37,10 @@ export interface WebhookEventPage {
   pageCount: number;
 }
 
-export async function listWebhookEvents(db: Db, filters: WebhookFilters): Promise<WebhookEventPage> {
+export async function listWebhookEvents(
+  db: Db,
+  filters: WebhookFilters,
+): Promise<WebhookEventPage> {
   const conditions: SQL[] = [];
   if (filters.type) {
     // Drizzle's like, never a hand-written clause (CLAUDE.md, "Drizzle only").
