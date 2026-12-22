@@ -14,10 +14,6 @@ import { ATTRIBUTION_KIND_LABELS, BADGE_PILL, formatStepType } from "~/lib/recov
 // /billing/invoices/:id (one invoice's own lines). Read-only: renders exactly
 // what the billing engine already stored, never recomputes an amount.
 
-function ChainRow({ children }: { children: React.ReactNode }) {
-  return <li className="fh-ledger-row">{children}</li>;
-}
-
 function Header({
   typeLabel,
   amountCents,
@@ -52,7 +48,7 @@ export function LedgerLineItemRow({ entry }: { entry: EnrichedLineItem }) {
     lineItem.type;
 
   return (
-    <ChainRow>
+    <li className="fh-ledger-row">
       <Header
         typeLabel={typeLabel}
         amountCents={lineItem.amountCents}
@@ -97,7 +93,7 @@ export function LedgerLineItemRow({ entry }: { entry: EnrichedLineItem }) {
       {lineItem.type === "credit" ? (
         <p className="fh-small fh-quiet">{lineItem.description ?? "Credit for a refunded fee"}</p>
       ) : null}
-    </ChainRow>
+    </li>
   );
 }
 
@@ -105,7 +101,7 @@ export function LedgerLineItemRow({ entry }: { entry: EnrichedLineItem }) {
 export function LedgerFreeRow({ entry }: { entry: FreeLedgerEntry }) {
   const { recoveredPayment } = entry;
   return (
-    <ChainRow>
+    <li className="fh-ledger-row">
       <Header
         typeLabel="Stripe baseline - FREE"
         amountCents={recoveredPayment.amountCents}
@@ -117,6 +113,6 @@ export function LedgerFreeRow({ entry }: { entry: FreeLedgerEntry }) {
         No Foxhound action preceded this recovery, Stripe's own retry recovered it.{" "}
         <Link to={`/recovery/payments/${recoveredPayment.failedPaymentId}`}>View payment</Link>
       </p>
-    </ChainRow>
+    </li>
   );
 }

@@ -159,13 +159,11 @@ export const TERMS_USE: LegalSection[] = [
     id: "registration",
     title: "USER REGISTRATION",
     body: (
-      <>
-        <p>
-          You may be required to register to use the Services. You agree to keep the ways you sign
-          in (your email inbox, your passkeys, and any Google or Apple account you sign in with)
-          secure, and will be responsible for all use of your account.
-        </p>
-      </>
+      <p>
+        You may be required to register to use the Services. You agree to keep the ways you sign in
+        (your email inbox, your passkeys, and any Google or Apple account you sign in with) secure,
+        and will be responsible for all use of your account.
+      </p>
     ),
   },
   {

@@ -6,13 +6,11 @@ export const TERMS_CONTENT: LegalSection[] = [
     id: "contributions",
     title: "USER GENERATED CONTRIBUTIONS",
     body: (
-      <>
-        <p>
-          The Services do not let users submit or post content. A file you upload, such as evidence
-          for a dispute, is your own file and is not posted or shown to anyone else through the
-          Services. It is handled in accordance with the Services&apos; Privacy Policy.
-        </p>
-      </>
+      <p>
+        The Services do not let users submit or post content. A file you upload, such as evidence
+        for a dispute, is your own file and is not posted or shown to anyone else through the
+        Services. It is handled in accordance with the Services&apos; Privacy Policy.
+      </p>
     ),
   },
   {
@@ -61,38 +59,34 @@ export const TERMS_CONTENT: LegalSection[] = [
     id: "services-management",
     title: "SERVICES MANAGEMENT",
     body: (
-      <>
-        <p>
-          We reserve the right, but not the obligation, to: (1) monitor the Services for violations
-          of these Legal Terms; (2) take appropriate legal action against anyone who, in our sole
-          discretion, violates the law or these Legal Terms; (3) in our sole discretion and without
-          limitation, refuse, restrict access to, limit the availability of, or disable any of your
-          Contributions or any portion thereof; (4) in our sole discretion and without limitation,
-          notice, or liability, to remove from the Services or otherwise disable all files and
-          content that are excessive in size or are in any way burdensome to our systems; and (5)
-          otherwise manage the Services in a manner designed to protect our rights and property and
-          to facilitate the proper functioning of the Services.
-        </p>
-      </>
+      <p>
+        We reserve the right, but not the obligation, to: (1) monitor the Services for violations of
+        these Legal Terms; (2) take appropriate legal action against anyone who, in our sole
+        discretion, violates the law or these Legal Terms; (3) in our sole discretion and without
+        limitation, refuse, restrict access to, limit the availability of, or disable any of your
+        Contributions or any portion thereof; (4) in our sole discretion and without limitation,
+        notice, or liability, to remove from the Services or otherwise disable all files and content
+        that are excessive in size or are in any way burdensome to our systems; and (5) otherwise
+        manage the Services in a manner designed to protect our rights and property and to
+        facilitate the proper functioning of the Services.
+      </p>
     ),
   },
   {
     id: "privacy",
     title: "PRIVACY POLICY",
     body: (
-      <>
-        <p>
-          We care about data privacy and security. Please review our Privacy Policy:{" "}
-          <Link to="/privacy">https://foxhoundapp.com/privacy</Link>. By using the Services, you
-          agree to be bound by our Privacy Policy, which is incorporated into these Legal Terms.
-          Please be advised the Services are hosted in the United States. If you access the Services
-          from any other region of the world with laws or other requirements governing personal data
-          collection, use, or disclosure that differ from applicable laws in the United States, then
-          through your continued use of the Services, you are transferring your data to the United
-          States, and you expressly consent to have your data transferred to and processed in the
-          United States.
-        </p>
-      </>
+      <p>
+        We care about data privacy and security. Please review our Privacy Policy:{" "}
+        <Link to="/privacy">https://foxhoundapp.com/privacy</Link>. By using the Services, you agree
+        to be bound by our Privacy Policy, which is incorporated into these Legal Terms. Please be
+        advised the Services are hosted in the United States. If you access the Services from any
+        other region of the world with laws or other requirements governing personal data
+        collection, use, or disclosure that differ from applicable laws in the United States, then
+        through your continued use of the Services, you are transferring your data to the United
+        States, and you expressly consent to have your data transferred to and processed in the
+        United States.
+      </p>
     ),
   },
   {
@@ -147,13 +141,11 @@ export const TERMS_CONTENT: LegalSection[] = [
     id: "governing-law",
     title: "GOVERNING LAW",
     body: (
-      <>
-        <p>
-          These Legal Terms and your use of the Services are governed by and construed in accordance
-          with the laws of the State of Texas applicable to agreements made and to be entirely
-          performed within the State of Texas, without regard to its conflict of law principles.
-        </p>
-      </>
+      <p>
+        These Legal Terms and your use of the Services are governed by and construed in accordance
+        with the laws of the State of Texas applicable to agreements made and to be entirely
+        performed within the State of Texas, without regard to its conflict of law principles.
+      </p>
     ),
   },
   {
