@@ -166,8 +166,8 @@ export function parseMonthlyAuditMessage(body: unknown): MonthlyAuditMessage | n
 
 interface MonthlyAuditEnqueueResult {
   eligible: number;
+  /** Opted in and queued: one message each. */
   optedIn: number;
-  enqueued: number;
 }
 
 /**
@@ -192,7 +192,7 @@ export async function enqueueMonthlyAudits(
     );
   }
 
-  return { eligible: candidates.length, optedIn: optedIn.length, enqueued: optedIn.length };
+  return { eligible: candidates.length, optedIn: optedIn.length };
 }
 
 /**
@@ -434,6 +434,6 @@ export async function processMonthlyAuditMessage(
 export function describeMonthlyAuditRun(result: MonthlyAuditEnqueueResult): string {
   return (
     `${result.eligible} eligible, ${result.optedIn} opted in, ` +
-    `${result.enqueued} queued for audit`
+    `${result.optedIn} queued for audit`
   );
 }

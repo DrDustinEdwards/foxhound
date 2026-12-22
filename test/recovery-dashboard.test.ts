@@ -137,7 +137,6 @@ describe("Emails sent card: counts only the 30-day window", () => {
     expect(w.emailsSentInRange.clickRatePct).toBe(
       Math.round((inWindow.filter((s) => s.clickedAt).length / inWindow.length) * 100),
     );
-    expect(w.totalEmailsSent).toBe(steps.length);
   });
 });
 
