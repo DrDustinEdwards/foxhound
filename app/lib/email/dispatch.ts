@@ -1,6 +1,6 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, eq, exists, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, notExists, or } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import {
@@ -269,16 +269,12 @@ export class SendGates {
     const [suppressed, optedOut, live] = await db.batch([
       db
         .select({
-          email: sql<string>`lower(${emailSuppressions.email})`,
+          email: emailSuppressions.email,
           accountId: suppressionAccount,
         })
         .from(emailSuppressions)
         .where(
-          and(
-            // Rows are stored lowercase; older mixed-case rows match through lower().
-            inList(sql`lower(${emailSuppressions.email})`, lowered),
-            isNotNull(emailSuppressions.suppressedAt),
-          ),
+          and(inList(emailSuppressions.email, lowered), isNotNull(emailSuppressions.suppressedAt)),
         ),
       db
         .select({ email: emailOptOuts.email, accountId: accounts.id })

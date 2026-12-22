@@ -1,4 +1,3 @@
-import { logEvent } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
 
 import { STRIPE_FILE_SLOTS, type EvidenceFileUpload } from "~/lib/disputes/evidence-files";
@@ -52,22 +51,31 @@ export function buildStripeEvidencePayload(
 
 export type DisputeSubmissionResult = { ok: true } | { ok: false; error: string };
 
+/** Each file's Stripe field: its own place in the list while that is free, else the first one no other file has. Throws
+ *  when Stripe already holds too many for every file to have one, before anything is sent. */
+function assignFileSlots(files: EvidenceFileUpload[], staged: ReadonlySet<string>): string[] {
+  const free = new Set<string>(STRIPE_FILE_SLOTS.filter((slot) => !staged.has(slot)));
+  if (files.length > free.size) {
+    throw new Error(
+      `Stripe has room for ${free.size} more evidence files on this dispute, and ${files.length} are attached. Nothing was submitted. Remove some files and submit again.`,
+    );
+  }
+  const own = files.map((file, i) => {
+    const slot = STRIPE_FILE_SLOTS[file.slot ?? i];
+    return slot && free.delete(slot) ? slot : null;
+  });
+  const rest = [...free];
+  return own.map((slot) => slot ?? rest.shift()!);
+}
+
 async function uploadEvidenceFilesToStripe(
   stripe: Stripe,
   files: EvidenceFileUpload[],
   staged: ReadonlySet<string>,
 ): Promise<Record<string, string>> {
-  const slots: Record<string, string> = {};
-  const free = STRIPE_FILE_SLOTS.filter((slot) => !staged.has(slot));
-  if (files.length > free.length) {
-    logEvent(
-      "dispute_evidence_files_over_limit",
-      { files: files.length, free: free.length },
-      { level: "error" },
-    );
-  }
-  for (let i = 0; i < files.length && i < free.length; i++) {
-    const file = files[i]!;
+  const uploaded: Record<string, string> = {};
+  const slots = assignFileSlots(files, staged);
+  for (const [i, file] of files.entries()) {
     try {
       const created = await stripe.files.create(
         {
@@ -76,14 +84,13 @@ async function uploadEvidenceFilesToStripe(
         },
         { timeout: 60_000 },
       ); // evidence files are larger than the 30 s client default allows
-      const slot = free[file.slot ?? i];
-      if (slot) slots[slot] = created.id;
+      uploaded[slots[i]!] = created.id;
     } catch (error) {
       // The file name is the merchant's own and can carry a customer's name, so the log carries its position only.
       console.error("dispute evidence file upload to Stripe failed", { index: i }, error);
     }
   }
-  return slots;
+  return uploaded;
 }
 
 /** Whatever the dispute already holds at Stripe stays as it is: it is read again here, because the merchant's own system

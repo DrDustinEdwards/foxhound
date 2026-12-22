@@ -44,7 +44,8 @@ export function accountsOfSameMerchant(db: Db, accountId: AnyColumn) {
     .where(eq(stripeConnections.accountId, accountId));
 }
 
-/** In SQL, for a query over accounts: no mail from this row's account may go to `email`. */
+/** In SQL, for a query over accounts: no mail from this row's account may go to `email`. Both tables store addresses
+ *  lowercase, so they are compared as they are, through their index. */
 export function addressBlocked(db: Db, email: AnyColumn, accountId: AnyColumn): SQL {
   const address = sql`lower(${email})`;
   return or(
@@ -54,7 +55,7 @@ export function addressBlocked(db: Db, email: AnyColumn, accountId: AnyColumn): 
         .from(emailSuppressions)
         .where(
           and(
-            eq(sql`lower(${emailSuppressions.email})`, address),
+            eq(emailSuppressions.email, address),
             isNotNull(emailSuppressions.suppressedAt),
             sql`coalesce(${suppressionAccount}, ${accountId}) = ${accountId}`,
           ),

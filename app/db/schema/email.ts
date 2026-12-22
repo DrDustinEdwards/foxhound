@@ -86,6 +86,7 @@ export const emailSuppressions = sqliteTable(
   "email_suppressions",
   {
     id: id(),
+    /** Stored lowercase. */
     email: text("email").notNull(),
     token: text("token").notNull(),
     suppressedAt: ts("suppressed_at"),

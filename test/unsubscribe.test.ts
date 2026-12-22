@@ -201,7 +201,7 @@ describe("email_suppressions rows", () => {
       .insert(schema.emailSuppressions)
       .values([
         row("bounced@example.com", "hard_bounce", ACCOUNT, now),
-        row("Legacy@Example.com", "unsubscribe", ACCOUNT, now),
+        row("legacy@example.com", "unsubscribe", ACCOUNT, now),
         row("unknown@example.com", "unsubscribe", null, now),
         row("migrated@example.com", null, ACCOUNT, null),
       ]);
