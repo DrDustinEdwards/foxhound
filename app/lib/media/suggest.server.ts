@@ -6,7 +6,7 @@
 import { mediaSuggester } from "@dustinedwards/site-api";
 
 import { getDb } from "~/db";
-import { buildAiCallRow } from "~/lib/ai/cost";
+import { buildAiCallRow, promptTokens } from "~/lib/ai/cost";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 export const suggestMediaMeta = mediaSuggester<Env>({
@@ -18,7 +18,7 @@ export const suggestMediaMeta = mediaSuggester<Env>({
         accountId: null,
         source: "media-suggest",
         model: usage.model,
-        promptTokens: Math.ceil(usage.input + usage.cacheRead * 0.1 + usage.cacheWrite * 1.25),
+        promptTokens: promptTokens(usage),
         completionTokens: usage.output,
         relatedId: id ?? null,
         createdAt: new Date(),

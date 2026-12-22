@@ -59,23 +59,24 @@ export function carrelAdapter(
     return { row, version: await versionOf(row) };
   }
 
-  async function mustMatch(id: string, expectedVersion: string): Promise<Post> {
+  /**
+   * The post, if `expectedVersion` is its version. With no post at all: `missing`
+   * (a NotFoundError unless the caller says otherwise).
+   */
+  async function held(
+    id: string,
+    expectedVersion: string,
+    missing: () => Error = () => new NotFoundError(),
+  ): Promise<Post> {
     const post = await load(id);
-    if (!post) throw new VersionConflictError(null);
+    if (!post) throw missing();
     if (post.version !== expectedVersion) throw new VersionConflictError(post.version);
     return post;
   }
 
-  /**
-   * The post, if `expectedVersion` is its version; NotFoundError for no post at
-   * all.
-   */
-  async function held(id: string, expectedVersion: string): Promise<Post> {
-    const post = await load(id);
-    if (!post) throw new NotFoundError();
-    if (post.version !== expectedVersion) throw new VersionConflictError(post.version);
-    return post;
-  }
+  /** `held`, where a post that is gone reads as a version conflict (a write against a stale view). */
+  const mustMatch = (id: string, expectedVersion: string) =>
+    held(id, expectedVersion, () => new VersionConflictError(null));
 
   async function writeResult(id: string, changeId: string): Promise<WriteResult> {
     const post = await load(id);

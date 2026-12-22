@@ -121,30 +121,16 @@ export function buildSetProcessingPaused(
     ? (and(eq(accounts.id, accountId), guard) as SQL)
     : eq(accounts.id, accountId);
 
-  if (!paused) {
-    return db
-      .update(accounts)
-      .set({ processingPaused: false, pauseReason: null })
-      .where(target)
-      .returning({ id: accounts.id });
-  }
-
-  if (reason !== null) {
-    return db
-      .update(accounts)
-      .set({ processingPaused: true, pauseReason: reason })
-      .where(target)
-      .returning({ id: accounts.id });
-  }
-
-  return db
-    .update(accounts)
-    .set({
-      processingPaused: true,
-      pauseReason: sql`case when ${accounts.processingPaused} = 1 then ${accounts.pauseReason} else ${PAUSE_REASON_MANUAL} end`,
-    })
-    .where(target)
-    .returning({ id: accounts.id });
+  // A pause without a reason keeps one already on the row, else it is manual.
+  const set = !paused
+    ? { processingPaused: false, pauseReason: null }
+    : {
+        processingPaused: true,
+        pauseReason:
+          reason ??
+          sql`case when ${accounts.processingPaused} = 1 then ${accounts.pauseReason} else ${PAUSE_REASON_MANUAL} end`,
+      };
+  return db.update(accounts).set(set).where(target).returning({ id: accounts.id });
 }
 
 export async function setProcessingPaused(

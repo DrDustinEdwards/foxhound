@@ -344,7 +344,7 @@ const cronHealth: CronHandler = async (env) =>
 
 const monthlyAudit: CronHandler = async (env, ctx) => {
   const result = await enqueueMonthlyAudits(env, new Date(), ctx?.runId ?? null);
-  return { rowsProcessed: result.enqueued, message: describeMonthlyAuditRun(result) };
+  return { rowsProcessed: result.optedIn, message: describeMonthlyAuditRun(result) };
 };
 
 export const CRON_JOBS: CronJob[] = [

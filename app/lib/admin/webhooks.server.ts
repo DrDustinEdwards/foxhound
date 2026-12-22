@@ -40,7 +40,6 @@ export interface WebhookEventPage {
 export async function listWebhookEvents(
   db: Db,
   filters: WebhookFilters,
-  perPage = WEBHOOK_PAGE_SIZE,
 ): Promise<WebhookEventPage> {
   const conditions: SQL[] = [];
   if (filters.type) {
@@ -55,7 +54,7 @@ export async function listWebhookEvents(
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
   const total = await countRows(db, webhookEvents, where);
-  const pageCount = Math.max(1, Math.ceil(total / perPage));
+  const pageCount = Math.max(1, Math.ceil(total / WEBHOOK_PAGE_SIZE));
   const page = Math.min(Math.max(1, filters.page), pageCount);
   const events =
     total === 0
@@ -65,7 +64,7 @@ export async function listWebhookEvents(
           .from(webhookEvents)
           .where(where)
           .orderBy(desc(webhookEvents.receivedAt), desc(webhookEvents.id))
-          .limit(perPage)
-          .offset((page - 1) * perPage);
+          .limit(WEBHOOK_PAGE_SIZE)
+          .offset((page - 1) * WEBHOOK_PAGE_SIZE);
   return { events, total, page, pageCount };
 }

@@ -10,7 +10,7 @@ import {
 
 import { getDb } from "~/db";
 
-import { buildAiCallRow } from "./cost";
+import { buildAiCallRow, promptTokens } from "./cost";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 // EVERY ANTHROPIC CALL GOES THROUGH site-runtime's ./anthropic, the family's
@@ -27,15 +27,6 @@ export interface AiCallMeter {
    * unset, not checked.
    */
   outcomeFeature?: string;
-}
-
-/**
- * A call's input as input-priced tokens, rounded up: a cache read costs 0.1x
- * the input price and a five-minute cache write 1.25x (platform.claude.com
- * prompt-caching pricing).
- */
-function promptTokens(record: CallRecord): number {
-  return Math.ceil(record.input + record.cacheRead * 0.1 + record.cacheWrite * 1.25);
 }
 
 async function recordAiCall(env: Env, meter: AiCallMeter, record: CallRecord): Promise<void> {

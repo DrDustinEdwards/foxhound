@@ -22,11 +22,9 @@ import type {
   AuditInputs,
   MoneyTotals,
   AuditResult,
-  FailedInvoicesScope,
   FailedPaymentsScope,
   ExpiringCardsScope,
   CountedMoney,
-  PastDueScope,
   CardUpdaterScope,
   DisputesScope,
   HealthScope,
@@ -112,6 +110,14 @@ function counted(count: number, amounts: CurrencyAmount[], runCurrency: string):
   return { count, totalCents: inCurrency(totals, runCurrency), totals };
 }
 
+/** A scope's answer from a read's: computed from its data, or failed with the read's reason. */
+function fromRead<T, U>(
+  read: { ok: true; data: T } | { ok: false; reason: string },
+  compute: (data: T) => U,
+): ScopeOutcome<U> {
+  return read.ok ? { ok: true, data: compute(read.data) } : { ok: false, reason: read.reason };
+}
+
 function resolveFailedInvoices(inputs: AuditInputs, nowMs: number): ScopeOutcome<AuditInvoice[]> {
   if (!inputs.uncollectibleInvoices.ok) {
     return { ok: false, reason: inputs.uncollectibleInvoices.reason };
@@ -147,7 +153,7 @@ function computeFailedPayments(failed: FailedPayment[], runCurrency: string): Fa
   return { ...counted(failed.length, amounts, runCurrency), byCategory, byCategoryTotals };
 }
 
-function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): FailedInvoicesScope {
+function computeFailedInvoices(failed: AuditInvoice[], runCurrency: string): FailedPaymentsScope {
   return computeFailedPayments(
     failed.map((invoice) => ({
       cents: invoice.amount_due ?? 0,
@@ -246,7 +252,7 @@ function computeExpiringCards(
   return { count, mrrAtRiskCents, mrrAtRiskTotals, expiresByMonth };
 }
 
-function computePastDue(subscriptions: AuditSubscription[], runCurrency: string): PastDueScope {
+function computePastDue(subscriptions: AuditSubscription[], runCurrency: string): CountedMoney {
   let count = 0;
   const amounts: CurrencyAmount[] = [];
   for (const subscription of subscriptions) {
@@ -377,26 +383,19 @@ export function runAudit(input: RunAuditInput): AuditResult {
   const currency = resolveCurrency(reads);
   const failed = resolveFailedInvoices(reads, ranAt.getTime());
 
-  const failedInvoices: ScopeOutcome<FailedInvoicesScope> = failed.ok
-    ? { ok: true, data: computeFailedInvoices(failed.data, currency) }
-    : { ok: false, reason: failed.reason };
+  const failedInvoices = fromRead(failed, (invoices) => computeFailedInvoices(invoices, currency));
 
   // A SCOPE OF ITS OWN: a failed one-time payment has no invoice, so it is never one of the failed invoices above
   // and the two never count the same money. The Card Updater line stays on invoices, which are the stored cards.
-  const failedOneTimePayments: ScopeOutcome<FailedPaymentsScope> = reads.failedOneTimePayments.ok
-    ? { ok: true, data: computeFailedOneTimePayments(reads.failedOneTimePayments.data, currency) }
-    : { ok: false, reason: reads.failedOneTimePayments.reason };
-
-  const expiringCards: ScopeOutcome<ExpiringCardsScope> = reads.subscriptions.ok
-    ? {
-        ok: true,
-        data: computeExpiringCards(reads.subscriptions.data, ranAt, currency),
-      }
-    : { ok: false, reason: reads.subscriptions.reason };
-
-  const pastDueSubscriptions: ScopeOutcome<PastDueScope> = reads.subscriptions.ok
-    ? { ok: true, data: computePastDue(reads.subscriptions.data, currency) }
-    : { ok: false, reason: reads.subscriptions.reason };
+  const failedOneTimePayments = fromRead(reads.failedOneTimePayments, (payments) =>
+    computeFailedOneTimePayments(payments, currency),
+  );
+  const expiringCards = fromRead(reads.subscriptions, (subscriptions) =>
+    computeExpiringCards(subscriptions, ranAt, currency),
+  );
+  const pastDueSubscriptions = fromRead(reads.subscriptions, (subscriptions) =>
+    computePastDue(subscriptions, currency),
+  );
 
   // THE ADVISORY NEEDS BOTH READS, and the denominator is counted inside the
   // CAU window rather than the lookback, so numerator and denominator cover the
@@ -427,16 +426,10 @@ export function runAudit(input: RunAuditInput): AuditResult {
     };
   }
 
-  const disputes: ScopeOutcome<DisputesScope> = reads.disputes.ok
-    ? { ok: true, data: computeDisputes(reads.disputes.data, currency) }
-    : { ok: false, reason: reads.disputes.reason };
-
-  const health: ScopeOutcome<HealthScope> = reads.subscriptions.ok
-    ? {
-        ok: true,
-        data: computeHealth(reads.subscriptions.data, lookbackStartSeconds, currency),
-      }
-    : { ok: false, reason: reads.subscriptions.reason };
+  const disputes = fromRead(reads.disputes, (rows) => computeDisputes(rows, currency));
+  const health = fromRead(reads.subscriptions, (subscriptions) =>
+    computeHealth(subscriptions, lookbackStartSeconds, currency),
+  );
 
   const truncatedReads = [
     reads.uncollectibleInvoices,
