@@ -1,6 +1,7 @@
 import { Table } from "capsomer/react/table";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { Icon, iconScale } from "capsomer/react/icons";
+import type { ReactNode } from "react";
 import { Form } from "react-router";
 import { Link, routerRenderLink } from "capsomer/react/link";
 import { FilterBar } from "capsomer/react/filter-bar";
@@ -320,64 +321,54 @@ function CustomerFilters({ filters, tiers }: { filters: Filters; tiers: string[]
                 placeholder="Search"
               />
             </div>
-            <div className="cap-field">
-              <label className="cap-field-label" htmlFor="customers-tier">
-                Plan
-              </label>
-              <div className="cap-select-wrap">
-                <select
-                  className="cap-select"
-                  id="customers-tier"
-                  name="tier"
-                  defaultValue={filters.tier}
-                >
-                  <option value="">All plans</option>
-                  {tiers.map((t) => (
-                    <option key={t} value={t}>
-                      {capitalizeTier(t)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="cap-field">
-              <label className="cap-field-label" htmlFor="customers-band">
-                Health
-              </label>
-              <div className="cap-select-wrap">
-                <select
-                  className="cap-select"
-                  id="customers-band"
-                  name="band"
-                  defaultValue={filters.healthBand}
-                >
-                  <option value="">All health bands</option>
-                  {HEALTH_BANDS.map((b) => (
-                    <option key={b} value={b}>
-                      {HEALTH_BAND_LABEL[b]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="cap-field">
-              <label className="cap-field-label" htmlFor="customers-sort">
-                Sort
-              </label>
-              <div className="cap-select-wrap">
-                <select
-                  className="cap-select"
-                  id="customers-sort"
-                  name="sort"
-                  defaultValue={filters.sort}
-                >
-                  <option value="health_asc">Health, lowest first</option>
-                  <option value="mrr_desc">MRR, highest first</option>
-                </select>
-              </div>
-            </div>
+            <FilterSelect id="tier" label="Plan" defaultValue={filters.tier}>
+              <option value="">All plans</option>
+              {tiers.map((t) => (
+                <option key={t} value={t}>
+                  {capitalizeTier(t)}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect id="band" label="Health" defaultValue={filters.healthBand}>
+              <option value="">All health bands</option>
+              {HEALTH_BANDS.map((b) => (
+                <option key={b} value={b}>
+                  {HEALTH_BAND_LABEL[b]}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect id="sort" label="Sort" defaultValue={filters.sort}>
+              <option value="health_asc">Health, lowest first</option>
+              <option value="mrr_desc">MRR, highest first</option>
+            </FilterSelect>
           </FilterBar>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** One native select of the bar, its name the query parameter it filters on. */
+function FilterSelect({
+  id,
+  label,
+  defaultValue,
+  children,
+}: {
+  id: string;
+  label: string;
+  defaultValue: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="cap-field">
+      <label className="cap-field-label" htmlFor={`customers-${id}`}>
+        {label}
+      </label>
+      <div className="cap-select-wrap">
+        <select className="cap-select" id={`customers-${id}`} name={id} defaultValue={defaultValue}>
+          {children}
+        </select>
       </div>
     </div>
   );
