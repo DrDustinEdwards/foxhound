@@ -1,6 +1,6 @@
 import { likeStartsWith } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-import { and, eq, gte, isNull, ne, sql } from "drizzle-orm";
+import { type AnyColumn, and, eq, gte, isNull, ne, sql } from "drizzle-orm";
 
 import type { Db, MoneyWriteBatch } from "~/db";
 import { failedPayments, getDb, outcomes, recoveredPayments, recoverySteps } from "~/db";
@@ -45,21 +45,14 @@ export interface RecordRecoveryInput {
 export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWriteBatch {
   const attributed = isBillableAttribution(input.attribution.kind);
   const key = `recovery:${input.idempotencyKey}`;
-  // A recovery is born REFUNDED when a charge.refunded already arrived for this failed payment.
-  // Read as a correlated subquery inside the INSERT rather than as a separate SELECT in the caller,
-  // so there is no window between deciding and writing: the value is resolved at insert time, in
-  // this same atomic batch.
-  const refundedAtFromMarker = sql`(select ${failedPayments.refundSignalAt} from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId})`;
-  // And born with the refunded amount so far, for a partial refund.
-  const refundedCentsFromMarker = sql`coalesce((select ${failedPayments.refundSignalCents} from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId}), 0)`;
-  // Born DISPUTED the same way: dispute intake stamps dispute_signal_at on the
-  // failed payment whether or not this row exists yet (buildDisputedAtStamp in
-  // webhooks/batches.ts), and the same DO ordering makes the pair exhaustive.
-  const disputedAtFromMarker = sql`(select ${failedPayments.disputeSignalAt} from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId})`;
-  // THE GUARD IS JOINED TO THE WRITE. If that flip matched nothing (the merchant
-  // canceled recovery a moment earlier), this subquery is NULL, the NOT NULL account_id refuses the
-  // insert and the whole batch rolls back, so no billable row is ever written against a payment
-  // that is not recovered.
+  // A recovery is born REFUNDED (and with the refunded amount so far) or DISPUTED when charge.refunded or dispute
+  // intake already stamped the failed payment (buildDisputedAtStamp). Read as a correlated subquery inside the INSERT,
+  // so no window opens between deciding and writing.
+  const fromMarker = (column: AnyColumn) =>
+    sql`(select ${column} from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId})`;
+  // THE GUARD IS JOINED TO THE WRITE. If the status flip matched nothing (the merchant canceled recovery a moment
+  // earlier), this subquery is NULL, the NOT NULL account_id refuses the insert and the whole batch rolls back, so no
+  // billable row is written against a payment that is not recovered.
   const accountIdIfFlipped = sql`(${db
     .select({ accountId: failedPayments.accountId })
     .from(failedPayments)
@@ -71,9 +64,7 @@ export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWri
         eq(failedPayments.resolvedAt, input.recoveredAt),
       ),
     )})`;
-  // The outcomes row goes FIRST. Its key is the exactly-once backstop, so a
-  // second recorder (webhook vs merchant) collides on it and reads as a replay
-  // (applied=false) before the guarded insert below can refuse with an error.
+  // The outcomes row goes FIRST: its key is the exactly-once backstop, so a second recorder reads as a replay (applied=false) before the guarded insert can refuse.
   return [
     db.insert(outcomes).values({
       accountId: input.accountId,
@@ -103,9 +94,9 @@ export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWri
       attributionRef: input.attribution.ref,
       // Attributed recoveries stamp attributed_at; baseline stays null (free).
       attributedAt: attributed ? input.recoveredAt : null,
-      refundedAt: refundedAtFromMarker,
-      refundedCents: refundedCentsFromMarker,
-      disputedAt: disputedAtFromMarker,
+      refundedAt: fromMarker(failedPayments.refundSignalAt),
+      refundedCents: sql`coalesce(${fromMarker(failedPayments.refundSignalCents)}, 0)`,
+      disputedAt: fromMarker(failedPayments.disputeSignalAt),
       stripeBalanceTransactionId: input.chargeFee?.stripeBalanceTransactionId ?? null,
       stripeFeeCents: input.chargeFee?.stripeFeeCents ?? null,
       netAmountCents: input.chargeFee?.netAmountCents ?? null,
@@ -126,10 +117,9 @@ export interface RetryReconciliationInput {
 }
 
 /**
- * The UPDATE-only correction for that window: if the invoice.payment_succeeded webhook already recorded this failed payment (it is the sole inserter)
- * before this retry's step patch landed, it could not yet see the succeeded retry and fell back to
- * a lesser attribution (usually stripe_baseline). Never inserts, so it can never collide with the
- * webhook's insert: no whole-batch rollback risk, the webhook's status flip is never at stake here.
+ * The UPDATE-only correction for the reverse race: the invoice.payment_succeeded webhook (the sole inserter) recorded
+ * the payment before this retry's step patch landed, so it fell back to a lesser attribution (usually
+ * stripe_baseline). It never inserts, so it cannot collide with the webhook's insert.
  */
 export function buildRetryReconciliationBatch(
   db: Db,
@@ -172,9 +162,7 @@ export function buildRetryReconciliationBatch(
   ];
 }
 
-/** True only when the reconcile's recovered_payments UPDATE (the batch's first
- *  statement) changed a row. A zero-row UPDATE is not a reconcile,
- *  and neither is a batch whose driver did not report what it changed. */
+/** True only when the batch's first statement (the recovered_payments UPDATE) changed a row. */
 function upgradedARow(result: { applied: boolean; changes?: number[] }): boolean {
   return result.applied && (result.changes?.[0] ?? 0) > 0;
 }
@@ -182,13 +170,7 @@ function upgradedARow(result: { applied: boolean; changes?: number[] }): boolean
 // A single reconcile attempt cannot see a webhook write that has not landed in the DB yet.
 const RECONCILE_RETRY_DELAYS_MS = [0, 150, 350];
 
-/**
- * Reconcile a landed retry against whatever the webhook already recorded. Routed through the
- * per-account money-write DO like every other recovery write, even though the
- * UPDATE-only shape is idempotent by construction. Returns true only when an attempt actually
- * upgraded a row; a webhook that lands after the last attempt is caught by the daily sweep below
- * (upgradeMissedRetryAttributions).
- */
+/** Reconcile a landed retry against what the webhook already recorded, through the money-write DO. True only when an attempt upgraded a row; a later webhook is caught by upgradeMissedRetryAttributions. */
 export async function reconcileRetryRecovery(
   env: Env,
   input: RetryReconciliationInput,
@@ -206,9 +188,7 @@ export async function reconcileRetryRecovery(
   return false;
 }
 
-/** How far back the daily sweep looks. The race it closes is seconds wide and
- *  the sweep runs daily, so a week covers every missed tick without reaching
- *  back to re-attribute (and so newly bill) old history. */
+/** A week covers every missed daily sweep without re-attributing (and so newly billing) old history. */
 const ATTRIBUTION_SWEEP_LOOKBACK_MS = 7 * DAY_MS;
 const ATTRIBUTION_SWEEP_LIMIT = 200;
 
@@ -217,13 +197,7 @@ export interface AttributionSweepResult {
   failed: { failedPaymentId: string; error: string }[];
 }
 
-/**
- * The backstop for reconcileRetryRecovery's retry window: a recovery recorded as stripe_baseline
- * whose failed payment has a succeeded retry step was caused by that retry, and the webhook simply
- * landed after the last reconcile attempt. Each one is upgraded to foxhound_retry through the money
- * writer with the same UPDATE-only batch, restricted to rows still at stripe_baseline, so a rerun
- * is a no-op.
- */
+/** The backstop for reconcileRetryRecovery: a stripe_baseline recovery whose payment has a succeeded retry step is upgraded to foxhound_retry by the same UPDATE-only batch, so a rerun is a no-op. */
 export async function upgradeMissedRetryAttributions(
   env: Env,
   now: Date,
