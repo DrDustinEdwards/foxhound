@@ -254,8 +254,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     throw redirect(`/p/${token}?done=1`);
   }
 
-  const done = url.searchParams.get("done") === "1";
-  if (done) return data<LoaderState>({ state: "done" });
+  if (url.searchParams.get("done") === "1") return data<LoaderState>({ state: "done" });
   const ready = {
     state: "ready",
     amountCents: target.amountCents,

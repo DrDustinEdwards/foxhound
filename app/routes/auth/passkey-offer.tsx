@@ -3,7 +3,7 @@ import {
   sessionLookup,
   shouldOfferPasskey,
 } from "@dustinedwards/site-runtime/sign-in";
-import { canOfferPasskey } from "@dustinedwards/site-runtime/sign-in-client";
+import { canOfferPasskey, signInAgainIfStale } from "@dustinedwards/site-runtime/sign-in-client";
 import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { useEffect, useState } from "react";
@@ -11,7 +11,6 @@ import { Form, redirect, useNavigation } from "react-router";
 
 import { AuthCard, AuthFootnote, AuthHeading } from "~/components/auth-card";
 import { getBetterAuth } from "~/lib/auth";
-import { signInAgainIfStale } from "@dustinedwards/site-runtime/sign-in-client";
 import { betterAuthClient, reauthHref } from "~/lib/auth/client.client";
 import { signedInLanding } from "~/lib/auth/landing.server";
 import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
