@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { resolvesToDemo } from "~/lib/auth/guards";
-import { isAdminPath } from "~/lib/nav/paths";
 import {
   BOLT_DEMO,
   DEMO_ACTIVE_ACCOUNT_COOKIE,
@@ -45,14 +44,6 @@ describe("demo read-only gate", () => {
     expect(demoBlocksMethod("PUT")).toBe(true);
     expect(demoBlocksMethod("PATCH")).toBe(true);
     expect(demoBlocksMethod("DELETE")).toBe(true);
-  });
-});
-
-describe("isAdminPath", () => {
-  it("does not match non-admin paths, including a prefix lookalike", () => {
-    expect(isAdminPath("/dashboard")).toBe(false);
-    expect(isAdminPath("/administrator")).toBe(false);
-    expect(isAdminPath("/")).toBe(false);
   });
 });
 

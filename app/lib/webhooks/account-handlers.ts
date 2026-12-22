@@ -7,7 +7,7 @@ import { disconnectConnectionLocal } from "~/lib/admin/merchant-cancel.server";
 import { newHealthProblems } from "~/lib/stripe/account-health";
 import { sendAccountHealthNotice } from "~/lib/stripe/account-health.server";
 
-import { buildClaimOnlyBatch } from "./batches";
+import { buildWebhookClaim } from "./batches";
 import {
   claimOnly,
   commitBatch,
@@ -43,7 +43,7 @@ export async function handleAccountHealth(
   }
 
   const applied = await commitBatch(ctx, (db) => [
-    ...buildClaimOnlyBatch(db, claim),
+    buildWebhookClaim(db, claim),
     db
       .update(stripeConnections)
       .set({ ...intent.health, healthUpdatedAt: intent.observedAt })
@@ -94,7 +94,7 @@ export async function handleConnectionDeauthorized(ctx: WebhookContext): Promise
   // A connection already disconnected (Foxhound's own revoke raced this event)
   // keeps its first stamp; the event is still claimed.
   await disconnectConnectionLocal(getDb(env), accountId, connectionId, receivedAt);
-  return writeOutcome(await commitBatch(ctx, (db) => buildClaimOnlyBatch(db, claim)));
+  return writeOutcome(await commitBatch(ctx, (db) => [buildWebhookClaim(db, claim)]));
 }
 
 /** The Stripe App uninstalled: disconnect the connection only when the app made it; otherwise just claim. */

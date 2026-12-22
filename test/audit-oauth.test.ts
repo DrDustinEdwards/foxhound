@@ -375,20 +375,17 @@ describe("the callback refuses before it exchanges, and every exit clears the st
     expect(exchanged).toBe(false);
   });
 
-  it.each([CONNECT_ACTION] as const)(
-    "the audit callback refuses a %s state even when its cookie matches, and exchanges nothing",
-    async (action) => {
-      let exchanged = false;
-      exchangeSpy.impl = async () => {
-        exchanged = true;
-        throw new Error("must not be reached");
-      };
-      const state = buildConnectState(action);
-      const response = await call({ code: "ac_123", state }, { [AUDIT_OAUTH_STATE_COOKIE]: state });
-      expect(response.headers.get("Location")).toBe("/audit/connect?error=invalid_state");
-      expect(exchanged).toBe(false);
-    },
-  );
+  it("the audit callback refuses a connect-action state even when its cookie matches, and exchanges nothing", async () => {
+    let exchanged = false;
+    exchangeSpy.impl = async () => {
+      exchanged = true;
+      throw new Error("must not be reached");
+    };
+    const state = buildConnectState(CONNECT_ACTION);
+    const response = await call({ code: "ac_123", state }, { [AUDIT_OAUTH_STATE_COOKIE]: state });
+    expect(response.headers.get("Location")).toBe("/audit/connect?error=invalid_state");
+    expect(exchanged).toBe(false);
+  });
 
   it("a missing ENCRYPTION_KEY fails closed with one fixed log line and no secret", async () => {
     const logged: unknown[][] = [];

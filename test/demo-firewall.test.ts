@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "~/db";
 import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
+import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { accountProcessingEligible } from "~/lib/intelligence/sync.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -43,5 +44,15 @@ describe("demo account is firewalled out of every Stripe/AI account enumeration"
     expect(eligible).toContain("acc_real");
     expect(eligible).not.toContain(DEMO_ACCOUNT_ID);
     expect(eligible).not.toContain("demo_probe");
+  });
+
+  it("the recovery tick's gate excludes demo and paused accounts, but not billing_exempt", async () => {
+    const db = await setup();
+    await db.insert(accounts).values([
+      { id: "acc_paused", name: "Paused", processingPaused: true },
+      { id: "acc_exempt", name: "Exempt", billingExempt: true },
+    ]);
+    const eligible = await ids(db, accountProcessingEligibleCondition());
+    expect(eligible.sort()).toEqual(["acc_exempt", "acc_real"]);
   });
 });

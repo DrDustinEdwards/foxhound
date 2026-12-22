@@ -56,6 +56,24 @@ function seedTwoInvites() {
   return { sqlite, db };
 }
 
+/** A second pending invite (tok_A2) into acc_A for the same email. */
+function seedSecondInviteToA(sqlite: Parameters<typeof runStatement>[0], db: Db): void {
+  runStatement(
+    sqlite,
+    db.insert(accountMembers).values({
+      id: "mem_A2",
+      accountId: "acc_A",
+      userId: null,
+      role: MEMBER_ROLE.MEMBER,
+      invitedEmail: EMAIL,
+      status: MEMBER_STATUS.PENDING,
+      inviteToken: HASH.tok_A2,
+      inviteExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      createdAt: now,
+    }),
+  );
+}
+
 function activeMemberships(db: Db) {
   return db
     .select({ id: accountMembers.id, accountId: accountMembers.accountId })
@@ -101,20 +119,7 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
 
   it("two concurrent accepts for the SAME account are still rejected by the DB", async () => {
     const { sqlite, db } = seedTwoInvites();
-    runStatement(
-      sqlite,
-      db.insert(accountMembers).values({
-        id: "mem_A2",
-        accountId: "acc_A",
-        userId: null,
-        role: MEMBER_ROLE.MEMBER,
-        invitedEmail: EMAIL,
-        status: MEMBER_STATUS.PENDING,
-        inviteToken: HASH.tok_A2,
-        inviteExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
-        createdAt: now,
-      }),
-    );
+    seedSecondInviteToA(sqlite, db);
 
     const a = await acceptInvite(db, "tok_A", USER, EMAIL);
     expect(a.ok).toBe(true);
@@ -137,20 +142,7 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
 
   it("a SECOND accept of the same account reports success and writes nothing", async () => {
     const { sqlite, db } = seedTwoInvites();
-    runStatement(
-      sqlite,
-      db.insert(accountMembers).values({
-        id: "mem_A2",
-        accountId: "acc_A",
-        userId: null,
-        role: MEMBER_ROLE.MEMBER,
-        invitedEmail: EMAIL,
-        status: MEMBER_STATUS.PENDING,
-        inviteToken: HASH.tok_A2,
-        inviteExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
-        createdAt: now,
-      }),
-    );
+    seedSecondInviteToA(sqlite, db);
 
     await acceptInvite(db, "tok_A", USER, EMAIL);
     const second = await acceptInvite(db, "tok_A2", USER, EMAIL);

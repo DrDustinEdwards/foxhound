@@ -20,7 +20,7 @@ import { retryOnUpdatedCard } from "~/lib/cron/recovery-tick";
 import { stripeDate } from "~/lib/stripe/time";
 
 import {
-  buildClaimOnlyBatch,
+  buildWebhookClaim,
   buildIntakeBatch,
   buildInvoluntaryStopBatch,
   buildRefundStampBatch,
@@ -275,7 +275,7 @@ export async function handleRecordExpiringCard(
   }
   return writeOutcome(
     await commitBatch(ctx, (db) => [
-      ...buildClaimOnlyBatch(db, claim),
+      buildWebhookClaim(db, claim),
       buildCandidateUpsert(
         db,
         {
@@ -305,7 +305,7 @@ export async function handleCardAutoUpdated(
   intent: IntentOf<"card_auto_updated">,
 ): Promise<WebhookOutcome> {
   const { env, accountId, claim } = ctx;
-  if (!(await commitBatch(ctx, (db) => buildClaimOnlyBatch(db, claim)))) {
+  if (!(await commitBatch(ctx, (db) => [buildWebhookClaim(db, claim)]))) {
     return { status: "duplicate" };
   }
   const attempted = await retryOnUpdatedCard(env, accountId, intent.customerId);

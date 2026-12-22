@@ -12,7 +12,7 @@ import {
 // registered cron, handleQueueBatch, ack and retry) is proven in
 // test/audit-monthly.test.ts.
 
-export interface DrivenMonthlyAudit {
+interface DrivenMonthlyAudit {
   eligible: number;
   optedIn: number;
   ran: number;

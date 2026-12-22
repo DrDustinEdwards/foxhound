@@ -1,20 +1,10 @@
-import { drizzle } from "drizzle-orm/d1";
 import { oauthConnection } from "./helpers/connection";
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts } from "~/db";
-import * as schema from "~/db/schema";
 import { SUBREQUEST_BUDGET } from "~/lib/admin/brake.server";
 import { RECOVERY_TICK_LIMIT } from "~/lib/constants";
 import { FAILED_STEP_IDS_IN_MESSAGE, runRecoveryTick } from "~/lib/cron/recovery-tick";
-import {
-  accountProcessingEligibleCondition,
-  chooseStepsPerPayment,
-  type DueStepRow,
-} from "~/lib/cron/due-steps";
-
-const db = drizzle({} as never, { schema });
-const sqlOf = (item: unknown) => (item as { toSQL(): { sql: string; params: unknown[] } }).toSQL();
+import { chooseStepsPerPayment, type DueStepRow } from "~/lib/cron/due-steps";
 
 function row(overrides: Partial<DueStepRow> = {}): DueStepRow {
   return {
@@ -56,18 +46,6 @@ function row(overrides: Partial<DueStepRow> = {}): DueStepRow {
 
 /** Permissive guard for tests about dispatch rather than gating (the real default stays fail-closed). */
 const allowAll = async () => ({ tickEnabled: true, accountEligible: true });
-
-describe("recovery tick: processing gate", () => {
-  it("processing gate excludes demo and paused accounts, but not billing_exempt", () => {
-    const sql = sqlOf(db.select().from(accounts).where(accountProcessingEligibleCondition()));
-    const where = sql.sql.split(/\bwhere\b/i)[1] ?? "";
-    expect(where).toMatch(/processing_paused/i);
-    expect(where).toMatch(/not like/i);
-    expect(sql.params).toContain("demo_%");
-    // billing_exempt is a billing gate only: an exempt merchant still gets recovery processing.
-    expect(where).not.toMatch(/billing_exempt/i);
-  });
-});
 
 describe("recovery tick: one step per payment, earliest due", () => {
   it("uses next_retry_at as the effective due time when a send was rescheduled", () => {

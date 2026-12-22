@@ -62,7 +62,7 @@ export function mcpRequest(init: McpCallInit = {}): Request {
   });
 }
 
-export interface McpAnswer {
+interface McpAnswer {
   status: number;
   /** The JSON-RPC message as text: the body itself, or the SSE event's data. */
   text: string;

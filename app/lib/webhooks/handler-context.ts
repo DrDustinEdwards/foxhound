@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 
 import type { MoneyWriteBuilder } from "~/db/money-write";
 import { executeMoneyWrite } from "~/lib/money/execute";
-import { buildClaimOnlyBatch, type WebhookClaimInput } from "./batches";
+import { buildWebhookClaim, type WebhookClaimInput } from "./batches";
 import type { WebhookIntent } from "./intent";
 
 export type WebhookOutcome =
@@ -49,6 +49,6 @@ export async function claimOnly(
   { keepPayload = true } = {},
 ): Promise<WebhookOutcome> {
   const claim = keepPayload ? ctx.claim : { ...ctx.claim, payload: {} };
-  const applied = await commitBatch(ctx, (db) => buildClaimOnlyBatch(db, claim));
+  const applied = await commitBatch(ctx, (db) => [buildWebhookClaim(db, claim)]);
   return applied ? { status: "ignored", reason } : { status: "duplicate" };
 }

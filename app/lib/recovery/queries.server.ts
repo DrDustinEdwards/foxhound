@@ -50,15 +50,6 @@ type RecoveredPaymentRow = typeof recoveredPayments.$inferSelect;
 export type WinBackSequenceRow = typeof winBackSequences.$inferSelect;
 export type ExpiringCardAlertRow = typeof expiringCardAlerts.$inferSelect;
 
-/** Every non-noise failed payment for the account, newest first. */
-export async function listFailedPayments(db: Db, accountId: string): Promise<FailedPaymentRow[]> {
-  return db
-    .select()
-    .from(failedPayments)
-    .where(and(...baseFailedPaymentConditions(accountId)))
-    .orderBy(desc(failedPayments.detectedAt));
-}
-
 export type FailedPaymentSort = "newest" | "oldest" | "amount_desc" | "amount_asc";
 export type FailedPaymentPageSize = 10 | 25 | 50 | 100 | "all";
 
@@ -92,7 +83,7 @@ export interface FailedPaymentListResult {
   pageSize: FailedPaymentPageSize;
 }
 
-function baseFailedPaymentConditions(accountId: string): (SQL | undefined)[] {
+export function baseFailedPaymentConditions(accountId: string): (SQL | undefined)[] {
   return [
     byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
     eq(failedPayments.isRenewalNoise, false),
@@ -335,8 +326,16 @@ export async function listActiveFailedPayments(
   db: Db,
   accountId: string,
 ): Promise<FailedPaymentRow[]> {
-  const all = await listFailedPayments(db, accountId);
-  return all.filter((f) => f.status === "active");
+  return db
+    .select()
+    .from(failedPayments)
+    .where(
+      and(
+        ...baseFailedPaymentConditions(accountId),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+      ),
+    )
+    .orderBy(desc(failedPayments.detectedAt));
 }
 
 interface PreviousFailureRow {
