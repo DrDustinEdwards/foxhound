@@ -259,6 +259,7 @@ describe("a refund that arrives BEFORE the recovery still unbills it", () => {
         createdAt: DISPUTED_AT,
         linkedFailedPaymentId: "fp_1",
         evidence: [],
+        stagedEvidence: [],
       }),
     );
     // The intake keeps the payment intent, which the Stripe App's payment panel finds the dispute by.

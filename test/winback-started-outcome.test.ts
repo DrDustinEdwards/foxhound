@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // Creating a win-back sequence records one winback_sequence_started outcome, never a billing row.
@@ -72,15 +73,7 @@ function deletedEvent(id = "evt_1", subscriptionId = "sub_1") {
     type: "customer.subscription.deleted",
     account: "acct_stripe",
     data: {
-      object: {
-        id: subscriptionId,
-        customer: "cus_1",
-        currency: "usd",
-        cancellation_details: { reason: "cancellation_requested" },
-        items: {
-          data: [{ price: { unit_amount: 4900, currency: "usd", product: { name: "Pro" } } }],
-        },
-      },
+      object: canceledSubscription({ id: subscriptionId }),
     },
   } as never;
 }

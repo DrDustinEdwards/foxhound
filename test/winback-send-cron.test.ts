@@ -2,6 +2,7 @@ import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The win-back send cron: due steps, the NULL-is-ON toggle, the suppression gate, a conditional claim on
@@ -12,6 +13,7 @@ const harness = vi.hoisted(() => ({
   jobs: [] as Record<string, unknown>[],
   outcome: { status: "sent" } as { status: string },
   stealClaim: null as null | (() => Promise<unknown>),
+  subscription: (() => null) as () => unknown,
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -34,6 +36,12 @@ vi.mock("~/lib/money/execute", async () => ({
   executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db),
 }));
 
+vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
+vi.mock("~/lib/stripe/client", async () => {
+  const { offerReads } = await import("./helpers/canceled-subscription");
+  return { getConnectedStripe: () => offerReads(() => harness.subscription()) };
+});
+
 const { runWinbackSends, claimStepSent } = await import("~/lib/cron/winback");
 const { verifyCardUpdateToken } = await import("~/lib/card-update/token");
 
@@ -54,13 +62,14 @@ beforeEach(() => {
   harness.jobs = [];
   harness.outcome = { status: "sent" };
   harness.stealClaim = null;
+  harness.subscription = () => canceledSubscription();
   seedAccount(ACCOUNT);
 });
 
 function seedAccount(accountId: string, opts: { toggle?: number | null } = {}): void {
   sqlite
     .prepare(
-      "INSERT INTO accounts (id, name, created_at, winback_notifications_enabled) VALUES (?, 'Acme', 1000, ?)",
+      "INSERT INTO accounts (id, name, created_at, live_sends_enabled, winback_notifications_enabled) VALUES (?, 'Acme', 1000, 1, ?)",
     )
     .run(accountId, opts.toggle === undefined ? null : opts.toggle);
   sqlite
@@ -219,19 +228,43 @@ describe("the refusals", () => {
     expect(stepRows()[0].executedAt).toBe(NOW.getTime());
   });
 
-  it("a blocked send is not stamped, so it sends once live sends are enabled", async () => {
+  it("a step due while the master switch is off is skipped for good, never sent when it comes on", async () => {
     seedSequence();
     seedStep();
-    harness.outcome = { status: "blocked" };
+    sqlite.prepare("UPDATE accounts SET live_sends_enabled = 0").run();
 
     await runWinbackSends(env, NOW);
+    expect(stepRows()[0].result).toBe("skipped_recovery_off");
 
+    sqlite.prepare("UPDATE accounts SET live_sends_enabled = 1").run();
+    expect((await runWinbackSends(env, new Date(NOW.getTime() + 60_000))).sent).toBe(0);
+    expect(harness.jobs).toEqual([]);
+  });
+
+  it("an offer the merchant no longer makes is not mailed, and ends the sequence", async () => {
+    seedSequence();
+    seedStep();
+    harness.subscription = () => canceledSubscription({ metadata: { foxhound_win_back: "off" } });
+
+    expect(await runWinbackSends(env, NOW)).toEqual({ sent: 0, skipped: 1 });
+
+    expect(harness.jobs).toEqual([]);
+    expect(stepRows()[0].result).toBe("skipped_opted_out");
+    expect(sequenceRows()[0].status).toBe("resolved");
+  });
+
+  it("nothing is mailed while Stripe cannot be read, and it is tried again later", async () => {
+    seedSequence();
+    seedStep();
+    harness.subscription = () => {
+      throw new Error("stripe down");
+    };
+    await runWinbackSends(env, NOW);
+    expect(harness.jobs).toEqual([]);
     expect(stepRows()[0].result).toBeNull();
-    expect(stepRows()[0].executedAt).toBeNull();
-    expect(outcomeRows()).toEqual([]);
 
-    harness.outcome = { status: "sent" };
-    expect((await runWinbackSends(env, new Date(NOW.getTime() + 60_000))).sent).toBe(1);
+    harness.subscription = () => canceledSubscription();
+    expect((await runWinbackSends(env, new Date(NOW.getTime() + 3_600_000))).sent).toBe(1);
   });
 });
 

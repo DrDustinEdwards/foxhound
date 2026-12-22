@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 // A Stripe account linked to Foxhound account A, then (A removed, the app installed again) to a new account B: the
@@ -234,8 +235,7 @@ function otherHistory(): Stripe.Event[] {
       ],
     }),
     at("evt_canceled", "customer.subscription.deleted", {
-      id: "sub_churned",
-      customer: "cus_churned",
+      ...canceledSubscription({ id: "sub_churned", customer: "cus_churned" }),
     }),
     at(
       "evt_cancel_scheduled",

@@ -5,12 +5,7 @@ import { getDb, stripeConnections } from "~/db";
 import { stripeForConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 
-import {
-  buildEvidenceFacts,
-  draftDisputeEvidence,
-  type EvidenceField,
-  withStripeFacts,
-} from "./evidence";
+import { buildEvidenceFacts, draftDisputeEvidence, withStripeFacts } from "./evidence";
 import { readDisputeProductDescription, readDisputeSettings } from "./queries.server";
 import type { DisputeIntakeInput } from "~/lib/webhooks/dispute-batches";
 import { resolveDisputedRecovery } from "~/lib/webhooks/lookups";
@@ -23,7 +18,11 @@ import {
   emptyDisputeContext,
 } from "./triage";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
+import { invoicePurchase, purchaseName } from "~/lib/recovery/purchase";
+import { asId } from "~/lib/stripe/ids";
+import { invoiceIdOfPaymentIntent } from "~/lib/stripe/invoice-charge";
 import { stripeDate } from "~/lib/stripe/time";
+import { type EvidenceField, stagedEvidenceOf } from "./stripe-dispute";
 
 function formatBillingAddress(billing: Stripe.Address | null | undefined): string | null {
   if (!billing) return null;
@@ -50,6 +49,40 @@ function combineAvs(
 const PRIOR_CHARGES_CAP = 500;
 const PRIOR_CHARGES_LISTED = 20;
 
+/** What the disputed payment itself was for: its invoice's subscription and lines, or a one-time payment's own
+ *  description. Left empty when Stripe cannot say, because another of the customer's subscriptions is no evidence. */
+async function readPurchase(
+  stripe: Stripe,
+  charge: Stripe.Charge,
+  context: DisputeContext,
+): Promise<void> {
+  try {
+    const paymentIntentId = asId(charge.payment_intent);
+    const invoiceId = paymentIntentId
+      ? await invoiceIdOfPaymentIntent(stripe, paymentIntentId)
+      : null;
+    if (!invoiceId) {
+      context.purchase = purchaseName({ lines: [charge.description] });
+      return;
+    }
+    const invoice = await stripe.invoices.retrieve(invoiceId, {
+      expand: ["parent.subscription_details.subscription"],
+    });
+    context.purchase = invoicePurchase(invoice);
+    const sub = invoice.parent?.subscription_details?.subscription;
+    if (!sub || typeof sub === "string") return;
+    context.subscriptionJson = {
+      id: sub.id,
+      status: sub.status,
+      start_date: stripeDate(sub.start_date)?.toISOString() ?? null,
+      canceled_at: stripeDate(sub.canceled_at)?.toISOString() ?? null,
+      plan_amount: sub.items.data[0]?.price?.unit_amount ?? null,
+    };
+  } catch (err) {
+    logEvent("dispute_context_purchase_read_failed", { error: err }, { level: "warn" });
+  }
+}
+
 /** Read the context with a connected-account client. Exported for tests. */
 export async function fetchDisputeContextWith(
   stripe: Stripe,
@@ -61,6 +94,7 @@ export async function fetchDisputeContextWith(
     const dispute = (await stripe.disputes.retrieve(input.stripeDisputeId)) as Stripe.Dispute & {
       smart_disputes?: { status?: string | null } | null;
     };
+    context.stagedEvidence = stagedEvidenceOf(dispute);
     context.smartDisputesStatus = dispute.smart_disputes?.status ?? null;
   } catch (err) {
     console.error("dispute context: disputes.retrieve failed", errorMessage(err));
@@ -84,6 +118,7 @@ export async function fetchDisputeContextWith(
     context.customerId =
       input.customerId ??
       (typeof charge.customer === "string" ? charge.customer : (charge.customer?.id ?? null));
+    await readPurchase(stripe, charge, context);
   } catch (err) {
     console.error("dispute context: charges.retrieve failed", errorMessage(err));
     return context;
@@ -126,23 +161,6 @@ export async function fetchDisputeContextWith(
     }));
   } catch (err) {
     console.error("dispute context: charges.list failed", errorMessage(err));
-  }
-
-  try {
-    // Every status: a churned customer's disputed subscription is canceled.
-    const subs = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 5 });
-    const sub = subs.data[0];
-    if (sub) {
-      context.subscriptionJson = {
-        id: sub.id,
-        status: sub.status,
-        start_date: stripeDate(sub.start_date)?.toISOString() ?? null,
-        canceled_at: stripeDate(sub.canceled_at)?.toISOString() ?? null,
-        plan_amount: sub.items.data[0]?.price?.unit_amount ?? null,
-      };
-    }
-  } catch (err) {
-    console.error("dispute context: subscriptions.list failed", errorMessage(err));
   }
 
   return context;
@@ -206,10 +224,14 @@ async function readDisputeIntakeContext(
   };
 }
 
-/** The Stripe-read fields first, then the draft's, one per field name. */
-function mergeEvidence(fromStripe: EvidenceField[], drafted: EvidenceField[]): EvidenceField[] {
-  const seen = new Set(fromStripe.map((f) => f.fieldName));
-  return [...fromStripe, ...drafted.filter((f) => !seen.has(f.fieldName))];
+/** The Stripe-read fields first, then the draft's, one per field name, none that the dispute already holds. */
+function mergeEvidence(
+  staged: EvidenceField[],
+  read: EvidenceField[],
+  drafted: EvidenceField[],
+): EvidenceField[] {
+  const seen = new Set(staged.map((f) => f.fieldName));
+  return [...read, ...drafted].filter((f) => !seen.has(f.fieldName) && seen.add(f.fieldName));
 }
 
 /**
@@ -238,6 +260,7 @@ export async function readDisputeIntake(
     | "customerName"
     | "linkedFailedPaymentId"
     | "evidence"
+    | "stagedEvidence"
     | "contextColumns"
   >
 > {
@@ -266,7 +289,9 @@ export async function readDisputeIntake(
     customerEmail: linked?.failedPayment.customerEmail ?? stripeContext.context.customerEmail,
     customerName: linked?.failedPayment.customerName ?? stripeContext.context.customerName,
     linkedFailedPaymentId: linked?.failedPayment.id ?? null,
+    stagedEvidence: stripeContext.context.stagedEvidence ?? [],
     evidence: mergeEvidence(
+      stripeContext.context.stagedEvidence ?? [],
       stripeContext.evidence,
       await draftDisputeEvidence(env, facts, {
         source: "dispute_evidence",

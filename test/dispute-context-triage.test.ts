@@ -22,12 +22,24 @@ function pages<T>(items: T[]) {
   };
 }
 
-function fakeStripe(overrides: { chargeThrows?: boolean; noBillingDetails?: boolean } = {}) {
+function fakeStripe(
+  overrides: { chargeThrows?: boolean; noBillingDetails?: boolean; oneTime?: boolean } = {},
+) {
   return {
     customers: {
       retrieve: async () => ({ id: "cus_1", name: "Morgan Patel", email: "morgan@example.com" }),
     },
-    disputes: { retrieve: async () => ({ id: "dp_1", smart_disputes: { status: "available" } }) },
+    disputes: {
+      retrieve: async () => ({
+        id: "dp_1",
+        smart_disputes: { status: "available" },
+        evidence: {
+          access_activity_log: "Read 12 chapters",
+          receipt: "file_1",
+          service_date: null,
+        },
+      }),
+    },
     charges: {
       retrieve: async () => {
         if (overrides.chargeThrows) throw new Error("stripe down");
@@ -35,6 +47,8 @@ function fakeStripe(overrides: { chargeThrows?: boolean; noBillingDetails?: bool
           id: "ch_disputed",
           created: day("2026-09-01"),
           customer: "cus_1",
+          payment_intent: "pi_disputed",
+          description: "Ticket to the gala",
           receipt_email: overrides.noBillingDetails ? null : "payer@example.com",
           billing_details: overrides.noBillingDetails
             ? {}
@@ -103,17 +117,25 @@ function fakeStripe(overrides: { chargeThrows?: boolean; noBillingDetails?: bool
           },
         ]),
     },
-    subscriptions: {
-      list: async () => ({
-        data: [
-          {
-            id: "sub_1",
-            status: "active",
-            start_date: day("2026-06-01"),
-            canceled_at: null,
-            items: { data: [{ price: { unit_amount: 5000 } }] },
+    invoicePayments: {
+      list: async () => ({ data: overrides.oneTime ? [] : [{ invoice: "in_disputed" }] }),
+    },
+    invoices: {
+      retrieve: async () => ({
+        id: "in_disputed",
+        lines: { data: [{ description: "1 × Gold (at $50.00 / month)" }] },
+        parent: {
+          subscription_details: {
+            subscription: {
+              id: "sub_disputed",
+              status: "canceled",
+              description: null,
+              start_date: day("2026-06-01"),
+              canceled_at: null,
+              items: { data: [{ price: { unit_amount: 5000 } }] },
+            },
           },
-        ],
+        },
       }),
     },
   } as unknown as Stripe;
@@ -140,7 +162,13 @@ describe("dispute context and triage from Stripe", () => {
       priorChargesCount: 3,
       priorChargesTotal: 15000,
     });
-    expect(context.subscriptionJson?.status).toBe("active");
+    // The disputed payment's own, read through its invoice.
+    expect(context.subscriptionJson?.id).toBe("sub_disputed");
+    expect(context.purchase).toBe("Gold");
+    expect(context.stagedEvidence).toEqual([
+      { fieldName: "access_activity_log", fieldValue: "Read 12 chapters" },
+      { fieldName: "receipt", fieldValue: "file_1" },
+    ]);
 
     const triage = calculateTriage(
       context,
@@ -172,6 +200,16 @@ describe("dispute context and triage from Stripe", () => {
     expect(mail.notice.body).toContain(
       "Recommendation: FIGHT (85/100). 3 prior successful charges, AVS and CVV both passed.",
     );
+  });
+
+  it("a one-time payment has its own description and no subscription, whatever else the customer has", async () => {
+    const context = await fetchDisputeContextWith(fakeStripe({ oneTime: true }), {
+      stripeDisputeId: "dp_1",
+      chargeId: "ch_disputed",
+      customerId: null,
+    });
+    expect(context.subscriptionJson).toBeNull();
+    expect(context.purchase).toBe("Ticket to the gala");
   });
 
   it("an unreadable charge leaves the context empty and the intake goes on", async () => {
@@ -218,6 +256,21 @@ describe("the AVS half of the fraud triage", () => {
 });
 
 describe("the small-dispute rule", () => {
+  it.each(["fraudulent", "subscription_canceled", "product_not_received", "general"])(
+    "comes before every other rule: %s under the limit is one to accept",
+    (reason) => {
+      const known = {
+        ...emptyDisputeContext("cus_1"),
+        priorChargesCount: 9,
+        avsResult: "line1:pass zip:pass",
+        cvvResult: "pass",
+      };
+      expect(
+        calculateTriage(known, { amountCents: 500, currency: "usd", reason }, false).recommendation,
+      ).toBe("accept");
+    },
+  );
+
   it.each([
     ["usd", 4999, "accept", "Dispute amount under $50.00."],
     ["jpy", 4999, "accept", "Dispute amount under ¥5,000."],

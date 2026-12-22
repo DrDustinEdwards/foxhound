@@ -29,6 +29,12 @@ vi.mock("~/lib/email/dispatch", () => ({
   },
 }));
 
+vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
+vi.mock("~/lib/stripe/client", async () => {
+  const { canceledSubscription, offerReads } = await import("./helpers/canceled-subscription");
+  return { getConnectedStripe: () => offerReads(() => canceledSubscription()) };
+});
+
 const { runWinbackSends } = await import("~/lib/cron/winback");
 const { buildWinbackPrompt } = await import("~/lib/recovery/winback-generation");
 const { signCardUpdateToken, verifyCardUpdateToken } = await import("~/lib/card-update/token");

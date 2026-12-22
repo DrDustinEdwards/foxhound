@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
+import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // A subscription that ends stops its own failed payment, and nothing else of the customer's.
@@ -57,12 +58,12 @@ const failed = (subscription: string) =>
       ],
     },
   });
-const ended = (subscription: string) =>
-  event(`evt_ended_${subscription}`, "customer.subscription.deleted", {
-    id: subscription,
-    customer: "cus_1",
-    items: { data: [] },
-  });
+const ended = (subscription: string, overrides: object = {}) =>
+  event(
+    `evt_ended_${subscription}`,
+    "customer.subscription.deleted",
+    canceledSubscription({ id: subscription, ...overrides }),
+  );
 
 async function seed() {
   const { db } = createInMemoryDb();
@@ -98,6 +99,21 @@ describe("one ended subscription", () => {
     expect(Object.fromEntries(rows.map((r) => [r.subscriptionId, r.status]))).toEqual({
       sub_a: "cancelled",
       sub_b: "active",
+    });
+  });
+
+  it("starts no win-back when the merchant's own system ended it, and still stops its failed payment", async () => {
+    const db = await seed();
+    const atOnce = { cancel_at: null, cancel_at_period_end: false };
+    expect(await send(ended("sub_b", atOnce))).toEqual({
+      status: "ignored",
+      reason: "winback_ended_by_merchant",
+    });
+    expect(await db.select().from(schema.winBackSequences)).toHaveLength(0);
+    await send(failed("sub_a"));
+    expect(await send(ended("sub_a", atOnce))).toEqual({
+      status: "ignored",
+      reason: "involuntary_churn",
     });
   });
 

@@ -32,7 +32,7 @@ import {
   KIND_PAYMENT,
   isOneTimePayment,
 } from "~/lib/recovery/payment-kind";
-import { isWinbackResubscribable } from "~/lib/recovery/winback";
+import { isWinbackResubscribable, WINBACK_STATUS } from "~/lib/recovery/winback";
 import {
   hostedInvoiceUrl,
   loadResubscribeTarget,
@@ -85,6 +85,7 @@ type LoaderState =
   // Resubscribe mode: the customer canceled, and the one button restarts the subscription on Stripe.
   | { state: "resubscribe"; planName: string | null }
   | { state: "handled" }
+  | { state: "ended" }
   | { state: "resubscribed" }
   // A failed one-time payment (app/lib/card-update/one-time.server.ts).
   | OneTimeViewState;
@@ -112,6 +113,7 @@ const TITLES = {
   invalid: "Link not found",
   resolved: "Nothing to do here",
   handled: "Nothing to do here",
+  ended: "This offer has ended",
   done: "Payment method updated",
   resubscribe: "Reactivate your subscription",
   resubscribed: "Welcome back",
@@ -125,6 +127,7 @@ const NOTICES = {
   resolved: "This payment has already been resolved. No action is needed.",
   done: "Your payment method has been updated. Thank you.",
   handled: "This subscription has already been reactivated. No action is needed.",
+  ended: "This plan can no longer be restarted from this link. You have not been charged.",
   resubscribed: "Your subscription has been restarted. Thank you.",
 } as const;
 
@@ -149,13 +152,14 @@ async function resubscribeLoader(
   if (!target || !canReachConnection(target.connection)) {
     return data<PageData>({ state: "invalid" });
   }
-  if (!isWinbackResubscribable(target.status)) {
-    return answer(target, { state: "handled" });
-  }
+  if (target.status === WINBACK_STATUS.REACTIVATED) return answer(target, { state: "handled" });
   // Back from a completed session. Nothing is written here: the webhook records the reactivation from the session's
   // metadata, which a browser redirect cannot fake.
   if (new URL(request.url).searchParams.get("done") === "1") {
     return answer(target, { state: "resubscribed" });
+  }
+  if (!target.enabled || !isWinbackResubscribable(target.status)) {
+    return answer(target, { state: "ended" });
   }
   return answer(target, { state: "resubscribe", planName: target.planName });
 }
@@ -179,7 +183,11 @@ async function resubscribeAction(
 
   const target = await loadResubscribeTarget(env, input.sequenceId, input.accountId);
   const connection = target?.connection;
-  if (!target || !canReachConnection(connection) || !isWinbackResubscribable(target.status)) {
+  if (
+    !target?.enabled ||
+    !canReachConnection(connection) ||
+    !isWinbackResubscribable(target.status)
+  ) {
     return data({ error: "This reactivation link is no longer active." }, { status: 400 });
   }
 
@@ -195,8 +203,12 @@ async function resubscribeAction(
       successUrl: `${url.origin}/p/${input.token}?done=1`,
       cancelUrl: `${url.origin}/p/${input.token}`,
     });
-    if (!session) {
-      return data({ error: "This plan is no longer available." }, { status: 400 });
+    if (!session.ok) {
+      const error =
+        session.refusal === "already_back"
+          ? "You already have this subscription."
+          : "This plan is no longer available.";
+      return data({ error }, { status: 400 });
     }
     return redirect(session.url);
   } catch {

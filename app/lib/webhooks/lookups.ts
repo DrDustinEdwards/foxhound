@@ -26,7 +26,7 @@ import {
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
 import type { RecoveryStepFacts } from "~/lib/disputes/evidence";
 import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
-import { asId } from "~/lib/stripe/ids";
+import { invoiceIdOfPaymentIntent } from "~/lib/stripe/invoice-charge";
 import { connectedStripeFor, requireConnectedStripe } from "./connected-reads";
 import { findOneTimeByPaymentIntent } from "./one-time-lookups";
 
@@ -240,22 +240,14 @@ export async function findWinbackSequence(
   return rows[0]?.id ?? null;
 }
 
-/**
- * The connected-account invoice a payment_intent belongs to. NOT invoices.search, which is eventually consistent: an
- * empty result could not tell "not ours" from "not indexed yet", and a refund on our own recovery would go on to be
- * billed. THROWS on any transient failure.
- */
+/** The connected-account invoice a payment_intent belongs to. THROWS on any transient failure, or a refund on our own
+ *  recovery would go on to be billed. */
 async function resolveInvoiceIdForPaymentIntent(
   env: Env,
   connectionId: string,
   paymentIntentId: string,
 ): Promise<string | null> {
-  const stripe = await requireConnectedStripe(env, connectionId);
-  const results = await stripe.invoicePayments.list({
-    payment: { type: "payment_intent", payment_intent: paymentIntentId },
-    limit: 1,
-  });
-  return asId(results.data[0]?.invoice);
+  return invoiceIdOfPaymentIntent(await requireConnectedStripe(env, connectionId), paymentIntentId);
 }
 
 /** The failed_payments row a refunded charge belongs to, or null for a payment Foxhound never took in. Not filtered by status: the row is 'recovered' by then, the case that must be stamped. */
@@ -330,6 +322,7 @@ export async function resolveDisputedRecovery(
     .select({
       stepType: recoverySteps.stepType,
       executedAt: recoverySteps.executedAt,
+      result: recoverySteps.result,
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
       clickSuspectReason: recoverySteps.clickSuspectReason,

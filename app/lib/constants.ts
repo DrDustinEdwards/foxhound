@@ -191,6 +191,8 @@ export const INVOICE_DAYS_UNTIL_DUE = 30;
 export const RECOVERY_SWITCH_LABEL = "Email customers and retry cards";
 /** The switch for emailing about a failed one-time payment (accounts.one_time_emails_enabled). It sits under the master switch, which still gates every send. */
 export const ONE_TIME_EMAILS_TOGGLE_LABEL = "Email customers about failed one-time payments";
+/** The switch for win-back emails (accounts.winback_notifications_enabled): emails to customers, not notices to the merchant. */
+export const WINBACK_TOGGLE_LABEL = "Email customers who cancel an offer to restart";
 /** The Settings > Email switch for that alert; the docs name it the same way. */
 export const EXPIRING_CARD_TOGGLE_LABEL = `Email customers ${EXPIRING_CARD_DAYS_AHEAD} days before their card expires`;
 

@@ -14,7 +14,7 @@ import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
 import { recoveryFunnel } from "~/lib/dashboard/stats.server";
 import { canApproveDispute } from "~/lib/disputes/approval";
-import { NARRATIVE_FIELD, evidenceFieldLabel } from "~/lib/disputes/detail";
+import { NARRATIVE_FIELD, evidenceFieldLabel, evidenceFieldText } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
@@ -375,7 +375,7 @@ export async function disputeReview(
     narrative: filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",
     fields: filled
       .filter((e) => e.fieldName !== NARRATIVE_FIELD && e.fieldName !== EVIDENCE_FILE_FIELD)
-      .map((e) => ({ label: evidenceFieldLabel(e.fieldName), value: e.fieldValue })),
+      .map((e) => ({ label: evidenceFieldLabel(e.fieldName), value: evidenceFieldText(e) })),
     files: filled
       .filter((e) => e.fieldName === EVIDENCE_FILE_FIELD)
       .map((e) => fileNameFromPath(e.fieldValue)),

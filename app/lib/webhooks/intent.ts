@@ -1,5 +1,6 @@
 import type { DeclineCategory } from "~/lib/constants";
 import type { PaymentKind } from "~/lib/recovery/payment-kind";
+import type { WinbackRefusal } from "~/lib/recovery/winback-offer";
 import type { BillingPeriod } from "~/lib/recovery/schedule";
 import type { DisputeFundsMovement, DisputeLiveFields } from "~/lib/disputes/stripe-dispute";
 import type { SubscriptionChange } from "~/lib/intelligence/subscription-change";
@@ -132,6 +133,8 @@ export type WebhookIntent =
       planName: string | null;
       amountCents: number | null;
       currency: string | null;
+      /** Why this subscription may not be offered again; its failed payments still stop. */
+      refusal: WinbackRefusal | null;
     }
   | {
       /** customer.updated carrying a card inside the expiring-card lead window. */

@@ -1,5 +1,7 @@
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
+import type { EvidenceField } from "./stripe-dispute";
+
 export interface PriorCharge {
   date: string;
   amount: number;
@@ -34,7 +36,12 @@ export interface DisputeContext {
   priorChargesCount: number;
   priorChargesTotal: number;
   priorChargesJson: PriorCharge[];
+  /** The subscription the disputed payment was for; null when it was for none. */
   subscriptionJson: DisputeSubscription | null;
+  /** What the disputed payment bought, in the merchant's own words at Stripe. */
+  purchase: string | null;
+  /** The evidence already on the dispute at Stripe; null when the dispute could not be read. */
+  stagedEvidence: EvidenceField[] | null;
   smartDisputesStatus: string | null;
 }
 
@@ -55,6 +62,8 @@ export function emptyDisputeContext(customerId: string | null = null): DisputeCo
     priorChargesTotal: 0,
     priorChargesJson: [],
     subscriptionJson: null,
+    purchase: null,
+    stagedEvidence: null,
     smartDisputesStatus: null,
   };
 }
@@ -66,13 +75,22 @@ export interface TriageResult {
 }
 
 // Below this many minor units of the dispute's own currency, fighting costs more than it recovers.
-const SMALL_DISPUTE_MINOR_UNITS = 5000;
+export const SMALL_DISPUTE_MINOR_UNITS = 5000;
 
 export function calculateTriage(
   context: DisputeContext,
   { amountCents, currency, reason }: { amountCents: number; currency: string; reason: string },
   shipsPhysical: boolean,
 ): TriageResult {
+  // Ahead of every other rule: no reason for a dispute makes a small one worth more than answering it costs.
+  if (amountCents < SMALL_DISPUTE_MINOR_UNITS) {
+    return {
+      recommendation: "accept",
+      confidence: 60,
+      reasoning: `Dispute amount under ${formatMoney(SMALL_DISPUTE_MINOR_UNITS, currency)}. Time cost of fighting exceeds expected recovery.`,
+    };
+  }
+
   // "line1:<check> zip:<check>" (combineAvs): every check Stripe ran must have passed, none failed.
   const avsChecks = [...(context.avsResult?.matchAll(/:(\S+)/g) ?? [])]
     .map((m) => m[1])
@@ -123,14 +141,6 @@ export function calculateTriage(
     };
   }
 
-  if (amountCents < SMALL_DISPUTE_MINOR_UNITS) {
-    return {
-      recommendation: "accept",
-      confidence: 60,
-      reasoning: `Dispute amount under ${formatMoney(SMALL_DISPUTE_MINOR_UNITS, currency)}. Time cost of fighting exceeds expected recovery.`,
-    };
-  }
-
   return {
     recommendation: "fight",
     confidence: 55,
@@ -138,10 +148,8 @@ export function calculateTriage(
   };
 }
 
-export function contextEvidenceFields(
-  context: DisputeContext,
-): { fieldName: string; fieldValue: string }[] {
-  const fields: { fieldName: string; fieldValue: string }[] = [];
+export function contextEvidenceFields(context: DisputeContext): EvidenceField[] {
+  const fields: EvidenceField[] = [];
   const add = (fieldName: string, value: string | null) => {
     if (value) fields.push({ fieldName, fieldValue: value });
   };

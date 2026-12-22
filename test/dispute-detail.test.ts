@@ -496,8 +496,8 @@ describe("one row per field, the same one everywhere", () => {
     const { buildStripeEvidencePayload } = await import("~/lib/disputes/submission");
     const { splitEvidence } = await import("~/lib/disputes/detail");
     const rows = [
-      { id: "a", fieldName: "uncategorized_text", fieldValue: "First." },
-      { id: "b", fieldName: "uncategorized_text", fieldValue: "Second." },
+      { id: "a", fieldName: "uncategorized_text", fieldValue: "First.", fromStripe: false },
+      { id: "b", fieldName: "uncategorized_text", fieldValue: "Second.", fromStripe: false },
     ];
     expect(splitEvidence(rows, true).narrative).toBe("First.");
     expect(buildStripeEvidencePayload(rows).uncategorized_text).toBe("First.");

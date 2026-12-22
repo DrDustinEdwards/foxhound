@@ -10,6 +10,7 @@ import { routerRenderLink } from "capsomer/react/link";
 import { accounts } from "~/db";
 import {
   RECOVERY_SWITCH_LABEL,
+  WINBACK_TOGGLE_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
 } from "~/lib/constants";
@@ -24,6 +25,7 @@ import { applySenderName } from "~/lib/settings/apply-sender-voice.server";
 import { getPrimarySenderConnection } from "~/lib/settings/queries.server";
 import { sendTestEmail } from "~/lib/settings/test-email.server";
 
+import { WINBACK_METADATA_KEY } from "~/lib/recovery/winback-metadata";
 import type { Route } from "./+types/email";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
@@ -46,6 +48,8 @@ const RECOVERY_SWITCH_HELP =
 
 /** What the one-time switch does, and that it works inside the master switch: with that off nothing is sent at all. */
 const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${RECOVERY_SWITCH_LABEL}" is off.`;
+
+const WINBACK_HELP = `Win-back: up to three emails to a customer who chose to cancel, each with a button that starts the same plan again at the same price. Only for plans you still sell. Turn this off if a canceled plan should not be sold again; buttons already sent stop working too. To leave out one plan or subscription, set the metadata ${WINBACK_METADATA_KEY} to off on it in Stripe. Nothing is sent while "${RECOVERY_SWITCH_LABEL}" is off.`;
 
 const TEST_IDLE = "Send test email";
 const TEST_SENDING = "Sending...";
@@ -290,9 +294,10 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
             <p className="fh-mb-3 fh-tiny fh-quiet">{ONE_TIME_EMAILS_HELP}</p>
             <SwitchRow
               name="winbackNotificationsEnabled"
-              label="Win-back sequences"
+              label={WINBACK_TOGGLE_LABEL}
               defaultChecked={loaderData.winbackNotificationsEnabled}
             />
+            <p className="fh-mb-3 fh-tiny fh-quiet">{WINBACK_HELP}</p>
             <SwitchRow
               name="expiringCardNotificationsEnabled"
               label={EXPIRING_CARD_TOGGLE_LABEL}

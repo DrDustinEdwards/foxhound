@@ -100,6 +100,8 @@ describe("if even the template lost the link, nothing is sent", () => {
           planName: "Pro",
           amountCents: 4900,
           notificationsEnabled: null,
+          liveSendsEnabled: true,
+          attemptCount: 0,
           senderName: "Teamflow",
           cancelReason: null,
           brandVoice: null,

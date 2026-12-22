@@ -112,6 +112,7 @@
     "0111_drop_subscription_line_type.sql": "8973e86d96781779fbd80c01dca3fba916dfa94c5e5e90569a24155f010350a3",
     "0112_public_tool_guides.sql": "75bd967b29ac1a73aa4e2bc0d1cac3a2f113bd095fefd133a9f6cc4335eb37c0",
     "0113_new_card_retry.sql": "481dc69d76fbc5e5ea17547cffb74c2b5905dc752d69ff4f1348da762173461d",
-    "0114_payer_controls.sql": "13c6fcf603fa2064bdd1419d44f9ee7286fcabd35dbeb3ef785329316e6bfdab"
+    "0114_payer_controls.sql": "13c6fcf603fa2064bdd1419d44f9ee7286fcabd35dbeb3ef785329316e6bfdab",
+    "0115_dispute_evidence_from_stripe.sql": "cd7889d495ee94efa4e687553f8a1888ab89dad2a3d42a73e24d5706a32e3aeb"
   }
 }

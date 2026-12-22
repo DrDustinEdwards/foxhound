@@ -57,7 +57,10 @@ export async function handleWinbackStart(
       : stopped;
   }
 
-  // 2. RECENTLY CHASED: a payment of this subscription canceled or recovered within
+  // 2. NOT THE CUSTOMER'S CHOICE, or nothing the merchant still sells (winback-offer.ts).
+  if (intent.refusal) return claimOnly(ctx, `winback_${intent.refusal}`);
+
+  // 3. RECENTLY CHASED: a payment of this subscription canceled or recovered within
   //    WINBACK_RECENT_RESOLVED_DAYS keeps us from chasing again for the same thing.
   const recentlyResolved = await hasRecentlyResolvedFailedPayment(
     env,
@@ -69,7 +72,7 @@ export async function handleWinbackStart(
     return claimOnly(ctx, "recently_resolved");
   }
 
-  // 3. REPLAY GUARD: one win-back sequence per canceled subscription, ever. This SELECT is
+  // 4. REPLAY GUARD: one win-back sequence per canceled subscription, ever. This SELECT is
   //    the cheap pre-check; the real guarantee is the unique index, which
   //    makes a concurrent redelivery roll the whole batch back.
   const existing = await findWinbackSequence(env, accountId, intent.subscriptionId);
@@ -77,7 +80,7 @@ export async function handleWinbackStart(
     return claimOnly(ctx, "winback_exists");
   }
 
-  // 4. THE EMAIL GATE: a sequence with nobody to mail is three dead rows. The read is
+  // 5. THE EMAIL GATE: a sequence with nobody to mail is three dead rows. The read is
   //    best-effort, so a Stripe failure ignores rather than 500s.
   const customer = await resolveConnectedCustomer(env, connectionId, intent.customerId);
   const customerEmail = customer?.email;
@@ -85,7 +88,7 @@ export async function handleWinbackStart(
     return claimOnly(ctx, "no_customer_email");
   }
 
-  // 5. The flagged branch needs `winback_priority` in recommended_action; a customer without it
+  // 6. The flagged branch needs `winback_priority` in recommended_action; a customer without it
   // takes the unflagged 4h branch.
   const step1OffsetHours = await resolveWinbackStep1Offset(env, accountId, intent.customerId);
 

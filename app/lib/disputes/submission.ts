@@ -1,60 +1,53 @@
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
 
 import { STRIPE_FILE_SLOTS, type EvidenceFileUpload } from "~/lib/disputes/evidence-files";
+import { STRIPE_EVIDENCE_TEXT_FIELDS, stagedEvidenceOf } from "~/lib/disputes/stripe-dispute";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
 // Dispute evidence submission.
 // The ONLY place stripe.disputes.update is called.
 
-// The known Stripe dispute-evidence field names (mirrors
-// Stripe.DisputeUpdateParams.Evidence). An explicit allow-list means a stray or
-// unexpected dispute_evidence.field_name can never leak into the Stripe
-// evidence payload.
-const STRIPE_EVIDENCE_FIELDS = [
-  "access_activity_log",
-  "billing_address",
-  "cancellation_policy_disclosure",
-  "cancellation_rebuttal",
-  "customer_communication",
-  "customer_email_address",
-  "customer_name",
-  "customer_purchase_ip",
-  "duplicate_charge_explanation",
-  "duplicate_charge_id",
-  "product_description",
-  "refund_policy_disclosure",
-  "refund_refusal_explanation",
-  "service_date",
-  "shipping_address",
-  "shipping_carrier",
-  "shipping_date",
-  "shipping_tracking_number",
-  "uncategorized_text",
-] as const;
-type StripeEvidenceField = (typeof STRIPE_EVIDENCE_FIELDS)[number];
+type StripeEvidenceTextField = (typeof STRIPE_EVIDENCE_TEXT_FIELDS)[number];
 
-function isStripeEvidenceField(name: string): name is StripeEvidenceField {
-  return (STRIPE_EVIDENCE_FIELDS as readonly string[]).includes(name);
+/** An explicit allow-list, so a stray dispute_evidence.field_name can never reach Stripe. */
+function isStripeTextField(name: string): name is StripeEvidenceTextField {
+  return (STRIPE_EVIDENCE_TEXT_FIELDS as readonly string[]).includes(name);
 }
+
+/** Text Foxhound shows as fields of its own that Stripe has no text field for (its customer_communication takes only a
+ *  file), so it is sent under a heading in uncategorized_text. */
+const SENT_AS_NOTES: Record<string, string> = {
+  subscription_information: "Subscription",
+  customer_communication: "Emails sent to the customer about this payment",
+};
 
 /**
  * Map dispute_evidence rows (fieldName/fieldValue, the merchant-approved
  * package) to Stripe's evidence object. Pure. Blank values and any field name
- * outside the known Stripe evidence vocabulary are dropped rather than sent.
+ * outside the known Stripe evidence vocabulary are dropped rather than sent,
+ * and so is evidence that came from Stripe, which the dispute already holds.
  */
 export function buildStripeEvidencePayload(
-  rows: { fieldName: string; fieldValue: string }[],
+  rows: { fieldName: string; fieldValue: string; fromStripe?: boolean }[],
 ): Stripe.DisputeUpdateParams.Evidence {
-  const evidence: Record<string, string> = {};
+  const evidence: Partial<Record<StripeEvidenceTextField, string>> = {};
+  const notes: string[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
     if (seen.has(row.fieldName)) continue;
     seen.add(row.fieldName);
-    if (row.fieldValue.trim() && isStripeEvidenceField(row.fieldName)) {
-      evidence[row.fieldName] = row.fieldValue;
-    }
+    if (row.fromStripe || !row.fieldValue.trim()) continue;
+    if (isStripeTextField(row.fieldName)) evidence[row.fieldName] = row.fieldValue;
+    else if (Object.hasOwn(SENT_AS_NOTES, row.fieldName))
+      notes.push(`${SENT_AS_NOTES[row.fieldName]}:\n${row.fieldValue}`);
   }
-  return evidence as Stripe.DisputeUpdateParams.Evidence;
+  if (notes.length > 0) {
+    evidence.uncategorized_text = [evidence.uncategorized_text, ...notes]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+  return evidence;
 }
 
 export type DisputeSubmissionResult = { ok: true } | { ok: false; error: string };
@@ -62,9 +55,18 @@ export type DisputeSubmissionResult = { ok: true } | { ok: false; error: string 
 async function uploadEvidenceFilesToStripe(
   stripe: Stripe,
   files: EvidenceFileUpload[],
+  staged: ReadonlySet<string>,
 ): Promise<Record<string, string>> {
   const slots: Record<string, string> = {};
-  for (let i = 0; i < files.length && i < STRIPE_FILE_SLOTS.length; i++) {
+  const free = STRIPE_FILE_SLOTS.filter((slot) => !staged.has(slot));
+  if (files.length > free.length) {
+    logEvent(
+      "dispute_evidence_files_over_limit",
+      { files: files.length, free: free.length },
+      { level: "error" },
+    );
+  }
+  for (let i = 0; i < files.length && i < free.length; i++) {
     const file = files[i]!;
     try {
       const created = await stripe.files.create(
@@ -74,7 +76,7 @@ async function uploadEvidenceFilesToStripe(
         },
         { timeout: 60_000 },
       ); // evidence files are larger than the 30 s client default allows
-      const slot = STRIPE_FILE_SLOTS[file.slot ?? i];
+      const slot = free[file.slot ?? i];
       if (slot) slots[slot] = created.id;
     } catch (error) {
       // The file name is the merchant's own and can carry a customer's name, so the log carries its position only.
@@ -84,7 +86,10 @@ async function uploadEvidenceFilesToStripe(
   return slots;
 }
 
-/** Submit the merchant-approved evidence to Stripe and request immediate submission to the bank (`submit: true`; never staged-only). Isolated so a fake Stripe client can drive it in tests. */
+/** Whatever the dispute already holds at Stripe stays as it is: it is read again here, because the merchant's own system
+ *  may have added to it since the last webhook, and Stripe keeps every field an update does not name.
+ *
+ *  Submit the merchant-approved evidence to Stripe and request immediate submission to the bank (`submit: true`; never staged-only). Isolated so a fake Stripe client can drive it in tests. */
 export async function submitDisputeEvidenceWithClient(
   stripe: Stripe,
   ctx: {
@@ -94,9 +99,12 @@ export async function submitDisputeEvidenceWithClient(
   },
 ): Promise<DisputeSubmissionResult> {
   try {
-    const fileSlots =
-      ctx.files && ctx.files.length > 0 ? await uploadEvidenceFilesToStripe(stripe, ctx.files) : {};
-    const evidence = { ...ctx.evidence, ...fileSlots } as Stripe.DisputeUpdateParams.Evidence;
+    const dispute = await stripe.disputes.retrieve(ctx.stripeDisputeId);
+    const staged = new Set(stagedEvidenceOf(dispute).map((field) => field.fieldName));
+    const evidence = {
+      ...Object.fromEntries(Object.entries(ctx.evidence).filter(([name]) => !staged.has(name))),
+      ...(ctx.files?.length ? await uploadEvidenceFilesToStripe(stripe, ctx.files, staged) : {}),
+    } as Stripe.DisputeUpdateParams.Evidence;
     await stripe.disputes.update(ctx.stripeDisputeId, { evidence, submit: true });
     return { ok: true };
   } catch (error) {

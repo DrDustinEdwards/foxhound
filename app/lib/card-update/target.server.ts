@@ -120,6 +120,8 @@ interface ResubscribeTarget {
   planName: string | null;
   merchantName: string | null;
   status: string;
+  /** The merchant's switch for win-back emails. Off, the links already sent stop working too. */
+  enabled: boolean;
   connection: ConnectionCandidate | null;
 }
 
@@ -137,6 +139,7 @@ export async function loadResubscribeTarget(
         stripeSubscriptionId: winBackSequences.stripeSubscriptionId,
         planName: winBackSequences.planName,
         status: winBackSequences.status,
+        enabled: accounts.winbackNotificationsEnabled,
         stripeConnectionId: winBackSequences.stripeConnectionId,
         merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
       })
@@ -155,6 +158,7 @@ export async function loadResubscribeTarget(
     planName: sequence.planName,
     merchantName: sequence.merchantName,
     status: sequence.status,
+    enabled: sequence.enabled !== false,
     connection,
   };
 }

@@ -26,8 +26,12 @@ import {
   SHIPPING_CARRIER_FIELD,
   SHIPPING_DATE_FIELD,
   SHIPPING_TRACKING_FIELD,
+  CUSTOMER_IP_FIELD,
+  EVIDENCE_IN_STRIPE_LINE,
+  NARRATIVE_FIELD,
   deadlineRemaining,
   evidenceFieldLabel,
+  evidenceFieldText,
   outcomeWord,
   splitEvidence,
 } from "~/lib/disputes/detail";
@@ -166,6 +170,8 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
   // everything else, which is what Staged evidence speaks of.
   const files = evidence.filter((e) => e.fieldName === EVIDENCE_FILE_FIELD);
   const drafted = evidence.filter((e) => e.fieldName !== EVIDENCE_FILE_FIELD);
+  const inStripe = new Set(evidence.filter((e) => e.fromStripe).map((e) => e.fieldName));
+  const narrativeEditable = draftEditable && !inStripe.has(NARRATIVE_FIELD);
   const timeline = buildDisputeTimeline({
     createdAt: dispute.createdAt,
     amountCents: dispute.amountCents,
@@ -289,7 +295,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
       <DisputeFindings dispute={dispute} findings={findings} />
 
-      {draftEditable && !narrative.trim() ? (
+      {narrativeEditable && !narrative.trim() ? (
         <draftFetcher.Form method="post" className="fh-mb-3">
           <input type="hidden" name="intent" value="draft" />
           <div className="cap-cluster" data-gap="4">
@@ -323,6 +329,9 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
         <div className="fh-mb-6">
           <Panel title="Staged evidence">
             <div className="fh-small">
+              {inStripe.size > 0 ? (
+                <p className="fh-mb-3 fh-quiet">{EVIDENCE_IN_STRIPE_LINE}</p>
+              ) : null}
               {drafted.length === 0 ? (
                 // Foxhound drafts at intake from the records it holds; "Draft response" runs it again.
                 <p className="fh-quiet">
@@ -333,8 +342,8 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                   {structured.map((f) => (
                     <FieldRow
                       key={f.id}
-                      label={evidenceFieldLabel(f.fieldName)}
-                      value={f.fieldValue}
+                      label={`${evidenceFieldLabel(f.fieldName)}${f.fromStripe ? " (in Stripe)" : ""}`}
+                      value={evidenceFieldText(f)}
                     />
                   ))}
                 </dl>
@@ -345,16 +354,16 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                     htmlFor="dispute_evidence_narrative"
                     className="fh-mb-3 fh-line fh-tiny fh-medium fh-quiet fh-caps"
                   >
-                    Evidence narrative
+                    Evidence narrative{inStripe.has(NARRATIVE_FIELD) ? " (in Stripe)" : ""}
                   </label>
                   <textarea
                     // A new draft from "Draft response" replaces the empty box.
                     key={narrative}
                     id="dispute_evidence_narrative"
-                    name={draftEditable ? "narrative" : undefined}
+                    name={narrativeEditable ? "narrative" : undefined}
                     className="cap-input"
                     defaultValue={narrative}
-                    readOnly={!draftEditable}
+                    readOnly={!narrativeEditable}
                     rows={10}
                   />
                   {draftEditable ? saveControls : null}
@@ -387,6 +396,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                     type="text"
                     className="cap-input"
                     defaultValue={customerIp}
+                    disabled={inStripe.has(CUSTOMER_IP_FIELD)}
                     placeholder="e.g. 198.51.100.14"
                     aria-describedby="dispute_customer_ip_help"
                   />
@@ -407,6 +417,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                           type="text"
                           className="cap-input fh-mono"
                           defaultValue={shipping[SHIPPING_TRACKING_FIELD]}
+                          disabled={inStripe.has(SHIPPING_TRACKING_FIELD)}
                         />
                       </div>
                       <div className="cap-field">
@@ -419,6 +430,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                             name={SHIPPING_CARRIER_FIELD}
                             className="cap-select"
                             defaultValue={shipping[SHIPPING_CARRIER_FIELD]}
+                            disabled={inStripe.has(SHIPPING_CARRIER_FIELD)}
                           >
                             <option value="">Select</option>
                             {SHIPPING_CARRIERS.map((c) => (
@@ -439,6 +451,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                           type="date"
                           className="cap-input"
                           defaultValue={shipping[SHIPPING_DATE_FIELD]}
+                          disabled={inStripe.has(SHIPPING_DATE_FIELD)}
                         />
                       </div>
                     </div>

@@ -48,6 +48,57 @@ export function disputeIntakeFields(
   };
 }
 
+/** Stripe's evidence fields that hold text. The names are Stripe.DisputeUpdateParams.Evidence's. */
+export const STRIPE_EVIDENCE_TEXT_FIELDS = [
+  "access_activity_log",
+  "billing_address",
+  "cancellation_policy_disclosure",
+  "cancellation_rebuttal",
+  "customer_email_address",
+  "customer_name",
+  "customer_purchase_ip",
+  "duplicate_charge_explanation",
+  "duplicate_charge_id",
+  "product_description",
+  "refund_policy_disclosure",
+  "refund_refusal_explanation",
+  "service_date",
+  "shipping_address",
+  "shipping_carrier",
+  "shipping_date",
+  "shipping_tracking_number",
+  "uncategorized_text",
+] as const;
+
+/** Stripe's evidence fields that hold the id of an uploaded file, and refuse anything else. */
+const STRIPE_EVIDENCE_FILE_FIELDS = [
+  "cancellation_policy",
+  "customer_communication",
+  "customer_signature",
+  "duplicate_charge_documentation",
+  "receipt",
+  "refund_policy",
+  "service_documentation",
+  "shipping_documentation",
+  "uncategorized_file",
+] as const;
+
+export interface EvidenceField {
+  fieldName: string;
+  fieldValue: string;
+}
+
+/** The evidence a dispute already holds at Stripe, put there by the merchant's own system, by a person in the
+ *  Dashboard or by Stripe. A file is its id. */
+export function stagedEvidenceOf(dispute: Stripe.Dispute): EvidenceField[] {
+  const evidence = dispute.evidence as Partial<Stripe.Dispute.Evidence> | undefined;
+  return [...STRIPE_EVIDENCE_TEXT_FIELDS, ...STRIPE_EVIDENCE_FILE_FIELDS].flatMap((fieldName) => {
+    const value = evidence?.[fieldName];
+    const fieldValue = typeof value === "string" ? value : (value?.id ?? "");
+    return fieldValue.trim() ? [{ fieldName, fieldValue }] : [];
+  });
+}
+
 /** What charge.dispute.updated keeps current on the stored row. */
 export interface DisputeLiveFields {
   stripeDisputeId: string;
@@ -57,6 +108,7 @@ export interface DisputeLiveFields {
   submissionCount: number;
   amountCents: number;
   reason: string;
+  stagedEvidence: EvidenceField[];
 }
 
 /**
@@ -72,6 +124,7 @@ export function disputeLiveFields(dispute: Stripe.Dispute): DisputeLiveFields | 
     submissionCount: dispute.evidence_details?.submission_count ?? 0,
     amountCents: dispute.amount ?? 0,
     reason: dispute.reason ?? "general",
+    stagedEvidence: stagedEvidenceOf(dispute),
   };
 }
 

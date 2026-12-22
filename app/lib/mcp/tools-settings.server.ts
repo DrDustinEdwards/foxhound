@@ -266,10 +266,17 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
       features: {
         type: "object",
         description:
-          "Switch the win-back and expiring-card engines on or off (the engines, not the notifications about them).",
+          "Switch two kinds of email to the merchant's CUSTOMERS on or off. Neither is a notice to the merchant.",
         properties: {
-          winback_notifications_enabled: { type: "boolean" },
-          expiring_card_notifications_enabled: { type: "boolean" },
+          winback_notifications_enabled: {
+            type: "boolean",
+            description:
+              "Win-back emails: offer a customer who canceled a button that restarts the plan and charges them.",
+          },
+          expiring_card_notifications_enabled: {
+            type: "boolean",
+            description: "Emails asking a customer to replace a card that is about to expire.",
+          },
         },
         required: ["winback_notifications_enabled", "expiring_card_notifications_enabled"],
       },

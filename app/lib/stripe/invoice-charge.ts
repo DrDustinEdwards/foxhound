@@ -19,6 +19,21 @@ async function invoicePaymentIntentIds(stripe: Stripe, invoiceId: string): Promi
     .flatMap((p) => (p.paymentIntentId ? [p.paymentIntentId] : []));
 }
 
+/**
+ * The invoice a PaymentIntent paid, or null when it paid none. NOT invoices.search, which is eventually consistent: an
+ * empty result could not tell "none" from "not indexed yet".
+ */
+export async function invoiceIdOfPaymentIntent(
+  stripe: Stripe,
+  paymentIntentId: string,
+): Promise<string | null> {
+  const results = await stripe.invoicePayments.list({
+    payment: { type: "payment_intent", payment_intent: paymentIntentId },
+    limit: 1,
+  });
+  return asId(results.data[0]?.invoice);
+}
+
 /** Every charge attempted on the invoice, declined ones included. */
 export async function invoiceCharges(stripe: Stripe, invoiceId: string): Promise<Stripe.Charge[]> {
   const charges: Stripe.Charge[] = [];

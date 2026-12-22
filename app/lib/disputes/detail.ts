@@ -64,10 +64,22 @@ export function evidenceFieldLabel(fieldName: string): string {
   return EVIDENCE_FIELD_LABELS[fieldName] ?? humanize(fieldName);
 }
 
+/** A row's value in words: a file Stripe holds is only an id. */
+export function evidenceFieldText(row: { fieldValue: string; fromStripe: boolean }): string {
+  return row.fromStripe && /^file_\w+$/.test(row.fieldValue)
+    ? `File in Stripe (${row.fieldValue})`
+    : row.fieldValue;
+}
+
+/** Above the evidence when some of it came from the dispute at Stripe. */
+export const EVIDENCE_IN_STRIPE_LINE =
+  'Fields marked "in Stripe" were already on the dispute. Foxhound leaves them as they are and submits them with the rest. Change them in Stripe.';
+
 export interface EvidenceRowLike {
   id: string;
   fieldName: string;
   fieldValue: string;
+  fromStripe: boolean;
 }
 
 export function splitEvidence(

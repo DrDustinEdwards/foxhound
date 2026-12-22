@@ -73,7 +73,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       },
       {
         name: "Win-back email sequences",
-        description: `Three emails after a cancellation: the first at ${hoursText(WINBACK_UNFLAGGED_STEP1_HOURS)}, the second at ${hoursText(winStep2)}, the third at ${hoursText(winStep3)}.`,
+        description: `Three emails after a customer cancels a plan you still sell: the first at ${hoursText(WINBACK_UNFLAGGED_STEP1_HOURS)}, the second at ${hoursText(winStep2)}, the third at ${hoursText(winStep3)}.`,
         product: "Recovery",
       },
       {

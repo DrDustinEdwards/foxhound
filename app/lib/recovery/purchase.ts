@@ -2,6 +2,8 @@
 // emails and on the card page. Pure. The words are the merchant's own, so they are data: escaped in HTML, and handed
 // to a model only as untrusted text.
 
+import type Stripe from "stripe";
+
 /** Long enough for a real product name, short enough for one line of an email. */
 const PURCHASE_MAX_LENGTH = 120;
 
@@ -46,4 +48,21 @@ export function purchaseName(input: {
   const names = [...new Set((input.lines ?? []).map(lineName).filter((n) => n !== null))];
   if (names.length <= 1) return names[0] ?? null;
   return `${names[0]} and ${names.length - 1} more`;
+}
+
+/** A price change part way through a period: not what the customer bought, but what a change to it cost. */
+function isProration(line: Stripe.InvoiceLineItem): boolean {
+  const details = line.parent?.subscription_item_details ?? line.parent?.invoice_item_details;
+  return details?.proration === true;
+}
+
+/** What an invoice was for: its subscription's description when that is expanded on it (an event's never is), else its
+ *  own lines. */
+export function invoicePurchase(invoice: Stripe.Invoice): string | null {
+  const subscription = invoice.parent?.subscription_details?.subscription;
+  const lines = (invoice.lines?.data ?? []).filter((line) => !isProration(line));
+  return purchaseName({
+    subscriptionDescription: typeof subscription === "object" ? subscription?.description : null,
+    lines: lines.map((line) => line.description),
+  });
 }
