@@ -16,28 +16,25 @@ import {
 } from "~/components/one-time-payment";
 import { getDb } from "~/db";
 import { hasCardUpdateSignal, insertCardUpdateSignal } from "~/lib/card-update/signal";
-import {
-  createCardUpdateSession,
-  createResubscribeSession,
-  finalizeCardUpdateSession,
-} from "~/lib/card-update/service";
+import { createCardUpdateSession, finalizeCardUpdateSession } from "~/lib/card-update/service";
 import { oneTimeLoader, payOneTimePayment } from "~/lib/card-update/one-time.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
+import {
+  answer,
+  type PageData,
+  resubscribeAction,
+  resubscribeLoader,
+} from "~/lib/card-update/resubscribe.server";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { chargeNewCard } from "~/lib/cron/new-card";
-import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
+import { ENDED_SUBSCRIPTION } from "~/lib/engine/retry-step";
 import {
   KIND_HAND_PAID_INVOICE,
   KIND_PAYMENT,
   isOneTimePayment,
 } from "~/lib/recovery/payment-kind";
-import { isWinbackResubscribable, WINBACK_STATUS } from "~/lib/recovery/winback";
-import {
-  hostedInvoiceUrl,
-  loadResubscribeTarget,
-  resolveTarget,
-} from "~/lib/card-update/target.server";
+import { hostedInvoiceUrl, resolveTarget } from "~/lib/card-update/target.server";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { isWithinRateLimit } from "~/lib/http/rate-limit";
 import {
@@ -67,46 +64,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
 // runs, so a tampered or expired link renders "invalid", never a stack trace. Every Stripe call is on the merchant's
 // connected account, never the platform key. A card update is a Stripe-hosted Checkout Session in `setup` mode, and
 // its successful return records the card_update attribution signal (card-update/signal.ts).
-
-type LoaderState =
-  | { state: "invalid" }
-  | { state: "resolved" }
-  | { state: "setup_failed" }
-  // `amountCents`/`currency` are absent in alert mode, where nothing has failed. `payInvoice` is a hand-paid invoice:
-  // the button opens Stripe's page for it; `openFailed`: that page could not be opened.
-  | {
-      state: "ready";
-      amountCents?: number;
-      currency?: string;
-      payInvoice?: boolean;
-      openFailed?: boolean;
-    }
-  | { state: "done" }
-  // Resubscribe mode: the customer canceled, and the one button restarts the subscription on Stripe.
-  | { state: "resubscribe"; planName: string | null }
-  | { state: "handled" }
-  | { state: "ended" }
-  | { state: "resubscribed" }
-  // A failed one-time payment (app/lib/card-update/one-time.server.ts).
-  | OneTimeViewState;
-
-/** One answer: the state, and whose page this is. The page is the merchant's to the customer, so their name leads it.
- *  `purchase` is what the failed payment was for. Both are absent only where the link leads to nothing. */
-type PageData = LoaderState & {
-  merchantName?: string | null;
-  purchase?: string | null;
-};
-
-function answer(
-  target: { merchantName: string | null; purchase?: string | null },
-  state: LoaderState,
-) {
-  return data<PageData>({
-    merchantName: target.merchantName,
-    ...(target.purchase ? { purchase: target.purchase } : {}),
-    ...state,
-  });
-}
 
 /** The page's headings, which the tab's title repeats; the card form's is drawn where it is asked for. */
 const TITLES = {
@@ -139,82 +96,6 @@ function tabTitle(loaded: PageData | undefined): string {
       : "Update your payment method";
   }
   return TITLES[loaded.state];
-}
-
-/** Resubscribe mode's loader. No Stripe call: the Checkout Session is created on the click, not on the render. */
-async function resubscribeLoader(
-  env: Env,
-  request: Request,
-  sequenceId: string,
-  accountId: string,
-) {
-  const target = await loadResubscribeTarget(env, sequenceId, accountId);
-  if (!target || !canReachConnection(target.connection)) {
-    return data<PageData>({ state: "invalid" });
-  }
-  if (target.status === WINBACK_STATUS.REACTIVATED) return answer(target, { state: "handled" });
-  // Back from a completed session. Nothing is written here: the webhook records the reactivation from the session's
-  // metadata, which a browser redirect cannot fake.
-  if (new URL(request.url).searchParams.get("done") === "1") {
-    return answer(target, { state: "resubscribed" });
-  }
-  if (!target.enabled || !isWinbackResubscribable(target.status)) {
-    return answer(target, { state: "ended" });
-  }
-  return answer(target, { state: "resubscribe", planName: target.planName });
-}
-
-/** Resubscribe mode's POST: creates the Checkout Session on the connected account and redirects to Stripe. A click
- *  is not a reactivation, so nothing is recorded; the session's metadata ties it back to the sequence. */
-async function resubscribeAction(
-  env: Env,
-  request: Request,
-  input: {
-    token: string;
-    sequenceId: string;
-    accountId: string;
-    stepNumber: number;
-  },
-) {
-  // A demo account never reaches Stripe.
-  if (input.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) {
-    return data({ error: "This link is not available on a demo account." }, { status: 400 });
-  }
-
-  const target = await loadResubscribeTarget(env, input.sequenceId, input.accountId);
-  const connection = target?.connection;
-  if (
-    !target?.enabled ||
-    !canReachConnection(connection) ||
-    !isWinbackResubscribable(target.status)
-  ) {
-    return data({ error: "This reactivation link is no longer active." }, { status: 400 });
-  }
-
-  try {
-    const stripe = await reachConnection(env, connection);
-    const url = new URL(request.url);
-    const session = await createResubscribeSession({
-      stripe,
-      customerId: target.stripeCustomerId,
-      subscriptionId: target.stripeSubscriptionId,
-      winBackSequenceId: target.sequenceId,
-      winBackStepNumber: input.stepNumber,
-      successUrl: `${url.origin}/p/${input.token}?done=1`,
-      cancelUrl: `${url.origin}/p/${input.token}`,
-    });
-    if (!session.ok) {
-      const error =
-        session.refusal === "already_back"
-          ? "You already have this subscription."
-          : "This plan is no longer available.";
-      return data({ error }, { status: 400 });
-    }
-    return redirect(session.url);
-  } catch {
-    // Never log the error object: it can carry request/token context.
-    return data({ error: "Could not start the reactivation. Please try again." }, { status: 502 });
-  }
 }
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
@@ -375,8 +256,22 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 
   try {
+    const stripe = await reachConnection(env, connection);
+    // A subscription that ended takes no new card and its old invoice is never charged, so say that here.
+    if (target.failedPaymentId && target.subscriptionId) {
+      const { status } = await stripe.subscriptions.retrieve(target.subscriptionId);
+      if (ENDED_SUBSCRIPTION.includes(status)) {
+        return data(
+          {
+            error:
+              "This subscription has ended, so there is nothing to update. You have not been charged.",
+          },
+          { status: 400 },
+        );
+      }
+    }
     const session = await createCardUpdateSession({
-      stripe: await reachConnection(env, connection),
+      stripe,
       customerId: target.stripeCustomerId,
       linkRef: target.linkRef,
       currency: target.currency,

@@ -14,11 +14,13 @@ const harness = vi.hoisted(() => ({
   // What Stripe answers for an invoice read; null makes the read throw.
   invoice: null as { status: string; hosted_invoice_url: string | null } | null,
   invoiceReads: [] as string[],
+  subscriptionStatus: "past_due",
 }));
 
 vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/stripe/connection-client")>()),
   reachConnection: async () => ({
+    subscriptions: { retrieve: async () => ({ status: harness.subscriptionStatus }) },
     invoices: {
       retrieve: async (id: string) => {
         harness.invoiceReads.push(id);
@@ -75,6 +77,7 @@ beforeEach(() => {
   harness.finalized = [];
   harness.invoice = null;
   harness.invoiceReads = [];
+  harness.subscriptionStatus = "past_due";
   sqlite
     .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
     .run(ACCOUNT);
@@ -202,6 +205,19 @@ describe("the failed-payment mode", () => {
     seedFailedPayment("fp_1", "failed_unrecovered");
     const token = await signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
     expect(await load(token)).toMatchObject({ state: "ready", amountCents: 9900 });
+  });
+
+  it("opens no card session for a subscription that has ended", async () => {
+    seedFailedPayment("fp_1", "failed_unrecovered");
+    harness.subscriptionStatus = "canceled";
+    const token = await signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
+    const res = (await action({
+      context: ctx,
+      request: new Request(`https://foxhoundapp.test/p/${token}`, { method: "POST" }),
+      params: { token },
+    } as never)) as unknown as { data: { error: string } };
+    expect(res.data.error).toContain("has ended");
+    expect(harness.sessions).toEqual([]);
   });
 
   it("still reports a resolved payment as resolved", async () => {

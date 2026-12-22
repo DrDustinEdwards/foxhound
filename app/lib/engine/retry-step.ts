@@ -86,7 +86,7 @@ export function buildRetryAttemptPatch(db: Db, stepId: string, patch: StepStateP
 }
 
 /** Stripe's two final subscription statuses. */
-const ENDED_SUBSCRIPTION: Stripe.Subscription.Status[] = ["canceled", "incomplete_expired"];
+export const ENDED_SUBSCRIPTION: Stripe.Subscription.Status[] = ["canceled", "incomplete_expired"];
 
 /**
  * Read the invoice, then pay it on the connected account with the retry idempotency key, classifying the
