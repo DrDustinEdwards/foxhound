@@ -117,7 +117,8 @@ export const fetchSummary = (context: ExtensionContextValue) =>
   call<PanelSummary>("summary", context);
 
 /** The id of the Stripe object a detail panel is open on. */
-export const objectId = (context: ExtensionContextValue) => context.environment.objectContext?.id ?? "";
+export const objectId = (context: ExtensionContextValue) =>
+  context.environment.objectContext?.id ?? "";
 
 /** The invoice's recovery, or null when Foxhound never saw it fail. */
 export const fetchInvoice = (context: ExtensionContextValue) =>
