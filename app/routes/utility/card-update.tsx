@@ -75,7 +75,7 @@ type LoaderState =
   // the button opens Stripe's page for it; `openFailed`: that page could not be opened.
   | {
       state: "ready";
-      merchantName: string | null;
+      merchantName?: string | null;
       amountCents?: number;
       currency?: string;
       payInvoice?: boolean;

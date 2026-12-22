@@ -522,15 +522,11 @@ describe("the tab's title", () => {
     expect(titleOf(FINISH)).toBe("Finish your payment - Foxhound");
     expect(titleOf(PAY)).toBe("Finish your payment - Foxhound");
     expect(titleOf({ state: "paid" })).toBe("Payment received - Foxhound");
-    expect(titleOf({ state: "ready", merchantName: null, payInvoice: true })).toBe(
-      "Pay your invoice - Foxhound",
-    );
+    expect(titleOf({ state: "ready", payInvoice: true })).toBe("Pay your invoice - Foxhound");
     expect(titleOf({ state: "resubscribe", planName: null })).toBe(
       "Reactivate your subscription - Foxhound",
     );
-    expect(titleOf({ state: "ready", merchantName: null })).toBe(
-      "Update your payment method - Foxhound",
-    );
+    expect(titleOf({ state: "ready" })).toBe("Update your payment method - Foxhound");
     expect(titleOf({ state: "setup_failed" })).toBe("Update your payment method - Foxhound");
     // No loader data: the loader threw.
     expect(titleOf(undefined)).toBe("Update your payment method - Foxhound");
@@ -544,7 +540,7 @@ describe("the tab's title", () => {
       { state: "handled" },
       { state: "resubscribed" },
       { state: "resubscribe", planName: "Pro" },
-      { state: "ready", merchantName: null, payInvoice: true },
+      { state: "ready", payInvoice: true },
       FINISH,
       PAY,
       { state: "paid" },
