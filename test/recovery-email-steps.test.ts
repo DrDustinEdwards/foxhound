@@ -27,9 +27,9 @@ const schema = await import("~/db/schema");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
 const { processEmailJob } = await import("~/lib/email/dispatch");
-const { executeEmailStep, buildRecoveryEmailJob, buildEngagementUrls } = await import(
-  "~/lib/engine/execute-step"
-);
+const { executeEmailStep, buildRecoveryEmailJob, buildEngagementUrls, TEMPLATE_LABEL_FALLBACK } =
+  await import("~/lib/engine/execute-step");
+const { findBrandVoiceViolations } = await import("~/lib/recovery/email-generation");
 const { queryDueRecoverySteps, toEmailContext } = await import("~/lib/cron/due-steps");
 
 type EmailStepContext = import("~/lib/engine/execute-step").EmailStepContext;
@@ -129,6 +129,71 @@ describe("the executor sends the step's template when generation cannot be used"
     }));
     expect(result.usedTemplate).toBe(false);
     expect(jobs[0].subject).toBe("Card trouble");
+  });
+});
+
+// One violating sample per rule class; the generated copy is replaced by the template.
+const VIOLATIONS: { name: string; copy: EmailCopy; expect: string }[] = [
+  {
+    name: "em_dash in body",
+    copy: { subject: "Payment issue", bodyHtml: "<p>Your card failed — please update it.</p>" },
+    expect: "em_dash",
+  },
+  {
+    name: "en_dash in subject",
+    copy: { subject: "Payment – action needed", bodyHtml: "<p>Please update your card.</p>" },
+    expect: "em_dash",
+  },
+  {
+    name: "timing_leak, day N",
+    copy: { subject: "Payment issue", bodyHtml: "<p>This is your day 3 reminder.</p>" },
+    expect: "timing_leak",
+  },
+  {
+    name: "timing_leak, hours ago",
+    copy: { subject: "Payment issue", bodyHtml: "<p>Your payment failed 72 hours ago.</p>" },
+    expect: "timing_leak",
+  },
+  {
+    name: "timing_leak, since N days",
+    copy: { subject: "Payment issue", bodyHtml: "<p>It has been failing since 3 days.</p>" },
+    expect: "timing_leak",
+  },
+  {
+    name: "empty subject",
+    copy: { subject: "   ", bodyHtml: "<p>Please update your card.</p>" },
+    expect: "empty",
+  },
+  { name: "empty body", copy: { subject: "Payment issue", bodyHtml: "" }, expect: "empty" },
+];
+
+describe("the brand-voice gate is wired into the send path", () => {
+  it.each(VIOLATIONS)("replaces violating copy with the template: $name", async (v) => {
+    expect(findBrandVoiceViolations(v.copy)).toContain(v.expect);
+    const { result, jobs } = await runStep({}, () => v.copy);
+    expect(result.usedTemplate).toBe(true);
+    expect(result.templateReason).toBe("quality_gate");
+    expect(jobs[0].template).toBe(TEMPLATE_LABEL_FALLBACK);
+    // The violating text must not reach the customer.
+    expect(jobs[0].bodyHtml).not.toContain("—");
+    expect(jobs[0].bodyHtml).not.toContain("day 3");
+  });
+
+  it("polices the model, not the merchant: the template subject replaces a violating generated one beside the merchant's body", async () => {
+    const { clickTrackedUpdateUrl } = await buildEngagementUrls(env, ctx(), BASE);
+    const { result, jobs } = await runStep(
+      {
+        cached: {
+          customBody: `<p>Merchant body. <a href="${clickTrackedUpdateUrl}">Update</a></p>`,
+          cachedSubject: null,
+          cachedBodyHtml: null,
+        },
+      },
+      () => ({ subject: "Your day 3 reminder", bodyHtml: "<p>Generated body.</p>" }),
+    );
+    expect(result.templateReason).toBe("quality_gate");
+    expect(jobs[0].bodyHtml).toContain("Merchant body.");
+    expect(jobs[0].subject).not.toContain("day 3");
   });
 });
 
