@@ -44,7 +44,6 @@ const { deleteEvidenceFile, uploadEvidenceFile } =
 const NOW = Date.parse("2026-10-16T12:00:00.000Z");
 const DAY = 86_400_000;
 const A = "acct_alpha";
-const B = "acct_beta";
 
 interface Stored {
   bytes: Uint8Array;
@@ -89,7 +88,7 @@ function envWith(bucket: FakeBucket | undefined): Env {
   return (bucket ? { EVIDENCE: bucket } : {}) as unknown as Env;
 }
 
-function contextFor(accountId: string, env: Env, isDemo = false): unknown {
+function contextFor(env: Env): unknown {
   return {
     get(key: unknown) {
       if (key === cloudflareContext) {
@@ -100,11 +99,11 @@ function contextFor(accountId: string, env: Env, isDemo = false): unknown {
           userId: "u",
           userName: "u",
           email: "owner@alpha.test",
-          membership: { memberId: "m", accountId, accountName: "Alpha", role: "owner" },
+          membership: { memberId: "m", accountId: A, accountName: "Alpha", role: "owner" },
           memberships: [],
-          activeAccountId: accountId,
+          activeAccountId: A,
           isAdmin: false,
-          isDemo,
+          isDemo: false,
           demoSignedIn: false,
         };
       }
@@ -195,23 +194,17 @@ const fileRows = () =>
 
 async function post(
   form: FormData,
-  opts: {
-    accountId?: string;
-    bucket?: FakeBucket;
-    id?: string;
-    headers?: Record<string, string>;
-  } = {},
+  opts: { bucket?: FakeBucket; headers?: Record<string, string> } = {},
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  const id = opts.id ?? "dsp_1";
   try {
     const result = await detail.action({
-      context: contextFor(opts.accountId ?? A, envWith(opts.bucket)),
-      request: new Request(`https://foxhoundapp.test/disputes/${id}`, {
+      context: contextFor(envWith(opts.bucket)),
+      request: new Request("https://foxhoundapp.test/disputes/dsp_1", {
         method: "POST",
         body: form,
         headers: opts.headers,
       }),
-      params: { id },
+      params: { id: "dsp_1" },
     } as never);
     const r = result as { init?: { status?: number }; data?: unknown };
     return { status: r.init?.status ?? 200, body: (r.data ?? result) as Record<string, unknown> };
@@ -237,12 +230,12 @@ function deleteForm(evidenceId: string): FormData {
 
 async function view(
   fileId: string,
-  opts: { accountId?: string; bucket?: FakeBucket; id?: string } = {},
+  opts: { bucket?: FakeBucket; id?: string } = {},
 ): Promise<Response> {
   const id = opts.id ?? "dsp_1";
   try {
     return (await fileRoute.loader({
-      context: contextFor(opts.accountId ?? A, envWith(opts.bucket)),
+      context: contextFor(envWith(opts.bucket)),
       request: new Request(`https://foxhoundapp.test/disputes/${id}/files/${fileId}`),
       params: { id, fileId },
     } as never)) as Response;
@@ -259,7 +252,6 @@ beforeEach(() => {
   harness.db = db;
   harness.submitted = [];
   runStatement(sqlite, db.insert(accounts).values({ id: A, name: "Alpha" }));
-  runStatement(sqlite, db.insert(accounts).values({ id: B, name: "Beta" }));
 });
 
 afterEach(() => {
@@ -524,6 +516,28 @@ function approveInput() {
   };
 }
 
+/** A Stripe client that records the files it is given and the evidence update, in the order Foxhound sends them. */
+function recordingStripe() {
+  const created: { purpose: string; file: { name: string; type: string } }[] = [];
+  const updates: { id: string; params: { evidence: Record<string, string>; submit: boolean } }[] =
+    [];
+  const stripe = {
+    files: {
+      create: async (params: { purpose: string; file: { name: string; type: string } }) => {
+        created.push(params);
+        return { id: `file_${created.length}` };
+      },
+    },
+    disputes: {
+      update: async (id: string, params: { evidence: Record<string, string>; submit: boolean }) => {
+        updates.push({ id, params });
+        return {};
+      },
+    },
+  } as unknown as Stripe;
+  return { stripe, created, updates };
+}
+
 describe("files go with the evidence submission", () => {
   it("reads each file from the bucket, oldest first, for the submission", async () => {
     seedDispute();
@@ -541,26 +555,7 @@ describe("files go with the evidence submission", () => {
   });
 
   it("puts each file in its slot order, and a file outranks a text field in its slot", async () => {
-    const created: { purpose: string; file: { name: string; type: string } }[] = [];
-    const updates: { id: string; params: { evidence: Record<string, string>; submit: boolean } }[] =
-      [];
-    const stripe = {
-      files: {
-        create: async (params: { purpose: string; file: { name: string; type: string } }) => {
-          created.push(params);
-          return { id: `file_${created.length}` };
-        },
-      },
-      disputes: {
-        update: async (
-          id: string,
-          params: { evidence: Record<string, string>; submit: boolean },
-        ) => {
-          updates.push({ id, params });
-          return {};
-        },
-      },
-    } as unknown as Stripe;
+    const { stripe, created, updates } = recordingStripe();
     const files = ["a.png", "b.pdf", "c.png", "d.png", "e.jpg"].map((name) => ({
       name,
       contentType: name.endsWith(".pdf") ? "application/pdf" : "image/png",
@@ -625,17 +620,7 @@ describe("each write carries its own guard", () => {
 
 describe("a file keeps its own Stripe slot when an earlier one is missing", () => {
   it("submits a file in its own slot, leaving the missing one's slot empty", async () => {
-    const updates: { evidence: Record<string, string> }[] = [];
-    let n = 0;
-    const stripe = {
-      files: { create: async () => ({ id: `file_${++n}` }) },
-      disputes: {
-        update: async (_id: string, params: { evidence: Record<string, string> }) => (
-          updates.push(params),
-          {}
-        ),
-      },
-    } as unknown as Stripe;
+    const { stripe, updates } = recordingStripe();
     await submitDisputeEvidenceWithClient(stripe, {
       stripeDisputeId: "dp_1",
       evidence: {},
@@ -644,6 +629,9 @@ describe("a file keeps its own Stripe slot when an earlier one is missing", () =
         { name: "c.pdf", contentType: "application/pdf", bytes: new Uint8Array([2]), slot: 2 },
       ],
     });
-    expect(updates[0]!.evidence).toEqual({ receipt: "file_1", shipping_documentation: "file_2" });
+    expect(updates[0]!.params.evidence).toEqual({
+      receipt: "file_1",
+      shipping_documentation: "file_2",
+    });
   });
 });

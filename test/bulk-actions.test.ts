@@ -23,21 +23,10 @@ import { type ResendDeps, type TriggerDeps } from "~/lib/recovery/manual-action-
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
 
-// S6 bulk actions, Sessions 2 and 3 (274 decisions one, four and five).
-//
-// The layer under test is FAN-OUT AND AGGREGATION ONLY. Every per-payment
-// semantic already belongs to dispatchManualAction and Sessions B, C and E
-// proved it, so what is pinned here is what the bulk layer adds: that the
-// client's id list is re-derived rather than trusted, that nothing is dropped on
-// the way in or the way out, that the ceiling refuses instead of truncating,
-// that the intent itself is gated, and that the failures come back nameable one
-// by one rather than as a count.
-//
-// The end-to-end cases run the REAL dispatcher against a real in-memory SQLite
-// with the committed migrations applied, so the aggregation is proven over
-// actual gate outcomes rather than over stubbed ones. Trigger's loadStep is the
-// REAL query too, which is what makes the brake case a measurement rather than
-// an assertion about a stub.
+// The bulk layer is fan-out and aggregation only; per-payment semantics belong to dispatchManualAction. What is pinned
+// here: the client's id list is re-derived rather than trusted, nothing is dropped, the ceiling refuses instead of
+// truncating, the intent is gated, and failures come back nameable one by one. The end-to-end cases run the real
+// dispatcher on in-memory SQLite with the committed migrations, and trigger's loadStep is the real query.
 
 const now = new Date("2026-08-13T00:00:00.000Z");
 
@@ -107,10 +96,8 @@ const ACTIVE_NO_STEP: PaymentSeed = { id: "fp_nostep" };
 const RECOVERED: PaymentSeed = { id: "fp_recovered", status: "recovered" };
 const THEIRS: PaymentSeed = { id: "fp_theirs", accountId: "acc_2" };
 
-/** The same in-transaction commit Session B uses: the batch's real compiled
- *  statements against the real schema, recording every key it was handed. A
- *  constraint violation therefore throws exactly as the real committer's would,
- *  which is what makes the outcomes-key race below a real race. */
+/** An in-transaction commit: the batch's real compiled statements against the real schema, recording every key it was
+ *  handed. A constraint violation throws exactly as the real committer's would, so the outcomes-key race is real. */
 function inMemoryCommit(
   sqlite: Database.Database,
   db: Db,
@@ -126,11 +113,7 @@ function inMemoryCommit(
   };
 }
 
-/** Seams that fail loudly, so a bulk action reaching a mailer or an executor it
- *  did not intend to gets an error rather than a silent pass. Cancel and
- *  mark_recovered send nothing and run nothing, which is also the assertion
- *  behind the claim that SEND-PRECEDES-PERSIST does not apply to them:
- *  there is no send to precede anything. */
+/** Seams that fail loudly, so a bulk action reaching a mailer or an executor it did not intend to gets an error. */
 function loudTriggerDeps(): TriggerDeps {
   return {
     loadStep: async () => {
@@ -153,10 +136,8 @@ function loudResendDeps(): ResendDeps {
   };
 }
 
-/** Trigger deps whose loadStep is the REAL account-scoped query, so the brake is
- *  exercised by the condition the cron uses rather than by a stub choosing to
- *  return null. The executors are stubs that write what a real executor would
- *  write, since executor semantics are 267's and are not under test here. */
+/** Trigger deps whose loadStep is the real account-scoped query, so the brake is exercised by the condition the cron
+ *  uses. The executors are stubs that write what a real executor would write. */
 function realLoadStepDeps(
   sqlite: Database.Database,
   db: Db,
@@ -223,8 +204,7 @@ function run(
   });
 }
 
-/** Narrow past the refusal union so a test can read `.results` without every
- *  assertion carrying the same guard. Fails the test if it WAS a refusal. */
+/** Narrow past the refusal union; fails the test if it was a refusal. */
 function results(outcome: Awaited<ReturnType<typeof runBulkAction>>) {
   expect(isBulkRefusal(outcome)).toBe(false);
   if (isBulkRefusal(outcome)) throw new Error("refused");
@@ -276,12 +256,19 @@ describe("bulk trigger: every executor status keeps its own name", () => {
       { id: "fp_theirs", ok: false, reason: "not_found", detail: null },
       { id: "fp_missing", ok: false, reason: "not_found", detail: null },
     ]);
-    // Five submitted, five reported: legacy would have said "1 succeeded, 4
-    // failed" and destroyed which four (scope 1.6).
+    // Five submitted, five reported, each named.
     expect(new Set(results(out).map((r) => r.reason)).size).toBe(4);
   });
 
-  it("a suppressed recipient is customer_unsubscribed, not a reported send", async () => {
+  it.each([
+    // The stored result stays null: the send-attempt state machine left it retryable and the tick still owns it.
+    ["a step left unexecuted is send_retrying, distinct from a failure", false, "send_retrying"],
+    [
+      "a suppressed recipient is customer_unsubscribed, not a reported send",
+      true,
+      "customer_unsubscribed",
+    ],
+  ])("%s", async (_name, suppressed, reason) => {
     const { sqlite, db } = seed([ACTIVE_WITH_EMAIL]);
     const out = await run(sqlite, db, "trigger", ["fp_step"], {
       trigger: realLoadStepDeps(sqlite, db, {
@@ -291,34 +278,11 @@ describe("bulk trigger: every executor status keeps its own name", () => {
           result: null,
           usedTemplate: false,
           templateReason: null,
-          suppressed: true,
+          suppressed,
         }),
       }),
     });
-    expect(results(out)).toEqual([
-      { id: "fp_step", ok: false, reason: "customer_unsubscribed", detail: null },
-    ]);
-  });
-
-  it("a step left unexecuted is send_retrying, distinct from a failure", async () => {
-    const { sqlite, db } = seed([ACTIVE_WITH_EMAIL]);
-    const out = await run(sqlite, db, "trigger", ["fp_step"], {
-      trigger: realLoadStepDeps(sqlite, db, {
-        // Writes nothing, so the stored result stays null: the send-attempt
-        // state machine left it retryable and the tick still owns it.
-        runEmail: async () => ({
-          action: "email",
-          sent: false,
-          result: null,
-          usedTemplate: false,
-          templateReason: null,
-          suppressed: false,
-        }),
-      }),
-    });
-    expect(results(out)).toEqual([
-      { id: "fp_step", ok: false, reason: "send_retrying", detail: null },
-    ]);
+    expect(results(out)).toEqual([{ id: "fp_step", ok: false, reason, detail: null }]);
   });
 
   it("a retry with no connected account is step_failed CARRYING its reason", async () => {
@@ -353,19 +317,14 @@ describe("bulk trigger: every executor status keeps its own name", () => {
           }) as unknown as DueStepRow,
       },
     });
-    // The detail is the whole point: "failed" alone would be the fold.
     expect(results(out)).toEqual([
       { id: "fp_step", ok: false, reason: "step_failed", detail: "retry_no_connection" },
     ]);
   });
 
   it("THE BRAKE IS ACCOUNT-WIDE, so it is never one row of a mixed selection", async () => {
-    // 276 measured that processing_paused is returned at exactly one site, inside
-    // triggerNextStep. It is reached because the account-eligibility condition in
-    // the REAL loadStep query excludes a paused account, which means the brake
-    // cannot refuse SOME payments in a submission and allow others: for one
-    // account it is all or nothing. The brief's mixed-selection proof case
-    // included "braked" as a member alongside the others; it is not expressible.
+    // The real loadStep's account-eligibility condition excludes a paused account, so for one account the brake is all
+    // or nothing.
     const { sqlite, db } = seed([ACTIVE_WITH_EMAIL, { id: "fp_two", steps: [{ id: "st_two" }] }], {
       paused: true,
     });
@@ -404,10 +363,8 @@ describe("bulk mark recovered: through the spine's own recorder", () => {
   });
 
   it("a payment whose outcome key is ALREADY TAKEN answers already_resolved", async () => {
-    // The webhook-won race: the outcomes row exists while the payment is still
-    // active. Reproduced by recording it, then putting the payment back to
-    // active, so the second attempt passes the status gate and dies on the
-    // shared unique index exactly as it would against the real webhook.
+    // The webhook-won race: the outcomes row exists while the payment is still active. Recorded, then put back to
+    // active, so the second attempt passes the status gate and dies on the shared unique index.
     const { sqlite, db } = seed([{ id: "fp_a" }]);
     await run(sqlite, db, "mark_recovered", ["fp_a"]);
     expect(outcomeRows(sqlite)).toHaveLength(1);
@@ -429,12 +386,8 @@ describe("bulk actions: the intent itself is gated, not just the volume", () => 
   it("refuses an intent outside the bulk set before touching anything", async () => {
     const { sqlite, db } = seed([ACTIVE_WITH_EMAIL]);
     const keys: string[] = [];
-    // resend is a REAL dispatcher intent, which is what makes this reachable
-    // rather than hypothetical. With the gate removed and a payment carrying a
-    // previously sent email step, the send seam is reached once per payment;
-    // that was measured directly rather than argued. This seeded payment has no
-    // resendable step, so what it pins is the REFUSAL arriving before the
-    // dispatcher is consulted at all, which is where a gate has to sit.
+    // resend is a real dispatcher intent, so the gate is reachable; this pins the refusal arriving before the
+    // dispatcher is consulted at all.
     const out = await run(sqlite, db, "resend", ["fp_step"], { keys });
 
     expect(isBulkRefusal(out)).toBe(true);
@@ -456,8 +409,7 @@ describe("bulk actions: the ceiling refuses, it never truncates", () => {
       expect(isBulkRefusal(out)).toBe(true);
       if (!isBulkRefusal(out)) return;
       expect(out.refused).toBe("over_ceiling");
-      // The exact number submitted, so the surface can say it rather than say
-      // "too many", and the ceiling travels with it.
+      // The exact number submitted, and the ceiling, so the surface can state them.
       expect(out.submitted).toBe(BULK_ACTION_MAX_PER_SUBMISSION + 1);
       expect(out.ceiling).toBe(BULK_ACTION_MAX_PER_SUBMISSION);
       // Not one write, not the first hundred: the whole submission is refused.
@@ -490,8 +442,7 @@ describe("bulk actions: the fan-out is bounded and order-preserving", () => {
     const out = await mapWithConcurrency(items, BULK_ACTION_CONCURRENCY, async (n) => {
       inFlight += 1;
       peak = Math.max(peak, inFlight);
-      // Longer waits for the earlier items, so completion order is not input
-      // order and an implementation that pushed as it finished would be caught.
+      // Earlier items wait longer, so completion order differs from input order.
       await new Promise((resolve) => setTimeout(resolve, n < 10 ? 4 : 0));
       inFlight -= 1;
       return n * 2;

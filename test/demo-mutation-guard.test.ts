@@ -61,14 +61,10 @@ function findActionRouteFiles(dir: string, relativeTo: string): string[] {
 describe("every action route in the app shell is guarded by appShellMiddleware", () => {
   const tree = routes as unknown as RouteConfigEntry[];
 
-  it("finds action-exporting route files under app/routes/app/ (sanity: the scan itself works)", () => {
+  it("every action-exporting route file lives inside the app-shell layout subtree", () => {
     const actionFiles = findActionRouteFiles(APP_ROUTES_DIR, APP_ROUTES_DIR);
     // Guards the scan itself against going stale and passing vacuously.
     expect(actionFiles.length).toBeGreaterThanOrEqual(5);
-  });
-
-  it("every action-exporting route file lives inside the app-shell layout subtree", () => {
-    const actionFiles = findActionRouteFiles(APP_ROUTES_DIR, APP_ROUTES_DIR);
     const appShellNode = findByFile(tree, "./layouts/app-shell.tsx");
     expect(appShellNode).not.toBeNull();
     const guardedFiles = new Set(collectFiles(appShellNode!.children ?? []));

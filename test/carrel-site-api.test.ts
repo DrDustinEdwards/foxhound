@@ -17,22 +17,22 @@ const KEY = "k".repeat(40);
 const ORIGIN = "https://foxhoundapp.com";
 const BASE = `${ORIGIN}/api/carrel/v1`;
 
-function setup(limit = () => true) {
+function setup() {
   const { db, sqlite } = createInMemoryDb();
   const api = createSiteApi({
     adapter: carrelAdapter(db, { renderDocument: renderDraft }),
     key: KEY,
-    limiter: memoryLimiter(() => limit()),
+    limiter: memoryLimiter(),
     // site-api's own store, so the conformance suite's replay checks run too.
     store: d1SiteApiStore(d1Over(sqlite)),
     log: () => {},
   });
-  const call = (path: string, init: RequestInit = {}, key: string | null = KEY) =>
+  const call = (path: string, init: RequestInit = {}) =>
     api.handle(
       new Request(`${BASE}${path}`, {
         ...init,
         headers: {
-          ...(key ? { authorization: `Bearer ${key}` } : {}),
+          authorization: `Bearer ${KEY}`,
           "content-type": "application/json",
           ...(init.headers as Record<string, string> | undefined),
         },

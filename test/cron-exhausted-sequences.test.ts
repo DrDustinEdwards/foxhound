@@ -50,31 +50,19 @@ interface StepSpec {
   stepNumber: number;
   executedAt?: Date | null;
   result?: string | null;
-  nextRetryAt?: Date | null;
   clickedAt?: Date | null;
-  deletedAt?: Date | null;
 }
 
-async function seed(
-  opts: {
-    accountOverrides?: Partial<{ processingPaused: boolean; cancelledAt: Date; id: string }>;
-    payments?: { id: string; invoiceId: string; status?: string; steps: StepSpec[] }[];
-  } = {},
-) {
-  const { sqlite, db } = createInMemoryDb();
+async function seed(opts: { payments?: { id: string; invoiceId: string; steps: StepSpec[] }[] }) {
+  const { db } = createInMemoryDb();
   harness.db = db;
-  const accountId = opts.accountOverrides?.id ?? ACCOUNT_ID;
 
-  await db.insert(schema.accounts).values({
-    id: accountId,
-    name: "Tick Co",
-    createdAt: DETECTED_AT,
-    processingPaused: opts.accountOverrides?.processingPaused ?? false,
-    cancelledAt: opts.accountOverrides?.cancelledAt ?? null,
-  });
+  await db
+    .insert(schema.accounts)
+    .values({ id: ACCOUNT_ID, name: "Tick Co", createdAt: DETECTED_AT });
   await db.insert(schema.stripeConnections).values({
     id: CONNECTION_ID,
-    accountId,
+    accountId: ACCOUNT_ID,
     stripeUserId: "acct_connected_1",
     stripeAccessToken: "encrypted:token",
     isPrimary: true,
@@ -84,7 +72,7 @@ async function seed(
   for (const p of opts.payments ?? []) {
     await db.insert(schema.failedPayments).values({
       id: p.id,
-      accountId,
+      accountId: ACCOUNT_ID,
       stripeConnectionId: CONNECTION_ID,
       stripeEventId: `evt_intake_${p.id}`,
       stripeInvoiceId: p.invoiceId,
@@ -93,26 +81,24 @@ async function seed(
       amountCents: 10_000,
       currency: "usd",
       declineCategory: "soft",
-      status: p.status ?? "active",
+      status: "active",
       detectedAt: DETECTED_AT,
     });
     for (const s of p.steps) {
       await db.insert(schema.recoverySteps).values({
         id: `${p.id}_step_${s.stepNumber}`,
-        accountId,
+        accountId: ACCOUNT_ID,
         failedPaymentId: p.id,
         stepType: s.stepType,
         stepNumber: s.stepNumber,
         scheduledAt: DETECTED_AT,
         executedAt: s.executedAt ?? null,
         result: s.result ?? null,
-        nextRetryAt: s.nextRetryAt ?? null,
         clickedAt: s.clickedAt ?? null,
-        deletedAt: s.deletedAt ?? null,
       });
     }
   }
-  return { sqlite, db, accountId };
+  return { db };
 }
 
 const ranStep = (stepNumber: number, stepType = "email_day1"): StepSpec => ({
@@ -147,7 +133,7 @@ describe("the flip itself", () => {
   });
 
   it("a sweep failure is reported without being counted as a step failure", async () => {
-    await seed({ payments: [] });
+    await seed({});
     const result = await runRecoveryTick({} as Env, {
       query: async () => [],
       flipExhausted: async () => {
