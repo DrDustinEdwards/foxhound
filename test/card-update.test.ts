@@ -110,7 +110,12 @@ describe("finalizeCardUpdateSession: only the session this link made", () => {
 type Props = Parameters<typeof CardUpdate>[0];
 type LoaderData = Props["loaderData"];
 
-const READY: LoaderData = { state: "ready", amountCents: 9900, currency: "usd" };
+const READY: LoaderData = {
+  state: "ready",
+  merchantName: "Teamflow",
+  amountCents: 9900,
+  currency: "usd",
+};
 const RESUBSCRIBE: LoaderData = { state: "resubscribe", planName: "Pro" };
 
 /** Render the page while a POST to its own action is in flight (the action never settles). */
@@ -151,5 +156,6 @@ describe("an invoice the customer pays by hand", () => {
     expect(html).toContain("the invoice is still open");
     const card = await renderSubmitting(READY);
     expect(card).not.toContain("Pay your invoice");
+    expect(card).toContain("A recent payment of $99.00 to Teamflow did not go through.");
   });
 });

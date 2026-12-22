@@ -154,8 +154,7 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
     paymentSteps,
     deliverability,
   } = loaderData;
-  const emailsOff = onboarding.connected && !onboarding.needed && !onboarding.customerEmailsOn;
-  const hasBanners = onboarding.needed || watchingForFailures || emailsOff;
+  const hasBanners = onboarding.needed || watchingForFailures;
 
   return (
     <ConsolePage
@@ -190,12 +189,6 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
             <Banner tone="neutral">
               No failed payments yet. Foxhound reads your last 30 days when you connect, then
               watches for new ones.
-            </Banner>
-          ) : null}
-          {emailsOff ? (
-            <Banner tone="warn">
-              Foxhound is not emailing your customers, so failed payments are only held. Turn on{" "}
-              <Link to="/settings/email">Email your customers</Link> to start recovering them.
             </Banner>
           ) : null}
         </div>

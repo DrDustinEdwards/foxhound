@@ -1,7 +1,15 @@
 import { and, eq } from "drizzle-orm";
 
-import { type Db, expiringCardAlerts, failedPayments, getDb, winBackSequences } from "~/db";
-import { listActiveConnections } from "~/lib/stripe/connections.server";
+import {
+  accounts,
+  type Db,
+  expiringCardAlerts,
+  failedPayments,
+  getDb,
+  stripeConnections,
+  winBackSequences,
+} from "~/db";
+import { listActiveConnections, senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
 // What a /p/:token link points at: the failed payment, the expiring-card alert or the win-back sequence, each
@@ -39,6 +47,8 @@ export interface CardUpdateTarget {
    *  stored can still find the subscription at finalize time. */
   invoiceId?: string | null;
   connection: ConnectionCandidate | null;
+  /** Whose payment this is, as their emails name them. */
+  merchantName: string | null;
   resolved: boolean;
   /** The failed payment was paid. Absent for an alert, which has no payment. */
   recovered?: boolean;
@@ -77,9 +87,12 @@ async function loadAlertTarget(
         id: expiringCardAlerts.id,
         stripeCustomerId: expiringCardAlerts.stripeCustomerId,
         stripeConnectionId: expiringCardAlerts.stripeConnectionId,
+        merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
         deletedAt: expiringCardAlerts.deletedAt,
       })
       .from(expiringCardAlerts)
+      .innerJoin(accounts, eq(accounts.id, expiringCardAlerts.accountId))
+      .leftJoin(stripeConnections, eq(stripeConnections.id, expiringCardAlerts.stripeConnectionId))
       .where(and(eq(expiringCardAlerts.id, alertId), eq(expiringCardAlerts.accountId, accountId)))
       .limit(1),
   );
@@ -91,6 +104,7 @@ async function loadAlertTarget(
     stripeCustomerId: found.row.stripeCustomerId,
     subscriptionId: null,
     connection: found.connection,
+    merchantName: found.row.merchantName,
     resolved: false,
   };
 }
@@ -158,8 +172,11 @@ export async function resolveTarget(
           kind: failedPayments.kind,
           customerEmail: failedPayments.customerEmail,
           stripeConnectionId: failedPayments.stripeConnectionId,
+          merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
         })
         .from(failedPayments)
+        .innerJoin(accounts, eq(accounts.id, failedPayments.accountId))
+        .leftJoin(stripeConnections, eq(stripeConnections.id, failedPayments.stripeConnectionId))
         .where(and(eq(failedPayments.id, failedPaymentId), eq(failedPayments.accountId, accountId)))
         .limit(1),
     );
@@ -173,6 +190,7 @@ export async function resolveTarget(
       subscriptionId: failedPayment.subscriptionId,
       invoiceId: failedPayment.stripeInvoiceId,
       connection,
+      merchantName: failedPayment.merchantName,
       resolved: failedPayment.status !== "active",
       recovered: failedPayment.status === "recovered",
       amountCents: failedPayment.amountCents,

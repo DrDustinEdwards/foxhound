@@ -213,15 +213,17 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
     "The Stripe install you approved waited more than 30 minutes, or was already used. Choose where you installed Foxhound below and connect again.",
   install_not_here:
     "There's no Stripe install waiting in this browser. If you approved Foxhound in Stripe in another browser, sign in there to finish. Or connect again here: choose where you installed Foxhound below.",
-  token_exchange_failed: "Stripe could not complete the connection. Please try again.",
+  token_exchange_failed:
+    "Stripe could not complete the connection. Please try again, or email support@foxhoundapp.com.",
   stripe_account_already_connected:
-    "This Stripe account is already connected to a Foxhound account.",
+    "This Stripe account is already connected to a Foxhound account. If that isn't you, email support@foxhoundapp.com.",
   already_connected:
     "This Stripe account is already connected to your Foxhound account. Nothing was changed.",
   owner_required: OWNER_REQUIRED_MESSAGE,
   test_account: TEST_ACCOUNT_MESSAGE,
 };
-const OAUTH_ERROR_FALLBACK = "Something went wrong. Please try again.";
+const OAUTH_ERROR_FALLBACK =
+  "Something went wrong. Please try again, or email support@foxhoundapp.com.";
 
 const PLACE_LABELS: Record<InstallPlace, string> = {
   live: "Connect Stripe",
@@ -332,7 +334,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   const refusal = oauthError ?? actionData?.error;
   const refusalAlert = refusal ? (
     <div className="fh-mb-6">
-      <Alert tone="crit">{refusal} Still stuck? Email support@foxhoundapp.com.</Alert>
+      <Alert tone="crit">{refusal}</Alert>
     </div>
   ) : null;
 

@@ -214,7 +214,11 @@ describe("an invoice the customer pays by hand", () => {
 
   it("shows the pay button without reading Stripe, and the form opens no card session for it", async () => {
     const token = await handPaidToken();
-    expect(await load(token)).toMatchObject({ state: "ready", payInvoice: true });
+    expect(await load(token)).toMatchObject({
+      state: "ready",
+      payInvoice: true,
+      merchantName: "Acme",
+    });
     expect(harness.invoiceReads).toEqual([]);
 
     const res = (await action({
