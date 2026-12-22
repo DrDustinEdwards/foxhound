@@ -92,20 +92,7 @@ function signedInRequest(init?: RequestInit): Request {
 }
 
 describe("/connect loader names the active account", () => {
-  it("reports the MARKED account name on the page that grants Stripe access", async () => {
-    const result = (await connectLoader({
-      request: signedInRequest(),
-      context: fakeContext,
-      params: {},
-    } as unknown as Parameters<typeof connectLoader>[0])) as {
-      accountName: string | null;
-      hasConnection: boolean;
-    };
-
-    expect(result.accountName).toBe("Marked Ltd");
-  });
-
-  it("reports the MARKED account's connection state, not the earliest one's", async () => {
+  it("reports the MARKED account's name and connection state, not the earliest one's", async () => {
     const connect = (id: string, accountId: string, stripeUserId: string) =>
       sqlite
         .prepare(
@@ -117,8 +104,12 @@ describe("/connect loader names the active account", () => {
         request: signedInRequest(),
         context: fakeContext,
         params: {},
-      } as unknown as Parameters<typeof connectLoader>[0])) as { hasConnection: boolean };
+      } as unknown as Parameters<typeof connectLoader>[0])) as {
+        accountName: string | null;
+        hasConnection: boolean;
+      };
 
+    expect((await load()).accountName).toBe("Marked Ltd");
     connect("conn_earliest", EARLIEST, "acct_stripe_earliest");
     expect((await load()).hasConnection).toBe(false);
     connect("conn_marked", MARKED, "acct_stripe_marked");

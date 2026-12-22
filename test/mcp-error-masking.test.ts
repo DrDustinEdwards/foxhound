@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts, apiKeys } from "~/db/schema";
-import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
+import { accounts } from "~/db/schema";
 import { defineToolRegistry, ToolInputError, type McpTool } from "~/lib/mcp/registry";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import { mcpEnv, mcpRequest, readMcp, toolOutput } from "./helpers/mcp-client";
+import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, toolOutput } from "./helpers/mcp-client";
 
 // A tool's error text is masked like its result: a ToolInputError goes out with emails masked; any
 // other failure's message stays on the server and the agent is told to retry.
@@ -17,7 +16,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
-const { sha256Hex } = await import("@dustinedwards/site-runtime/encoding");
 
 const MINE = "acct_mine";
 const NOW = new Date("2026-10-10T12:00:00.000Z");
@@ -58,15 +56,7 @@ async function seed() {
   const { db } = createInMemoryDb();
   harness.db = db;
   await db.insert(accounts).values({ id: MINE, name: MINE, createdAt: NOW, currency: "usd" });
-  const token = `${MCP_TOKEN_PREFIX}${MINE}`;
-  await db.insert(apiKeys).values({
-    id: `key_${MINE}`,
-    accountId: MINE,
-    keyHash: await sha256Hex(token),
-    label: "agent",
-    scope: MCP_TOKEN_SCOPE.MERCHANT,
-    createdAt: NOW,
-  });
+  const token = await mintMerchantKey(db, MINE, NOW);
   return token;
 }
 

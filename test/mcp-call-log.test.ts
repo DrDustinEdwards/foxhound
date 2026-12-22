@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { decryptToken } from "~/lib/stripe/encryption";
 
-import { accounts, apiKeys, stripeConnections } from "~/db/schema";
-import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
+import { accounts, stripeConnections } from "~/db/schema";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import { mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
+import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
 
 // An append-only log of every tool call, written at the door from the request and the response, so
 // refused, schema-rejected and unknown-tool calls leave a row too. Append-only is a database fact
@@ -19,7 +18,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
-const { sha256Hex } = await import("@dustinedwards/site-runtime/encoding");
 const { MERCHANT_TOOLS } = await import("~/lib/mcp/tools.server");
 
 const MINE = "acct_mine";
@@ -47,16 +45,7 @@ async function seed() {
   const { db, sqlite } = createInMemoryDb();
   harness.db = db;
   await db.insert(accounts).values({ id: MINE, name: MINE, createdAt: NOW, currency: "usd" });
-  const token = `${MCP_TOKEN_PREFIX}${MINE}`;
-  await db.insert(apiKeys).values({
-    id: `key_${MINE}`,
-    accountId: MINE,
-    keyHash: await sha256Hex(token),
-    label: "agent",
-    scope: MCP_TOKEN_SCOPE.MERCHANT,
-    scopes: ["merchant.read", "merchant.write"],
-    createdAt: NOW,
-  });
+  const token = await mintMerchantKey(db, MINE, NOW);
   await db.insert(stripeConnections).values({
     id: `sc_${MINE}`,
     accountId: MINE,

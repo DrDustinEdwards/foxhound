@@ -5,7 +5,6 @@ import {
   accounts,
   alertHistory,
   alerts,
-  apiKeys,
   auditRuns,
   billingInvoices,
   customerContext,
@@ -13,10 +12,16 @@ import {
   failedPayments,
   stripeConnections,
 } from "~/db/schema";
-import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import { mcpEnv, mcpRequest, readMcp, toolOutput, confirmedCall } from "./helpers/mcp-client";
+import {
+  mintMerchantKey,
+  mcpEnv,
+  mcpRequest,
+  readMcp,
+  toolOutput,
+  confirmedCall,
+} from "./helpers/mcp-client";
 
 // Every tool that takes an id proves the caller owns it: one merchant must not read or change
 // another's row. The other merchant's row is real and carries a distinctive marker, so a tool that
@@ -31,7 +36,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
-const { sha256Hex } = await import("@dustinedwards/site-runtime/encoding");
 const { MERCHANT_TOOLS } = await import("~/lib/mcp/tools.server");
 
 const MINE = "acct_mine";
@@ -51,18 +55,7 @@ async function seed() {
     await db
       .insert(accounts)
       .values({ id: account, name: account, createdAt: NOW, currency: "usd" });
-    const token = `${MCP_TOKEN_PREFIX}${account}`;
-    tokens[account] = token;
-    await db.insert(apiKeys).values({
-      id: `key_${account}`,
-      accountId: account,
-      keyHash: await sha256Hex(token),
-      label: "agent",
-      scope: MCP_TOKEN_SCOPE.MERCHANT,
-      // A key that may change the account, as one made in Settings.
-      scopes: ["merchant.read", "merchant.write"],
-      createdAt: NOW,
-    });
+    tokens[account] = await mintMerchantKey(db, account, NOW);
     await db.insert(failedPayments).values({
       id: `fp_${account}`,
       stripeEventId: `evt_${account}`,

@@ -4,11 +4,10 @@ import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts, alertHistory, alerts, apiKeys, mcpWrites, stripeConnections } from "~/db/schema";
-import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
+import { accounts, alertHistory, alerts, mcpWrites, stripeConnections } from "~/db/schema";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 
-import { mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
+import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The settings and alert writers, folded into two tools: foxhound_update_settings (one section per
@@ -28,7 +27,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
-const { sha256Hex } = await import("@dustinedwards/site-runtime/encoding");
 const { MERCHANT_TOOLS, MERCHANT_WRITE_TOOL_NAMES } = await import("~/lib/mcp/tools.server");
 
 const ROOT = new URL("../", import.meta.url);
@@ -63,18 +61,7 @@ async function seed() {
       primaryCustomerType: `customers of ${account}`,
       merchantMrrSelfReported: 500_000,
     });
-    const token = `${MCP_TOKEN_PREFIX}${account}`;
-    tokens[account] = token;
-    await db.insert(apiKeys).values({
-      id: `key_${account}`,
-      accountId: account,
-      keyHash: await sha256Hex(token),
-      label: "agent",
-      scope: MCP_TOKEN_SCOPE.MERCHANT,
-      // A key that may change the account, as one made in Settings.
-      scopes: ["merchant.read", "merchant.write"],
-      createdAt: NOW,
-    });
+    tokens[account] = await mintMerchantKey(db, account, NOW);
     await db.insert(stripeConnections).values({
       id: `sc_${account}`,
       accountId: account,

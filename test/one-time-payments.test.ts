@@ -193,29 +193,23 @@ describe("a one-time payment fails", () => {
   });
 
   it.each([
-    ["with no email anywhere", {}, undefined, ""],
+    ["with no email anywhere", {}, "", NOW_S],
     [
       "while the merchant has one-time emails off",
       { oneTimeEmailsEnabled: false },
       "buyer@example.com",
-      "buyer@example.com",
+      NOW_S,
     ],
-    [
-      "already more than a week old when first seen",
-      {},
-      "buyer@example.com",
-      "buyer@example.com",
-      NOW_S - 8 * 86_400,
-    ],
+    ["already more than a week old when first seen", {}, "buyer@example.com", NOW_S - 8 * 86_400],
   ] as const)(
     "%s is recorded as not recovered, with nothing to send",
-    async (_case, account, receiptEmail, customerEmail, createdS) => {
+    async (_case, account, email, createdS) => {
       const db = await seed(account);
       pis.pi_1 = { status: "requires_payment_method" };
-      await failed("pi_1", receiptEmail ? { receipt_email: receiptEmail } : {}, createdS);
+      await failed("pi_1", email ? { receipt_email: email } : {}, createdS);
       const [row] = await payments(db);
       expect(row.status).toBe("failed_unrecovered");
-      expect(row.customerEmail).toBe(customerEmail);
+      expect(row.customerEmail).toBe(email);
       expect(await steps(db)).toHaveLength(0);
     },
   );

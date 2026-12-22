@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   accounts,
   adminAuditLog,
-  apiKeys,
   billingInvoices,
   billingLineItems,
   customerContext,
@@ -17,11 +16,17 @@ import {
   stripeConnections,
   winBackSequences,
 } from "~/db/schema";
-import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import { mcpEnv, mcpRequest, readMcp, toolOutput, confirmedCall } from "./helpers/mcp-client";
+import {
+  mintMerchantKey,
+  mcpEnv,
+  mcpRequest,
+  readMcp,
+  toolOutput,
+  confirmedCall,
+} from "./helpers/mcp-client";
 
 // What the read tools return. The redaction is structural: no tool returns a customer name or a
 // raw email, asserted over the response bytes rather than field by field (a field list is a guess
@@ -38,7 +43,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
-const { sha256Hex } = await import("@dustinedwards/site-runtime/encoding");
 const { MERCHANT_TOOLS } = await import("~/lib/mcp/tools.server");
 
 const MINE = "acct_mine";
@@ -72,17 +76,7 @@ async function seed(extraPayments = 0) {
       primaryCustomerType: `customers of ${account}`,
       slackWebhookUrl: account === MINE ? MY_WEBHOOK : null,
     });
-    const token = `${MCP_TOKEN_PREFIX}${account}`;
-    tokens[account] = token;
-    await db.insert(apiKeys).values({
-      id: `key_${account}`,
-      accountId: account,
-      keyHash: await sha256Hex(token),
-      label: "agent",
-      scope: MCP_TOKEN_SCOPE.MERCHANT,
-      scopes: ["merchant.read", "merchant.write"],
-      createdAt: NOW,
-    });
+    tokens[account] = await mintMerchantKey(db, account, NOW);
     await db.insert(stripeConnections).values({
       id: `sc_${account}`,
       accountId: account,
