@@ -28,11 +28,56 @@ interface EmailSendingEnvelope {
   };
 }
 
+/** EventBridge's envelope around one SES event (docs.aws.amazon.com/ses/latest/dg/monitoring-eventbridge.html). */
+interface SesEnvelope {
+  source?: string;
+  id?: string;
+  detail?: {
+    eventType?: string;
+    mail?: { messageId?: string };
+    bounce?: {
+      bounceType?: string;
+      bounceSubType?: string;
+      bouncedRecipients?: { emailAddress?: string }[];
+    };
+    complaint?: {
+      complaintFeedbackType?: string;
+      complainedRecipients?: { emailAddress?: string }[];
+    };
+  };
+}
+
+/** An SES bounce or complaint, else null. Only a Permanent bounce is hard. Foxhound mails one recipient at a time, so
+ *  the first listed is the one. A "not-spam" report is someone clearing the mail, not complaining. Pure. */
+function normalizeSesEvent(raw: SesEnvelope): EmailServiceEvent | null {
+  const { eventType, mail, bounce, complaint } = raw.detail ?? {};
+  const common = { eventId: raw.id ?? "", messageId: mail?.messageId ?? null };
+  if (eventType === "Bounce" && bounce) {
+    return {
+      ...common,
+      type: bounce.bounceType === "Permanent" ? "hard_bounce" : "soft_bounce",
+      email: bounce.bouncedRecipients?.[0]?.emailAddress ?? "",
+      reason: bounce.bounceSubType ?? null,
+    };
+  }
+  if (eventType === "Complaint" && complaint) {
+    return {
+      ...common,
+      type: complaint.complaintFeedbackType === "not-spam" ? "not_spam" : "complaint",
+      email: complaint.complainedRecipients?.[0]?.emailAddress ?? "",
+      reason: null,
+    };
+  }
+  return null;
+}
+
 const ENVELOPE_PREFIX = "cf.email.sending.message.";
 
-/** A queue body (the Email Sending envelope) as an EmailServiceEvent, or null for anything else. A bounce is hard
- *  unless its bounce type says soft. Pure. */
+/** Cloudflare's queue body (the Email Sending envelope) or SES's EventBridge event as an EmailServiceEvent, or null for
+ *  anything else. A Cloudflare bounce is hard unless its bounce type says soft. Pure. */
 function normalizeEmailEvent(body: unknown): EmailServiceEvent | null {
+  const ses = (body ?? {}) as SesEnvelope;
+  if (ses.source === "aws.ses") return normalizeSesEvent(ses);
   const raw = (body ?? {}) as EmailSendingEnvelope;
   if (typeof raw.type !== "string" || !raw.type.startsWith(ENVELOPE_PREFIX) || !raw.payload) {
     return null;

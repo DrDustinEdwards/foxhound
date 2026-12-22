@@ -5,7 +5,7 @@
 import { and, eq } from "drizzle-orm";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { accounts, type Db, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
-import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
+import { senderNameOrAccountName, verifiedSender } from "~/lib/stripe/connections.server";
 import { queryRunnableStep, type DueStepRow } from "~/lib/cron/due-steps";
 import {
   executeEmailStep,
@@ -57,11 +57,12 @@ async function resendSender(
   env: Env,
   accountId: string,
   stepId: string,
-): Promise<{ senderName: string | null; replyTo: string | null }> {
+): Promise<{ senderName: string | null; replyTo: string | null; sendFrom: string | null }> {
   const rows = await getDb(env)
     .select({
       senderName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
       replyTo: stripeConnections.replyToEmail,
+      sendFrom: verifiedSender,
     })
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
@@ -69,7 +70,7 @@ async function resendSender(
     .innerJoin(stripeConnections, eq(stripeConnections.id, failedPayments.stripeConnectionId))
     .where(and(eq(recoverySteps.id, stepId), eq(recoverySteps.accountId, accountId)))
     .limit(1);
-  return { senderName: rows[0]?.senderName ?? null, replyTo: rows[0]?.replyTo ?? null };
+  return rows[0] ?? { senderName: null, replyTo: null, sendFrom: null };
 }
 
 export function resendFooterNote(senderName: string | null | undefined, year: number): string {
@@ -94,6 +95,7 @@ export function resendDepsFor(env: Env): ResendDeps {
         to: input.to,
         fromName: sender.senderName,
         replyTo: sender.replyTo,
+        sendFrom: sender.sendFrom,
         subject: input.subject,
         bodyHtml: input.bodyHtml,
         template: TEMPLATE_LABEL_RESEND,

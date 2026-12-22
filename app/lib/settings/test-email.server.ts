@@ -55,6 +55,7 @@ export function buildTestEmailJob(input: {
   to: string;
   senderName: string | null;
   replyTo: string | null;
+  sendFrom: string | null;
   baseUrl: string;
   template: string;
   idempotencyKey: string;
@@ -66,6 +67,7 @@ export function buildTestEmailJob(input: {
     // customers will see, from the fields they just saved.
     fromName: input.senderName,
     replyTo: input.replyTo,
+    sendFrom: input.sendFrom,
     ...buildTestEmailCopy(input.senderName, input.baseUrl),
     template: input.template,
     audience: "preview",
@@ -101,6 +103,7 @@ export async function sendTestEmail(
     to: recipientEmail,
     senderName: connection?.senderName ?? null,
     replyTo: connection?.replyToEmail ?? null,
+    sendFrom: connection?.sendFrom ?? null,
     baseUrl: appOrigin(env),
     template: TEST_EMAIL_TEMPLATE,
     idempotencyKey: `settings-test:${accountId}:${crypto.randomUUID()}`,

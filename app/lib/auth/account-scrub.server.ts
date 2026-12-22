@@ -6,6 +6,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { PAYER_COLUMNS_ERASED, STEP_TEXT_ERASED } from "~/lib/recovery/payer-erasure";
 import { suppressionAccount } from "~/lib/email/suppression";
+import { NO_SENDER_DOMAIN } from "~/lib/settings/sender-domain";
 import {
   type Db,
   accountMembers,
@@ -174,7 +175,7 @@ export function buildAccountScrubStatements(
         stripePublishableKey: null,
         name: null,
         senderName: null,
-        senderDomain: null,
+        ...NO_SENDER_DOMAIN,
         replyToEmail: null,
         updatePageUrl: null,
         brandVoice: null,

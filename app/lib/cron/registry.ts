@@ -37,6 +37,7 @@ import {
   describeDeauthorizeRetry,
   retryFailedDeauthorizations,
 } from "~/lib/stripe/deauthorize-retry.server";
+import { checkSenderDomains } from "~/lib/settings/sender-domain.server";
 import { deleteStaleHeldInstalls } from "~/lib/stripe-app/held-install.server";
 import { deleteStaleClaims } from "~/lib/stripe-app/link.server";
 import {
@@ -327,6 +328,15 @@ const retention = cronSteps([
   { name: "stripe-app-claims", handler: retentionStripeAppClaims },
 ]);
 
+/** Merchants' own sending domains, checked with Amazon SES: a lost one moves its mail to Foxhound's address. */
+const senderDomains: CronHandler = async (env) => {
+  const { checked, changed, failed } = await checkSenderDomains(env, new Date());
+  if (failed.length > 0) {
+    throw new Error(`${failed.length} of ${checked} sender domains not checked: ${failed[0]}`);
+  }
+  return { rowsProcessed: checked, message: `${checked} domains checked, ${changed} changed` };
+};
+
 /** Sync first: the AI run reads the snapshot it writes. */
 const intelligence = cronSteps([
   { name: "sync", handler: intelligenceSync },
@@ -363,6 +373,7 @@ export const CRON_JOBS: CronJob[] = [
   { name: "backup", schedule: CRON_SCHEDULE_DAILY, handler: backup },
   { name: DEMO_RESET_CRON_NAME, schedule: CRON_SCHEDULE_DAILY, handler: demoReset },
   { name: "stripe-catch-up", schedule: CRON_SCHEDULE_DAILY, handler: stripeCatchUp },
+  { name: "sender-domains", schedule: CRON_SCHEDULE_DAILY, handler: senderDomains },
   { name: "dispute-fee-pricing", schedule: CRON_SCHEDULE_DAILY, handler: disputeFeePricing },
   { name: "billing-monthly", schedule: CRON_SCHEDULE_MONTHLY, handler: billingMonthly },
   { name: "intelligence", schedule: CRON_SCHEDULE_DAILY, handler: intelligence },

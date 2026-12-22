@@ -110,6 +110,13 @@ interface Env extends SiteSecrets {
   // The send binding shape is a Foxhound adapter; the real Email Service call is
   // finalized in Phase 8 when the binding is live.
   EMAIL?: EmailSendBinding;
+
+  // Amazon SES, for merchants who send from their own domain (app/lib/email/ses.ts; setup in aws/README.md): the IAM
+  // user's access key, and the secret EventBridge sends to /webhooks/ses. OPTIONAL: with any of the three unset,
+  // /settings/email says the feature is not available yet and all mail goes through EMAIL.
+  SES_ACCESS_KEY_ID?: string;
+  SES_SECRET_ACCESS_KEY?: string;
+  SES_EVENTS_SECRET?: string;
 }
 
 // Foxhound's adapter shape over the Cloudflare Email Service send binding. The

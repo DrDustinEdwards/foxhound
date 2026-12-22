@@ -5,6 +5,7 @@ import {
   connectionCredentialColumns,
   primaryConnectionValue,
   senderNameOrAccountName,
+  verifiedSender,
 } from "~/lib/stripe/connections.server";
 import {
   and,
@@ -182,6 +183,7 @@ export interface DueStepRow {
   brandVoiceSamples?: string | null;
   /** The payment's connection's `reply_to_email`, for the Reply-To. */
   replyToEmail?: string | null;
+  sendFrom?: string | null;
   /** The payment's connection's `update_page_url`. */
   updatePageUrl?: string | null;
   /** failed_payments.stripe_customer_id, for the lost-dispute retry check. */
@@ -250,6 +252,7 @@ function selectStepRows(db: Db) {
       brandVoiceFraud: stripeConnections.brandVoiceFraud,
       brandVoiceSamples: primarySamples,
       replyToEmail: stripeConnections.replyToEmail,
+      sendFrom: verifiedSender,
       updatePageUrl: stripeConnections.updatePageUrl,
       stripeCustomerId: failedPayments.stripeCustomerId,
       stripeConnectionId: failedPayments.stripeConnectionId,
@@ -402,6 +405,7 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     brandVoiceFraud: row.brandVoiceFraud,
     voiceSamples: readVoiceSamples(row.brandVoiceSamples),
     replyTo: row.replyToEmail ?? null,
+    sendFrom: row.sendFrom ?? null,
     kind: row.kind,
     dueTogether: dueTogetherKey(row),
     updatePageUrl: row.updatePageUrl ?? null,

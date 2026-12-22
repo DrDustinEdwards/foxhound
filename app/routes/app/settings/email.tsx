@@ -23,15 +23,24 @@ import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import { applyFeatureSettings } from "~/lib/settings/apply.server";
 import { applySenderName } from "~/lib/settings/apply-sender-voice.server";
 import { getPrimarySenderConnection } from "~/lib/settings/queries.server";
+import {
+  addSenderDomain,
+  checkSenderDomain,
+  readSenderDomain,
+  removeSenderDomain,
+  type SenderDomainResult,
+} from "~/lib/settings/sender-domain.server";
+import { sesConfig } from "~/lib/email/ses";
+import { SenderDomainCard } from "~/components/sender-domain";
 import { sendTestEmail } from "~/lib/settings/test-email.server";
 
 import { WINBACK_METADATA_KEY } from "~/lib/recovery/winback-metadata";
 import type { Route } from "./+types/email";
 import { noindexMeta } from "~/lib/seo/noindex";
-import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/email: the phone-only back link, the title and its line, one card holding Sender name, Reply-to email and the Send test email button, and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of `sender_name`; without it every recovery email's From display name fell back to "your subscription".
-// `sender_domain` has no reader and is deliberately not built. `reply_to_email` has its reader: send.ts sets Reply-To on merchant-customer email only when a valid address is saved, and none otherwise, so a reply goes to the From. It has a server-side format check and a 254-character bound (app/lib/settings/reply-to.ts).
+// THE SENDING ADDRESS (components/sender-domain.tsx, settings/sender-domain.server.ts): the merchant's own, delivered through Amazon SES once its domain is verified. `reply_to_email` has its reader: send.ts sets Reply-To on merchant-customer email only when a valid address is saved, and none otherwise, so a reply goes to the From. It has a server-side format check and a 254-character bound (app/lib/settings/reply-to.ts).
 // `sender_name` is OPTIONAL and BOUNDED AT 80: an empty box writes null and delivers through the `|| 'Support'` fallback.
 // The route's own action writes (no shared /settings/update handler).
 // THE TEST EMAIL'S OUTCOMES: "Sent! Check your inbox" or "Failed. Try again.", going back to "Send test email" after four seconds. Foxhound's send path also refuses a suppressed address, where "Try again" would not help, so that outcome says why nothing was sent.
@@ -66,9 +75,10 @@ const UPDATE_PAGE_HELP =
 const TEST_FORM_ID = "settings-test-email";
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { auth, db } = accountScope(context);
-  const [connection, [features]] = await Promise.all([
+  const { env, auth, db } = accountScope(context);
+  const [connection, senderDomain, [features]] = await Promise.all([
     getPrimarySenderConnection(db, auth.membership.accountId),
+    readSenderDomain(db, auth.membership.accountId),
     db
       .select({
         winbackNotificationsEnabled: accounts.winbackNotificationsEnabled,
@@ -85,6 +95,8 @@ export async function loader({ context }: Route.LoaderArgs) {
     senderName: connection?.senderName ?? "",
     replyToEmail: connection?.replyToEmail ?? "",
     updatePageUrl: connection?.updatePageUrl ?? "",
+    senderDomain,
+    senderDomainAvailable: sesConfig(env) !== null,
     winbackNotificationsEnabled: features?.winbackNotificationsEnabled ?? NULL_IS_ON,
     expiringCardNotificationsEnabled: features?.expiringCardNotificationsEnabled ?? NULL_IS_ON,
     liveSendsEnabled: features?.liveSendsEnabled ?? false,
@@ -111,6 +123,16 @@ function fieldOf(error: string): SenderField | undefined {
   if (/^Update payment page\b/.test(error)) return "updatePageUrl";
   return undefined;
 }
+
+const SENDER_DOMAIN_ACTIONS: Record<
+  string,
+  ((env: Env, accountId: string, form: FormData) => Promise<SenderDomainResult>) | undefined
+> = {
+  "domain-add": (env, accountId, form) =>
+    addSenderDomain(env, accountId, form.get("senderAddress"), new Date()),
+  "domain-check": (env, accountId) => checkSenderDomain(env, accountId, new Date()),
+  "domain-remove": (env, accountId) => removeSenderDomain(env, accountId),
+};
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
@@ -154,6 +176,23 @@ export async function action({ request, context }: Route.ActionArgs) {
       return data<ActionResult>({ action: intent, ok: false }, { status: 500 });
     }
     return data<ActionResult>({ action: intent, ok: true });
+  }
+
+  const domainAction = SENDER_DOMAIN_ACTIONS[intent];
+  if (domainAction) {
+    try {
+      const result = await domainAction(env, accountId, form);
+      return result.ok
+        ? data<ActionResult>({ action: intent, ok: true })
+        : data<ActionResult>({ action: intent, ok: false, error: result.error }, { status: 400 });
+    } catch (err) {
+      logEvent(
+        "sender_domain_write_failed",
+        { error: scrubText(errorMessage(err)) },
+        { level: "error" },
+      );
+      return data<ActionResult>({ action: intent, ok: false, error: SAVE_FAILED }, { status: 500 });
+    }
   }
 
   if (intent === "test-email") {
@@ -273,6 +312,13 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
           error={barError}
         />
       </DemoForm>
+
+      <SenderDomainCard
+        available={loaderData.senderDomainAvailable}
+        domain={loaderData.senderDomain}
+        pending={pendingAction}
+        error={result?.action.startsWith("domain-") ? result.error : undefined}
+      />
 
       {/* The recovery emails card. */}
       <DemoForm method="post" className="fh-email-sequence">

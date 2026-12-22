@@ -71,6 +71,8 @@ export interface EmailStepContext {
   senderName: string | null;
   /** The connection's `reply_to_email`, raw, for Reply-To only; unset means a reply goes to the From. */
   replyTo?: string | null;
+  /** The connection's own verified sending address, when it has one. */
+  sendFrom?: string | null;
   /** The merchant's own page for changing a card, which the link opens instead of /p/:token when this payment's
    *  customer is asked for a card. The other kinds are finished on Stripe's pages for that one payment. */
   updatePageUrl?: string | null;
@@ -112,6 +114,7 @@ export function buildRecoveryEmailJob(
     to: ctx.customerEmail,
     fromName: ctx.senderName,
     replyTo: ctx.replyTo ?? null,
+    sendFrom: ctx.sendFrom ?? null,
     subject: copy.subject,
     bodyHtml: copy.bodyHtml,
     // Pixel and trap travel beside the body; templates.ts places them in the HTML part only.

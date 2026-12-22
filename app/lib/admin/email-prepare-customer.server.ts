@@ -38,6 +38,7 @@ export async function prepareCustomerEmail(
     to,
     fromName: senderName,
     replyTo: merchant.replyTo,
+    sendFrom: merchant.sendFrom,
     unsubscribeToken: await signUnsubscribeToken(env, {
       email: to,
       accountId: merchant.accountId,
@@ -140,6 +141,7 @@ export async function prepareCustomerEmail(
         to,
         senderName,
         replyTo: merchant.replyTo,
+        sendFrom: merchant.sendFrom,
         baseUrl,
         template: base.template,
         idempotencyKey: base.idempotencyKey,

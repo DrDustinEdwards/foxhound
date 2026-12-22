@@ -1,6 +1,10 @@
 import { appOrigin } from "~/lib/app-origin";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
-import { primaryConnectionValue, senderNameOrAccountName } from "~/lib/stripe/connections.server";
+import {
+  primaryConnectionValue,
+  senderNameOrAccountName,
+  verifiedSender,
+} from "~/lib/stripe/connections.server";
 import { and, eq, isNull, lte, or } from "drizzle-orm";
 
 import type { Db } from "~/db";
@@ -55,6 +59,8 @@ export interface DueWinbackStep {
   senderName: string | null;
   /** The primary connection's `reply_to_email`, for the Reply-To. */
   replyToEmail: string | null;
+  /** The primary connection's own verified sending address. */
+  sendFrom: string | null;
   cancelReason: string | null;
   /** The GENERAL brand voice. */
   brandVoice: string | null;
@@ -105,6 +111,7 @@ async function queryDueWinbackSteps(
         primaryConnectionValue<string>(stripeConnections.senderName, winBackSequences.accountId),
         accounts.name,
       ),
+      sendFrom: primaryConnectionValue<string>(verifiedSender, winBackSequences.accountId),
       replyToEmail: primaryConnectionValue<string>(
         stripeConnections.replyToEmail,
         winBackSequences.accountId,
@@ -324,6 +331,7 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
           to: step.customerEmail,
           fromName: step.senderName,
           replyTo: step.replyToEmail,
+          sendFrom: step.sendFrom,
           subject: copy.subject,
           ...(copy.blocks ? { blocks: copy.blocks } : { bodyHtml: copy.bodyHtml }),
           footerNote: recoveryFooterNote(step.senderName, now.getUTCFullYear()),

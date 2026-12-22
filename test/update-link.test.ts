@@ -103,6 +103,7 @@ describe("if even the template lost the link, nothing is sent", () => {
           liveSendsEnabled: true,
           attemptCount: 0,
           senderName: "Teamflow",
+          sendFrom: null,
           cancelReason: null,
           brandVoice: null,
           brandVoiceSamples: null,

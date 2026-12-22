@@ -65,7 +65,10 @@ export function activePrimaryConnectionWhere(accountId: string | AnySQLiteColumn
 
 /** One column of the live primary connection of the account in `accountId` (an
  *  outer query's column), as a scalar subquery: null when there is none. */
-export function primaryConnectionValue<T>(column: AnySQLiteColumn, accountId: AnySQLiteColumn) {
+export function primaryConnectionValue<T>(
+  column: AnySQLiteColumn | SQL,
+  accountId: AnySQLiteColumn,
+) {
   return sql<T | null>`(
     select ${column} from ${stripeConnections}
     where ${activePrimaryConnectionWhere(accountId)}
@@ -82,6 +85,11 @@ export function senderNameOrAccountName(
 ) {
   return sql<string | null>`coalesce(nullif(trim(${senderName}), ''), ${accountName})`;
 }
+
+/** The connection's own sending address, only while its domain is verified: the job's `sendFrom`. */
+export const verifiedSender = sql<
+  string | null
+>`case when ${stripeConnections.senderDomainStatus} = 'verified' then ${stripeConnections.senderAddress} end`;
 
 /** The columns stripeForConnection needs, for a select: spread it, or nest it under a key. */
 export const connectionCredentialColumns = {

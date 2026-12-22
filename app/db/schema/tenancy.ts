@@ -132,7 +132,16 @@ export const stripeConnections = sqliteTable(
     webhookEndpointId: text("webhook_endpoint_id"),
     createdAt: ts("created_at").notNull(),
     senderName: text("sender_name"),
+    // The merchant's own sending address and its domain, mailed through Amazon SES once the domain is verified
+    // (app/lib/settings/sender-domain.server.ts). The selector and public key are the TXT record this claim asks the
+    // merchant to publish; the private key goes to SES and is never kept.
     senderDomain: text("sender_domain"),
+    senderAddress: text("sender_address"),
+    senderDkimSelector: text("sender_dkim_selector"),
+    senderDkimPublicKey: text("sender_dkim_public_key"),
+    // "lost": it was verified and the record has since gone. Only "verified" sends from the address.
+    senderDomainStatus: text("sender_domain_status", { enum: ["pending", "verified", "lost"] }),
+    senderDomainClaimedAt: ts("sender_domain_claimed_at"),
     replyToEmail: text("reply_to_email"),
     /** The merchant's own page for changing a card (settings/update-page.ts), which emails link to instead of /p/:token. */
     updatePageUrl: text("update_page_url"),
@@ -161,6 +170,11 @@ export const stripeConnections = sqliteTable(
     uniqueIndex("stripe_connections_live_stripe_account_mode_uq")
       .on(t.stripeUserId, t.livemode)
       .where(sql`${t.disconnectedAt} is null`),
+    // One claim per domain, so a merchant can never send as a domain another holds. A row with no selector (a value
+    // from before claims existed) claims nothing.
+    uniqueIndex("stripe_connections_sender_domain_uq")
+      .on(t.senderDomain)
+      .where(sql`${t.senderDkimSelector} is not null`),
   ],
 );
 

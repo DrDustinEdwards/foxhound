@@ -11,6 +11,7 @@ import {
   buildEmailMessage,
   buildRenderedTransactionalMessage,
   buildTransactionalMessage,
+  jobFromAddress,
   sendJobEmail,
   sendRenderedTransactionalEmail,
   sendTransactionalEmail,
@@ -119,7 +120,7 @@ export function previewAdminEmail(
 ): EmailPreview {
   const message =
     prepared.channel === "job"
-      ? buildEmailMessage(prepared.job, appOrigin(env))
+      ? buildEmailMessage(prepared.job, appOrigin(env), jobFromAddress(env, prepared.job))
       : prepared.channel === "rendered"
         ? buildRenderedTransactionalMessage({ to: prepared.to, rendered: prepared.rendered })
         : buildTransactionalMessage(prepared);

@@ -24,6 +24,8 @@ interface EmailJobFields {
   fromName?: string | null;
   /** The merchant's reply-to; set on customer and preview mail when it is exactly one address, else none. */
   replyTo?: string | null;
+  /** The merchant's own verified sending address (verifiedSender). Set, the mail goes through Amazon SES from it. */
+  sendFrom?: string | null;
   subject: string;
   template: string;
   unsubscribeToken: string;
