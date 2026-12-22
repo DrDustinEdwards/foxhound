@@ -2,7 +2,6 @@ import { type SQL } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { accounts } from "~/db";
-import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 
