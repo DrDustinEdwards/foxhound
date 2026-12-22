@@ -1,10 +1,9 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { SLACK_WEBHOOK_ERROR } from "~/lib/settings/slack-webhook";
 
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
@@ -29,30 +28,11 @@ const ACCOUNT = "acct_1";
 const OTHER = "acct_other";
 let sqlite: Database.Database;
 
-/** The caller holds two accounts and is switched to the later one, so a reader
- *  that took the earliest membership fails instead of coincidentally agreeing. */
-const ctx = {
-  get(key: unknown) {
-    if (key === cloudflareContext) return { env: {} as Env, ctx: {} as ExecutionContext };
-    if (key === authContext) {
-      return {
-        userId: "user_1",
-        userName: "Owner",
-        email: "owner@acme.test",
-        membership: { memberId: "m2", accountId: ACCOUNT, accountName: "Acme", role: "owner" },
-        memberships: [
-          { memberId: "m1", accountId: OTHER, accountName: "Other", role: "owner" },
-          { memberId: "m2", accountId: ACCOUNT, accountName: "Acme", role: "owner" },
-        ],
-        activeAccountId: ACCOUNT,
-        isAdmin: false,
-        isDemo: false,
-        demoSignedIn: false,
-      };
-    }
-    throw new Error("unexpected context key");
-  },
-} as never;
+/** The caller holds two accounts and is switched to the later one. */
+const ctx = merchantContext({
+  accountId: ACCOUNT,
+  other: [{ accountId: OTHER, accountName: "Other" }],
+});
 
 async function post(
   fields: Record<string, string>,

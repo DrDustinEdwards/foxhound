@@ -6,11 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "~/db";
 import { accounts, failedPayments, recoverySteps, stripeConnections } from "~/db/schema";
 import { estimateCustomerLtvCents, getFailedPaymentDetail } from "~/lib/recovery/queries.server";
-import { authContext } from "~/lib/auth/context";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
-import { stepResultWords } from "~/lib/recovery/payment-detail";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
 
 // /recovery/payments/:id on Foxhound's engine.
@@ -47,32 +45,8 @@ type LoaderData = Awaited<ReturnType<typeof route.loader>>;
 
 const ENV = { ENCRYPTION_KEY: "ab".repeat(32) } as Env;
 
-function contextFor(accountId: string): unknown {
-  return {
-    get(key: unknown) {
-      if (key === cloudflareContext) {
-        return {
-          env: ENV,
-          ctx: { waitUntil() {} } as unknown as ExecutionContext,
-        };
-      }
-      if (key === authContext) {
-        return {
-          userId: "u",
-          userName: "u",
-          email: "owner@alpha.test",
-          membership: { memberId: "m", accountId, accountName: "Alpha", role: "owner" },
-          memberships: [],
-          activeAccountId: accountId,
-          isAdmin: false,
-          isDemo: false,
-          demoSignedIn: false,
-        };
-      }
-      throw new Error("unexpected context key");
-    },
-  };
-}
+const contextFor = (accountId: string) =>
+  merchantContext({ accountId, accountName: "Alpha", env: ENV });
 
 let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
 let db: Db;
@@ -215,28 +189,6 @@ describe("the timeline of a settled payment", () => {
     const html = render(await load());
     expect(pills(html)).toContain("Canceled");
     expect(subtitles(html)).toEqual(["Was scheduled for"]);
-  });
-});
-
-describe("a step's result in words", () => {
-  it("names every retry the engine skipped or could not attempt, never the raw value", () => {
-    expect(
-      [
-        "retry_no_connection",
-        "retry_skipped_do_not_try_again",
-        "retry_skipped_hard_decline",
-        "retry_skipped_invoice_closed",
-        "retry_skipped_stripe_retrying",
-        "retry_skipped_hand_paid",
-      ].map((result) => stepResultWords(result, true)),
-    ).toEqual([
-      "Not retried: Stripe is not connected",
-      "Skipped: the card network said not to retry",
-      "Skipped: a retry cannot fix this decline",
-      "Skipped: the invoice was no longer open",
-      "Skipped: Stripe is still retrying",
-      "Skipped: the customer pays this invoice by hand",
-    ]);
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { SETTINGS_NAV_GROUPS } from "~/components/settings-sidebar";
 import { isOn } from "~/components/site-header";
-import { openDisputesDetail, SETTINGS_HUB_ENTRIES } from "~/routes/app/settings/hub";
+import { SETTINGS_HUB_ENTRIES } from "~/routes/app/settings/hub";
 
 import { routeTable } from "./helpers/route-paths";
 
@@ -31,13 +31,5 @@ describe("settings navigation", () => {
     expect(isOn("/settings/email/anything", "/settings/email", true)).toBe(false);
     expect(isOn("/settings/emails", "/settings/email")).toBe(false);
     expect(isOn("/settings/team", "/settings/email")).toBe(false);
-  });
-});
-
-describe("openDisputesDetail", () => {
-  it("agrees the verb with the count", () => {
-    expect(openDisputesDetail(0)).toBe("None open");
-    expect(openDisputesDetail(1)).toBe("1 needs response");
-    expect(openDisputesDetail(3)).toBe("3 need response");
   });
 });

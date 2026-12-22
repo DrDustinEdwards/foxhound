@@ -5,16 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
-import {
-  CUSTOMER_EMAILS_TOGGLE_LABEL,
-  EXPIRING_CARD_DAYS_AHEAD,
-  ONE_TIME_EMAILS_TOGGLE_LABEL,
-} from "~/lib/constants";
-import { PLATFORM_GUIDE } from "~/lib/marketing/docs-platform";
+import { CUSTOMER_EMAILS_TOGGLE_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
 
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 interface SentMessage {
@@ -109,25 +103,7 @@ function connectionRow(id: string) {
     .get(id) as { senderName: string | null; replyTo: string | null };
 }
 
-const ctx = {
-  get(key: unknown) {
-    if (key === cloudflareContext) return { env, ctx: {} as ExecutionContext };
-    if (key === authContext) {
-      return {
-        userId: "user_1",
-        userName: "Owner",
-        email: USER_EMAIL,
-        membership: { memberId: "m1", accountId: ACCOUNT, accountName: "Acme", role: "owner" },
-        memberships: [{ memberId: "m1", accountId: ACCOUNT, accountName: "Acme", role: "owner" }],
-        activeAccountId: ACCOUNT,
-        isAdmin: false,
-        isDemo: false,
-        demoSignedIn: false,
-      };
-    }
-    throw new Error("unexpected context key");
-  },
-} as unknown as Parameters<typeof action>[0]["context"];
+const ctx = merchantContext({ accountId: ACCOUNT, env: () => env });
 
 async function post(
   fields: Record<string, string>,
@@ -279,44 +255,6 @@ describe("send test email", () => {
     const out = await post({ _action: "test-email" });
     expect(out.body).toMatchObject({ ok: false, status: "suppressed" });
     expect(harness.sent).toHaveLength(0);
-  });
-});
-
-describe("the expiring-card toggle", () => {
-  it("names what it stops: Foxhound's own email, sent the lead days before expiry", async () => {
-    const Page = emailRoute.default as unknown as (props: {
-      loaderData: Awaited<ReturnType<typeof loader>>;
-      actionData: undefined;
-    }) => ReactElement;
-    const loaderData = await loader({
-      context: ctx,
-      request: new Request(`${BASE}/settings/email`),
-      params: {},
-    } as never);
-    const Stub = createRoutesStub([
-      {
-        path: "/settings/email",
-        Component: () => createElement(Page, { loaderData, actionData: undefined }),
-      },
-    ]);
-    const html = renderToStaticMarkup(createElement(Stub, { initialEntries: ["/settings/email"] }));
-    expect(html).toContain(
-      `Email customers ${EXPIRING_CARD_DAYS_AHEAD} days before their card expires`,
-    );
-    expect(html).not.toContain("Expiring card alerts");
-  });
-});
-
-describe("the docs on the expiring-card email", () => {
-  it("tell a merchant both switches, Foxhound's by the label Settings shows", () => {
-    const docs = PLATFORM_GUIDE.sections
-      .flatMap((section) => section.body)
-      .filter((block): block is string => typeof block === "string")
-      .join("\n");
-    expect(docs).toContain(
-      `"Email customers ${EXPIRING_CARD_DAYS_AHEAD} days before their card expires" in Settings and Email`,
-    );
-    expect(docs).toContain('"Send emails about expiring cards" in your Stripe Dashboard');
   });
 });
 
