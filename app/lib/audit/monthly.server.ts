@@ -43,7 +43,6 @@ function auditPeriod(now: Date): string {
   return monthKey(d);
 }
 
-/** The account columns the opt-in decision and the run need. */
 const MONTHLY_AUDIT_ACCOUNT_COLUMNS = {
   id: accounts.id,
   auditAutoRun: accounts.auditAutoRun,
@@ -51,7 +50,6 @@ const MONTHLY_AUDIT_ACCOUNT_COLUMNS = {
   notificationEmail: accounts.notificationEmail,
 };
 
-/** The processing-eligible accounts. */
 function monthlyAuditCandidates(db: Db) {
   return db
     .select(MONTHLY_AUDIT_ACCOUNT_COLUMNS)
@@ -95,10 +93,6 @@ async function priorTotals(
   return row?.totals ?? null;
 }
 
-/**
- * The claim: the row this caller now holds, or the status of the row that
- * refused it.
- */
 type MonthClaim = { claimed: true; id: string } | { claimed: false; heldStatus: string };
 
 /**
@@ -153,22 +147,14 @@ async function claimMonthSlot(
   }
 }
 
-/**
- * The registered cron's name (app/lib/cron/registry.ts), which the consumer's
- * last-attempt alert is filed under.
- */
 const MONTHLY_AUDIT_CRON_NAME = "monthly-audit";
 
-/**
- * One queue message: one account, one month, and the cron run that queued it.
- */
 interface MonthlyAuditMessage {
   accountId: string;
   periodMonth: string;
   cronRunId: string | null;
 }
 
-/** The message body, or null when it is not one this producer wrote. */
 export function parseMonthlyAuditMessage(body: unknown): MonthlyAuditMessage | null {
   if (typeof body !== "object" || body === null) return null;
   const { accountId, periodMonth, cronRunId } = body as Record<string, unknown>;
@@ -231,24 +217,19 @@ type MonthlyAuditAccountStatus =
   | "not_eligible"
   | "no_connection"
   | "no_recipient"
-  /** The address is on the suppression list; nothing was sent. */
   | "suppressed"
   /**
    * The live-send gate held the mail. Unreachable while this sender passes
    * liveSendGate "skip"; kept so the mapping stays total.
    */
   | "blocked"
-  /** The email_sends claim for this month already stood. */
   | "already_sent"
   | "failed";
 
 interface MonthlyAuditAccountOutcome {
   status: MonthlyAuditAccountStatus;
-  /** Whether the Stripe reads ran on this delivery. */
   ran: boolean;
-  /** The thrown value, whole, on a failed outcome. */
   error?: unknown;
-  /** On a duplicate: the status of the claim row that refused this delivery. */
   heldStatus?: string;
 }
 
