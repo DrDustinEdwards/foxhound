@@ -15,14 +15,6 @@ const point = (over: Partial<CustomerMrrPoint>): CustomerMrrPoint => ({
 });
 
 describe("computeMrrMovements: subsequent sync with a prior baseline", () => {
-  it("classifies a brand-new customer (no prior row at all) as new, not reactivation", () => {
-    const prior = new Map<string, number>();
-    const result = computeMrrMovements(prior, [point({ stripeCustomerId: "a", mrrCents: 1000 })]);
-    expect(result.newMrrCents).toBe(1000);
-    expect(result.newCustomersCount).toBe(1);
-    expect(result.reactivationMrrCents).toBe(0);
-  });
-
   it("counts a prior customer entirely absent from this run's current set as churned too", () => {
     const prior = new Map([
       ["a", 1000],
@@ -53,6 +45,7 @@ describe("computeMrrMovements: subsequent sync with a prior baseline", () => {
     const result = computeMrrMovements(prior, current);
 
     expect(result.newMrrCents).toBe(500);
+    expect(result.newCustomersCount).toBe(1);
     expect(result.expansionMrrCents).toBe(800); // 1800 - 1000
     expect(result.contractionMrrCents).toBe(1500); // 2000 - 500
     expect(result.churnMrrCents).toBe(1500);

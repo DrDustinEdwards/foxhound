@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
 import { DocWidget } from "~/components/docs/doc-widgets";
 import { classifyDecline } from "~/lib/recovery/decline";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
-import routes from "~/routes";
 import DocsIndexPage from "~/routes/docs/index";
+
+import { routePaths } from "./helpers/route-paths";
 
 function render(): string {
   const page = createElement(DocsIndexPage);
@@ -30,31 +31,11 @@ function links(html: string): string[] {
 
 const href = (a: string) => /href="([^"]+)"/.exec(a)?.[1];
 
-interface RouteEntry {
-  path?: string;
-  index?: boolean;
-  children?: RouteEntry[];
-}
-
-function routePaths(entries: RouteEntry[], parent = "", out = new Set<string>()): Set<string> {
-  for (const e of entries) {
-    let path = parent;
-    if (e.path) {
-      path = `${parent}/${e.path.replace(/^\/+|\/+$/g, "")}`;
-      out.add(path);
-    } else if (e.index) {
-      out.add(parent === "" ? "/" : parent);
-    }
-    if (e.children) routePaths(e.children, path, out);
-  }
-  return out;
-}
-
 describe("/docs index", () => {
   const html = render();
 
   it("points every link at a route that exists in app/routes.ts", () => {
-    const paths = routePaths(routes as RouteEntry[]);
+    const paths = routePaths();
     expect(paths.has("/docs"), "the matcher finds a known route").toBe(true);
     for (const a of links(html)) {
       const to = href(a) ?? "";
