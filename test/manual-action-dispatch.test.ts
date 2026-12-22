@@ -187,7 +187,19 @@ function request(db: Db, commit: ManualActionCommit, over: Record<string, unknow
   } as Parameters<typeof dispatchManualAction>[0];
 }
 
-describe("manual actions: ownership is the same 404 as a missing payment", () => {
+describe("manual actions: the intent gate", () => {
+  it("another account's payment is the same not_found as a missing one", async () => {
+    const { sqlite, db } = seed();
+    const commit = inMemoryCommit(sqlite, db);
+    for (const failedPaymentId of ["fp_theirs", "fp_nope"]) {
+      expect(await dispatchManualAction(request(db, commit, { failedPaymentId }))).toEqual({
+        ok: false,
+        reason: "not_found",
+      });
+    }
+    expect(readPayment(sqlite, "fp_theirs").status).toBe("active");
+  });
+
   it("an unknown intent is refused BEFORE any payment is loaded", async () => {
     const { sqlite, db } = seed();
     const commit = inMemoryCommit(sqlite, db);
@@ -200,7 +212,7 @@ describe("manual actions: ownership is the same 404 as a missing payment", () =>
 });
 
 describe("manual actions: per-intent preconditions", () => {
-  it("resend needs an executed email step carrying generated copy", async () => {
+  it("resend needs an executed email step carrying generated copy (the send itself is under resend)", async () => {
     const none = seed({ steps: [PENDING] });
     expect(
       await dispatchManualAction(
@@ -214,16 +226,6 @@ describe("manual actions: per-intent preconditions", () => {
         request(retryOnly.db, inMemoryCommit(retryOnly.sqlite, retryOnly.db), { intent: "resend" }),
       ),
     ).toEqual({ ok: false, reason: "no_email_to_resend" });
-
-    const ok = seed({ steps: [SENT_EMAIL] });
-    expect(
-      await dispatchManualAction(
-        request(ok.db, inMemoryCommit(ok.sqlite, ok.db), {
-          intent: "resend",
-          resend: fakeSend({ status: "sent" }),
-        }),
-      ),
-    ).toEqual({ ok: true, intent: "resend", subject: "Subject" });
   });
 
   it("mark_recovered records the payment's own amount and currency", async () => {
@@ -249,16 +251,6 @@ describe("note save", () => {
     expect(readPayment(sqlite).notes).toBeNull();
   });
 
-  it("a failing commit answers write_failed rather than reporting success", async () => {
-    const { db } = seed();
-    const failing: ManualActionCommit = async () => {
-      throw new Error("d1 unavailable");
-    };
-    expect(await dispatchManualAction(request(db, failing, { intent: "note", note: "x" }))).toEqual(
-      { ok: false, reason: "write_failed", intent: "note" },
-    );
-  });
-
   it("the key collapses a resubmitted SAME note and varies when the text changes", async () => {
     const { sqlite, db } = seed();
     const keys: string[] = [];
@@ -269,6 +261,23 @@ describe("note save", () => {
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
     expect(keys[0].startsWith("manual:note:fp_mine:")).toBe(true);
+  });
+});
+
+describe("a failing commit", () => {
+  it.each([
+    ["note", { note: "x" }],
+    ["cancel", {}],
+  ])("answers write_failed for %s rather than reporting success", async (intent, extra) => {
+    const { db } = seed({ steps: [PENDING] });
+    const failing: ManualActionCommit = async () => {
+      throw new Error("d1 unavailable");
+    };
+    expect(await dispatchManualAction(request(db, failing, { intent, ...extra }))).toEqual({
+      ok: false,
+      reason: "write_failed",
+      intent,
+    });
   });
 });
 
@@ -681,17 +690,5 @@ describe("stop recovery: one atomic batch, claim-guarded", () => {
     });
     expect(readPayment(sqlite).status).toBe("recovered");
     expect(dueStepCount(sqlite)).toBe(1);
-  });
-
-  it("a failing commit answers write_failed rather than reporting success", async () => {
-    const { db } = seed({ steps: [PENDING] });
-    const failing: ManualActionCommit = async () => {
-      throw new Error("d1 unavailable");
-    };
-    expect(await dispatchManualAction(request(db, failing, { intent: "cancel" }))).toEqual({
-      ok: false,
-      reason: "write_failed",
-      intent: "cancel",
-    });
   });
 });
