@@ -81,7 +81,8 @@ export function onboardingSteps({
     {
       id: "sender",
       title: "Set your sender name",
-      detail: "Customers will see this name in recovery emails",
+      detail:
+        "Customers see this name in recovery emails. Add a reply-to address too, or their replies will not reach you.",
       done: senderNameSet,
       action: (
         <ButtonLink to="/settings/email" size="sm">
@@ -92,7 +93,7 @@ export function onboardingSteps({
     {
       id: "alerts",
       title: "Set your notification email",
-      detail: "We'll send you an alert when a payment is recovered.",
+      detail: "Recovery and dispute alerts go here. None are sent until you save an address.",
       done: alertAddressSet,
       action: (
         <ButtonLink to="/settings/notifications" size="sm">

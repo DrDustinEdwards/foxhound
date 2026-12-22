@@ -155,7 +155,7 @@ function FeeRow({
 /** Where a "Next invoice" line would be false: an exempt account is never invoiced, and a paused one is not invoiced while paused. */
 const BILLING_NOT_STARTED = PLATFORM_CHARGES_ENABLED
   ? ""
-  : " Billing has not started: fees are tracked but nothing is charged yet, and we will email you first.";
+  : " Billing has not started: fees are tracked but nothing is charged yet.";
 
 function billingStateNote(state: AccountBillingState): string | null {
   if (state.billingExempt) {
@@ -259,7 +259,7 @@ export function DisputeFeesSection({
         <SummaryRow label="Pending fees this month" value={estimatedDisputeFees} fee />
         <p className="fh-mt-2 fh-tiny fh-quiet">
           {stateNote ??
-            `Added to your next monthly invoice on ${formatDate(nextRunAtMs, { style: "long" })}.${BILLING_NOT_STARTED}`}
+            `Added to your next monthly invoice on ${formatDate(nextRunAtMs, { style: "long" })}.`}
         </p>
       </SummaryBox>
 

@@ -75,6 +75,7 @@ type LoaderState =
   // the button opens Stripe's page for it; `openFailed`: that page could not be opened.
   | {
       state: "ready";
+      merchantName?: string | null;
       amountCents?: number;
       currency?: string;
       payInvoice?: boolean;
@@ -102,7 +103,7 @@ const TITLES = {
 /** The states that are one sentence under the heading: a crit banner for a bad link, an ok one for the rest. */
 const NOTICES = {
   invalid:
-    "This link is invalid or has expired. Reply to the email you received and ask for a new one.",
+    "This link is invalid or has expired. Contact the business you were paying for a new one.",
   resolved: "This payment has already been resolved. No action is needed.",
   done: "Your payment method has been updated. Thank you.",
   handled: "This subscription has already been reactivated. No action is needed.",
@@ -258,6 +259,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (done) return data<LoaderState>({ state: "done" });
   const ready = {
     state: "ready",
+    merchantName: target.merchantName,
     amountCents: target.amountCents,
     currency: target.currency,
   } as const;
@@ -390,14 +392,18 @@ export default function CardUpdate({ loaderData, actionData, params }: Route.Com
   const busy = useNavigation().state !== "idle";
   const state = loaderData.state;
   const payInvoice = loaderData.state === "ready" && loaderData.payInvoice === true;
+  const toMerchant =
+    loaderData.state === "ready" && loaderData.merchantName ? ` to ${loaderData.merchantName}` : "";
   const amountLine =
     loaderData.state === "ready" &&
     loaderData.amountCents !== undefined &&
     loaderData.currency !== undefined
       ? payInvoice
-        ? `Your payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through, so the invoice is still open.`
-        : `A recent payment of ${formatMoney(loaderData.amountCents, loaderData.currency)} did not go through.`
-      : undefined;
+        ? `Your payment of ${formatMoney(loaderData.amountCents, loaderData.currency)}${toMerchant} did not go through, so the invoice is still open.`
+        : `A recent payment of ${formatMoney(loaderData.amountCents, loaderData.currency)}${toMerchant} did not go through.`
+      : toMerchant
+        ? `For your payments${toMerchant}.`
+        : undefined;
   const notice = Object.hasOwn(NOTICES, state) ? (state as keyof typeof NOTICES) : null;
   const resubscribeLine =
     loaderData.state === "resubscribe" && loaderData.planName

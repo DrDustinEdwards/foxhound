@@ -75,7 +75,11 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
       ) : null}
 
       {view.scoredCustomerCount === 0 ? (
-        <Empty kind="nothing-yet" titleAs="h2" title="Health scores are being calculated." />
+        <Empty
+          kind="nothing-yet"
+          titleAs="h2"
+          title="No health scores yet. Foxhound works them out every night."
+        />
       ) : (
         <>
           <div className="fh-churn-bands">
