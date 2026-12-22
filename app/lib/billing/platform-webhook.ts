@@ -3,7 +3,8 @@ import type Stripe from "stripe";
 
 import type { Db, MoneyWriteBatch } from "~/db";
 import { accounts, billingInvoices, getDb } from "~/db";
-import { finalizeBillingSetupSession, sessionCustomerId } from "~/lib/billing/platform-customer";
+import { finalizeBillingSetupSession } from "~/lib/billing/platform-customer";
+import { asId } from "~/lib/stripe/ids";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import {
   buildWebhookClaim,
@@ -100,7 +101,7 @@ async function resolvePlatformBillingTarget(
   const row = rows[0];
   if (!row) return null;
 
-  const customerId = typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+  const customerId = asId(invoice.customer);
   if (!row.platformCustomerId || customerId !== row.platformCustomerId) return null;
   if (row.stripeInvoiceId && row.stripeInvoiceId !== invoice.id) return null;
 
@@ -222,7 +223,7 @@ async function processSetupSessionCompleted(
 ): Promise<WebhookOutcome> {
   const session = event.data.object as Stripe.Checkout.Session;
   if (session.mode !== "setup") return { status: "ignored", reason: "not_setup" };
-  const customerId = sessionCustomerId(session.customer);
+  const customerId = asId(session.customer);
   if (!customerId) return { status: "ignored", reason: "unknown_customer" };
   const [account] = await getDb(env)
     .select({ id: accounts.id })

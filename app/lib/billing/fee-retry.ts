@@ -4,6 +4,8 @@ import {
   FEE_INVOICE_MAX_RETRY_ATTEMPTS,
 } from "~/lib/constants";
 
+import { STRIPE_SETTLED_STATUSES } from "./stripe-invoice";
+
 // The retry decision for a fee invoice whose charge never landed. runAccountBilling commits the ledger
 // first and charges after, and the invoice's idempotency key stops the next run re-billing the period,
 // so only this retry collects it.
@@ -30,8 +32,6 @@ export interface FeeRetryInput {
   /** When the Stripe invoice was created, in ms. */
   invoiceCreatedMs: number;
   nowMs: number;
-  maxAttempts?: number;
-  maxAgeDays?: number;
 }
 
 /**
@@ -39,19 +39,12 @@ export interface FeeRetryInput {
  *
  *   paid                  -> sync_paid  (Stripe collected; our row is stale)
  *   void | uncollectible  -> give_up    (terminal at Stripe, never re-charge)
- *   age  > maxAgeDays     -> give_up
- *   attempts >= maxAttempts -> give_up
+ *   age  > FEE_INVOICE_MAX_RETRY_AGE_DAYS -> give_up
+ *   attempts >= FEE_INVOICE_MAX_RETRY_ATTEMPTS -> give_up
  *   otherwise             -> pay
  */
 export function decideFeeRetryAction(input: FeeRetryInput): FeeRetryDecision {
-  const {
-    invoiceStatus,
-    attemptCount,
-    invoiceCreatedMs,
-    nowMs,
-    maxAttempts = FEE_INVOICE_MAX_RETRY_ATTEMPTS,
-    maxAgeDays = FEE_INVOICE_MAX_RETRY_AGE_DAYS,
-  } = input;
+  const { invoiceStatus, attemptCount, invoiceCreatedMs, nowMs } = input;
 
   if (invoiceStatus === "paid") {
     return { action: "sync_paid", reason: "stripe_status_paid" };
@@ -61,10 +54,10 @@ export function decideFeeRetryAction(input: FeeRetryInput): FeeRetryDecision {
   }
 
   const ageDays = (nowMs - invoiceCreatedMs) / DAY_MS;
-  if (ageDays > maxAgeDays) {
+  if (ageDays > FEE_INVOICE_MAX_RETRY_AGE_DAYS) {
     return { action: "give_up", reason: "max_age_exceeded" };
   }
-  if (attemptCount >= maxAttempts) {
+  if (attemptCount >= FEE_INVOICE_MAX_RETRY_ATTEMPTS) {
     return { action: "give_up", reason: "max_attempts_reached" };
   }
 
@@ -77,8 +70,5 @@ export function decideFeeRetryAction(input: FeeRetryInput): FeeRetryDecision {
  * still open keeps whatever status the retry path gives it.
  */
 export function billingStatusForSettledStripeStatus(stripeStatus: string): string | null {
-  if (stripeStatus === "paid") return "paid";
-  if (stripeStatus === "void") return "void";
-  if (stripeStatus === "uncollectible") return "uncollectible";
-  return null;
+  return STRIPE_SETTLED_STATUSES.includes(stripeStatus) ? stripeStatus : null;
 }

@@ -351,7 +351,6 @@ const CREDIT_SWEEP_LIMIT = 50;
  */
 async function findOwedFeeLines(
   env: Env,
-  limit = CREDIT_SWEEP_LIMIT,
 ): Promise<(CreditableFeeLine & { disputedRecovery: boolean })[]> {
   const db = getDb(env);
   const rows = await feeLineQuery(db)
@@ -391,7 +390,7 @@ async function findOwedFeeLines(
       ),
     )
     .orderBy(billingLineItems.createdAt)
-    .limit(limit);
+    .limit(CREDIT_SWEEP_LIMIT);
   return rows.map((row) => ({
     ...toCreditable(row),
     disputedRecovery: row.recoveryDisputedAt != null && row.recoveryRefundedAt == null,
