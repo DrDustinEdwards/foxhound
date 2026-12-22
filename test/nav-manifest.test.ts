@@ -27,7 +27,10 @@ const LINK_SOURCES: [string, string[]][] = [
   ["platform links", PLATFORM_LINKS.map((l) => l.to)],
   ["marketing header nav", NAV_LINKS.map((l) => l.to)],
   ["marketing header static and CTA links", HEADER_STATIC_LINKS],
-  ["footer columns", COLUMNS.flatMap((c) => c.links.map((l) => l.to))],
+  [
+    "footer columns",
+    COLUMNS.flatMap((c) => c.links.map((l) => l.to)).filter((to) => !to.startsWith("https://")),
+  ],
   ["section pill", MARKETING_PILL_ITEMS.map((i) => i.to)],
 ];
 

@@ -1,5 +1,8 @@
 // No hardcoded fees, timings, limits or enum values in business logic. Enum sets mirror the CHECK constraints in app/db/schema/.
 
+/** Foxhound's page on the Stripe App Marketplace, published 2026-12-22. Every link to it on the site reads this. */
+export const STRIPE_APP_LISTING_URL = "https://marketplace.stripe.com/apps/foxhound";
+
 /** Recovery fee: 20% of Foxhound-attributed recoveries (pay-on-lift). */
 export const RECOVERY_FEE_BPS = 2000;
 /** Dispute fee: 20% of won disputes... */
