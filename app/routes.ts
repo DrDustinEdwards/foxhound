@@ -149,9 +149,11 @@ export default [
       ...prefix("merchants", [
         index("./routes/admin/merchants/index.tsx"),
         // The Paused and Billing exempt lists: filters of the Merchants page, the same module at their own addresses.
-        route("paused", "./routes/admin/merchants/index.tsx", { id: "admin-merchants-paused" }),
+        route("paused", "./routes/admin/merchants/index.tsx", {
+          id: "routes/admin/merchants/paused",
+        }),
         route("billing-exempt", "./routes/admin/merchants/index.tsx", {
-          id: "admin-merchants-billing-exempt",
+          id: "routes/admin/merchants/billing-exempt",
         }),
         route(":id", "./routes/admin/merchants/detail.tsx"),
       ]),
