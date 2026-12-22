@@ -123,7 +123,7 @@ export function mcpEnv(over: Record<string, unknown> = {}, allowed = true): Env 
 }
 
 /** A link key for the tests: the merchant MCP signs its confirm codes with the link keys. */
-export const TEST_LINK_KEY = "a".repeat(64);
+const TEST_LINK_KEY = "a".repeat(64);
 
 /**
  * One tools/call through the confirmation step (app/lib/mcp/confirm.server.ts):
