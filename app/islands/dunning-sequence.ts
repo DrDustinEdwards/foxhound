@@ -3,6 +3,7 @@ import { enhance } from "capsomer/behavior/copy";
 import {
   dunningEmailText,
   dunningInputFromForm,
+  dunningNoteLine,
   dunningSequence,
 } from "../lib/tools/dunning-sequence";
 
@@ -14,7 +15,7 @@ export default function start(el: HTMLElement): void {
     const result = dunningSequence(dunningInputFromForm(new FormData(el as HTMLFormElement)));
     const note = el.querySelector("[data-out=note]");
     if (note) {
-      note.textContent = `${result.note} Tokens in brackets stay for you to replace. [update link] is the page where the customer enters a card.`;
+      note.textContent = dunningNoteLine(result.note);
     }
     const cards = [...el.querySelectorAll<HTMLElement>("[data-email]")];
     result.emails.forEach((email, index) => {

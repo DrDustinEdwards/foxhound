@@ -253,39 +253,31 @@ export function RoiWidget({
         <p className="fh-small fh-quiet">No attributed recoveries yet.</p>
       ) : (
         <div className="fh-recpanel-pair">
-          <div>
-            <h3 className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">This month</h3>
-            <dl className="cap-stack" data-gap="3">
-              <RoiLine
-                label="Recovered"
-                value={formatAmounts(roi.thisMonth.recovered, { currency })}
-              />
-              <RoiLine
-                label={`Foxhound fee (${RECOVERY_FEE_LABEL}, billed after ${RECOVERY_MATURITY_DAYS} days)`}
-                value={formatAmounts(roi.thisMonth.fee, { currency })}
-              />
-              <RoiLine
-                label="You keep"
-                value={formatAmounts(roi.thisMonth.kept, { currency })}
-                strong
-              />
-            </dl>
-          </div>
-          <div>
-            <h3 className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">All time</h3>
-            <dl className="cap-stack" data-gap="3">
-              <RoiLine
-                label="Total recovered"
-                value={formatAmounts(roi.allTime.recovered, { currency })}
-              />
-              <RoiLine label="Total fees" value={formatAmounts(roi.allTime.fee, { currency })} />
-              <RoiLine
-                label="Net to you"
-                value={formatAmounts(roi.allTime.kept, { currency })}
-                strong
-              />
-            </dl>
-          </div>
+          {[
+            {
+              heading: "This month",
+              col: roi.thisMonth,
+              labels: [
+                "Recovered",
+                `Foxhound fee (${RECOVERY_FEE_LABEL}, billed after ${RECOVERY_MATURITY_DAYS} days)`,
+                "You keep",
+              ],
+            },
+            {
+              heading: "All time",
+              col: roi.allTime,
+              labels: ["Total recovered", "Total fees", "Net to you"],
+            },
+          ].map(({ heading, col, labels }) => (
+            <div key={heading}>
+              <h3 className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">{heading}</h3>
+              <dl className="cap-stack" data-gap="3">
+                <RoiLine label={labels[0]} value={formatAmounts(col.recovered, { currency })} />
+                <RoiLine label={labels[1]} value={formatAmounts(col.fee, { currency })} />
+                <RoiLine label={labels[2]} value={formatAmounts(col.kept, { currency })} strong />
+              </dl>
+            </div>
+          ))}
         </div>
       )}
     </Panel>
@@ -296,9 +288,7 @@ export function WinBackCard({ w }: { w: RecoveryDashboardWindow }) {
   return (
     <Panel title={`Win-back attribution · ${w.rangeLabel}`}>
       {w.reactivatedCount === 0 ? (
-        <div>
-          <p className="fh-mb-4 fh-small fh-quiet">No reactivations yet</p>
-        </div>
+        <p className="fh-mb-4 fh-small fh-quiet">No reactivations yet</p>
       ) : (
         <div>
           <p className="fh-mono fh-display fh-semibold cap-num fh-text">{w.reactivatedCount}</p>

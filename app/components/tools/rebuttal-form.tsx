@@ -13,6 +13,7 @@ import {
   rebuttalLetter,
   type LetterInput,
 } from "~/lib/tools/rebuttal-letter";
+import { SelectField } from "./tool-parts";
 
 const LETTER_ID = "rebuttal-letter";
 
@@ -84,10 +85,11 @@ export function RebuttalForm() {
       }}
       onSubmit={(event) => event.preventDefault()}
     >
-      <ChoiceField
+      <SelectField
+        idPrefix="rebuttal"
         name="reason"
         label="Dispute reason"
-        value={EMPTY_LETTER_INPUT.reason}
+        defaultValue={EMPTY_LETTER_INPUT.reason}
         options={REBUTTAL_REASONS.map((id) => ({ value: id, label: REBUTTAL_REASON_LABEL[id] }))}
       />
       <div className="fh-mk-grid-2">
@@ -161,7 +163,13 @@ function extraControls(shown: Set<keyof LetterInput>, reason: string) {
     return (
       <div key={name} data-extra={name} hidden={!shown.has(name)}>
         {choice ? (
-          <ChoiceField name={name} label={choice.label} value="" options={choice.options} />
+          <SelectField
+            idPrefix="rebuttal"
+            name={name}
+            label={choice.label}
+            defaultValue=""
+            options={choice.options}
+          />
         ) : text && label ? (
           <TextField
             name={name}
@@ -172,33 +180,4 @@ function extraControls(shown: Set<keyof LetterInput>, reason: string) {
       </div>
     );
   });
-}
-
-function ChoiceField({
-  name,
-  label,
-  value,
-  options,
-}: {
-  name: string;
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-}) {
-  return (
-    <div className="cap-field">
-      <label className="cap-field-label" htmlFor={`rebuttal-${name}`}>
-        {label}
-      </label>
-      <div className="cap-select-wrap" data-cap="select" data-native="">
-        <select id={`rebuttal-${name}`} className="cap-select" name={name} defaultValue={value}>
-          {options.map((option) => (
-            <option key={option.value || "empty"} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
-  );
 }

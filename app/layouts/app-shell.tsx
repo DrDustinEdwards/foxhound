@@ -56,12 +56,12 @@ import {
 import {
   businessRows,
   currentRow,
-  headerLogo,
   isOn,
   renderHeaderLink,
   THEME_PREF_KEY,
   themeMemory,
 } from "~/components/site-header";
+import { headerLogo } from "~/components/header-logo";
 import { isSplashPath } from "~/lib/navigation/route-splash";
 import { pagePathname } from "~/lib/nav/paths";
 import { appShellMiddleware } from "~/lib/auth/guards";

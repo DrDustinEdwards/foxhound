@@ -59,10 +59,7 @@ export interface AdminMcpCallRow {
  * The newest merchant MCP calls, every account, with the error text masked for
  * display (maskSecretsInText) so the raw text never reaches the page.
  */
-export async function listRecentMcpCalls(
-  db: Db,
-  limit = MCP_CALLS_SHOWN,
-): Promise<AdminMcpCallRow[]> {
+export async function listRecentMcpCalls(db: Db): Promise<AdminMcpCallRow[]> {
   return db
     .select({
       id: mcpCalls.id,
@@ -80,7 +77,7 @@ export async function listRecentMcpCalls(
     .leftJoin(accounts, eq(accounts.id, mcpCalls.accountId))
     .leftJoin(apiKeys, eq(apiKeys.id, mcpCalls.apiKeyId))
     .orderBy(desc(mcpCalls.createdAt), desc(mcpCalls.id))
-    .limit(limit)
+    .limit(MCP_CALLS_SHOWN)
     .then((rows) =>
       rows.map(({ foundKeyId, ...row }) => ({
         ...row,

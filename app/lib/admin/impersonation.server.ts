@@ -180,17 +180,18 @@ export async function resolveImpersonation(
     .limit(1);
   if (!member) return null;
 
+  const viewAsId = `${row.accountId}_view_as`;
   return {
     adminEmail: row.adminEmail,
     membership: {
-      memberId: member.memberId ?? `${row.accountId}_view_as`,
+      memberId: member.memberId ?? viewAsId,
       accountId: row.accountId,
       accountName: member.accountName,
       role: member.role ?? MEMBER_ROLE.OWNER,
       // The admin's own device theme: viewing as a merchant never adopts their stored theme.
       theme: null,
     },
-    userId: member.userId ?? `${row.accountId}_view_as`,
+    userId: member.userId ?? viewAsId,
     userName: member.userName ?? member.accountName ?? "",
     email: member.email ?? row.adminEmail,
   };

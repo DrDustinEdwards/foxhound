@@ -11,10 +11,6 @@ import { THEME_COOKIE, type Theme } from "~/lib/theme";
 /** Where Capsomer's theme button remembers the choice in this browser. */
 export const THEME_PREF_KEY = "fh-theme";
 
-// The wordmark lives in its own module so the root error page (error-view.tsx)
-// can draw it without pulling this file's CSS and switcher code into every page.
-export { headerLogo } from "./header-logo";
-
 // Routes that leave the React Router app (a POST endpoint, Stripe's OAuth hop,
 // Cloudflare Access) get a plain anchor and a full document load.
 const DOCUMENT_HREF = /^(\/(api|connect|cdn-cgi|demo)(\/|$)|https?:)/;

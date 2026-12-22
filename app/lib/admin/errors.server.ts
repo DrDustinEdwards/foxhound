@@ -161,11 +161,11 @@ export async function readSentry(env: Env): Promise<SentryState> {
   return { state: "ready", issues };
 }
 
-export async function listFailedAuditEntries(db: Db, limit = FAILED_ACTION_LIMIT) {
+export async function listFailedAuditEntries(db: Db) {
   return db
     .select()
     .from(adminAuditLog)
     .where(or(like(adminAuditLog.action, "%error%"), like(adminAuditLog.action, "%fail%")))
     .orderBy(desc(adminAuditLog.createdAt))
-    .limit(limit);
+    .limit(FAILED_ACTION_LIMIT);
 }
