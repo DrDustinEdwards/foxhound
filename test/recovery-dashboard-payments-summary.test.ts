@@ -4,7 +4,7 @@ import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
 import {
   getGlobalPaymentStatusCounts,
-  listFailedPayments,
+  listFilteredFailedPayments,
   listPaymentSummaryRows,
 } from "~/lib/recovery/queries.server";
 
@@ -28,10 +28,21 @@ const NO_FILTERS = {
   amountMaxCents: null,
 };
 
+async function listAll(db: Awaited<ReturnType<typeof seededDb>>) {
+  const { payments } = await listFilteredFailedPayments(db, DEMO_ACCOUNT_ID, {
+    ...NO_FILTERS,
+    status: null,
+    sort: "newest",
+    page: 1,
+    pageSize: "all",
+  });
+  return payments;
+}
+
 describe("getGlobalPaymentStatusCounts", () => {
   it("matches a manual tally of every non-noise failed payment, ignoring all filters", async () => {
     const db = await seededDb();
-    const all = await listFailedPayments(db, DEMO_ACCOUNT_ID);
+    const all = await listAll(db);
     const counts = await getGlobalPaymentStatusCounts(db, DEMO_ACCOUNT_ID);
     expect(counts.all).toBe(all.length);
     expect(counts.active).toBe(all.filter((p) => p.status === "active").length);
@@ -49,7 +60,7 @@ describe("listPaymentSummaryRows", () => {
       ...NO_FILTERS,
       declineCategory: "expired",
     });
-    const all = await listFailedPayments(db, DEMO_ACCOUNT_ID);
+    const all = await listAll(db);
     const manualCount = all.filter((p) => p.declineCategory === "expired").length;
     expect(rows).toHaveLength(manualCount);
   });
