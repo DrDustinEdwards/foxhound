@@ -137,7 +137,7 @@ export default function DeclineCodesIndex() {
                   <Link
                     key={code.code}
                     to={declineCodePath(code.code)}
-                    className={`${CARD_SM}`}
+                    className={CARD_SM}
                     data-search={haystack(code)}
                     data-code={code.code}
                     hidden={!declineQueryMatches(haystack(code), query)}
