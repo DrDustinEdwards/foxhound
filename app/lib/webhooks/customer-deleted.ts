@@ -160,7 +160,7 @@ function buildCustomerErasure(
     .select({ id: winBackSequences.id })
     .from(winBackSequences)
     .where(sequencesOf);
-  const cancelled = { result: FAILED_PAYMENT_STATUS_CANCELLED };
+  const stopped = { result: FAILED_PAYMENT_STATUS_CANCELLED };
 
   return [
     db
@@ -184,7 +184,7 @@ function buildCustomerErasure(
       ),
     db
       .update(recoverySteps)
-      .set(cancelled)
+      .set(stopped)
       .where(
         and(
           inArray(recoverySteps.failedPaymentId, paymentIds),
@@ -194,7 +194,7 @@ function buildCustomerErasure(
       ),
     db
       .update(winBackSteps)
-      .set(cancelled)
+      .set(stopped)
       .where(
         and(
           inArray(winBackSteps.winBackSequenceId, sequenceIds),
