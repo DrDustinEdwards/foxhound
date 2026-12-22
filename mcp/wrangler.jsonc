@@ -12,9 +12,9 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "foxhound-admin-mcp",
   "main": "src/index.ts",
-  "compatibility_date": "2026-09-01",
+  "compatibility_date": "2026-12-22",
   // Required by workers-oauth-provider to fetch a Client ID Metadata Document.
-  "compatibility_flags": ["global_fetch_strictly_public", "enable_request_signal"],
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "observability": { "enabled": true, "traces": { "enabled": true, "head_sampling_rate": 0.1 } },
   "minify": true,
   "upload_source_maps": true,

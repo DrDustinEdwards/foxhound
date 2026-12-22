@@ -5,10 +5,10 @@ export default defineConfig({
   worker: {
     name: "foxhound",
     // No newer than the workerd that @cloudflare/vite-plugin bundles supports, or `npm run dev` refuses to start.
-    compatibilityDate: "2026-10-19",
+    compatibilityDate: "2026-12-22",
     // global_fetch_strictly_public: a fetch to a hostname on this zone goes out to the internet, never to the origin, and
     // @cloudflare/workers-oauth-provider refuses to fetch a client metadata document without it (app/lib/oauth/client-metadata.server.ts).
-    compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public", "enable_request_signal"],
+    compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
     entrypoint: "./workers/app.ts",
     // Single environment: Worker "foxhound" at foxhoundapp.com, with workers.dev off so no second origin serves it. D1
     // "foxhound" is production: every remote command naming it is a production write, and devkit-db-migrate guards the
