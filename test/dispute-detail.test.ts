@@ -58,7 +58,7 @@ const B = "acct_beta";
 
 type LoaderData = Awaited<ReturnType<typeof route.loader>>;
 
-function contextFor(accountId: string, isDemo = false, role = "owner"): unknown {
+function contextFor(accountId: string, role = "owner"): unknown {
   return {
     get(key: unknown) {
       if (key === cloudflareContext) {
@@ -76,7 +76,7 @@ function contextFor(accountId: string, isDemo = false, role = "owner"): unknown 
           memberships: [],
           activeAccountId: accountId,
           isAdmin: false,
-          isDemo,
+          isDemo: false,
           demoSignedIn: false,
         };
       }
@@ -166,11 +166,11 @@ function seedConnection(): void {
   );
 }
 
-async function load(id = "dsp_1", accountId = A, isDemo = false): Promise<LoaderData> {
+async function load(): Promise<LoaderData> {
   return (await route.loader({
-    context: contextFor(accountId, isDemo),
-    request: new Request(`https://foxhoundapp.test/disputes/${id}`),
-    params: { id },
+    context: contextFor(A),
+    request: new Request("https://foxhoundapp.test/disputes/dsp_1"),
+    params: { id: "dsp_1" },
   } as never)) as LoaderData;
 }
 
@@ -183,7 +183,7 @@ async function act(
   const body = new FormData();
   for (const [k, v] of Object.entries(fields)) body.set(k, v);
   const result = await route.action({
-    context: contextFor(accountId, false, role),
+    context: contextFor(accountId, role),
     request: new Request(`https://foxhoundapp.test/disputes/${id}`, { method: "POST", body }),
     params: { id },
   } as never);
@@ -191,10 +191,7 @@ async function act(
   return { status: r.init?.status ?? 200, body: r.data ?? result };
 }
 
-function render(
-  loaderData: LoaderData,
-  opts: { actionData?: unknown; isDemo?: boolean } = {},
-): string {
+function render(loaderData: LoaderData): string {
   const Stub = createRoutesStub([
     {
       id: "app-shell",
@@ -203,7 +200,7 @@ function render(
       children: [
         {
           path: "disputes/:id",
-          Component: () => createElement(Page, { loaderData, actionData: opts.actionData }),
+          Component: () => createElement(Page, { loaderData, actionData: undefined }),
         },
       ],
     },
@@ -211,7 +208,7 @@ function render(
   return renderToStaticMarkup(
     createElement(Stub, {
       initialEntries: ["/disputes/dsp_1"],
-      hydrationData: { loaderData: { "app-shell": { isDemo: Boolean(opts.isDemo) } } },
+      hydrationData: { loaderData: { "app-shell": { isDemo: false } } },
     } as never),
   );
 }
