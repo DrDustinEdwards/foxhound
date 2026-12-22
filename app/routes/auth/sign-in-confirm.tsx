@@ -13,7 +13,7 @@ import { getSession } from "~/lib/auth/session";
 import { DEFAULT_NEXT_PATH } from "~/lib/auth/next-path";
 import { knownSignInError } from "~/lib/auth/sign-in-link.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { noindexMeta } from "~/lib/seo/meta";
+import { noindexMeta } from "~/lib/seo/noindex";
 
 import type { Route } from "./+types/sign-in-confirm";
 
