@@ -2,6 +2,7 @@ import type { DeclineCodeContent } from "./content";
 
 export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   processing_error: {
+    guide: "stripe-processing-error",
     meaning:
       "`processing_error` means Stripe's official definition is direct: an error occurred while processing the card. This is not a fraud flag, not a declined-for-insufficient-funds message, and not an expired card. Something in the technical chain between Stripe and the issuing bank broke down mid-transaction. The charge failed because a system hiccup interrupted it, not because the card itself was rejected.",
     whyItHappens:

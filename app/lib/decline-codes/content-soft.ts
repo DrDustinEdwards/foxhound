@@ -2,6 +2,7 @@ import type { DeclineCodeContent } from "./content";
 
 export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   insufficient_funds: {
+    guide: "stripe-insufficient-funds",
     meaning:
       "`insufficient_funds` means the customer's available balance or credit limit was lower than the charge amount at the moment Stripe attempted it. The card is valid, the account is real, and the customer generally intends to pay. The problem is timing, not trust. This is a soft decline and one of the most reliably retryable codes in Stripe's list.",
     whyItHappens:
@@ -38,6 +39,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   do_not_honor: {
+    guide: "stripe-do-not-honor",
     meaning:
       '`do_not_honor` is the card network\'s oldest and most common decline reason: the issuing bank said no to the charge without telling Stripe why. It is a soft decline. The name sounds serious, but in practice it functions as a catch-all, not a verdict on the card, the account, or the customer.\n\nUnder the ISO 8583 standard that card networks use to move authorization messages, `do_not_honor` maps to response code "05," the single most frequent decline code seen on card-not-present transactions across the industry. Banks route a wide variety of situations through this code: a temporary fraud flag, a spending limit reached, several declines stacking on the same card in a short span, a velocity trigger, or an internal bank system issue. None of those mean the card is closed or the account is fraudulent. The bank is simply declining right now, for a reason it has chosen not to share.',
     whyItHappens:
@@ -75,6 +77,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   generic_decline: {
+    guide: "stripe-generic-decline",
     meaning:
       "`generic_decline` means the card issuer declined the charge without giving Stripe a specific reason. Stripe's own definition is blunt: the card was declined for an unknown reason, or Stripe's own Radar or Adaptive Acceptance systems blocked the payment before it reached the network. Either way, there is no diagnostic detail attached to the code itself. It is a soft decline, not a signal that the card is closed, stolen, or invalid.\n\nBanks use `generic_decline` as a catch-all for a range of temporary situations: a fraud flag that clears within hours, a spending limit the customer bumped against, a bank system hiccup, or a short hold placed on the account. None of these describe a permanent problem with the card.",
     whyItHappens:
@@ -148,6 +151,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   transaction_not_allowed: {
+    guide: "stripe-transaction-not-allowed",
     meaning:
       "`transaction_not_allowed` is Stripe's label for a decline the issuing bank returned without a specific stated reason, though in practice this code shows up more often than most for a particular pattern: the cardholder's bank has restricted the type of transaction being attempted, or the card itself doesn't support it. It is not a sign of a closed account.",
     whyItHappens:

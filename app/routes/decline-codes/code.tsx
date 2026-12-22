@@ -9,6 +9,7 @@ import "capsomer/disclosure.css";
 import "capsomer/faq.css";
 import { CARD, CARD_MD } from "~/components/marketing-card";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
+import { redirect } from "react-router";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   DECLINE_CODES_PATH,
@@ -35,6 +36,9 @@ export function loader({ params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const view = getDeclineCodeView(params.code);
   if (!view) {
+    // These pages were first published with underscores, and search engines still hold those addresses.
+    const hyphenated = getDeclineCodeView(params.code.replaceAll("_", "-"));
+    if (hyphenated) throw redirect(declineCodePath(hyphenated.code), 301);
     throw new Response("Not found", { status: 404 });
   }
   const content = DECLINE_CONTENT[view.code];
@@ -45,8 +49,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Decline code - Foxhound" }];
   const { view } = loaderData;
   return pageMeta(loaderData, {
-    title: `${view.displayName} (${view.code}) decline code`,
-    description: `What the Stripe ${view.code} decline code means, why it happens, how to fix it, and how Foxhound recovers it.`,
+    title: `${view.displayName} decline: meaning and fix (${view.code})`,
+    description: `What "${view.displayName}" means on a declined card, why it happens and how to fix it. Stripe decline code ${view.code}.`,
     path: declineCodePath(view.code),
   });
 }
@@ -81,7 +85,7 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
         </section>
 
         <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">How to fix it</h2>
+          <h2 className="fh-code-title fh-title fh-medium fh-text">Can a retry fix it?</h2>
           <p className="fh-body fh-relaxed fh-soft">
             <CodeText text={content.howToFix} />
           </p>
@@ -97,6 +101,11 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
             <div>
               <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound recovers it</h2>
               <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
+              <p className="fh-body fh-relaxed fh-soft">
+                <Link to="/blog/stripe-failed-payment-recovery">
+                  How Stripe failed payment recovery works
+                </Link>
+              </p>
             </div>
           </div>
         </section>
