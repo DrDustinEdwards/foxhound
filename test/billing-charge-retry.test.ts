@@ -6,7 +6,10 @@ import { FEE_INVOICE_MAX_RETRY_ATTEMPTS } from "~/lib/constants";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // These tests exercise charging itself, so the platform charges switch (PLATFORM_CHARGES_ENABLED, app/lib/billing/charges-switch.ts) is on here.
-vi.mock("~/lib/billing/charges-switch", () => ({ PLATFORM_CHARGES_ENABLED: true }));
+vi.mock("~/lib/billing/charges-switch", () => ({
+  PLATFORM_CHARGES_ENABLED: true,
+  PLATFORM_TAX_ENABLED: false,
+}));
 
 // Stranded invoices: the ledger commits, then the charge fails, so the sweep must retry without double-charging
 // (including when Stripe charged but our ref write failed: Stripe idempotency keys expire in 24 hours).

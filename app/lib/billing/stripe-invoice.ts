@@ -5,7 +5,7 @@ import type Stripe from "stripe";
 import type { Db, MoneyWriteBatch } from "~/db";
 import { billingInvoices } from "~/db";
 import { getStripe } from "~/lib/stripe/client";
-import { PLATFORM_CHARGES_ENABLED } from "./charges-switch";
+import { PLATFORM_CHARGES_ENABLED, PLATFORM_TAX_ENABLED } from "./charges-switch";
 import { INVOICE_DAYS_UNTIL_DUE } from "~/lib/constants";
 
 // Turn a billing_invoices row into a Stripe invoice on Foxhound's OWN account. Only fee lines are charged; adjustment lines never touch Stripe (PRICING.md).
@@ -109,6 +109,15 @@ function platformInvoiceDescription(periodStart: Date): string {
   return `Foxhound: ${month}`;
 }
 
+/** Stripe's "Software as a service (SaaS) - business use" product tax code (docs.stripe.com/tax/tax-codes). Texas taxes data processing at 80% of the charge; Stripe Tax applies that share from the code and the registration. */
+export const PLATFORM_TAX_CODE = "txcd_10103001";
+
+/** Stripe Tax needs a country on the customer, and a postal code in the US (docs.stripe.com/tax/invoicing). Pure. */
+export function hasTaxLocation(customer: { address?: Stripe.Address | null }): boolean {
+  const a = customer.address;
+  return Boolean(a?.country && (a.country !== "US" || a.postal_code));
+}
+
 const FINALIZE_PARAMS: Stripe.InvoiceFinalizeInvoiceParams = { auto_advance: true };
 
 /** Creates and finalizes the platform Stripe invoice for one billing_invoices row. A mid-loop failure must not orphan a pending item that a later period's invoice would sweep in. */
@@ -139,6 +148,11 @@ export async function createPlatformInvoice(
     }
   }
 
+  // With tax on, a customer Stripe cannot place would fail at finalize; stop first so the row stays draft.
+  if (PLATFORM_TAX_ENABLED && !hasTaxLocation(customer as Stripe.Customer)) {
+    throw new Error("no billing address for platform invoice tax");
+  }
+
   const invoice = await stripe.invoices.create(
     {
       customer: input.platformCustomerId,
@@ -152,6 +166,7 @@ export async function createPlatformInvoice(
         : { collection_method: "charge_automatically" as const }),
       // Draft while items attach: a half-built invoice must never advance or be emailed. Finalize turns auto_advance on.
       auto_advance: false,
+      ...(PLATFORM_TAX_ENABLED ? { automatic_tax: { enabled: true } } : {}),
       pending_invoice_items_behavior: "exclude",
       metadata: { billing_invoice_id: input.billingInvoiceId },
     },
@@ -169,6 +184,9 @@ export async function createPlatformInvoice(
         currency: input.currency,
         amount: line.amountCents,
         description: line.description,
+        ...(PLATFORM_TAX_ENABLED
+          ? { tax_behavior: "exclusive" as const, tax_code: PLATFORM_TAX_CODE }
+          : {}),
       },
       { idempotencyKey: line.idempotencyKey },
     );
