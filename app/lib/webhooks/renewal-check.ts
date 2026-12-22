@@ -9,7 +9,7 @@ import {
 } from "~/lib/cron/expiring-cards";
 import { chargePaymentMethodId } from "~/lib/engine/card-change";
 
-import { buildClaimOnlyBatch } from "./batches";
+import { buildWebhookClaim } from "./batches";
 import { connectedStripeFor } from "./connected-reads";
 import {
   claimOnly,
@@ -147,7 +147,7 @@ export async function handleRenewalCardCheck(
   // replayed event cannot double-write.
   return writeOutcome(
     await commitBatch(ctx, (db) => [
-      ...buildClaimOnlyBatch(db, claim),
+      buildWebhookClaim(db, claim),
       buildCandidateUpsert(db, { accountId, connectionId, ...decision.candidate }, receivedAt),
     ]),
   );

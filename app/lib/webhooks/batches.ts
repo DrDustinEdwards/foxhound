@@ -356,11 +356,6 @@ export function buildRefundStampBatch(
   ];
 }
 
-/** claim-only batch: a verified event we resolved to nothing actionable, still claimed so replays short-circuit. */
-export function buildClaimOnlyBatch(db: Db, claim: WebhookClaimInput): MoneyWriteBatch {
-  return [buildWebhookClaim(db, claim)];
-}
-
 export interface InvoluntaryStopInput {
   claim: WebhookClaimInput;
   accountId: string;

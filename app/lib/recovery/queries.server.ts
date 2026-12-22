@@ -92,7 +92,7 @@ export interface FailedPaymentListResult {
   pageSize: FailedPaymentPageSize;
 }
 
-function baseFailedPaymentConditions(accountId: string): (SQL | undefined)[] {
+export function baseFailedPaymentConditions(accountId: string): (SQL | undefined)[] {
   return [
     byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
     eq(failedPayments.isRenewalNoise, false),
