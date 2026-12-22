@@ -1,4 +1,7 @@
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { and, eq, isNull } from "drizzle-orm";
+
+import { type Db, recoverySteps } from "~/db";
 
 import { loadSlackCustomer, postToSlack, resolveSlackTarget } from "~/lib/notify/slack.server";
 import { isEmailStep, isRetryStep } from "~/lib/recovery/schedule";
@@ -14,6 +17,18 @@ import {
 // Step-run deciders: given a step's side-effect outcome, decide the recovery_steps patch and whether a recovery
 // must be recorded. executeRetryStep and executeEmailStep wrap these with the live Stripe and email calls and
 // persistence, and both post to Slack through notifySlack.
+
+/** Claim-on-write: the update lands only while the step has not executed, so no second caller can redo it. Plain db, not the money DO. */
+export function updateUnexecutedStep(
+  db: Db,
+  stepId: string,
+  set: Partial<typeof recoverySteps.$inferInsert>,
+) {
+  return db
+    .update(recoverySteps)
+    .set(set)
+    .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.executedAt)));
+}
 
 export type StepAction = "retry" | "email";
 
