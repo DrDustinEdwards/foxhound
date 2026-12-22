@@ -34,16 +34,13 @@ export const SYNC_RESULT_MESSAGES: Record<string, SyncDisputeResult> = {
   not_found: { ok: false, message: "No dispute with that ID on your Stripe account." },
 };
 
-/** The link's words under the disputes list; the dispute page passes its own. */
-const SYNC_LIST_COPY = { linkLabel: "Sync dispute from Stripe" };
-export const SYNC_DETAIL_COPY = { linkLabel: "Sync a different dispute from Stripe" };
-
+/** The link's words under the disputes list default; the dispute page passes its own. */
 export function SyncDisputeLink({
   result,
-  copy = SYNC_LIST_COPY,
+  linkLabel = "Sync dispute from Stripe",
 }: {
   result?: SyncDisputeResult;
-  copy?: { linkLabel: string };
+  linkLabel?: string;
 }) {
   // Reopened when the last submit came back with something to say, so an error
   // is never reported behind a collapsed link.
@@ -68,7 +65,7 @@ export function SyncDisputeLink({
     return (
       <div className="fh-sync fh-center">
         <Button variant="link" size="xs" onClick={() => setOpen(true)}>
-          {copy.linkLabel}
+          {linkLabel}
         </Button>
       </div>
     );

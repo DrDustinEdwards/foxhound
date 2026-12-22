@@ -15,7 +15,7 @@ import { Link } from "capsomer/react/link";
 import { Banner } from "capsomer/react/banner";
 import { Panel } from "capsomer/react/panel";
 import { Pill, Status } from "capsomer/react/status";
-import { SYNC_DETAIL_COPY, SyncDisputeLink } from "~/components/sync-dispute-link";
+import { SyncDisputeLink } from "~/components/sync-dispute-link";
 import { MEMBER_ROLE } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { canApproveDispute } from "~/lib/disputes/approval";
@@ -453,7 +453,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
       </saveFetcher.Form>
       {draftEditable && filesAvailable ? <EvidenceFileForms /> : null}
 
-      {!isDemo ? <SyncDisputeLink result={syncResult} copy={SYNC_DETAIL_COPY} /> : null}
+      {!isDemo ? <SyncDisputeLink result={syncResult} linkLabel="Sync a different dispute from Stripe" /> : null}
 
       <DisputeApproval
         dispute={dispute}

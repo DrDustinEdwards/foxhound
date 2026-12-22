@@ -10,6 +10,7 @@ import {
   dunningInputFromForm,
   dunningSequence,
 } from "~/lib/tools/dunning-sequence";
+import { SelectField } from "./tool-parts";
 
 export function DunningForm() {
   const [input, setInput] = useState({ company: "", tone: "plain", category: "soft" });
@@ -30,12 +31,14 @@ export function DunningForm() {
         autoComplete="organization"
       />
       <SelectField
+        idPrefix="dunning"
         name="tone"
         label="Tone"
         defaultValue="plain"
         options={DUNNING_TONES.map((tone) => ({ value: tone, label: DUNNING_TONE_LABEL[tone] }))}
       />
       <SelectField
+        idPrefix="dunning"
         name="category"
         label="Decline category"
         defaultValue="soft"
@@ -74,39 +77,5 @@ export function DunningForm() {
         ))}
       </div>
     </form>
-  );
-}
-
-function SelectField({
-  name,
-  label,
-  defaultValue,
-  options,
-}: {
-  name: string;
-  label: string;
-  defaultValue: string;
-  options: { value: string; label: string }[];
-}) {
-  return (
-    <div className="cap-field">
-      <label className="cap-field-label" htmlFor={`dunning-${name}`}>
-        {label}
-      </label>
-      <div className="cap-select-wrap" data-cap="select" data-native="">
-        <select
-          id={`dunning-${name}`}
-          className="cap-select"
-          name={name}
-          defaultValue={defaultValue}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
   );
 }

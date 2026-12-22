@@ -19,6 +19,39 @@ export function ToolReading({ links }: { links: { to: string; label: string }[] 
   );
 }
 
+/** A native select in Capsomer's field markup; ids are `${idPrefix}-${name}`. */
+export function SelectField({
+  idPrefix,
+  name,
+  label,
+  defaultValue,
+  options,
+}: {
+  idPrefix: string;
+  name: string;
+  label: string;
+  defaultValue: string;
+  options: { value: string; label: string }[];
+}) {
+  const id = `${idPrefix}-${name}`;
+  return (
+    <div className="cap-field">
+      <label className="cap-field-label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="cap-select-wrap" data-cap="select" data-native="">
+        <select id={id} className="cap-select" name={name} defaultValue={defaultValue}>
+          {options.map((option) => (
+            <option key={option.value || "empty"} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}
+
 export function ToolCta({
   title,
   body,
