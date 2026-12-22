@@ -1,5 +1,5 @@
 import { pageMeta } from "~/lib/seo/meta";
-import { Icon, iconArrowRight } from "capsomer/react/icons";
+import { Icon } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import "capsomer/panel.css";
 import "capsomer/status.css";
@@ -135,19 +135,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 </ButtonLink>
                 <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="secondary" size="lg">
                   Install from Stripe
-                </ButtonLink>
-                <ButtonLink
-                  to="/demos/recovery"
-                  rel="nofollow"
-                  className="fh-home-link fh-hover-group"
-                  size="lg"
-                >
-                  See it live
-                  <Icon
-                    d={iconArrowRight}
-                    className="fh-icon-13 fh-icon-fine fh-home-block-2"
-                    data-icon="end"
-                  />
                 </ButtonLink>
               </div>
             }

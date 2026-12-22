@@ -162,11 +162,6 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (hover: hover) {
-    :is(.fh-hover-group:hover .fh-home-block-2) {
-      translate: 0.125rem 0;
-    }
-  }
   .fh-mk-band {
     border-top: var(--line-w) solid var(--border-sub);
     padding: var(--space-9-5) var(--space-5-5);

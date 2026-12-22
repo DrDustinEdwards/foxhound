@@ -108,18 +108,6 @@
       padding-bottom: var(--space-9-5);
     }
   }
-  .fh-home-link {
-    --cap-btn-bg: transparent;
-  }
-  .fh-home-block-2 {
-    transition-duration: var(--dur-quick);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .fh-home-block-2 {
-      transition-property: transform, translate, scale, rotate;
-      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    }
-  }
   .fh-home-block-3 {
     margin-top: var(--space-5-5);
     border-top: var(--line-w) solid var(--border-sub);
