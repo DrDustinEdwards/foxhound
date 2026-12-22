@@ -15,6 +15,7 @@ import { RETRY_NEW_CARD } from "~/lib/recovery/schedule";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
+import { invoiceSubscription } from "~/lib/stripe/invoice-charge";
 import type { CardChange } from "~/lib/webhooks/events";
 
 import { queryRunnableStep } from "./due-steps";
@@ -27,8 +28,11 @@ import { checkTickGuards } from "./tick-guards";
 //   - Exactly once per payment and card: the step's id is made from both, so the card page and the customer.updated its
 //     own save causes make one step and one Stripe idempotency key between them.
 //   - A step left pending (the tick is off, the account is paused, the worker died) is run by the tick.
-//   - Which payments: an active one, and one whose sequence ran out within CARD_UPDATE_TOKEN_MAX_AGE_MS. One Stripe is
-//     still retrying is left to Stripe, whose next attempt uses the new card and costs the merchant nothing.
+//   - Which payments: an active one. One whose sequence ran out within CARD_UPDATE_TOKEN_MAX_AGE_MS too, but only when
+//     the customer gave the card for it on the card page, or while its subscription is past due: a customer who changes
+//     their card for something else has not asked to pay an old invoice. One Stripe is still retrying is left to Stripe,
+//     whose next attempt uses the new card and costs the merchant nothing.
+//   - Never an invoice whose subscription has ended (engine/retry-step.ts reads it just before every charge).
 
 /** The step's id for one payment and one card. A card the updater refreshed keeps its payment method id, so its number
  *  and expiry are part of it. */
@@ -43,6 +47,7 @@ function openInvoicePayments(env: Env, accountId: string, stripeCustomerId: stri
     .select({
       id: failedPayments.id,
       invoiceId: failedPayments.stripeInvoiceId,
+      status: failedPayments.status,
       connection: connectionCredentialColumns,
     })
     .from(failedPayments)
@@ -64,15 +69,22 @@ function openInvoicePayments(env: Env, accountId: string, stripeCustomerId: stri
     );
 }
 
-/** The changed card, when it is the one this invoice would now be charged on; else null. */
+/** The changed card, when this payment is still to be charged without being asked for and that is the card its invoice
+ *  would now be charged on; else null. */
 async function changedMethodFor(
   stripe: Stripe,
-  invoiceId: string,
+  payment: { invoiceId: string; status: string },
   change: CardChange,
 ): Promise<Stripe.PaymentMethod | null> {
-  const invoice = await stripe.invoices.retrieve(invoiceId);
+  const invoice = await stripe.invoices.retrieve(payment.invoiceId);
   const subscriptionId = asId(invoice.parent?.subscription_details?.subscription);
   if (change.subscriptionId && change.subscriptionId !== subscriptionId) return null;
+  if (
+    payment.status === FAILED_PAYMENT_STATUS_UNRECOVERED &&
+    (await invoiceSubscription(stripe, invoice))?.status !== "past_due"
+  ) {
+    return null;
+  }
   const methodId = await invoiceChargeMethodId(stripe, invoice);
   if (!methodId || (change.paymentMethodId && methodId !== change.paymentMethodId)) return null;
   return stripe.paymentMethods.retrieve(methodId);
@@ -98,7 +110,7 @@ export async function chargeNewCard(
         const method =
           payment.id === forPaymentId && change.paymentMethodId
             ? await stripe.paymentMethods.retrieve(change.paymentMethodId)
-            : await changedMethodFor(stripe, payment.invoiceId, change);
+            : await changedMethodFor(stripe, payment, change);
         if (!method) continue;
         const stepId = await newCardStepId(payment.id, method);
         const made = await db

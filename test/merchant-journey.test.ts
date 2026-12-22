@@ -256,6 +256,7 @@ function fakeStripe(): unknown {
       sim.customerUpdates.push({ id, params });
       return { id };
     },
+    "subscriptions.retrieve": (id: string) => ({ id, status: "past_due" }),
     "subscriptions.update": (id: string, params: Record<string, unknown>) => {
       sim.subscriptionUpdates.push({ id, params });
       return { id };

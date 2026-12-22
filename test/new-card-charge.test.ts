@@ -15,6 +15,7 @@ const stripe = vi.hoisted(() => ({
   invoice: {} as Record<string, unknown>,
   customerDefault: "pm_new" as string | null,
   subscriptionDefault: null as string | null,
+  subscriptionStatus: "past_due",
   cards: {} as Record<string, unknown>,
   charges: [] as { payment_method: string; payment_method_details: unknown }[],
   paid: [] as { invoiceId: string; params: unknown; key: string }[],
@@ -44,7 +45,13 @@ vi.mock("~/lib/stripe/client", () => ({
     paymentIntents: { retrieve: async () => ({ latest_charge: stripe.charges.at(-1) ?? null }) },
     paymentMethods: { retrieve: async (id: string) => ({ id, card: stripe.cards[id] }) },
     subscriptions: {
-      retrieve: async () => ({ default_payment_method: stripe.subscriptionDefault }),
+      retrieve: async () => {
+        if (stripe.subscriptionStatus === "unreadable") throw new Error("Stripe is down");
+        return {
+          status: stripe.subscriptionStatus,
+          default_payment_method: stripe.subscriptionDefault,
+        };
+      },
     },
     customers: {
       retrieve: async () => ({
@@ -152,6 +159,7 @@ beforeEach(() => {
   };
   stripe.customerDefault = "pm_new";
   stripe.subscriptionDefault = null;
+  stripe.subscriptionStatus = "past_due";
   stripe.cards = { pm_old: OLD, pm_new: NEW };
   stripe.charges = [declinedOn("pm_old", OLD)];
   stripe.paid = [];
@@ -300,6 +308,95 @@ describe("a card that is not charged", () => {
     event.data.previous_attributes = { email: "old@example.com" };
     await seed();
     await send(event);
+    expect(stripe.paid).toEqual([]);
+  });
+});
+
+describe("a payment whose sequence ran out", () => {
+  const ranOut: Payment = { status: "failed_unrecovered", resolvedAt: NOW };
+  const onThePage = () =>
+    chargeNewCard(
+      {} as Env,
+      ACCOUNT,
+      { customerId: CUSTOMER, paymentMethodId: "pm_new", subscriptionId: null },
+      "fp_1",
+    );
+
+  it.each(["active", "unpaid", "canceled"])(
+    "is not charged because the customer changed a card, its subscription being %s",
+    async (status) => {
+      stripe.subscriptionStatus = status;
+      const db = await seed({ payment: ranOut });
+      await send(defaultCardChanged());
+      expect(stripe.paid).toEqual([]);
+      expect(await result(db)).toBeUndefined();
+    },
+  );
+
+  it("is charged with no subscription only when the customer gave the card for it", async () => {
+    stripe.invoice.parent = null;
+    await seed({ payment: ranOut });
+    await send(defaultCardChanged());
+    expect(stripe.paid).toEqual([]);
+    await onThePage();
+    expect(stripe.paid).toHaveLength(1);
+  });
+});
+
+describe("an invoice whose subscription ended is never charged", () => {
+  const status = async (db: Db) => (await db.select().from(schema.failedPayments))[0].status;
+
+  it.each(["canceled", "incomplete_expired"])("%s: a changed card", async (ended) => {
+    stripe.subscriptionStatus = ended;
+    const db = await seed();
+    await send(defaultCardChanged());
+    expect(stripe.paid).toEqual([]);
+    expect(await result(db)).toBe("retry_skipped_subscription_ended");
+    expect(await status(db)).toBe("cancelled");
+  });
+
+  it("the card page, a charge left waiting, and a planned retry", async () => {
+    stripe.subscriptionStatus = "canceled";
+    const db = await seed({ payment: { status: "failed_unrecovered", resolvedAt: NOW } });
+    const change = { customerId: CUSTOMER, paymentMethodId: "pm_new", subscriptionId: null };
+    await chargeNewCard({} as Env, ACCOUNT, change, "fp_1");
+    expect(await result(db)).toBe("retry_skipped_subscription_ended");
+
+    const due = await seed();
+    await due.insert(schema.recoverySteps).values([
+      {
+        id: "due",
+        failedPaymentId: "fp_1",
+        accountId: ACCOUNT,
+        stepType: "retry_new_card",
+        paymentMethodId: "pm_new",
+        scheduledAt: new Date(NOW.getTime() - DAY),
+      },
+      {
+        id: "planned",
+        failedPaymentId: "fp_1",
+        accountId: ACCOUNT,
+        stepType: "retry_day2",
+        scheduledAt: new Date(NOW.getTime() - DAY / 2),
+      },
+    ]);
+    await runRecoveryTick({} as Env, { startWaiting: async () => 0 });
+    expect(await result(due)).toBe("retry_skipped_subscription_ended");
+    expect(await status(due)).toBe("cancelled");
+    expect(stripe.paid).toEqual([]);
+  });
+
+  it("nor is one whose subscription cannot be read", async () => {
+    stripe.subscriptionStatus = "unreadable";
+    const db = await seed();
+    await db.insert(schema.recoverySteps).values({
+      id: "planned",
+      failedPaymentId: "fp_1",
+      accountId: ACCOUNT,
+      stepType: "retry_day2",
+      scheduledAt: new Date(NOW.getTime() - DAY),
+    });
+    await runRecoveryTick({} as Env, { startWaiting: async () => 0 });
     expect(stripe.paid).toEqual([]);
   });
 });

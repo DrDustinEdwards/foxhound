@@ -7,7 +7,11 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // A subscription that ends stops its own failed payment, and nothing else of the customer's.
 
-const harness = vi.hoisted(() => ({ db: null as unknown }));
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  /** The subscription of each invoice, as Stripe answers; an invoice not listed cannot be read. */
+  invoices: {} as Record<string, string | null>,
+}));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
@@ -19,7 +23,15 @@ vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_c
 vi.mock("~/lib/stripe/client", () => ({
   getConnectedStripe: () => ({
     customers: { retrieve: async () => ({ email: "payer@example.com", name: null }) },
-    invoices: { retrieve: async () => ({ status: "open" }) },
+    invoices: {
+      retrieve: async (id: string) => {
+        if (!(id in harness.invoices)) throw new Error("Stripe is down");
+        return {
+          status: "open",
+          parent: { subscription_details: { subscription: harness.invoices[id] } },
+        };
+      },
+    },
     invoicePayments: { list: async function* () {} },
   }),
 }));
@@ -135,4 +147,69 @@ it("a monthly invoice's sequence is planned inside its period", async () => {
   const steps = await db.select().from(schema.recoverySteps);
   const last = Math.max(...steps.map((s) => s.scheduledAt.getTime()));
   expect(last).toBe(NOW.getTime() + 29 * 86_400_000);
+});
+
+describe("a failed payment from before its subscription was stored", () => {
+  async function seedOld(opts: { payload: boolean; values?: object }) {
+    const db = await seed();
+    harness.invoices = { in_sub_a: "sub_a" };
+    await send(failed("sub_a"));
+    await db.update(schema.failedPayments).set({ subscriptionId: null, ...opts.values });
+    if (!opts.payload) await db.update(schema.webhookEvents).set({ payload: {} });
+    return db;
+  }
+  const state = async (db: Awaited<ReturnType<typeof seed>>) => [
+    (await db.select().from(schema.failedPayments))[0].status,
+    (await db.select().from(schema.winBackSequences)).length,
+  ];
+
+  it.each([
+    ["the stored event", true, "sub_a"],
+    ["the invoice at Stripe", false, "sub_a"],
+  ] as const)("is matched by %s", async (_label, payload, subscription) => {
+    const db = await seedOld({ payload });
+    expect(await send(ended("sub_b"))).toEqual({ status: "applied" });
+    expect(await state(db)).toEqual(["active", 1]);
+    expect(await send(ended(subscription))).toEqual({
+      status: "ignored",
+      reason: "involuntary_churn",
+    });
+    expect(await state(db)).toEqual(["cancelled", 1]);
+  });
+
+  it("is matched by its customer when nothing says which subscription it was", async () => {
+    const db = await seedOld({ payload: false });
+    harness.invoices = {};
+    await send(ended("sub_a"));
+    expect(await state(db)).toEqual(["cancelled", 0]);
+  });
+
+  it("chased a moment ago, still holds back the win-back", async () => {
+    const db = await seedOld({ payload: true, values: { status: "recovered", resolvedAt: NOW } });
+    expect(await send(ended("sub_a"))).toEqual({ status: "ignored", reason: "recently_resolved" });
+    expect(await state(db)).toEqual(["recovered", 0]);
+  });
+});
+
+it("a subscription that ends takes back a new card's charge still waiting on a payment that ran out", async () => {
+  const db = await seed();
+  await send(failed("sub_a"));
+  const [payment] = await db.select().from(schema.failedPayments);
+  await db.delete(schema.recoverySteps);
+  await db
+    .update(schema.failedPayments)
+    .set({ status: "failed_unrecovered", resolvedAt: NOW, subscriptionId: null });
+  await db.insert(schema.recoverySteps).values({
+    id: "newcard",
+    accountId: "acc_1",
+    failedPaymentId: payment.id,
+    stepType: "retry_new_card",
+    scheduledAt: NOW,
+    paymentMethodId: "pm_new",
+  });
+  const step = async () => (await db.select().from(schema.recoverySteps))[0].result;
+  await send(ended("sub_b"));
+  expect(await step()).toBeNull();
+  await send(ended("sub_a"));
+  expect(await step()).toBe("cancelled");
 });

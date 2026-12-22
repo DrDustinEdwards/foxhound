@@ -409,8 +409,14 @@ describe("a subscription ends while a one-time payment is being recovered", () =
     pis.pi_1 = { status: "requires_payment_method", customer: "cus_1" };
     harness.customers.cus_1 = { email: "known@example.com", name: null };
     await failed("pi_1", { customer: "cus_1" });
-    const { listActiveFailedPaymentIds } = await import("~/lib/webhooks/lookups");
-    expect(await listActiveFailedPaymentIds({} as Env, ACCOUNT_ID, "cus_1")).toEqual([]);
+    const { listActiveFailedPaymentIds } = await import("~/lib/webhooks/subscription-payments");
+    const ended = {
+      accountId: ACCOUNT_ID,
+      connectionId: "conn_1",
+      customerId: "cus_1",
+      subscriptionId: "sub_1",
+    };
+    expect(await listActiveFailedPaymentIds({} as Env, ended)).toEqual([]);
     expect((await payments(db))[0].status).toBe("active");
   });
 });

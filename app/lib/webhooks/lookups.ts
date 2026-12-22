@@ -1,6 +1,6 @@
 // Read-side lookups for the connected-account webhook processor (process.ts). None of them writes money.
 
-import { and, between, desc, eq, gte, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
+import { and, between, desc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import {
   customerContext,
   disputes,
@@ -11,7 +11,6 @@ import {
   winBackSequences,
 } from "~/db";
 import {
-  FAILED_PAYMENT_STATUS_CANCELLED,
   LIVE_FAILED_PAYMENT_STATUSES,
   MINUTE_MS,
   RECOVERABLE_FAILED_PAYMENT_STATUSES,
@@ -163,23 +162,6 @@ export async function findRecoverableFailedPayment(
   return rows[0]?.id ?? null;
 }
 
-// The churn questions below (was this cancellation involuntary, was it chased a moment ago) are asked of the
-// SUBSCRIPTION that ended: a customer's other subscriptions, invoices and one-time payments go on as they were.
-
-export async function listActiveFailedPaymentIds(
-  env: Env,
-  accountId: string,
-  subscriptionId: string,
-): Promise<string[]> {
-  const rows = await failedPaymentIds(
-    env,
-    accountId,
-    eq(failedPayments.subscriptionId, subscriptionId),
-    inArray(failedPayments.status, LIVE_FAILED_PAYMENT_STATUSES),
-  );
-  return rows.map((r) => r.id);
-}
-
 /** The Intelligence gate's step-1 offset; undefined leaves the schedule's own default in place. */
 export async function resolveWinbackStep1Offset(
   env: Env,
@@ -204,22 +186,6 @@ export async function resolveWinbackStep1Offset(
     // Fail open: the default schedule, never a silently different cadence.
     return undefined;
   }
-}
-
-export async function hasRecentlyResolvedFailedPayment(
-  env: Env,
-  accountId: string,
-  subscriptionId: string,
-  cutoffMs: number,
-): Promise<boolean> {
-  const rows = await failedPaymentIds(
-    env,
-    accountId,
-    eq(failedPayments.subscriptionId, subscriptionId),
-    inArray(failedPayments.status, [FAILED_PAYMENT_STATUS_CANCELLED, "recovered"]),
-    gte(failedPayments.resolvedAt, new Date(cutoffMs)),
-  ).limit(1);
-  return rows.length > 0;
 }
 
 export async function findWinbackSequence(

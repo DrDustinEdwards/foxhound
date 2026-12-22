@@ -34,6 +34,15 @@ export async function invoiceIdOfPaymentIntent(
   return asId(results.data[0]?.invoice);
 }
 
+/** The invoice's subscription as it is now, or null when it has none. Throws when it cannot be read. */
+export async function invoiceSubscription(
+  stripe: Stripe,
+  invoice: Stripe.Invoice,
+): Promise<Stripe.Subscription | null> {
+  const id = asId(invoice.parent?.subscription_details?.subscription);
+  return id ? stripe.subscriptions.retrieve(id) : null;
+}
+
 /** Every charge attempted on the invoice, declined ones included. */
 export async function invoiceCharges(stripe: Stripe, invoiceId: string): Promise<Stripe.Charge[]> {
   const charges: Stripe.Charge[] = [];

@@ -16,12 +16,12 @@ import {
 } from "./handler-context";
 import { resolveConnectedCustomer } from "./connected-reads";
 import { stopRecovery } from "./recovery-handlers";
+import { findWinbackSequence, resolveWinbackStep1Offset } from "./lookups";
 import {
-  findWinbackSequence,
+  cancelWaitingNewCardCharges,
   hasRecentlyResolvedFailedPayment,
   listActiveFailedPaymentIds,
-  resolveWinbackStep1Offset,
-} from "./lookups";
+} from "./subscription-payments";
 
 export async function handleWinbackReactivate(
   ctx: WebhookContext,
@@ -47,9 +47,16 @@ export async function handleWinbackStart(
   intent: IntentOf<"winback_start">,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, connectionId, claim } = ctx;
+  const ended = {
+    accountId,
+    connectionId,
+    customerId: intent.customerId,
+    subscriptionId: intent.subscriptionId,
+  };
+  await cancelWaitingNewCardCharges(env, ended);
   // 1. INVOLUNTARY CHURN. A customer whose card failed on this subscription did not choose to leave it, so its
   //    recovery stops and no win-back starts.
-  const involuntaryIds = await listActiveFailedPaymentIds(env, accountId, intent.subscriptionId);
+  const involuntaryIds = await listActiveFailedPaymentIds(env, ended);
   if (involuntaryIds.length > 0) {
     const stopped = await stopRecovery(ctx, involuntaryIds);
     return stopped.status === "applied"
@@ -64,8 +71,7 @@ export async function handleWinbackStart(
   //    WINBACK_RECENT_RESOLVED_DAYS keeps us from chasing again for the same thing.
   const recentlyResolved = await hasRecentlyResolvedFailedPayment(
     env,
-    accountId,
-    intent.subscriptionId,
+    ended,
     receivedAt.getTime() - WINBACK_RECENT_RESOLVED_DAYS * DAY_MS,
   );
   if (recentlyResolved) {

@@ -44,6 +44,7 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   retry_skipped_do_not_try_again: "Skipped: the card network said not to retry",
   retry_skipped_hard_decline: "Skipped: a retry cannot fix this decline",
   retry_skipped_invoice_closed: "Skipped: the invoice was no longer open",
+  retry_skipped_subscription_ended: "Skipped: the subscription has ended",
   retry_skipped_stripe_retrying: "Skipped: Stripe is still retrying",
   retry_skipped_hand_paid: "Skipped: the customer pays this invoice by hand",
   cancelled: "Canceled",

@@ -155,6 +155,8 @@ export type RetryResult =
   | "retry_skipped_hard_decline"
   /** Stripe reported the invoice paid, void or otherwise not payable when read just before the charge. */
   | "retry_skipped_invoice_closed"
+  /** The invoice's subscription has ended. */
+  | "retry_skipped_subscription_ended"
   /** Stripe still has its own attempt scheduled on the invoice. */
   | "retry_skipped_stripe_retrying"
   /** The customer pays the invoice by hand (collection_method send_invoice). */

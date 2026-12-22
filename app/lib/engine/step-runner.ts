@@ -49,6 +49,8 @@ export interface RetryAttempt {
   handPaid?: boolean;
   /** Not charged: the card has already been tried MAX_CARD_ATTEMPTS_PER_INVOICE times on this invoice. */
   attemptLimit?: boolean;
+  /** Not charged: the invoice's subscription has ended. */
+  subscriptionEnded?: boolean;
 }
 
 export interface RetryStepDecision {
