@@ -71,11 +71,7 @@ import {
   sweepWebhookEvents,
 } from "./retention";
 
-// The scheduled-job registry: the single list mapping cron schedules to
-// handlers. The scheduled() handler in workers/app.ts dispatches by
-// controller.cron to every job on that schedule; each goes through
-// runScheduledJobs (config gate + interval gate + per-cron DO lock, cron_runs
-// and cron_run_log).
+// The scheduled-job registry: every cron schedule's handlers, dispatched by scheduled() in workers/app.ts through runScheduledJobs.
 
 export interface CronJob {
   name: string;
@@ -98,11 +94,7 @@ async function alertOnFailure(
   await alertCronFailure(env, getDb(env), { cronName, runId: ctx?.runId ?? null, error }, now);
 }
 
-/**
- * The monthly billing run, wrapped as a cron handler. Its message carries the
- * charge-retry sweep's status, so a sweep that could not read the billing gate
- * and stopped reads differently from one that found nothing.
- */
+/** The monthly billing run; its message carries the charge-retry sweep's status. */
 const billingMonthly: CronHandler = async (env, ctx) => {
   const nowMs = Date.now();
   const { accounts, sweep } = await runMonthlyBilling(env, nowMs);
@@ -135,10 +127,6 @@ function failOnAccountErrors(results: readonly { accountId: string; error: strin
   );
 }
 
-/**
- * The Intelligence deterministic sync (customer_context signals +
- * mrr_snapshots, the free MRR tier), wrapped as a cron handler.
- */
 const intelligenceSync: CronHandler = async (env) => {
   const results = await runIntelligenceSyncForAllAccounts(env, Date.now());
   failOnAccountErrors(results);
@@ -155,11 +143,6 @@ const intelligenceSync: CronHandler = async (env) => {
   };
 };
 
-/**
- * The recovery tick: sweeps due recovery_steps and runs each through its
- * executor. High cadence (every 5 minutes) because it drives real-time retries
- * + dunning sends; see app/lib/cron/recovery-tick.ts.
- */
 const recoveryTick: CronHandler = (env, ctx) => runRecoveryTick(env, {}, ctx?.runId ?? null);
 
 const alertsEvaluate: CronHandler = async (env) => {
@@ -167,12 +150,6 @@ const alertsEvaluate: CronHandler = async (env) => {
   return { rowsProcessed: fired, message: `${accounts} accounts, ${fired} alerts fired` };
 };
 
-/**
- * Intelligence's nightly run (health scoring -> predictions -> the month's
- * narrative), wrapped as a cron handler on the daily schedule, reusing
- * CRON_SCHEDULE_DAILY rather than a new cloudflare.config.ts trigger. No model call:
- * the narrative is a template (narrative.ts).
- */
 const intelligenceAi: CronHandler = async (env) => {
   const results = await runIntelligenceAiForAllAccounts(env, Date.now());
   failOnAccountErrors(results);
@@ -183,11 +160,6 @@ const intelligenceAi: CronHandler = async (env) => {
   };
 };
 
-/**
- * The blog's site-api upkeep: retries the hooks that failed before and deletes
- * the posts 30 days in the trash. Carrel holds scheduled posts and sends each at
- * its time.
- */
 const siteApiMaintenance: CronHandler = async (env) => {
   const run = await runBlogMaintenance(env);
   return {
@@ -196,13 +168,7 @@ const siteApiMaintenance: CronHandler = async (env) => {
   };
 };
 
-/**
- * The demo-account reset: wipes and rebuilds both seeded demo businesses
- * (Teamflow, Bolt Analytics) daily, so a prospect clicking around cannot leave
- * them broken for the next visitor. The seeder is deterministic + idempotent
- * and makes no Stripe/AI call; the demo accounts are firewalled out of every
- * other cron by their DEMO_ACCOUNT_ID_PREFIX.
- */
+/** Rebuilds the seeded demo businesses daily; no Stripe or AI call, and the demo accounts are firewalled out of every other cron (DEMO_ACCOUNT_ID_PREFIX). */
 const demoReset: CronHandler = async (env) => {
   await seedDemoAccount(getDb(env), new Date());
   return {
@@ -211,10 +177,6 @@ const demoReset: CronHandler = async (env) => {
   };
 };
 
-/**
- * The weekly merchant digest. NULL is OFF on digest_enabled, the one toggle
- * with that semantic.
- */
 const weeklyDigest: CronHandler = async (env) => {
   const result = await runWeeklyDigest(env, new Date());
   return { rowsProcessed: result.sent, message: describeWeeklyDigestRun(result) };
@@ -225,10 +187,6 @@ const winbackSend: CronHandler = async (env) => {
   return { rowsProcessed: result.sent, message: describeWinbackRun(result) };
 };
 
-/**
- * The dispute deadline reminder. The per-band send claim is what stops a second
- * reminder.
- */
 const disputeReminders: CronHandler = async (env, ctx) => {
   const now = new Date();
   const result = await runDisputeReminders(env, now, ctx?.runId ?? null);
@@ -251,10 +209,6 @@ const backup = cronSteps([
   { name: "evidence", handler: (env) => runEvidenceBackup(env) },
 ]);
 
-/**
- * The 404 count's retention, by site-runtime's pruneNotFound at Foxhound's own
- * window. It does not count what it deletes.
- */
 const retentionPage404: CronHandler = async (env) => {
   await pruneNotFound(env.DB, { days: RETENTION_PAGE_404_DAILY_DAYS });
   return { rowsProcessed: 0, message: `kept the last ${RETENTION_PAGE_404_DAILY_DAYS} days` };
@@ -288,12 +242,7 @@ const creditNoteRetry: CronHandler = async (env, ctx) => {
   };
 };
 
-/**
- * The dispute fee pricing retry. A won dispute whose cap could not be converted
- * at resolution is skipped by billing until its fee is stored; this prices it
- * daily, tells the merchant, and alerts while any stays unpriced. 03:00 daily
- * runs before the 04:00 billing run on the 1st.
- */
+/** Prices won disputes whose cap could not be converted at resolution (billing skips them until priced), tells the merchant, and alerts while any stays unpriced. */
 const disputeFeePricing: CronHandler = async (env, ctx) => {
   const now = new Date();
   const result = await priceUnpricedDisputeFees(env, now, ctx?.runId ?? null);
@@ -301,12 +250,7 @@ const disputeFeePricing: CronHandler = async (env, ctx) => {
   return { rowsProcessed: result.priced, message: describeDisputeFeePricing(result) };
 };
 
-/**
- * The Stripe grant revoke retry. Cancel, disconnect and account deletion revoke
- * the grant after the local disconnect, and a failed revoke is queued on the
- * connection row. This retries each daily until Stripe accepts, and alerts
- * while any grant is still in place.
- */
+/** Retries the Stripe grant revokes queued on connection rows when one failed, and alerts while any grant is still in place. */
 const stripeDeauthorizeRetry: CronHandler = async (env, ctx) => {
   const result = await retryFailedDeauthorizations(env, getDb(env));
   await alertOnFailure(
@@ -322,12 +266,6 @@ const stripeDeauthorizeRetry: CronHandler = async (env, ctx) => {
   };
 };
 
-/**
- * The missed-event sweep (Stripe's process-undelivered-events advice): the last
- * four days of each live connection's events that webhook_events never claimed,
- * replayed through the webhook route's own processor. Reuses the daily
- * schedule, so no new cloudflare.config.ts trigger.
- */
 const stripeMissedEvents: CronHandler = async (env) => {
   const result = await sweepMissedStripeEvents(env, new Date());
   return { rowsProcessed: result.replayed, message: describeMissedEventSweep(result) };
@@ -404,12 +342,6 @@ const stripeCatchUp = cronSteps([
 const cronHealth: CronHandler = async (env) =>
   runCronHealthCheck(env, getDb(env), CRON_JOBS, new Date());
 
-/**
- * THE MONTHLY AUDIT: one queue message per opted-in merchant, each running the
- * audit against their live Stripe account and sending the one monthly email.
- * On its own hour, apart from billing-monthly, because it walks live Stripe
- * and calls the model per account.
- */
 const monthlyAudit: CronHandler = async (env, ctx) => {
   const result = await enqueueMonthlyAudits(env, new Date(), ctx?.runId ?? null);
   return { rowsProcessed: result.enqueued, message: describeMonthlyAuditRun(result) };

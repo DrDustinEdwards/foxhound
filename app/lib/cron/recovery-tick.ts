@@ -35,12 +35,7 @@ interface TickTally {
   emails: number;
   recovered: number;
   skipped: number;
-  /**
-   * Steps skipped because their account stopped being eligible DURING this run
-   * (almost always the emergency brake). Counted apart from `skipped` so a
-   * brake engage reads as a deliberate stop, not as engine noise, and apart
-   * from `failed` because nothing failed.
-   */
+  /** Steps skipped because their account stopped being eligible DURING this run (almost always the brake); apart from `skipped` and `failed`. */
   skippedIneligible: number;
   /** Retry steps held because Stripe has charges off on their connection. */
   heldChargesDisabled: number;
@@ -51,12 +46,7 @@ interface TickTally {
   halted: boolean;
 }
 
-/**
- * How many failing step ids the run message names before it truncates. Five is
- * enough to see whether a tick's failures share a cause and short enough that a
- * total outage does not write a message thousands of ids long. The count of the
- * rest is always appended, so the cap is never silent.
- */
+/** How many failing step ids the run message names before it truncates; the count of the rest is always appended. */
 export const FAILED_STEP_IDS_IN_MESSAGE = 5;
 
 /** Injectable seams for runRecoveryTick. Defaults are the real query and executors. */
@@ -71,24 +61,15 @@ export interface RecoveryTickDeps {
   flipExhausted: (env: Env, now: Date) => Promise<ClaimedSequence[]>;
   /** Start the waiting one-time payments whose recipient is free. Default: the real sweep (one-time-waiting.ts). */
   startWaiting: (env: Env, now: Date) => Promise<number>;
-  /**
-   * Record one failed attempt on a retry step with no usable connection.
-   * Resolves to the terminal result once grace runs out, else null.
-   */
+  /** Record one failed attempt on a retry step with no usable connection; the terminal result once grace runs out, else null. */
   recordMissingToken: (
     env: Env,
     step: { stepId: string; attemptCount: number },
     now: Date,
   ) => Promise<string | null>;
-  /**
-   * Re-read the enabled flag + account eligibility before each step. Default:
-   * the real batched read.
-   */
+  /** Re-read the enabled flag + account eligibility before each step. */
   checkGuards: (env: Env, accountId: string) => Promise<TickGuards>;
-  /**
-   * Whether the customer has a lost dispute with the account. Default: the real
-   * fail-open read.
-   */
+  /** Whether the customer has a lost dispute with the account. */
   hasLostDispute: (env: Env, accountId: string, stripeCustomerId: string) => Promise<boolean>;
   /** Stamp the step terminal and record the suppression. */
   suppressRetry: (
@@ -101,12 +82,9 @@ export interface RecoveryTickDeps {
 }
 
 /**
- * One retry step through the per-step guards: a missing connected token
- * (reported, so each caller decides what to record), then a lost dispute
- * (suppressed and recorded), then the executor, which holds the network's
- * do-not-try-again stop and the expired-card guard. The tick and the card
- * updater's retry-now both run retries through this, so their guards cannot
- * drift apart.
+ * One retry step through the per-step guards: a missing connected token (reported, so each caller decides what to
+ * record), then a lost dispute (suppressed and recorded), then the executor. The tick and the card updater's
+ * retry-now both use it, so their guards cannot drift apart.
  */
 async function runGuardedRetry(
   env: Env,
@@ -129,12 +107,9 @@ async function runGuardedRetry(
 }
 
 /**
- * Stripe's card updater refreshed this customer's card
- * (payment_method.automatically_updated), so each of the customer's active
- * failed payments runs its next pending retry step NOW rather than at its
- * scheduled time, on the new card. The step is the one the schedule would have
- * charged next, so a success is the same foxhound_retry it would have been,
- * only sooner, and a failure leaves the rest of the sequence as planned.
+ * Stripe's card updater refreshed this customer's card (payment_method.automatically_updated), so each of their
+ * active failed payments runs its next pending retry step NOW, on the new card: a success is the same
+ * foxhound_retry, only sooner, and a failure leaves the rest of the sequence as planned.
  */
 export async function retryOnUpdatedCard(
   env: Env,
@@ -176,11 +151,7 @@ export interface ClaimedSequence {
   accountId: string;
 }
 
-/**
- * Flip every exhausted sequence to failed_unrecovered. Runs AFTER the step loop
- * so a sequence whose last step just executed is caught in the same tick rather
- * than lingering 'active' for another five minutes.
- */
+/** Flip every exhausted sequence to failed_unrecovered, AFTER the step loop so one whose last step just ran is caught this tick. */
 export async function flipExhaustedSequences(env: Env, now: Date): Promise<ClaimedSequence[]> {
   const ids = await queryExhaustedSequences(env, RECOVERY_TICK_LIMIT);
   if (ids.length === 0) return [];
@@ -204,19 +175,11 @@ function readClaimedSequences(db: Db, ids: string[], now: Date): Promise<Claimed
     );
 }
 
-/**
- * Run one recovery tick. Selects due steps, runs the earliest per payment
- * through the right executor, isolates per-step failures, and returns cap
- * telemetry.
- */
+/** Run one recovery tick: the earliest due step per payment through its executor, per-step failures isolated. */
 export async function runRecoveryTick(
   env: Env,
   deps: Partial<RecoveryTickDeps> = {},
-  /**
-   * The cron run this tick belongs to, stamped onto every email_sends row it
-   * produces. Null when the tick is driven from a test or any non-cron caller,
-   * which is exactly what the nullable column records.
-   */
+  /** The cron run stamped onto every email_sends row; null for a non-cron caller. */
   cronRunId: string | null = null,
 ): Promise<CronJobResult> {
   const query = deps.query ?? queryDueRecoverySteps;
@@ -247,10 +210,7 @@ export async function runRecoveryTick(
     backlog: due.length >= RECOVERY_TICK_LIMIT,
     halted: false,
   };
-  /**
-   * Every step that threw this tick, kept so the run's recorded message can
-   * NAME them rather than only count them.
-   */
+  // Kept so the run's message can NAME the steps that threw.
   const failedSteps: {
     stepId: string;
     failedPaymentId: string;
@@ -260,13 +220,10 @@ export async function runRecoveryTick(
   }[] = [];
 
   for (const row of chosen) {
-    // Re-checked per step, not per run, so engaging the brake or disabling
-    // the tick stops this run, not only the next one.
+    // Per step, so the brake or a disabled tick stops this run.
     const guards = await checkGuards(env, row.accountId);
     if (!guards.tickEnabled) {
-      // Exit cleanly and leave the remaining steps untouched. They are still
-      // unexecuted with no result, so the next enabled tick re-selects them:
-      // nothing is lost, and nothing is stamped as failed.
+      // The remaining steps stay untouched; the next enabled tick re-selects them.
       tally.halted = true;
       break;
     }
@@ -279,10 +236,7 @@ export async function runRecoveryTick(
     try {
       if (action === "retry") {
         if (row.chargesEnabled === false) {
-          // Stripe has turned off charges on this connection (account.updated),
-          // so the charge would fail and burn the step. Left pending with no
-          // write, as a disabled tick leaves it: the next tick tries again, and
-          // runs it once Stripe reports charges back on.
+          // Charges are off on this connection (account.updated): a charge would fail and burn the step, so it stays pending.
           tally.heldChargesDisabled += 1;
           continue;
         }
@@ -292,10 +246,7 @@ export async function runRecoveryTick(
           suppressRetry,
         });
         if (result === "no_connection") {
-          // No connected token: cannot safely charge. Record the attempt with
-          // bounded grace rather than either leaving it pending (re-selects
-          // forever) or killing it outright (forfeits the silent retry on a
-          // brief reconnect).
+          // No connected token: bounded grace, not pending forever and not killed outright (a brief reconnect keeps the retry).
           await recordMissingToken(
             env,
             { stepId: row.stepId, attemptCount: row.attemptCount },
@@ -334,25 +285,16 @@ export async function runRecoveryTick(
     }
   }
 
-  // Isolated like a per-step failure, but counted SEPARATELY: `failed` means
-  // "steps that failed", and folding a bookkeeping sweep into it would make the
-  // number mean two things. Never silent, though: the note is on the recorded
-  // run message, so a sweep that is quietly always failing is visible in
-  // cron_run_log rather than looking like a tick with nothing to flip.
+  // Isolated like a step failure but noted in the run message, not counted in `failed`.
   let sweepNote = "";
   if (tally.halted) {
-    // An operator disabled the tick mid-run. "Disabled" should mean the tick
-    // does nothing further, and this sweep was still performing a write pass
-    // after the halt. Skipped and reported, never silent.
+    // Disabled mid-run means no further writes, so the sweep is skipped and reported.
     sweepNote = ", exhausted-sweep skipped (halted)";
   } else {
     try {
       const claimed = await flipExhausted(env, now);
       tally.exhausted = claimed.length;
-      // THE SEQUENCE-COMPLETE NOTIFICATION, after the terminal claim commits
-      // and only for the sequences this tick actually claimed. Never throws
-      // (its own catch), because the terminal state and its outcome are already
-      // written and a mail failure must not unwind them or fail the tick.
+      // After the terminal claim commits, for the sequences this tick claimed. Never throws: a mail failure must not unwind it.
       for (const sequence of claimed) {
         await sendSequenceCompleteNotification(env, sequence);
       }
@@ -371,7 +313,6 @@ export async function runRecoveryTick(
   }
 
   const executed = tally.retries + tally.emails;
-  // THE FAILING STEPS, NAMED IN THE RUN'S OWN RECORD.
   const failedNote = failedSteps.length
     ? `, failed: ${failedSteps
         .slice(0, FAILED_STEP_IDS_IN_MESSAGE)
@@ -383,8 +324,6 @@ export async function runRecoveryTick(
       }`
     : "";
   const backlogNote = tally.backlog ? ", BACKLOG (tick hit RECOVERY_TICK_LIMIT)" : "";
-  // Both stop conditions are named in the run message, so cron_run_log shows a
-  // deliberate halt as a halt rather than as a quiet short run.
   const haltedNote = tally.halted ? ", HALTED (tick disabled mid-run)" : "";
   const pausedNote =
     tally.skippedIneligible > 0
