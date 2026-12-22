@@ -129,18 +129,6 @@ beforeEach(() => {
   harness.omitRate = false;
 });
 
-describe("a UGX dispute: Stripe sends UGX in hundredths, so the cap is too", () => {
-  it("caps at 500 x rate shillings, expressed as hundredths", async () => {
-    harness.rates.ugx = 3_700; // fake
-    const db = await seed("ugx", 10_000_000_000);
-    const row = await resolveWon(db, "ugx", 10_000_000_000);
-
-    // $500 * 3,700 = 1,850,000 UGX; Stripe reports UGX as a two-decimal value.
-    expect(row.resolvedFeeCents).toBe(185_000_000);
-    expect(row.resolvedFeeCurrency).toBe("ugx");
-  });
-});
-
 describe("a USD dispute is unchanged and asks Stripe nothing", () => {
   it("caps at the flat 50,000 with no rate, no quote and no call", async () => {
     const db = await seed("usd", 1_000_000);
@@ -156,33 +144,25 @@ describe("a USD dispute is unchanged and asks Stripe nothing", () => {
   });
 });
 
-describe("a JPY dispute: the converted cap lands below 50,000", () => {
-  it("caps at 500 x rate in whole yen, not at 50,000 yen", async () => {
-    harness.rates.jpy = 90; // fake, chosen to land under the old flat cap
-    const db = await seed("jpy", 10_000_000);
-    const row = await resolveWon(db, "jpy", 10_000_000);
+describe("a converted cap is 500 x the rate, in the currency's minor units", () => {
+  it.each([
+    // Stripe sends UGX in hundredths: $500 * 3,700 = 1,850,000 UGX.
+    ["ugx", 3_700, 10_000_000_000, 185_000_000],
+    // Yen has no minor unit: $500 * 90 = 45,000, below the flat 50,000.
+    ["jpy", 90, 10_000_000, 45_000],
+    // $500 * 1.2 = 600 GBP = 60,000 pence, above the flat 50,000.
+    ["gbp", 1.2, 1_000_000, 60_000],
+  ])("%s", async (currency, rate, amountCents, fee) => {
+    harness.rates[currency] = rate;
+    const db = await seed(currency, amountCents);
+    const row = await resolveWon(db, currency, amountCents);
 
-    // $500 * 90 = 45,000 yen, and yen has no minor unit, so 45,000 minor units.
-    expect(row.resolvedFeeCents).toBe(45_000);
-    expect(row.resolvedFeeCents).toBeLessThan(DISPUTE_FEE_CAP_CENTS);
-    expect(row.resolvedFeeRate).toBe(90);
+    expect(row.resolvedFeeCents).toBe(fee);
+    expect(row.resolvedFeeCurrency).toBe(currency);
+    expect(row.resolvedFeeRate).toBe(rate);
     expect(row.resolvedFeeQuoteId).toBe("fxq_1");
     expect(row.resolvedFeeRateAt).toEqual(RESOLVED_AT);
     expect(row.resolvedFeeError).toBeNull();
-  });
-});
-
-describe("a GBP dispute: the converted cap lands above 50,000", () => {
-  it("caps at 500 x rate in pence, not at 50,000 pence", async () => {
-    harness.rates.gbp = 1.2; // fake, chosen to land over the old flat cap
-    const db = await seed("gbp", 1_000_000);
-    const row = await resolveWon(db, "gbp", 1_000_000);
-
-    // $500 * 1.2 = 600 GBP = 60,000 pence.
-    expect(row.resolvedFeeCents).toBe(60_000);
-    expect(row.resolvedFeeCents).toBeGreaterThan(DISPUTE_FEE_CAP_CENTS);
-    expect(row.resolvedFeeRate).toBe(1.2);
-    expect(row.resolvedFeeRateAt).toEqual(RESOLVED_AT);
   });
 });
 

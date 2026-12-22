@@ -110,7 +110,6 @@ describe("the cron failure alert", () => {
 
   it("a refused send returns its named outcome and never throws", async () => {
     const db = freshDb();
-    harness.db = db;
     const broken = {
       ...env(),
       EMAIL: {
