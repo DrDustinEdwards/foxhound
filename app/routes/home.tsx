@@ -133,6 +133,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 <ButtonLink to="/audit" className="fh-semibold" variant="primary" size="lg">
                   Run your free audit
                 </ButtonLink>
+                <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="secondary" size="lg">
+                  Install from Stripe
+                </ButtonLink>
                 <ButtonLink
                   to="/demos/recovery"
                   rel="nofollow"
