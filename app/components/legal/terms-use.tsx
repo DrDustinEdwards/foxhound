@@ -184,8 +184,8 @@ export const TERMS_USE: LegalSection[] = [
           You agree to provide current, complete, and accurate purchase and account information for
           all purchases made via the Services. You further agree to promptly update account and
           payment information, including email address, payment method, and payment card expiration
-          date, so that we can complete your transactions and contact you as needed. Sales tax will
-          be added to the price of purchases as deemed required by us. Each invoice is in the
+          date, so that we can complete your transactions and contact you as needed. Where the law
+          requires it, sales tax will be added to the price of purchases. Each invoice is in the
           currency of the payments and disputes it bills, so results in more than one currency are
           invoiced separately, one invoice per currency.
         </p>
