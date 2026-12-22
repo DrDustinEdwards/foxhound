@@ -279,7 +279,7 @@ describe("customer names and addresses never leave", () => {
 });
 
 describe("the settings reader", () => {
-  it("never returns the Slack webhook URL, only that one is configured", async () => {
+  it("never returns the Slack webhook URL (only that one is configured) or the brand voice samples", async () => {
     const { tokens } = await seed();
     const { isError, data, text } = await callTool(tokens[MINE], "foxhound_get_settings");
     expect(isError, text).toBe(false);
@@ -294,6 +294,11 @@ describe("the settings reader", () => {
     ]) {
       expect(text, leaked).not.toContain(leaked);
     }
+    // The brand voice comes back without the pasted sample emails.
+    const voice = data.brand_voice as Record<string, unknown>;
+    expect(voice.general).toBe("warm");
+    expect("samples" in voice).toBe(false);
+    expect(text).not.toContain("Zebulon");
   });
 
   it("intelligence_context round-trips: changing the industry leaves the other fields alone", async () => {
@@ -386,16 +391,6 @@ describe("text the field walk cannot see into", () => {
     expect((data.overview as { narrative: string }).narrative).toBe(
       `The lowest health score is cus_${MINE} at 12/100. Reach out to cus_${MINE} this week.`,
     );
-    expect(text).not.toContain("Zebulon");
-  });
-
-  it("foxhound_get_settings returns the brand voice without the pasted sample emails", async () => {
-    const { tokens } = await seed();
-    const { isError, data, text } = await callTool(tokens[MINE], "foxhound_get_settings");
-    expect(isError, text).toBe(false);
-    const voice = data.brand_voice as Record<string, unknown>;
-    expect(voice.general).toBe("warm");
-    expect("samples" in voice).toBe(false);
     expect(text).not.toContain("Zebulon");
   });
 });
