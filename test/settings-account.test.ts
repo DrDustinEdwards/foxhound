@@ -6,9 +6,7 @@ import { fileURLToPath } from "node:url";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
@@ -64,33 +62,15 @@ const EARLIEST = "acct_earliest";
 
 type Result = { data: Record<string, unknown>; init?: { status?: number } };
 
-/** The caller holds two accounts and is switched to the later one, so a reader
- *  that took the earliest membership fails instead of coincidentally agreeing. */
-function ctx(role: "owner" | "member" = "owner") {
-  return {
-    get(key: unknown) {
-      if (key === cloudflareContext)
-        return { env: harness.env as Env, ctx: {} as ExecutionContext };
-      if (key === authContext) {
-        return {
-          userId: "user_1",
-          userName: "Owner",
-          email: "owner@acme.test",
-          membership: { memberId: "m2", accountId: ACTIVE, accountName: "Acme Inc", role },
-          memberships: [
-            { memberId: "m1", accountId: EARLIEST, accountName: "Earliest Co", role: "owner" },
-            { memberId: "m2", accountId: ACTIVE, accountName: "Acme Inc", role },
-          ],
-          activeAccountId: ACTIVE,
-          isAdmin: false,
-          isDemo: false,
-          demoSignedIn: false,
-        };
-      }
-      throw new Error("unexpected context key");
-    },
-  } as never;
-}
+/** The caller holds two accounts and is switched to the later one. */
+const ctx = (role: "owner" | "member" = "owner") =>
+  merchantContext({
+    accountId: ACTIVE,
+    accountName: "Acme Inc",
+    role,
+    env: () => harness.env as Env,
+    other: [{ accountId: EARLIEST, accountName: "Earliest Co" }],
+  });
 
 /** The action's answer: a redirect Response or, for react-router's data(), its
  *  data and init. A redirect thrown instead of returned is caught as well. */

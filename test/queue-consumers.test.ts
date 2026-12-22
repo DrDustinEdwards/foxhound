@@ -59,8 +59,8 @@ describe("queue consumers", () => {
   });
 
   it("max_retries mirrors the constant that claims to mirror it", () => {
-    expect(
-      WRANGLER_CONSUMERS.find((c) => c.name === constants.AUDIT_QUEUE_NAME)?.maxRetries,
-    ).toBe(constants.AUDIT_QUEUE_MAX_RETRIES);
+    expect(WRANGLER_CONSUMERS.find((c) => c.name === constants.AUDIT_QUEUE_NAME)?.maxRetries).toBe(
+      constants.AUDIT_QUEUE_MAX_RETRIES,
+    );
   });
 });

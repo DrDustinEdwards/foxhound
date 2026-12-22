@@ -4,9 +4,7 @@ import { createRoutesStub } from "react-router";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // A key's scope comes from the session, never the form; a revoke is pinned to
@@ -55,31 +53,13 @@ function keyRows(accountId: string | null) {
   }[];
 }
 
-function ctxFor(isAdmin: boolean, role = "owner") {
-  return {
-    get(key: unknown) {
-      if (key === cloudflareContext) return { env: {} as Env, ctx: {} as ExecutionContext };
-      if (key === authContext) {
-        return {
-          userId: "user_1",
-          userName: "Owner",
-          email: "owner@acme.test",
-          membership: { memberId: "m2", accountId: ACCOUNT, accountName: "Acme", role },
-          // The active membership is second, so a reader taking the earliest fails.
-          memberships: [
-            { memberId: "m1", accountId: OTHER, accountName: "Other", role: "owner" },
-            { memberId: "m2", accountId: ACCOUNT, accountName: "Acme", role },
-          ],
-          activeAccountId: ACCOUNT,
-          isAdmin,
-          isDemo: false,
-          demoSignedIn: false,
-        };
-      }
-      throw new Error("unexpected context key");
-    },
-  } as unknown as Parameters<typeof action>[0]["context"];
-}
+const ctxFor = (isAdmin: boolean, role = "owner") =>
+  merchantContext({
+    accountId: ACCOUNT,
+    role,
+    isAdmin,
+    other: [{ accountId: OTHER, accountName: "Other" }],
+  });
 
 async function post(
   fields: Record<string, string>,

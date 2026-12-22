@@ -16,7 +16,6 @@ import {
 import { verifyEngagementToken } from "~/lib/engagement/token";
 import type { RetryReconciliationInput } from "~/lib/recovery/record-recovery";
 
-const now = new Date("2026-07-15T00:00:00.000Z");
 const env = {
   ENCRYPTION_KEY: "a".repeat(64),
   BETTER_AUTH_URL: "https://foxhound.example",

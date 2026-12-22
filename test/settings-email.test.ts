@@ -5,14 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authContext } from "~/lib/auth/context";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
-import {
-  CUSTOMER_EMAILS_TOGGLE_LABEL,
-  ONE_TIME_EMAILS_TOGGLE_LABEL,
-} from "~/lib/constants";
+import { CUSTOMER_EMAILS_TOGGLE_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
 
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 interface SentMessage {
@@ -107,25 +103,7 @@ function connectionRow(id: string) {
     .get(id) as { senderName: string | null; replyTo: string | null };
 }
 
-const ctx = {
-  get(key: unknown) {
-    if (key === cloudflareContext) return { env, ctx: {} as ExecutionContext };
-    if (key === authContext) {
-      return {
-        userId: "user_1",
-        userName: "Owner",
-        email: USER_EMAIL,
-        membership: { memberId: "m1", accountId: ACCOUNT, accountName: "Acme", role: "owner" },
-        memberships: [{ memberId: "m1", accountId: ACCOUNT, accountName: "Acme", role: "owner" }],
-        activeAccountId: ACCOUNT,
-        isAdmin: false,
-        isDemo: false,
-        demoSignedIn: false,
-      };
-    }
-    throw new Error("unexpected context key");
-  },
-} as unknown as Parameters<typeof action>[0]["context"];
+const ctx = merchantContext({ accountId: ACCOUNT, env: () => env });
 
 async function post(
   fields: Record<string, string>,

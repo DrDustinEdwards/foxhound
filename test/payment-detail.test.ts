@@ -6,10 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "~/db";
 import { accounts, failedPayments, recoverySteps, stripeConnections } from "~/db/schema";
 import { estimateCustomerLtvCents, getFailedPaymentDetail } from "~/lib/recovery/queries.server";
-import { authContext } from "~/lib/auth/context";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
 
 // /recovery/payments/:id on Foxhound's engine.
@@ -46,32 +45,8 @@ type LoaderData = Awaited<ReturnType<typeof route.loader>>;
 
 const ENV = { ENCRYPTION_KEY: "ab".repeat(32) } as Env;
 
-function contextFor(accountId: string): unknown {
-  return {
-    get(key: unknown) {
-      if (key === cloudflareContext) {
-        return {
-          env: ENV,
-          ctx: { waitUntil() {} } as unknown as ExecutionContext,
-        };
-      }
-      if (key === authContext) {
-        return {
-          userId: "u",
-          userName: "u",
-          email: "owner@alpha.test",
-          membership: { memberId: "m", accountId, accountName: "Alpha", role: "owner" },
-          memberships: [],
-          activeAccountId: accountId,
-          isAdmin: false,
-          isDemo: false,
-          demoSignedIn: false,
-        };
-      }
-      throw new Error("unexpected context key");
-    },
-  };
-}
+const contextFor = (accountId: string) =>
+  merchantContext({ accountId, accountName: "Alpha", env: ENV });
 
 let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
 let db: Db;
