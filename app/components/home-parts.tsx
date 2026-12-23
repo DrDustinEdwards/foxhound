@@ -79,23 +79,15 @@ export const H2 = "fh-home-h2 fh-section fh-semibold fh-text";
 
 export function HomeStats() {
   return (
-    <section className="fh-home-band-2">
-      <div className="fh-mk-wrap">
-        <div>
-          <div className="fh-mb-8 fh-center">
-            <h2 className={H2}>Failed payments in Stripe&apos;s numbers</h2>
-          </div>
-        </div>
+    <section className="fh-mk-band">
+      <div className="fh-mk-wrap fh-mk-ruled">
+        <h2 className={H2}>Failed payments in Stripe&apos;s numbers</h2>
         <div className="fh-home-grid-2">
           {STATS.map((item) => (
-            <div key={item.stat} className="fh-home-grid-3">
-              <div className="fh-home-col">
-                <div className="fh-mb-5 fh-mono fh-hero fh-semibold fh-tight fh-brand">
-                  {item.stat}
-                </div>
-                <p className="fh-home-text-2 fh-copy fh-soft">{item.body}</p>
-                <SourceLine href={item.href} name={citation(item.href)} />
-              </div>
+            <div key={item.stat}>
+              <div className="fh-hero fh-semibold fh-tight fh-text">{item.stat}</div>
+              <p className="fh-home-text-2 fh-copy fh-soft">{item.body}</p>
+              <SourceLine href={item.href} name={citation(item.href)} />
             </div>
           ))}
         </div>
@@ -107,10 +99,8 @@ export function HomeStats() {
 export function HomeComparison() {
   return (
     <section className="fh-mk-band">
-      <div className="fh-mk-wrap">
-        <div className="fh-mb-8 fh-center">
-          <h2 className={H2}>Stripe plus Foxhound</h2>
-        </div>
+      <div className="fh-mk-wrap fh-mk-ruled">
+        <h2 className={H2}>Stripe plus Foxhound</h2>
         <Table caption="What Stripe does and what Foxhound adds" captionHidden reflow>
           <thead>
             <tr>
@@ -146,36 +136,23 @@ export function HomeBlogStrip({
   blogPosts: { slug: string; title: string; tags: string[] }[];
 }) {
   return blogPosts.length > 0 ? (
-    <section className="fh-home-band-6">
-      <div className="fh-mk-wrap">
-        <div>
-          <div className="fh-home-row-3">
-            <h2 className="fh-copy fh-regular fh-soft">From the blog</h2>
-            <Link to="/blog" className="fh-mk-quiet-link fh-hover-group fh-caption fh-quiet">
-              All articles <Arrow />
-            </Link>
-          </div>
+    <section className="fh-mk-band">
+      <div className="fh-mk-wrap fh-mk-ruled">
+        <div className="fh-home-row-3">
+          <h2 className={H2}>From the blog</h2>
+          <Link to="/blog" className="fh-mk-quiet-link fh-hover-group fh-caption fh-quiet">
+            All articles <Arrow />
+          </Link>
         </div>
-        <div className="fh-home-grid-6">
+        <ul role="list" className="fh-mk-rows">
           {blogPosts.map((post) => (
-            <div key={post.slug} className="fh-home-grid-3">
-              <Link to={`/blog/${post.slug}`} className="fh-home-link-3 cap-panel">
-                <div className="cap-panel-body">
-                  <div className="cap-stack fh-home-block-14" data-gap="4">
-                    {post.tags[0] ? (
-                      <div className="fh-mono fh-tiny fh-quiet">
-                        {post.tags[0].replace(/-/g, " ")}
-                      </div>
-                    ) : null}
-                    <h3 className="fh-home-title-3 fh-item-title fh-medium fh-text">
-                      {post.title}
-                    </h3>
-                  </div>
-                </div>
+            <li key={post.slug}>
+              <Link to={`/blog/${post.slug}`} className="fh-item-title fh-medium fh-text">
+                {post.title}
               </Link>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   ) : null;
