@@ -116,7 +116,7 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
   const latest = mrrSeries[mrrSeries.length - 1];
 
   return (
-    <ConsolePage title="Dashboard">
+    <ConsolePage title="Overview">
       {!latest ? (
         // The card is a line and two sentences, not a heading, so it is a plain Capsomer panel body rather than Empty (whose title would be a heading).
         <div className="cap-panel">

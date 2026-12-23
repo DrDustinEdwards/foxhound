@@ -158,7 +158,7 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
 
   return (
     <ConsolePage
-      title="Dashboard"
+      title="Overview"
       actions={
         data.connection ? (
           <div className="fh-recovery-head-end">

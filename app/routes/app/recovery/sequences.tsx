@@ -97,7 +97,7 @@ function StepPerformanceChart({ chart }: { chart: StepPerformanceSummary["chart"
       src={STEP_PERFORMANCE_NOTE}
       gridlines="none"
       width={CHART_WIDTH}
-      draw={(width, fit) => drawStepPerformance(chart, width, fit)}
+      draw={(width) => drawStepPerformance(chart, width)}
     />
   );
 }
@@ -178,8 +178,8 @@ function StepCardView({ card }: { card: StepCard }) {
       }
     >
       <div className="fh-sequence-step-top">
-        <p className="cap-grow fh-truncate fh-tiny fh-quiet">{line}</p>
-        <div className="cap-keep">
+        {line !== null ? <p className="fh-sequence-subject fh-tiny fh-quiet">{line}</p> : null}
+        <div className="fh-sequence-figures">
           <StepFigures card={card} />
         </div>
       </div>

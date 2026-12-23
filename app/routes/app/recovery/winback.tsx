@@ -22,7 +22,8 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  [WINBACK_STATUS.ACTIVE]: "Active",
+  // The customer has canceled; what is active is the win-back sequence.
+  [WINBACK_STATUS.ACTIVE]: "Sequence active",
   [WINBACK_STATUS.REACTIVATED]: "Reactivated",
   [WINBACK_STATUS.EXHAUSTED]: "Exhausted",
   [WINBACK_STATUS.RESOLVED]: "Resolved",
@@ -59,12 +60,14 @@ export default function Winback({ loaderData }: Route.ComponentProps) {
                   <p className="fh-tiny fh-quiet">{seq.customerEmail}</p>
                 </td>
                 <td data-label="Plan" className="fh-quiet">
-                  {seq.planName ?? "-"}
-                  {seq.amountCents != null && seq.currency ? (
-                    <span className="fh-ml-3 fh-mono fh-text">
-                      {formatMoney(seq.amountCents, seq.currency)}
-                    </span>
-                  ) : null}
+                  <span className="fh-winback-plan">
+                    {seq.planName ?? "-"}
+                    {seq.amountCents != null && seq.currency ? (
+                      <span className="cap-keep fh-mono fh-text">
+                        {formatMoney(seq.amountCents, seq.currency)}
+                      </span>
+                    ) : null}
+                  </span>
                 </td>
                 <td data-label="Canceled" className="fh-quiet">
                   {formatDate(seq.createdAt, { style: "medium" }) ?? ""}

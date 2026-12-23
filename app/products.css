@@ -54,6 +54,21 @@
     --fs-h3: 0.9375rem;
     --text-size: var(--fs-body);
   }
+  /* The dashboard preview's three figures: columns under one hairline, not three boxes. */
+  .fh-product-figures {
+    display: grid;
+    gap: var(--space-5);
+    border-bottom: var(--line-w) solid var(--line);
+    padding-bottom: var(--space-5-5);
+  }
+  .fh-product-payments-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    border-bottom: var(--line-w) solid var(--line);
+    padding: var(--space-4) var(--space-5-5);
+  }
   .fh-product-price {
     display: grid;
     gap: var(--space-7);

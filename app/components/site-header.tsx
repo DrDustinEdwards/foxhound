@@ -84,7 +84,8 @@ export function merchantAccountMenu({
     detail: name ? email : undefined,
     groups: [
       {
-        label: businessName ?? undefined,
+        // The business heads the group only where it says more than the name above it.
+        label: businessName && businessName !== (name || email) ? businessName : undefined,
         links: rows.map((l) => ({ label: l.label, href: l.to, current: l === current })),
       },
       {

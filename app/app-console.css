@@ -155,9 +155,9 @@
   .fh-warnings-note {
     align-self: center;
   }
-  .fh-warnings-foot {
+  .fh-warnings-reason {
     padding-inline: var(--space-5);
-    padding-bottom: var(--space-5);
+    padding-top: var(--space-4);
   }
   .fh-recchart-grid {
     display: grid;

@@ -1,0 +1,68 @@
+/* Loaded on every page (root.tsx): the app shell and the product pages' previews of it draw status the same way. */
+@layer site {
+  /* Status pills: a small mark and a plain word, no lozenge. A filled circle in green for recovered and won, a filled square in red for failed and lost, and a gray word for everything else. The word always stays, so the shape and color are never the only signal. */
+  :is(.fh-app .cap-admin-main, .fh-preview) .cap-pill {
+    --_bg: transparent;
+    --_line: transparent;
+    --_fg: var(--muted);
+    --fh-mark: var(--dim);
+    min-block-size: 0px;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-family: inherit;
+    font-weight: var(--weight-regular, 400);
+    text-transform: none;
+  }
+  :is(.fh-app .cap-admin-main, .fh-preview) .cap-pill[data-tone="ok"] {
+    --_fg: var(--text);
+    --fh-mark: var(--ok);
+  }
+  :is(.fh-app .cap-admin-main, .fh-preview) .cap-pill[data-tone="crit"] {
+    --_fg: var(--text);
+    --fh-mark: var(--crit);
+  }
+  :is(.fh-app .cap-admin-main, .fh-preview) .cap-pill > :is(svg, .cap-pill-dot) {
+    color: var(--fh-mark);
+  }
+  :is(.fh-app .cap-admin-main, .fh-preview) .cap-pill > .cap-pill-dot {
+    background: var(--fh-mark);
+  }
+  .fh-app
+    .cap-admin-main
+    .cap-pill:is([data-tone="ok"], [data-tone="crit"]):not(:has(> svg, > .cap-pill-dot))::before {
+    content: "";
+    flex: none;
+    inline-size: 0.5em;
+    block-size: 0.5em;
+    border-radius: var(--radius-full);
+    background: var(--fh-mark);
+  }
+  :is(.fh-app .cap-admin-main, .fh-preview)
+    .cap-pill[data-tone="crit"]:not(:has(> svg, > .cap-pill-dot))::before {
+    border-radius: 0;
+  }
+
+  /* A static figure tile is a figure under an ink rule, the same as a figure panel: no box, no corner, no fill. Tiles you can press keep their edge. */
+  :is(.fh-app, .fh-preview) .cap-tile[data-variant="static"] {
+    --tile-pad: var(--space-4) 0;
+    --tile-radius: 0;
+    border-width: var(--line-w) 0 0;
+    border-color: var(--text);
+    background: none;
+    box-shadow: none;
+  }
+  /* A product page's preview sits in one frame; a panel inside it is a section under an ink rule, never a second box. */
+  .fh-preview .cap-feature-media .cap-panel {
+    border-width: var(--line-w) 0 0;
+    border-color: var(--text);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .fh-preview .cap-feature-media .cap-panel > * {
+    padding-inline: 0;
+  }
+}

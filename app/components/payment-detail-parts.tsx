@@ -60,16 +60,23 @@ export function PaymentActionBar({
   livemode: boolean;
 }) {
   const customerUrl = stripeCustomerUrl(failedPayment.stripeCustomerId, livemode);
-  // The demo shows every button but none acts: each keeps focus and points at the reason below.
+  // The demo shows every button but none acts: each keeps focus and points at the reason above.
   const demoDisabled = {
     type: "button",
     className: "cap-btn",
     "aria-disabled": true,
     "aria-describedby": demoReasonId,
-    title: DEMO_DISABLED_REASON,
   } as const;
   return (
-    <>
+    <div className={isDemo ? "fh-demo-actions" : undefined}>
+      {isDemo ? (
+        // Capsomer's disabled buttons keep focus and say why in visible text (button.md).
+        <p className="fh-payment-reason">
+          <span className="cap-btn-reason" id={demoReasonId}>
+            {DEMO_DISABLED_REASON}
+          </span>
+        </p>
+      ) : null}
       {actionsVisible ? (
         <div className="fh-payment-chips">
           {visibleActions.map((a) => {
@@ -123,15 +130,7 @@ export function PaymentActionBar({
           </>
         )}
       </div>
-      {isDemo ? (
-        // Capsomer's disabled buttons keep focus and say why in visible text (button.md), not only in a title.
-        <p className="fh-payment-pull">
-          <span className="cap-btn-reason" id={demoReasonId}>
-            {DEMO_DISABLED_REASON}
-          </span>
-        </p>
-      ) : null}
-    </>
+    </div>
   );
 }
 

@@ -26,7 +26,7 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/dashboard";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /console: the "Console" heading, the hero row of three platform figures, the four product tiles, then the needs-attention rows or "All clear. The platform is running." in a 1280px column. The numbers are Foxhound's engine: money per currency through groupSumByCurrency, and the recovery rate the one getRecoveryStats computes over every failure by the date it failed.
+// /console: the "Overview" heading, the hero row of three platform figures, the four product tiles, then the needs-attention rows or "All clear. The platform is running." in a 1280px column. The numbers are Foxhound's engine: money per currency through groupSumByCurrency, and the recovery rate the one getRecoveryStats computes over every failure by the date it failed.
 // Below sit two further sections: the four recovery stat cards and the free MRR analytics (PRICING.md: basic MRR analytics are free for every Recovery merchant, and this is the only page that shows them to an account without Intelligence).
 
 export const meta = noindexMeta("Console - Foxhound");
@@ -62,7 +62,7 @@ export default function Console({ loaderData }: Route.ComponentProps) {
   }));
 
   return (
-    <ConsolePage title="Console">
+    <ConsolePage title="Overview">
       <ConsoleHeroRow hero={consoleView.hero} currency={consoleView.currency} />
       <ConsoleTileRow tiles={consoleView.tiles} nowMs={nowMs} currency={consoleView.currency} />
       <ConsoleAttentionFeed rows={consoleView.attention} />
@@ -71,7 +71,9 @@ export default function Console({ loaderData }: Route.ComponentProps) {
         <StatTiles layout="grid" label="Recovery figures">
           <StaticStatTile
             label="Revenue recovered"
-            figure={formatAmounts(stats.revenueRecovered, { currency: consoleView.currency })}
+            figure={formatAmounts(stats.revenueRecovered, {
+              currency: consoleView.currency,
+            })}
           />
           <StaticStatTile
             label="Recovery rate"
@@ -94,7 +96,9 @@ export default function Console({ loaderData }: Route.ComponentProps) {
           />
           <StaticStatTile
             label="Fee owed"
-            figure={formatAmounts(stats.feeOwed, { currency: consoleView.currency })}
+            figure={formatAmounts(stats.feeOwed, {
+              currency: consoleView.currency,
+            })}
             detail={
               stats.feeOwed.length > 0 && stats.billableRevenue.length > 0
                 ? `${RECOVERY_FEE_LABEL} of ${formatAmounts(stats.billableRevenue)} recovered`

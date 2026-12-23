@@ -78,9 +78,13 @@
     flex-wrap: wrap;
     gap: var(--space-3-5);
   }
-  .fh-payment-pull {
-    margin-top: calc(-1 * var(--space-5));
-    margin-bottom: var(--space-6);
+  .fh-payment-reason {
+    margin-bottom: var(--space-4);
+  }
+  /* The demo's buttons that need a Stripe account: a solid edge and muted words, under one
+     line that says why (Capsomer's own disabled button is dashed). */
+  .fh-demo-actions .cap-btn[aria-disabled="true"] {
+    border-style: solid;
   }
   .fh-payment-tiles {
     margin-bottom: var(--space-5-5);
@@ -269,7 +273,17 @@
   }
   .fh-sequence-steps {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-5-5);
+  }
+  /* The whole subject, wrapped: on a phone it takes the row and the figures sit under it. */
+  .fh-sequence-subject {
+    flex: 1 1 16rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .fh-sequence-figures {
+    margin-inline-start: auto;
   }
   .fh-sequence-meta {
     display: inline-flex;
@@ -286,6 +300,12 @@
   }
   .fh-sequence-body {
     overflow-x: auto;
+  }
+  /* Plan and price on one line: a long plan name wraps inside itself, the price never drops. */
+  .fh-winback-plan {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-3);
   }
   .fh-winback-cell {
     display: flex;
