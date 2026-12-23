@@ -61,7 +61,7 @@ export function DashboardPreview({ preview }: { preview: IntelligencePreview }) 
     <div className="fh-intelprev-col">
       <div className="fh-intelprev-block fh-tiles-preview">
         <StatTiles layout="grid" label="MRR figures">
-          <StaticStatTile label="MRR" tone="accent" figure={dashboard.mrr} />
+          <StaticStatTile label="MRR" figure={dashboard.mrr} />
           <StaticStatTile
             label="Day-over-day"
             tone={

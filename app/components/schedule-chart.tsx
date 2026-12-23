@@ -11,7 +11,8 @@ const HOURS = [
 ].sort((a, b) => a - b);
 
 const tick = (hours: number) => (hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`);
-const spoken = (hours: number) => (hours < 24 ? `${hours} hours` : `day ${Math.round(hours / 24)}`);
+const spoken = (hours: number) =>
+  hours < 24 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : `day ${Math.round(hours / 24)}`;
 
 export function ScheduleChart() {
   return (

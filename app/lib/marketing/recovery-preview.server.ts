@@ -3,7 +3,7 @@ import { isBillableRecoveryRow } from "~/lib/billing/billable-predicates";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { DAY_MS, type DeclineCategory, RECOVERY_MATURITY_MS } from "~/lib/constants";
-import { recoveryRateBand, recoveryRateTone } from "~/lib/dashboard/recovery-rate";
+import { recoveryRateBand } from "~/lib/dashboard/recovery-rate";
 import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
 import { roiColumn } from "~/lib/dashboard/recovery-dashboard";
 import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
@@ -132,7 +132,6 @@ function buildRecoveryPreview(now: Date): RecoveryPreview {
       ),
       ratePct,
       rateBand: recoveryRateBand(ratePct),
-      rateTone: ratePct === null ? null : recoveryRateTone(ratePct),
     },
     roi: {
       feePct: RECOVERY_FEE_PERCENT,

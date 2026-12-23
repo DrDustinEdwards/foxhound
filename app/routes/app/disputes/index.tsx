@@ -52,7 +52,7 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /disputes: the "Dashboard" head, the stat cards (shown on the empty state too), then the empty card or the table, then the sync control, in a 1280px column. The status column uses plain words where one is true (disputeListStatus); the cards include "Submitted by Foxhound" and Win rate; "Fees owed" counts only fees still owed.
+// /disputes: the "Overview" head, the stat cards (shown on the empty state too), then the empty card or the table, then the sync control, in a 1280px column. The status column uses plain words where one is true (disputeListStatus); the cards include "Submitted by Foxhound" and Win rate; "Fees owed" counts only fees still owed.
 // The loader is read-only, billing records included. The writes are the manual import action and the early fraud warning section's Refund and Dismiss (app/lib/disputes/fraud-warnings.server.ts). That section shows only for an account that has had a warning, below the disputes table.
 
 export const meta = noindexMeta("Disputes - Foxhound");
@@ -167,7 +167,7 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
   const hasEvidence = new Set(withEvidence);
 
   return (
-    <ConsolePage title="Dashboard">
+    <ConsolePage title="Overview">
       <div className="fh-disputes-tiles">
         <StatTiles layout="grid" label="Dispute figures">
           <StaticStatTile size="lg" label="Open disputes" figure={String(stats.openCount)} />

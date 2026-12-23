@@ -41,6 +41,8 @@ import "capsomer/button.css";
 import "capsomer/route-splash.css";
 import "capsomer/time.css";
 import "~/app-pages.css";
+import "~/app-look.css";
+import "~/flat-status.css";
 import "~/app-console.css";
 import "~/app-audit-disputes.css";
 import "~/app-intelligence.css";
@@ -253,9 +255,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const pageName =
     routePageName(useMatches()) ??
     (currentPage
-      ? currentPage.label === "Overview"
-        ? `${activeProduct.label} overview`
-        : currentPage.label
+      ? currentPage.label
       : nav.isPlatformPage
         ? (platformPage?.label ?? "Foxhound")
         : activeProduct.label);
@@ -375,7 +375,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   </ButtonLink>
                 )}
                 <ButtonLink href="/demo/exit" size="sm">
-                  {demoSignedIn ? "Exit demo, return to your account" : "Exit demo"}
+                  Exit demo
                 </ButtonLink>
               </>
             }

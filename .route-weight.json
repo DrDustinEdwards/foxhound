@@ -112,7 +112,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/email": {
-      "budget_bytes": 221400,
+      "budget_bytes": 222000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/hub": {

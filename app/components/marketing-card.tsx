@@ -8,7 +8,7 @@ export function ConnectStripeAction() {
   return (
     <div className="fh-density" data-density="comfortable">
       <ButtonLink to="/connect" className={CTA_BUTTON} variant="primary" size="lg">
-        Connect Stripe, it is free
+        Connect Stripe free
       </ButtonLink>
     </div>
   );

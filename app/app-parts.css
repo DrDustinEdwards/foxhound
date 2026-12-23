@@ -292,12 +292,6 @@
   .fh-recprev-block-2 {
     padding-bottom: var(--space-3);
   }
-  .fh-recprev-row {
-    margin-bottom: var(--space-3);
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
   .fh-recprev-text-2 {
     letter-spacing: -0.5px;
   }

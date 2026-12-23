@@ -1,5 +1,4 @@
 import { barChart } from "enarratio/lite/bar";
-import type { ChartFit } from "capsomer/react/chart-frame";
 import { EMAIL_ENGAGEMENT_WINDOW_DAYS } from "~/lib/constants";
 
 import type { StepPerformancePoint } from "./sequence-performance";
@@ -23,7 +22,11 @@ function stepPerformanceRows(chart: readonly StepPerformancePoint[]): StepPerfor
   return chart.flatMap((c) => [
     { Step: c.label, series: "Open rate" as const, rate: c.openRatePct },
     { Step: c.label, series: "Click rate" as const, rate: c.clickRatePct },
-    { Step: c.label, series: "Recovery rate" as const, rate: c.recoveryRatePct },
+    {
+      Step: c.label,
+      series: "Recovery rate" as const,
+      rate: c.recoveryRatePct,
+    },
   ]);
 }
 
@@ -36,16 +39,10 @@ function stepPerformanceAlt(chart: readonly StepPerformancePoint[]): string {
   return `Open, click and recovery rate for each recovery email step: ${parts.join("; ")}.`;
 }
 
-const CHART_HEIGHT = 220;
-// About the width of the longest step name ("Revocation email") at the axis's text size.
-const X_LABEL_WIDTH = 110;
-
-/** The step performance chart at a width: Open, Click and Recovery rate per step, grouped. */
-export function drawStepPerformance(
-  chart: readonly StepPerformancePoint[],
-  width: number,
-  fit: ChartFit = {},
-): string {
+/** The step performance chart at a width: Open, Click and Recovery rate per step, grouped.
+ *  Bars run sideways so every step keeps its name at any width, and the height follows the
+ *  number of steps, not the frame's shape (so it takes no ChartFit). */
+export function drawStepPerformance(chart: readonly StepPerformancePoint[], width: number): string {
   return barChart({
     title: "Step performance",
     data: stepPerformanceRows(chart),
@@ -54,6 +51,7 @@ export function drawStepPerformance(
     y: "rate",
     series: "series",
     layout: "grouped",
+    orientation: "horizontal",
     seriesDomain: STEP_PERFORMANCE_SERIES,
     colors: {
       "Open rate": "var(--green)",
@@ -63,11 +61,9 @@ export function drawStepPerformance(
     xLabel: null,
     yLabel: "Rate (%)",
     formatValue: (v) => `${v}%`,
-    maxXTicks: Math.max(2, Math.floor(width / X_LABEL_WIDTH)),
     alt: stepPerformanceAlt(chart),
     hoverTitles: false,
     width,
-    height: CHART_HEIGHT,
-    ...fit,
+    height: 64 + chart.length * 48,
   });
 }

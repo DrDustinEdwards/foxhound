@@ -49,7 +49,7 @@ const SIDE_WIDTH = 440;
 // Charts are 180px (rate, timing), 160px (email) and 120px (revenue) tall with their axes inside; Enarratio keeps part of the height for its axes, so each is drawn a little taller.
 const RATE_HEIGHT = 220;
 const TIMING_HEIGHT = 220;
-const EMAIL_HEIGHT = 240;
+const EMAIL_HEIGHT = 340;
 const REVENUE_HEIGHT = 180;
 
 const pctText = (v: number) => `${v}%`;
@@ -227,24 +227,29 @@ export function EmailCategoryChart({ w }: { w: RecoveryDashboardWindow }) {
       title={title}
       gridlines="none"
       width={SIDE_WIDTH}
-      draw={drawWith(barChart, {
-        title,
-        source: { name: "Foxhound recovery emails" },
-        data: rows,
-        x: "Category" as const,
-        y: "rate" as const,
-        series: "series" as const,
-        layout: "grouped" as const,
-        orientation: "horizontal" as const,
-        seriesDomain: ["Open rate", "Click rate"],
-        colors: { "Open rate": "var(--green)", "Click rate": "var(--blue)" },
-        xLabel: null,
-        yLabel: "Rate (%)",
-        formatValue: pctText,
-        alt: emailCategoryAlt(w.emailCategoryPerformance),
-        hoverTitles: false,
-        height: EMAIL_HEIGHT,
-      })}
+      // Sideways bars keep this height at every width: a frame-fitted height squeezes the
+      // six rows until two-line names overlap.
+      draw={(width) =>
+        barChart({
+          title,
+          source: { name: "Foxhound recovery emails" },
+          data: rows,
+          x: "Category" as const,
+          y: "rate" as const,
+          series: "series" as const,
+          layout: "grouped" as const,
+          orientation: "horizontal" as const,
+          seriesDomain: ["Open rate", "Click rate"],
+          colors: { "Open rate": "var(--green)", "Click rate": "var(--blue)" },
+          xLabel: null,
+          yLabel: "Rate (%)",
+          formatValue: pctText,
+          alt: emailCategoryAlt(w.emailCategoryPerformance),
+          hoverTitles: false,
+          width,
+          height: EMAIL_HEIGHT,
+        })
+      }
     />
   );
 }
@@ -256,7 +261,10 @@ export function RecoveryTimingChart({ w }: { w: RecoveryDashboardWindow }) {
     return <ChartPanel title={title} empty={{ reason: "No recoveries yet." }} />;
   }
   // The counts are not drawn; each bar's share is, against a % axis.
-  const rows = w.recoveryTimingBuckets.map((b) => ({ Bucket: b.dayBucket, share: b.percentage }));
+  const rows = w.recoveryTimingBuckets.map((b) => ({
+    Bucket: b.dayBucket,
+    share: b.percentage,
+  }));
   return (
     <ChartPanel
       title={title}

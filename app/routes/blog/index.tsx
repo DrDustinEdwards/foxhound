@@ -19,7 +19,6 @@ import {
   type BlogPostSummary,
 } from "~/lib/blog/queries.server";
 import { SECTIONS, type BlogSectionConfig } from "~/lib/blog/sections";
-import { BLOG_COVER_FALLBACK_CSS } from "~/lib/http/inline-styles";
 import { siteUrl } from "~/lib/seo/jsonld";
 
 import "capsomer/button.css";
@@ -118,7 +117,7 @@ function BlogHero({
 }) {
   return (
     <section>
-      <div className="fh-blog-grid">
+      <div className="fh-blog-grid" data-cover={cover ? "" : undefined}>
         <div>
           <h2 className="fh-blog-title fh-bold fh-text">
             <Link to={`/blog/${post.slug}`} className="fh-blog-link-3 fh-text">
@@ -158,39 +157,7 @@ function BlogHero({
           <Link to={`/blog/${post.slug}`} className="fh-blog-link-4 fh-line">
             <Picture attrs={cover.picture} alt={cover.alt} priority className="fh-mk-cover" />
           </Link>
-        ) : (
-          <div className="fh-blog-block-5">
-            {/* The hand-drawn cover fallback, on Capsomer's --ground and --accent-text, which follow the theme. */}
-            <svg
-              width="100%"
-              height="100%"
-              viewBox="0 0 560 315"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-              preserveAspectRatio="xMidYMid slice"
-            >
-              <style>{BLOG_COVER_FALLBACK_CSS}</style>
-              <rect width="560" height="315" className="dz-base" />
-              <polygon points="0,0    90,0   0,160" className="dz-band" />
-              <polygon points="100,0  130,0  80,315   0,315  0,190" className="dz-band" />
-              <polygon points="160,0  230,0  175,315  100,315" className="dz-band" />
-              <polygon points="248,0  262,0  210,315  198,315" className="dz-band" />
-              <polygon points="295,0  345,0  295,315  228,315" className="dz-band" />
-              <polygon points="368,0  392,0  350,315  328,315" className="dz-band" />
-              <polygon points="430,0  500,0  462,315  378,315" className="dz-band" />
-              <polygon points="520,0  535,0  500,315  488,315" className="dz-band" />
-              <polygon points="548,0  560,0  560,40  528,315  515,315" className="dz-band" />
-              <polygon points="0,0    80,0   0,30" className="dz-base" />
-              <polygon points="0,60   260,0  320,0   0,160" className="dz-base" />
-              <polygon points="0,178  295,0  312,0   0,195" className="dz-base" />
-              <polygon points="0,230  380,0  430,0   40,315  0,315" className="dz-base" />
-              <polygon points="60,315  460,0  540,0   170,315" className="dz-base" />
-              <polygon points="192,315 540,20 555,0   560,0  560,18  218,315" className="dz-base" />
-              <polygon points="270,315 560,80 560,190 400,315" className="dz-base" />
-              <polygon points="445,315 560,240 560,268 468,315" className="dz-base" />
-            </svg>
-          </div>
-        )}
+        ) : null}
       </div>
     </section>
   );
@@ -220,7 +187,7 @@ function BlogLatestStrip({ posts }: { posts: BlogPostSummary[] }) {
     <section className="fh-mk-wide">
       <div className="fh-mk-ruled">
         <h2 className="fh-section fh-semibold fh-text">Latest</h2>
-        <PostRows posts={posts} />
+        <PostRows posts={posts} tags />
       </div>
     </section>
   );

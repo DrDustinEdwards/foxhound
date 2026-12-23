@@ -1,3 +1,4 @@
+import "~/flat-status.css";
 import { FeatureBlock, Features } from "capsomer/react/feature";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { ProcessSteps } from "capsomer/react/process";
@@ -109,7 +110,7 @@ function FeatureBlocks({
   blocks: ProductFeatureBlock[];
 }) {
   return (
-    <section className="fh-mk-band fh-product-features speakable-features">
+    <section className="fh-mk-band fh-product-features fh-preview speakable-features">
       <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
         <SectionLabel>{sectionLabel}</SectionLabel>
         <Features>

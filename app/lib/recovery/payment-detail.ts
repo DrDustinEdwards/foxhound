@@ -156,5 +156,5 @@ export const MANUAL_ACTIONS = [
 export const BACK_LINK_REAL = { href: "/recovery/dashboard", label: "Back to dashboard" };
 export const BACK_LINK_DEMO = { href: "/recovery/payments", label: "Back to payments" };
 
-/** The demo title on every control that needs a Stripe account. */
-export const DEMO_DISABLED_REASON = "Connect Stripe to use this";
+/** The one line above the demo's controls that need a Stripe account. */
+export const DEMO_DISABLED_REASON = "Connect Stripe to use these.";

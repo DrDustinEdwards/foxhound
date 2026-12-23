@@ -1,0 +1,141 @@
+/* The signed-in app's look, so it reads as the same product as the public site: ink, white and grays, hairline rules, flush left, amber only on things you press. Every rule is scoped to .fh-app (the app shell's wrapper) and restyles Capsomer's and Enarratio's parts in one place, so no page carries its own version. Loaded by the app shell. */
+@layer site {
+  /* Panels: a section under an ink rule, not a card. No shadow, no corner, no fill, no side edges; the body sits flush left under the rule. */
+  .fh-app .cap-admin-main .cap-panel {
+    --pad-card: 0px;
+    --card-shadow: none;
+    border: 0;
+    border-block-start: var(--line-w) solid var(--text);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .fh-app .cap-admin-main a.cap-panel:is(:hover, [data-force="hover"]) {
+    border-color: var(--text);
+    translate: none;
+  }
+  .fh-app .cap-admin-main .cap-panel-head {
+    padding-block: var(--space-3) 0;
+    background: none;
+  }
+  .fh-app .cap-admin-main .cap-panel-head :is(h2, h3) {
+    color: var(--muted);
+    font-size: var(--fs-detail);
+    font-weight: var(--weight-semibold);
+  }
+  .fh-app .cap-admin-main .cap-panel-foot {
+    background: none;
+  }
+  /* A row of figures (StatPanel after StatPanel): each figure under its rule, a hairline between neighbors. The hairline is drawn in the gap before each figure, and the row clips the one before the first column. */
+  .fh-app .cap-admin-main :has(> .cap-panel[data-size="sm"] ~ .cap-panel[data-size="sm"]) {
+    overflow: clip;
+  }
+  .fh-app .cap-admin-main .cap-panel[data-size="sm"] {
+    position: relative;
+    overflow: visible;
+  }
+  .fh-app .cap-admin-main .cap-panel[data-size="sm"] ~ .cap-panel[data-size="sm"]::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--space-3) 0;
+    inset-inline-start: calc(var(--space-4) / -2);
+    border-inline-start: var(--line-w) solid var(--line);
+  }
+
+  /* The demo bar: a gray strip with a hairline, the words at the left and the ways out at the right. */
+  .fh-app .cap-mode-banner[data-mode="demo"] {
+    --tone: var(--line);
+    --tone-soft: var(--sunken);
+    justify-content: space-between;
+    text-align: start;
+  }
+  /* On a phone it is one row: the words are cut to fit and the buttons keep their size. */
+  @media (width < 48rem) {
+    .fh-app .cap-mode-banner[data-mode="demo"] {
+      flex-wrap: nowrap;
+      gap: var(--space-3);
+      padding-block: var(--space-1);
+    }
+    .fh-app .cap-mode-banner[data-mode="demo"] .cap-mode-banner-text {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .fh-app .cap-mode-banner[data-mode="demo"] .cap-mode-banner-actions {
+      flex: none;
+      flex-wrap: nowrap;
+      gap: var(--space-2);
+    }
+  }
+  /* The demo mark in the page bar: a gray word, not an amber box. */
+  .fh-app .fh-demo-badge {
+    border-color: var(--line-strong, var(--line));
+    border-radius: 0;
+    color: var(--muted);
+  }
+
+  /* The phone's bottom bar: the current tab is ink under an ink rule along the bar's top edge. No tinted pill behind the icon. */
+  .fh-app .cap-site-tabs a {
+    border-radius: 0;
+  }
+  .fh-app .cap-site-tabs a[aria-current="page"] {
+    color: var(--text);
+    font-weight: var(--weight-bold, 700);
+  }
+  .fh-app .cap-site-tabs a[aria-current="page"] svg {
+    background: none;
+  }
+  .fh-app .cap-site-tabs a[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(-1 * (var(--space-2) + var(--line-w)));
+    inset-inline: 0;
+    block-size: var(--line-w-thick);
+    background: var(--text);
+  }
+
+  /* A rate near its target is ink with its words beside it; amber is for things to press. */
+  .fh-app .fh-caution {
+    color: var(--text);
+  }
+  /* On a phone the page's name comes first, flush left; the range picker and the connection lines sit under it, also flush left. */
+  @media (width < 48rem) {
+    .fh-app .cap-page-head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .fh-app .cap-page-head-actions,
+    .fh-app .cap-page-head-actions > div {
+      align-items: flex-start;
+      justify-content: flex-start;
+      text-align: start;
+    }
+  }
+}
+
+/* Enarratio's stylesheet is outside the layers, so these are too. The chart's Sound and Download controls stay (they are how a chart is heard and taken away) as quiet words at the chart's right, not a row of boxed buttons. */
+.fh-app .enarratio-controls {
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin-block: 0 var(--space-2);
+}
+.fh-app .enarratio-controls > button,
+.fh-app .enarratio-controls > details > summary {
+  min-height: var(--space-6);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+}
+.fh-app .enarratio-controls > button:hover,
+.fh-app .enarratio-controls > details > summary:hover,
+.fh-app .enarratio-controls > details[open] > summary,
+.fh-app .enarratio-controls > button[aria-pressed="true"] {
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
