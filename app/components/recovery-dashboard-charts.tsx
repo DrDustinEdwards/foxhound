@@ -24,6 +24,7 @@ import { formatAmounts } from "~/lib/money/totals";
 import type { DailyRatePoint } from "~/lib/dashboard/recovery-window";
 import { formatMoney, fromMajorUnits } from "@dustinedwards/site-runtime/money";
 import { markup } from "capsomer/behavior/trusted-html";
+import { DeclineMark, declineKey } from "~/components/tone-pills";
 
 // Here, beside its only chart, so the shared recovery-dashboard module
 // (the payments list loads it) does not pull in chart-frame.
@@ -178,7 +179,8 @@ export function DeclineBreakdown({ w }: { w: RecoveryDashboardWindow }) {
             <Meter
               as="li"
               key={row.category}
-              label={row.label}
+              className={`fh-meter-${declineKey(row.category)}`}
+              label={<DeclineMark category={row.category}>{row.label}</DeclineMark>}
               size="sm"
               value={row.pct}
               max={100}

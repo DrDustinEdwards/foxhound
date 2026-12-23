@@ -37,7 +37,7 @@
    Foxhound's site parts still win. The forced-colors ring below stays unlayered, so it wins everywhere. */
 @import "capsomer/focus.css";
 
-/* Foxhound's own colors, the ones Capsomer's foxhound site entry does not carry; every other color is a Capsomer token. The chrome (header band, footer, error page bar) is dark in both modes, so its values are set once. --green, --red, --orange and --blue are chart and figure hues; --purple is reserved for Stripe Connect and win-back attribution (DESIGN.md). */
+/* Foxhound's own colors, the ones Capsomer's foxhound site entry does not carry; every other color is a Capsomer token. The chrome (header band, footer, error page bar) is dark in both modes, so its values are set once. --green, --red, --orange and --blue are chart and figure hues; each decline type has one of them everywhere it is named (soft blue, network purple, expired orange, fraud red, revoked pink; unclassified is the muted gray). */
 :root,
 :root[data-theme="dark"] {
   --chrome: #1a1c18;
@@ -55,6 +55,7 @@
   --orange: #f97316;
   --blue: #6c93ef;
   --purple: #a78bfa;
+  --pink: #e879a8;
   --purple-bg: #0f091f;
 }
 :root[data-theme="light"] {
@@ -65,6 +66,7 @@
   --orange: #c45c00;
   --blue: #0d3fb5;
   --purple: #6d4ed0;
+  --pink: #b0206a;
   --purple-bg: #ece6ff;
 }
 

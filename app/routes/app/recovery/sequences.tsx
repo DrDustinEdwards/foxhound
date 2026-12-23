@@ -34,6 +34,7 @@ import { StatPanel } from "~/components/stat-panel";
 import type { Route } from "./+types/sequences";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { markup } from "capsomer/behavior/trusted-html";
+import { DeclineMark } from "~/components/tone-pills";
 
 // /recovery/sequence: the sections are Capsomer's parts, the chart is Enarratio's, and the numbers and categories are Foxhound's engine (RECOVERY_SCHEDULES, six categories, silent retry first).
 
@@ -201,7 +202,9 @@ function CategorySectionView({ section }: { section: CategorySection }) {
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className="fh-mb-2-5">
-        <Pill variant="outline">{SEQUENCE_CATEGORY_NAMES[section.category]}</Pill>
+        <DeclineMark category={section.category}>
+          {SEQUENCE_CATEGORY_NAMES[section.category]}
+        </DeclineMark>
       </h2>
       <p className="fh-mb-4 fh-small fh-quiet">
         {SEQUENCE_CATEGORY_DESCRIPTIONS[section.category]}

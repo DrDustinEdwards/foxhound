@@ -33,6 +33,7 @@ import {
 import type { Route } from "./+types/index";
 import "~/reference.css";
 import "~/site-header.css";
+import { DeclineMark } from "~/components/tone-pills";
 
 // The decline-code reference library hub. Cards are grouped by classification category in CATEGORY_ORDER, because the category is what decides recovery behavior (app/lib/recovery/decline.ts).
 
@@ -127,7 +128,11 @@ export default function DeclineCodesIndex() {
               hidden={shown.length === 0}
             >
               <div className="fh-codes-row">
-                <h2 className="fh-title fh-medium fh-text">{CATEGORY_LABEL[group.category]}</h2>
+                <h2 className="fh-title fh-medium fh-text">
+                  <DeclineMark category={group.category}>
+                    {CATEGORY_LABEL[group.category]}
+                  </DeclineMark>
+                </h2>
                 <Pill {...BADGE_PILL[categoryBadgeTone(group.category)]}>
                   {CATEGORY_STATUS_LABEL[group.category]}
                 </Pill>

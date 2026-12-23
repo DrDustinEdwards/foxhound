@@ -6,7 +6,7 @@ import { Link } from "capsomer/react/link";
 import "capsomer/step-indicator.css";
 
 import { FailedPaymentsHead } from "~/components/recovery-dashboard-payments";
-import { CategoryPill, StepChip } from "~/components/tone-pills";
+import { DeclineMark, StepChip } from "~/components/tone-pills";
 import type { DeclineCategory } from "~/lib/constants";
 import type { RecoveryRateTone } from "~/lib/dashboard/recovery-rate";
 import type { PreviewPaymentRow, RecoveryPreview } from "~/lib/marketing/recovery-preview";
@@ -37,7 +37,11 @@ export function SequenceSteps({ category }: { category: DeclineCategory }) {
             {label}: {count}
           </div>
           <div className="cap-steps fh-recprev-block-2" data-variant="inline">
-            <ol aria-label={`${label} sequence, ${count}`} className="cap-steps-list">
+            <ol
+              aria-label={`${label} sequence, ${count}`}
+              className="cap-steps-list"
+              data-decline={category}
+            >
               {steps.map((step) => (
                 <li key={step.stepType} className="cap-step">
                   <StepChip
@@ -58,9 +62,9 @@ export function CategorySequencePreview() {
   return (
     <div className="cap-stack fh-p-5-5" data-gap="5">
       {CATEGORIES.map((category) => (
-        <div key={category} data-category={category}>
+        <div key={category} data-category={category} data-decline={category}>
           <div className="fh-recprev-row">
-            <CategoryPill category={category} />
+            <DeclineMark category={category} />
             <span className="fh-mono fh-small fh-quiet">
               {DECLINE_CATEGORY_LABELS[category]} sequence
             </span>
@@ -235,10 +239,10 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
                       <div className="fh-truncate fh-tiny fh-quiet">{row.email}</div>
                     ) : null}
                   </div>
-                  <span className="fh-nowrap fh-mono fh-small fh-brand">{row.amount}</span>
+                  <span className="fh-nowrap fh-mono fh-small">{row.amount}</span>
                 </div>
                 <div className="cap-cluster" data-gap="3">
-                  <CategoryPill category={row.category} />
+                  <DeclineMark category={row.category} />
                   <StatusPill row={row} />
                 </div>
               </li>
@@ -263,10 +267,10 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
                       ) : null}
                     </th>
                     <td data-label="Amount" className="fh-nowrap">
-                      <span className="fh-mono fh-small fh-brand">{row.amount}</span>
+                      <span className="fh-mono fh-small">{row.amount}</span>
                     </td>
                     <td data-label="Decline">
-                      <CategoryPill category={row.category} />
+                      <DeclineMark category={row.category} />
                       {row.declineCode ? (
                         <div className="fh-mt-2 fh-mono fh-tiny fh-quiet">{row.declineCode}</div>
                       ) : null}
@@ -278,7 +282,7 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
                         {row.stepsDone}/{row.stepsTotal}
                       </span>
                       {row.nextStep ? (
-                        <div className="fh-mt-1 fh-tiny fh-brand">Next: {row.nextStep}</div>
+                        <div className="fh-mt-1 fh-tiny fh-quiet">Next: {row.nextStep}</div>
                       ) : null}
                     </td>
                     <td data-label="Status">
