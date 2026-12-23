@@ -19,29 +19,34 @@ export function securitySection(): FeatureSection {
         description:
           "D1 has no row-level security, so every query helper takes the account as a required first argument. No query for your data can reach another account's.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "AES-256-GCM encryption",
         description:
           "All stored Stripe access tokens encrypted at rest. Decrypted only in memory when used.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Stripe webhook verification",
         description:
           "All incoming Stripe webhooks verified with constructEventAsync signature verification. Stripe's default replay window enforced.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Admin double-gate",
         description:
           "Admin needs Cloudflare Access and an address on the admin list. The admin connector asks the admin API again on every call.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Rate limiting",
         description: "Durable Object rate limiting on the audit, sign-in, and the MCP endpoint.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "CAN-SPAM compliance",
@@ -59,11 +64,13 @@ export function securitySection(): FeatureSection {
         name: "CVD accessibility",
         description: "Status is never color alone: every status badge carries its word.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Disposable email blocklist",
         description: "Disposable email domains blocked at signup.",
         product: "Platform",
+        internal: true,
       },
     ],
   };

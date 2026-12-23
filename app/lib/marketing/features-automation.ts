@@ -28,17 +28,20 @@ export function automationSection({
         name: `Recovery processing every ${tick} minutes`,
         description: `Picks due recovery steps and executes them every ${tick} minutes.`,
         product: "Recovery",
+        internal: true,
       },
       {
         // Foxhound's dispute-reminders job rides the tick and runs auto-submit for accounts that turned it on; there is no clean-up job.
         name: `Dispute processing every ${tick} minutes`,
         description: `Checks dispute deadlines, fires reminders, and auto-submits evidence when you have turned it on, every ${tick} minutes.`,
         product: "Disputes",
+        internal: true,
       },
       {
         name: `Win-back processing every ${tick} minutes`,
         description: `Executes win-back email steps on schedule, checked every ${tick} minutes.`,
         product: "Recovery",
+        internal: true,
       },
       {
         name: "New card, charged right away",

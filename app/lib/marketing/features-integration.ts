@@ -26,11 +26,13 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
         description:
           "Handles failed and paid invoices, failed, succeeded and canceled one-time payments (payment_intent.payment_failed, payment_intent.succeeded and payment_intent.canceled), subscription cancellations, refunds, disputes, early fraud warnings, and card updates Stripe makes automatically.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Email delivery",
         description: `Email goes out through Cloudflare Email Service${OWN_DOMAIN_SENDING_OPEN ? ", or through Amazon SES for a merchant sending from its own verified domain" : ""}, behind one send module. Bounces and spam complaints go straight onto the suppression list.`,
         product: "Platform",
+        internal: true,
       },
       {
         name: "MCP Merchant connector",
@@ -48,17 +50,20 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
         description:
           "Claude Sonnet writes recovery emails and dispute evidence. Claude Haiku writes audit summaries.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Cloudflare D1",
         description:
           "The database, reached through Workers bindings. Every query for your data is scoped to your account.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Cloudflare Workers",
         description: "One Worker serves the site, the app, the crons, and the email queue.",
         product: "Platform",
+        internal: true,
       },
     ],
   };

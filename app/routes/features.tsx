@@ -14,7 +14,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { FEATURE_FILTER_CSS } from "~/lib/http/inline-styles";
 import {
   FEATURES_META_DESCRIPTION,
-  featureSections,
+  publicSections,
   healthBandExampleScores,
   healthBandSentence,
   type FeatureFilterValue,
@@ -82,7 +82,7 @@ function productCounts(features: { product: string }[]): Record<string, number> 
 
 export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
   const { facts } = loaderData;
-  const sections = useMemo(() => featureSections(facts), [facts]);
+  const sections = useMemo(() => publicSections(facts), [facts]);
   const [filter, setFilter] = useState<FeatureFilterValue>("All");
   const all = sections.flatMap((s) => s.features);
   const shown = filter === "All" ? all.length : all.filter((f) => f.product === filter).length;

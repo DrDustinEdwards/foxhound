@@ -168,6 +168,7 @@ export default [
         route("audit-log", "./routes/admin/audit-log.tsx"),
       ]),
       // No Blog page: Carrel writes posts through its site adapter (app/lib/carrel/adapter.server.ts).
+      route("features", "./routes/admin/features.tsx"),
       route("staged", "./routes/admin/staged.tsx"),
       // View as merchant (read-only): POST starts a 30-minute view and lands in the merchant's app; Stop, linked from the app's banner, ends it. Both behind Access like every /admin route.
       route("view-as", "./routes/admin/view-as.ts"),

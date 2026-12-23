@@ -70,6 +70,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
         name: "Send retry with backoff",
         description: `Up to ${SEND_MAX_ATTEMPTS} send attempts, backing off ${backoff} between them. A send that still fails is marked Email failed on the payment and Foxhound is alerted, so sequences do not silently stop.`,
         product: "Recovery",
+        internal: true,
       },
       {
         name: "Win-back email sequences",
@@ -98,12 +99,14 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
         description:
           "Customer emails include RFC 8058 one-click List-Unsubscribe headers for CAN-SPAM compliance.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Signed unsubscribe tokens",
         description:
           "Unsubscribe links use signed tokens. Confirming, or a mail client's one-click unsubscribe, stops your emails to that address immediately.",
         product: "Platform",
+        internal: true,
       },
     ],
   };

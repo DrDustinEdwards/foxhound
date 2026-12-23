@@ -117,6 +117,7 @@ export function visibilitySection({ nightly }: FeatureCadence): FeatureSection {
         name: "Platform status in Help",
         description: "Live cron health (last run and status) visible at /help.",
         product: "Platform",
+        internal: true,
       },
     ],
   };
