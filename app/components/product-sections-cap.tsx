@@ -1,3 +1,4 @@
+import "~/flat-status.css";
 import { FeatureBlock, Features } from "capsomer/react/feature";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { ProcessSteps } from "capsomer/react/process";

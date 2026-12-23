@@ -1,4 +1,4 @@
-/* Loaded on every page (root.tsx): the app shell and the product pages' previews of it draw status the same way. */
+/* Loaded by the app shell and by the product pages, whose previews draw status and figures the same way the app does. */
 @layer site {
   /* Status pills: a small mark and a plain word, no lozenge. A filled circle in green for recovered and won, a filled square in red for failed and lost, and a gray word for everything else. The word always stays, so the shape and color are never the only signal. */
   :is(.fh-app .cap-admin-main, .fh-preview) .cap-pill {

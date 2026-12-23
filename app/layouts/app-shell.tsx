@@ -42,6 +42,7 @@ import "capsomer/route-splash.css";
 import "capsomer/time.css";
 import "~/app-pages.css";
 import "~/app-look.css";
+import "~/flat-status.css";
 import "~/app-console.css";
 import "~/app-audit-disputes.css";
 import "~/app-intelligence.css";
