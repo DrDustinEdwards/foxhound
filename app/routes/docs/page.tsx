@@ -20,7 +20,7 @@ import "~/site-header.css";
 import type { Route } from "./+types/page";
 import "~/docs.css";
 
-// The five docs guides on one :slug route: the breadcrumb, the page heading, the Contents card (a body-only panel) with "Part N." links in two columns from sm, and each Part's h2. Content is app/lib/marketing/docs-content.ts. The page heading is the guide's own ("Platform setup", "Recovery sequences"), which differs from the /docs card's title; the breadcrumb keeps the card's short title. Ids are generated from Foxhound's section headings. The wrapper is a div: the marketing layout already renders the page's one <main>.
+// The five docs guides on one :slug route: the breadcrumb, the page heading, the Contents list between two hairlines, "Part N." links in two columns from sm, and each Part's h2. Content is app/lib/marketing/docs-content.ts. The page heading is the guide's own ("Platform setup", "Recovery sequences"), which differs from the /docs card's title; the breadcrumb keeps the card's short title. Ids are generated from Foxhound's section headings. The wrapper is a div: the marketing layout already renders the page's one <main>.
 
 export function loader({ params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -66,20 +66,16 @@ export default function DocGuidePage({ loaderData }: Route.ComponentProps) {
       />
       <div className="fh-mk-body">
         {guide.sections.length > 1 ? (
-          <nav aria-label="Contents" className="fh-doc-nav cap-panel">
-            <div className="cap-panel-body">
-              <div>
-                <ol className="fh-mk-grid-2">
-                  {guide.sections.map((section, i) => (
-                    <li key={section.heading} className="fh-doc-item fh-small">
-                      <a href={`#${sectionIds[i]}`}>
-                        Part {i + 1}. {section.heading}
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
+          <nav aria-label="Contents" className="fh-doc-nav">
+            <ol className="fh-mk-grid-2">
+              {guide.sections.map((section, i) => (
+                <li key={section.heading} className="fh-doc-item fh-small">
+                  <a href={`#${sectionIds[i]}`}>
+                    Part {i + 1}. {section.heading}
+                  </a>
+                </li>
+              ))}
+            </ol>
           </nav>
         ) : null}
 

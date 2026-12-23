@@ -324,15 +324,14 @@ export function RecoveryQueue({
   }
   return (
     <Panel title={`Recovery queue · next ${hours}h`}>
-      <ul className="cap-rows" role="list" data-gap="xs">
+      <ul className="cap-rows fh-queue" role="list">
         {w.upcomingSteps.map((s) => (
           <Row
-            variant="outline"
             key={s.id}
             title={customerLine(s.customerName, s.customerEmail)}
             detail={`${formatStepType(s.stepType)} · ${formatMoney(s.amountCents, s.currency)}`}
             meta={
-              <span className="fh-mono fh-tiny fh-brand">{until(toMs(s.scheduledAt), nowMs)}</span>
+              <span className="fh-mono fh-tiny fh-soft">{until(toMs(s.scheduledAt), nowMs)}</span>
             }
           />
         ))}

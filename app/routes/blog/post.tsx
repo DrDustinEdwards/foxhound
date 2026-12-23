@@ -1,7 +1,7 @@
 import { Icon, iconArrowLeft, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { titleCase } from "@drdustinedwards/site-helpers/text";
-import { CARD_MD, CTA_BUTTON } from "~/components/marketing-card";
+import { CTA_BUTTON } from "~/components/marketing-card";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { RelatedLinks } from "capsomer/react/related-links";
 import "capsomer/related-links.css";
@@ -15,7 +15,6 @@ import { CopyButton } from "capsomer/react/copy";
 import { ShareRow } from "capsomer/react/share-row";
 import { Toc } from "capsomer/react/toc";
 import "capsomer/button.css";
-import "capsomer/panel.css";
 import "capsomer/status.css";
 import "capsomer/copy.css";
 import "capsomer/share-row.css";
@@ -267,35 +266,28 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
           data-family="amber"
         >
           {previous ? (
-            <Link to={`/blog/${previous.slug}`} className={`${CARD_MD} fh-hover-group`}>
-              <div className="cap-panel-body">
-                <div>
-                  <div className="fh-post-row-4 fh-mono fh-tiny fh-quiet">
-                    <Icon d={iconArrowLeft} className="fh-icon-13 fh-icon-fine fh-post-block-3" />
-                    Previous post
-                  </div>
-                  <div className="fh-post-block-4 fh-item-title fh-medium fh-text">
-                    {previous.title}
-                  </div>
-                </div>
+            <Link to={`/blog/${previous.slug}`} className="fh-post-adjacent fh-hover-group">
+              <div className="fh-post-row-4 fh-tiny fh-quiet">
+                <Icon d={iconArrowLeft} className="fh-icon-13 fh-icon-fine fh-post-block-3" />
+                Previous post
+              </div>
+              <div className="fh-post-block-4 fh-item-title fh-medium fh-text">
+                {previous.title}
               </div>
             </Link>
           ) : (
             <span />
           )}
           {next ? (
-            <Link to={`/blog/${next.slug}`} className={`fh-post-link ${CARD_MD} fh-hover-group`}>
-              <div className="cap-panel-body">
-                <div>
-                  <div className="fh-mk-kicker fh-mono fh-tiny fh-quiet">
-                    Next post{" "}
-                    <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
-                  </div>
-                  <div className="fh-post-block-4 fh-item-title fh-medium fh-text">
-                    {next.title}
-                  </div>
-                </div>
+            <Link
+              to={`/blog/${next.slug}`}
+              className="fh-post-adjacent fh-post-link fh-hover-group"
+            >
+              <div className="fh-post-row-4 fh-tiny fh-quiet">
+                Next post{" "}
+                <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
               </div>
+              <div className="fh-post-block-4 fh-item-title fh-medium fh-text">{next.title}</div>
             </Link>
           ) : (
             <span />
@@ -303,7 +295,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
         </nav>
       ) : null}
 
-      <div className="fh-post-wrap fh-cap fh-center" data-cap-site="foxhound" data-family="amber">
+      <div className="fh-post-wrap fh-cap" data-cap-site="foxhound" data-family="amber">
         <h2 className="fh-mb-3 fh-feature-title fh-medium fh-text">Run your free Stripe audit</h2>
         <p className="fh-post-wrap-2 fh-item-title fh-relaxed fh-soft">
           See exactly what your account is leaking. Free, no account required.

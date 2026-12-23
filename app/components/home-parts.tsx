@@ -80,7 +80,7 @@ export const H2 = "fh-home-h2 fh-section fh-semibold fh-text";
 export function HomeStats() {
   return (
     <section className="fh-mk-band">
-      <div className="fh-mk-wrap fh-mk-ruled">
+      <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
         <h2 className={H2}>Failed payments in Stripe&apos;s numbers</h2>
         <div className="fh-home-grid-2">
           {STATS.map((item) => (
@@ -99,7 +99,7 @@ export function HomeStats() {
 export function HomeComparison() {
   return (
     <section className="fh-mk-band">
-      <div className="fh-mk-wrap fh-mk-ruled">
+      <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
         <h2 className={H2}>Stripe plus Foxhound</h2>
         <Table caption="What Stripe does and what Foxhound adds" captionHidden reflow>
           <thead>
@@ -137,21 +137,21 @@ export function HomeBlogStrip({
 }) {
   return blogPosts.length > 0 ? (
     <section className="fh-mk-band">
-      <div className="fh-mk-wrap fh-mk-ruled">
-        <div className="fh-home-row-3">
-          <h2 className={H2}>From the blog</h2>
-          <Link to="/blog" className="fh-mk-quiet-link fh-hover-group fh-caption fh-quiet">
-            All articles <Arrow />
-          </Link>
-        </div>
+      <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
+        <h2 className={H2}>From the blog</h2>
         <ul role="list" className="fh-mk-rows">
           {blogPosts.map((post) => (
             <li key={post.slug}>
-              <Link to={`/blog/${post.slug}`} className="fh-item-title fh-medium fh-text">
+              <Link to={`/blog/${post.slug}`} className="fh-item-title fh-medium">
                 {post.title}
               </Link>
             </li>
           ))}
+          <li>
+            <Link to="/blog" className="fh-hover-group fh-small">
+              All articles <Arrow />
+            </Link>
+          </li>
         </ul>
       </div>
     </section>

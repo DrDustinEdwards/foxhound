@@ -283,7 +283,7 @@ body {
   }
   .fh-mkhead-wrap {
     margin-inline: auto;
-    max-width: 1080px;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding-inline: var(--space-5-5);
     padding-top: var(--space-9);
     padding-bottom: var(--space-7-5);
@@ -301,17 +301,13 @@ body {
     }
   }
   .fh-auditsec-grid,
-  .fh-recovery-charts,
-  .fh-audit-grid-4 {
+  .fh-recovery-charts {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
     gap: var(--space-5);
   }
   .fh-hero {
     font-size: var(--display-4);
-  }
-  .fh-statement {
-    font-size: var(--title-1);
   }
   .fh-page-title {
     font-size: var(--title-1-5);
@@ -470,19 +466,10 @@ body {
   .fh-icon-16 {
     --icon-size: var(--title-6);
   }
-  .fh-icon-18 {
-    --icon-size: var(--fs-h3);
-  }
   .fh-icon-fine {
     --icon-stroke: 1.5;
   }
   .fh-icon-175 {
     --icon-stroke: 1.75;
-  }
-  .fh-icon-180 {
-    --icon-stroke: 1.8;
-  }
-  .fh-icon-heavy {
-    --icon-stroke: 2.5;
   }
 }

@@ -196,7 +196,7 @@ function StatCards({ series, latest, nowMs }: { series: Series; latest: Latest; 
   return (
     <div className="fh-intel-tiles">
       <Panel title="MRR" size="sm">
-        <p className={`${figure} fh-brand`}>
+        <p className={`${figure} fh-text`}>
           {formatMoneyShort(latest.totalMrrCents, latest.currency)}
         </p>
       </Panel>

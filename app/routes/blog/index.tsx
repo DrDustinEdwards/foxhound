@@ -7,7 +7,7 @@ import { Link, ButtonLink } from "capsomer/react/link";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { Picture } from "capsomer/react/picture";
 import "capsomer/picture.css";
-import { BlogPostCard } from "~/components/blog/blog-post-card";
+import { PostRows } from "~/components/blog/post-rows";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { coverPicture } from "~/lib/blog/markdown.server";
@@ -22,7 +22,6 @@ import { SECTIONS, type BlogSectionConfig } from "~/lib/blog/sections";
 import { BLOG_COVER_FALLBACK_CSS } from "~/lib/http/inline-styles";
 import { siteUrl } from "~/lib/seo/jsonld";
 
-import "capsomer/panel.css";
 import "capsomer/button.css";
 import "capsomer/status.css";
 // Capsomer's tokens and the amber family (capbase layer), which the panel, the button, the pill and the accent text read. The site header loads the same file; importing it here keeps the page whole under any layout.
@@ -58,7 +57,10 @@ export async function loader({ context }: Route.LoaderArgs) {
   const bySlug = new Map(sectionPosts.map((p) => [p.slug, p]));
   const publishedTags = new Set(tagSet);
   const sections = SECTIONS.map((section) => {
-    return { section, posts: section.slugs.flatMap((slug) => bySlug.get(slug) ?? []) };
+    return {
+      section,
+      posts: section.slugs.flatMap((slug) => bySlug.get(slug) ?? []),
+    };
   }).filter((s) => s.posts.length > 0 && publishedTags.has(sectionTag(s.section)));
 
   const latest = latest8.filter((p) => p.slug !== featured?.slug).slice(0, 4);
@@ -115,7 +117,7 @@ function BlogHero({
   cover: Route.ComponentProps["loaderData"]["cover"];
 }) {
   return (
-    <section className="fh-blog-band">
+    <section>
       <div className="fh-blog-grid">
         <div>
           <h2 className="fh-blog-title fh-bold fh-text">
@@ -196,22 +198,18 @@ function BlogHero({
 
 function BlogSection({ section, posts }: { section: BlogSectionConfig; posts: BlogPostSummary[] }) {
   return (
-    <section className="fh-blog-band-2">
-      <div className="fh-mk-wide">
-        <div className="cap-stack fh-blog-block-2" data-gap="4">
+    <section className="fh-mk-wide">
+      <div className="fh-mk-ruled">
+        <div className="cap-stack" data-gap="4">
           <div>
-            <p className="fh-mono fh-copy fh-brand fh-caps-wide">{section.label}</p>
+            <h2 className="fh-section fh-semibold fh-text">{section.label}</h2>
             <p className="fh-blog-text-2 fh-copy fh-soft">{section.description}</p>
           </div>
           <Link to={section.tagHref} className="fh-blog-link-5 fh-hover-group fh-nowrap fh-copy">
             See all <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
           </Link>
         </div>
-        <div className="fh-blog-grid-2">
-          {posts.map((post) => (
-            <BlogPostCard key={post.slug} post={post} />
-          ))}
-        </div>
+        <PostRows posts={posts} />
       </div>
     </section>
   );
@@ -219,14 +217,10 @@ function BlogSection({ section, posts }: { section: BlogSectionConfig; posts: Bl
 
 function BlogLatestStrip({ posts }: { posts: BlogPostSummary[] }) {
   return (
-    <section className="fh-blog-band-3">
-      <div className="fh-mk-wide">
-        <p className="fh-mono fh-copy fh-quiet fh-caps-wide">Latest</p>
-        <div className="fh-blog-grid-3">
-          {posts.map((post) => (
-            <BlogPostCard key={post.slug} post={post} />
-          ))}
-        </div>
+    <section className="fh-mk-wide">
+      <div className="fh-mk-ruled">
+        <h2 className="fh-section fh-semibold fh-text">Latest</h2>
+        <PostRows posts={posts} />
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { plural } from "@drdustinedwards/site-helpers/text";
-import { BlogPostCard } from "~/components/blog/blog-post-card";
+import { PostRows } from "~/components/blog/post-rows";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { labelForTag } from "~/lib/blog/tags";
@@ -8,9 +8,7 @@ import { getPublishedPostsByTag, getPublishedTagSet } from "~/lib/blog/queries.s
 import { siteUrl } from "~/lib/seo/jsonld";
 import { pageMeta } from "~/lib/seo/meta";
 
-import "capsomer/panel.css";
-import "capsomer/status.css";
-// Capsomer's tokens and the amber family (capbase layer), which the cards, the pills and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family (capbase layer), which the links and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/tag";
@@ -61,11 +59,7 @@ export default function BlogTagPage({ loaderData }: Route.ComponentProps) {
         {posts.length === 0 ? (
           <p className="fh-body fh-soft">No articles tagged {label} yet.</p>
         ) : (
-          <div className="fh-tag-grid">
-            {posts.map((post) => (
-              <BlogPostCard key={post.id} post={post} level={2} />
-            ))}
-          </div>
+          <PostRows posts={posts} />
         )}
       </div>
     </div>

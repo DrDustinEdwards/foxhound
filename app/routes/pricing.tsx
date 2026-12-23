@@ -113,7 +113,7 @@ export default function PricingPage() {
 
       <CtaBand
         quiet
-        className="fh-closing-band fh-closing-pricing"
+        className="fh-closing-band"
         title="Start recovering what your Stripe account is losing"
         actions={<ConnectStripeAction />}
       >

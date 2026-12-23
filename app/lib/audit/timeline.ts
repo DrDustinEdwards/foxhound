@@ -47,7 +47,7 @@ export function drawExpiringCardsTimeline(
     seriesDomain: series,
     // Only the series in the chart get a color: Enarratio refuses a color for a
     // series that is not there, which is every equal-months chart.
-    colors: Object.fromEntries(series.map((s) => [s, s === PEAK ? "var(--red)" : "var(--accent)"])),
+    colors: Object.fromEntries(series.map((s) => [s, s === PEAK ? "var(--red)" : "var(--muted)"])),
     xLabel: null,
     yLabel: null,
     formatValue: (v) => String(v),

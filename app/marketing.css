@@ -43,10 +43,10 @@
       transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
   }
-  /* The body under a MarketingPageHeader: the same 1080px container and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
+  /* The body under a MarketingPageHeader: the same 1100px column and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
   .fh-mk-body {
     margin-inline: auto;
-    max-width: 1080px;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding-inline: var(--space-5-5);
     padding-bottom: var(--space-9);
   }
@@ -93,10 +93,6 @@
     margin-inline: auto;
     max-width: 1100px;
   }
-  .fh-mk-column {
-    display: flex;
-    flex-direction: column;
-  }
   .fh-section-trail-block .cap-breadcrumb {
     font-size: var(--fs-tiny-5);
     color: var(--dim);
@@ -140,19 +136,12 @@
     margin-block: 0 var(--space-2);
   }
   .fh-mk-band {
-    padding: var(--space-9-5) var(--space-5-5);
+    padding: var(--space-8) var(--space-5-5);
   }
   @media (width >= 40rem) {
     .fh-mk-band {
       padding-inline: var(--space-7);
     }
-  }
-  .fh-card-lg {
-    --gap: var(--space-6);
-    --pad-card: var(--space-6);
-  }
-  .fh-card-md {
-    --gap: var(--space-5-5);
   }
   .fh-cta-button {
     padding-inline: var(--space-6);
@@ -163,6 +152,31 @@
   .fh-mk-ruled {
     border-top: var(--space-2) solid var(--text);
     padding-top: var(--space-5);
+  }
+  /* Tables and questions start at the section's left edge, not a cell's padding in. */
+  :is(.fh-mk-ruled, .fh-mk-body) .cap-table :is(th, td):first-child {
+    padding-inline-start: 0;
+  }
+  .fh-mk-ruled .cap-disclosure {
+    --disclosure-summary-pad: var(--space-2) 0;
+    --disclosure-body-pad: 0 0 var(--space-4);
+  }
+  .fh-mk-ruled .cap-ai-sample-action {
+    align-items: flex-start;
+  }
+  /* A ruled section on the grid: its heading in the left columns, its one body beside it. */
+  @media (width >= 64rem) {
+    .fh-mk-split {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 8fr);
+      column-gap: var(--space-7);
+      align-items: start;
+    }
+    .fh-mk-split > h2.fh-section {
+      margin-bottom: 0;
+      font-size: var(--title-2-5);
+      line-height: var(--leading-tight);
+    }
   }
   /* Rows under a hairline each, the first under the text color: lists that were card grids. */
   .fh-mk-rows > * {

@@ -176,10 +176,6 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  .fh-mk-mark {
-    margin-top: var(--space-1);
-    flex-shrink: 0;
-  }
   .fh-doc-widgets-list {
     display: flex;
     flex-wrap: wrap;
@@ -242,7 +238,7 @@
     --site-footer-pad: 0;
     --muted: var(--chrome-text-secondary);
     --accent-text: var(--header-brand);
-    --page-max: 75rem;
+    --page-max: calc(1100px + 2 * var(--space-7));
     color: var(--chrome-text);
   }
   .fh-footer a {
@@ -295,11 +291,6 @@
   }
   .fh-recprev-block-2 {
     padding-bottom: var(--space-3);
-  }
-  .fh-mk-inline {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
   }
   .fh-recprev-row {
     margin-bottom: var(--space-3);

@@ -7,9 +7,7 @@ import "capsomer/source-line.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part on this page reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 import { AwayLink, Link, ButtonLink } from "capsomer/react/link";
-import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
-import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
 import { ConnectStripeAction } from "~/components/marketing-card";
@@ -125,6 +123,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 <ButtonLink to="/audit" variant="secondary" size="lg">
                   Run your free audit
                 </ButtonLink>
+                <p className="fh-home-market fh-caption">
+                  <AwayLink href={STRIPE_APP_LISTING_URL}>On the Stripe App Marketplace</AwayLink>
+                </p>
               </div>
             }
             aside={
@@ -136,9 +137,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               </div>
             }
           />
-          <p className="fh-home-market fh-caption">
-            <AwayLink href={STRIPE_APP_LISTING_URL}>On the Stripe App Marketplace</AwayLink>
-          </p>
         </div>
       </div>
 
@@ -147,30 +145,28 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <HomeComparison />
 
       <section className="fh-mk-band speakable-how-it-works">
-        <div className="fh-mk-wrap fh-mk-ruled">
+        <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
           <h2 className={H2}>How it works</h2>
-          <div className="fh-home-grid-2">
+          <ol role="list" className="fh-mk-rows fh-home-steps">
             {HOW_IT_WORKS.map((s) => (
-              <div key={s.title}>
-                <div className="fh-mb-3 fh-body fh-medium fh-text">{s.title}</div>
+              <li key={s.title} className="fh-home-step">
+                <span className="fh-body fh-medium fh-text">{s.title}</span>
                 <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
       <section className="fh-mk-band">
-        <div className="fh-mk-wrap fh-mk-ruled">
+        <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
           <h2 className={H2}>What failed payments cost you</h2>
-          <div className="fh-home-wrap-2">
-            <RecoveryCalculator />
-          </div>
+          <RecoveryCalculator />
         </div>
       </section>
 
       <section id="products" className="fh-mk-band">
-        <div className="fh-mk-wrap fh-mk-ruled">
+        <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
           <h2 className={H2}>Products</h2>
           <Table caption="Foxhound's products and prices" captionHidden reflow>
             <thead>
@@ -189,7 +185,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     </Link>
                   </td>
                   <td data-label="Price">
-                    <span className="fh-mono fh-small fh-text">{PRODUCT_CARDS[key].price}</span>
+                    <span className="fh-small fh-text">{PRODUCT_CARDS[key].price}</span>
                   </td>
                   <td data-label="What it does">
                     <span className="fh-small fh-soft">{PRODUCT_CARDS[key].description}</span>
@@ -202,17 +198,15 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       </section>
 
       <section className="fh-mk-band">
-        <div className="fh-mk-wrap fh-mk-ruled">
+        <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
           {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
           <h2 className={H2}>What a Foxhound recovery email looks like</h2>
-          <div className="fh-home-wrap-2">
-            <EmailSamples />
-          </div>
+          <EmailSamples />
         </div>
       </section>
 
       <section className="fh-mk-band speakable-faq">
-        <div className="fh-mk-wrap fh-mk-ruled">
+        <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
           <h2 className={H2}>Common questions</h2>
           <div>
             {FAQS.map((faq) => (
@@ -236,33 +230,26 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <HomeBlogStrip blogPosts={blogPosts} />
 
-      <CtaBand
-        quiet
-        className="fh-closing-band fh-closing-home"
-        title="Recover your failed payments"
-        actions={
-          <>
-            <ConnectStripeAction />
-            <Link
-              to="/demos/recovery"
-              rel="nofollow"
-              className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
-            >
-              View Recovery demo <Arrow />
-            </Link>
-            <Link
-              to="/demos/disputes"
-              rel="nofollow"
-              className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
-            >
-              View Disputes demo <Arrow />
-            </Link>
-          </>
-        }
-      >
-        Install the Foxhound app from Stripe and it starts on your next failed payment or dispute.
-        No setup fee, no card.
-      </CtaBand>
+      <section className="fh-mk-band">
+        <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
+          <h2 className={H2}>Recover your failed payments</h2>
+          <div>
+            <p className="fh-mk-measure fh-body fh-relaxed fh-soft">
+              Install the Foxhound app from Stripe and it starts on your next failed payment or
+              dispute. No setup fee, no card.
+            </p>
+            <div className="fh-home-close">
+              <ConnectStripeAction />
+              <Link to="/demos/recovery" rel="nofollow" className="fh-hover-group fh-copy">
+                View Recovery demo <Arrow />
+              </Link>
+              <Link to="/demos/disputes" rel="nofollow" className="fh-hover-group fh-copy">
+                View Disputes demo <Arrow />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -179,8 +179,21 @@
     align-items: center;
     gap: var(--space-4);
   }
+  /* A decline row's trend line takes the row's color. */
   .fh-recchart-swatch {
     display: inline-flex;
+    --enarratio-series-1: var(--decline, var(--muted));
+  }
+  /* A plain meter is ink, not amber: amber is for things to press. */
+  .fh-app .cap-meter:not([data-tone], [class*="fh-meter-"]) {
+    --cap-meter-color: var(--muted);
+  }
+  /* Queue rows: a hairline between rows, no box in the panel's box. */
+  .fh-queue > .cap-row {
+    border-radius: 0;
+  }
+  .fh-queue > .cap-row + .cap-row {
+    border-top-color: var(--line);
   }
   .fh-recpanel-label {
     display: flex;

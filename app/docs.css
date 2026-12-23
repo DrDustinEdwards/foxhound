@@ -24,11 +24,11 @@
   .fh-docs-block {
     margin-top: var(--space-8);
   }
+  /* The contents list: hairlines above and below, no box. */
   .fh-doc-nav {
     margin-bottom: var(--space-8);
-    border-radius: var(--radius-m-5);
-    --gap: var(--space-5-5);
-    --pad-card: var(--space-5-5);
+    border-block: var(--line-w) solid var(--line);
+    padding-block: var(--space-5);
   }
   .fh-doc-item {
     line-height: var(--line-box-6);

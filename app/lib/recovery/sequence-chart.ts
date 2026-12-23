@@ -58,7 +58,7 @@ export function drawStepPerformance(
     colors: {
       "Open rate": "var(--green)",
       "Click rate": "var(--blue)",
-      "Recovery rate": "var(--accent)",
+      "Recovery rate": "var(--muted)",
     },
     xLabel: null,
     yLabel: "Rate (%)",

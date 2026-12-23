@@ -85,7 +85,7 @@ function ProductHero({
 function HowItWorks({ steps }: { steps: { title: string; body: React.ReactNode }[] }) {
   return (
     <section className="fh-mk-band fh-product-steps">
-      <div className="fh-mk-wrap fh-mk-ruled">
+      <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
         <SectionLabel>How it works</SectionLabel>
         <ProcessSteps steps={steps.map((step) => ({ title: step.title, text: step.body }))} />
       </div>
@@ -110,7 +110,7 @@ function FeatureBlocks({
 }) {
   return (
     <section className="fh-mk-band fh-product-features speakable-features">
-      <div className="fh-mk-wrap fh-mk-ruled">
+      <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
         <SectionLabel>{sectionLabel}</SectionLabel>
         <Features>
           {blocks.map((block) => (
@@ -142,7 +142,7 @@ function ProductPricing({
 }) {
   return (
     <section className="fh-mk-band">
-      <div className="fh-mk-wrap fh-mk-ruled">
+      <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
         <SectionLabel>Pricing</SectionLabel>
         <div className="fh-product-price">
           <div>
@@ -165,7 +165,7 @@ function ProductPricing({
 function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
   return (
     <section className="fh-mk-band">
-      <div className="fh-mk-wrap fh-mk-ruled">
+      <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
         <SectionLabel>Questions</SectionLabel>
         <Faq variant="accordion" name={name} items={faqs} />
       </div>
@@ -175,12 +175,7 @@ function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
 
 function BottomCTA({ title, sub, cta }: { title: string; sub: string; cta: CTA }) {
   return (
-    <CtaBand
-      quiet
-      className="fh-closing-band fh-closing-product"
-      title={title}
-      actions={<PrimaryLink cta={cta} />}
-    >
+    <CtaBand quiet className="fh-closing-band" title={title} actions={<PrimaryLink cta={cta} />}>
       {sub}
     </CtaBand>
   );
