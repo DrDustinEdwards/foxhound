@@ -1,15 +1,5 @@
 /* The parts only the decline-code pages use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  @media (width >= 40rem) {
-    .fh-mk-cards-3 {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (width >= 64rem) {
-    .fh-mk-cards-3 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
   .fh-code-title {
     margin-bottom: var(--space-4);
   }
@@ -17,20 +7,28 @@
     margin-bottom: var(--space-3);
   }
   .fh-codes-band {
-    border-bottom: var(--line-w) solid var(--border-sub);
-    padding-block: var(--space-7);
-  }
-  .fh-codes-band:last-child {
-    border-style: solid;
-    border-width: 0px;
+    padding-block: var(--space-6);
   }
   .fh-codes-row {
     margin-bottom: var(--space-5);
     display: flex;
-    align-items: center;
-    gap: var(--space-3);
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
   }
-  .fh-codes-block {
-    margin-bottom: var(--space-3);
+  .fh-codes-item {
+    display: grid;
+    gap: var(--space-1) var(--space-6);
+    padding-block: var(--space-4);
+    text-decoration-line: none;
+    overflow-wrap: anywhere;
+  }
+  .fh-codes-item:hover > :first-child {
+    text-decoration-line: underline;
+  }
+  @media (width >= 40rem) {
+    .fh-codes-item {
+      grid-template-columns: 1fr 1fr;
+    }
   }
 }

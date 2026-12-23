@@ -1,47 +1,22 @@
 /* The parts only the pricing page uses. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-pricing-band {
-    padding-bottom: var(--space-8);
-    /* Capsomer's price cards: a 40px price at medium weight and a 12px price label. */
-    --pad-card: var(--space-6);
-    --cap-price-size: var(--display-5);
-    --cap-price-weight: var(--weight-medium);
-    --cap-price-label-size: var(--fs-small);
+  .speakable-pricing-cards :is(td, th) {
+    vertical-align: top;
+    padding-block: var(--space-5);
   }
-  .fh-pricing-wrap {
-    margin-inline: auto;
-    max-width: 1080px;
-    padding-inline: var(--space-5-5);
+  .fh-pricing-fee {
+    display: block;
+    font-size: var(--title-3);
+    white-space: nowrap;
   }
-  @media (width >= 40rem) {
-    .fh-pricing-wrap {
-      padding-inline: var(--space-7);
+  .fh-pricing-measure {
+    max-width: 36ch;
+  }
+  @media (width >= 48rem) {
+    .fh-pricing-qa {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: var(--space-7);
     }
-  }
-  .fh-pricing-link {
-    margin-top: var(--space-5-5);
-  }
-  .fh-pricing-text-2 {
-    margin-top: calc(-1 * var(--space-5));
-    margin-bottom: 0px;
-    padding-inline: var(--space-5-5);
-    padding-bottom: var(--space-8);
-  }
-  @media (width >= 40rem) {
-    .fh-pricing-text-2 {
-      padding-inline: var(--space-7);
-    }
-  }
-  .fh-pricing-title-2 {
-    margin-bottom: var(--space-7-5);
-    letter-spacing: var(--tracking-snug);
-  }
-  @media (width >= 40rem) {
-    .fh-pricing-title-2 {
-      font-size: var(--title-2-5);
-    }
-  }
-  .fh-pricing-text-3 {
-    line-height: var(--leading-relaxed);
   }
 }
