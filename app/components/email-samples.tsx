@@ -44,8 +44,7 @@ export function EmailSamples() {
   return (
     <div data-island="email-generator">
       <AiSample
-        title="Live email generator"
-        live="Calls real AI"
+        title="Email generator"
         busy={busy}
         result={result}
         onGenerate={(data) => void generate(data)}
@@ -56,7 +55,6 @@ export function EmailSamples() {
             <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine" data-icon="end" />
           </>
         }
-        hint="A live AI call on a sample failed payment, for a fictional customer."
       >
         <Segmented
           legend={<span className="fh-label">Decline type</span>}

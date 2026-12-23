@@ -20,7 +20,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "audit",
   title: "Audit",
   description:
-    "Free Stripe diagnostic. What Stripe already recovered, what is still dying, and what Foxhound would add.",
+    "Free Stripe diagnostic. See what Stripe already recovered, what is still unpaid, and what Foxhound would add.",
   heading: "Audit",
   sections: [
     {

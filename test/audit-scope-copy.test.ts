@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AUDIT_BLOCKS, AUDIT_PRICING, AUDIT_SCOPES, AUDIT_STEPS } from "~/lib/marketing/audit-copy";
+import { AUDIT_PRICING, AUDIT_SCOPES, AUDIT_STEPS } from "~/lib/marketing/audit-copy";
 import { AUDIT_GUIDE } from "~/lib/marketing/docs-audit";
 
 // The audit's copy names every scope it reads, and any count of scopes it states is the count it lists.
@@ -15,7 +15,6 @@ describe("the audit's scopes in the copy", () => {
       "Open disputes",
       "Business health",
     ]);
-    expect(AUDIT_BLOCKS.scopes.title).toBe("Five scopes. One diagnostic.");
     expect(AUDIT_STEPS[1].body).toMatch(/^Five scopes read your account/);
     expect(AUDIT_PRICING.points[0]).toMatch(/^Five diagnostic scopes: /);
     for (const title of titles) {

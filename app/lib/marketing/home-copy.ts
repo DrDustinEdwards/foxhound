@@ -1,4 +1,3 @@
-import { STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import {
   DISPUTE_FEE_PERCENT,
   RECOVERY_FEE_PERCENT,
@@ -32,23 +31,14 @@ const DISPUTE_FEE = `${DISPUTE_FEE_PERCENT}%`;
 export const MATURITY_DAYS = RECOVERY_MATURITY_DAYS;
 export const SEQUENCE_DAYS = RECOVERY_SEQUENCE_DAYS;
 const STRIPE_RATE = `${STRIPE_RECOVERY_RATE_PERCENT}%`;
-export const STRIPE_GAP = `${STRIPE_UNRECOVERED_RATE_PERCENT}%`;
+const STRIPE_GAP = `${STRIPE_UNRECOVERED_RATE_PERCENT}%`;
 
 export const HOME_TITLE = "Foxhound: Recover failed Stripe payments and chargebacks";
 
 /** Dispute evidence is drafted and the merchant signs it; nothing is billed until a recovery has matured. */
 export const HOME_META_DESCRIPTION = `Foxhound is a Stripe app that recovers failed payments and drafts the evidence for your chargebacks. You pay ${RECOVERY_FEE} of what it recovers, after ${MATURITY_DAYS} days.`;
 
-export const HERO_LEAD =
-  "Most churn is not people quitting. It is cards that fail. Foxhound gets that revenue back. Stripe takes the payment. Foxhound wins back the ones that fail.";
-
-/** The trust row: baseline-free and maturity facts included. */
-export const TRUST_ITEMS = [
-  "Baseline recoveries are free",
-  `No fee until ${MATURITY_DAYS}-day maturity`,
-  "Disconnect anytime",
-  "Multi-account",
-];
+export const HERO_LEAD = "Foxhound wins back the failed payments that Stripe does not recover.";
 
 export interface HomeStat {
   stat: string;
@@ -107,8 +97,6 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
   },
 ];
 
-export const STATEMENT_BODY = `Stripe's recovery tools recover ${STRIPE_RATE} on average. The other ${STRIPE_GAP} needs something Stripe doesn't do: personalized email sequences, decline classification, and ${SEQUENCE_DAYS} days of follow-through.`;
-
 export interface HomeProductCard {
   description: string;
   price: string;
@@ -148,7 +136,8 @@ export interface HomeFaq {
 export const FAQS: HomeFaq[] = [
   {
     question: "Does Foxhound touch my Stripe billing configuration?",
-    answer: `No. The connection carries read and write scope, because retrying a failed invoice is a write, but Foxhound writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}, and never changes any other Stripe setting.`,
+    answer:
+      "No. Foxhound needs write access to retry a failed invoice, and it leaves your Stripe Billing settings as they are. The security page lists every write it makes.",
   },
   // Replies go to the merchant's own address through the reply-to setting (app/lib/email/send.ts); until one is saved a reply
   // goes to the From line, as /docs/platform says.
@@ -193,13 +182,4 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   " and ",
   { to: "/product/audit", label: "Audit" },
   " are always free. You owe nothing for sequences that do not recover.",
-];
-
-/** Security chips. Chip 5 does not say "US servers" because Foxhound runs on Cloudflare's global network. */
-export const SECURITY_CHIPS = [
-  "Leaves your Stripe Billing settings as they are",
-  "No card numbers stored",
-  "AES-256 encryption",
-  "CAN-SPAM compliant",
-  "Based in Texas, US law",
 ];

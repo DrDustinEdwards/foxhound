@@ -1,6 +1,5 @@
 import { Icon, iconCheck, iconClose, iconRefresh } from "capsomer/react/icons";
 import { useEffect, useState } from "react";
-import { AppFrame } from "capsomer/react/app-frame";
 import { usePrefersReducedMotion } from "capsomer/react/hooks";
 
 import {
@@ -18,7 +17,7 @@ import {
   STEPS,
 } from "~/lib/marketing/queue-demo-frames";
 
-import "capsomer/app-frame.css";
+import "capsomer/panel.css";
 
 // The home hero: a self-running loop of the recovery queue working three failed payments.
 // It sizes to its own content, never a fixed height. Under prefers-reduced-motion it settles on
@@ -67,7 +66,6 @@ function Stat({
 export function RecoveryQueueDemo() {
   const reducedMotion = usePrefersReducedMotion();
   const [tickIndex, setTickIndex] = useState(0);
-  const [pulse, setPulse] = useState(true);
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -81,11 +79,7 @@ export function RecoveryQueueDemo() {
     };
     frameTimer = setTimeout(advance, FRAMES[0].holdMs);
 
-    const pulseTimer = setInterval(() => setPulse((v) => !v), 800);
-    return () => {
-      clearTimeout(frameTimer);
-      clearInterval(pulseTimer);
-    };
+    return () => clearTimeout(frameTimer);
   }, [reducedMotion]);
 
   const frame = FRAMES[reducedMotion ? FINAL_FRAME : tickIndex];
@@ -93,22 +87,14 @@ export function RecoveryQueueDemo() {
 
   return (
     <div className="fh-queue-block-3" data-island="queue-demo">
-      <AppFrame
-        decorative
-        description="An illustration of the recovery queue working three sample failed payments. A Foxhound email sequence runs, a retry is attempted, and two of the three payments are recovered."
-        address="foxhoundapp.com/recovery/dashboard"
-        foot={<span className="fh-label fh-queue-label-text">Sample data</span>}
+      <div
+        className="cap-panel"
+        role="img"
+        aria-label="An illustration of the recovery queue working three sample failed payments. A Foxhound email sequence runs, a retry is attempted, and two of the three payments are recovered."
       >
         <div className="fh-queue-row-2">
           <span className="fh-label">Recovery queue</span>
-          <div className="fh-mk-inline-wide">
-            <span
-              className="fh-queue-label"
-              style={{ opacity: pulse ? 1 : 0.3 }}
-              data-queue-pulse=""
-            />
-            <span className="fh-mono fh-tiny fh-green">live</span>
-          </div>
+          <span className="fh-label fh-queue-label-text">Sample data</span>
         </div>
 
         <ol className="fh-mk-column">
@@ -155,7 +141,7 @@ export function RecoveryQueueDemo() {
           <Stat name="rate" label="Rate" value={frame.rate} />
           <Stat name="active" label="Active" value={String(frame.active)} />
         </div>
-      </AppFrame>
+      </div>
     </div>
   );
 }

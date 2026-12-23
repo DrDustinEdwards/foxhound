@@ -1,17 +1,11 @@
-// Pieces of the home page (routes/home.tsx split): product icons, arrows, the
-// how-it-works steps and the billing answer.
+// Pieces of the home page (routes/home.tsx split): arrows, the how-it-works steps
+// and the billing answer.
 
-import {
-  Icon,
-  iconArrowRight,
-  iconRefresh,
-  iconScanSearch,
-  iconShield,
-  iconTrendingUp,
-} from "capsomer/react/icons";
+import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { Link } from "capsomer/react/link";
 import { SourceLine } from "capsomer/react/source-line";
-import { CARD } from "~/components/marketing-card";
+import { Table } from "capsomer/react/table";
+import "capsomer/table.css";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import {
   BILLING_FAQ_PARTS,
@@ -22,13 +16,6 @@ import {
   RECOVERY_FEE,
   SEQUENCE_DAYS,
 } from "~/lib/marketing/home-copy";
-
-export const PRODUCT_ICONS = {
-  audit: iconScanSearch,
-  recovery: iconRefresh,
-  disputes: iconShield,
-  intelligence: iconTrendingUp,
-} as const;
 
 export function Arrow() {
   return <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />;
@@ -94,27 +81,20 @@ export function HomeStats() {
   return (
     <section className="fh-home-band-2">
       <div className="fh-mk-wrap">
-        <div className="cap-reveal">
+        <div>
           <div className="fh-mb-8 fh-center">
-            <h2 className={H2}>The revenue you&apos;re losing isn&apos;t showing up as churn.</h2>
-            <p className="fh-subhead fh-soft">
-              Stripe&apos;s own data on failed payments and what happens next.
-            </p>
+            <h2 className={H2}>Failed payments in Stripe&apos;s numbers</h2>
           </div>
         </div>
         <div className="fh-home-grid-2">
           {STATS.map((item) => (
-            <div key={item.stat} className="fh-home-grid-3 cap-reveal">
-              <div className={CARD}>
-                <div className="cap-panel-body">
-                  <div className="fh-home-col">
-                    <div className="fh-mb-5 fh-mono fh-hero fh-semibold fh-tight fh-brand">
-                      {item.stat}
-                    </div>
-                    <p className="fh-home-text-2 fh-copy fh-soft">{item.body}</p>
-                    <SourceLine href={item.href} name={citation(item.href)} />
-                  </div>
+            <div key={item.stat} className="fh-home-grid-3">
+              <div className="fh-home-col">
+                <div className="fh-mb-5 fh-mono fh-hero fh-semibold fh-tight fh-brand">
+                  {item.stat}
                 </div>
+                <p className="fh-home-text-2 fh-copy fh-soft">{item.body}</p>
+                <SourceLine href={item.href} name={citation(item.href)} />
               </div>
             </div>
           ))}
@@ -128,38 +108,33 @@ export function HomeComparison() {
   return (
     <section className="fh-mk-band">
       <div className="fh-mk-wrap">
-        <div className="cap-reveal">
-          <div className="fh-mb-8 fh-center">
-            <h2 className={H2}>Stripe plus Foxhound</h2>
-          </div>
+        <div className="fh-mb-8 fh-center">
+          <h2 className={H2}>Stripe plus Foxhound</h2>
         </div>
-        <div className="fh-home-block-6">
-          {COMPARISON_ROWS.map((row) => (
-            <div key={row.stripeTitle} className="fh-home-grid-4 cap-reveal">
-              <div className={CARD}>
-                <div className="cap-panel-body">
-                  <div>
-                    <div className="fh-mb-4 fh-caption fh-quiet">Stripe does this</div>
-                    <div className="fh-mb-3 fh-body fh-medium fh-text">{row.stripeTitle}</div>
-                    <p className="fh-home-text-3 fh-copy fh-soft">{row.stripeBody}</p>
-                  </div>
-                </div>
-              </div>
-              <Link to={row.foxhoundHref} className={`${CARD} fh-hover-group`}>
-                <div className="cap-panel-body">
-                  <div>
-                    <div className="fh-mb-4 fh-caption fh-medium fh-brand">Foxhound adds this</div>
-                    <div className="fh-mb-3 fh-body fh-semibold fh-text">{row.foxhoundTitle}</div>
-                    <p className="fh-home-text-3 fh-copy fh-soft">{row.foxhoundBody}</p>
-                    <div className="fh-mt-5 fh-mono fh-caption fh-brand">
-                      Learn more <Arrow />
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            </div>
-          ))}
-        </div>
+        <Table caption="What Stripe does and what Foxhound adds" captionHidden reflow>
+          <thead>
+            <tr>
+              <th scope="col">Stripe</th>
+              <th scope="col">Foxhound adds</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARISON_ROWS.map((row) => (
+              <tr key={row.stripeTitle}>
+                <td data-label="Stripe">
+                  <p className="fh-mb-3 fh-body fh-medium fh-text">{row.stripeTitle}</p>
+                  <p className="fh-home-text-3 fh-copy fh-soft">{row.stripeBody}</p>
+                </td>
+                <td data-label="Foxhound adds">
+                  <p className="fh-mb-3 fh-body fh-semibold fh-text">
+                    <Link to={row.foxhoundHref}>{row.foxhoundTitle}</Link>
+                  </p>
+                  <p className="fh-home-text-3 fh-copy fh-soft">{row.foxhoundBody}</p>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
       </div>
     </section>
   );
@@ -173,7 +148,7 @@ export function HomeBlogStrip({
   return blogPosts.length > 0 ? (
     <section className="fh-home-band-6">
       <div className="fh-mk-wrap">
-        <div className="cap-reveal">
+        <div>
           <div className="fh-home-row-3">
             <h2 className="fh-copy fh-regular fh-soft">From the blog</h2>
             <Link to="/blog" className="fh-mk-quiet-link fh-hover-group fh-caption fh-quiet">
@@ -183,7 +158,7 @@ export function HomeBlogStrip({
         </div>
         <div className="fh-home-grid-6">
           {blogPosts.map((post) => (
-            <div key={post.slug} className="fh-home-grid-3 cap-reveal">
+            <div key={post.slug} className="fh-home-grid-3">
               <Link to={`/blog/${post.slug}`} className="fh-home-link-3 cap-panel">
                 <div className="cap-panel-body">
                   <div className="cap-stack fh-home-block-14" data-gap="4">

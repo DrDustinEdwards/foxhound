@@ -15,12 +15,12 @@ const RECENT_RECOVERY_ENGAGEMENT: DemoEngagementOverride = {
 
 export function teamflowScripted(now: Date): DemoCustomer[] {
   return [
-    // Acme Industries - Scale, recovered $299 about 18 days ago. The headline
+    // Kestrel Print Co - Scale, recovered $299 about 18 days ago. The headline
     // "your historical save" customer for the dashboard + Intelligence.
     {
-      stripeCustomerId: "cus_teamflow_acme_industries",
-      customerEmail: "founder@acme-industries.demo",
-      customerName: "Acme Industries",
+      stripeCustomerId: "cus_teamflow_kestrel_print",
+      customerEmail: "founder@kestrel-print.demo",
+      customerName: "Kestrel Print Co",
       customerSince: daysAgo(now, 14 * 30),
       tier: "scale",
       planBaseCents: TIER_BASE_CENTS.scale,
@@ -32,7 +32,7 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
       status: "active",
       churnedAt: null,
       scripted: {
-        slug: "acme_industries",
+        slug: "kestrel_print",
         failedPaymentEvents: [
           // Headline: $299 recovered 18 days ago, soft decline.
           { detectedDaysAgo: 18, declineCategory: "soft", outcome: "recovered", daysToRecover: 3 },

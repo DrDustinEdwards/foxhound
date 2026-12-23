@@ -13,8 +13,7 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
     id: "control",
     label: "Control",
     title: "Control",
-    intro:
-      "What you can configure, override, or stop. Foxhound runs automatically. You have explicit control over everything it does.",
+    intro: "What you can configure, override, or stop.",
     features: [
       {
         name: "Stop recovery",

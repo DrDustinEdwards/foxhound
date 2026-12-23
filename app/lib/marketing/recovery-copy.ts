@@ -41,7 +41,7 @@ export const RECOVERY_META_DESCRIPTION = `Up to ${RECOVERY_SEQUENCE_DAYS}-day AI
 
 export const RECOVERY_HERO = {
   // Foxhound bills only the recoveries it attributes to its own action; Stripe-baseline recoveries are free (PRICING.md; app/lib/billing/billable-predicates.ts).
-  headline: `${pct} of what Foxhound recovers.\nNothing before that.`,
+  headline: "Recover failed Stripe payments",
   sub: `AI-written email sequences and card network retries across ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories handled with ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} different sequences. You pay only when Foxhound recovers a payment.`,
   pricing: `${pct} of Foxhound-attributed recoveries · No monthly fee · Invoiced monthly`,
 };
@@ -68,7 +68,7 @@ export const RECOVERY_SECTION_LABEL = "What you see after connecting";
 
 export const RECOVERY_BLOCKS = {
   categories: {
-    title: `${DECLINE_CATEGORY_COUNT_WORD} categories. ${countWord(DISTINCT_SEQUENCE_COUNT)} different sequences.`,
+    title: "The sequence for each decline category",
     bodyBefore: "Stripe's",
     linkText: "Smart Retries",
     linkHref: "https://docs.stripe.com/billing/revenue-recovery/smart-retries",
@@ -76,11 +76,11 @@ export const RECOVERY_BLOCKS = {
     bodyAfter: `treat all declines the same. Foxhound classifies every decline code, ${DECLINE_CATEGORY_PHRASE}, and runs the sequence set for its category. A fraud decline gets no retry steps. An expired card gets emails focused on updating payment info. A soft decline gets a silent retry first, then both emails and retries.`,
   },
   dashboard: {
-    title: "Every payment. Every step. Every timestamp.",
+    title: "The recovery dashboard",
     body: "The recovery dashboard shows recovered revenue, MRR at risk, recovery rate, the ROI breakdown, and each active payment with its sequence progress. Every step, scheduled, sent, pending, has exact timestamps and results. Email previews visible on every completed step.",
   },
   payments: {
-    title: "Your failed payments, classified and in sequence.",
+    title: "Your failed payments",
     body: "Every failed payment, whether a subscription, an invoice or a one-time payment, appears in the payments table with the customer, amount, decline category and code, sequence progress, status, and detection date. Filter by status, search by customer, export to CSV.",
   },
 };
@@ -126,7 +126,7 @@ export const RECOVERY_FAQS = [
     question: "Can I pause or cancel a sequence?",
     // The payment detail page offers Stop recovery, Trigger next step now, Mark as recovered and Resend last email; no pause, resume or step override.
     answer:
-      "You can stop one. From the payment detail page you can stop recovery on any active sequence, or trigger the next step at any time. Pausing and resuming a sequence is not built yet.",
+      "You can stop one. From the payment detail page you can stop recovery on any active sequence, or trigger the next step at any time.",
   },
 ];
 

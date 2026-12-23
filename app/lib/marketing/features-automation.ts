@@ -22,7 +22,7 @@ export function automationSection({
     label: "Automation",
     title: "Automation",
     intro:
-      "Everything that runs without you doing anything. Foxhound processes failed payments, sends emails, retries charges, drafts dispute evidence, and alerts you. All on schedule, all automatically.",
+      "Everything that runs without you doing anything. Foxhound processes failed payments, sends emails, retries charges, drafts dispute evidence, and alerts you.",
     features: [
       {
         name: `Recovery processing every ${tick} minutes`,

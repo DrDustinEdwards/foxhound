@@ -1,6 +1,5 @@
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { PRODUCT_ICONS } from "~/components/home-parts";
 import { Link } from "capsomer/react/link";
 
 import { MarketingPageHeader } from "~/components/marketing-page-header";
@@ -39,15 +38,11 @@ export default function ProductsIndexPage() {
           {PRODUCT_ORDER.map((key) => {
             const p = PRODUCTS[key];
             const copy = HUB_COPY[key];
-            const icon = PRODUCT_ICONS[key];
             return (
               // Capsomer's linked panel, the whole-card link. "group" carries no style; it drives the arrow's nudge below.
               <Link key={key} to={p.href} className="fh-mk-card cap-panel fh-hover-group">
                 <div className="cap-panel-body">
                   <div>
-                    <div className="fh-mk-tile-icon">
-                      <Icon d={icon} className="fh-icon-18 fh-icon-180 fh-brand" />
-                    </div>
                     <div className="fh-products-block fh-item-title fh-medium fh-text">
                       {p.name}
                     </div>

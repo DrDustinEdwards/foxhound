@@ -1,10 +1,6 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
-import {
-  DashboardPreview,
-  DisputeTablePreview,
-  NumbersPreview,
-} from "~/components/disputes-previews";
+import { DashboardPreview, DisputeTablePreview } from "~/components/disputes-previews";
 import { ProductPage } from "~/components/product-sections-cap";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
@@ -24,7 +20,7 @@ import { productMeta } from "~/lib/marketing/product-meta";
 import type { Route } from "./+types/disputes";
 import "~/products.css";
 
-// The Disputes spoke, in order: the hero, How it works, three feature blocks (the disputes dashboard, tall; the numbers, lifted; the dispute table, tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/disputes-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/disputes-preview.server.ts). The path is /product/disputes.
+// The Disputes spoke, in order: the hero, How it works, two feature blocks (the disputes dashboard and the dispute table, both tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/disputes-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/disputes-preview.server.ts). The path is /product/disputes.
 
 const CONNECT = { href: "/connect", label: "Connect Stripe" };
 
@@ -39,7 +35,7 @@ export function loader({ context }: Route.LoaderArgs) {
 
 export default function DisputesProductPage({ loaderData }: Route.ComponentProps) {
   const { preview } = loaderData;
-  const { dashboard, numbers, evidence } = DISPUTES_BLOCKS;
+  const { dashboard, evidence } = DISPUTES_BLOCKS;
 
   return (
     <ProductPage
@@ -53,12 +49,6 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
           body: dashboard.body,
           ui: <DashboardPreview preview={preview} />,
           tallLabel: "Disputes dashboard preview",
-        },
-        {
-          title: numbers.title,
-          body: numbers.body,
-          ui: <NumbersPreview preview={preview} />,
-          lifted: true,
         },
         {
           title: evidence.title,

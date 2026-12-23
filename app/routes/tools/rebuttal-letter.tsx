@@ -37,7 +37,7 @@ export default function RebuttalLetterPage() {
         <ToolReading links={TOOL_READING[PATH] ?? []} />
         <ToolCta
           title="Foxhound writes the letter from the dispute"
-          body="This page is a blank template. It does not see your charges or your Stripe account. Foxhound drafts the evidence from the dispute Stripe opened, the charge, and the recovery history, and a person on your team approves it before anything is submitted."
+          body="This page is a blank template. Foxhound drafts the evidence from the dispute Stripe opened, the charge, and the recovery history, and a person on your team approves it before anything is submitted."
           to="/product/disputes"
           label="See Disputes"
         />

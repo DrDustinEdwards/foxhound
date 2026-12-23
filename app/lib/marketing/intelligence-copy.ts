@@ -44,7 +44,7 @@ export const INTELLIGENCE_META_DESCRIPTION =
   "Customer health scoring, churn prediction, and MRR trend analysis for Stripe merchants. Free.";
 
 export const INTELLIGENCE_HERO = {
-  headline: "Know which customers are about to churn.\nBefore they do.",
+  headline: "Churn risk scores for your Stripe customers",
   // The signals are risk.ts's and the rules produce four actions; the price is free and the pricing line says so.
   sub: `0-100 health scores per customer, derived from ${signalList}. Four recommended actions. Daily MRR tracking with NRR and churn rate trends.`,
   pricing: "Free · No subscription · Account-wide",
@@ -75,18 +75,18 @@ export const INTELLIGENCE_SECTION_LABEL = "What you see after connecting";
 export function intelligenceBlocks(activeCustomers: string) {
   return {
     dashboard: {
-      title: "MRR trends, plan breakdown, monthly narrative.",
+      title: "MRR trends and plan breakdown",
       // The narrative is on the dashboard, not the weekly digest; no plan is named because a merchant's plans are their own.
       body: `MRR tracked across ${activeCustomers} active customers. Per-plan breakdown with bar proportions. Monthly narrative summarizing what happened and what to watch, on the dashboard. Day-over-day MRR delta shown on every load.`,
     },
     score: {
       // The score ranks; the recommended action comes from the recommend.ts rules, not from the score.
-      title: "A score that tells you where to look.",
+      title: "Customer health scores",
       // On the customer page each signal that moved the score is listed with its points (customer.tsx).
       body: `The health score is derived from ${signalCount.toLowerCase()} independent signals: ${signalList}. The score is not a black box, every signal that moved it is shown separately. Customers sorted by health score ascending so worst-health customers surface first.`,
     },
     churn: {
-      title: "See your at-risk MRR by band.",
+      title: "At-risk MRR by health band",
       body: "The Churn page distributes your MRR across three health bands, high risk, medium, and healthy. High-risk customers are sorted by MRR contribution descending so your highest-value at-risk customers surface first.",
     },
   };
@@ -130,6 +130,6 @@ export const INTELLIGENCE_FAQS = [
 ];
 
 export const INTELLIGENCE_BOTTOM_CTA = {
-  title: "Your highest-value customers are telling you they are at risk.",
-  sub: "Intelligence surfaces them before they churn.",
+  title: "Find at-risk customers before they cancel",
+  sub: "Intelligence is free on every Foxhound account.",
 };

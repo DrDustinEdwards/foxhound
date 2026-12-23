@@ -12,9 +12,9 @@ interface Payment {
 }
 
 export const PAYMENTS: Payment[] = [
-  { name: "Teamflow", amount: "$349" },
-  { name: "Bolt Analytics", amount: "$129" },
-  { name: "Northstar Inc", amount: "$599" },
+  { name: "Customer A", amount: "$349" },
+  { name: "Customer B", amount: "$129" },
+  { name: "Customer C", amount: "$599" },
 ];
 
 export const STEPS = ["E1", "R1", "E2", "R2", "E3", "R3", "E4"];

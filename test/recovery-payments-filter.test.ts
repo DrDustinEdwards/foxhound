@@ -34,14 +34,14 @@ const BASE_FILTERS: FailedPaymentFilters = {
 };
 
 describe("listFilteredFailedPayments against the seeded demo account", () => {
-  it("finds Acme Industries' scripted failures by name search", async () => {
+  it("finds Kestrel Print Co's scripted failures by name search", async () => {
     const db = await seededDb();
     const result = await listFilteredFailedPayments(db, DEMO_ACCOUNT_ID, {
       ...BASE_FILTERS,
-      search: "Acme",
+      search: "Kestrel",
     });
     expect(result.totalCount).toBe(3);
-    expect(result.payments.every((p) => p.customerName === "Acme Industries")).toBe(true);
+    expect(result.payments.every((p) => p.customerName === "Kestrel Print Co")).toBe(true);
   });
 
   it("sorts by amount ascending and descending", async () => {

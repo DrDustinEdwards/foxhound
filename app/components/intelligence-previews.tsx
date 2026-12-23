@@ -10,6 +10,7 @@ import { METER_TONE, type HealthScoreBand } from "~/lib/intelligence/health-band
 import type { IntelligencePreview } from "~/lib/marketing/intelligence-preview";
 import { markup } from "capsomer/behavior/trusted-html";
 import "capsomer/table.css";
+import "capsomer/status.css";
 
 // The previews on /product/intelligence: the dashboard (MRR cards, MRR by plan, the narrative), the
 // customer table and the churn bands. Every figure and row is the demo seed read through

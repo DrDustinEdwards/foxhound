@@ -118,9 +118,4 @@
       --tiles-columns: repeat(5, minmax(0, 1fr));
     }
   }
-  @media (width >= 40rem) {
-    .fh-dispprev-tiles-3 {
-      --tiles-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
 }

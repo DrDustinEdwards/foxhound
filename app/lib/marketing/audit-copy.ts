@@ -71,7 +71,7 @@ export const AUDIT_META_DESCRIPTION =
   "Free Stripe diagnostic. See failed invoices, failed one-time payments, expiring cards, open disputes, and business health in 30 seconds. No account required.";
 
 export const AUDIT_HERO = {
-  headline: "See what your Stripe account is leaking. Free.",
+  headline: "Free audit of your Stripe account",
   sub: `A full diagnostic across failed invoices, failed one-time payments, expiring cards, open disputes, and business health. AI summary. No signup, no credit card. Foxhound only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
   pricing: `Always free · No account required · Disconnects after ${AUDIT_GRANT_MINUTES} minutes`,
 };
@@ -79,7 +79,7 @@ export const AUDIT_HERO = {
 export const AUDIT_STEPS = [
   {
     title: "Authorize the audit",
-    body: `A short Stripe grant. Stripe asks for ${AUDIT_SCOPE_WORDS} access, because it no longer offers read-only to platforms. During the audit Foxhound only reads and writes nothing. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. Takes 30 seconds.`,
+    body: `A short Stripe grant. Stripe asks for ${AUDIT_SCOPE_WORDS} access. During the audit Foxhound only reads and writes nothing. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. Takes 30 seconds.`,
   },
   {
     title: "Foxhound runs the diagnostic",
@@ -95,17 +95,17 @@ export const AUDIT_STEPS = [
 
 export const AUDIT_BLOCKS = {
   scopes: {
-    title: `${AUDIT_SCOPE_COUNT_WORD} scopes. One diagnostic.`,
+    title: "What the audit reads",
     body: "Failed invoices show what is unrecovered. Failed one-time payments show the checkout and other payments that failed with no invoice behind them. Expiring cards show MRR at risk before the failure happens. Open disputes show the amount at stake and historical win rates. Business health shows MRR, ARR, and voluntary vs involuntary churn rate.",
   },
   summary: {
-    title: "A summary that tells you what matters.",
+    title: "AI summary",
     // The prompt asks for three sentences in a fixed plan and says nothing about a clean account; a static note stands in when
     // the model cannot answer (AUDIT_SUMMARY_FALLBACK).
     body: `At the top of every audit result, an AI-generated ${summarySentences}-sentence interpretation: ${summaryPlan}. If the summary cannot be generated, a general note stands in its place.`,
   },
   history: {
-    title: "Results that do not disappear.",
+    title: "Audit history",
     // An anonymous run is not saved; a signed-in run is saved only when the audited Stripe account is connected to the account.
     body: `Without an account, results are not saved: they show while the ${AUDIT_GRANT_MINUTES}-minute session lasts. With a Foxhound account, every audit of your connected Stripe account saves permanently at /audit/dashboard. Enable monthly auto-run and Foxhound re-runs the diagnostic on the ${autoRunDay} of each month and emails you results.`,
   },
@@ -142,8 +142,8 @@ export const AUDIT_FAQS = [
 ];
 
 export const AUDIT_BOTTOM_CTA = {
-  title: "Your Stripe account is telling you something.",
-  sub: "The audit shows you what. Free, reads only, 30 seconds.",
+  title: "Run the audit on your Stripe account",
+  sub: "Free, reads only, 30 seconds.",
 };
 
 /** The Plain English preview: an example summary in the prompt's plan. Each figure is a separate part so it can be set in
