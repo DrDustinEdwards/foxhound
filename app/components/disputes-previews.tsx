@@ -6,9 +6,10 @@ import "capsomer/stat-tile.css";
 import { deadlineClassName } from "~/lib/disputes/labels";
 import type { DisputesPreview, PreviewDisputeRow } from "~/lib/marketing/disputes-preview";
 import "capsomer/table.css";
+import "capsomer/status.css";
 
-// The previews on /product/disputes: the disputes dashboard (five stat cards and the table), the
-// stat cards on their own and the dispute table. Every figure and row is the demo seed read through
+// The previews on /product/disputes: the disputes dashboard (five stat cards and the table) and the
+// dispute table. Every figure and row is the demo seed read through
 // Foxhound's own dispute code (app/lib/marketing/disputes-preview.server.ts), never a merchant's.
 // The dashboard table has no Fee column: a "fee owed" cell would be untrue beside a Fees owed card
 // that reads $0.00.
@@ -36,12 +37,11 @@ function TriagePill({ row }: { row: PreviewDisputeRow }) {
   return fight ? <Pill tone="ok">{text}</Pill> : <Pill variant="secondary">{text}</Pill>;
 }
 
-/** The dashboard's five cards. `columns`: five across on the dashboard, three across in the numbers block. */
-function DisputeStatCards({ preview, columns }: { preview: DisputesPreview; columns: 3 | 5 }) {
+/** The dashboard's five cards. */
+function DisputeStatCards({ preview }: { preview: DisputesPreview }) {
   const { stats } = preview;
-  const grid = columns === 5 ? "fh-dispprev-tiles-5" : "fh-dispprev-tiles-3";
   return (
-    <div className={`fh-dispprev-block fh-tiles-preview ${grid}`}>
+    <div className="fh-dispprev-block fh-tiles-preview fh-dispprev-tiles-5">
       <StatTiles layout="grid" label="Dispute figures">
         <StaticStatTile label="Open disputes" figure={stats.openCount} />
         <StaticStatTile label="At stake" figure={stats.atStake} />
@@ -49,15 +49,6 @@ function DisputeStatCards({ preview, columns }: { preview: DisputesPreview; colu
         <StaticStatTile label="Fees owed" figure={stats.feesOwed} />
         <StaticStatTile label="Win rate" figure={stats.winRate} detail={stats.winRateSubtext} />
       </StatTiles>
-    </div>
-  );
-}
-
-/** Block 2: the stat cards on their own. */
-export function NumbersPreview({ preview }: { preview: DisputesPreview }) {
-  return (
-    <div className="fh-p-5-5">
-      <DisputeStatCards preview={preview} columns={3} />
     </div>
   );
 }
@@ -78,7 +69,7 @@ export function DashboardPreview({ preview }: { preview: DisputesPreview }) {
   return (
     <div className="fh-p-5-5">
       <div className="fh-mb-7">
-        <DisputeStatCards preview={preview} columns={5} />
+        <DisputeStatCards preview={preview} />
       </div>
       <div className="cap-panel">
         <div className="cap-panel-body" data-flush>

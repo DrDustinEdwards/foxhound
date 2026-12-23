@@ -68,7 +68,7 @@ export default function DemosPage() {
       >
         <div className="fh-mk-cards-4" data-density="comfortable">
           {PRODUCT_ENTRIES.map((entry) => (
-            <div key={entry.href} className="fh-demos-grid cap-reveal">
+            <div key={entry.href} className="fh-demos-grid">
               <div className="cap-panel">
                 <div className="cap-panel-body">
                   <div>

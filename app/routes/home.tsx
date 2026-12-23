@@ -1,5 +1,4 @@
 import { pageMeta } from "~/lib/seo/meta";
-import { Icon } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import "capsomer/panel.css";
 import "capsomer/status.css";
@@ -9,7 +8,6 @@ import "capsomer/source-line.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part on this page reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 import { AwayLink, Link, ButtonLink } from "capsomer/react/link";
-import { SourceLine } from "capsomer/react/source-line";
 import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
 import "capsomer/cta-band.css";
@@ -24,7 +22,6 @@ import { getFeaturedPost, listLivePosts } from "~/lib/blog/queries.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { blogStripCards } from "~/lib/marketing/blog-strip";
 import {
-  citation,
   BILLING_FAQ_QUESTION,
   FAQS,
   HERO_LEAD,
@@ -33,13 +30,8 @@ import {
   MATURITY_DAYS,
   PRODUCT_CARDS,
   RECOVERY_FEE,
-  SECURITY_CHIPS,
-  STATEMENT_BODY,
-  STRIPE_GAP,
-  TRUST_ITEMS,
 } from "~/lib/marketing/home-copy";
 import { PRODUCT_ORDER, PRODUCTS } from "~/lib/marketing/products";
-import { STAT_SOURCES } from "~/lib/marketing/statistics";
 import {
   organizationJsonLd,
   siteUrl,
@@ -49,7 +41,6 @@ import {
 } from "~/lib/seo/jsonld";
 import type { Route } from "./+types/home";
 import {
-  PRODUCT_ICONS,
   Arrow,
   HOW_IT_WORKS,
   BILLING_ANSWER,
@@ -60,7 +51,7 @@ import {
 } from "~/components/home-parts";
 import "~/home.css";
 
-// The marketing home page, in order: the hero, the stats, the email generator, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
+// The marketing home page, in order: the hero, the stats, the comparison, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // JSON-LD: Organization, SoftwareApplication, the Speakable WebPage and the WebSite. Every URL comes from the loader's siteUrl.
@@ -147,33 +138,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             aside={<RecoveryQueueDemo />}
           />
 
-          {/* Trust row: full width, below both columns. */}
-          <div className="fh-home-block-3">
-            <ul className="fh-home-list">
-              <li className="fh-home-item">
-                {/* Its line box keeps the link a 24px target. */}
-                <AwayLink
-                  href={STRIPE_APP_LISTING_URL}
-                  className="fh-mk-fade-link fh-home-link-2 fh-mono fh-caption"
-                >
-                  On the Stripe App Marketplace
-                </AwayLink>
-                <span aria-hidden="true" className="fh-home-label">
-                  &middot;
-                </span>
-              </li>
-              {TRUST_ITEMS.map((label, i, arr) => (
-                <li key={label} className="fh-home-item">
-                  <span className="fh-mono fh-caption fh-quiet">{label}</span>
-                  {i < arr.length - 1 ? (
-                    <span aria-hidden="true" className="fh-home-label">
-                      &middot;
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <p className="fh-home-block-3 fh-center">
+            <AwayLink href={STRIPE_APP_LISTING_URL} className="fh-home-link-2 fh-mono fh-caption">
+              On the Stripe App Marketplace
+            </AwayLink>
+          </p>
         </div>
       </div>
 
@@ -183,30 +152,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* Stripe plus Foxhound */}
       <HomeComparison />
 
-      {/* Full-bleed statement */}
-      <section className="fh-home-band-3">
-        <div className="fh-mk-wrap">
-          <div className="cap-reveal">
-            <h2 className="fh-home-title-2 fh-center fh-statement fh-semibold fh-text">
-              {STRIPE_GAP} of failed payments
-              <br />
-              <span className="fh-brand">never come back.</span>
-            </h2>
-            <p className="fh-home-wrap fh-center fh-subhead fh-soft">{STATEMENT_BODY}</p>
-            <div className="fh-home-row-2">
-              <SourceLine
-                href={STAT_SOURCES.stripeBilling}
-                name={citation(STAT_SOURCES.stripeBilling)}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* How it works */}
       <section className="fh-mk-band-short speakable-how-it-works">
         <div className="fh-mk-wrap">
-          <div className="cap-reveal">
+          <div>
             <div className="fh-mb-8 fh-center">
               <h2 className={H2}>How it works</h2>
             </div>
@@ -217,7 +166,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 {HOW_IT_WORKS.map((s, i) => (
                   <div
                     key={s.title}
-                    className={`fh-home-block-10 cap-reveal ${i < 2 ? "fh-home-step-ruled" : ""}`}
+                    className={`fh-home-block-10 ${i < 2 ? "fh-home-step-ruled" : ""}`}
                   >
                     <div className="fh-mb-3 fh-body fh-medium fh-text">{s.title}</div>
                     <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
@@ -232,13 +181,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* Calculator */}
       <section className="fh-home-band-2">
         <div className="fh-mk-wrap">
-          <div className="cap-reveal">
+          <div>
             <div className="fh-mb-7-5 fh-center">
-              <h2 className={H2}>How much are you leaving on the table?</h2>
-              <p className="fh-mk-lede fh-subhead fh-soft">
-                Foxhound takes <span className="fh-mono">{RECOVERY_FEE}</span> of what it recovers.
-                Nothing if it recovers nothing.
-              </p>
+              <h2 className={H2}>What failed payments cost you</h2>
             </div>
           </div>
           <div className="fh-home-wrap-2">
@@ -249,23 +194,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <section id="products" className="fh-home-band-4">
         <div className="fh-mk-wrap">
-          <div className="cap-reveal">
+          <div>
             <div className="fh-mb-8 fh-center">
-              <h2 className={H2}>Start with recovery.</h2>
+              <h2 className={H2}>Products</h2>
             </div>
           </div>
           <div className="fh-mk-cards-4">
             {PRODUCT_ORDER.map((key) => {
-              const icon = PRODUCT_ICONS[key];
               const card = PRODUCT_CARDS[key];
               return (
-                <div key={key} className="fh-home-grid-3 cap-reveal">
+                <div key={key} className="fh-home-grid-3">
                   <Link to={PRODUCTS[key].href} className={CARD}>
                     <div className="cap-panel-body">
                       <div>
-                        <div className="fh-mk-tile-icon">
-                          <Icon d={icon} className="fh-icon-18 fh-icon-180 fh-brand" />
-                        </div>
                         <div className="fh-mb-2-5 fh-body fh-medium fh-text">
                           {PRODUCTS[key].name}
                         </div>
@@ -284,7 +225,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* Email generator */}
       <section className="fh-mk-band">
         <div className="fh-mk-wrap">
-          <div className="cap-reveal">
+          <div>
             <div className="fh-mb-7-5 fh-center">
               {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
               <h2 className={H2}>What a Foxhound recovery email looks like</h2>
@@ -298,7 +239,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <section className="fh-mk-band-short speakable-faq">
         <div className="fh-mk-wrap-text">
-          <div className="cap-reveal">
+          <div>
             <div className="fh-mb-8 fh-center">
               <h2 className={H2}>Common questions</h2>
             </div>
@@ -306,7 +247,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <ul className="cap-stack" data-gap="4">
             {FAQS.map((faq) => (
               <li key={faq.question}>
-                <div className="cap-reveal">
+                <div>
                   <details
                     className="fh-home-block-13 cap-disclosure"
                     data-variant="card"
@@ -326,49 +267,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {/* Security trust bar */}
-      <section className="fh-home-band-5">
-        <div className="fh-mk-wrap">
-          <div className="cap-reveal">
-            <ul className="fh-home-list-2">
-              {SECURITY_CHIPS.map((label) => (
-                <li
-                  key={label}
-                  className="cap-pill fh-mono fh-regular"
-                  data-variant="outline"
-                  data-tone="muted"
-                >
-                  <svg
-                    width="10"
-                    height="10"
-                    viewBox="0 0 12 12"
-                    fill="none"
-                    aria-hidden="true"
-                    className="fh-green"
-                  >
-                    <path
-                      d="M2 6l2.5 2.5L10 3.5"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
       {/* From the blog: featured first, then the two latest, each a Capsomer panel with a tag, and the title. */}
       <HomeBlogStrip blogPosts={blogPosts} />
 
       <CtaBand
         quiet
         className="fh-closing-band fh-closing-home"
-        title="Start recovering what your Stripe account is losing"
+        title="Recover your failed payments"
         actions={
           <>
             <ConnectStripeAction />

@@ -111,7 +111,8 @@ function buildIntelligencePreview(now: Date): IntelligencePreview {
       dayOverDaySign: delta ? (delta > 0 ? 1 : -1) : 0,
       newMrrMtd: formatMoneyShort(newMrrMonthToDateCents(daily, now.getTime()), currency),
       currency,
-      plans: planBreakdownRows(latest?.perPlanBreakdown ?? null),
+      // The preview draws the eight largest plans; the dashboard draws them all.
+      plans: planBreakdownRows(latest?.perPlanBreakdown ?? null).slice(0, 8),
       narrativeMonth: monthLabel(monthKey(report.reportMonth)),
       narrative: report.narrative,
     },

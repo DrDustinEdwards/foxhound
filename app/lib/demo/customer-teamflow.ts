@@ -15,12 +15,12 @@ const RECENT_RECOVERY_ENGAGEMENT: DemoEngagementOverride = {
 
 export function teamflowScripted(now: Date): DemoCustomer[] {
   return [
-    // Acme Industries - Scale, recovered $299 about 18 days ago. The headline
+    // Harbor Print Co - Scale, recovered $299 about 18 days ago. The headline
     // "your historical save" customer for the dashboard + Intelligence.
     {
       stripeCustomerId: "cus_teamflow_acme_industries",
       customerEmail: "founder@acme-industries.demo",
-      customerName: "Acme Industries",
+      customerName: "Harbor Print Co",
       customerSince: daysAgo(now, 14 * 30),
       tier: "scale",
       planBaseCents: TIER_BASE_CENTS.scale,

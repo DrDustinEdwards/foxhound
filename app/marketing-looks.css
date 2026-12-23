@@ -55,7 +55,7 @@
   font-size: var(--fs-detail);
 }
 
-/* Capsomer's hero at Foxhound's two heroes (home and product spokes), sized through the hero's tokens, with a staggered fade-up on the text's children (the keyframes are below). */
+/* Capsomer's hero at Foxhound's two heroes (home and product spokes), sized through the hero's tokens. */
 .fh-home-hero,
 .fh-product-hero {
   margin: 0;
@@ -134,46 +134,6 @@
 .fh-product-hero .cap-hero-body {
   max-inline-size: none;
   margin: 0 0 var(--space-7);
-}
-
-/* The hero fade, guarded so that under reduced motion the text renders in place (an unguarded delay would hold it at opacity 0). */
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes fade-up {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  .fh-home-hero .cap-hero-text > * {
-    animation: fade-up 0.5s ease both;
-  }
-  .fh-home-hero .cap-hero-title {
-    animation-delay: 80ms;
-  }
-  .fh-home-hero .cap-hero-lead {
-    animation-delay: 160ms;
-  }
-  .fh-home-hero .cap-hero-actions {
-    animation-delay: 240ms;
-  }
-  .fh-home-hero .cap-hero-aside {
-    animation: fade-in var(--dur-slow) ease both;
-    animation-delay: 320ms;
-  }
 }
 
 /* Capsomer's quiet CTA band as Foxhound's closing sections: a plain section with a rule above, the words centered in a column. --fh-closing-w is the column. */

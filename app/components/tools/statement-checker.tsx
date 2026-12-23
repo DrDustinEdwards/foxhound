@@ -11,7 +11,7 @@ import {
   type DescriptorInput,
 } from "~/lib/tools/statement-descriptor";
 
-const DEFAULT_INPUT: DescriptorInput = { descriptor: "ACME INC", prefix: "", suffix: "" };
+const DEFAULT_INPUT: DescriptorInput = { descriptor: "EXAMPLE CO", prefix: "", suffix: "" };
 
 export function StatementChecker() {
   const [input, setInput] = useState(DEFAULT_INPUT);

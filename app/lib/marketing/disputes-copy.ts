@@ -13,7 +13,7 @@ const pct = `${DISPUTE_FEE_PERCENT}%`;
 export const DISPUTES_META_DESCRIPTION = `Automated dispute evidence building and Stripe submission once you approve. ${pct} only when you win, capped at ${DISPUTE_FEE_CAP_LABEL}.`;
 
 export const DISPUTES_HERO = {
-  headline: `Evidence built automatically.\n${pct} only when you win.`,
+  headline: "Dispute evidence, drafted for your approval",
   // Foxhound submits only what a person approved.
   sub: "When a dispute opens, Foxhound builds evidence from your recovery history, Stripe signals, and transaction data, then submits it to Stripe once someone on your team approves it. You pay nothing on disputes you lose or accept.",
   pricing: `${pct} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} · Nothing on losses or accepted disputes · Invoiced monthly`,
@@ -40,20 +40,14 @@ export const DISPUTES_SECTION_LABEL = "What you see after connecting";
 
 export const DISPUTES_BLOCKS = {
   dashboard: {
-    title: "Every dispute. Status. Deadline. Fee.",
+    title: "The disputes dashboard",
     // A deadline inside the soon band is amber, as the dashboard draws it (deadlineClassName, the caution token). The Mode column
     // is not drawn on the dashboard or this preview.
     body: `The disputes dashboard shows every open and closed dispute with customer, amount, reason, Foxhound's status, and deadline proximity. Deadlines inside ${DEADLINE_SOON_DAYS} days appear in amber. Inside ${DEADLINE_URGENT_DAYS} days, red.`,
   },
-  numbers: {
-    // Foxhound computes no saving (app/lib/disputes/stats.ts says why), its fees owed are not a month's, and Stripe's 30% is a
-    // statistic with no source named.
-    title: "Open disputes. At stake. Fees owed.",
-    body: "The dashboard surfaces what matters immediately: open disputes, total amount at stake, how many Foxhound has submitted, and fees owed. How much you saved compared to Stripe's Smart Disputes is not built yet.",
-  },
   evidence: {
     // The Stripe Radar link is plain text here, as the block body is a string.
-    title: "Built automatically before you open it.",
+    title: "Evidence for each dispute",
     body: "Prior charge history, recovery email history, AVS and CVV results, Stripe Radar score, and 3D Secure authentication. All staged before you see the dispute. The triage table shows fight/accept recommendation and confidence for every dispute.",
   },
 };

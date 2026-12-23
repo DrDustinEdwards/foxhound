@@ -12,7 +12,7 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
     features: [
       {
         name: "Stripe App install",
-        description: `Install the Foxhound Stripe App from the Stripe App Marketplace, or connect at /connect. It asks for the read and write permissions Stripe lists on its install page. The free audit uses a short read and write grant of its own, because Stripe no longer offers read-only to platforms. It only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+        description: `Install the Foxhound Stripe App from the Stripe App Marketplace, or connect at /connect. It asks for the read and write permissions Stripe lists on its install page. The free audit uses a short read and write grant of its own. It only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
         product: "Platform",
       },
       {
