@@ -96,6 +96,7 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
         description:
           "Dark/light mode toggle. Saved to your account when signed in, a cookie otherwise.",
         product: "Platform",
+        internal: true,
       },
       {
         name: "Team seats",

@@ -96,6 +96,13 @@ const ENTRIES: AdminEntry[] = [
     icon: icon(iconActivity),
   },
   {
+    id: "features",
+    label: "Features",
+    href: "/admin/features",
+    group: "Platform",
+    icon: icon(iconListChecks),
+  },
+  {
     id: "crons",
     label: "Crons",
     href: "/admin/platform/crons",

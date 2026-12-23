@@ -26,6 +26,8 @@ export interface Feature {
   name: string;
   description: string;
   product: FeatureProduct;
+  /** How it runs or is protected, not something a customer does or gets: listed on /admin/features only. */
+  internal?: true;
 }
 
 export interface FeatureSection {
@@ -63,6 +65,7 @@ export function healthBandSentence(): string {
   return `red below ${HEALTH_SCORE_AT_RISK_THRESHOLD}, orange ${HEALTH_SCORE_AT_RISK_THRESHOLD}-${WATCH_CEILING - 1}, green at or above ${WATCH_CEILING}.`;
 }
 
+/** Every feature, for /admin/features. /features shows publicSections. */
 export function featureSections(facts: FeatureFacts): FeatureSection[] {
   const c = featureCadence();
   return [
@@ -75,4 +78,10 @@ export function featureSections(facts: FeatureFacts): FeatureSection[] {
     securitySection(),
     platformSection(),
   ];
+}
+
+export function publicSections(facts: FeatureFacts): FeatureSection[] {
+  return featureSections(facts)
+    .map((s) => ({ ...s, features: s.features.filter((f) => !f.internal) }))
+    .filter((s) => s.features.length > 0);
 }

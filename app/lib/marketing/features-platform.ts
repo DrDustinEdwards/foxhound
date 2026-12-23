@@ -12,6 +12,7 @@ export function platformSection(): FeatureSection {
         description:
           "Recovery history grounds dispute evidence. Dispute history and recovery engagement feed the Intelligence health score.",
         product: "Platform",
+        internal: true,
       },
     ],
   };
