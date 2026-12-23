@@ -6,6 +6,11 @@
   .fh-code-text {
     margin-bottom: var(--space-3);
   }
+  /* The closing block: a heavy rule above, flush left. */
+  .fh-code-cta {
+    border-top: 2px solid var(--text);
+    padding-top: var(--space-6);
+  }
   .fh-codes-band {
     padding-block: var(--space-6);
   }

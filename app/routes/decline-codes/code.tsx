@@ -1,13 +1,10 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { Pill } from "capsomer/react/status";
-import "capsomer/status.css";
 import { ButtonLink, Link } from "capsomer/react/link";
 
-import { BADGE_PILL } from "~/lib/recovery/labels";
 import { Faq } from "capsomer/react/faq";
 import "capsomer/disclosure.css";
 import "capsomer/faq.css";
-import { CARD, CARD_MD } from "~/components/marketing-card";
+import { DeclineMark } from "~/components/decline-mark";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { redirect } from "react-router";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -18,17 +15,12 @@ import {
   relatedDeclineCodes,
 } from "~/lib/decline-codes/codes";
 import { DECLINE_CONTENT } from "~/lib/decline-codes/content";
-import {
-  CATEGORY_STATUS_LABEL,
-  categoryBadgeTone,
-  recoveryApproach,
-} from "~/lib/decline-codes/presentation";
+import { recoveryApproach } from "~/lib/decline-codes/presentation";
 import { siteUrl } from "~/lib/seo/jsonld";
 import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/code";
 import "capsomer/button.css";
-import "capsomer/panel.css";
 import "~/reference.css";
 
 // Templated page for a single Stripe decline code. Category and retryability are read from app/lib/decline-codes/codes.ts, which calls the recovery engine's own functions; nothing here assigns a category. Sections: What it means / Why it happens / How to fix / How Foxhound recovers it / FAQ.
@@ -42,7 +34,12 @@ export function loader({ params, context }: Route.LoaderArgs) {
     throw new Response("Not found", { status: 404 });
   }
   const content = DECLINE_CONTENT[view.code];
-  return { siteUrl: siteUrl(env), view, content, related: relatedDeclineCodes(view) };
+  return {
+    siteUrl: siteUrl(env),
+    view,
+    content,
+    related: relatedDeclineCodes(view),
+  };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -60,7 +57,7 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
 
   return (
     // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
-    // the pills, panels, FAQ, button and focus ring read the family.
+    // the FAQ, button and focus ring read the family.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
         trail={[{ label: "Decline codes", href: DECLINE_CODES_PATH }, { label: view.displayName }]}
@@ -68,13 +65,9 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
         subtext={<CodeText text={content.meaning} />}
       />
       <div className="fh-mk-body">
-        <div className="cap-cluster fh-mb-7" data-gap="3">
-          <span className="cap-pill fh-mono fh-regular" data-variant="outline" data-tone="muted">
-            {view.code}
-          </span>
-          <Pill {...BADGE_PILL[categoryBadgeTone(view.category)]}>
-            {CATEGORY_STATUS_LABEL[view.category]}
-          </Pill>
+        <div className="cap-cluster fh-mb-7 fh-small" data-gap="4">
+          <code className="fh-mono fh-text">{view.code}</code>
+          <DeclineMark category={view.category} />
         </div>
 
         <section className="fh-mb-7-5">
@@ -96,24 +89,20 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
           ) : null}
         </section>
 
-        <section className={`fh-mb-7-5 ${CARD_MD}`}>
-          <div className="cap-panel-body">
-            <div>
-              <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound recovers it</h2>
-              <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
-              <p className="fh-body fh-relaxed fh-soft">
-                <Link to="/blog/stripe-failed-payment-recovery">
-                  How Stripe failed payment recovery works
-                </Link>
-              </p>
-            </div>
-          </div>
+        <section className="fh-mb-7-5">
+          <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound recovers it</h2>
+          <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
+          <p className="fh-body fh-relaxed fh-soft">
+            <Link to="/blog/stripe-failed-payment-recovery">
+              How Stripe failed payment recovery works
+            </Link>
+          </p>
         </section>
 
         <section className="fh-mb-7-5">
           <h2 className="fh-mb-5 fh-title fh-medium fh-text">Questions</h2>
           <Faq
-            variant="cards"
+            variant="accordion"
             name="decline-code-faq"
             items={content.faqs.map((f) => ({
               question: f.question.replaceAll("`", ""),
@@ -129,32 +118,29 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
         {related.length > 0 ? (
           <section className="fh-mb-7-5">
             <h2 className="fh-mb-4 fh-title fh-medium fh-text">Related decline codes</h2>
-            <ul className="fh-small fh-relaxed">
+            <div className="fh-mk-rows">
               {related.map((other) => (
-                <li key={other.code}>
-                  <Link to={declineCodePath(other.code)}>{other.displayName}</Link>
-                </li>
+                <Link key={other.code} to={declineCodePath(other.code)} className="fh-codes-item">
+                  <span className="fh-small fh-medium">{other.displayName}</span>
+                  <code className="fh-mono fh-tiny fh-quiet">{other.code}</code>
+                </Link>
               ))}
-            </ul>
+            </div>
           </section>
         ) : null}
 
-        <div className={`${CARD} fh-center`}>
-          <div className="cap-panel-body">
-            <div>
-              <p className="fh-code-text fh-body fh-medium fh-text">
-                See what this looks like on your account
-              </p>
-              <p className="fh-mb-5-5 fh-small fh-soft">
-                The free audit shows what failed and why, which cards are expiring and where your
-                disputes stand, no signup required.
-              </p>
-              <ButtonLink to="/audit" variant="primary">
-                Run your free audit
-              </ButtonLink>
-            </div>
-          </div>
-        </div>
+        <section className="fh-code-cta">
+          <h2 className="fh-code-text fh-body fh-medium fh-text">
+            See what this looks like on your account
+          </h2>
+          <p className="fh-mb-5-5 fh-small fh-soft">
+            The free audit shows what failed and why, which cards are expiring and where your
+            disputes stand, no signup required.
+          </p>
+          <ButtonLink to="/audit" variant="primary">
+            Run your free audit
+          </ButtonLink>
+        </section>
       </div>
     </div>
   );

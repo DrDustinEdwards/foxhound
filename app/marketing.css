@@ -93,10 +93,6 @@
     margin-inline: auto;
     max-width: 1100px;
   }
-  .fh-mk-column {
-    display: flex;
-    flex-direction: column;
-  }
   .fh-section-trail-block .cap-breadcrumb {
     font-size: var(--fs-tiny-5);
     color: var(--dim);
@@ -146,13 +142,6 @@
     .fh-mk-band {
       padding-inline: var(--space-7);
     }
-  }
-  .fh-card-lg {
-    --gap: var(--space-6);
-    --pad-card: var(--space-6);
-  }
-  .fh-card-md {
-    --gap: var(--space-5-5);
   }
   .fh-cta-button {
     padding-inline: var(--space-6);

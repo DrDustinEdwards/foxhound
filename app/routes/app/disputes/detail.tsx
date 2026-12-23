@@ -219,7 +219,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
       <header className="fh-dispute-header">
         <div>
-          <div className="fh-mono fh-display fh-bold fh-tight fh-brand">
+          <div className="fh-mono fh-display fh-bold fh-tight fh-text">
             {formatMoney(dispute.amountCents, dispute.currency)}
           </div>
           <h1 className="fh-mt-4 fh-title fh-medium fh-text">

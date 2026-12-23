@@ -24,9 +24,6 @@
   }
   .fh-features-band {
     scroll-margin-top: var(--space-9-5);
-    /* Feature cards two to a row. */
-    --pad-card: var(--space-5);
-    --cap-feature-card-min: 22rem;
   }
   .fh-features-block-6 {
     margin-top: var(--space-10);

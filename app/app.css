@@ -302,16 +302,8 @@ body {
   }
   .fh-auditsec-grid,
   .fh-recovery-charts,
-  .fh-audit-grid-4 {
-    display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: var(--space-5);
-  }
   .fh-hero {
     font-size: var(--display-4);
-  }
-  .fh-statement {
-    font-size: var(--title-1);
   }
   .fh-page-title {
     font-size: var(--title-1-5);
@@ -470,19 +462,10 @@ body {
   .fh-icon-16 {
     --icon-size: var(--title-6);
   }
-  .fh-icon-18 {
-    --icon-size: var(--fs-h3);
-  }
   .fh-icon-fine {
     --icon-stroke: 1.5;
   }
   .fh-icon-175 {
     --icon-stroke: 1.75;
-  }
-  .fh-icon-180 {
-    --icon-stroke: 1.8;
-  }
-  .fh-icon-heavy {
-    --icon-stroke: 2.5;
   }
 }

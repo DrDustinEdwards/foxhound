@@ -18,14 +18,6 @@ const FRAUD_SEQUENCE_DAYS = Math.round(
 // (app/lib/decline-codes/codes.ts), so the "how Foxhound recovers it" section
 // can never say something the recovery engine does not actually do.
 
-export function categoryBadgeTone(category: DeclineCategory): BadgeTone {
-  if (category === "fraud") return "failure";
-  if (category === "expired") return "neutral";
-  if (category === "revoked") return "neutral";
-  if (category === "unknown") return "neutral";
-  return "success"; // soft, network: both silently retryable
-}
-
 // The category's status badge, on the decline-codes hub and on each code's page.
 export const CATEGORY_STATUS_LABEL: Record<DeclineCategory, string> = {
   soft: "Retries automatically",

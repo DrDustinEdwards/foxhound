@@ -73,7 +73,7 @@ export function drawCohorts(rows: readonly CohortRow[], width: number, fit: Char
     orientation: "horizontal",
     xLabel: null,
     yLabel,
-    colors: { [yLabel]: "var(--accent)" },
+    colors: { [yLabel]: "var(--muted)" },
     formatValue: (v) => `${v}%`,
     alt: cohortAlt(rows),
     hoverTitles: false,

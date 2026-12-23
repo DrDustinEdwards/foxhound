@@ -112,7 +112,6 @@ export function RecoveryCalculator() {
               label="Your recoverable opportunity"
               sub="What Stripe's own retries could not get back"
               value={fmt(remaining)}
-              valueClassName="fh-brand"
             />
             <Row
               name="foxhoundRecovers"
@@ -150,23 +149,16 @@ export function RecoveryCalculator() {
             </div>
           </div>
 
-          <p className="fh-mb-6 fh-center fh-mono fh-source fh-quiet">
+          <p className="fh-mb-6 fh-mono fh-source fh-quiet">
             Stripe {STRIPE_RECOVERY_RATE_PERCENT}% recovery: stripe.com/billing. The failure and
             recovery shares are assumptions you set, not Foxhound results: Foxhound does not project
             a failure or recovery rate.
           </p>
 
-          <div className="fh-mk-centered">
-            <ButtonLink
-              to="/audit"
-              className="fh-calc-link fh-semibold"
-              variant="primary"
-              size="lg"
-            >
-              Get your actual numbers free
-            </ButtonLink>
-          </div>
-          <p className="fh-mt-4 fh-center fh-mono fh-tiny fh-quiet">
+          <ButtonLink to="/audit" className="fh-calc-link fh-semibold" variant="primary" size="lg">
+            Get your actual numbers free
+          </ButtonLink>
+          <p className="fh-mt-4 fh-mono fh-tiny fh-quiet">
             Free audit &middot; No account required &middot; {AUDIT_ACCESS_CHIP}
           </p>
         </div>

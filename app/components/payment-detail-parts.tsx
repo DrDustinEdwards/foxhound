@@ -149,7 +149,6 @@ export function PaymentTiles({
       <StatPanel
         label="Amount"
         value={formatMoney(failedPayment.amountCents, failedPayment.currency)}
-        valueClassName="fh-brand"
       />
       <StatPanel
         label="Decline"
@@ -310,7 +309,7 @@ export function OutcomePanel({ recovery, steps }: { recovery: Recovery; steps: S
       : undefined;
   return (
     <div className="fh-payment-outcome">
-      <h2 className="fh-mono fh-tiny fh-brand fh-caps">Outcome</h2>
+      <h2 className="fh-mono fh-tiny fh-quiet fh-caps">Outcome</h2>
       {recovery ? (
         <div className="cap-stack fh-mt-3" data-gap="3">
           <div className="cap-cluster" data-gap="3">

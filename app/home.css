@@ -1,14 +1,5 @@
 /* The parts only the home page uses. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-mk-inline-wide {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2-5);
-  }
-  .fh-mk-centered {
-    display: flex;
-    justify-content: center;
-  }
   .fh-calc-block {
     --gap: var(--space-6);
     --pad-card: var(--space-6);
