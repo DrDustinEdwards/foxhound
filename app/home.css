@@ -1,14 +1,18 @@
 /* The parts only the home page uses. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
+  /* The calculator: the three assumptions beside the ledger they produce. */
   .fh-calc-block {
-    --gap: var(--space-6);
-    --pad-card: var(--space-6);
+    display: grid;
+    gap: var(--space-7);
   }
-  @media (width >= 40rem) {
+  @media (width >= 48rem) {
     .fh-calc-block {
-      --gap: var(--space-7);
-      --pad-card: var(--space-7);
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: var(--space-8);
     }
+  }
+  .fh-calc-out > :first-child {
+    border-top: var(--line-w) solid var(--text);
   }
   .fh-calc-row {
     display: flex;
@@ -38,7 +42,14 @@
     padding-block: var(--space-4);
   }
   .fh-home-band {
-    padding: var(--space-7) var(--space-5-5) var(--space-9);
+    padding: var(--space-9) var(--space-5-5) var(--space-8);
+  }
+  .fh-home-close {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5) var(--space-6);
+    margin-top: var(--space-6);
   }
   @media (width >= 40rem) {
     .fh-home-band {
@@ -50,8 +61,33 @@
       grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
     }
   }
+  .fh-home-steps {
+    counter-reset: step;
+  }
+  .fh-home-step {
+    display: grid;
+    gap: var(--space-2) var(--space-6);
+    counter-increment: step;
+  }
+  .fh-home-step > span::before {
+    content: counter(step) "  ";
+    font-family: var(--mono);
+    color: var(--muted);
+    white-space: pre;
+  }
+  @media (width >= 40rem) {
+    .fh-home-step {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    }
+  }
   .fh-home-market {
-    margin-top: var(--space-5);
+    flex-basis: 100%;
+    margin: 0;
+  }
+  @media (width < 40rem) {
+    .fh-home-hero .fh-density > .cap-btn {
+      inline-size: 100%;
+    }
   }
   .fh-home-grid-2 {
     display: grid;
@@ -74,9 +110,6 @@
   .fh-home-text-3 {
     line-height: var(--leading-normal-5);
   }
-  .fh-home-wrap-2 {
-    max-width: 600px;
-  }
   #products {
     scroll-margin-top: var(--space-8-5);
   }
@@ -88,11 +121,5 @@
     .fh-home-h2 {
       font-size: var(--title-1-5);
     }
-  }
-  .fh-home-row-3 {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-5);
   }
 }

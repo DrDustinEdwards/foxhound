@@ -238,7 +238,7 @@
     --site-footer-pad: 0;
     --muted: var(--chrome-text-secondary);
     --accent-text: var(--header-brand);
-    --page-max: 75rem;
+    --page-max: calc(1100px + 2 * var(--space-7));
     color: var(--chrome-text);
   }
   .fh-footer a {

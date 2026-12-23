@@ -283,7 +283,7 @@ body {
   }
   .fh-mkhead-wrap {
     margin-inline: auto;
-    max-width: 1080px;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding-inline: var(--space-5-5);
     padding-top: var(--space-9);
     padding-bottom: var(--space-7-5);
@@ -301,7 +301,11 @@ body {
     }
   }
   .fh-auditsec-grid,
-  .fh-recovery-charts,
+  .fh-recovery-charts {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
   .fh-hero {
     font-size: var(--display-4);
   }

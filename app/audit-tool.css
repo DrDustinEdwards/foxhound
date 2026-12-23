@@ -3,7 +3,7 @@
   /* /audit: the pitch and its button on the left, what the audit covers as ruled rows on the right; one column on a phone. */
   .fh-audit-wrap {
     margin-inline: auto;
-    max-width: 1100px;
+    max-width: calc(1100px + 2 * var(--space-7));
     display: grid;
     gap: var(--space-8);
     padding: var(--space-7-5) var(--space-5-5);
