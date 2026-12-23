@@ -33,6 +33,7 @@ import {
 import type { AttributionKind } from "~/lib/constants";
 import type { loader } from "~/routes/app/recovery/payments/detail";
 import { StatPanel } from "~/components/stat-panel";
+import { DeclineMark } from "~/components/decline-mark";
 
 type Detail = Awaited<ReturnType<typeof loader>>;
 type FailedPayment = Detail["failedPayment"];
@@ -283,7 +284,9 @@ export function PaymentFactPanels({
                       {relative(toMs(p.detectedAt), nowMs, "UTC")}
                     </span>
                     <span className="fh-payment-link-label">
-                      <Pill variant="outline">{declineWord(p.declineCategory)}</Pill>
+                      <DeclineMark category={p.declineCategory}>
+                        {declineWord(p.declineCategory)}
+                      </DeclineMark>
                       <span className={`fh-mono fh-tiny ${statusValueClass(p.status)}`}>
                         {formatMoney(p.amountCents, p.currency)}
                       </span>

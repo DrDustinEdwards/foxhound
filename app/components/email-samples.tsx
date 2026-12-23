@@ -8,6 +8,7 @@ import { generateEmailSample, type MarketingEmailCategory } from "~/lib/marketin
 import "capsomer/ai-sample.css";
 import "capsomer/button.css";
 import "capsomer/segmented.css";
+import { DeclineMark } from "~/components/decline-mark";
 
 // The home page's live email generator on Capsomer's AI sample: a decline type picker, a generate
 // button and the output or a failure line. On a page that does not hydrate, the email-generator
@@ -18,14 +19,13 @@ import "capsomer/segmented.css";
 interface CategoryMeta {
   id: MarketingEmailCategory;
   label: string;
-  tone?: "info" | "warn" | "crit";
 }
 
 const CATEGORIES: CategoryMeta[] = [
-  { id: "soft", label: "Insufficient funds", tone: "info" },
-  { id: "network", label: "Processing failure", tone: "warn" },
+  { id: "soft", label: "Insufficient funds" },
+  { id: "network", label: "Processing failure" },
   { id: "expired", label: "Card needs updating" },
-  { id: "fraud", label: "Bank flagged the charge", tone: "crit" },
+  { id: "fraud", label: "Bank flagged the charge" },
 ];
 
 export function EmailSamples() {
@@ -64,8 +64,11 @@ export function EmailSamples() {
           onChange={setCategory}
           options={CATEGORIES.map((c) => ({
             value: c.id,
-            tone: c.tone,
-            label: <span className="fh-line fh-caption fh-medium">{c.label}</span>,
+            label: (
+              <span className="fh-caption fh-medium">
+                <DeclineMark category={c.id}>{c.label}</DeclineMark>
+              </span>
+            ),
           }))}
         />
       </AiSample>

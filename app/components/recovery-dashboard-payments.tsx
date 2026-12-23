@@ -12,6 +12,7 @@ import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 import { PaymentSubLines } from "./payment-sub-lines";
 import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
+import { DeclineMark } from "~/components/decline-mark";
 
 /** The failed-payments table's column heads, shared with the /product/recovery preview; `withActions` adds the visually hidden row-actions column. */
 export function FailedPaymentsHead({ withActions = false }: { withActions?: boolean }) {
@@ -73,7 +74,9 @@ export function PaymentsTable({
                   title={who}
                   detail={
                     <span className="cap-cluster" data-gap="3">
-                      <Pill variant="outline">{declineLabel(p.declineCategory)}</Pill>
+                      <DeclineMark category={p.declineCategory}>
+                        {declineLabel(p.declineCategory)}
+                      </DeclineMark>
                       <FailedPaymentStatusPill
                         status={p.status}
                         held={Boolean(steps[p.id]?.heldNote)}
@@ -120,7 +123,9 @@ export function PaymentsTable({
                         {formatMoney(p.amountCents, p.currency)}
                       </td>
                       <td data-label="Decline">
-                        <Pill variant="outline">{declineLabel(p.declineCategory)}</Pill>
+                        <DeclineMark category={p.declineCategory}>
+                          {declineLabel(p.declineCategory)}
+                        </DeclineMark>
                         {p.declineCode ? (
                           <span className="fh-line fh-mono fh-tiny fh-quiet">{p.declineCode}</span>
                         ) : null}
@@ -132,7 +137,7 @@ export function PaymentsTable({
                           {s.completed}/{s.total}
                         </span>
                         {s.next ? (
-                          <span className="fh-line fh-tiny fh-brand">Next: {s.next}</span>
+                          <span className="fh-line fh-tiny fh-quiet">Next: {s.next}</span>
                         ) : null}
                         {s.heldNote ? (
                           <span className="fh-line fh-tiny fh-quiet">{s.heldNote}</span>

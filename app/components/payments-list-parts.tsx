@@ -32,6 +32,7 @@ import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
 import { BASE, pageHref } from "~/lib/recovery/payments-page";
 import type { PaymentFilterState } from "~/lib/recovery/payment-filters";
 import type { loader } from "~/routes/app/recovery/payments/index";
+import { DeclineMark } from "~/components/decline-mark";
 
 type PaymentRow = Awaited<ReturnType<typeof loader>>["result"]["payments"][number];
 
@@ -194,12 +195,14 @@ export function PaymentsTable({
                   <PaymentSubLines payment={p} spaced />
                 </th>
                 <td data-label="Amount">
-                  <span className="fh-nowrap fh-mono fh-small fh-brand">
+                  <span className="fh-nowrap fh-mono fh-small">
                     {formatMoney(p.amountCents, p.currency)}
                   </span>
                 </td>
                 <td data-label="Decline">
-                  <Pill variant="outline">{declineWord(p.declineCategory)}</Pill>
+                  <DeclineMark category={p.declineCategory}>
+                    {declineWord(p.declineCategory)}
+                  </DeclineMark>
                   {p.declineCode ? (
                     <span className="fh-mt-1 fh-line fh-mono fh-tiny fh-break fh-quiet">
                       {p.declineCode}
@@ -213,7 +216,7 @@ export function PaymentsTable({
                     {p.steps.completed}/{p.steps.total}
                   </span>
                   {p.steps.next ? (
-                    <span className="fh-mt-1 fh-line fh-tiny fh-brand">Next: {p.steps.next}</span>
+                    <span className="fh-mt-1 fh-line fh-tiny fh-quiet">Next: {p.steps.next}</span>
                   ) : null}
                   {p.heldNote ? (
                     <span className="fh-mt-1 fh-line fh-tiny fh-quiet">{p.heldNote}</span>

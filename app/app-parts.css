@@ -367,12 +367,6 @@
       display: block;
     }
   }
-  .fh-tone-pills-col {
-    flex-direction: column;
-    gap: 0px;
-    border-radius: var(--radius-m-5);
-    padding: var(--space-2-5) var(--space-4);
-  }
   .fh-wordmark-label {
     transition-property: opacity;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -421,5 +415,70 @@
   }
   .fh-chrome-brand {
     color: var(--header-brand);
+  }
+  [data-decline] {
+    --decline: var(--muted);
+  }
+  .cap-meter[class*="fh-meter-"] {
+    --cap-meter-color: var(--decline, var(--muted));
+  }
+  [data-decline="soft"],
+  .fh-meter-soft {
+    --decline: var(--blue);
+  }
+  [data-decline="network"],
+  .fh-meter-network {
+    --decline: var(--purple);
+  }
+  [data-decline="expired"],
+  .fh-meter-expired {
+    --decline: var(--orange);
+  }
+  [data-decline="fraud"],
+  .fh-meter-fraud {
+    --decline: var(--red);
+  }
+  [data-decline="revoked"],
+  .fh-meter-revoked {
+    --decline: var(--pink);
+  }
+  .fh-decline {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--weight-semibold);
+    white-space: nowrap;
+    & > b {
+      flex: none;
+      display: grid;
+      place-items: center;
+      inline-size: 1.6em;
+      block-size: 1.6em;
+      border-radius: var(--radius-full);
+      background: var(--decline);
+      color: var(--ground);
+      font-size: 0.7em;
+      font-weight: var(--weight-bold);
+      line-height: 1;
+    }
+  }
+  [data-island="email-generator"] .fh-decline {
+    white-space: normal;
+    text-align: start;
+  }
+  .fh-step-chip {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    & > i {
+      inline-size: 12px;
+      block-size: 12px;
+      border-radius: var(--radius-full);
+      border: 2px solid var(--decline, var(--text));
+      &[data-step="retry"] {
+        background: var(--decline, var(--text));
+      }
+    }
   }
 }
