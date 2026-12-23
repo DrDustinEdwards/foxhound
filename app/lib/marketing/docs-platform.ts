@@ -1,3 +1,4 @@
+import { OWN_DOMAIN_SENDING_OPEN } from "~/lib/constants";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import {
@@ -203,10 +204,14 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
               "Reply-to email",
               "Where your customers' replies to recovery, win-back and expiring-card emails go. Use your support inbox. Until you set one, replies go to the address in the From line.",
             ],
-            [
-              "Sending address",
-              "An address at your own domain that recovery, win-back and expiring-card emails go from. It needs one DNS record. Until the record is found, and if it later goes missing, emails go from Foxhound's address.",
-            ],
+            ...(OWN_DOMAIN_SENDING_OPEN
+              ? [
+                  [
+                    "Sending address",
+                    "An address at your own domain that recovery, win-back and expiring-card emails go from. It needs one DNS record. Until the record is found, and if it later goes missing, emails go from Foxhound's address.",
+                  ],
+                ]
+              : []),
             [
               "Update payment page",
               "Your own page for changing a card, which recovery and expiring-card emails link to. Leave it empty to use Foxhound's page.",
