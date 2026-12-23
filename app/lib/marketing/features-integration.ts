@@ -1,3 +1,4 @@
+import { OWN_DOMAIN_SENDING_OPEN } from "~/lib/constants";
 import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import type { FeatureSection, FeatureFacts } from "~/lib/marketing/features-content";
 
@@ -28,8 +29,7 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
       },
       {
         name: "Email delivery",
-        description:
-          "Email goes out through Cloudflare Email Service, or through Amazon SES for a merchant sending from its own verified domain, behind one send module. Bounces and spam complaints from both go straight onto the suppression list.",
+        description: `Email goes out through Cloudflare Email Service${OWN_DOMAIN_SENDING_OPEN ? ", or through Amazon SES for a merchant sending from its own verified domain" : ""}, behind one send module. Bounces and spam complaints go straight onto the suppression list.`,
         product: "Platform",
       },
       {

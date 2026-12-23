@@ -41,6 +41,12 @@ export function automationSection({
         product: "Recovery",
       },
       {
+        name: "New card, charged right away",
+        description:
+          "When a customer saves a new card, Foxhound charges it once for the open invoices it would pay.",
+        product: "Recovery",
+      },
+      {
         name: `${CardsCadence} expiring card alerts`,
         description: `${CardsCadence}, finds cards on active subscriptions expiring within ${EXPIRING_CARD_DAYS_AHEAD} days and emails the customer a link to your own card page, or to Foxhound's.`,
         product: "Recovery",

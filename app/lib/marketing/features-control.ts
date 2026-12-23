@@ -1,5 +1,6 @@
 import { AUDIT_LOOKBACK_DAYS, ALERT_METRICS } from "~/lib/constants";
 import { LOOKBACK_OPTIONS } from "~/lib/settings/audit-settings";
+import { SMALL_DISPUTE_MINOR_UNITS } from "~/lib/disputes/triage";
 import { listText } from "capsomer/behavior/hooks";
 import type { FeatureCadence } from "~/lib/marketing/features-cadence";
 import type { FeatureSection } from "~/lib/marketing/features-content";
@@ -47,6 +48,11 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
         name: "Submit dispute evidence",
         description:
           "Review the drafted evidence, edit any field, attach files, and approve its submission to Stripe. The fee is stated on the button.",
+        product: "Disputes",
+      },
+      {
+        name: "Fight or accept advice",
+        description: `Each dispute gets a recommendation to fight or accept, with the reason. Under ${SMALL_DISPUTE_MINOR_UNITS / 100} in the dispute's currency, it suggests accepting.`,
         product: "Disputes",
       },
       {

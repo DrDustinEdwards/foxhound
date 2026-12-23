@@ -318,3 +318,7 @@ export const OAUTH_REFRESH_TOKEN_TTL_MS = 30 * DAY_MS;
  * recommends.
  */
 export const OAUTH_CODE_TTL_MS = 10 * MINUTE_MS;
+
+/** Sending from a merchant's own domain is built but not open: Amazon SES is not set up. Set true with the three SES
+ *  secrets (app/lib/email/ses.ts); the public pages that offer it read this. */
+export const OWN_DOMAIN_SENDING_OPEN: boolean = false;
