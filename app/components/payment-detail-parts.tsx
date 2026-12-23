@@ -33,7 +33,7 @@ import {
 import type { AttributionKind } from "~/lib/constants";
 import type { loader } from "~/routes/app/recovery/payments/detail";
 import { StatPanel } from "~/components/stat-panel";
-import { DeclineMark } from "~/components/tone-pills";
+import { DeclineMark } from "~/components/decline-mark";
 
 type Detail = Awaited<ReturnType<typeof loader>>;
 type FailedPayment = Detail["failedPayment"];

@@ -32,7 +32,7 @@ import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
 import { BASE, pageHref } from "~/lib/recovery/payments-page";
 import type { PaymentFilterState } from "~/lib/recovery/payment-filters";
 import type { loader } from "~/routes/app/recovery/payments/index";
-import { DeclineMark } from "~/components/tone-pills";
+import { DeclineMark } from "~/components/decline-mark";
 
 type PaymentRow = Awaited<ReturnType<typeof loader>>["result"]["payments"][number];
 

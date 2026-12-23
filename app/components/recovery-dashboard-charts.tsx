@@ -24,7 +24,7 @@ import { formatAmounts } from "~/lib/money/totals";
 import type { DailyRatePoint } from "~/lib/dashboard/recovery-window";
 import { formatMoney, fromMajorUnits } from "@dustinedwards/site-runtime/money";
 import { markup } from "capsomer/behavior/trusted-html";
-import { DeclineMark, declineKey } from "~/components/tone-pills";
+import { DeclineMark, declineKey } from "~/components/decline-mark";
 
 // Here, beside its only chart, so the shared recovery-dashboard module
 // (the payments list loads it) does not pull in chart-frame.

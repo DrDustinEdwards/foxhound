@@ -1,35 +1,8 @@
-import type { ReactNode } from "react";
-
-import type { DeclineCategory } from "~/lib/constants";
 import type { Feature } from "~/lib/marketing/features-content";
-import { CATEGORY_PILL_WORDS } from "~/lib/marketing/recovery-copy";
 
 import "capsomer/status.css";
 
-// The decline type's mark: a disc in the type's color with its letter, then its word, so color is never the only cue. The same mark stands wherever a decline type is named (tables, the breakdown, sequences, the code library, the email generator). The step chip tells a card retry from an email by shape: a filled dot or an open ring. The product tag on a feature card stays a Capsomer tag badge.
-
-const LETTER: Record<DeclineCategory, string> = {
-  soft: "S",
-  network: "N",
-  expired: "E",
-  fraud: "F",
-  revoked: "R",
-  unknown: "U",
-};
-
-export function declineKey(category: string): DeclineCategory {
-  return category in LETTER ? (category as DeclineCategory) : "unknown";
-}
-
-export function DeclineMark({ category, children }: { category: string; children?: ReactNode }) {
-  const key = declineKey(category);
-  return (
-    <span className="fh-decline" data-decline={key}>
-      <b aria-hidden="true">{LETTER[key]}</b>
-      {children ?? CATEGORY_PILL_WORDS[key]}
-    </span>
-  );
-}
+// The step chip tells a card retry from an email by shape, a filled dot or an open ring, in the decline type's color (decline-mark.tsx). The product tag on a feature card is a Capsomer tag badge.
 
 export function StepChip({ retry, timing }: { retry: boolean; timing: string }) {
   return (

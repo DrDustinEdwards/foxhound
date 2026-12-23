@@ -12,7 +12,7 @@ import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 import { PaymentSubLines } from "./payment-sub-lines";
 import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
-import { DeclineMark } from "~/components/tone-pills";
+import { DeclineMark } from "~/components/decline-mark";
 
 /** The failed-payments table's column heads, shared with the /product/recovery preview; `withActions` adds the visually hidden row-actions column. */
 export function FailedPaymentsHead({ withActions = false }: { withActions?: boolean }) {

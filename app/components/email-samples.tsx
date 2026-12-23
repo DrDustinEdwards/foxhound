@@ -8,7 +8,7 @@ import { generateEmailSample, type MarketingEmailCategory } from "~/lib/marketin
 import "capsomer/ai-sample.css";
 import "capsomer/button.css";
 import "capsomer/segmented.css";
-import { DeclineMark } from "~/components/tone-pills";
+import { DeclineMark } from "~/components/decline-mark";
 
 // The home page's live email generator on Capsomer's AI sample: a decline type picker, a generate
 // button and the output or a failure line. On a page that does not hydrate, the email-generator

@@ -6,7 +6,9 @@ import { Link } from "capsomer/react/link";
 import "capsomer/step-indicator.css";
 
 import { FailedPaymentsHead } from "~/components/recovery-dashboard-payments";
-import { DeclineMark, StepChip } from "~/components/tone-pills";
+import { DeclineMark, declineKey } from "~/components/decline-mark";
+import { CATEGORY_PILL_WORDS } from "~/lib/marketing/recovery-copy";
+import { StepChip } from "~/components/tone-pills";
 import type { DeclineCategory } from "~/lib/constants";
 import type { RecoveryRateTone } from "~/lib/dashboard/recovery-rate";
 import type { PreviewPaymentRow, RecoveryPreview } from "~/lib/marketing/recovery-preview";
@@ -64,7 +66,7 @@ export function CategorySequencePreview() {
       {CATEGORIES.map((category) => (
         <div key={category} data-category={category} data-decline={category}>
           <div className="fh-recprev-row">
-            <DeclineMark category={category} />
+            <DeclineMark category={category}>{CATEGORY_PILL_WORDS[category]}</DeclineMark>
             <span className="fh-mono fh-small fh-quiet">
               {DECLINE_CATEGORY_LABELS[category]} sequence
             </span>
@@ -242,7 +244,9 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
                   <span className="fh-nowrap fh-mono fh-small">{row.amount}</span>
                 </div>
                 <div className="cap-cluster" data-gap="3">
-                  <DeclineMark category={row.category} />
+                  <DeclineMark category={row.category}>
+                    {CATEGORY_PILL_WORDS[declineKey(row.category)]}
+                  </DeclineMark>
                   <StatusPill row={row} />
                 </div>
               </li>
@@ -270,7 +274,9 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
                       <span className="fh-mono fh-small">{row.amount}</span>
                     </td>
                     <td data-label="Decline">
-                      <DeclineMark category={row.category} />
+                      <DeclineMark category={row.category}>
+                        {CATEGORY_PILL_WORDS[declineKey(row.category)]}
+                      </DeclineMark>
                       {row.declineCode ? (
                         <div className="fh-mt-2 fh-mono fh-tiny fh-quiet">{row.declineCode}</div>
                       ) : null}

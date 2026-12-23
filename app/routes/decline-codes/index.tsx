@@ -33,7 +33,7 @@ import {
 import type { Route } from "./+types/index";
 import "~/reference.css";
 import "~/site-header.css";
-import { DeclineMark } from "~/components/tone-pills";
+import { DeclineMark } from "~/components/decline-mark";
 
 // The decline-code reference library hub. Cards are grouped by classification category in CATEGORY_ORDER, because the category is what decides recovery behavior (app/lib/recovery/decline.ts).
 

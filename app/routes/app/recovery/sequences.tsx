@@ -34,7 +34,7 @@ import { StatPanel } from "~/components/stat-panel";
 import type { Route } from "./+types/sequences";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { markup } from "capsomer/behavior/trusted-html";
-import { DeclineMark } from "~/components/tone-pills";
+import { DeclineMark } from "~/components/decline-mark";
 
 // /recovery/sequence: the sections are Capsomer's parts, the chart is Enarratio's, and the numbers and categories are Foxhound's engine (RECOVERY_SCHEDULES, six categories, silent retry first).
 
