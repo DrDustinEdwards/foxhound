@@ -27,7 +27,7 @@ import "~/products.css";
 // draws no table, so the stylesheet loads here rather than with the module.
 import "capsomer/table.css";
 
-// The Recovery spoke, in order: the hero, How it works, three feature blocks (the category sequences; the dashboard, lifted; the payments table, tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/recovery-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/recovery-preview.server.ts). The path is /product/recovery.
+// The Recovery spoke, in order: the hero, How it works, three feature blocks (the category sequences; the dashboard; the payments table, tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/recovery-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/recovery-preview.server.ts). The path is /product/recovery.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Recovery", RECOVERY_META_DESCRIPTION);
@@ -66,7 +66,6 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
           title: dashboard.title,
           body: dashboard.body,
           ui: <DashboardPreview preview={preview} />,
-          lifted: true,
         },
         {
           title: payments.title,

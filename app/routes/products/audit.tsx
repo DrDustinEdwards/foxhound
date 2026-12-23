@@ -18,7 +18,7 @@ import { productMeta } from "~/lib/marketing/product-meta";
 import type { Route } from "./+types/audit";
 import "~/products.css";
 
-// The Audit spoke, in order: the hero, How it works, three feature blocks (the scope card, plain; the AI summary, lifted; the audit history, plain), Pricing, Questions and the closing block (product-sections-cap.tsx, audit-previews.tsx). Every product fact is read from the engine (lib/marketing/audit-copy.ts). No chart here. The path is /product/audit.
+// The Audit spoke, in order: the hero, How it works, three feature blocks (the scope card; the AI summary; the audit history), Pricing, Questions and the closing block (product-sections-cap.tsx, audit-previews.tsx). Every product fact is read from the engine (lib/marketing/audit-copy.ts). No chart here. The path is /product/audit.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Audit", AUDIT_META_DESCRIPTION);
@@ -35,7 +35,7 @@ export default function AuditProductPage() {
       sectionLabel={AUDIT_SECTION_LABEL}
       blocks={[
         { ...AUDIT_BLOCKS.scopes, ui: <AuditScopeCard /> },
-        { ...AUDIT_BLOCKS.summary, ui: <AISummaryPreview />, lifted: true },
+        { ...AUDIT_BLOCKS.summary, ui: <AISummaryPreview /> },
         { ...AUDIT_BLOCKS.history, ui: <AuditHistoryPreview /> },
       ]}
       pricing={AUDIT_PRICING}
