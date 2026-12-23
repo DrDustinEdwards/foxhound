@@ -1,15 +1,5 @@
 /* The parts only the home page uses. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-queue-row,
-  .fh-queue-icon,
-  .fh-queue-amount,
-  .fh-queue-step,
-  .fh-queue-stat {
-    transition-property:
-      color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 300ms;
-  }
   .fh-mk-inline-wide {
     display: flex;
     align-items: center;
@@ -56,169 +46,51 @@
     border-bottom: var(--line-w) solid var(--border-sub);
     padding-block: var(--space-4);
   }
-  .fh-queue-block {
-    padding: var(--space-3-5) var(--space-4);
-  }
-  .fh-queue-block-3 {
-    width: 100%;
-    /* The queue's labels are regular weight; its address and footnotes are faint. */
-    --fh-label-weight: var(--weight-regular);
-  }
-  .fh-queue-label-text {
-    color: var(--dim);
-  }
-  .fh-queue-row-2 {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: var(--line-w) solid var(--border-sub);
-    padding: var(--space-4) var(--space-5);
-  }
-  .fh-queue-block-7 {
-    border-bottom: var(--line-w) solid var(--border-sub);
-    background-color: var(--ground);
-    padding: var(--space-4) var(--space-5);
-  }
-  .fh-queue-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  :where(.fh-queue-grid > :not(:last-child)) {
-    border-inline-end: var(--line-w) solid var(--border-sub);
-  }
   .fh-home-band {
-    border-bottom: var(--line-w) solid var(--border-sub);
-    padding-inline: var(--space-5-5);
-    padding-top: var(--space-7);
-    padding-bottom: var(--space-9);
+    padding: var(--space-7) var(--space-5-5) var(--space-9);
   }
   @media (width >= 40rem) {
     .fh-home-band {
       padding-inline: var(--space-7);
-      padding-top: var(--space-7-5);
-      padding-bottom: var(--space-9-5);
     }
   }
-  .fh-home-block-3 {
-    margin-top: var(--space-5-5);
-    border-top: var(--line-w) solid var(--border-sub);
-    padding-top: var(--space-5);
-  }
-  .fh-home-link-2 {
-    color: var(--blue);
-  }
-  .fh-home-band-2 {
-    border-top: var(--line-w) solid var(--border-sub);
-    background-color: var(--surface);
-    padding: var(--space-10) var(--space-5-5);
-  }
-  @media (width >= 40rem) {
-    .fh-home-band-2 {
-      padding-inline: var(--space-7);
+  @media (width >= 56rem) {
+    .fh-home-hero {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
     }
   }
-  .fh-home-grid-2,
-  .fh-home-grid-6 {
+  .fh-home-market {
+    margin-top: var(--space-5);
+  }
+  .fh-home-grid-2 {
     display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: var(--space-5);
+    gap: var(--space-6);
   }
   @media (width >= 48rem) {
     .fh-home-grid-2 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-  }
-  .fh-home-grid-3 {
-    display: grid;
-  }
-  .fh-home-col {
-    display: flex;
-    height: 100%;
-    flex-direction: column;
+    .fh-home-grid-2 > :not(:first-child) {
+      border-inline-start: var(--line-w) solid var(--line);
+      padding-inline-start: var(--space-6);
+    }
   }
   .fh-home-text-2 {
-    margin-bottom: var(--space-5);
-    flex: 1;
+    margin-block: var(--space-4);
+    max-width: 34ch;
     line-height: var(--leading-relaxed);
   }
   .fh-home-text-3 {
     line-height: var(--leading-normal-5);
   }
-  .fh-home-band-4 {
-    border-top: var(--line-w) solid var(--border-sub);
-    padding: var(--space-9-5) var(--space-5-5);
-  }
-  .fh-home-grid-5 {
-    display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-  }
-  @media (width >= 48rem) {
-    .fh-home-grid-5 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  .fh-home-block-10 {
-    padding: var(--space-6-5);
-  }
   .fh-home-wrap-2 {
-    margin-inline: auto;
     max-width: 600px;
   }
-  .fh-home-band-4 {
+  #products {
     scroll-margin-top: var(--space-8-5);
   }
-  @media (width >= 40rem) {
-    .fh-home-band-4 {
-      padding-inline: var(--space-7);
-    }
-  }
-  .fh-home-text-5 {
-    margin-bottom: var(--space-5);
-    min-height: 60px;
-    line-height: var(--leading-normal-5);
-  }
-  .fh-home-block-13 {
-    --pad-card: var(--space-6);
-  }
-  .fh-home-text-6 {
-    line-height: var(--leading-relaxed);
-  }
-  .fh-home-band-6 {
-    border-top: var(--line-w) solid var(--border-sub);
-    background-color: var(--surface);
-    padding: var(--space-9) var(--space-5-5);
-  }
-  @media (width >= 40rem) {
-    .fh-home-band-6 {
-      padding-inline: var(--space-7);
-    }
-  }
-  .fh-home-row-3 {
-    margin-bottom: var(--space-7);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  @media (width >= 40rem) {
-    .fh-home-grid-6 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  .fh-home-link-3 {
-    height: 100%;
-    border-radius: var(--radius-l);
-    --gap: var(--space-5-5);
-    --pad-card: var(--space-5-5);
-    --surface: var(--ground);
-  }
-  .fh-home-block-14 {
-    height: 100%;
-  }
-  .fh-home-title-3 {
-    line-height: var(--leading-snug-5);
-  }
   .fh-home-h2 {
-    margin-bottom: var(--space-4);
+    margin-bottom: var(--space-6);
     letter-spacing: var(--tracking-tight);
   }
   @media (width >= 40rem) {
@@ -226,75 +98,10 @@
       font-size: var(--title-1-5);
     }
   }
-  .fh-home-step-ruled {
-    border-bottom-style: solid;
-    border-bottom-width: var(--line-w);
-    border-color: var(--line);
-  }
-  @media (width >= 48rem) {
-    .fh-home-step-ruled {
-      border-right-style: solid;
-      border-right-width: var(--line-w);
-      border-bottom-style: solid;
-      border-bottom-width: 0px;
-    }
-  }
-  .fh-queue-icon-failed {
-    background-color: var(--crit-soft);
-    color: var(--red);
-  }
-  .fh-queue-icon-running {
-    background-color: var(--accent-soft);
-    color: var(--accent-text);
-  }
-  .fh-queue-icon-recovered {
-    background-color: var(--ok-soft);
-    color: var(--green);
-  }
-  .fh-queue-step-done {
-    border-color: var(--green);
-    background-color: var(--ok-soft);
-    color: var(--green);
-  }
-  .fh-queue-step-active {
-    border-color: var(--accent-line);
-    background-color: var(--accent-soft);
-    color: var(--accent-text);
-  }
-  .fh-queue-step-pending {
-    border-color: var(--line);
-    color: var(--dim);
-  }
-  .fh-queue-row {
+  .fh-home-row-3 {
     display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    border-bottom: var(--line-w) solid var(--border-sub);
-    padding: var(--space-4) var(--space-5);
-  }
-  .fh-queue-row-done {
-    background-color: var(--raised);
-  }
-  .fh-queue-icon {
-    display: flex;
-    height: 1.75rem;
-    width: 1.75rem;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-m-5);
-  }
-  .fh-queue-amount {
-    flex-shrink: 0;
-  }
-  .fh-queue-step {
-    display: flex;
-    height: 1.25rem;
-    width: 2rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-s-5);
-    border-style: solid;
-    border-width: var(--line-w);
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-5);
   }
 }

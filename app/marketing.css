@@ -163,7 +163,6 @@
     }
   }
   .fh-mk-band {
-    border-top: var(--line-w) solid var(--border-sub);
     padding: var(--space-9-5) var(--space-5-5);
   }
   @media (width >= 40rem) {
@@ -172,7 +171,6 @@
     }
   }
   .fh-mk-band-short {
-    border-top: var(--line-w) solid var(--border-sub);
     padding: var(--space-9) var(--space-5-5);
   }
   @media (width >= 40rem) {
@@ -205,5 +203,83 @@
     padding-inline: var(--space-6);
     --cap-btn-fs: var(--title-6);
     --cap-btn-h: 3rem;
+  }
+  /* A section's heading sits flush left under a heavy rule: the public pages' one section marker. */
+  .fh-mk-ruled {
+    border-top: var(--space-2) solid var(--text);
+    padding-top: var(--space-5);
+  }
+  /* Rows under a hairline each, the first under the text color: lists that were card grids. */
+  .fh-mk-rows > * {
+    border-bottom: var(--line-w) solid var(--line);
+    padding-block: var(--space-5);
+  }
+  .fh-mk-rows > :first-child {
+    border-top: var(--line-w) solid var(--text);
+  }
+  .fh-sched-row {
+    display: grid;
+    align-items: center;
+    min-height: 44px;
+    border-bottom: var(--line-w) solid var(--line);
+  }
+  @media (width >= 48rem) {
+    .fh-sched-row {
+      grid-template-columns: 190px 1fr;
+    }
+  }
+  .fh-sched-head {
+    min-height: 0;
+    border-bottom-color: var(--text);
+    padding-bottom: var(--space-2);
+    font-size: var(--fs-tiny);
+    text-align: center;
+  }
+  .fh-sched-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    & > span {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 36px;
+    }
+    & > [data-seg]::before {
+      content: "";
+      position: absolute;
+      inset: calc(50% - 2px) 0 auto;
+      height: 4px;
+      background: var(--decline);
+    }
+    & > [data-seg="start"]::before {
+      left: 50%;
+    }
+    & > [data-seg="end"]::before {
+      right: 50%;
+    }
+  }
+  :is(.fh-sched-track, .fh-sched-key) i {
+    position: relative;
+    inline-size: 14px;
+    block-size: 14px;
+    border-radius: var(--radius-full);
+    border: 3px solid var(--decline);
+    background: var(--ground);
+    &[data-step="retry"] {
+      background: var(--decline);
+    }
+  }
+  .fh-sched-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+    margin-top: var(--space-4);
+    & > span {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-3);
+      --decline: var(--text);
+    }
   }
 }

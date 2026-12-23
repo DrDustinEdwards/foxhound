@@ -97,11 +97,6 @@
   align-items: center;
   gap: var(--space-5);
 }
-.fh-home-hero .cap-hero-aside {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 
 .fh-product-hero {
   --hero-title: var(--display-5);

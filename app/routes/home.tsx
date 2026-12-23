@@ -1,6 +1,5 @@
 import { pageMeta } from "~/lib/seo/meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import "capsomer/panel.css";
 import "capsomer/status.css";
 import "capsomer/button.css";
 import "capsomer/disclosure.css";
@@ -13,8 +12,10 @@ import { Hero } from "capsomer/react/hero";
 import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
-import { CARD, ConnectStripeAction } from "~/components/marketing-card";
-import { RecoveryQueueDemo } from "~/components/recovery-queue-demo";
+import { ConnectStripeAction } from "~/components/marketing-card";
+import { ScheduleChart } from "~/components/schedule-chart";
+import { Table } from "capsomer/react/table";
+import "capsomer/table.css";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
 import { getDb } from "~/db";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
@@ -97,20 +98,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     // Capsomer's amber family with Foxhound's neutrals.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      {/* 1. Hero */}
       <div className="fh-home-band speakable-hero">
         <div className="fh-mk-wrap">
           <Hero
             className="fh-home-hero"
-            title={
-              <>
-                You pay when
-                <br />
-                you recover.
-                <br />
-                <span className="fh-brand">Not before.</span>
-              </>
-            }
+            title={<>You pay when you recover. Not before.</>}
             lead={
               <>
                 {HERO_LEAD} <span className="fh-mono fh-text">{RECOVERY_FEE}</span> of what Foxhound
@@ -135,139 +127,113 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 </ButtonLink>
               </div>
             }
-            aside={<RecoveryQueueDemo />}
+            aside={
+              <div className="fh-mk-ruled">
+                <h2 className="fh-mb-4 fh-body fh-semibold fh-text">
+                  What Foxhound does after each kind of decline
+                </h2>
+                <ScheduleChart />
+              </div>
+            }
           />
-
-          <p className="fh-home-block-3 fh-center">
-            <AwayLink href={STRIPE_APP_LISTING_URL} className="fh-home-link-2 fh-mono fh-caption">
-              On the Stripe App Marketplace
-            </AwayLink>
+          <p className="fh-home-market fh-caption">
+            <AwayLink href={STRIPE_APP_LISTING_URL}>On the Stripe App Marketplace</AwayLink>
           </p>
         </div>
       </div>
 
-      {/* Stats: the problem */}
       <HomeStats />
 
-      {/* Stripe plus Foxhound */}
       <HomeComparison />
 
-      {/* How it works */}
-      <section className="fh-mk-band-short speakable-how-it-works">
-        <div className="fh-mk-wrap">
-          <div>
-            <div className="fh-mb-8 fh-center">
-              <h2 className={H2}>How it works</h2>
-            </div>
-          </div>
-          <div className="cap-panel">
-            <div className="cap-panel-body" data-flush>
-              <div className="fh-home-grid-5">
-                {HOW_IT_WORKS.map((s, i) => (
-                  <div
-                    key={s.title}
-                    className={`fh-home-block-10 ${i < 2 ? "fh-home-step-ruled" : ""}`}
-                  >
-                    <div className="fh-mb-3 fh-body fh-medium fh-text">{s.title}</div>
-                    <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
-                  </div>
-                ))}
+      <section className="fh-mk-band speakable-how-it-works">
+        <div className="fh-mk-wrap fh-mk-ruled">
+          <h2 className={H2}>How it works</h2>
+          <div className="fh-home-grid-2">
+            {HOW_IT_WORKS.map((s) => (
+              <div key={s.title}>
+                <div className="fh-mb-3 fh-body fh-medium fh-text">{s.title}</div>
+                <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
               </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Calculator */}
-      <section className="fh-home-band-2">
-        <div className="fh-mk-wrap">
-          <div>
-            <div className="fh-mb-7-5 fh-center">
-              <h2 className={H2}>What failed payments cost you</h2>
-            </div>
-          </div>
+      <section className="fh-mk-band">
+        <div className="fh-mk-wrap fh-mk-ruled">
+          <h2 className={H2}>What failed payments cost you</h2>
           <div className="fh-home-wrap-2">
             <RecoveryCalculator />
           </div>
         </div>
       </section>
 
-      <section id="products" className="fh-home-band-4">
-        <div className="fh-mk-wrap">
-          <div>
-            <div className="fh-mb-8 fh-center">
-              <h2 className={H2}>Products</h2>
-            </div>
-          </div>
-          <div className="fh-mk-cards-4">
-            {PRODUCT_ORDER.map((key) => {
-              const card = PRODUCT_CARDS[key];
-              return (
-                <div key={key} className="fh-home-grid-3">
-                  <Link to={PRODUCTS[key].href} className={CARD}>
-                    <div className="cap-panel-body">
-                      <div>
-                        <div className="fh-mb-2-5 fh-body fh-medium fh-text">
-                          {PRODUCTS[key].name}
-                        </div>
-                        <p className="fh-home-text-5 fh-small fh-soft">{card.description}</p>
-                        <div className="fh-mono fh-small fh-brand">{card.price}</div>
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
+      <section id="products" className="fh-mk-band">
+        <div className="fh-mk-wrap fh-mk-ruled">
+          <h2 className={H2}>Products</h2>
+          <Table caption="Foxhound's products and prices" captionHidden reflow>
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">Price</th>
+                <th scope="col">What it does</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PRODUCT_ORDER.map((key) => (
+                <tr key={key}>
+                  <td data-label="Product">
+                    <Link to={PRODUCTS[key].href} className="fh-item-title fh-semibold">
+                      {PRODUCTS[key].name}
+                    </Link>
+                  </td>
+                  <td data-label="Price">
+                    <span className="fh-mono fh-small fh-text">{PRODUCT_CARDS[key].price}</span>
+                  </td>
+                  <td data-label="What it does">
+                    <span className="fh-small fh-soft">{PRODUCT_CARDS[key].description}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         </div>
       </section>
 
-      {/* Email generator */}
       <section className="fh-mk-band">
-        <div className="fh-mk-wrap">
-          <div>
-            <div className="fh-mb-7-5 fh-center">
-              {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
-              <h2 className={H2}>What a Foxhound recovery email looks like</h2>
-            </div>
-          </div>
+        <div className="fh-mk-wrap fh-mk-ruled">
+          {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
+          <h2 className={H2}>What a Foxhound recovery email looks like</h2>
           <div className="fh-home-wrap-2">
             <EmailSamples />
           </div>
         </div>
       </section>
 
-      <section className="fh-mk-band-short speakable-faq">
-        <div className="fh-mk-wrap-text">
+      <section className="fh-mk-band speakable-faq">
+        <div className="fh-mk-wrap fh-mk-ruled">
+          <h2 className={H2}>Common questions</h2>
           <div>
-            <div className="fh-mb-8 fh-center">
-              <h2 className={H2}>Common questions</h2>
-            </div>
-          </div>
-          <ul className="cap-stack" data-gap="4">
             {FAQS.map((faq) => (
-              <li key={faq.question}>
-                <div>
-                  <details
-                    className="fh-home-block-13 cap-disclosure"
-                    data-variant="card"
-                    name="home-faq"
-                  >
-                    <summary>{faq.question}</summary>
-                    <div className="cap-disclosure-body">
-                      <p className="fh-home-text-6 fh-copy fh-soft">
-                        {faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer}
-                      </p>
-                    </div>
-                  </details>
+              <details
+                key={faq.question}
+                className="cap-disclosure"
+                data-variant="accordion"
+                name="home-faq"
+              >
+                <summary>{faq.question}</summary>
+                <div className="cap-disclosure-body">
+                  <p className="fh-mk-measure fh-copy fh-soft">
+                    {faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer}
+                  </p>
                 </div>
-              </li>
+              </details>
             ))}
-          </ul>
+          </div>
         </div>
       </section>
 
-      {/* From the blog: featured first, then the two latest, each a Capsomer panel with a tag, and the title. */}
       <HomeBlogStrip blogPosts={blogPosts} />
 
       <CtaBand
