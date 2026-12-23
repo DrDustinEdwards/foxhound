@@ -201,7 +201,7 @@ function buildBase(spec: RosterSpec, scripted: DemoCustomer[], now: Date): DemoC
 // Teamflow target: 200 customers total.
 //   Tiers: 100 Starter (50%), 60 Growth (30%), 40 Scale (20%).
 //   Scripted: 1 Starter (Sycamore), 3 Growth (Harborline, Northpoint,
-//             Pinecrest), 3 Scale (Acme, Bluewave, Lakeside) = 7 total.
+//             Pinecrest), 3 Scale (Kestrel, Bluewave, Lakeside) = 7 total.
 //   Anonymous slots: 99 Starter + 57 Growth + 37 Scale = 193.
 const TEAMFLOW_ROSTER: RosterSpec = {
   seedPrefix: "teamflow:v2",
