@@ -56,6 +56,7 @@
   --blue: #6c93ef;
   --purple: #a78bfa;
   --purple-bg: #0f091f;
+  --pink: #e879a8;
 }
 :root[data-theme="light"] {
   --wordmark: #181917;
@@ -66,6 +67,7 @@
   --blue: #0d3fb5;
   --purple: #6d4ed0;
   --purple-bg: #ece6ff;
+  --pink: #b0206a;
 }
 
 /* Reduced motion: each motion is written inside prefers-reduced-motion: no-preference, so a color fade can stay while a slide goes. No global 0.01ms override: it ends some animations in a jump and breaks scroll-driven effects. */
