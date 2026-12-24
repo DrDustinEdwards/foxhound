@@ -13,7 +13,7 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { FAILED_PAYMENT_STATUS_LABELS, formatStepType } from "~/lib/recovery/labels";
 import { RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 import { summarizeSequence } from "~/lib/recovery/sequence-summary";
-import { demoSeededAt } from "~/lib/demo/seed-date.server";
+import { demoPreview } from "~/lib/demo/seed-date.server";
 
 import type { PreviewPaymentRow, RecoveryPreview, RoiColumn } from "./recovery-preview";
 import { percent } from "capsomer/behavior/meter";
@@ -143,6 +143,4 @@ function buildRecoveryPreview(seededAt: Date, now: Date): RecoveryPreview {
   };
 }
 
-/** The seed is built with the date the demo account was seeded with, so the page shows the demo's own figures, read at `nowMs`. */
-export const getRecoveryPreview = async (env: Env, nowMs: number) =>
-  buildRecoveryPreview(await demoSeededAt(env), new Date(nowMs));
+export const getRecoveryPreview = demoPreview(buildRecoveryPreview);

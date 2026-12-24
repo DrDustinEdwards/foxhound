@@ -13,7 +13,7 @@ import {
 import { computeDisputeStats, winRateCard } from "~/lib/disputes/stats";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { formatAmounts, type CurrencyAmount } from "~/lib/money/totals";
-import { demoSeededAt } from "~/lib/demo/seed-date.server";
+import { demoPreview } from "~/lib/demo/seed-date.server";
 
 import type { DisputesPreview, PreviewDisputeRow } from "./disputes-preview";
 
@@ -101,6 +101,4 @@ function buildDisputesPreview(seededAt: Date, now: Date): DisputesPreview {
   };
 }
 
-/** Built with the date the demo account was seeded with, so the page shows the demo's own figures, read at `nowMs`. */
-export const getDisputesPreview = async (env: Env, nowMs: number) =>
-  buildDisputesPreview(await demoSeededAt(env), new Date(nowMs));
+export const getDisputesPreview = demoPreview(buildDisputesPreview);

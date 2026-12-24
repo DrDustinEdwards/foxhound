@@ -17,7 +17,7 @@ import {
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { healthScoreBand, type HealthScoreBand } from "~/lib/intelligence/health-band";
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
-import { demoSeededAt } from "~/lib/demo/seed-date.server";
+import { demoPreview } from "~/lib/demo/seed-date.server";
 
 import type { IntelligencePreview, PreviewBand, PreviewCustomerRow } from "./intelligence-preview";
 
@@ -121,6 +121,4 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
   };
 }
 
-/** Built with the date the demo account was seeded with, so the page shows the demo's own figures, read at `nowMs`. */
-export const getIntelligencePreview = async (env: Env, nowMs: number) =>
-  buildIntelligencePreview(await demoSeededAt(env), new Date(nowMs));
+export const getIntelligencePreview = demoPreview(buildIntelligencePreview);
