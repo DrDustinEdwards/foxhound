@@ -16,7 +16,7 @@ import { getDb } from "~/db";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { getFeaturedPost, listLivePosts } from "~/lib/blog/queries.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { blogStripCards } from "~/lib/marketing/blog-strip";
+import { BLOG_STRIP_SIZE, blogStripCards } from "~/lib/marketing/blog-strip";
 import { EXPIRED_RETRY_DAY, SAMPLE_PAYMENT } from "~/lib/marketing/receipt-samples";
 import {
   BILLING_FAQ_QUESTION,
@@ -71,7 +71,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   );
 }
 
-// The blog strip: the featured post first, then the two most recent that are not it, or the three most recent when nothing is featured. Trimmed-column queries, never the full-body select.
+// The blog list: the featured post first, then the most recent that are not it, five in all, so it ends level with the questions beside it. Trimmed-column queries, never the full-body select.
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   // The blog strip is the page's only database read. A D1 error drops the
@@ -79,7 +79,10 @@ export async function loader({ context }: Route.LoaderArgs) {
   let blogPosts: Awaited<ReturnType<typeof listLivePosts>> = [];
   try {
     const db = getDb(env);
-    const [featured, latest] = await Promise.all([getFeaturedPost(db), listLivePosts(db, 5)]);
+    const [featured, latest] = await Promise.all([
+      getFeaturedPost(db),
+      listLivePosts(db, BLOG_STRIP_SIZE),
+    ]);
     blogPosts = blogStripCards(featured, latest);
   } catch (err) {
     console.error("home blog strip read failed", err);

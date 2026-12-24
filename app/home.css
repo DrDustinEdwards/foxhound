@@ -11,6 +11,18 @@
       gap: var(--space-8);
     }
   }
+  /* Wide, the button sits under the sliders so both columns end level; narrow, it follows the figures. */
+  @media (width >= 48rem) {
+    .fh-calc-block {
+      grid-template-rows: auto 1fr;
+    }
+    .fh-calc-out {
+      grid-area: 1 / 2 / span 2;
+    }
+    .fh-calc-cta {
+      align-self: end;
+    }
+  }
   .fh-calc-row {
     display: flex;
     align-items: center;
@@ -316,10 +328,16 @@
 
   /* The emails: the picker's six cards, then the chosen type's sample, then the button that has AI write a new one. A written one takes the sample's place. */
   .fh-mail-set {
-    padding: var(--space-5) var(--space-5-5);
+    padding: var(--space-2) var(--space-1);
     & .cap-ai-sample-head {
       display: none;
     }
+  }
+  /* The board is the one frame: the sample inside it has no card of its own. */
+  .fh-mail-set .cap-ai-sample {
+    border: 0;
+    border-radius: 0;
+    background: none;
   }
   @media (width >= 40rem) {
     .fh-mail-set .cap-seg-options[data-layout="cards"] {

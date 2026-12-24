@@ -70,20 +70,14 @@ describe("blogStripCards", async () => {
   const { blogStripCards } = await import("~/lib/marketing/blog-strip");
   const p = (slug: string) => ({ slug });
 
+  const latest = ["a", "f", "b", "c", "d", "e"].map(p);
+
   it("puts the featured post first and drops it from the latest", () => {
-    expect(blogStripCards(p("f"), [p("a"), p("f"), p("b"), p("c")]).map((x) => x.slug)).toEqual([
-      "f",
-      "a",
-      "b",
-    ]);
+    expect(blogStripCards(p("f"), latest).map((x) => x.slug)).toEqual(["f", "a", "b", "c", "d"]);
   });
 
-  it("takes the three most recent when nothing is featured", () => {
-    expect(blogStripCards(null, [p("a"), p("b"), p("c"), p("d")]).map((x) => x.slug)).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
+  it("takes the five most recent when nothing is featured", () => {
+    expect(blogStripCards(null, latest).map((x) => x.slug)).toEqual(["a", "f", "b", "c", "d"]);
   });
 });
 
