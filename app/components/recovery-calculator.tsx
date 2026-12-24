@@ -124,7 +124,7 @@ export function RecoveryCalculator() {
             name="foxhoundFee"
             label="Foxhound fee"
             sub={`${RECOVERY_FEE_BPS / 100}% of what Foxhound recovers`}
-            value={`-${fmt(foxhoundFee)}`}
+            value={fmt(foxhoundFee)}
             valueClassName="fh-soft"
           />
           <div className="fh-calc-row">

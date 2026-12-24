@@ -59,6 +59,3 @@ const CATEGORY_WORDS = (Object.keys(RECOVERY_SCHEDULES) as DeclineCategory[]).ma
   (key) => MARKETING_CATEGORY_WORDS[key],
 );
 export const DECLINE_CATEGORY_PHRASE = listText(CATEGORY_WORDS, "or");
-
-/** The same categories joined with "and", for a sentence listing what the engine classifies. */
-export const DECLINE_CATEGORY_LIST_AND = listText(CATEGORY_WORDS);

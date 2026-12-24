@@ -2,55 +2,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import {
-  DisputeSampleReceipt,
-  HeroReceipts,
-  RecoverySampleReceipt,
-} from "~/components/hero-receipts";
+import { DisputeSampleReceipt, RecoverySampleReceipt } from "~/components/hero-receipts";
 import { EvidencePreview } from "~/components/disputes-previews";
 import { PricePlate } from "~/components/index-rows";
 import { DISPUTE_FEE_BPS, RECOVERY_FEE_BPS } from "~/lib/constants";
-import { RECEIPT_SAMPLES } from "~/lib/marketing/receipt-samples";
 
 // The public pages' receipts and price plates as they are drawn.
-
-describe("the home page's receipt picker", () => {
-  const html = renderToStaticMarkup(createElement(HeroReceipts));
-
-  it("has one radio and one receipt per decline type, wired by the type's key", () => {
-    for (const { category } of RECEIPT_SAMPLES) {
-      expect(html).toContain(`value="${category}"`);
-      expect(html).toContain(`data-receipt="${category}"`);
-    }
-    expect(html.match(/type="radio"/g)).toHaveLength(RECEIPT_SAMPLES.length);
-    expect(html.match(/name="receipt"/g)).toHaveLength(RECEIPT_SAMPLES.length);
-  });
-
-  it("checks the first type only", () => {
-    expect(html.match(/checked=""/g)).toHaveLength(1);
-    expect(html).toMatch(/value="soft"[^>]*checked=""|checked=""[^>]*value="soft"/);
-  });
-
-  it("names every disc for a screen reader", () => {
-    expect(html).toContain('<span class="cap-sr-only">Soft decline</span>');
-  });
-
-  it("marks one recovering step on every recovered receipt and none on the revoked one", () => {
-    const recovered = RECEIPT_SAMPLES.filter((s) => s.wonAtHours !== null).length;
-    expect(html.match(/data-won=""/g)).toHaveLength(recovered);
-  });
-
-  it("shows a recovered amount in green and the revoked receipt's zero in plain ink", () => {
-    const recovered = RECEIPT_SAMPLES.filter((s) => s.wonAtHours !== null).length;
-    expect(html.match(/<dd class="fh-success">/g)).toHaveLength(recovered);
-    expect(html).toContain("<dd>$0.00</dd>");
-  });
-
-  it("shows Stripe's free line under every receipt but the one that recovers nothing", () => {
-    const recovered = RECEIPT_SAMPLES.filter((s) => s.wonAtHours !== null).length;
-    expect(html.match(/Fee \$0\.00/g)).toHaveLength(recovered);
-  });
-});
 
 describe("the product pages' sample receipts", () => {
   it("draws Recovery's as the soft decline", () => {

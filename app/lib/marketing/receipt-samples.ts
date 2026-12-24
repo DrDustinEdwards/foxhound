@@ -19,6 +19,12 @@ export interface ReceiptSample {
   category: DeclineCategory;
   /** A Stripe decline code of this type. */
   code: string;
+  /** The payment that failed, in cents. */
+  amountCents: number;
+  /** The schedule steps this payment went through, in order: each step's hour and whether it was a card retry. */
+  run: { hours: number; retry: boolean }[];
+  /** What was recovered, in cents: the payment's amount, or zero when nothing was. */
+  recoveredCents: number;
   /** The schedule hour the payment was recovered at, or null when it was not. */
   wonAtHours: number | null;
   steps: ReceiptStep[];
@@ -31,7 +37,7 @@ export interface ReceiptSample {
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const when = (hours: number) => (hours < 24 ? `${hours}h` : `Day ${Math.round(hours / 24)}`);
 
-/** Each type's example: its code, the amount, and which step of its schedule recovers it (none for revoked). */
+/** Each type's example: its code, the failed payment's amount, and which step of its schedule recovers it (none for revoked). */
 const EXAMPLES: Record<
   DeclineCategory,
   { code: string; cents: number; wonStep: number | null; won?: string; note: string }
@@ -64,7 +70,7 @@ const EXAMPLES: Record<
   },
   revoked: {
     code: "revocation_of_authorization",
-    cents: 0,
+    cents: 5900,
     wonStep: null,
     note: "One email, no retries. Nothing recovered, nothing billed.",
   },
@@ -101,21 +107,36 @@ export const RECEIPT_SAMPLES: ReceiptSample[] = (
       outcome: "Fee billed",
     });
   }
-  const fee = Math.round((cents * RECOVERY_FEE_BPS) / 10_000);
+  const recoveredCents = wonAtHours === null ? 0 : cents;
+  const fee = Math.round((recoveredCents * RECOVERY_FEE_BPS) / 10_000);
   return {
     category,
     code,
+    amountCents: cents,
+    run: run.map((step) => ({ hours: step.offsetHours, retry: isRetryStep(step.stepType) })),
+    recoveredCents,
     wonAtHours,
     steps,
-    recovered: usd(cents),
+    recovered: usd(recoveredCents),
     fee: usd(fee),
-    keep: usd(cents - fee),
+    keep: usd(recoveredCents - fee),
     note:
       wonAtHours === null
         ? note
         : `${note}. ${RECOVERY_FEE_BPS / 100}% fee after ${RECOVERY_MATURITY_DAYS} days.`,
   };
 });
+
+/** The one sample payment the page follows from the board's first row to its fee: the first, a soft decline. */
+const FIRST_SAMPLE = RECEIPT_SAMPLES[0];
+export const SAMPLE_PAYMENT = {
+  category: FIRST_SAMPLE?.category ?? "soft",
+  wonAtHours: FIRST_SAMPLE?.wonAtHours ?? null,
+  amount: `$${(FIRST_SAMPLE?.amountCents ?? 0) / 100}`,
+  fee: FIRST_SAMPLE?.fee ?? "",
+  keep: FIRST_SAMPLE?.keep ?? "",
+  holdDays: RECOVERY_MATURITY_DAYS,
+} as const;
 
 const DISPUTE_CENTS = 9900;
 const DISPUTE_FEE_CENTS = Math.round((DISPUTE_CENTS * DISPUTE_FEE_BPS) / 10_000);

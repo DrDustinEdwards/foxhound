@@ -4,13 +4,21 @@ import type { AiSampleResult } from "capsomer/behavior/ai-sample";
 // and the server generation route can all import it. There is no stored fallback sample: a failed generation or an over-limit visitor
 // sees "Generation failed. Try again.", never a canned email presented as live.
 
-export type MarketingEmailCategory = "soft" | "network" | "expired" | "fraud";
+export type MarketingEmailCategory =
+  | "soft"
+  | "network"
+  | "expired"
+  | "fraud"
+  | "revoked"
+  | "unknown";
 
 export const MARKETING_EMAIL_CATEGORIES: MarketingEmailCategory[] = [
   "soft",
   "network",
   "expired",
   "fraud",
+  "revoked",
+  "unknown",
 ];
 
 export interface MarketingEmailCopy {

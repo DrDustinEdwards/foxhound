@@ -32,6 +32,18 @@ const CATEGORY_SCENARIOS: Record<MarketingEmailCategory, CategoryScenario> = {
     plan: "Business",
     price: "$299/month",
   },
+  revoked: {
+    reason: "the customer telling their bank to stop the recurring charge",
+    customer: "Alex",
+    plan: "Team",
+    price: "$59/month",
+  },
+  unknown: {
+    reason: "a decline the bank gave no reason for",
+    customer: "Casey",
+    plan: "Basic",
+    price: "$29/month",
+  },
 };
 
 const OUTPUT_SCHEMA = {
