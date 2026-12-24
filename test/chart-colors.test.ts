@@ -22,7 +22,6 @@ import {
   drawMovement,
   drawMrrTrend,
   drawNrr,
-  drawPlans,
 } from "~/lib/intelligence/dashboard-charts";
 import { drawStepPerformance } from "~/lib/recovery/sequence-chart";
 
@@ -83,7 +82,6 @@ function everyChart(): string[] {
       W,
     ),
     drawMovement([{ at: day(5), ...movement }], "usd", W),
-    drawPlans([{ plan: "Pro", mrrCents: 100 }], "usd", W),
     drawHealth([{ date: "2026-01-01", atRisk: 1, watch: 2, healthy: 3 }], W),
     // The line takes the latest score's band: one chart per band.
     ...[10, 50, 90].map((score) =>

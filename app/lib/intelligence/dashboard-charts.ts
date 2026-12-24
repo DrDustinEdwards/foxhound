@@ -12,17 +12,15 @@ import {
   movementAlt,
   mrrTrendAlt,
   nrrAlt,
-  planAlt,
   type HealthDay,
   type MovementWeek,
   type MrrPoint,
-  type PlanRow,
 } from "./dashboard";
 
-// The Intelligence dashboard's five charts, drawn by Enarratio: MRR trend (area), NRR (line with a dashed 100% rule),
-// MRR movement (five stacked series, contraction and churn below the baseline), plan breakdown (one bar per plan,
-// largest first) and health distribution (three stacked bands). Each returns Enarratio's figure as HTML at a given
-// width; the page redraws it at its panel's width. The MRR line and plan bars are amber and the "Medium risk" band
+// The Intelligence dashboard's four charts, drawn by Enarratio: MRR trend (area), NRR (line with a dashed 100% rule),
+// MRR movement (five stacked series, contraction and churn below the baseline) and health distribution (three
+// stacked bands). MRR by plan is a list (components/plan-bars.tsx). Each returns Enarratio's figure as HTML at a given
+// width; the page redraws it at its panel's width. The "Medium risk" band
 // takes the caution color every other band uses. Enarratio has no tick formatter, so ticks read as plain numbers
 // under an axis label naming the unit.
 
@@ -130,45 +128,12 @@ export function drawMovement(
     seriesDomain: [...MOVEMENT_SERIES],
     colors: MOVEMENT_COLORS,
     xLabel: null,
-    yLabel: unit(currency),
+    yLabel: `MRR (${unit(currency)})`,
     formatValue: (v) => formatMoneyShort(fromMajorUnits(v, currency), currency),
     alt: movementAlt(points, currency),
     hoverTitles: false,
     width,
     height: CHART_HEIGHTS.movement,
-    ...fit,
-  });
-}
-
-/** One bar per plan, never shorter than an axis. */
-function planChartHeight(planCount: number): number {
-  return Math.max(140, 64 + planCount * 36);
-}
-
-export function drawPlans(
-  rows: readonly PlanRow[],
-  currency: string,
-  width: number,
-  fit: ChartFit = {},
-  source: { name: string } = { name: "Stripe subscriptions" },
-): string {
-  const yLabel = `MRR (${unit(currency)})`;
-  return barChart({
-    title: "MRR by plan",
-    source,
-    data: rows.map((r) => ({ Plan: r.plan, mrr: whole(r.mrrCents, currency) })),
-    x: "Plan",
-    y: "mrr",
-    orientation: "horizontal",
-    xDomain: rows.map((r) => r.plan),
-    xLabel: null,
-    yLabel,
-    colors: { [yLabel]: "var(--muted)" },
-    formatValue: (v) => formatMoneyShort(fromMajorUnits(v, currency), currency),
-    alt: planAlt(rows, currency),
-    hoverTitles: false,
-    width,
-    height: planChartHeight(rows.length),
     ...fit,
   });
 }

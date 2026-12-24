@@ -11,7 +11,7 @@ import { accountScope } from "~/lib/auth/context";
 import { ACCEPT_APPROVED_MESSAGE, acceptDispute } from "~/lib/disputes/accept.server";
 import { canApproveDispute } from "~/lib/disputes/approval";
 import {
-  BACK_LINK_REAL,
+  BACK_LINK,
   CUSTOMER_IP_FIELD,
   NARRATIVE_FIELD,
   SHIPPING_CARRIERS,
@@ -255,7 +255,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
         { status: 500 },
       );
     }
-    return redirect(BACK_LINK_REAL.href);
+    return redirect(BACK_LINK.href);
   }
 
   if (intent === "approve") {

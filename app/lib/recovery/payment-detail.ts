@@ -138,8 +138,7 @@ export const MANUAL_ACTIONS = [
   { intent: "resend", label: "Resend last email", variant: "default", needs: "lastEmail" },
 ] as const;
 
-export const BACK_LINK_REAL = { href: "/recovery/dashboard", label: "Back to dashboard" };
-export const BACK_LINK_DEMO = { href: "/recovery/payments", label: "Back to payments" };
+export const BACK_LINK = { href: "/recovery/payments", label: "All payments" };
 
 /** The one line above the demo's controls that need a Stripe account. */
 export const DEMO_DISABLED_REASON = "Connect Stripe to use these.";

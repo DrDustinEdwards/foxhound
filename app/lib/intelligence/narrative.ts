@@ -118,8 +118,10 @@ export function narrativeFactsFor(input: {
   scored: readonly NarrativeCustomer[];
 }): NarrativeFacts {
   const { currency, mrrLatest, scored } = input;
+  // At risk means paying today: a canceled customer keeps a low score and has no MRR left to lose, and the
+  // churn view's bands leave it out the same way (trends.server.ts).
   const atRisk = scored
-    .filter((c) => c.score < HEALTH_SCORE_AT_RISK_THRESHOLD)
+    .filter((c) => c.score < HEALTH_SCORE_AT_RISK_THRESHOLD && c.mrrContributionCents > 0)
     .sort((a, b) => a.score - b.score);
   const topAtRiskCustomers: AtRiskCustomerFact[] = atRisk
     .slice(0, INTELLIGENCE_NARRATIVE_TOP_N)

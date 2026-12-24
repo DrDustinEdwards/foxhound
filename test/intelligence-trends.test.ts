@@ -13,6 +13,7 @@ import {
   getHealthDistribution,
   type ChurnView,
 } from "~/lib/intelligence/trends.server";
+import { getIntelligenceOverview } from "~/lib/intelligence/views.server";
 import IntelligenceChurn from "~/routes/app/intelligence/churn";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -88,6 +89,35 @@ describe("getChurnView bands", () => {
     expect(view.scoredCustomerCount).toBe(2);
     const shares = view.bands.map((b) => percent(b.mrrCents, view.scoredMrrCents));
     expect(shares.reduce((a, b) => a + b, 0)).toBe(100);
+  });
+
+  it("counts only customers who pay today, so the bands add up to the active customers", async () => {
+    const db = await setup({
+      scored: [
+        { score: 20, mrrCents: 5000 },
+        { score: 10, mrrCents: 0 }, // canceled: scored, no MRR left to lose
+        { score: 90, mrrCents: 5000 },
+        { score: 95, mrrCents: 0 },
+      ],
+    });
+    const view = await getChurnView(db, ACCOUNT_ID, NOW);
+    expect(view.scoredCustomerCount).toBe(2);
+    expect(view.bands.map((b) => b.customerCount)).toEqual([1, 0, 1]);
+    expect(view.topHighRisk.map((r) => r.healthScore)).toEqual([20]);
+  });
+
+  it("the overview counts the same paying customers in its bands and at-risk list", async () => {
+    const db = await setup({
+      scored: [
+        { score: 20, mrrCents: 5000 },
+        { score: 10, mrrCents: 0 },
+        { score: 90, mrrCents: 5000 },
+      ],
+    });
+    const overview = await getIntelligenceOverview(db, ACCOUNT_ID);
+    expect(overview.scoreDistribution).toEqual({ healthy: 1, watch: 0, atRisk: 1 });
+    expect(overview.mrrAtRiskCents).toBe(5000);
+    expect(overview.topAtRisk.map((c) => c.healthScore)).toEqual([20]);
   });
 
   it("reports zero across the board for an account with no scored customers", async () => {

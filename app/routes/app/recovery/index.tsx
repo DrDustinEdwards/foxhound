@@ -126,23 +126,17 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
   return (
     <ConsolePage
       title="Overview"
-      actions={
+      actions={data.connection ? <RangeSelector range={range} /> : null}
+      lead={
         data.connection ? (
-          <div className="fh-recovery-head-end">
-            <p className="fh-tiny fh-quiet">
-              Connected &middot; {data.connection.name ?? data.connection.stripeUserId}
-            </p>
-            <RangeSelector range={range} />
+          <div className="cap-cluster fh-page-status fh-mt-2 fh-tiny fh-quiet" data-gap="4">
+            <span>Connected &middot; {data.connection.name ?? data.connection.stripeUserId}</span>
             {data.webhookHealth ? (
               <Status tone={WEBHOOK_TONE[data.webhookHealth.tone]}>
                 {data.webhookHealth.label}
               </Status>
             ) : null}
-            {data.lastRecoveryAgo ? (
-              <p className="fh-tiny fh-quiet">
-                Last recovery <span className="fh-success">{data.lastRecoveryAgo}</span>
-              </p>
-            ) : null}
+            {data.lastRecoveryAgo ? <span>Last recovery {data.lastRecoveryAgo}</span> : null}
           </div>
         ) : null
       }

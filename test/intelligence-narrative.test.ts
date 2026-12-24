@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   NOT_ENOUGH_DATA_NARRATIVE,
+  narrativeFactsFor,
   writeIntelligenceNarrative,
   type NarrativeFacts,
 } from "~/lib/intelligence/narrative";
@@ -62,5 +63,26 @@ describe("writeIntelligenceNarrative", () => {
           "Health score 18/100 on $20.00 of MRR. Health trended from 78 to 18 (failed payment); subscribed 40 days.",
       },
     ]);
+  });
+});
+
+describe("narrativeFactsFor", () => {
+  it("leaves a canceled customer out of the at-risk facts: no MRR is left to lose", () => {
+    const customer = (id: string, score: number, mrrContributionCents: number) => ({
+      customerContextId: `cc_${id}`,
+      stripeCustomerId: `cus_${id}`,
+      customerName: id,
+      score,
+      mrrContributionCents,
+      factors: [],
+    });
+    const facts = narrativeFactsFor({
+      currency: "usd",
+      mrrLatest: null,
+      scored: [customer("paying", 20, 5000), customer("canceled", 10, 0)],
+    });
+    expect(facts.atRiskCustomerCount).toBe(1);
+    expect(facts.mrrAtRiskCents).toBe(5000);
+    expect(facts.topAtRiskCustomers.map((c) => c.stripeCustomerId)).toEqual(["cus_paying"]);
   });
 });

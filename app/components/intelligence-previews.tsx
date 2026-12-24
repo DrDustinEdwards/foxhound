@@ -1,23 +1,18 @@
 import { Table } from "capsomer/react/table";
-import { frameHtml } from "capsomer/behavior/chart-frame";
 import { Pill } from "capsomer/react/status";
 
-import "~/components/charts.css";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/stat-tile.css";
-import { drawPlans } from "~/lib/intelligence/dashboard-charts";
+import { PlanBars } from "~/components/plan-bars";
 import { METER_TONE, type HealthScoreBand } from "~/lib/intelligence/health-band";
 import type { IntelligencePreview } from "~/lib/marketing/intelligence-preview";
-import { markup } from "capsomer/behavior/trusted-html";
 import "capsomer/table.css";
 import "capsomer/status.css";
 
 // The previews on /product/intelligence: the dashboard (MRR cards, MRR by plan, the narrative), the
 // customer table and the churn bands. Every figure and row is the demo account's, read through
 // Foxhound's own Intelligence code (app/lib/marketing/intelligence-preview.server.ts). The page does
-// not hydrate, so the chart is drawn on the server at the frame's width and narrow: the charts
-// island (app/islands/charts.ts) swaps in the narrow drawing in a column under 30rem, so a phone
-// keeps 12px text.
+// not hydrate; MRR by plan is the dashboard's own list (plan-bars.tsx), which needs no script.
 
 /** The churn bands' words for the three bands. */
 const BAND_LABEL: Record<HealthScoreBand, string> = {
@@ -31,32 +26,9 @@ function CardLabel({ children }: { children: React.ReactNode }) {
   return <p className="fh-mk-kicker fh-tiny fh-medium fh-quiet">{children}</p>;
 }
 
-/** The width a 320 px phone leaves the chart inside the preview's two panels. */
-const NARROW_WIDTH = 196;
-
-/** The plans chart in Capsomer's server frame, with its narrow drawing as Enarratio's redraw spec. */
-function planFrame(draw: (width: number) => string): string {
-  const narrow = draw(NARROW_WIDTH);
-  const start = narrow.indexOf('<div class="enarratio-frame');
-  const end = narrow.indexOf("</svg></div>", start) + "</svg></div>".length;
-  return frameHtml(draw(480), {
-    gridlines: "x",
-    ...(start >= 0 && end > start ? { redraw: { narrow: narrow.slice(start, end) } } : {}),
-  });
-}
-
 /** Block 1: the dashboard preview, four cards, MRR by plan, the narrative. */
 export function DashboardPreview({ preview }: { preview: IntelligencePreview }) {
   const { dashboard } = preview;
-  const draw = (width: number) =>
-    drawPlans(
-      dashboard.plans,
-      dashboard.currency,
-      width,
-      {},
-      { name: "Foxhound demo account (sample data)" },
-    );
-  const chart = dashboard.plans.length > 0 ? planFrame(draw) : "";
   return (
     <div className="fh-intelprev-col">
       <div className="fh-intelprev-block fh-tiles-preview">
@@ -80,7 +52,14 @@ export function DashboardPreview({ preview }: { preview: IntelligencePreview }) 
       {dashboard.plans.length > 0 ? (
         <div className="cap-panel">
           <div className="cap-panel-body">
-            <div data-island="charts" dangerouslySetInnerHTML={markup(chart)} />
+            <div>
+              <CardLabel>MRR by plan</CardLabel>
+              <PlanBars
+                rows={dashboard.plans}
+                currency={dashboard.currency}
+                source="Foxhound demo account (sample data)"
+              />
+            </div>
           </div>
         </div>
       ) : null}

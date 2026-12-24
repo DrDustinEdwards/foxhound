@@ -38,7 +38,7 @@ export function drawLatestMovement(
     seriesDomain: bars.map((b) => b.label),
     colors: MOVEMENT_COLORS,
     xLabel: null,
-    yLabel: currency.toUpperCase(),
+    yLabel: `MRR (${currency.toUpperCase()})`,
     formatValue: (v) => formatMoneyShort(fromMajorUnits(v, currency), currency),
     alt: mrrMovementAlt(m, currency),
     hoverTitles: false,

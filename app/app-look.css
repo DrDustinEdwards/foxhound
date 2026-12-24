@@ -124,26 +124,80 @@
   .fh-app .fh-caution {
     color: var(--text);
   }
-  /* On a phone the page's name comes first, flush left; the range picker and the connection lines sit under it, also flush left. */
-  @media (width < 48rem) {
-    .fh-app .cap-page-head {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-    .fh-app .cap-page-head-actions,
-    .fh-app .cap-page-head-actions > div {
-      align-items: flex-start;
-      justify-content: flex-start;
-      text-align: start;
+  /* The shell's page bar is not drawn: the page opens on its own head. "Updated ..." is the page head's (ConsolePage), over the title in the page's top padding, so it takes no room when it appears. */
+  .fh-app .cap-admin-bar {
+    display: none;
+  }
+  .fh-console-head {
+    position: relative;
+    margin-block-end: var(--space-6);
+  }
+  .fh-console-stale {
+    position: absolute;
+    inset-block-end: calc(100% + var(--space-1));
+  }
+  /* A page head is one line: the title at the left, the actions at the right. On a phone the actions wrap under a title too long to share the line, flush left. */
+  .fh-app .cap-page-head {
+    align-items: center;
+  }
+  /* A page's status line under its head (the recovery overview's connection) is one quiet line: a status keeps its mark and color at the line's own size. */
+  .fh-page-status .cap-status {
+    font-size: inherit;
+    font-weight: var(--weight-medium);
+  }
+  /* The app's footer keeps the page column's edges (Capsomer's "page" width, ConsolePage's), so its mark sits under the page's left edge. */
+  .fh-app .fh-footer {
+    --page-max: calc(1280px + 2 * (var(--pad-card) + var(--space-3)));
+  }
+  /* The back link over a record's heading (BackLink): a quiet arrow and the name of the list. */
+  .fh-back {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--space-6);
+    margin-block-end: var(--space-5);
+    text-decoration-line: none;
+  }
+  @media (hover: hover) {
+    .fh-back:hover {
+      color: var(--text);
     }
   }
 }
 
-/* Enarratio's stylesheet is outside the layers, so these are too. The chart's Sound and Download controls stay (they are how a chart is heard and taken away) as quiet words at the chart's right, not a row of boxed buttons. */
-.fh-app .enarratio-controls {
-  justify-content: flex-end;
+/* Enarratio's stylesheet is outside the layers, so these are too. A chart's Sound, Range and Download controls stay (they are how a chart is heard and taken away) as quiet words under the drawing, at the right of the source line, not a row of boxed buttons over it: every chart then starts at the same height under its panel's heading, whichever controls it has. The figure is a wrapping row whose parts each take a whole line, but for the source and the controls, which share the last one (the controls drop under a source too long to share it). */
+.fh-app figure.enarratio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-4);
+}
+.fh-app figure.enarratio > * {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.fh-app figure.enarratio > .enarratio-source {
+  flex: 0 1 auto;
+  order: 1;
+}
+.fh-app figure.enarratio > .enarratio-controls {
+  flex: none;
+  order: 2;
   gap: var(--space-4);
-  margin-block: 0 var(--space-2);
+  margin-block: var(--space-1) 0;
+  margin-inline-start: auto;
+  /* Sized by its words: as a size container it would have no width of its own. */
+  container-type: normal;
+}
+/* The Range form and the Download menu open upward, over the drawing, from the controls' right edge: the panel around the chart ends just under them. */
+.fh-app .enarratio-controls .enarratio-panel {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + var(--space-1));
+  left: auto;
+  max-width: none;
+}
+.fh-app .enarratio-range > .enarratio-panel {
+  inline-size: min(22rem, 80vw);
 }
 .fh-app .enarratio-controls > button,
 .fh-app .enarratio-controls > details > summary {

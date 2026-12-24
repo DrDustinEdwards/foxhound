@@ -82,7 +82,7 @@ import {
   type ProductNavLink,
 } from "~/lib/nav/manifest";
 import { resolveThemeForRequest } from "~/lib/theme.server";
-import { useReadAt } from "~/lib/use-read-at";
+import { ReadAtContext, useReadAt } from "~/lib/use-read-at";
 
 import { noindexHeader } from "~/lib/seo/noindex";
 
@@ -146,7 +146,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     theme,
     nav,
     userName: auth.userName,
-    // When this page's data was read, for the page bar's "Updated ..." line.
+    // When this page's data was read, for a page head's "Updated ..." line (ConsolePage), shown once the data is a minute old.
     readAt: Date.now(),
   };
 }
@@ -314,7 +314,6 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         // The demo saves nothing to an account, so a choice made in it goes to the cookie.
         {...themeMemory(isDemo ? "cookie" : "account", theme)}
         renderLink={renderHeaderLink}
-        updated={{ at: readAt }}
         onHelp={() => void navigate("/help")}
         account={{
           name: userName || email,
@@ -360,7 +359,13 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         ) : null}
         {/* Exactly one <main> on every app page: the shell's own (#cap-main, the skip link's target). The splash replaces only the page, so the header, menu and footer stay put. */}
         <div className="fh-app-page">
-          {splash ? <RouteSplash mark={{ src: "/icon-512.png", alt: "Foxhound" }} /> : <Outlet />}
+          {splash ? (
+            <RouteSplash mark={{ src: "/icon-512.png", alt: "Foxhound" }} />
+          ) : (
+            <ReadAtContext value={readAt}>
+              <Outlet />
+            </ReadAtContext>
+          )}
         </div>
         <Footer variant="app" />
       </AdminShell>
