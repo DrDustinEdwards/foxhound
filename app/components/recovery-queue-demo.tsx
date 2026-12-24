@@ -129,6 +129,7 @@ export function RecoveryQueueDemo() {
               </div>
             ))}
           </div>
+          <div className="fh-queue-legend fh-mono fh-tiny fh-quiet">E email · R card retry</div>
         </div>
 
         <div className="fh-queue-grid">

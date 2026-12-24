@@ -29,8 +29,8 @@ export const INSIDE_STRIPE: { place: string; shows: string }[] = [
     place: "Home",
     shows: "Recovered this month, your recovery rate, what is at risk now, and your open disputes.",
   },
-  { place: "Invoice", shows: "What Foxhound is doing to recover that invoice." },
-  { place: "Customer", shows: "That customer's failed payments and disputes, newest first." },
+  { place: "Invoice", shows: "Every retry and email Foxhound has scheduled for that invoice." },
+  { place: "Customer", shows: "Every failed payment and dispute for that customer, newest first." },
   {
     place: "Payment",
     shows:

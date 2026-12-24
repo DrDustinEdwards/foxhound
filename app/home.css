@@ -365,4 +365,10 @@
     gap: var(--space-3) var(--space-6);
     inline-size: 100%;
   }
+  .fh-queue-legend {
+    margin-top: var(--space-2);
+  }
+  .fh-calc-foot {
+    margin-top: var(--space-6);
+  }
 }

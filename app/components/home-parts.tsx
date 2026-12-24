@@ -42,7 +42,7 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
       <>
         When a payment fails, Foxhound sorts the decline into one of{" "}
         {DECLINE_CATEGORY_COUNT_WORD_LOWER} kinds and follows that kind&apos;s{" "}
-        <Link to="/product/recovery">schedule of card retries and emails</Link>, for up to{" "}
+        <Link to="/product/recovery">schedule of card retries and emails</Link>. The longest runs{" "}
         {SEQUENCE_DAYS} days. Each email is written for that customer.
       </>
     ),
@@ -54,7 +54,7 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
         Once a month Foxhound bills{" "}
         <Link to="/pricing">{RECOVERY_FEE} of the payments it recovered</Link> that you have held
         for {MATURITY_DAYS} days. A payment that never comes back costs nothing, and neither does
-        one Stripe recovers on its own. No minimum, no setup fee.
+        one Stripe recovers on its own. There is no minimum and no setup fee.
       </>
     ),
   },

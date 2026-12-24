@@ -101,17 +101,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             className="fh-home-hero"
             title={
               <>
-                Recover the failed payments
+                Recover failed payments
                 <br />
-                <span className="fh-brand">Stripe misses</span>
+                <span className="fh-brand">without leaving Stripe</span>
               </>
             }
             lead={
               <>
-                Foxhound is a Stripe app that goes after them with card retries and emails matched
-                to why each payment failed. It drafts your chargeback responses too. No monthly fee:
-                you pay <span className="fh-mono fh-text">{RECOVERY_FEE}</span> only on what
-                Foxhound recovers or wins.
+                Foxhound retries the card and emails your customer based on why the payment failed.
+                It drafts your chargeback responses too. You pay{" "}
+                <span className="fh-mono fh-text">{RECOVERY_FEE}</span> of what it recovers or wins,
+                and nothing if it doesn&apos;t.
               </>
             }
             actions={
