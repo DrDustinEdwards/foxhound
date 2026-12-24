@@ -11,17 +11,16 @@ import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 // scope, review-and-sign disputes, baseline free, 30-day maturity, attribution language).
 
 export const RECOVERY_FEE = `${RECOVERY_FEE_PERCENT}%`;
-const DISPUTE_FEE = `${DISPUTE_FEE_PERCENT}%`;
+export const DISPUTE_FEE = `${DISPUTE_FEE_PERCENT}%`;
 export const MATURITY_DAYS = RECOVERY_MATURITY_DAYS;
 export const SEQUENCE_DAYS = RECOVERY_SEQUENCE_DAYS;
 
 export const HOME_TITLE = "Foxhound: Recover failed Stripe payments and chargebacks";
 
 /** Dispute evidence is drafted and the merchant signs it; nothing is billed until a recovery has matured. */
-export const HOME_META_DESCRIPTION = `Foxhound is a Stripe app that recovers failed payments and drafts the evidence for your chargebacks. You pay ${RECOVERY_FEE} of what it recovers, after ${MATURITY_DAYS} days.`;
+export const HOME_META_DESCRIPTION = `Foxhound is a Stripe app that recovers failed payments and drafts chargeback evidence. You pay ${RECOVERY_FEE} of what it recovers, after ${MATURITY_DAYS} days.`;
 
-export const HERO_LEAD =
-  "Foxhound is a Stripe app. It wins back the failed payments that Stripe does not recover, and drafts the evidence for your disputes.";
+export const DISPUTE_FEE_CAP = DISPUTE_FEE_CAP_LABEL;
 
 /** Where the app appears in the Stripe Dashboard and what each panel shows: the four dashboard views in
  *  stripe-app/stripe-app.json and their components (Summary, RecoveryLine, DisputeReview). */

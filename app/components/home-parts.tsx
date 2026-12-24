@@ -10,7 +10,10 @@ import {
   MATURITY_DAYS,
   RECOVERY_FEE,
   SEQUENCE_DAYS,
+  DISPUTE_FEE,
+  DISPUTE_FEE_CAP,
 } from "~/lib/marketing/home-copy";
+import { DECLINE_CATEGORY_COUNT_WORD_LOWER } from "~/lib/marketing/decline-categories";
 
 export function Arrow() {
   return <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />;
@@ -18,39 +21,40 @@ export function Arrow() {
 
 export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
   {
-    title: "Connect Stripe",
-    // The install is read and write, so the copy says what the writes are for, not "read-only". Stripe's own install
+    title: "Install it from Stripe",
+    // The install is read and write, so the copy says where the writes are listed, not "read-only". Stripe's own install
     // page lists every permission before the merchant approves.
     body: (
       <>
-        Install the Foxhound{" "}
+        Add Foxhound from the{" "}
         <a href={STRIPE_APP_LISTING_URL} rel="external">
-          Stripe App
+          Stripe App Marketplace
         </a>{" "}
-        and approve the permissions Stripe lists. Foxhound leaves your Stripe Billing settings as
-        they are.
+        and approve the permissions Stripe lists. It leaves your Stripe Billing settings alone. The{" "}
+        <Link to="/security">security page</Link> lists everything it can change.
       </>
     ),
   },
   {
-    title: "Foxhound runs sequences",
+    title: "It works each failed payment",
     // Not "timed to card network retry windows": the engine times its steps by decline category.
     body: (
       <>
-        When a payment fails, Foxhound classifies the decline and starts a{" "}
-        <Link to="/product/recovery">{SEQUENCE_DAYS}-day custom email sequence</Link>, with a silent
-        retry ahead of the first email wherever the decline can be retried.
+        When a payment fails, Foxhound sorts the decline into one of{" "}
+        {DECLINE_CATEGORY_COUNT_WORD_LOWER} kinds and follows that kind&apos;s{" "}
+        <Link to="/product/recovery">schedule of card retries and emails</Link>, for up to{" "}
+        {SEQUENCE_DAYS} days. Each email is written for that customer.
       </>
     ),
   },
   {
-    title: `Pay ${RECOVERY_FEE} of matured recoveries`,
+    title: `You pay ${RECOVERY_FEE} of what comes back`,
     body: (
       <>
-        Monthly invoice for{" "}
-        <Link to="/pricing">{RECOVERY_FEE} of the prior month&apos;s recoveries</Link> that have
-        matured for {MATURITY_DAYS}+ days. Nothing owed on failed recoveries or Stripe&apos;s own
-        baseline recoveries. No minimums, no setup fees.
+        Once a month Foxhound bills{" "}
+        <Link to="/pricing">{RECOVERY_FEE} of the payments it recovered</Link> that you have held
+        for {MATURITY_DAYS} days. A payment that never comes back costs nothing, and neither does
+        one Stripe recovers on its own. No minimum, no setup fee.
       </>
     ),
   },
@@ -113,17 +117,8 @@ export function HomeBlogStrip({
   ) : null;
 }
 
-/** The sample recovery the drawn panel shows, worded as stripe-app/src/components/RecoveryLine.tsx words a real one. */
-const PANEL_STEPS = [
-  { at: "Dec 12", label: "Card retry", outcome: "Declined" },
-  { at: "Dec 12", label: "Email", outcome: "Sent" },
-  { at: "Dec 14", label: "Card retry", outcome: "Scheduled" },
-  { at: "Dec 15", label: "Email", outcome: "Scheduled" },
-  { at: "Dec 19", label: "Email", outcome: "Scheduled" },
-];
-
-/** The app's invoice panel, drawn here with sample data in the layout the Stripe Dashboard gives it. */
-export function StripePanelSample() {
+/** The app's payment panel with one dispute on it, drawn with sample data and worded as stripe-app/src/components/RecoveryLine.tsx (DisputeLine) and DisputeReview.tsx word a real one. */
+function StripePanelSample() {
   return (
     <figure className="fh-home-panel">
       <div className="fh-home-panel-box">
@@ -132,27 +127,50 @@ export function StripePanelSample() {
           Foxhound
         </div>
         <div className="fh-home-panel-body">
-          <p className="fh-body fh-semibold fh-text">Foxhound recovery</p>
+          <p className="fh-body fh-semibold fh-text">Disputes</p>
           <div>
-            <p className="fh-small fh-medium fh-text">$149.00 failed on Dec 12: Active</p>
-            <p className="fh-small fh-soft">Subscription or invoice</p>
-            <p className="fh-small fh-soft">2 steps of 8 sent; next on Dec 14</p>
+            <p className="fh-small fh-medium fh-text">
+              $129.00 disputed (product not received): Pending review
+            </p>
+            <p className="fh-small fh-soft">Evidence due Dec 20</p>
           </div>
-          <div>
-            <p className="fh-mb-2 fh-small fh-semibold fh-text">Steps</p>
-            <ul className="fh-home-panel-steps fh-small">
-              {PANEL_STEPS.map((s) => (
-                <li key={s.at + s.label}>
-                  <span className="fh-soft">{s.at}</span>
-                  <span className="fh-text">{s.label}</span>
-                  <span className="fh-soft">{s.outcome}</span>
-                </li>
-              ))}
-            </ul>
+          <span className="fh-home-panel-button fh-small fh-medium">Review response</span>
+        </div>
+      </div>
+      <figcaption className="fh-caption fh-quiet">
+        The panel on a disputed payment. Sample data.
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Chargebacks: what Foxhound drafts, who submits it and what a win costs. The fee and its cap are the billing constants. */
+export function HomeDisputes() {
+  return (
+    <section className="fh-mk-band-short">
+      <div className="fh-mk-wrap">
+        <div className="fh-mb-7-5 fh-center">
+          <h2 className={H2}>Chargebacks</h2>
+        </div>
+        <div className="fh-home-inside-row">
+          <StripePanelSample />
+          <div className="fh-home-how-steps">
+            <p className="fh-copy fh-soft">
+              When a customer disputes a charge, Foxhound{" "}
+              <Link to="/product/disputes">drafts the response</Link> from the payment&apos;s
+              history, Stripe&apos;s own signals, and the transaction record.
+            </p>
+            <p className="fh-copy fh-soft">
+              You read it and submit it, inside Stripe or in Foxhound. Nothing goes to Stripe
+              without you unless you turn on auto-submit.
+            </p>
+            <p className="fh-copy fh-soft">
+              The fee is {DISPUTE_FEE} of a dispute you win, capped at {DISPUTE_FEE_CAP}. A dispute
+              you lose costs nothing.
+            </p>
           </div>
         </div>
       </div>
-      <figcaption className="fh-caption fh-quiet">The panel on an invoice. Sample data.</figcaption>
-    </figure>
+    </section>
   );
 }
