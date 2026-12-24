@@ -1,0 +1,233 @@
+/* The home page's route drawings (components/route-lines.tsx): each decline type's schedule as a line in its color with a stop per step, and one sample payment followed along its line. Both lie on the page itself, with no box or background. In the site layer (app.css). */
+@layer site {
+  .fh-route {
+    --decline: var(--muted);
+  }
+  .fh-route [data-decline="soft"],
+  .fh-route[data-decline="soft"] {
+    --decline: var(--blue);
+  }
+  .fh-route [data-decline="network"] {
+    --decline: var(--purple);
+  }
+  .fh-route [data-decline="expired"] {
+    --decline: var(--orange);
+  }
+  .fh-route [data-decline="fraud"] {
+    --decline: var(--red);
+  }
+  .fh-route [data-decline="revoked"] {
+    --decline: var(--pink);
+  }
+  .fh-decline {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--weight-semibold);
+    white-space: nowrap;
+    & > b {
+      flex: none;
+      display: grid;
+      place-items: center;
+      inline-size: 1.7em;
+      block-size: 1.7em;
+      border-radius: var(--radius-full);
+      background: var(--decline);
+      color: var(--ground);
+      font-size: 0.7em;
+      font-weight: var(--weight-bold);
+      line-height: 1;
+    }
+  }
+
+  .fh-route-row {
+    display: grid;
+    align-items: center;
+    min-height: 48px;
+    border-bottom: var(--line-w) solid var(--line);
+    padding-block: var(--space-2);
+  }
+  .fh-route-row:last-child {
+    border-bottom: 0;
+  }
+  @media (width >= 48rem) {
+    .fh-route-row {
+      grid-template-columns: 190px 1fr;
+      padding-block: 0;
+    }
+  }
+  .fh-route-head {
+    min-height: 0;
+    border-bottom: var(--line-w) solid var(--line);
+    padding-bottom: var(--space-2);
+    font-size: var(--fs-tiny);
+    text-align: center;
+  }
+  .fh-route-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    margin-top: var(--space-4);
+    --decline: var(--text);
+    & > span {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+  }
+
+  /* A row of stops on a line: a filled dot for a card retry, an open ring for an email. */
+  .fh-route-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    & > span {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 36px;
+    }
+    & > [data-seg]::before {
+      content: "";
+      position: absolute;
+      inset: calc(50% - 3px) 0 auto;
+      height: 6px;
+      background: var(--decline);
+    }
+    & > [data-seg="start"]::before {
+      left: 50%;
+    }
+    & > [data-seg="end"]::before {
+      right: 50%;
+    }
+  }
+  :is(.fh-route-track, .fh-route-key) i {
+    position: relative;
+    z-index: 1;
+    inline-size: 16px;
+    block-size: 16px;
+    border-radius: var(--radius-full);
+    border: 3px solid var(--decline);
+    background: var(--ground);
+    box-shadow: 0 0 0 2px var(--ground);
+    transition: transform var(--dur-quick);
+    &[data-step="retry"] {
+      background: var(--decline);
+    }
+  }
+  /* Each stop says what it is under the pointer. */
+  .fh-route-track i::after {
+    content: attr(data-tip);
+    position: absolute;
+    inset-block-end: calc(100% + 10px);
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    border-radius: var(--radius-s);
+    background: var(--text);
+    padding: var(--space-2) var(--space-3);
+    color: var(--ground);
+    font-size: var(--fs-tiny);
+    font-style: normal;
+    line-height: 1;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-quick);
+  }
+  .fh-route-track > :nth-last-child(-n + 3) > i::after {
+    inset-inline: auto -8px;
+    translate: none;
+  }
+  @media (hover: hover) {
+    .fh-route-track i:hover {
+      transform: scale(1.2);
+      z-index: 2;
+      &::after {
+        opacity: 1;
+      }
+    }
+  }
+  /* The lines draw from the left as the chart comes into view, where the browser can tie an animation to the scroll. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .fh-route-row .fh-route-track:not(.fh-mono) {
+        animation: fh-route-draw linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 90%;
+      }
+    }
+  }
+  @keyframes fh-route-draw {
+    from {
+      clip-path: inset(-12px 100% -12px 0);
+    }
+    to {
+      clip-path: inset(-12px 0 -12px 0);
+    }
+  }
+
+  /* A payment that was paid ends its line there: that stop is green and the stops after it never ran. */
+  .fh-route-track > [data-won]::before {
+    background: linear-gradient(to right, var(--decline) 50%, var(--line) 50%);
+  }
+  .fh-route-track > [data-after]::before {
+    background: var(--line);
+  }
+  .fh-route-track > [data-after] > i {
+    border-color: var(--line-strong);
+    &[data-step="retry"] {
+      background: var(--line-strong);
+    }
+  }
+  .fh-route-track > [data-won] > i {
+    border-color: var(--green);
+    background: var(--green);
+  }
+
+  .fh-route-pay {
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  .fh-route-pay-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-4) 0;
+  }
+  .fh-route-pay > .fh-route-track {
+    border-block: var(--line-w) solid var(--line);
+    padding: var(--space-2) 0;
+  }
+  .fh-route-steps > li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 var(--space-4);
+    border-bottom: var(--line-w) solid var(--line);
+    padding: var(--space-3) 0;
+  }
+  .fh-route-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    & > div {
+      padding: var(--space-4) var(--space-3) var(--space-4) 0;
+    }
+    & > div + div {
+      border-inline-start: var(--line-w) solid var(--line);
+      padding-inline-start: var(--space-4);
+    }
+    & dt {
+      font-size: var(--fs-tiny);
+      color: var(--muted);
+    }
+    & dd {
+      margin: var(--space-1) 0 0;
+      font-family: var(--mono);
+      font-size: clamp(1.0625rem, 4.4vw, 1.625rem);
+      font-weight: var(--weight-semibold);
+      line-height: 1.2;
+    }
+  }
+}

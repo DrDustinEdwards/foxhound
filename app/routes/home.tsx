@@ -15,6 +15,7 @@ import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
 import { CARD, ConnectStripeAction } from "~/components/marketing-card";
 import { RecoveryQueueDemo } from "~/components/recovery-queue-demo";
+import { PaymentLine, ScheduleChart } from "~/components/route-lines";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
 import { getDb } from "~/db";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
@@ -175,6 +176,26 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* The schedules as lines with stops */}
+      <section className="fh-mk-band-short">
+        <div className="fh-mk-wrap">
+          <div className="fh-mb-7-5 fh-center">
+            <h2 className={H2}>Recovery schedules</h2>
+          </div>
+          <ScheduleChart />
+        </div>
+      </section>
+
+      {/* One sample payment along its line */}
+      <section className="fh-mk-band-short">
+        <div className="fh-mk-wrap">
+          <div className="fh-mb-7-5 fh-center">
+            <h2 className={H2}>A recovered payment</h2>
+          </div>
+          <PaymentLine />
         </div>
       </section>
 
