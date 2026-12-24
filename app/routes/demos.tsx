@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { pageMeta } from "~/lib/seo/meta";
@@ -66,16 +67,17 @@ const PRODUCT_ENTRIES = [
     name: "Intelligence",
     blurb: "Every customer scored, MRR-at-risk exposure, and a monthly narrative.",
   },
-];
+] as const;
 
 export default function DemosPage({ loaderData }: Route.ComponentProps) {
   const { recovery, disputes, intelligence } = loaderData;
-  const previews = [
-    <DashboardPreview key="console" preview={recovery} />,
-    <PaymentsPreview key="recovery" preview={recovery} />,
-    <DisputeTablePreview key="disputes" preview={disputes} />,
-    <CustomerTablePreview key="intelligence" preview={intelligence} />,
-  ];
+  // Keyed by the entry's name, so the types refuse an entry without its preview.
+  const previews: Record<(typeof PRODUCT_ENTRIES)[number]["name"], ReactNode> = {
+    Console: <DashboardPreview preview={recovery} />,
+    Recovery: <PaymentsPreview preview={recovery} />,
+    Disputes: <DisputeTablePreview preview={disputes} />,
+    Intelligence: <CustomerTablePreview preview={intelligence} />,
+  };
   return (
     <>
       <MarketingPageHeader
@@ -89,7 +91,7 @@ export default function DemosPage({ loaderData }: Route.ComponentProps) {
         data-family="amber"
       >
         <Features>
-          {PRODUCT_ENTRIES.map((entry, i) => (
+          {PRODUCT_ENTRIES.map((entry) => (
             <FeatureBlock
               key={entry.href}
               title={`${entry.name} demo`}
@@ -101,7 +103,7 @@ export default function DemosPage({ loaderData }: Route.ComponentProps) {
                   </Link>
                 </>
               }
-              media={previews[i]}
+              media={previews[entry.name]}
               alignStart
             />
           ))}
