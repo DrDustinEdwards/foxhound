@@ -4,7 +4,7 @@
   "signed_in": ["layouts/admin-shell", "routes/admin/", "routes/auth/passkey-offer"],
   "routes": {
     "app-shell": {
-      "budget_bytes": 200200,
+      "budget_bytes": 201500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "layouts/settings": {
@@ -16,7 +16,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/audit/run": {
-      "budget_bytes": 254500,
+      "budget_bytes": 255500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/billing/index": {
@@ -24,7 +24,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/billing/invoice": {
-      "budget_bytes": 212000,
+      "budget_bytes": 213000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/dashboard": {
@@ -32,7 +32,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/disputes/detail": {
-      "budget_bytes": 232600,
+      "budget_bytes": 233500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/disputes/index": {
@@ -40,7 +40,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/help": {
-      "budget_bytes": 221500,
+      "budget_bytes": 222500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/intelligence/churn": {
@@ -64,11 +64,11 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/intelligence/reports": {
-      "budget_bytes": 203500,
+      "budget_bytes": 205000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/expiring-cards": {
-      "budget_bytes": 208900,
+      "budget_bytes": 210500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/index": {
@@ -76,11 +76,11 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/detail": {
-      "budget_bytes": 229000,
+      "budget_bytes": 230000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/index": {
-      "budget_bytes": 243900,
+      "budget_bytes": 245000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/sequences": {
@@ -88,7 +88,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/winback": {
-      "budget_bytes": 209500,
+      "budget_bytes": 211000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/account": {
@@ -112,7 +112,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/email": {
-      "budget_bytes": 223000,
+      "budget_bytes": 224000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/hub": {
@@ -144,7 +144,7 @@
       "reason": "the free audit hydrates React for its consent and results"
     },
     "routes/auth/connect": {
-      "budget_bytes": 197500,
+      "budget_bytes": 198500,
       "reason": "hydrates React to connect Stripe or accept an invite"
     },
     "routes/auth/email-confirm": {

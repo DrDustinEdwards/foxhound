@@ -96,6 +96,8 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
   const { rows, currencies } = dailyRecoveredRows(w.recoveredPayments, days, nowMs, w.currency);
   const single = currencies.length === 1 ? currencies[0]! : null;
   const title = `Recovered revenue · ${w.rangeLabel}`;
+  // The axis names its money, as the MRR charts do; with several currencies each series is one.
+  const yLabel = single ? `Recovered (${single.toUpperCase()})` : "Recovered";
   return (
     <ChartPanel
       title={title}
@@ -117,9 +119,9 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
         // One series per currency, only when there is more than one,
         // because a sum across currencies is meaningless.
         ...(single ? {} : { series: "currency" as const, layout: "grouped" as const }),
-        colors: single ? { Recovered: "var(--green)" } : undefined,
+        colors: single ? { [yLabel]: "var(--green)" } : undefined,
         xLabel: null,
-        yLabel: "Recovered",
+        yLabel,
         formatValue: (v) =>
           single ? formatMoney(fromMajorUnits(v, single), single) : v.toFixed(2),
         formatX: (d) => formatDate(d, { style: "monthDay" }) ?? "",

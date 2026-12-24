@@ -4,8 +4,7 @@ import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
 
 // Pure pieces of /disputes/:id, client-safe: no database, no Stripe.
 
-export const BACK_LINK_REAL = { href: "/disputes/dashboard", label: "Back to disputes" };
-export const BACK_LINK_DEMO = { href: "/disputes/dashboard", label: "All disputes" };
+export const BACK_LINK = { href: "/disputes/dashboard", label: "All disputes" };
 
 export const NARRATIVE_FIELD = "uncategorized_text";
 export const CUSTOMER_IP_FIELD = "customer_purchase_ip";

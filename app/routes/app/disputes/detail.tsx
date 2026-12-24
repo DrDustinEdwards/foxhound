@@ -11,8 +11,8 @@ import { type DisputeState } from "~/lib/constants";
 import { useDraftDirty } from "capsomer/react/form-hooks";
 import { useFetcher, useNavigation, useSearchParams } from "react-router";
 import "capsomer/inline-confirm.css";
-import { Link } from "capsomer/react/link";
 import { Banner } from "capsomer/react/banner";
+import { BackLink } from "~/components/back-link";
 import { Panel } from "capsomer/react/panel";
 import { Pill, Status } from "capsomer/react/status";
 import { SyncDisputeLink } from "~/components/sync-dispute-link";
@@ -20,8 +20,7 @@ import { isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { canApproveDispute } from "~/lib/disputes/approval";
 import {
-  BACK_LINK_DEMO,
-  BACK_LINK_REAL,
+  BACK_LINK,
   SHIPPING_CARRIERS,
   SHIPPING_CARRIER_FIELD,
   SHIPPING_DATE_FIELD,
@@ -156,7 +155,6 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
   const resolved = isDisputeResolved(state);
   const outcome = outcomeWord(state);
   const days = daysUntilDeadline(dispute.evidenceDeadline, nowMs);
-  const backLink = isDemo ? BACK_LINK_DEMO : BACK_LINK_REAL;
   const shippingEditable = draftEditable && shipsPhysical;
   const { structured, narrative, customerIp, shipping } = splitEvidence(
     evidence,
@@ -210,9 +208,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
   return (
     <div className="fh-dispute">
-      <Link to={backLink.href} className="fh-dispute-back fh-small fh-quiet">
-        {backLink.label}
-      </Link>
+      <BackLink to={BACK_LINK.href}>{BACK_LINK.label}</BackLink>
 
       <header className="fh-dispute-header">
         <div>
@@ -224,18 +220,21 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
           </h1>
           <div className="fh-mt-1 fh-small fh-quiet">{humanizeDisputeReason(dispute.reason)}</div>
         </div>
-        <div className="fh-right">
-          {/* An inquiry is not a chargeback. */}
-          {!resolved && isInquiryStatus(dispute.status) ? (
-            <div className="fh-mb-2">
-              <Pill>Inquiry</Pill>
-            </div>
-          ) : null}
-          {!resolved ? (
-            <div className={`fh-mono fh-small ${deadlineClassName(deadlineUrgency(days))}`}>
+        {/* The deadline first, as the thing to act on: red inside the list's urgent band, ink otherwise. Then the status, as the list words it. */}
+        <div className="fh-dispute-due">
+          {resolved ? null : (
+            <div
+              className={
+                days === null
+                  ? "fh-small fh-quiet"
+                  : `fh-card-title fh-semibold ${deadlineClassName(deadlineUrgency(days)) === "fh-error" ? "fh-error" : "fh-text"}`
+              }
+            >
               {deadlineRemaining(days)}
             </div>
-          ) : null}
+          )}
+          {/* An inquiry is not a chargeback. */}
+          {!resolved && isInquiryStatus(dispute.status) ? <Pill>Inquiry</Pill> : null}
           {resolved && outcome ? (
             <Pill
               tone={

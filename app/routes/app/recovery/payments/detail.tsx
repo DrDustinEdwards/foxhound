@@ -3,11 +3,11 @@ import { relative, toMs } from "capsomer/behavior/time";
 import { useId } from "react";
 
 import { data, useFetcher, useNavigation, useRouteLoaderData } from "react-router";
-import { Link } from "capsomer/react/link";
 import { Banner } from "capsomer/react/banner";
 import { Panel } from "capsomer/react/panel";
 import { CopyButton } from "capsomer/react/copy";
 import { Pill } from "capsomer/react/status";
+import { BackLink } from "~/components/back-link";
 import { useShownFor } from "capsomer/react/hooks";
 import "capsomer/banner.css";
 import "capsomer/button.css";
@@ -24,8 +24,7 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
   ACTION_LABELS,
   ACTION_SUCCESS_CLEAR_MS,
-  BACK_LINK_DEMO,
-  BACK_LINK_REAL,
+  BACK_LINK,
   MANUAL_ACTIONS,
   NOTE_SAVED_CLEAR_MS,
   isNotice,
@@ -267,7 +266,6 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
   } = loaderData;
   const shell = useRouteLoaderData<typeof appShellLoader>("app-shell");
   const isDemo = Boolean(shell?.isDemo);
-  const backLink = isDemo ? BACK_LINK_DEMO : BACK_LINK_REAL;
   const demoReasonId = useId();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -298,9 +296,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
   return (
     <div className="fh-payment">
       <header className="fh-payment-header">
-        <Link to={backLink.href} className="fh-payment-back fh-small fh-quiet">
-          &larr; {backLink.label}
-        </Link>
+        <BackLink to={BACK_LINK.href}>{BACK_LINK.label}</BackLink>
         <div className="fh-payment-top">
           <div className="cap-shrink">
             <div className="cap-cluster fh-mb-2" data-gap="3">

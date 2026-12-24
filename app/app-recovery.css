@@ -1,11 +1,5 @@
 /* The merchant app's recovery, payments and sequence pages. In the site layer (app.css), after app-intelligence.css. Loaded by the app shell. */
 @layer site {
-  .fh-recovery-head-end {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: var(--space-2-5);
-  }
   .fh-recovery-pair {
     margin-bottom: var(--space-5-5);
     display: grid;
@@ -51,26 +45,20 @@
   .fh-payment {
     margin-inline: auto;
     max-width: 1000px;
-    padding-inline: var(--space-7);
+    padding-inline: var(--space-5);
     padding-block: var(--space-7-5);
+  }
+  @media (width >= 48rem) {
+    .fh-payment {
+      padding-inline: var(--space-7);
+    }
+  }
+  /* A quiet copy button's icon sits on the column's edge when it wraps under the email, as the email does; its padding hangs outside. */
+  .fh-payment-top .cap-copy-button {
+    margin-inline-start: calc(var(--space-1-5) - var(--pad-x));
   }
   .fh-payment-header {
     margin-bottom: var(--space-6-5);
-  }
-  .fh-payment-back {
-    margin-bottom: var(--space-5);
-    display: inline-flex;
-    min-height: 1.5rem;
-    align-items: center;
-    text-decoration-line: none;
-    transition-property: opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: var(--dur-quick);
-  }
-  @media (hover: hover) {
-    .fh-payment-back:hover {
-      opacity: 80%;
-    }
   }
   .fh-payment-top {
     display: flex;

@@ -77,9 +77,12 @@ export async function getIntelligenceOverview(
   const scored = customers.filter(
     (c): c is OverviewCustomerRow & { healthScore: number } => c.healthScore !== null,
   );
+  // The bands count customers who pay today, as the churn view's do (trends.server.ts): a canceled customer
+  // keeps its score and has no MRR left to lose.
+  const paying = scored.filter((c) => (c.mrrContributionCents ?? 0) > 0);
   const distribution = { healthy: 0, watch: 0, atRisk: 0 };
   let mrrAtRiskCents = 0;
-  for (const c of scored) {
+  for (const c of paying) {
     const band = healthScoreBand(c.healthScore);
     if (band === "at_risk") {
       distribution.atRisk += 1;
@@ -91,7 +94,7 @@ export async function getIntelligenceOverview(
     }
   }
 
-  const topAtRisk = scored
+  const topAtRisk = paying
     .filter((c) => healthScoreBand(c.healthScore) === "at_risk")
     .sort((a, b) => a.healthScore - b.healthScore)
     .slice(0, OVERVIEW_CUSTOMER_LIMIT)

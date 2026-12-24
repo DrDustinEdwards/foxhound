@@ -39,7 +39,10 @@ export interface StepPerformanceSummary {
 const MIN_SENT_FOR_BEST_STEP = 3;
 
 // Where a step type sits in the pooled chart's order: its EARLIEST offset in any schedule. Ordering
-// only, never shown as a timing.
+// only, never shown as a timing. The day emails come first, Day 1 to Day 30; an email outside that
+// cadence (the revocation email, sent once, hours after the failure) follows them, so it does not
+// break the run of days.
+const DAY_EMAIL = /^email_day(\d+)$/;
 const STEP_ORDER_HOURS: Record<string, number> = {};
 for (const schedule of Object.values(RECOVERY_SCHEDULES)) {
   for (const step of schedule) {
@@ -61,7 +64,7 @@ function formatStepTiming(hours: number): string {
  */
 export function sequenceStepLabel(stepType: string, offsetHours: number | null): string {
   if (stepType === "email_revoked") return "Revocation email";
-  const emailDay = /^email_day(\d+)$/.exec(stepType);
+  const emailDay = DAY_EMAIL.exec(stepType);
   if (emailDay) return `Day ${emailDay[1]} email`;
   if (isRetryStep(stepType) && offsetHours !== null) {
     return offsetHours <= 48
@@ -103,6 +106,7 @@ export function summarizeStepPerformance(steps: StepPerformanceInput[]): StepPer
     }))
     .sort(
       (a, b) =>
+        Number(DAY_EMAIL.test(b.stepType)) - Number(DAY_EMAIL.test(a.stepType)) ||
         (STEP_ORDER_HOURS[a.stepType] ?? Infinity) - (STEP_ORDER_HOURS[b.stepType] ?? Infinity),
     );
 
