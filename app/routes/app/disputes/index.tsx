@@ -252,7 +252,7 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
                     >
                       {deadlineShort(days, resolved)}
                     </td>
-                    <td data-label="View">
+                    <td>
                       <Link to={`/disputes/${d.id}`} className="fh-disputes-link fh-small fh-brand">
                         View<span className="cap-sr-only"> the dispute from {name}</span>
                       </Link>

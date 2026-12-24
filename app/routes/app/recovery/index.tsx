@@ -15,7 +15,9 @@ import { SetupChecklist } from "capsomer/react/setup-checklist";
 import { accountScope } from "~/lib/auth/context";
 import { getRecoveryStats } from "~/lib/dashboard/stats.server";
 import {
+  getPaymentStepSummaries,
   getRecoveryDashboardWindow,
+  getRecoveryRoi,
   UPCOMING_STEPS_WINDOW_MS,
 } from "~/lib/dashboard/recovery-window.server";
 import {
@@ -23,23 +25,11 @@ import {
   resolveRangeCutoff,
   type RecoveryRange,
 } from "~/lib/dashboard/recovery-window";
-import {
-  hoursFromMs,
-  onboardingChecklistState,
-  paymentStepSummary,
-  roiColumn,
-  type PaymentStepSummary,
-  type RoiColumn,
-} from "~/lib/dashboard/recovery-dashboard";
-import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
+import { hoursFromMs, onboardingChecklistState } from "~/lib/dashboard/recovery-dashboard";
 import {
   getDashboardOnboardingProfile,
   getDeliverabilityCounts,
-  listAttributedRecoveredSince,
-  listBillableRecoveredForRoi,
 } from "~/lib/recovery/dashboard-queries.server";
-import { formatStepType } from "~/lib/recovery/labels";
-import { heldReason } from "~/lib/recovery/held-reason.server";
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import {
@@ -93,34 +83,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   ]);
   const data30d = data30dRaw ?? data;
 
-  let roi: { thisMonth: RoiColumn; allTime: RoiColumn } | null = null;
-  if (data.connection) {
-    const now = new Date(nowMs);
-    const firstOfMonthUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-    // This month is every attributed recovery since the 1st, matured or not; all time is what Foxhound bills (matured).
-    const [thisMonth, allTime] = await Promise.all([
-      listAttributedRecoveredSince(db, accountId, firstOfMonthUtc),
-      listBillableRecoveredForRoi(db, accountId, nowMs, null),
-    ]);
-    roi = { thisMonth: roiColumn(thisMonth), allTime: roiColumn(allTime) };
-  }
-
-  const [deliverability, stepRows] = await Promise.all([
+  const [roi, deliverability, paymentSteps] = await Promise.all([
+    data.connection ? getRecoveryRoi(db, accountId, nowMs) : null,
     getDeliverabilityCounts(db, accountId, resolveRangeCutoff(range, nowMs).cutoffMs),
-    listStepsForFailedPayments(
-      db,
-      accountId,
-      data.recentPayments.map((p) => p.id),
-    ),
+    getPaymentStepSummaries(db, accountId, data.recentPayments),
   ]);
-  const paymentSteps: Record<string, PaymentStepSummary> = {};
-  for (const p of data.recentPayments) {
-    const stepsOf = stepRows.filter((s) => s.failedPaymentId === p.id);
-    paymentSteps[p.id] = {
-      ...paymentStepSummary(stepsOf, formatStepType),
-      heldNote: heldReason(p, stepsOf),
-    };
-  }
 
   const onboarding = onboardingChecklistState(profile, Boolean(data.connection));
   // The banner: connected, onboarding out of the way, and no failed payment ever recorded (renewal noise excluded).

@@ -29,14 +29,13 @@ import {
   type WebhookHealthTone,
 } from "~/lib/dashboard/recovery-window";
 import {
-  atRiskPctOfMrr,
   deliverabilityFigures,
-  RECOVERY_FEE_LABEL,
+  primaryStats,
+  roiColumns,
   type OnboardingChecklistState,
   type RoiColumn,
 } from "~/lib/dashboard/recovery-dashboard";
 import { formatAmounts } from "~/lib/money/totals";
-import { recoveryRateBand, recoveryRateClassName } from "~/lib/dashboard/recovery-rate";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { DECLINE_CATEGORY_LABELS, formatStepType } from "~/lib/recovery/labels";
 import { customerLine } from "~/lib/recovery/payment-kind";
@@ -156,34 +155,14 @@ function StatCard({
   );
 }
 
+const PRIMARY_STAT_ICONS = [iconTrendingUp, iconAlert, iconPercent];
+
 export function StatCardsPrimary({ w }: { w: RecoveryDashboardWindow }) {
-  const atRiskPct = atRiskPctOfMrr(w.atRiskRevenue, w.connection?.mrrEstimateCents ?? null);
   return (
     <div className="fh-recpanel-hero">
-      <StatCard
-        primary
-        icon={iconTrendingUp}
-        label={`Recovered (${w.rangeLabel})`}
-        value={formatAmounts(w.recoveredRevenue, { currency: w.currency })}
-      />
-      <StatCard
-        primary
-        icon={iconAlert}
-        label="Currently at risk"
-        value={formatAmounts(w.atRiskRevenue, { currency: w.currency })}
-        sub={atRiskPct !== null ? `${atRiskPct}% of MRR` : undefined}
-      />
-      {/* A rate with nothing failed is no rate: "-", and why. */}
-      <StatCard
-        primary
-        icon={iconPercent}
-        label="Recovery rate"
-        value={w.recoveryRatePct === null ? "-" : `${w.recoveryRatePct}%`}
-        valueClassName={
-          w.recoveryRatePct === null ? undefined : recoveryRateClassName(w.recoveryRatePct)
-        }
-        sub={recoveryRateBand(w.recoveryRatePct)}
-      />
+      {primaryStats(w).map((stat, i) => (
+        <StatCard key={stat.label} primary icon={PRIMARY_STAT_ICONS[i]} {...stat} />
+      ))}
     </div>
   );
 }
@@ -254,28 +233,13 @@ export function RoiWidget({
         <p className="fh-small fh-quiet">No attributed recoveries yet.</p>
       ) : (
         <div className="fh-recpanel-pair">
-          {[
-            {
-              heading: "This month",
-              col: roi.thisMonth,
-              labels: [
-                "Recovered",
-                `Foxhound fee (${RECOVERY_FEE_LABEL}, billed after ${RECOVERY_MATURITY_DAYS} days)`,
-                "You keep",
-              ],
-            },
-            {
-              heading: "All time",
-              col: roi.allTime,
-              labels: ["Total recovered", "Total fees", "Net to you"],
-            },
-          ].map(({ heading, col, labels }) => (
+          {roiColumns(roi, currency).map(({ heading, lines }) => (
             <div key={heading}>
               <h3 className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">{heading}</h3>
               <dl className="cap-stack" data-gap="3">
-                <RoiLine label={labels[0]} value={formatAmounts(col.recovered, { currency })} />
-                <RoiLine label={labels[1]} value={formatAmounts(col.fee, { currency })} />
-                <RoiLine label={labels[2]} value={formatAmounts(col.kept, { currency })} strong />
+                {lines.map((line, i) => (
+                  <RoiLine key={line.label} {...line} strong={i === lines.length - 1} />
+                ))}
               </dl>
             </div>
           ))}

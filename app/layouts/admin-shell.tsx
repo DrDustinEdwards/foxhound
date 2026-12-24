@@ -31,7 +31,7 @@ import { adminPageName } from "~/lib/admin/page";
 import { accessAdmin } from "@dustinedwards/site-runtime/access";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { useReadAt } from "~/lib/use-read-at";
-import { DEFAULT_THEME, type Theme } from "~/lib/theme";
+import type { Theme } from "~/lib/theme";
 import { noindexHeader } from "~/lib/seo/noindex";
 
 import type { Route } from "./+types/admin-shell";
@@ -155,11 +155,11 @@ const STRIP_APPS: AdminApp[] = FAMILY_APPS.map(({ id, label, href, logo }) => ({
   current: id === "foxhound",
 }));
 
-// Capsomer's tokens are keyed on data-cap-theme. It follows the site's own theme, which the root loader already resolved for <html data-theme>, so the server render has the right palette and nothing flashes. The header's theme button sets <html data-theme>, saves the choice to the fh_theme cookie (themeMemory) and announces a "cap-theme" event; this keeps the admin's palette in step.
-function useAdminTheme(): { served: Theme; showing: Theme } {
+// Capsomer's tokens are keyed on data-cap-theme. It follows the site's own theme, which the root loader already resolved for <html data-theme>, so the server render has the right palette and nothing flashes; with no choice it is left off and the tokens follow the system. The header's theme button sets <html data-theme>, saves the choice to the fh_theme cookie (themeMemory) and announces a "cap-theme" event; this keeps the admin's palette in step.
+function useAdminTheme(): { served: Theme | null; showing: Theme | null } {
   const rootData = useRouteLoaderData<typeof rootLoader>("root");
-  const initial = rootData?.theme ?? DEFAULT_THEME;
-  const [theme, setTheme] = useState<Theme>(initial);
+  const initial = rootData?.theme ?? null;
+  const [theme, setTheme] = useState(initial);
   useEffect(() => {
     const onTheme = (e: Event) => {
       const choice = (e as CustomEvent<{ choice?: string }>).detail?.choice;
@@ -182,7 +182,7 @@ export default function AdminShellLayout({ loaderData }: Route.ComponentProps) {
 
   // Capsomer's owner variant: the strip of the family's apps (STRIP_APPS), then the grouped menu. The header is the family letterhead: the mark and names, the theme button and the avatar menu last. No Search or Inbox: the Foxhound admin has neither, and a control that does nothing is worse than none.
   return (
-    <div data-cap-theme={theme} data-family="amber" className="fh-admin">
+    <div data-cap-theme={theme ?? undefined} data-family="amber" className="fh-admin">
       <AdminShell
         variant="owner"
         app="foxhound"

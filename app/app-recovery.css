@@ -121,12 +121,8 @@
   }
   .fh-payment-outcome {
     margin-bottom: var(--space-5-5);
-    border-radius: var(--radius-m-5);
-    border-style: solid;
-    border-width: var(--line-w);
-    border-color: var(--accent);
-    background-color: var(--accent-soft);
-    padding: var(--space-5);
+    border-block-start: var(--line-w) solid var(--text);
+    padding-block-start: var(--space-4);
   }
   .fh-payment-empty {
     padding-inline: var(--space-6);
@@ -301,7 +297,10 @@
   .fh-sequence-body {
     overflow-x: auto;
   }
-  /* Plan and price on one line: a long plan name wraps inside itself, the price never drops. */
+  /* Plan and price on one line: a long plan name wraps inside itself, the price never drops. On a phone's card the cell takes the full row, so every card reads the same. */
+  .fh-list-table td:has(> .fh-winback-plan) {
+    grid-column: 1 / -1;
+  }
   .fh-winback-plan {
     display: inline-flex;
     align-items: baseline;
@@ -320,6 +319,9 @@
   }
   .fh-payment-fact-value {
     margin-left: var(--space-4);
+  }
+  /* An id is cut to fit; words wrap. */
+  .fh-payment-fact-value.fh-truncate {
     max-width: 200px;
   }
   .fh-payment-dot-pending {

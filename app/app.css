@@ -173,11 +173,10 @@ body {
   }
 }
 
-/* The phone's sheet pins the account rows under its list so Sign out is
-   always in view. Foxhound's avatar menu holds a business's nine rows, which
-   would leave the list itself a sliver, so the pinned rows are Settings (its
-   hub reaches every settings page), Help, Admin for an admin and Sign out, as
-   the design's phone sheet shows them; the rest stay in the avatar menu. */
+/* Foxhound's avatar menu holds a business's nine rows, which would fill the
+   phone's sheet, so the sheet's account rows are Settings (its hub reaches
+   every settings page), Help, Admin for an admin and Sign out, as the
+   design's phone sheet shows them; the rest stay in the avatar menu. */
 .fh-cap
   .cap-site-header-sheet-account
   li:has(> a[href]:not([href="/settings"], [href="/help"], [href="/admin"])) {

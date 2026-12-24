@@ -300,36 +300,41 @@ export function PaymentFactPanels({
   );
 }
 
-export function OutcomePanel({ recovery, steps }: { recovery: Recovery; steps: Steps }) {
-  const attributionKind = recovery?.attributionKind as AttributionKind | undefined;
+// Drawn only once a payment has an outcome (detail.tsx).
+export function OutcomePanel({
+  recovery,
+  steps,
+}: {
+  recovery: NonNullable<Recovery>;
+  steps: Steps;
+}) {
+  const attributionKind = recovery.attributionKind as AttributionKind | undefined;
   const creditedStep =
-    recovery?.recoveredByStepId != null
+    recovery.recoveredByStepId != null
       ? steps.find((s) => s.id === recovery.recoveredByStepId)
       : undefined;
   return (
     <div className="fh-payment-outcome">
       <h2 className="fh-mono fh-tiny fh-quiet fh-caps">Outcome</h2>
-      {recovery ? (
-        <div className="cap-stack fh-mt-3" data-gap="3">
-          <div className="cap-cluster" data-gap="3">
-            <Pill tone={PILL_TONE[recoveryLifecycleTone(recovery)]}>
-              {RECOVERY_LIFECYCLE_LABELS[recoveryLifecycleStatus(recovery)]}
-            </Pill>
-          </div>
-          {attributionKind ? (
-            <div className="cap-cluster" data-gap="3">
-              <span className="fh-mono fh-tiny fh-soft fh-caps">Attribution</span>
-              <Pill variant="outline">
-                {ATTRIBUTION_KIND_LABELS[attributionKind]}
-                {attributionKind === "stripe_baseline" ? " - FREE" : ""}
-              </Pill>
-              {creditedStep ? (
-                <span className="fh-small fh-soft">Credited to {creditedStep.label}</span>
-              ) : null}
-            </div>
-          ) : null}
+      <div className="cap-stack fh-mt-3" data-gap="3">
+        <div className="cap-cluster" data-gap="3">
+          <Pill tone={PILL_TONE[recoveryLifecycleTone(recovery)]}>
+            {RECOVERY_LIFECYCLE_LABELS[recoveryLifecycleStatus(recovery)]}
+          </Pill>
         </div>
-      ) : null}
+        {attributionKind ? (
+          <div className="cap-cluster" data-gap="3">
+            <span className="fh-mono fh-tiny fh-soft fh-caps">Attribution</span>
+            <Pill variant="outline">
+              {ATTRIBUTION_KIND_LABELS[attributionKind]}
+              {attributionKind === "stripe_baseline" ? " - FREE" : ""}
+            </Pill>
+            {creditedStep ? (
+              <span className="fh-small fh-soft">Credited to {creditedStep.label}</span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -351,8 +356,8 @@ function DetailRow({
     <div className="fh-payment-fact">
       <dt className="cap-keep fh-tiny fh-quiet">{label}</dt>
       <dd
-        className={`fh-payment-fact-value fh-truncate fh-right ${small ? "fh-tiny" : "fh-small"} ${
-          mono ? "fh-mono" : ""
+        className={`fh-payment-fact-value fh-right ${small ? "fh-tiny" : "fh-small"} ${
+          mono ? "fh-truncate fh-mono" : ""
         } ${valueClass ?? "fh-text"}`}
       >
         {value}

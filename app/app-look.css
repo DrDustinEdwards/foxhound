@@ -42,32 +42,35 @@
     border-inline-start: var(--line-w) solid var(--line);
   }
 
-  /* The demo bar: a gray strip with a hairline, the words at the left and the ways out at the right. */
+  /* The demo bar: a gray strip with a hairline, the words at the left and the ways out at the right; on a phone the words take their own line above them. */
   .fh-app .cap-mode-banner[data-mode="demo"] {
     --tone: var(--line);
     --tone-soft: var(--sunken);
     justify-content: space-between;
     text-align: start;
   }
-  /* On a phone it is one row: the words are cut to fit and the buttons keep their size. */
-  @media (width < 48rem) {
-    .fh-app .cap-mode-banner[data-mode="demo"] {
-      flex-wrap: nowrap;
-      gap: var(--space-3);
-      padding-block: var(--space-1);
-    }
-    .fh-app .cap-mode-banner[data-mode="demo"] .cap-mode-banner-text {
-      flex: 1 1 0;
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .fh-app .cap-mode-banner[data-mode="demo"] .cap-mode-banner-actions {
-      flex: none;
-      flex-wrap: nowrap;
-      gap: var(--space-2);
-    }
+  /* The phone's menu sheet scrolls as one piece under its title and Close. Capsomer pins the account rows under a list that scrolls alone, and the app's list (accounts, products, pages) left that window too short to show its last row. */
+  .fh-app .cap-site-header-sheet {
+    overflow-y: auto;
+  }
+  .fh-app .cap-site-header-sheet > .cap-dialog-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    padding-block-end: var(--space-3);
+    background: inherit;
+  }
+  .fh-app .cap-site-header-sheet > .cap-dialog-body {
+    flex: none;
+    padding-block-start: 0;
+    overflow: visible;
+  }
+  .fh-app .cap-site-header-sheet > .cap-dialog-close {
+    position: sticky;
+    z-index: 2;
+    order: -1;
+    align-self: flex-end;
+    margin-block-end: calc(-1 * var(--target));
   }
   /* The demo mark in the page bar: a gray word, not an amber box. */
   .fh-app .fh-demo-badge {
