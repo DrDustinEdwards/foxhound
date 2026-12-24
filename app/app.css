@@ -70,6 +70,29 @@
   --purple-bg: #ece6ff;
 }
 
+/* The board (board.css) and a hub row under the pointer are dark in both themes: the dark values of every token their parts read, set once. */
+.fh-board,
+.fh-index-row:is(:hover, :focus-within) {
+  --ground: #0e0f0d;
+  --surface: #171815;
+  --raised: #171815;
+  --text: #f1eee9;
+  --muted: #bbb5ac;
+  --dim: #bbb5ab;
+  --line: #36322c;
+  --line-strong: #7f7c73;
+  --border-sub: #222420;
+  --ok: #72cc87;
+  --accent-text: #f0b429;
+  --ring: #f0b429;
+  --green: #22c55e;
+  --red: #ef4444;
+  --orange: #f97316;
+  --blue: #6c93ef;
+  --purple: #a78bfa;
+  --pink: #e879a8;
+}
+
 /* Reduced motion: each motion is written inside prefers-reduced-motion: no-preference, so a color fade can stay while a slide goes. No global 0.01ms override: it ends some animations in a jump and breaks scroll-driven effects. */
 
 body {

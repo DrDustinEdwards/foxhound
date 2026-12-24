@@ -1,25 +1,7 @@
-/* The board: the dark ground Foxhound's instruments are drawn on (a payment's receipt, the schedule chart, the calculator's result, the featured post). It is dark in both themes, so it sets the dark values of every token its parts read once, the way the header band does. In the site layer (app.css). */
+/* The board: the dark ground Foxhound's instruments are drawn on (a payment's receipt, the schedule chart, the calculator's result, the featured post). It is dark in both themes: app.css sets the dark values of every token its parts read, beside the header band's. In the site layer (app.css). */
 @layer site {
   .fh-board,
   .fh-index-row:is(:hover, :focus-within) {
-    --ground: #0e0f0d;
-    --surface: #171815;
-    --raised: #171815;
-    --text: #f1eee9;
-    --muted: #bbb5ac;
-    --dim: #bbb5ab;
-    --line: #36322c;
-    --line-strong: #7f7c73;
-    --border-sub: #222420;
-    --ok: #72cc87;
-    --accent-text: #f0b429;
-    --ring: #f0b429;
-    --green: #22c55e;
-    --red: #ef4444;
-    --orange: #f97316;
-    --blue: #6c93ef;
-    --purple: #a78bfa;
-    --pink: #e879a8;
     background: var(--ground);
     color: var(--text);
   }
@@ -104,11 +86,11 @@
     display: flex;
     justify-content: space-between;
     gap: var(--space-4);
-    border: var(--line-w) solid #7f7c73;
+    border: var(--line-w) solid var(--chrome-text-secondary);
     border-top: 0;
-    background: #fbfaf7;
+    background: var(--chrome-text);
     padding: var(--space-3) var(--space-5-5);
-    color: #181917;
+    color: var(--chrome);
     & > :last-child {
       flex: none;
       font-weight: var(--weight-bold);
