@@ -7,13 +7,13 @@ import "capsomer/disclosure.css";
 import "capsomer/source-line.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part on this page reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
-import { AwayLink, Link, ButtonLink } from "capsomer/react/link";
+import { Link, ButtonLink } from "capsomer/react/link";
 import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
 import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
-import { ConnectStripeAction } from "~/components/marketing-card";
+import { CTA_BUTTON } from "~/components/marketing-card";
 import { RecoveryQueueDemo } from "~/components/recovery-queue-demo";
 import { PaymentLine, ScheduleChart } from "~/components/route-lines";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
@@ -25,11 +25,9 @@ import { blogStripCards } from "~/lib/marketing/blog-strip";
 import {
   BILLING_FAQ_QUESTION,
   FAQS,
-  HERO_LEAD,
   INSIDE_STRIPE,
   HOME_META_DESCRIPTION,
   HOME_TITLE,
-  MATURITY_DAYS,
   RECOVERY_FEE,
 } from "~/lib/marketing/home-copy";
 import {
@@ -46,7 +44,7 @@ import {
   BILLING_ANSWER,
   H2,
   HomeBlogStrip,
-  StripePanelSample,
+  HomeDisputes,
 } from "~/components/home-parts";
 import "~/home.css";
 
@@ -103,19 +101,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             className="fh-home-hero"
             title={
               <>
-                You pay when
+                Recover the failed payments
                 <br />
-                you recover.
-                <br />
-                <span className="fh-brand">Not before.</span>
+                <span className="fh-brand">Stripe misses</span>
               </>
             }
             lead={
               <>
-                {HERO_LEAD} <span className="fh-mono fh-text">{RECOVERY_FEE}</span> of what Foxhound
-                recovers. Anything Stripe would have recovered on its own is free. Nothing until you
-                have held the money for <span className="fh-mono fh-text">{MATURITY_DAYS}</span>{" "}
-                days.
+                Foxhound is a Stripe app that goes after them with card retries and emails matched
+                to why each payment failed. It drafts your chargeback responses too. No monthly fee:
+                you pay <span className="fh-mono fh-text">{RECOVERY_FEE}</span> only on what
+                Foxhound recovers or wins.
               </>
             }
             actions={
@@ -130,18 +126,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   Install from Stripe
                 </ButtonLink>
                 <ButtonLink to="/audit" variant="secondary" size="lg">
-                  Run your free audit
+                  Free failed-payment audit
                 </ButtonLink>
               </div>
             }
             aside={<RecoveryQueueDemo />}
           />
-
-          <p className="fh-home-block-3 fh-center">
-            <AwayLink href={STRIPE_APP_LISTING_URL} className="fh-home-link-2 fh-mono fh-caption">
-              On the Stripe App Marketplace
-            </AwayLink>
-          </p>
         </div>
       </div>
 
@@ -175,17 +165,14 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <div className="fh-mb-7-5 fh-center">
             <h2 className={H2}>Inside your Stripe Dashboard</h2>
           </div>
-          <div className="fh-home-inside-row">
-            <StripePanelSample />
-            <dl className="fh-home-inside">
-              {INSIDE_STRIPE.map((row) => (
-                <div key={row.place}>
-                  <dt className="fh-body fh-medium fh-text">{row.place}</dt>
-                  <dd className="fh-copy fh-soft">{row.shows}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          <dl className="fh-home-inside">
+            {INSIDE_STRIPE.map((row) => (
+              <div key={row.place}>
+                <dt className="fh-body fh-medium fh-text">{row.place}</dt>
+                <dd className="fh-copy fh-soft">{row.shows}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
@@ -196,8 +183,14 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <h2 className={H2}>Recovery schedules</h2>
           </div>
           <ScheduleChart />
+          <p className="fh-home-note fh-center fh-copy fh-soft">
+            Every Stripe decline code falls into one of these kinds.{" "}
+            <Link to="/decline-codes">Look up a decline code</Link>.
+          </p>
         </div>
       </section>
+
+      <HomeDisputes />
 
       {/* Email generator */}
       <section className="fh-mk-band">
@@ -222,7 +215,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <h2 className={H2}>What failed payments cost you</h2>
             </div>
           </div>
-          <div className="fh-home-wrap-2">
+          <div className="fh-home-wrap-calc">
             <RecoveryCalculator />
           </div>
         </div>
@@ -267,26 +260,38 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         title="Recover your failed payments"
         actions={
           <>
-            <ConnectStripeAction />
-            <Link
-              to="/demos/recovery"
-              rel="nofollow"
-              className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
-            >
-              View Recovery demo <Arrow />
-            </Link>
-            <Link
-              to="/demos/disputes"
-              rel="nofollow"
-              className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
-            >
-              View Disputes demo <Arrow />
-            </Link>
+            <div className="fh-density" data-density="comfortable">
+              <ButtonLink
+                href={STRIPE_APP_LISTING_URL}
+                away
+                className={CTA_BUTTON}
+                variant="primary"
+                size="lg"
+              >
+                Install from Stripe
+              </ButtonLink>
+            </div>
+            <div className="fh-home-closing-links">
+              <Link
+                to="/demos/recovery"
+                rel="nofollow"
+                className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
+              >
+                View Recovery demo <Arrow />
+              </Link>
+              <Link
+                to="/demos/disputes"
+                rel="nofollow"
+                className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
+              >
+                View Disputes demo <Arrow />
+              </Link>
+            </div>
           </>
         }
       >
-        Install the Foxhound app from Stripe and it starts on your next failed payment or dispute.
-        No setup fee, no card.
+        Install Foxhound from the Stripe App Marketplace. It starts on your next failed payment or
+        dispute. No setup fee, no card.
       </CtaBand>
     </div>
   );

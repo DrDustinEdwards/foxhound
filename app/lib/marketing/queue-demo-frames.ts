@@ -114,9 +114,9 @@ export const FINAL_FRAME = FRAMES.length - 1;
 
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-function stepStateAt(index: number, done: number): StepState {
+function stepStateAt(index: number, done: number, settled: boolean): StepState {
   if (index < done) return "done";
-  if (index === done) return "active";
+  if (index === done && !settled) return "active";
   return "pending";
 }
 
@@ -150,8 +150,10 @@ export function amountClass(status: Status): string {
   return `fh-queue-amount fh-mono fh-small fh-medium ${AMOUNT_CLASS[status]}`;
 }
 
-export function stepClass(index: number, done: number): string {
-  return `fh-queue-step fh-mono fh-tiny ${STEP_CLASS[stepStateAt(index, done)]}`;
+/** A step's classes in a frame. Once the shown payment is recovered its sequence has stopped, so no step is the active one. */
+export function stepClass(index: number, frame: Frame): string {
+  const settled = frame.statuses[frame.activeSequence] === "recovered";
+  return `fh-queue-step fh-mono fh-tiny ${STEP_CLASS[stepStateAt(index, frame.done, settled)]}`;
 }
 
 export function statValueClass(tone?: string): string {

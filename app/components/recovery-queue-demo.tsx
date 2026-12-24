@@ -124,7 +124,7 @@ export function RecoveryQueueDemo() {
           </div>
           <div className="fh-mk-inline">
             {STEPS.map((label, i) => (
-              <div key={label} className={stepClass(i, frame.done)} data-queue-step={i}>
+              <div key={label} className={stepClass(i, frame)} data-queue-step={i}>
                 {label}
               </div>
             ))}

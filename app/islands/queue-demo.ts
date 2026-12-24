@@ -40,7 +40,7 @@ export default function start(el: HTMLElement): void {
       if (amount) amount.className = amountClass(status);
     });
     if (sequence) sequence.textContent = `${PAYMENTS[frame.activeSequence]!.name} sequence`;
-    steps.forEach((step, i) => (step.className = stepClass(i, frame.done)));
+    steps.forEach((step, i) => (step.className = stepClass(i, frame)));
     const recovered = stat("recovered");
     if (recovered) {
       recovered.className = statValueClass(recoveredTone(frame.recovered));

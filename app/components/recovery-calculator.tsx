@@ -55,120 +55,122 @@ export function RecoveryCalculator() {
       })}
     >
       <div className="cap-panel-body">
-        <div>
-          <Slider
-            id="mrr-slider"
-            label="Monthly recurring revenue"
-            min={1000}
-            max={500000}
-            step={1000}
-            value={mrr}
-            onChange={setMrr}
-            format={fmt}
-            minLabel="$1k"
-            maxLabel="$500k"
-          />
-          <Slider
-            id="failure-share-slider"
-            label="Assumed share of MRR that fails"
-            min={0}
-            max={20}
-            step={1}
-            value={failureShare}
-            onChange={setFailureShare}
-            format={percent}
-            minLabel="0%"
-            maxLabel="20%"
-          />
-          <Slider
-            id="recovery-share-slider"
-            label="Assumed recovery of the remainder"
-            min={0}
-            max={100}
-            step={1}
-            value={recoveryShare}
-            onChange={setRecoveryShare}
-            format={percent}
-            minLabel="0%"
-            maxLabel="100%"
-          />
-
-          <div className="cap-stack fh-mb-6" data-gap="4">
-            <Row
-              name="failedRevenue"
-              label="Failed payments per month"
-              sub={`${failureShare}% of MRR, the share you set above`}
-              value={fmt(failedRevenue)}
+        <div className="fh-calc-cols">
+          <div>
+            <Slider
+              id="mrr-slider"
+              label="Monthly recurring revenue"
+              min={1000}
+              max={500000}
+              step={1000}
+              value={mrr}
+              onChange={setMrr}
+              format={fmt}
+              minLabel="$1k"
+              maxLabel="$500k"
             />
-            <Row
-              name="stripeRecovers"
-              label="Stripe's recovery tools recover"
-              sub={`${STRIPE_RECOVERY_RATE_PERCENT}% average, stripe.com/billing`}
-              value={fmt(stripeRecovers)}
-              valueClassName="fh-soft"
+            <Slider
+              id="failure-share-slider"
+              label="Failed share of MRR (estimate)"
+              min={0}
+              max={20}
+              step={1}
+              value={failureShare}
+              onChange={setFailureShare}
+              format={percent}
+              minLabel="0%"
+              maxLabel="20%"
             />
-            <Row
-              name="remaining"
-              label="Your recoverable opportunity"
-              sub="What Stripe's own retries could not get back"
-              value={fmt(remaining)}
-              valueClassName="fh-brand"
+            <Slider
+              id="recovery-share-slider"
+              label="Foxhound recovers of the rest (estimate)"
+              min={0}
+              max={100}
+              step={1}
+              value={recoveryShare}
+              onChange={setRecoveryShare}
+              format={percent}
+              minLabel="0%"
+              maxLabel="100%"
             />
-            <Row
-              name="foxhoundRecovers"
-              label="Foxhound recovers from that"
-              sub="Billable only when a Foxhound action provably preceded payment"
-              value={fmt(foxhoundRecovers)}
-              valueClassName="fh-success"
-            />
-            <Row
-              name="foxhoundFee"
-              label="Foxhound fee"
-              sub={`${RECOVERY_FEE_BPS / 100}% of what Foxhound recovers`}
-              value={`-${fmt(foxhoundFee)}`}
-              valueClassName="fh-soft"
-            />
-            <div className="fh-calc-row">
-              <div>
-                <p className="fh-subhead fh-medium fh-text">Net revenue retained</p>
-                <p className="fh-calc-text fh-mono fh-tiny fh-quiet">
-                  Nothing is billed until the recovery has matured for {RECOVERY_MATURITY_DAYS}{" "}
-                  days.
-                </p>
-              </div>
-              <div className="fh-right">
-                <p className="fh-mono fh-title fh-semibold fh-success">
-                  <span data-calc="netGainAnnual">{`+${fmt(netGainAnnual)}`}</span>
-                  <span className="fh-caption fh-regular fh-quiet">/yr</span>
-                </p>
-                {/* Full strength: at 70% this line and its "/mo" measure under 4.5:1 in both themes (3.02 and 3.29). */}
-                <p className="fh-calc-text fh-mono fh-subhead fh-medium fh-success">
-                  <span data-calc="netGain">{`+${fmt(netGain)}`}</span>
-                  <span className="fh-tiny fh-regular fh-quiet">/mo</span>
-                </p>
+          </div>
+          <div>
+            <div className="cap-stack fh-mb-6" data-gap="4">
+              <Row
+                name="failedRevenue"
+                label="Failed payments per month"
+                sub={`${failureShare}% of MRR, the share you set above`}
+                value={fmt(failedRevenue)}
+              />
+              <Row
+                name="stripeRecovers"
+                label="Stripe's recovery tools recover"
+                sub={`${STRIPE_RECOVERY_RATE_PERCENT}% average, stripe.com/billing`}
+                value={fmt(stripeRecovers)}
+                valueClassName="fh-soft"
+              />
+              <Row
+                name="remaining"
+                label="Left after Stripe"
+                sub="What Stripe's own retries did not get back"
+                value={fmt(remaining)}
+                valueClassName="fh-brand"
+              />
+              <Row
+                name="foxhoundRecovers"
+                label="Foxhound recovers from that"
+                sub="Counted when a Foxhound retry, email click, or card update led to it"
+                value={fmt(foxhoundRecovers)}
+                valueClassName="fh-success"
+              />
+              <Row
+                name="foxhoundFee"
+                label="Foxhound fee"
+                sub={`${RECOVERY_FEE_BPS / 100}% of what Foxhound recovers`}
+                value={`-${fmt(foxhoundFee)}`}
+                valueClassName="fh-soft"
+              />
+              <div className="fh-calc-row">
+                <div>
+                  <p className="fh-subhead fh-medium fh-text">Net revenue retained</p>
+                  <p className="fh-calc-text fh-mono fh-tiny fh-quiet">
+                    Nothing is billed until the recovery has matured for {RECOVERY_MATURITY_DAYS}{" "}
+                    days.
+                  </p>
+                </div>
+                <div className="fh-right">
+                  <p className="fh-mono fh-title fh-semibold fh-success">
+                    <span data-calc="netGainAnnual">{`+${fmt(netGainAnnual)}`}</span>
+                    <span className="fh-caption fh-regular fh-quiet">/yr</span>
+                  </p>
+                  {/* Full strength: at 70% this line and its "/mo" measure under 4.5:1 in both themes (3.02 and 3.29). */}
+                  <p className="fh-calc-text fh-mono fh-subhead fh-medium fh-success">
+                    <span data-calc="netGain">{`+${fmt(netGain)}`}</span>
+                    <span className="fh-tiny fh-regular fh-quiet">/mo</span>
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <p className="fh-mb-6 fh-center fh-mono fh-source fh-quiet">
-            Stripe {STRIPE_RECOVERY_RATE_PERCENT}% recovery: stripe.com/billing. The failure and
-            recovery shares are assumptions you set, not Foxhound results: Foxhound does not project
-            a failure or recovery rate.
-          </p>
+            <p className="fh-mb-6 fh-center fh-mono fh-source fh-quiet">
+              The {STRIPE_RECOVERY_RATE_PERCENT}% is Stripe&apos;s figure (stripe.com/billing). The
+              other two shares are your estimates, not Foxhound results.
+            </p>
 
-          <div className="fh-mk-centered">
-            <ButtonLink
-              to="/audit"
-              className="fh-calc-link fh-semibold"
-              variant="primary"
-              size="lg"
-            >
-              Get your actual numbers free
-            </ButtonLink>
+            <div className="fh-mk-centered">
+              <ButtonLink
+                to="/audit"
+                className="fh-calc-link fh-semibold"
+                variant="primary"
+                size="lg"
+              >
+                Get your actual numbers free
+              </ButtonLink>
+            </div>
+            <p className="fh-mt-4 fh-center fh-mono fh-tiny fh-quiet">
+              Free audit &middot; No account required &middot; {AUDIT_ACCESS_CHIP}
+            </p>
           </div>
-          <p className="fh-mt-4 fh-center fh-mono fh-tiny fh-quiet">
-            Free audit &middot; No account required &middot; {AUDIT_ACCESS_CHIP}
-          </p>
         </div>
       </div>
     </div>
