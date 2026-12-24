@@ -124,7 +124,7 @@ export function RecoveryCalculator() {
             name="foxhoundFee"
             label="Foxhound fee"
             sub={`${RECOVERY_FEE_BPS / 100}% of what Foxhound recovers`}
-            value={`-${fmt(foxhoundFee)}`}
+            value={fmt(foxhoundFee)}
             valueClassName="fh-soft"
           />
           <div className="fh-calc-row">
@@ -148,12 +148,13 @@ export function RecoveryCalculator() {
           </div>
         </div>
 
-        <p className="fh-mb-6 fh-tiny fh-quiet">
+        <p className="fh-tiny fh-quiet">
           Stripe {STRIPE_RECOVERY_RATE_PERCENT}% recovery: stripe.com/billing. The failure and
           recovery shares are assumptions you set, not Foxhound results: Foxhound does not project a
           failure or recovery rate.
         </p>
-
+      </div>
+      <div className="fh-calc-cta">
         <ButtonLink to="/audit" className="fh-calc-link fh-semibold" variant="primary" size="lg">
           Get your actual numbers free
         </ButtonLink>

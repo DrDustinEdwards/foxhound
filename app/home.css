@@ -11,6 +11,18 @@
       gap: var(--space-8);
     }
   }
+  /* Wide, the button sits under the sliders so both columns end level; narrow, it follows the figures. */
+  @media (width >= 48rem) {
+    .fh-calc-block {
+      grid-template-rows: auto 1fr;
+    }
+    .fh-calc-out {
+      grid-area: 1 / 2 / span 2;
+    }
+    .fh-calc-cta {
+      align-self: end;
+    }
+  }
   .fh-calc-row {
     display: flex;
     align-items: center;
@@ -41,13 +53,6 @@
   .fh-home-band {
     padding: var(--space-9) var(--space-5-5) var(--space-8);
   }
-  .fh-home-close {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-5) var(--space-6);
-    margin-top: var(--space-6);
-  }
   @media (width >= 40rem) {
     .fh-home-band {
       padding-inline: var(--space-7);
@@ -56,25 +61,6 @@
   @media (width >= 56rem) {
     .fh-home-hero {
       grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
-    }
-  }
-  .fh-home-steps {
-    counter-reset: step;
-  }
-  .fh-home-step {
-    display: grid;
-    gap: var(--space-2) var(--space-6);
-    counter-increment: step;
-  }
-  .fh-home-step > span::before {
-    content: counter(step) "  ";
-    font-family: var(--mono);
-    color: var(--muted);
-    white-space: pre;
-  }
-  @media (width >= 40rem) {
-    .fh-home-step {
-      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
     }
   }
   .fh-home-fact {
@@ -89,9 +75,6 @@
       grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
     }
   }
-  .fh-home-fact-more {
-    margin-top: var(--space-5);
-  }
   .fh-home-market {
     flex-basis: 100%;
     margin: 0;
@@ -100,24 +83,6 @@
     .fh-home-hero .fh-density > .cap-btn {
       inline-size: 100%;
     }
-  }
-  .fh-home-grid-2 {
-    display: grid;
-    gap: var(--space-6);
-  }
-  @media (width >= 48rem) {
-    .fh-home-grid-2 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .fh-home-grid-2 > :not(:first-child) {
-      border-inline-start: var(--line-w) solid var(--line);
-      padding-inline-start: var(--space-6);
-    }
-  }
-  .fh-home-text-2 {
-    margin-block: var(--space-4);
-    max-width: 34ch;
-    line-height: var(--leading-relaxed);
   }
   .fh-home-text-3 {
     line-height: var(--leading-normal-5);
@@ -133,14 +98,6 @@
     .fh-home-h2 {
       font-size: var(--title-1-5);
     }
-  }
-
-  /* Stripe's part and Foxhound's start on one line, however long either runs. Stacked on a phone, each part's label stands clear of the part above it. */
-  .fh-home-compare td {
-    vertical-align: top;
-  }
-  .fh-home-compare tr {
-    row-gap: var(--space-5);
   }
 
   /* The email sample's decline cards: the chosen card takes its decline's own color on its edge and as a light tint, with the words in ink; pointing at a card shows that color on the edge alone. */
@@ -162,5 +119,359 @@
   }
   .cap-seg-options[data-layout="cards"] > label:has([data-decline="fraud"]) {
     --cap-seg-tone: var(--red);
+  }
+
+  /* A section of the home page: its heading and one line under it in the left columns, staying in view while its body scrolls beside it; a hairline above. Every section shares the hero's two columns, so the board, the chart and each body start on one edge. */
+  .fh-home-sec,
+  .fh-home-ask {
+    border-top: var(--line-w) solid var(--line-strong);
+    padding-top: var(--space-6);
+  }
+  .fh-home-sec {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .fh-home-head > p {
+    max-width: 40ch;
+    margin: 0;
+    line-height: var(--leading-relaxed);
+  }
+  .fh-home .fh-home-h2 {
+    margin-bottom: var(--space-3);
+    text-wrap: balance;
+  }
+  .fh-home-body {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+  @media (width >= 56rem) {
+    .fh-home-hero,
+    .fh-home-sec {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: var(--space-8);
+      align-items: start;
+    }
+    .fh-home-wide {
+      grid-column: 1 / -1;
+      margin-top: var(--space-6);
+    }
+    /* A price plate keeps its own width, so the longest never spills out of its row. */
+    .fh-home-body .fh-index-row {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) auto;
+      column-gap: var(--space-6);
+    }
+    .fh-home-head {
+      position: sticky;
+      top: calc(var(--space-9) + var(--space-5));
+    }
+    /* A section whose last part spans the page keeps its heading in place, so it never rides over that part. */
+    .fh-home-sec:has(> .fh-home-wide) > .fh-home-head {
+      position: static;
+    }
+  }
+  .fh-home-hero .cap-hero-title {
+    max-width: 15ch;
+    font-size: clamp(2.25rem, 5.2vw, 3.5rem);
+    line-height: 1.03;
+    text-wrap: balance;
+  }
+  #email {
+    scroll-margin-top: var(--space-9);
+  }
+  .fh-home-demo {
+    align-self: center;
+    border-bottom: 2px solid var(--text);
+    color: var(--text);
+    text-decoration: none;
+  }
+  @media (hover: hover) {
+    .fh-home-demo:hover {
+      border-bottom-width: 4px;
+      margin-bottom: -2px;
+    }
+  }
+  /* The line that ties a section to the page's one sample payment: its figures in mono. */
+  .fh-home-thread {
+    margin: 0;
+    & > b {
+      color: var(--text);
+      font-family: var(--mono);
+      font-weight: var(--weight-medium, 500);
+    }
+  }
+  .fh-home-shot {
+    display: block;
+    inline-size: min(100%, 426px);
+    block-size: auto;
+    margin-top: var(--space-5);
+  }
+  :root[data-theme="dark"] .fh-home-shot {
+    filter: brightness(0.88);
+  }
+
+  /* The schedule chart as the home page draws it: a thicker line, an email as a ring in the text color and a retry as a dot in the line's, a second ring around the step the example payment was recovered at, and each stop's words above it under the pointer. A row is the label of its decline type's radio in the email picker. */
+  .fh-sched[data-map] {
+    & .fh-sched-row {
+      position: relative;
+      outline: 2px solid transparent;
+      outline-offset: -2px;
+      transition:
+        background-color var(--dur-quick),
+        outline-color var(--dur-quick);
+    }
+    & .fh-sched-row label {
+      cursor: pointer;
+    }
+    & .fh-sched-row label::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    & .fh-sched-track > [data-seg]::before {
+      inset-block-start: calc(50% - 3px);
+      height: 6px;
+    }
+    & .fh-sched-track i {
+      z-index: 1;
+      cursor: help;
+      transition: transform var(--dur-quick);
+    }
+    & :is(.fh-sched-track, .fh-sched-key) i[data-step="email"] {
+      border-color: var(--text);
+      background: var(--surface);
+    }
+    & :is(.fh-sched-track, .fh-sched-key) i[data-step="retry"] {
+      box-shadow: 0 0 0 2px var(--surface);
+    }
+    & :is(.fh-sched-track, .fh-sched-key) i[data-ring] {
+      box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 4.5px var(--text);
+    }
+    & .fh-sched-key i[data-ring] {
+      margin-inline: 4px;
+    }
+    & .fh-sched-track i::after {
+      content: attr(data-tip);
+      position: absolute;
+      inset-block-end: calc(100% + 10px);
+      inset-inline-start: 50%;
+      translate: -50% 0;
+      background: var(--text);
+      padding: var(--space-2) var(--space-3);
+      color: var(--ground);
+      font-size: var(--fs-tiny);
+      font-style: normal;
+      line-height: 1;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-quick);
+    }
+    & .fh-sched-track > :nth-last-child(-n + 4) > i::after {
+      inset-inline: auto -8px;
+      translate: none;
+    }
+  }
+  .fh-sched-tip {
+    margin: var(--space-3) 0 0;
+    &:empty {
+      display: none;
+    }
+  }
+  @media (hover: hover) {
+    .fh-sched[data-map] .fh-sched-row:not(.fh-sched-head):hover {
+      outline-color: var(--decline);
+    }
+    .fh-sched[data-map] .fh-sched-track i:hover {
+      transform: scale(1.2);
+      z-index: 2;
+      &::after {
+        opacity: 1;
+      }
+    }
+  }
+  /* The lines draw from the left as the chart comes into view, where the browser can tie an animation to the scroll. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .fh-sched[data-map] .fh-sched-track {
+        animation: fh-sched-draw linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 90%;
+      }
+    }
+  }
+  @keyframes fh-sched-draw {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  /* The chosen decline type, wherever the page shows it: its chart row always, its board row once a board row has been picked (payment-board island). The six radios are the email picker's. */
+  .fh-home:has(#fh-d-soft:checked)
+    :is(.fh-sched-row, .fh-pboard[data-picked] li)[data-decline="soft"],
+  .fh-home:has(#fh-d-network:checked)
+    :is(.fh-sched-row, .fh-pboard[data-picked] li)[data-decline="network"],
+  .fh-home:has(#fh-d-expired:checked)
+    :is(.fh-sched-row, .fh-pboard[data-picked] li)[data-decline="expired"],
+  .fh-home:has(#fh-d-fraud:checked)
+    :is(.fh-sched-row, .fh-pboard[data-picked] li)[data-decline="fraud"],
+  .fh-home:has(#fh-d-revoked:checked)
+    :is(.fh-sched-row, .fh-pboard[data-picked] li)[data-decline="revoked"],
+  .fh-home:has(#fh-d-unknown:checked)
+    :is(.fh-sched-row, .fh-pboard[data-picked] li)[data-decline="unknown"] {
+    background: color-mix(in oklab, var(--decline) 10%, var(--surface));
+  }
+
+  /* The emails: the picker's six cards, then the chosen type's sample, then the button that has AI write a new one. A written one takes the sample's place. */
+  .fh-mail-set {
+    padding: var(--space-2) var(--space-1);
+    & .cap-ai-sample-head {
+      display: none;
+    }
+  }
+  /* The board is the one frame: the sample inside it has no card of its own. */
+  .fh-mail-set .cap-ai-sample {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  @media (width >= 40rem) {
+    .fh-mail-set .cap-seg-options[data-layout="cards"] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .fh-mail {
+    display: none;
+    border-top: var(--line-w) solid var(--line);
+    padding-top: var(--space-4);
+    & > h3 {
+      margin: var(--space-1) 0 var(--space-4);
+      font-size: var(--fs-h3);
+    }
+  }
+  .fh-mail-body {
+    max-width: 62ch;
+    color: var(--muted);
+    & > p {
+      margin: 0 0 var(--space-3);
+    }
+  }
+  .fh-mail-set:has([value="soft"]:checked) [data-mail="soft"],
+  .fh-mail-set:has([value="network"]:checked) [data-mail="network"],
+  .fh-mail-set:has([value="expired"]:checked) [data-mail="expired"],
+  .fh-mail-set:has([value="fraud"]:checked) [data-mail="fraud"],
+  .fh-mail-set:has([value="revoked"]:checked) [data-mail="revoked"],
+  .fh-mail-set:has([value="unknown"]:checked) [data-mail="unknown"] {
+    display: block;
+  }
+  .fh-mail-set:has(.cap-ai-sample-out > *) .fh-mail {
+    display: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .fh-mail {
+      animation: fh-mail-in 180ms ease-out;
+    }
+  }
+  @keyframes fh-mail-in {
+    from {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  /* The questions, and the blog's latest beside them when there are posts: the one band across the full width, so the page does not end on a sixth left rail. */
+  .fh-home-ask {
+    display: grid;
+    gap: var(--space-7);
+  }
+  @media (width >= 56rem) {
+    .fh-home-ask[data-posts] {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: var(--space-8);
+      align-items: start;
+    }
+    .fh-home-ask:not([data-posts]) .fh-home-faqs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-8);
+      align-items: start;
+    }
+  }
+  .fh-home-faqs {
+    border-top: var(--line-w) solid var(--text);
+    & .cap-disclosure {
+      --disclosure-summary-pad: var(--space-2) 0;
+      --disclosure-body-pad: 0 0 var(--space-4);
+    }
+  }
+
+  /* The closing sign: the page's one dark object, with the six decline colors along its top edge and the arrow in a box. Near-black on the light theme, a raised surface on the dark one. */
+  .fh-home-sign {
+    position: relative;
+    display: grid;
+    gap: var(--space-5);
+    border: var(--line-w) solid var(--sign-line);
+    background: var(--sign-bg);
+    padding: var(--space-8) var(--space-5-5) var(--space-6);
+    color: var(--sign-fg);
+    --sign-bg: var(--text);
+    --sign-fg: var(--ground);
+    --sign-line: var(--text);
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 8px;
+      background: linear-gradient(
+        90deg,
+        var(--blue) 0 16.66%,
+        var(--purple) 0 33.33%,
+        var(--orange) 0 50%,
+        var(--red) 0 66.66%,
+        var(--pink) 0 83.33%,
+        var(--muted) 0
+      );
+    }
+    & h2 {
+      margin: 0 0 var(--space-2);
+      color: inherit;
+      letter-spacing: var(--tracking-tight);
+    }
+    & p {
+      max-width: 46ch;
+      margin: 0;
+      opacity: 0.82;
+    }
+  }
+  :root[data-theme="dark"] .fh-home-sign {
+    --sign-bg: var(--raised);
+    --sign-fg: var(--text);
+    --sign-line: var(--line-strong);
+  }
+  .fh-home-sign-arrow {
+    display: grid;
+    place-items: center;
+    inline-size: 4rem;
+    block-size: 4rem;
+    background: var(--sign-fg);
+    color: var(--sign-bg);
+    & > svg {
+      inline-size: 2rem;
+      block-size: 2rem;
+      stroke-width: 2.6;
+    }
+  }
+  @media (width >= 44rem) {
+    .fh-home-sign {
+      grid-template-columns: 4rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-7);
+      padding: var(--space-8) var(--space-7) var(--space-7);
+    }
   }
 }

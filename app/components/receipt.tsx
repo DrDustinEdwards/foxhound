@@ -95,6 +95,10 @@ export interface TrackCell {
   won?: boolean;
   /** A step the payment never reached. */
   after?: boolean;
+  /** The step an example payment was recovered at, ringed on a chart that shows every step. */
+  ring?: boolean;
+  /** The step in words, shown when it is pointed at or tapped. */
+  tip?: string;
 }
 
 /** A row of steps on a line in the decline type's color. Hidden from a screen reader; the caller says the steps in words. */
@@ -110,7 +114,9 @@ export function StepTrack({ category, cells }: { category: string; cells: TrackC
           data-won={cell.won ? "" : undefined}
           data-after={cell.after ? "" : undefined}
         >
-          {cell.step ? <i data-step={cell.step} /> : null}
+          {cell.step ? (
+            <i data-step={cell.step} data-ring={cell.ring ? "" : undefined} data-tip={cell.tip} />
+          ) : null}
         </span>
       ))}
     </span>
