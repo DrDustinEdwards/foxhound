@@ -1,6 +1,7 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
 import { DashboardPreview, DisputeTablePreview } from "~/components/disputes-previews";
+import { DisputeSampleReceipt } from "~/components/hero-receipts";
 import { ProductPage } from "~/components/product-sections-cap";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
@@ -40,7 +41,7 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
   return (
     <ProductPage
       spoke="disputes"
-      hero={DISPUTES_HERO}
+      hero={{ ...DISPUTES_HERO, aside: <DisputeSampleReceipt /> }}
       steps={DISPUTES_STEPS}
       sectionLabel={DISPUTES_SECTION_LABEL}
       blocks={[

@@ -11,7 +11,7 @@ import "~/site-header.css";
 
 import type { Route } from "./+types/index";
 import "~/products.css";
-import { IndexRows } from "~/components/index-rows";
+import { IndexRows, PricePlate } from "~/components/index-rows";
 
 // The /products hub: four ruled rows. Every number is read from Foxhound's pricing constants (lib/marketing/products-hub.ts). Spoke hrefs come from lib/marketing/products.ts (/product/*).
 
@@ -37,7 +37,7 @@ export default function ProductsIndexPage() {
             to: PRODUCTS[key].href,
             title: PRODUCTS[key].name,
             text: HUB_COPY[key].description,
-            end: <span className="fh-mono fh-text">{HUB_COPY[key].price}</span>,
+            end: <PricePlate product={key} />,
           }))}
         />
       </div>

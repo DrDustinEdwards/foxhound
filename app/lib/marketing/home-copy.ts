@@ -99,7 +99,6 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
 
 export interface HomeProductCard {
   description: string;
-  price: string;
 }
 
 /** The four product cards. Recovery reads its category and sequence counts from the engine. Disputes is
@@ -107,20 +106,16 @@ export interface HomeProductCard {
 export const PRODUCT_CARDS: Record<ProductKey, HomeProductCard> = {
   audit: {
     description: "Full Stripe diagnostic. See what is leaking before you commit.",
-    price: "Free",
   },
   recovery: {
     description: `AI email sequences and silent retries across ${SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories, ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} different sequences.`,
-    price: `${RECOVERY_FEE} of Foxhound-attributed recoveries`,
   },
   disputes: {
     description:
       "Evidence drafted for every dispute. You approve every submission before it reaches Stripe, or turn on auto-submit.",
-    price: `${DISPUTE_FEE} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL}`,
   },
   intelligence: {
     description: "Customer health scoring, churn prediction, and MRR trend analysis.",
-    price: "Free",
   },
 };
 

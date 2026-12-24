@@ -1,0 +1,195 @@
+/* The board: the dark ground Foxhound's instruments are drawn on (a payment's receipt, the schedule chart, the calculator's result, the featured post). It is dark in both themes, so it sets the dark values of every token its parts read once, the way the header band does. In the site layer (app.css). */
+@layer site {
+  .fh-board,
+  .fh-index-row:is(:hover, :focus-within) {
+    --ground: #0e0f0d;
+    --surface: #171815;
+    --raised: #171815;
+    --text: #f1eee9;
+    --muted: #bbb5ac;
+    --dim: #bbb5ab;
+    --line: #36322c;
+    --line-strong: #7f7c73;
+    --border-sub: #222420;
+    --ok: #72cc87;
+    --accent-text: #f0b429;
+    --ring: #f0b429;
+    --green: #22c55e;
+    --red: #ef4444;
+    --orange: #f97316;
+    --blue: #6c93ef;
+    --purple: #a78bfa;
+    --pink: #e879a8;
+    background: var(--ground);
+    color: var(--text);
+  }
+  .fh-index-row:is(:hover, :focus-within) > a {
+    color: var(--accent-text);
+  }
+  .fh-board {
+    border: var(--line-w) solid var(--line-strong);
+    border-top: 4px solid var(--text);
+    color-scheme: dark;
+  }
+  .fh-board-pad {
+    padding: var(--space-5) var(--space-5-5);
+  }
+
+  /* The receipt: one payment from its decline to who keeps what. A head (the decline's mark and its code), the one schedule row, each step with its time and outcome, three figures, and a line on why the fee is what it is. */
+  .fh-receipt-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-4) var(--space-5-5);
+    & > :first-child {
+      font-size: var(--fs-h3);
+    }
+  }
+  .fh-receipt-track {
+    border-top: var(--line-w) solid var(--line);
+    padding: var(--space-2) var(--space-4);
+  }
+  .fh-receipt-steps > li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0 var(--space-4);
+    border-top: var(--line-w) solid var(--line);
+    padding: var(--space-3) var(--space-5-5);
+    & > :last-child {
+      grid-column: 2;
+    }
+  }
+  @media (width >= 30rem) {
+    .fh-receipt-steps > li {
+      grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+      align-items: baseline;
+      & > :last-child {
+        grid-column: auto;
+        text-align: end;
+      }
+    }
+  }
+  .fh-receipt-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-block: 2px solid var(--line);
+    & > div {
+      padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5-5);
+    }
+    & > div + div {
+      border-inline-start: 2px solid var(--line);
+      padding-inline-start: var(--space-4);
+    }
+    & dt {
+      font-size: var(--fs-tiny);
+      letter-spacing: var(--tracking-wide, 0.06em);
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    & dd {
+      margin-top: var(--space-1);
+      font-family: var(--mono);
+      font-size: clamp(1.125rem, 4.4vw, 1.75rem);
+      font-weight: var(--weight-semibold);
+      line-height: 1.2;
+    }
+  }
+  .fh-receipt-note {
+    padding: var(--space-3) var(--space-5-5);
+  }
+  /* Under the receipt, on paper: what the same payment costs when Stripe's own retry is what recovers it. */
+  .fh-receipt-base {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    border: var(--line-w) solid #7f7c73;
+    border-top: 0;
+    background: #fbfaf7;
+    padding: var(--space-3) var(--space-5-5);
+    color: #181917;
+    & > :last-child {
+      flex: none;
+      font-weight: var(--weight-bold);
+    }
+  }
+
+  /* On a board, a payment that is recovered ends its schedule there: the step that recovered it is green and the steps it never reached are dimmed. */
+  .fh-sched-track > [data-won]::before {
+    background: linear-gradient(to right, var(--decline) 50%, var(--line) 50%);
+  }
+  .fh-sched-track > [data-won][data-seg="start"]::before {
+    background: var(--line);
+  }
+  .fh-sched-track > [data-after]::before {
+    background: var(--line);
+  }
+  .fh-sched-track > [data-after] > i {
+    border-color: var(--line-strong);
+    &[data-step="retry"] {
+      background: var(--line-strong);
+    }
+  }
+  .fh-sched-track > [data-won] > i {
+    border-color: var(--green);
+    background: var(--green);
+  }
+
+  /* The decline picker over the home page's receipt: six discs in one row, radios, so it works before any script loads. The chosen disc takes a ring in its color and shows its receipt. */
+  .fh-pick {
+    display: flex;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 var(--space-3) -4px;
+    & > label {
+      display: grid;
+      place-items: center;
+      inline-size: 44px;
+      block-size: 44px;
+      border: 2px solid transparent;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      font-size: 1.25rem;
+    }
+    & > label:has(:checked) {
+      border-color: var(--decline);
+    }
+    & > label:has(:focus-visible) {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    & .fh-decline {
+      gap: 0;
+    }
+  }
+  .fh-pick-set > [data-receipt] {
+    display: none;
+  }
+  .fh-pick-set:has([value="soft"]:checked) > [data-receipt="soft"],
+  .fh-pick-set:has([value="network"]:checked) > [data-receipt="network"],
+  .fh-pick-set:has([value="expired"]:checked) > [data-receipt="expired"],
+  .fh-pick-set:has([value="fraud"]:checked) > [data-receipt="fraud"],
+  .fh-pick-set:has([value="revoked"]:checked) > [data-receipt="revoked"],
+  .fh-pick-set:has([value="unknown"]:checked) > [data-receipt="unknown"] {
+    display: block;
+  }
+
+  /* A price plate: what a product costs, in mono capitals. Filled for a fee, outlined for free. */
+  .fh-plate {
+    display: inline-block;
+    border: var(--line-w) solid var(--text);
+    background: var(--text);
+    padding: var(--space-1) var(--space-3);
+    color: var(--ground);
+    font-family: var(--mono);
+    font-size: var(--fs-tiny);
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    &[data-free] {
+      background: none;
+      color: var(--text);
+    }
+  }
+}

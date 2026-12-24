@@ -73,18 +73,27 @@
       padding-inline: var(--space-7);
     }
   }
-  .fh-blog-grid {
+  /* The featured post, on a board (board.css) the width of the page's column. */
+  .fh-blog-feature {
     margin-inline: auto;
-    display: grid;
     max-width: calc(1100px + 2 * var(--space-7));
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    align-items: start;
-    gap: var(--space-7);
     padding: var(--space-5) var(--space-5-5) var(--space-7);
   }
   @media (width >= 40rem) {
-    .fh-blog-grid {
+    .fh-blog-feature {
       padding-inline: var(--space-7);
+    }
+  }
+  .fh-blog-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--space-7);
+    padding: var(--space-6) var(--space-5-5);
+  }
+  @media (width >= 40rem) {
+    .fh-blog-grid {
+      padding: var(--space-7);
     }
   }
   @media (width >= 64rem) {

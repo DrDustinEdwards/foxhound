@@ -65,7 +65,7 @@ export function SequenceSteps({ category }: { category: DeclineCategory }) {
 /** The schedules on one time axis, the home page's chart, with the preview's padding. */
 export function CategorySequencePreview() {
   return (
-    <div className="fh-p-5-5">
+    <div className="fh-board fh-board-pad">
       <ScheduleChart />
     </div>
   );

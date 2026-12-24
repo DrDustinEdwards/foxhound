@@ -9,6 +9,7 @@ import { RangeField } from "capsomer/react/field";
 
 import "capsomer/button.css";
 import "capsomer/field.css";
+import "~/board.css";
 
 /** The slider's starting position. An assumption the visitor may change, never a Foxhound result. */
 const DEFAULT_ASSUMED_RECOVERY_SHARE = 52;
@@ -91,7 +92,7 @@ export function RecoveryCalculator() {
           maxLabel="100%"
         />
       </div>
-      <div className="fh-calc-out">
+      <div className="fh-calc-out fh-board fh-board-pad">
         <div className="fh-mb-5">
           <Row
             name="failedRevenue"

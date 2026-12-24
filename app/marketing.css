@@ -186,9 +186,17 @@
   .fh-mk-rows {
     border-top: var(--line-w) solid var(--text);
   }
+  /* The whole row is the link's target, and under the pointer or the keyboard it turns to the board's dark ground (board.css). */
   .fh-index-row {
+    position: relative;
     display: grid;
     gap: var(--space-2) var(--space-7);
+    padding-inline: var(--space-4);
+    & > a::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
   }
   @media (width >= 48rem) {
     .fh-index-row {

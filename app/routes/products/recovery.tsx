@@ -1,5 +1,6 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
+import { RecoverySampleReceipt } from "~/components/hero-receipts";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
 import {
   CategorySequencePreview,
@@ -45,7 +46,7 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
   return (
     <ProductPage
       spoke="recovery"
-      hero={RECOVERY_HERO}
+      hero={{ ...RECOVERY_HERO, aside: <RecoverySampleReceipt /> }}
       steps={RECOVERY_STEPS}
       sectionLabel={RECOVERY_SECTION_LABEL}
       blocks={[
