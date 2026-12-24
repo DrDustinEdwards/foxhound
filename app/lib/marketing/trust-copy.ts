@@ -11,6 +11,12 @@ export const STRIPE_WRITES =
 export const STRIPE_WRITES_LIMITS =
   "never changes prices, products or subscription plans, never charges a customer except by retrying a failed invoice or through a checkout or payment form the customer completes, and never reaches payouts or bank accounts";
 
+/** Card data and leaving, as /security and the home page both say them. */
+export const CARD_DATA_LINE =
+  "The full card number and CVC are entered on Stripe and never reach Foxhound.";
+export const DISCONNECT_LINE =
+  "Disconnecting Stripe stops recovery work on that account immediately.";
+
 // Rendered as a list by /privacy and as one sentence by /security.
 export const SUBPROCESSORS = [
   { role: "AI Service Providers", name: "Anthropic" },

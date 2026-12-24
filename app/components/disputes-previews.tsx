@@ -4,7 +4,13 @@ import { Pill } from "capsomer/react/status";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/stat-tile.css";
 import { deadlineClassName } from "~/lib/disputes/labels";
-import type { DisputesPreview, PreviewDisputeRow } from "~/lib/marketing/disputes-preview";
+import type {
+  DisputesPreview,
+  PreviewDisputeRow,
+  PreviewEvidence,
+} from "~/lib/marketing/disputes-preview";
+import { DisputeMark } from "~/components/decline-mark";
+import "~/board.css";
 import "capsomer/table.css";
 import "capsomer/status.css";
 
@@ -169,6 +175,35 @@ export function DisputeTablePreview({ preview }: { preview: DisputesPreview }) {
           ))}
         </tbody>
       </Table>
+    </div>
+  );
+}
+
+/** Block 3: one dispute's staged evidence, under the headings its page in the app uses. */
+export function EvidencePreview({ evidence }: { evidence: PreviewEvidence }) {
+  return (
+    <div className="fh-board">
+      <div className="fh-receipt-head">
+        <span className="fh-semibold">
+          <DisputeMark>{evidence.customer}</DisputeMark>
+        </span>
+        <span className="fh-mono fh-small">
+          {evidence.amount} · {evidence.reason}
+        </span>
+      </div>
+      <div className="fh-board-pad">
+        <h4 className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">Staged evidence</h4>
+        <dl className="fh-evidence-prev">
+          {evidence.fields.map((f) => (
+            <div key={f.label}>
+              <dt className="fh-small fh-soft">{f.label}</dt>
+              <dd className="fh-small fh-text">{f.text}</dd>
+            </div>
+          ))}
+        </dl>
+        <h4 className="fh-mb-3 fh-tiny fh-medium fh-quiet fh-caps">Evidence narrative</h4>
+        <p className="fh-copy fh-relaxed fh-text">{evidence.narrative}</p>
+      </div>
     </div>
   );
 }

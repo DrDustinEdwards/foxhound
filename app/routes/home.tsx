@@ -31,7 +31,10 @@ import {
   RECOVERY_FEE,
 } from "~/lib/marketing/home-copy";
 import { PRODUCT_ORDER, PRODUCTS } from "~/lib/marketing/products";
+import { CARD_DATA_LINE, DISCONNECT_LINE, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import {
+  GOVERNING_LAW_JURISDICTION,
+  LEGAL_NAME,
   organizationJsonLd,
   siteUrl,
   softwareApplicationJsonLd,
@@ -90,6 +93,21 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { siteUrl: siteUrl(env), blogPosts };
 }
 
+// What a merchant asks before granting access, in /security's own sentences (lib/marketing/trust-copy.ts).
+const STRIPE_ACCESS: [string, string][] = [
+  ["What it never does", `Foxhound ${STRIPE_WRITES_LIMITS}.`],
+  ["Card numbers", CARD_DATA_LINE],
+  [
+    "Dispute evidence",
+    "Nothing is submitted until someone on your team approves it, unless you turn auto-submit on.",
+  ],
+  ["Leaving", DISCONNECT_LINE],
+  [
+    "Who runs it",
+    `Foxhound is operated by ${LEGAL_NAME}, a ${GOVERNING_LAW_JURISDICTION} limited liability company.`,
+  ],
+];
+
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { blogPosts } = loaderData;
 
@@ -138,6 +156,27 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <h2 className={H2}>What Foxhound does after each kind of decline</h2>
           <div className="fh-board fh-board-pad">
             <ScheduleChart />
+          </div>
+        </div>
+      </section>
+
+      <section className="fh-mk-band">
+        <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
+          <h2 className={H2}>What Foxhound can do in your Stripe account</h2>
+          <div>
+            <dl className="fh-mk-rows">
+              {STRIPE_ACCESS.map(([term, text]) => (
+                <div key={term} className="fh-home-fact">
+                  <dt className="fh-body fh-medium fh-text">{term}</dt>
+                  <dd className="fh-home-text-3 fh-copy fh-soft">{text}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="fh-home-fact-more fh-copy">
+              <Link to="/security" className="fh-hover-group">
+                Every write Foxhound makes, and how access is stored <Arrow />
+              </Link>
+            </p>
           </div>
         </div>
       </section>

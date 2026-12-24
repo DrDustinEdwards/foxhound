@@ -1,6 +1,10 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
-import { DashboardPreview, DisputeTablePreview } from "~/components/disputes-previews";
+import {
+  DashboardPreview,
+  DisputeTablePreview,
+  EvidencePreview,
+} from "~/components/disputes-previews";
 import { DisputeSampleReceipt } from "~/components/hero-receipts";
 import { ProductPage } from "~/components/product-sections-cap";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -36,7 +40,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export default function DisputesProductPage({ loaderData }: Route.ComponentProps) {
   const { preview } = loaderData;
-  const { dashboard, evidence } = DISPUTES_BLOCKS;
+  const { dashboard, evidence, staged } = DISPUTES_BLOCKS;
 
   return (
     <ProductPage
@@ -55,6 +59,15 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
           body: evidence.body,
           ui: <DisputeTablePreview preview={preview} />,
         },
+        ...(preview.evidence
+          ? [
+              {
+                title: staged.title,
+                body: staged.body,
+                ui: <EvidencePreview evidence={preview.evidence} />,
+              },
+            ]
+          : []),
       ]}
       pricing={DISPUTES_PRICING}
       faqs={DISPUTES_FAQS}

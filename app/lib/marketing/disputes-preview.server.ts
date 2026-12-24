@@ -10,8 +10,10 @@ import {
   humanizeDisputeReason,
   isDisputeResolved,
 } from "~/lib/disputes/labels";
+import { evidenceFieldLabel, evidenceFieldText, splitEvidence } from "~/lib/disputes/detail";
 import {
   disputeStatGroups,
+  getDisputeDetail,
   getDisputesWithEvidence,
   listDisputesPage,
 } from "~/lib/disputes/queries.server";
@@ -20,7 +22,7 @@ import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
 
 import { demoDb } from "./demo-db.server";
-import type { DisputesPreview, PreviewDisputeRow } from "./disputes-preview";
+import type { DisputesPreview, PreviewDisputeRow, PreviewEvidence } from "./disputes-preview";
 
 // The data behind the /product/disputes previews: the demo account's own rows, read by the functions the demo's disputes page
 // (routes/app/disputes/index.tsx) reads them with: the cards from disputeStatGroups and getDisputeFeesOwed, the newest disputes from
@@ -75,6 +77,24 @@ export async function getDisputesPreview(env: Env, nowMs: number): Promise<Dispu
     };
   });
 
+  // The evidence preview: the newest open dispute with evidence staged, read as its detail page reads it.
+  const staged = rows.find((r) => !r.resolved && withEvidence.has(r.id));
+  const detail = staged ? await getDisputeDetail(db, DEMO_ACCOUNT_ID, staged.id) : null;
+  let evidence: PreviewEvidence | null = null;
+  if (staged && detail) {
+    const { structured, narrative } = splitEvidence(detail.evidence, false);
+    evidence = {
+      customer: staged.customer,
+      amount: staged.amount,
+      reason: staged.reason,
+      fields: structured.map((f) => ({
+        label: evidenceFieldLabel(f.fieldName),
+        text: evidenceFieldText(f),
+      })),
+      narrative,
+    };
+  }
+
   return {
     stats: {
       openCount: stats.openCount,
@@ -85,5 +105,6 @@ export async function getDisputesPreview(env: Env, nowMs: number): Promise<Dispu
       winRateSubtext: winRate.subtext,
     },
     rows,
+    evidence,
   };
 }
