@@ -154,6 +154,17 @@
       background: var(--decline);
     }
   }
+  /* A schedule of one step has no line of its own: the step stands at the start of a faint one. */
+  .fh-sched-track > :only-child {
+    justify-items: start;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: calc(50% - 2px) 0 auto;
+      height: 4px;
+      background: var(--line);
+    }
+  }
   /* On a board, a payment that is recovered ends its schedule there: the step that recovered it is green and the steps that have not run are dimmed. */
   .fh-sched-track > [data-won]::before {
     background: linear-gradient(to right, var(--decline) 50%, var(--line) 50%);

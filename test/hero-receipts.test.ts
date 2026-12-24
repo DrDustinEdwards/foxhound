@@ -39,6 +39,12 @@ describe("the home page's receipt picker", () => {
     expect(html.match(/data-won=""/g)).toHaveLength(recovered);
   });
 
+  it("shows a recovered amount in green and the revoked receipt's zero in plain ink", () => {
+    const recovered = RECEIPT_SAMPLES.filter((s) => s.wonAtHours !== null).length;
+    expect(html.match(/<dd class="fh-success">/g)).toHaveLength(recovered);
+    expect(html).toContain("<dd>$0.00</dd>");
+  });
+
   it("shows Stripe's free line under every receipt but the one that recovers nothing", () => {
     const recovered = RECEIPT_SAMPLES.filter((s) => s.wonAtHours !== null).length;
     expect(html.match(/Fee \$0\.00/g)).toHaveLength(recovered);
@@ -54,7 +60,7 @@ describe("the product pages' sample receipts", () => {
 
   it("draws Disputes' as a won dispute", () => {
     const html = renderToStaticMarkup(createElement(DisputeSampleReceipt));
-    expect(html).toContain("Sample dispute");
+    expect(html).toContain('data-decline="dispute"><b aria-hidden="true">D</b>Sample dispute');
     expect(html).toContain("Won $99.00");
   });
 });

@@ -27,3 +27,13 @@ export function DeclineMark({ category, children }: { category: string; children
     </span>
   );
 }
+
+/** A dispute's mark, the decline marks' sibling: a D on a disc in the text color, then its words. */
+export function DisputeMark({ children }: { children: ReactNode }) {
+  return (
+    <span className="fh-decline" data-decline="dispute">
+      <b aria-hidden="true">D</b>
+      {children}
+    </span>
+  );
+}

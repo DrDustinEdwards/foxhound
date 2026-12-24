@@ -427,6 +427,9 @@
   .fh-meter-revoked {
     --decline: var(--pink);
   }
+  [data-decline="dispute"] {
+    --decline: var(--text);
+  }
   .fh-decline {
     display: inline-flex;
     align-items: center;

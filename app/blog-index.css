@@ -100,6 +100,18 @@
     .fh-blog-grid[data-cover] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .fh-blog-grid:not([data-cover]) {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 2fr);
+      align-items: end;
+    }
+  }
+  /* The featured post's facts, beside it on a wide page and under it on a narrow one: each under a hairline. */
+  .fh-blog-facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    border-top: var(--line-w) solid var(--line);
+    padding-block: var(--space-3);
   }
   .fh-blog-title {
     margin-top: var(--space-4);
