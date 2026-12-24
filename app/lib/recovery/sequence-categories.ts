@@ -2,25 +2,7 @@ import type { DeclineCategory } from "~/lib/constants";
 
 import { RECOVERY_SCHEDULES } from "./schedule";
 
-// The /recovery/sequence page's own words for each category.
-
-export const SEQUENCE_CATEGORY_ORDER: readonly DeclineCategory[] = [
-  "soft",
-  "expired",
-  "network",
-  "fraud",
-  "revoked",
-  "unknown",
-];
-
-export const SEQUENCE_CATEGORY_NAMES: Record<DeclineCategory, string> = {
-  soft: "Soft declines",
-  expired: "Expired cards",
-  network: "Network errors",
-  fraud: "Fraud flags",
-  revoked: "Revoked authorizations",
-  unknown: "Unclassified declines",
-};
+// The /recovery/sequence page's sentence for each category. Their names and order are the app's one set (DECLINE_CATEGORY_LABELS, DECLINE_CATEGORIES).
 
 function stepOffset(category: DeclineCategory, stepType: string): number {
   const step = RECOVERY_SCHEDULES[category].find((s) => s.stepType === stepType);
@@ -54,7 +36,7 @@ function sequenceRateTone(pct: number, kind: "open" | "click"): SequenceRateTone
 
 const RATE_CLASS_NAME: Record<SequenceRateTone, string> = {
   green: "fh-success",
-  caution: "fh-brand",
+  caution: "fh-caution",
   red: "fh-error",
 };
 

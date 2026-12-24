@@ -1,12 +1,11 @@
-import { getDb } from "~/db";
 import {
   getPaymentStepSummaries,
   getRecoveryDashboardWindow,
   getRecoveryRoi,
 } from "~/lib/dashboard/recovery-window.server";
 import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
-import { ensureDemoSeeded } from "~/lib/demo/seed";
 
+import { demoDb } from "./demo-db.server";
 import type { RecoveryPreview } from "./recovery-preview";
 
 // The data behind the /product/recovery previews: the demo account's own rows, read by the functions the demo's dashboard loader
@@ -15,8 +14,7 @@ import type { RecoveryPreview } from "./recovery-preview";
 // the route stores this page for five minutes, not a day.
 
 export async function getRecoveryPreview(env: Env, nowMs: number): Promise<RecoveryPreview> {
-  await ensureDemoSeeded(env);
-  const db = getDb(env);
+  const db = await demoDb(env);
   const w = await getRecoveryDashboardWindow(db, DEMO_ACCOUNT_ID, "30d", nowMs);
   const [roi, steps] = await Promise.all([
     getRecoveryRoi(db, DEMO_ACCOUNT_ID, nowMs),

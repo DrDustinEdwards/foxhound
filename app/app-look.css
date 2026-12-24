@@ -18,6 +18,13 @@
     padding-block: var(--space-3) 0;
     background: none;
   }
+  /* A panel's note sits under its title as a small quiet line. */
+  .fh-app .cap-admin-main .cap-panel-src {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    color: var(--muted);
+    font-size: var(--fs-label);
+  }
   .fh-app .cap-admin-main .cap-panel-head :is(h2, h3) {
     color: var(--muted);
     font-size: var(--fs-detail);
@@ -72,11 +79,25 @@
     align-self: flex-end;
     margin-block-end: calc(-1 * var(--target));
   }
-  /* The demo mark in the page bar: a gray word, not an amber box. */
-  .fh-app .fh-demo-badge {
-    border-color: var(--line-strong, var(--line));
-    border-radius: 0;
-    color: var(--muted);
+  /* A one-page product (Console, Disputes) has no menu, so its page takes the full width. */
+  .fh-app-solo .cap-admin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fh-app-solo .cap-admin-main {
+    grid-column: 1;
+  }
+  .fh-app-solo .cap-admin-menu {
+    display: none;
+  }
+
+  /* A table drawn as blocks leaves out a cell with nothing in it (a resolved dispute's deadline), label and all. */
+  @container cap-table (max-width: 859px) {
+    .fh-app .cap-table-wrap[data-reflow="medium"] td:empty {
+      display: none;
+    }
+    .fh-app .cap-table-wrap[data-reflow="medium"] .fh-warnings-actions {
+      justify-content: flex-start;
+    }
   }
 
   /* The phone's bottom bar: the current tab is ink under an ink rule along the bar's top edge. No tinted pill behind the icon. */
@@ -141,4 +162,8 @@
   color: var(--text);
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+/* The app's panels are flat on the page, so a chart's own background (the covers at the edges of a wide chart, the gaps between marks) is the page's, not a card's. */
+.fh-app .cap-admin-main .enarratio {
+  --enarratio-background: var(--ground);
 }

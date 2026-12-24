@@ -273,4 +273,65 @@
     > :is(td, th) {
     grid-column: 1 / -1;
   }
+  /* A sequence's steps on a phone: one row of even columns, without the joining rules, which push the last step onto a line of its own. */
+  @media (width < 40rem) {
+    .fh-recprev-block-2 .cap-steps-list {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+    .fh-recprev-block-2 .cap-step::after {
+      content: none;
+    }
+  }
+  /* A table of named things on a phone (.fh-mk-blocks: the products, the plans, a preview's rows): each row is a block, the name and its figure on one line and the rest under it. The column labels leave the screen and stay for a screen reader. In a preview the rest runs on one line, the last cell at the right edge. */
+  @container cap-table (max-width: 639px) {
+    .fh-mk-blocks > .cap-table > tbody > tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      padding-block: var(--space-5);
+      & > :is(td, th) {
+        flex: 0 0 100%;
+        padding: 0;
+      }
+      & > :first-child {
+        flex: 0 1 auto;
+      }
+      & > :nth-child(2) {
+        flex: 1 1 0;
+        text-align: end;
+      }
+      /* A cell the row can do without on a phone (Capsomer's data-drop, which its own reflow overrides). */
+      & > [data-drop] {
+        display: none;
+      }
+      & > [data-label]::before {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        margin: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
+    .fh-preview .fh-mk-blocks > .cap-table > tbody > tr {
+      align-items: center;
+      padding-block: var(--space-4);
+      /* The name and the figure fill the first line between them, so the third cell starts the next. */
+      & > :first-child {
+        flex: 1 1 calc(100% - 7rem - var(--space-5));
+      }
+      & > :nth-child(2) {
+        flex: 1 0 7rem;
+      }
+      & > :nth-child(n + 3) {
+        flex: 0 1 auto;
+      }
+      & > :last-child {
+        margin-inline-start: auto;
+      }
+    }
+  }
 }

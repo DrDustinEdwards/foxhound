@@ -61,9 +61,6 @@ import { noindexMeta } from "~/lib/seo/noindex";
 
 export const meta = noindexMeta("Dispute detail - Foxhound");
 
-// The page bar's name (app-shell.tsx): the route's own title, not the Disputes row's "Disputes overview".
-export const handle = { page: "Dispute detail" };
-
 export async function loader({ context, params }: Route.LoaderArgs) {
   const { env, auth, db, accountId } = accountScope(context);
   const detail = await getDisputeDetail(db, accountId, params.id);
@@ -348,7 +345,8 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                   ))}
                 </dl>
               ) : null}
-              {!isDemo ? (
+              {/* The demo shows its sample narrative, read-only. */}
+              {!isDemo || narrative ? (
                 <div>
                   <label
                     htmlFor="dispute_evidence_narrative"

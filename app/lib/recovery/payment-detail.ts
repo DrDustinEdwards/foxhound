@@ -57,21 +57,6 @@ export function stepResultWords(result: string | null, executed: boolean, settle
   return STEP_RESULT_WORDS[result] ?? titleCase(result);
 }
 
-export function declineValueClass(category: string): string {
-  switch (category) {
-    case "soft":
-      return "fh-blue";
-    case "network":
-      return "fh-caution";
-    case "expired":
-      return "fh-brand";
-    case "fraud":
-      return "fh-red";
-    default:
-      return "fh-quiet";
-  }
-}
-
 export function statusValueClass(status: string): string {
   switch (status) {
     case "active":

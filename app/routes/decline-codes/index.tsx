@@ -8,13 +8,13 @@ import "capsomer/field.css";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { ToolReading } from "~/components/tools/tool-parts";
 import {
-  CATEGORY_LABEL,
-  CATEGORY_ORDER,
   DECLINE_CODES,
   DECLINE_CODES_PATH,
   declineCodePath,
   listDeclineCodeViews,
 } from "~/lib/decline-codes/codes";
+import { DECLINE_CATEGORIES } from "~/lib/constants";
+import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { CATEGORY_STATUS_LABEL } from "~/lib/decline-codes/presentation";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
@@ -31,7 +31,7 @@ import "~/reference.css";
 import "~/site-header.css";
 import { DeclineMark } from "~/components/decline-mark";
 
-// The decline-code reference library hub. Codes are rows grouped by classification category in CATEGORY_ORDER, because the category is what decides recovery behavior (app/lib/recovery/decline.ts).
+// The decline-code reference library hub. Codes are rows grouped by classification category in DECLINE_CATEGORIES, because the category is what decides recovery behavior (app/lib/recovery/decline.ts).
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
@@ -52,10 +52,10 @@ export default function DeclineCodesIndex() {
     declineSearchHaystack({
       code: code.code,
       displayName: code.displayName,
-      category: CATEGORY_LABEL[code.category],
+      category: DECLINE_CATEGORY_LABELS[code.category],
     });
   const visible = views.filter((code) => declineQueryMatches(haystack(code), query));
-  const byCategory = CATEGORY_ORDER.map((category) => ({
+  const byCategory = DECLINE_CATEGORIES.map((category) => ({
     category,
     codes: views.filter((v) => v.category === category),
   })).filter((g) => g.codes.length > 0);
@@ -126,7 +126,7 @@ export default function DeclineCodesIndex() {
               <div className="fh-codes-row">
                 <h2 className="fh-title fh-medium fh-text">
                   <DeclineMark category={group.category}>
-                    {CATEGORY_LABEL[group.category]}
+                    {DECLINE_CATEGORY_LABELS[group.category]}
                   </DeclineMark>
                 </h2>
                 <span className="fh-small fh-quiet">{CATEGORY_STATUS_LABEL[group.category]}</span>

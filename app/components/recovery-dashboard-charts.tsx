@@ -46,11 +46,10 @@ function recoveryRateAlt(points: readonly DailyRatePoint[], rangeLabel: string):
 // The drawing's width before its container is measured, and on the server: about each panel's body in a 1280px column.
 const HALF_WIDTH = 560;
 const SIDE_WIDTH = 440;
-// Charts are 180px (rate, timing), 160px (email) and 120px (revenue) tall with their axes inside; Enarratio keeps part of the height for its axes, so each is drawn a little taller.
+// Charts are 180px (rate, revenue, timing) and 160px (email) tall with their axes inside; Enarratio keeps part of the height for its axes, so each is drawn a little taller.
 const RATE_HEIGHT = 220;
 const TIMING_HEIGHT = 220;
 const EMAIL_HEIGHT = 340;
-const REVENUE_HEIGHT = 180;
 
 const pctText = (v: number) => `${v}%`;
 
@@ -98,72 +97,37 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
   const single = currencies.length === 1 ? currencies[0]! : null;
   const title = `Recovered revenue · ${w.rangeLabel}`;
   return (
-    <div className="fh-recchart-grid">
-      <ChartPanel
-        title={title}
-        more={
-          <span className="fh-mono fh-body fh-semibold cap-num fh-text">
-            {formatAmounts(w.recoveredRevenue, { currency: w.currency })}
-          </span>
-        }
-        gridlines="none"
-        width={SIDE_WIDTH}
-        draw={drawWith(barChart, {
-          title,
-          source: { name: "Stripe payments recovered by Foxhound" },
-          data: rows,
-          x: "Day" as const,
-          xType: "time" as const,
-          interval: "day" as const,
-          y: "amount" as const,
-          // One series per currency, only when there is more than one,
-          // because a sum across currencies is meaningless.
-          ...(single ? {} : { series: "currency" as const, layout: "grouped" as const }),
-          colors: single ? { Recovered: "var(--green)" } : undefined,
-          xLabel: null,
-          yLabel: "Recovered",
-          formatValue: (v) =>
-            single ? formatMoney(fromMajorUnits(v, single), single) : v.toFixed(2),
-          formatX: (d) => formatDate(d, { style: "monthDay" }) ?? "",
-          maxXTicks: 4,
-          alt: recoveredRevenueAlt(rows, days),
-          hoverTitles: false,
-          height: REVENUE_HEIGHT,
-        })}
-      >
-        <div className="fh-recchart-axis fh-caption fh-quiet">
-          <span>{days}d ago</span>
-          <span>Today</span>
-        </div>
-      </ChartPanel>
-
-      <Panel title="Email performance">
-        <div className="cap-stack" data-gap="5">
-          <div>
-            <p className="fh-tiny fh-quiet">Emails sent ({w.rangeLabel})</p>
-            <p className="fh-mono fh-title fh-semibold cap-num fh-text">
-              {w.emailsSentInRange.sent}
-            </p>
-          </div>
-          <Meter
-            label="Open rate"
-            size="sm"
-            value={w.emailsSentInRange.openRatePct}
-            max={100}
-            display={`${w.emailsSentInRange.openRatePct}%`}
-            valueText={`${w.emailsSentInRange.openRatePct}% of recovery emails opened.`}
-          />
-          <Meter
-            label="Click rate"
-            size="sm"
-            value={w.emailsSentInRange.clickRatePct}
-            max={100}
-            display={`${w.emailsSentInRange.clickRatePct}%`}
-            valueText={`${w.emailsSentInRange.clickRatePct}% of recovery emails clicked.`}
-          />
-        </div>
-      </Panel>
-    </div>
+    <ChartPanel
+      title={title}
+      more={
+        <span className="fh-mono fh-body fh-semibold cap-num fh-text">
+          {formatAmounts(w.recoveredRevenue, { currency: w.currency })}
+        </span>
+      }
+      gridlines="none"
+      width={HALF_WIDTH}
+      draw={drawWith(barChart, {
+        title,
+        source: { name: "Stripe payments recovered by Foxhound" },
+        data: rows,
+        x: "Day" as const,
+        xType: "time" as const,
+        interval: "day" as const,
+        y: "amount" as const,
+        // One series per currency, only when there is more than one,
+        // because a sum across currencies is meaningless.
+        ...(single ? {} : { series: "currency" as const, layout: "grouped" as const }),
+        colors: single ? { Recovered: "var(--green)" } : undefined,
+        xLabel: null,
+        yLabel: "Recovered",
+        formatValue: (v) =>
+          single ? formatMoney(fromMajorUnits(v, single), single) : v.toFixed(2),
+        formatX: (d) => formatDate(d, { style: "monthDay" }) ?? "",
+        alt: recoveredRevenueAlt(rows, days),
+        hoverTitles: false,
+        height: RATE_HEIGHT,
+      })}
+    />
   );
 }
 

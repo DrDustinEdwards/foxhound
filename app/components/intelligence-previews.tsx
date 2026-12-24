@@ -13,7 +13,7 @@ import "capsomer/table.css";
 import "capsomer/status.css";
 
 // The previews on /product/intelligence: the dashboard (MRR cards, MRR by plan, the narrative), the
-// customer table and the churn bands. Every figure and row is the demo seed read through
+// customer table and the churn bands. Every figure and row is the demo account's, read through
 // Foxhound's own Intelligence code (app/lib/marketing/intelligence-preview.server.ts). The page does
 // not hydrate, so the chart is drawn on the server at the frame's width and narrow: the charts
 // island (app/islands/charts.ts) swaps in the narrow drawing in a column under 30rem, so a phone
@@ -84,14 +84,16 @@ export function DashboardPreview({ preview }: { preview: IntelligencePreview }) 
           </div>
         </div>
       ) : null}
-      <div className="cap-panel">
-        <div className="cap-panel-body">
-          <div>
-            <CardLabel>{dashboard.narrativeMonth} narrative</CardLabel>
-            <p className="fh-small fh-relaxed fh-soft">{dashboard.narrative}</p>
+      {dashboard.narrative ? (
+        <div className="cap-panel">
+          <div className="cap-panel-body">
+            <div>
+              <CardLabel>{dashboard.narrative.month} narrative</CardLabel>
+              <p className="fh-small fh-relaxed fh-soft">{dashboard.narrative.text}</p>
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -100,7 +102,12 @@ export function DashboardPreview({ preview }: { preview: IntelligencePreview }) 
 export function CustomerTablePreview({ preview }: { preview: IntelligencePreview }) {
   return (
     <div className="fh-p-5-5">
-      <Table caption="Customers by health score, lowest first" captionHidden reflow>
+      <Table
+        caption="Customers by health score, lowest first"
+        captionHidden
+        reflow
+        className="fh-mk-blocks"
+      >
         <thead>
           <tr>
             <th scope="col">Customer</th>

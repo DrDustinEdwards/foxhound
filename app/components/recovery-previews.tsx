@@ -135,7 +135,7 @@ const HEADING_ID = "recovery-preview-payments";
 // into the app) and, at phone width, a list with the same marks.
 export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
   const { steps, nowMs } = preview;
-  // The first four payments: the frame shows whole rows, never a row cut by its edge.
+  // The first four payments: a sample, shown whole.
   const w = { ...preview.w, recentPayments: preview.w.recentPayments.slice(0, 4) };
   return (
     <section>
@@ -147,7 +147,7 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
       </header>
       <ul className="fh-recprev-list-2">
         {w.recentPayments.map((p) => (
-          <li key={p.id} className="fh-recprev-item">
+          <li key={p.id} className="fh-recprev-item fh-small">
             <div className="fh-mk-card-top">
               <div className="cap-grow">
                 <div className="fh-truncate fh-small fh-medium fh-text">

@@ -98,8 +98,6 @@ interface ProductFeatureBlock {
   title: string;
   body: React.ReactNode;
   ui: React.ReactNode;
-  /** A tall UI (a table): a window that scrolls, named here. */
-  tallLabel?: string;
 }
 
 function FeatureBlocks({
@@ -120,7 +118,6 @@ function FeatureBlocks({
               title={block.title}
               body={block.body}
               media={block.ui}
-              scrollLabel={block.tallLabel}
               alignStart
             />
           ))}

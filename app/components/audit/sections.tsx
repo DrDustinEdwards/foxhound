@@ -32,8 +32,9 @@ import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import {
   AUDIT_RECOVERY_ESTIMATE_PCT,
   CAU_EVENT_RETENTION_DAYS,
-  type DeclineCategory,
+  DECLINE_CATEGORIES,
 } from "~/lib/constants";
+import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { recoveryRateClassName } from "~/lib/dashboard/recovery-rate";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { listText } from "capsomer/behavior/hooks";
@@ -66,17 +67,6 @@ export function AuditTruncationNote({ truncatedReads }: { truncatedReads: string
     </p>
   );
 }
-
-/** The four breakdown rows, then the two categories Foxhound's classifier adds, each with its own row so the rows sum to the total. Typed on DeclineCategory, so a seventh category cannot be left out. */
-const BREAKDOWN_ROWS: Record<DeclineCategory, string> = {
-  soft: "Soft declines",
-  expired: "Expired cards",
-  network: "Network errors",
-  fraud: "Fraud flags",
-  revoked: "Revoked authorizations",
-  unknown: "Unclassified declines",
-};
-const BREAKDOWN_ORDER = Object.keys(BREAKDOWN_ROWS) as DeclineCategory[];
 
 function CardUpdaterRow({ cardUpdater }: { cardUpdater: AuditRunView["cardUpdater"] }) {
   const days = CAU_EVENT_RETENTION_DAYS;
@@ -140,9 +130,9 @@ function FailedPayments({
       {children}
       {failed !== null && failed.count > 0 ? (
         <div className="fh-auditsec-block-8">
-          {BREAKDOWN_ORDER.map((key) => (
+          {DECLINE_CATEGORIES.map((key) => (
             <div key={key} className="fh-auditsec-row-2 fh-tiny">
-              <span className="fh-quiet">{BREAKDOWN_ROWS[key]}</span>
+              <span className="fh-quiet">{DECLINE_CATEGORY_LABELS[key]}</span>
               <span className="fh-nowrap fh-mono fh-soft">
                 <Lines lines={formatTotals(failed.byCategory[key] ?? [], currency)} />
               </span>

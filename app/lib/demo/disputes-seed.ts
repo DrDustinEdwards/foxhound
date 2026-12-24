@@ -8,6 +8,9 @@ import type {
   earlyFraudWarnings,
 } from "~/db";
 import { disputeFeeCents } from "~/lib/billing/fees";
+import { NARRATIVE_FIELD } from "~/lib/disputes/detail";
+import { dayKey } from "@dustinedwards/site-runtime/time";
+import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { type DisputeSpec, TEAMFLOW_DISPUTE_SPECS } from "./disputes-specs";
 
 export type DisputeInsert = typeof disputes.$inferInsert;
@@ -99,27 +102,15 @@ export function buildDisputesSeed(
       resolvedFeeCurrency: resolvedFeeCents !== null ? "usd" : null,
     });
 
-    if (spec.state !== "pending_review" || spec.foxhoundSubmitted) {
-      evidenceRows.push(
-        {
-          id: `${spec.id}_ev_desc`,
-          disputeId: spec.id,
-          accountId,
-          fieldName: "product_description",
-          fieldValue:
-            "Monthly subscription, billed automatically. Active account with a clean payment history prior to this charge.",
-          createdAt,
-        },
-        {
-          id: `${spec.id}_ev_comm`,
-          disputeId: spec.id,
-          accountId,
-          fieldName: "customer_communication",
-          fieldValue:
-            "The customer's account shows normal usage in the billing cycle immediately before the disputed charge.",
-          createdAt,
-        },
-      );
+    for (const [fieldName, fieldValue] of draftedEvidence(spec, createdAt)) {
+      evidenceRows.push({
+        id: `${spec.id}_ev_${fieldName}`,
+        disputeId: spec.id,
+        accountId,
+        fieldName,
+        fieldValue,
+        createdAt,
+      });
     }
 
     // Stripe withdraws a chargeback's amount and its dispute fee when the
@@ -173,6 +164,42 @@ export function buildDisputesSeed(
     disputeApprovals: approvalRows,
     disputeBalanceTransactions: fundsRows,
   };
+}
+
+/**
+ * What intake drafts for every dispute (triage.ts contextEvidenceFields, then
+ * evidence.ts draftDisputeEvidence), written from the spec's own figures so the
+ * detail page's "Evidence staged" always has evidence under it.
+ */
+function draftedEvidence(spec: DisputeSpec, createdAt: Date): [string, string][] {
+  const charged = new Date(createdAt.getTime() - 5 * DAY_MS);
+  const chargeDay = dayKey(charged, "UTC");
+  const started = dayKey(new Date(charged.getTime() - spec.priorChargesCount * 30 * DAY_MS), "UTC");
+  const earlier = `${spec.priorChargesCount} earlier successful ${spec.priorChargesCount === 1 ? "payment" : "payments"} totaling ${formatMoney(spec.priorChargesTotal, "usd")}`;
+  const checks = [
+    spec.cvvResult === "pass" ? "The card's security code check passed." : null,
+    spec.avsResult === "pass"
+      ? "The billing address matched the card's."
+      : "The billing address did not match the card's.",
+  ];
+  return [
+    ["customer_name", spec.customerName],
+    ["customer_email_address", spec.customerEmail],
+    ["product_description", "Monthly subscription, billed automatically to the card on file."],
+    ["service_date", chargeDay],
+    [
+      "subscription_information",
+      `Subscription dstripe_sub_${spec.id} status active. Started ${started}.`,
+    ],
+    [
+      NARRATIVE_FIELD,
+      [
+        `The customer was charged ${formatMoney(spec.amountCents, "usd")} on ${chargeDay} for a monthly subscription that started ${started} and was active on that date.`,
+        `The customer made ${earlier} before this charge.`,
+        ...checks.filter(Boolean),
+      ].join(" "),
+    ],
+  ];
 }
 
 type EarlyFraudWarningInsert = typeof earlyFraudWarnings.$inferInsert;

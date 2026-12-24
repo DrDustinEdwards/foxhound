@@ -336,8 +336,10 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
                   Copy the customer's payment link
                 </CopyButton>
               ) : null}
-              <span>&middot; {paymentKindLabel(failedPayment)}</span>
-              {failedPayment.planName ? <span>&middot; {failedPayment.planName}</span> : null}
+              <span>
+                {paymentKindLabel(failedPayment)}
+                {failedPayment.planName ? <> &middot; {failedPayment.planName}</> : null}
+              </span>
             </div>
             {heldNote ? <p className="fh-mt-2 fh-small fh-quiet">{heldNote}</p> : null}
           </div>

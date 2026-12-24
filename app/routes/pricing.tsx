@@ -54,7 +54,7 @@ export default function PricingPage() {
       <MarketingPageHeader title="Pricing" />
 
       <section className="fh-mk-body fh-mk-body-wide speakable-pricing-cards">
-        <Table caption="Foxhound's products and fees" captionHidden reflow>
+        <Table caption="Foxhound's products and fees" captionHidden reflow className="fh-mk-blocks">
           <thead>
             <tr>
               <th scope="col">Product</th>

@@ -9,7 +9,7 @@ import "capsomer/table.css";
 import "capsomer/status.css";
 
 // The previews on /product/disputes: the disputes dashboard (five stat cards and the table) and the
-// dispute table. Every figure and row is the demo seed read through
+// dispute table. Every figure and row is the demo account's, read through
 // Foxhound's own dispute code (app/lib/marketing/disputes-preview.server.ts), never a merchant's.
 // The dashboard table has no Fee column: a "fee owed" cell would be untrue beside a Fees owed card
 // that reads $0.00.
@@ -64,22 +64,23 @@ function DeadlineDays({ row }: { row: PreviewDisputeRow }) {
   );
 }
 
-function ReasonCell({ row }: { row: PreviewDisputeRow }) {
+/** The reason; `phoneDrop` leaves it out of a phone's row (Capsomer's data-drop) where the row has more to say. */
+function ReasonCell({ row, phoneDrop }: { row: PreviewDisputeRow; phoneDrop?: boolean }) {
   return (
-    <td data-label="Reason">
+    <td data-label="Reason" data-drop={phoneDrop ? "2" : undefined}>
       <span className="fh-small fh-soft">{row.reason}</span>
     </td>
   );
 }
 
-/** Block 1: the disputes dashboard, the five cards over the table. */
+/** Block 1: the disputes dashboard, the five cards over the four newest disputes. */
 export function DashboardPreview({ preview }: { preview: DisputesPreview }) {
   return (
     <div className="fh-p-5-5">
       <div className="fh-mb-7">
         <DisputeStatCards preview={preview} />
       </div>
-      <Table caption="Disputes" captionHidden reflow>
+      <Table caption="Disputes" captionHidden reflow className="fh-mk-blocks">
         <thead>
           <tr>
             <th scope="col">Customer</th>
@@ -92,7 +93,7 @@ export function DashboardPreview({ preview }: { preview: DisputesPreview }) {
           </tr>
         </thead>
         <tbody>
-          {preview.dashboard.map((row) => (
+          {preview.rows.slice(0, 4).map((row) => (
             <tr key={row.id}>
               <th scope="row">
                 <div className="fh-small fh-regular fh-text">{row.customer}</div>
@@ -120,19 +121,26 @@ export function DashboardPreview({ preview }: { preview: DisputesPreview }) {
 export function DisputeTablePreview({ preview }: { preview: DisputesPreview }) {
   return (
     <div className="fh-p-5-5">
-      <Table caption="Disputes and their evidence deadlines" captionHidden reflow>
+      <Table
+        caption="Disputes and their evidence deadlines"
+        captionHidden
+        reflow
+        className="fh-mk-blocks"
+      >
         <thead>
           <tr>
             <th scope="col">Customer</th>
             <th scope="col">Amount</th>
-            <th scope="col">Reason</th>
+            <th scope="col" data-drop="2">
+              Reason
+            </th>
             <th scope="col">Triage</th>
             <th scope="col">Status</th>
             <th scope="col">Deadline</th>
           </tr>
         </thead>
         <tbody>
-          {preview.table.map((row) => (
+          {preview.rows.map((row) => (
             <tr key={row.id}>
               <th scope="row">
                 <span className="fh-small fh-regular fh-text">{row.customer}</span>
@@ -140,7 +148,7 @@ export function DisputeTablePreview({ preview }: { preview: DisputesPreview }) {
               <td data-label="Amount" className="fh-nowrap">
                 <span className="fh-mono fh-small fh-text">{row.amount}</span>
               </td>
-              <ReasonCell row={row} />
+              <ReasonCell row={row} phoneDrop />
               <td data-label="Triage">
                 <TriagePill row={row} />
               </td>

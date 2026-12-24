@@ -212,7 +212,7 @@ describe("audit money figures, one line per currency", () => {
       expect(block).toContain(">3 payments<");
       expect(block).toContain(">€90<");
       expect(block).toContain(">$600<");
-      expect(block).toContain("Expired cards");
+      expect(block).toContain("Expired card");
       expect(block).not.toContain(">$1,000<");
       expect(html).toContain(">1 invoice<");
       // The estimate is 30% of both kinds, per currency: $1,600 and EUR 90.

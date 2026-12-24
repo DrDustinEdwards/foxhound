@@ -1,7 +1,7 @@
 import { Table } from "capsomer/react/table";
 import { Panel } from "capsomer/react/panel";
 import { relative, toMs, formatDate } from "capsomer/behavior/time";
-import { Icon, iconArrowRight, iconTrendingUp } from "capsomer/react/icons";
+import { Icon, iconTrendingUp } from "capsomer/react/icons";
 import { Form } from "react-router";
 import type { AmountBounds } from "~/lib/recovery/queries.server";
 import { Link } from "capsomer/react/link";
@@ -10,7 +10,7 @@ import { Banner } from "capsomer/react/banner";
 import { Glyph, Pill } from "capsomer/react/status";
 import { toggleAllVisible, toggleOne } from "capsomer/behavior/bulk-bar";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { declineWord, bulkResultLine } from "~/lib/recovery/payments-list";
+import { bulkResultLine } from "~/lib/recovery/payments-list";
 import {
   failedIds,
   isBulkRefusal,
@@ -200,9 +200,7 @@ export function PaymentsTable({
                   </span>
                 </td>
                 <td data-label="Decline">
-                  <DeclineMark category={p.declineCategory}>
-                    {declineWord(p.declineCategory)}
-                  </DeclineMark>
+                  <DeclineMark category={p.declineCategory} />
                   {p.declineCode ? (
                     <span className="fh-mt-1 fh-line fh-mono fh-tiny fh-break fh-quiet">
                       {p.declineCode}
@@ -239,10 +237,9 @@ export function PaymentsTable({
                       to={`${BASE}/${p.id}`}
                       tabIndex={-1}
                       aria-hidden="true"
-                      className="fh-payments-open fh-nowrap fh-mono fh-tiny fh-quiet"
+                      className="fh-nowrap fh-tiny fh-brand"
                     >
-                      View{" "}
-                      <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-inline-icon" />
+                      View
                     </Link>
                   </span>
                 </td>

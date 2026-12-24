@@ -168,7 +168,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section id="products" className="fh-mk-band">
         <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
           <h2 className={H2}>Products</h2>
-          <Table caption="Foxhound's products and prices" captionHidden reflow>
+          <Table
+            caption="Foxhound's products and prices"
+            captionHidden
+            reflow
+            className="fh-mk-blocks"
+          >
             <thead>
               <tr>
                 <th scope="col">Product</th>

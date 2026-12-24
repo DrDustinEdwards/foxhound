@@ -4,14 +4,14 @@ import { Form, useNavigate } from "react-router";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Panel } from "capsomer/react/panel";
 import { FilterBar, isFiltered } from "capsomer/react/filter-bar";
+import { DECLINE_CATEGORIES } from "~/lib/constants";
+import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { RangeSlider } from "capsomer/react/range-slider";
 import { Segmented } from "capsomer/react/segmented";
 import {
   amountSliderStep,
-  DECLINE_CATEGORY_WORDS,
   PAYMENTS_DEFAULT_PAGE_SIZE,
   PAYMENTS_PAGE_SIZE_OPTIONS,
-  declineWord,
   sliderAmount,
 } from "~/lib/recovery/payments-list";
 import {
@@ -162,9 +162,9 @@ export function PaymentsFilters({
                   onChange={followsAddress}
                 >
                   <option value="">All declines</option>
-                  {Object.keys(DECLINE_CATEGORY_WORDS).map((c) => (
+                  {DECLINE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
-                      {declineWord(c)}
+                      {DECLINE_CATEGORY_LABELS[c]}
                     </option>
                   ))}
                 </select>

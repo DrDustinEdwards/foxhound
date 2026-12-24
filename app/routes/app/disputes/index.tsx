@@ -91,7 +91,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     currency,
   };
 
-  // Each customer's Intelligence health score shows beside the name (Intelligence is free).
+  // Each customer's Intelligence health score fills the Health column (Intelligence is free).
   const health = await getCustomerHealthScores(
     db,
     accountId,
@@ -203,6 +203,13 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
                 </th>
                 <th scope="col">Reason</th>
                 <th scope="col">Foxhound status</th>
+                <th
+                  scope="col"
+                  data-num=""
+                  title="The customer's Intelligence health score, 0 to 100"
+                >
+                  Health
+                </th>
                 <th scope="col">Deadline</th>
                 <th scope="col">
                   <span className="cap-sr-only">View</span>
@@ -224,17 +231,7 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
                 return (
                   <tr key={d.id} data-dispute={d.id}>
                     <td>
-                      <div className="fh-small fh-text">
-                        {name}
-                        {score === undefined ? null : (
-                          <span
-                            className={`fh-disputes-score fh-mono fh-tiny ${healthScoreClassName(score)}`}
-                          >
-                            <span className="cap-sr-only">Intelligence health score </span>
-                            {score}
-                          </span>
-                        )}
-                      </div>
+                      <div className="fh-small fh-text">{name}</div>
                       <div className="fh-tiny fh-quiet">{d.customerEmail || ""}</div>
                     </td>
                     <td data-label="Amount" data-num="">
@@ -247,12 +244,19 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
                       <Pill tone={PILL_TONE[status.tone]}>{status.label}</Pill>
                     </td>
                     <td
+                      data-label="Health"
+                      data-num=""
+                      className={`fh-mono fh-small ${score === undefined ? "" : healthScoreClassName(score)}`}
+                    >
+                      {score}
+                    </td>
+                    <td
                       data-label="Deadline"
                       className={`fh-mono fh-small ${resolved ? "" : deadlineClassName(deadlineUrgency(days))}`}
                     >
                       {deadlineShort(days, resolved)}
                     </td>
-                    <td>
+                    <td className="fh-warnings-actions-cell">
                       <Link to={`/disputes/${d.id}`} className="fh-disputes-link fh-small fh-brand">
                         View<span className="cap-sr-only"> the dispute from {name}</span>
                       </Link>

@@ -13,9 +13,15 @@
     align-items: stretch;
     gap: var(--space-5);
   }
+  /* Two panels side by side stand a full gutter apart, so their rules and titles read as two columns. */
   @media (width >= 48rem) {
     .fh-recovery-pair {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .fh-recovery-pair,
+    .fh-recovery-declines,
+    .fh-recovery-charts {
+      column-gap: var(--space-7);
     }
   }
   @media (width >= 48rem) {
@@ -81,10 +87,11 @@
   .fh-payment-reason {
     margin-bottom: var(--space-4);
   }
-  /* The demo's buttons that need a Stripe account: a solid edge and muted words, under one
-     line that says why (Capsomer's own disabled button is dashed). */
-  .fh-demo-actions .cap-btn[aria-disabled="true"] {
-    border-style: solid;
+  /* A button that cannot act here (the demo's) is plainly off: no fill, a dashed hairline, and dim words, under the one line that says why. */
+  .fh-payment-chips .cap-btn[aria-disabled="true"] {
+    --cap-btn-fg: var(--dim);
+    --cap-btn-bg: transparent;
+    --cap-btn-line: var(--line);
   }
   .fh-payment-tiles {
     margin-bottom: var(--space-5-5);
@@ -217,6 +224,41 @@
     max-width: 100%;
     overflow-x: auto;
   }
+  /* On a phone the status choices are one even row across the page: the counts are in the figures above, so the words stand alone. The selects share a row, and the amount takes the next. */
+  @media (width < 48rem) {
+    .fh-payments-scroll {
+      & .cap-seg {
+        justify-items: stretch;
+      }
+      & .cap-seg-options {
+        --cap-seg-fs: var(--fs-detail);
+        display: flex;
+        flex-wrap: nowrap;
+      }
+      & label {
+        flex: 1 0 auto;
+        justify-content: center;
+        padding-inline: var(--space-2);
+      }
+      & .fh-mono {
+        display: none;
+      }
+    }
+    .fh-payments-filters:has(> .cap-select-wrap) {
+      flex-direction: row;
+      flex-wrap: wrap;
+      & > .cap-select-wrap {
+        flex: 1 1 9rem;
+      }
+      & > .fh-payments-select {
+        flex: 1 1 100%;
+      }
+    }
+    /* A payment's card ends on its date, with View at the card's edge. */
+    .cap-table td:has(> .fh-payments-amount) {
+      grid-column: 1 / -1;
+    }
+  }
   @media (width >= 48rem) {
     .fh-payments-select {
       min-width: 220px;
@@ -246,13 +288,6 @@
     justify-content: space-between;
     gap: var(--space-3);
   }
-  .fh-payments-open {
-    text-decoration-line: none;
-    opacity: 0%;
-  }
-  tr:hover .fh-payments-open {
-    opacity: 100%;
-  }
   .fh-payments-bar {
     position: sticky;
     bottom: var(--space-6);
@@ -268,34 +303,73 @@
     }
   }
   .fh-sequence-steps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-5-5);
+    scroll-margin-block-start: var(--space-8);
   }
-  /* The whole subject, wrapped: on a phone it takes the row and the figures sit under it. */
-  .fh-sequence-subject {
-    flex: 1 1 16rem;
-    min-width: 0;
+  .fh-sequence-lead {
+    max-inline-size: 44rem;
+    margin-block: var(--space-5) var(--space-4);
+  }
+  /* The steps of one decline type, a ruled list: what the step is, what it does, and its three figures in columns that line up down the list. */
+  .fh-sequence-list {
+    border-block-start: var(--line-w) solid var(--text);
+  }
+  .fh-sequence-step {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-5);
+    padding-block: var(--space-4);
+    border-block-end: var(--line-w) solid var(--line);
+  }
+  /* On a phone: the step and its figures on the first line, what it does under both. */
+  .fh-sequence-what {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-inline-size: 0;
     overflow-wrap: anywhere;
+    &:empty {
+      display: none;
+    }
   }
   .fh-sequence-figures {
-    margin-inline-start: auto;
+    display: grid;
+    grid-template-columns: repeat(3, 4.25rem);
+    align-self: start;
+    text-align: end;
   }
-  .fh-sequence-meta {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3-5);
-  }
-  .fh-sequence-step-top {
+  .fh-sequence-figure {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-5);
+    flex-direction: column;
+    &:last-child {
+      grid-column: 3;
+    }
+  }
+  @media (width >= 48rem) {
+    .fh-sequence-step {
+      grid-template-columns: 13rem minmax(0, 1fr) auto;
+    }
+    .fh-sequence-what {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .fh-sequence-figures {
+      grid-template-columns: repeat(3, 5.5rem);
+    }
+  }
+  /* The preview's trigger is a quiet word in the row, not a ruled bar of its own. */
+  .fh-sequence-what > .cap-disclosure {
+    border: 0;
+    & > summary {
+      display: inline-flex;
+      min-block-size: var(--space-6);
+      padding-block: 0;
+      padding-inline-end: var(--space-2);
+      font-size: var(--fs-detail);
+    }
   }
   .fh-sequence-body {
+    max-inline-size: 36rem;
     overflow-x: auto;
+    padding-block: var(--space-3);
   }
   /* Plan and price on one line: a long plan name wraps inside itself, the price never drops. On a phone's card the cell takes the full row, so every card reads the same. */
   .fh-list-table td:has(> .fh-winback-plan) {
@@ -348,4 +422,8 @@
     flex-shrink: 0;
     --icon-stroke: 1.75;
   }
+}
+/* Beside app.css's filter-panel rules, so outside the layer as they are: with nothing to press in it (only the hidden Apply), the bar's actions box takes no place, so the count starts at the page's edge. */
+.fh-filter-panel .cap-filter-bar-actions:has(> .cap-sr-only:only-child) {
+  display: contents;
 }

@@ -25,7 +25,7 @@ const CATEGORIES: CategoryMeta[] = [
   { id: "soft", label: "Insufficient funds" },
   { id: "network", label: "Processing failure" },
   { id: "expired", label: "Card needs updating" },
-  { id: "fraud", label: "Bank flagged the charge" },
+  { id: "fraud", label: "Bank flagged it" },
 ];
 
 export function EmailSamples() {

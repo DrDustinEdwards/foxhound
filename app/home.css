@@ -123,6 +123,14 @@
     }
   }
 
+  /* Stripe's part and Foxhound's start on one line, however long either runs. Stacked on a phone, each part's label stands clear of the part above it. */
+  .fh-home-compare td {
+    vertical-align: top;
+  }
+  .fh-home-compare tr {
+    row-gap: var(--space-5);
+  }
+
   /* The email sample's decline cards: the chosen card takes its decline's own color on its edge and as a light tint, with the words in ink; pointing at a card shows that color on the edge alone. */
   .cap-seg-options[data-layout="cards"] > label:has([data-decline]) {
     --cap-seg-tone-soft: color-mix(in oklab, var(--cap-seg-tone) 12%, var(--ground));

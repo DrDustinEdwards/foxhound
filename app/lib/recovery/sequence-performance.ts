@@ -49,9 +49,10 @@ for (const schedule of Object.values(RECOVERY_SCHEDULES)) {
   }
 }
 
-/** "1" -> "1 hour after failure"; "72" -> "72 hours after failure". */
+/** "1" -> "1 hour after failure"; "72" -> "3 days after failure": whole days from the second day on. */
 function formatStepTiming(hours: number): string {
-  return `${plural(hours, "hour")} after failure`;
+  const after = hours >= 48 && hours % 24 === 0 ? plural(hours / 24, "day") : plural(hours, "hour");
+  return `${after} after failure`;
 }
 
 /**
