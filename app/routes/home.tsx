@@ -17,7 +17,7 @@ import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { getFeaturedPost, listLivePosts } from "~/lib/blog/queries.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { blogStripCards } from "~/lib/marketing/blog-strip";
-import { SAMPLE_PAYMENT } from "~/lib/marketing/receipt-samples";
+import { EXPIRED_RETRY_DAY, SAMPLE_PAYMENT } from "~/lib/marketing/receipt-samples";
 import {
   BILLING_FAQ_QUESTION,
   FAQS,
@@ -162,8 +162,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </div>
             <p className="fh-home-thread fh-small fh-soft">
               The <b>{SAMPLE_PAYMENT.amount}</b> soft decline at the top of the page was paid by its
-              day 2 retry. An expired card is retried on day 21 only if the card has been updated.
-              Pick a row to read its email, or a stop to see what it is.
+              day {SAMPLE_PAYMENT.wonOnDay} retry. An expired card is retried on day{" "}
+              {EXPIRED_RETRY_DAY} only if the card has been updated. Pick a row to read its email,
+              or a stop to see what it is.
             </p>
           </div>
         </div>

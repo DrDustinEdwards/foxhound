@@ -7,7 +7,11 @@ import { DECLINE_PICK_ID, EmailSamples } from "~/components/email-samples";
 import { ScheduleChart } from "~/components/schedule-chart";
 import { EMAIL_SAMPLES } from "~/lib/marketing/email-samples";
 import { paymentBoard } from "~/lib/marketing/payment-board";
-import { RECEIPT_SAMPLES, SAMPLE_PAYMENT } from "~/lib/marketing/receipt-samples";
+import {
+  EXPIRED_RETRY_DAY,
+  RECEIPT_SAMPLES,
+  SAMPLE_PAYMENT,
+} from "~/lib/marketing/receipt-samples";
 import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
 // The home page's board, chart and emails say only what the engine's schedules and the sample payments say.
@@ -106,6 +110,13 @@ describe("the schedule chart on the home page", () => {
   it("says what every stop is", () => {
     const stops = Object.values(RECOVERY_SCHEDULES).reduce((n, steps) => n + steps.length, 0);
     expect(html.match(/data-tip="/g)).toHaveLength(stops);
+  });
+});
+
+describe("the days the home page names", () => {
+  it("are the sample's recovering retry and the expired card's one retry", () => {
+    expect(SAMPLE_PAYMENT.wonOnDay).toBe(2);
+    expect(EXPIRED_RETRY_DAY).toBe(21);
   });
 });
 

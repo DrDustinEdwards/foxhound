@@ -135,8 +135,15 @@ export const SAMPLE_PAYMENT = {
   amount: `$${(FIRST_SAMPLE?.amountCents ?? 0) / 100}`,
   fee: FIRST_SAMPLE?.fee ?? "",
   keep: FIRST_SAMPLE?.keep ?? "",
+  /** The day its recovering retry ran. */
+  wonOnDay: Math.round((FIRST_SAMPLE?.wonAtHours ?? 0) / 24),
   holdDays: RECOVERY_MATURITY_DAYS,
 } as const;
+
+/** The day an expired card's one retry runs, and only once the customer has updated the card. */
+export const EXPIRED_RETRY_DAY = Math.round(
+  (RECOVERY_SCHEDULES.expired.find((step) => isRetryStep(step.stepType))?.offsetHours ?? 0) / 24,
+);
 
 const DISPUTE_CENTS = 9900;
 const DISPUTE_FEE_CENTS = Math.round((DISPUTE_CENTS * DISPUTE_FEE_BPS) / 10_000);
