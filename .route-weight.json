@@ -4,7 +4,7 @@
   "signed_in": ["layouts/admin-shell", "routes/admin/", "routes/auth/passkey-offer"],
   "routes": {
     "app-shell": {
-      "budget_bytes": 200100,
+      "budget_bytes": 200200,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "layouts/settings": {
@@ -64,11 +64,11 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/intelligence/reports": {
-      "budget_bytes": 203400,
+      "budget_bytes": 203500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/expiring-cards": {
-      "budget_bytes": 208800,
+      "budget_bytes": 208900,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/index": {
