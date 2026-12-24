@@ -83,7 +83,7 @@ export function RecoveryCalculator() {
             />
             <Slider
               id="recovery-share-slider"
-              label="Foxhound recovers of the rest (estimate)"
+              label="Recovered by Foxhound (estimate)"
               min={0}
               max={100}
               step={1}
@@ -111,8 +111,8 @@ export function RecoveryCalculator() {
               />
               <Row
                 name="remaining"
-                label="Left after Stripe"
-                sub="What Stripe's own retries did not get back"
+                label="Still unpaid"
+                sub="The payments Foxhound goes after"
                 value={fmt(remaining)}
                 valueClassName="fh-brand"
               />
@@ -134,7 +134,7 @@ export function RecoveryCalculator() {
                 <div>
                   <p className="fh-subhead fh-medium fh-text">Net revenue retained</p>
                   <p className="fh-calc-text fh-mono fh-tiny fh-quiet">
-                    Nothing is billed until the recovery has matured for {RECOVERY_MATURITY_DAYS}{" "}
+                    Nothing is billed until you have held the money for {RECOVERY_MATURITY_DAYS}{" "}
                     days.
                   </p>
                 </div>
@@ -151,26 +151,27 @@ export function RecoveryCalculator() {
                 </div>
               </div>
             </div>
-
-            <p className="fh-mb-6 fh-center fh-mono fh-source fh-quiet">
-              The {STRIPE_RECOVERY_RATE_PERCENT}% is Stripe&apos;s figure (stripe.com/billing). The
-              other two shares are your estimates, not Foxhound results.
-            </p>
-
-            <div className="fh-mk-centered">
-              <ButtonLink
-                to="/audit"
-                className="fh-calc-link fh-semibold"
-                variant="primary"
-                size="lg"
-              >
-                Get your actual numbers free
-              </ButtonLink>
-            </div>
-            <p className="fh-mt-4 fh-center fh-mono fh-tiny fh-quiet">
-              Free audit &middot; No account required &middot; {AUDIT_ACCESS_CHIP}
-            </p>
           </div>
+        </div>
+        <div className="fh-calc-foot">
+          <p className="fh-mb-6 fh-center fh-mono fh-source fh-quiet">
+            The {STRIPE_RECOVERY_RATE_PERCENT}% is Stripe&apos;s figure (stripe.com/billing). The
+            other two shares are your estimates, not Foxhound results.
+          </p>
+
+          <div className="fh-mk-centered">
+            <ButtonLink
+              to="/audit"
+              className="fh-calc-link fh-semibold"
+              variant="primary"
+              size="lg"
+            >
+              Get your actual numbers free
+            </ButtonLink>
+          </div>
+          <p className="fh-mt-4 fh-center fh-mono fh-tiny fh-quiet">
+            Free audit &middot; No account required &middot; {AUDIT_ACCESS_CHIP}
+          </p>
         </div>
       </div>
     </div>

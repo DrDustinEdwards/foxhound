@@ -39,7 +39,7 @@ const EXAMPLE: AiSampleResult = {
       mono: true,
     },
   ],
-  note: "An example for a fictional customer. Press the button for one written by AI just now.",
+  note: "A sample for a fictional customer. The button writes a fresh one with AI.",
 };
 
 export function EmailSamples() {
