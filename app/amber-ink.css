@@ -3,7 +3,13 @@
   @media screen and (prefers-contrast: no-preference) and (forced-colors: none) {
     :root[data-theme="light"][data-cap-site="foxhound"] {
       :is(.fh-brand, .fh-caution, .fh-queue-step-active, .fh-queue-icon-running, .cap-tile-figure),
-      main :is(a[href]:not([class*="cap-"]), .cap-breadcrumb-link, .cap-btn[data-variant="secondary"], .cap-pill[data-family="amber"]) {
+      main
+        :is(
+          a[href]:not([class*="cap-"]),
+          .cap-breadcrumb-link,
+          .cap-btn[data-variant="secondary"],
+          .cap-pill[data-family="amber"]
+        ) {
         filter: url("#fh-amber-ink");
       }
       :is(h1 .fh-brand, .fh-brand.fh-hero, .cap-price-card-amount) {
@@ -15,5 +21,9 @@
     position: absolute;
     inline-size: 0;
     block-size: 0;
+  }
+  /* The fill color, as a rule: a presentation attribute does not resolve a custom property in every browser. */
+  .fh-amber-ink-defs feFlood {
+    flood-color: var(--header-brand);
   }
 }

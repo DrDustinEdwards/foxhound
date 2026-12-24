@@ -20,7 +20,7 @@ export function AmberInkFilters() {
           <feComponentTransfer result="inside">
             <feFuncA type="linear" slope={EDGE} intercept={0.5 - EDGE * CUT[id]} />
           </feComponentTransfer>
-          <feFlood floodColor="var(--header-brand)" />
+          <feFlood />
           <feComposite operator="in" in2="inside" result="fill" />
           <feMerge>
             <feMergeNode in="SourceGraphic" />
