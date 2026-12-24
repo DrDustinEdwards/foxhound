@@ -147,7 +147,7 @@
       }
     }
   }
-  /* The lines draw from the left as the chart comes into view, where the browser can tie an animation to the scroll. */
+  /* The lines draw from the left as the chart comes into view, where the browser can tie an animation to the scroll. The clip reaches well past the track on the other three sides, so a stop's hover tip is never cut. */
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: view()) {
       .fh-route-row .fh-route-track:not(.fh-mono) {
@@ -159,10 +159,10 @@
   }
   @keyframes fh-route-draw {
     from {
-      clip-path: inset(-12px 100% -12px 0);
+      clip-path: inset(-4rem 100% -4rem -6rem);
     }
     to {
-      clip-path: inset(-12px 0 -12px 0);
+      clip-path: inset(-4rem -6rem -4rem -6rem);
     }
   }
 
