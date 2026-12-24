@@ -13,7 +13,7 @@ import {
   DISPUTES_SECTION_LABEL,
   DISPUTES_STEPS,
 } from "~/lib/marketing/disputes-copy";
-import { disputesPreviewFor } from "~/lib/marketing/disputes-preview.server";
+import { getDisputesPreview } from "~/lib/marketing/disputes-preview.server";
 import { siteUrl } from "~/lib/seo/jsonld";
 import { productMeta } from "~/lib/marketing/product-meta";
 
@@ -28,9 +28,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Disputes", DISPUTES_META_DESCRIPTION);
 }
 
-export function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  return { siteUrl: siteUrl(env), preview: disputesPreviewFor(Date.now()) };
+  return { siteUrl: siteUrl(env), preview: await getDisputesPreview(env, Date.now()) };
 }
 
 export default function DisputesProductPage({ loaderData }: Route.ComponentProps) {
@@ -65,4 +65,5 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
   );
 }
 
-export const headers = () => publicPageHeaders();
+// Five minutes at the edge and nothing stale after it: the previews are the demo's figures, which move with the clock and with the daily reseed.
+export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

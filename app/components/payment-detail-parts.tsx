@@ -350,8 +350,8 @@ function DetailRow({
     <div className="fh-payment-fact">
       <dt className="cap-keep fh-tiny fh-quiet">{label}</dt>
       <dd
-        className={`fh-payment-fact-value fh-truncate fh-right ${small ? "fh-tiny" : "fh-small"} ${
-          mono ? "fh-mono" : ""
+        className={`fh-payment-fact-value fh-right ${small ? "fh-tiny" : "fh-small"} ${
+          mono ? "fh-truncate fh-mono" : ""
         } ${valueClass ?? "fh-text"}`}
       >
         {value}

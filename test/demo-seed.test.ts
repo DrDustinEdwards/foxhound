@@ -7,6 +7,7 @@ import { getRecoveryStats, getMrrAnalytics } from "~/lib/dashboard/stats.server"
 import { DEMO_ACCOUNT_ID, DEMO_BOLT_ACCOUNT_ID } from "~/lib/demo/constants";
 import { BOLT_DISPUTE_SPECS, TEAMFLOW_DISPUTE_SPECS } from "~/lib/demo/disputes-specs";
 import { seedDemoAccount } from "~/lib/demo/seed";
+import { demoSeedDate } from "~/lib/demo/seed-date.server";
 import { getIntelligenceOverview } from "~/lib/intelligence/views.server";
 import { getGlobalPaymentStatusCounts } from "~/lib/recovery/queries.server";
 
@@ -50,6 +51,10 @@ describe("demo seeder -> real loaders render populated data", () => {
     const overview = await getIntelligenceOverview(db, DEMO_BOLT_ACCOUNT_ID);
     expect(overview.scoredCustomerCount).toBe(203);
     expect(overview.mrrAtRiskCents).toBeGreaterThan(0);
+  });
+
+  it("reads back the date it was seeded with, which the product page previews build from", async () => {
+    expect((await demoSeedDate(db))?.getTime()).toBe(now.getTime());
   });
 
   it("shows ids in Stripe's shape and a name on every fraud warning", async () => {
