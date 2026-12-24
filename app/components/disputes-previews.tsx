@@ -4,18 +4,12 @@ import { Pill } from "capsomer/react/status";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/stat-tile.css";
 import { deadlineClassName } from "~/lib/disputes/labels";
-import type {
-  DisputesPreview,
-  PreviewDisputeRow,
-  PreviewEvidence,
-} from "~/lib/marketing/disputes-preview";
-import { DisputeMark } from "~/components/decline-mark";
-import "~/board.css";
+import type { DisputesPreview, PreviewDisputeRow } from "~/lib/marketing/disputes-preview";
 import "capsomer/table.css";
 import "capsomer/status.css";
 
 // The previews on /product/disputes: the disputes dashboard (five stat cards and the table) and the
-// dispute table. Every figure and row is the demo account's, read through
+// dispute table. Every figure and row is the demo seed read through
 // Foxhound's own dispute code (app/lib/marketing/disputes-preview.server.ts), never a merchant's.
 // The dashboard table has no Fee column: a "fee owed" cell would be untrue beside a Fees owed card
 // that reads $0.00.
@@ -70,55 +64,54 @@ function DeadlineDays({ row }: { row: PreviewDisputeRow }) {
   );
 }
 
-/** The reason; `phoneDrop` leaves it out of a phone's row (Capsomer's data-drop) where the row has more to say. */
-function ReasonCell({ row, phoneDrop }: { row: PreviewDisputeRow; phoneDrop?: boolean }) {
-  return (
-    <td data-label="Reason" data-drop={phoneDrop ? "2" : undefined}>
-      <span className="fh-small fh-soft">{row.reason}</span>
-    </td>
-  );
-}
-
-/** Block 1: the disputes dashboard, the five cards over the four newest disputes. */
+/** Block 1: the disputes dashboard, the five cards over the table. */
 export function DashboardPreview({ preview }: { preview: DisputesPreview }) {
   return (
     <div className="fh-p-5-5">
       <div className="fh-mb-7">
         <DisputeStatCards preview={preview} />
       </div>
-      <Table caption="Disputes" captionHidden reflow className="fh-mk-blocks">
-        <thead>
-          <tr>
-            <th scope="col">Customer</th>
-            <th scope="col" className="fh-right">
-              Amount
-            </th>
-            <th scope="col">Reason</th>
-            <th scope="col">Foxhound status</th>
-            <th scope="col">Deadline</th>
-          </tr>
-        </thead>
-        <tbody>
-          {preview.rows.slice(0, 4).map((row) => (
-            <tr key={row.id}>
-              <th scope="row">
-                <div className="fh-small fh-regular fh-text">{row.customer}</div>
-                {row.email ? <div className="fh-tiny fh-regular fh-quiet">{row.email}</div> : null}
-              </th>
-              <td data-label="Amount" className="fh-nowrap fh-right">
-                <span className="fh-mono fh-small fh-text">{row.amount}</span>
-              </td>
-              <ReasonCell row={row} />
-              <td data-label="Foxhound status">
-                <StatePill row={row} />
-              </td>
-              <td data-label="Deadline">
-                <DeadlineDays row={row} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
+      <div className="cap-panel">
+        <div className="cap-panel-body" data-flush>
+          <Table caption="Disputes" captionHidden reflow>
+            <thead>
+              <tr>
+                <th scope="col">Customer</th>
+                <th scope="col" className="fh-right">
+                  Amount
+                </th>
+                <th scope="col">Reason</th>
+                <th scope="col">Foxhound status</th>
+                <th scope="col">Deadline</th>
+              </tr>
+            </thead>
+            <tbody>
+              {preview.dashboard.map((row) => (
+                <tr key={row.id}>
+                  <th scope="row">
+                    <div className="fh-small fh-regular fh-text">{row.customer}</div>
+                    {row.email ? (
+                      <div className="fh-tiny fh-regular fh-quiet">{row.email}</div>
+                    ) : null}
+                  </th>
+                  <td data-label="Amount" className="fh-nowrap fh-right">
+                    <span className="fh-mono fh-small fh-text">{row.amount}</span>
+                  </td>
+                  <td data-label="Reason">
+                    <span className="fh-small fh-soft">{row.reason}</span>
+                  </td>
+                  <td data-label="Foxhound status">
+                    <StatePill row={row} />
+                  </td>
+                  <td data-label="Deadline">
+                    <DeadlineDays row={row} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </div>
+      </div>
     </div>
   );
 }
@@ -127,26 +120,19 @@ export function DashboardPreview({ preview }: { preview: DisputesPreview }) {
 export function DisputeTablePreview({ preview }: { preview: DisputesPreview }) {
   return (
     <div className="fh-p-5-5">
-      <Table
-        caption="Disputes and their evidence deadlines"
-        captionHidden
-        reflow
-        className="fh-mk-blocks"
-      >
+      <Table caption="Disputes and their evidence deadlines" captionHidden reflow>
         <thead>
           <tr>
             <th scope="col">Customer</th>
             <th scope="col">Amount</th>
-            <th scope="col" data-drop="2">
-              Reason
-            </th>
+            <th scope="col">Reason</th>
             <th scope="col">Triage</th>
             <th scope="col">Status</th>
             <th scope="col">Deadline</th>
           </tr>
         </thead>
         <tbody>
-          {preview.rows.map((row) => (
+          {preview.table.map((row) => (
             <tr key={row.id}>
               <th scope="row">
                 <span className="fh-small fh-regular fh-text">{row.customer}</span>
@@ -154,7 +140,9 @@ export function DisputeTablePreview({ preview }: { preview: DisputesPreview }) {
               <td data-label="Amount" className="fh-nowrap">
                 <span className="fh-mono fh-small fh-text">{row.amount}</span>
               </td>
-              <ReasonCell row={row} phoneDrop />
+              <td data-label="Reason">
+                <span className="fh-small fh-soft">{row.reason}</span>
+              </td>
               <td data-label="Triage">
                 <TriagePill row={row} />
               </td>
@@ -175,35 +163,6 @@ export function DisputeTablePreview({ preview }: { preview: DisputesPreview }) {
           ))}
         </tbody>
       </Table>
-    </div>
-  );
-}
-
-/** Block 3: one dispute's staged evidence, under the headings its page in the app uses. */
-export function EvidencePreview({ evidence }: { evidence: PreviewEvidence }) {
-  return (
-    <div className="fh-board">
-      <div className="fh-receipt-head">
-        <span className="fh-semibold">
-          <DisputeMark>{evidence.customer}</DisputeMark>
-        </span>
-        <span className="fh-mono fh-small">
-          {evidence.amount} · {evidence.reason}
-        </span>
-      </div>
-      <div className="fh-board-pad">
-        <h4 className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">Staged evidence</h4>
-        <dl className="fh-evidence-prev">
-          {evidence.fields.map((f) => (
-            <div key={f.label}>
-              <dt className="fh-small fh-soft">{f.label}</dt>
-              <dd className="fh-small fh-text">{f.text}</dd>
-            </div>
-          ))}
-        </dl>
-        <h4 className="fh-mb-3 fh-tiny fh-medium fh-quiet fh-caps">Evidence narrative</h4>
-        <p className="fh-copy fh-relaxed fh-text">{evidence.narrative}</p>
-      </div>
     </div>
   );
 }

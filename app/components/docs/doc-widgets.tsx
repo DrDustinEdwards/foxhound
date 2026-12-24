@@ -6,8 +6,7 @@ import { Table } from "capsomer/react/table";
 import { Pill, type Tone } from "capsomer/react/status";
 import { StatTile, StatTiles } from "capsomer/react/stat-tile";
 
-import { DeclineMark } from "~/components/decline-mark";
-import { CATEGORY_PILL_WORDS } from "~/lib/marketing/recovery-copy";
+import { CategoryPill } from "~/components/tone-pills";
 import { SequenceSteps, timingLabel } from "~/components/recovery-previews";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, type DeclineCategory } from "~/lib/constants";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
@@ -131,7 +130,7 @@ function DeclineCategories() {
           <li key={category} data-category={category} className="cap-panel">
             <div className="cap-panel-body">
               <div className="fh-mk-point-wide">
-                <DeclineMark category={category}>{CATEGORY_PILL_WORDS[category]}</DeclineMark>
+                <CategoryPill category={category} />
                 <span className="fh-doc-widgets-label fh-small fh-relaxed fh-soft">
                   <span className="fh-medium fh-text">{DECLINE_CATEGORY_LABELS[category]}.</span>{" "}
                   {note}
@@ -171,7 +170,7 @@ function PaymentTimeline() {
       <div className="cap-panel-body" data-flush>
         <div className="fh-doc-widgets-row">
           <span className="fh-small fh-medium fh-text">Example: a soft decline</span>
-          <DeclineMark category="soft">{CATEGORY_PILL_WORDS.soft}</DeclineMark>
+          <CategoryPill category="soft" />
         </div>
         <ProcessSteps
           layout="rows"

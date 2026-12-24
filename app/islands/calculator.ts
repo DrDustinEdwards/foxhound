@@ -44,7 +44,7 @@ export default function start(
     set("stripeRecovers", fmt(f.stripeRecovers));
     set("remaining", fmt(f.remaining));
     set("foxhoundRecovers", fmt(f.foxhoundRecovers));
-    set("foxhoundFee", fmt(f.foxhoundFee));
+    set("foxhoundFee", `-${fmt(f.foxhoundFee)}`);
     set("netGainAnnual", `+${fmt(f.netGainAnnual)}`);
     set("netGain", `+${fmt(f.netGain)}`);
   };

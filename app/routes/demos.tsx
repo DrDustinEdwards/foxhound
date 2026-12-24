@@ -1,28 +1,17 @@
-import type { ReactNode } from "react";
+import { Icon, iconOverview, iconRefresh, iconShield, iconTrendingUp } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { ButtonLink } from "capsomer/react/link";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
+import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 
-// Capsomer's tokens and the amber family (capbase layer), which the links and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+import "capsomer/panel.css";
+import "capsomer/button.css";
+// Capsomer's tokens and the amber family (capbase layer), which the panel, the button and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/demos";
 import "~/products.css";
-import "~/flat-status.css";
-import "capsomer/feature.css";
-import "capsomer/panel.css";
-import "capsomer/table.css";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { FeatureBlock, Features } from "capsomer/react/feature";
-import { Link } from "capsomer/react/link";
-import { DisputeTablePreview } from "~/components/disputes-previews";
-import { CustomerTablePreview } from "~/components/intelligence-previews";
-import { Arrow } from "~/components/home-parts";
-import { DashboardPreview, PaymentsPreview } from "~/components/recovery-previews";
-import { getDisputesPreview } from "~/lib/marketing/disputes-preview.server";
-import { getIntelligencePreview } from "~/lib/marketing/intelligence-preview.server";
-import { getRecoveryPreview } from "~/lib/marketing/recovery-preview.server";
-import { siteUrl } from "~/lib/seo/jsonld";
 
 // The demo ENTRY point: each card is a real anchor into the REAL app surface for that product, each its own GET route under /demos/* (app/routes/demos/) that seeds and sets the demo cookie server-side before redirecting to a seeded, read-only demo account (the app-shell middleware injects a demo membership and blocks every write). A real <Link>, so the served HTML carries bookmarkable anchors into the demo (nofollow, and /demos/ is disallowed in robots.txt); no <Form> fallback beside it. One row of four entry links: no product appears twice.
 
@@ -35,83 +24,69 @@ export function meta({ loaderData }: Route.MetaArgs) {
   });
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const now = Date.now();
-  const [recovery, disputes, intelligence] = await Promise.all([
-    getRecoveryPreview(env, now),
-    getDisputesPreview(env, now),
-    getIntelligencePreview(env, now),
-  ]);
-  return { siteUrl: siteUrl(env), recovery, disputes, intelligence };
-}
+export const loader = siteUrlLoader;
 
 const PRODUCT_ENTRIES = [
   {
     href: "/demos/dashboard",
-    name: "Console",
+    icon: iconOverview,
+    name: "Dashboard",
     blurb: "Recovered revenue, recovery rate, and free MRR analytics at a glance.",
   },
   {
     href: "/demos/recovery",
+    icon: iconRefresh,
     name: "Recovery",
-    blurb: "Custom email sequences and silent retries on failed payments.",
+    blurb: "Custom email sequences and silent retries.",
   },
   {
     href: "/demos/disputes",
+    icon: iconShield,
     name: "Disputes",
     blurb: "Evidence drafted for review, across won, lost, and needs-response states.",
   },
   {
     href: "/demos/intelligence",
+    icon: iconTrendingUp,
     name: "Intelligence",
     blurb: "Every customer scored, MRR-at-risk exposure, and a monthly narrative.",
   },
-] as const;
+];
 
-export default function DemosPage({ loaderData }: Route.ComponentProps) {
-  const { recovery, disputes, intelligence } = loaderData;
-  // Keyed by the entry's name, so the types refuse an entry without its preview.
-  const previews: Record<(typeof PRODUCT_ENTRIES)[number]["name"], ReactNode> = {
-    Console: <DashboardPreview preview={recovery} />,
-    Recovery: <PaymentsPreview preview={recovery} />,
-    Disputes: <DisputeTablePreview preview={disputes} />,
-    Intelligence: <CustomerTablePreview preview={intelligence} />,
-  };
+export default function DemosPage() {
   return (
     <>
       <MarketingPageHeader
         title="Demos"
-        subtext="Each one opens the working app on a sample account of 200 customers. No sign-up, no Stripe connection."
+        subtext="Each one opens the app on a sample account of 200 customers."
       />
 
       <div
-        className="fh-mk-body fh-mk-body-wide fh-cap fh-product-features fh-preview"
+        className="fh-mk-body fh-mk-body-wide fh-cap"
         data-cap-site="foxhound"
         data-family="amber"
       >
-        <Features>
+        <div className="fh-mk-cards-4" data-density="comfortable">
           {PRODUCT_ENTRIES.map((entry) => (
-            <FeatureBlock
-              key={entry.href}
-              title={`${entry.name} demo`}
-              body={
-                <>
-                  {entry.blurb}{" "}
-                  <Link to={entry.href} rel="nofollow" className="fh-hover-group">
-                    Open the {entry.name} demo <Arrow />
-                  </Link>
-                </>
-              }
-              media={previews[entry.name]}
-              alignStart
-            />
+            <div key={entry.href} className="fh-demos-grid">
+              <div className="cap-panel">
+                <div className="cap-panel-body">
+                  <div>
+                    <p className="fh-body fh-medium fh-text">{entry.name}</p>
+                    <p className="fh-demos-text fh-small fh-soft">{entry.blurb}</p>
+                    <ButtonLink to={entry.href} rel="nofollow" variant="primary" block>
+                      <Icon d={entry.icon} data-icon="start" />
+                      View {entry.name} demo
+                    </ButtonLink>
+                  </div>
+                </div>
+              </div>
+            </div>
           ))}
-        </Features>
+        </div>
       </div>
     </>
   );
 }
 
-// Five minutes at the edge, as the product pages: the previews are the demo's figures.
-export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });
+export const headers = () => publicPageHeaders();

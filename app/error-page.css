@@ -16,25 +16,13 @@
   border-bottom-color: var(--chrome-border);
 }
 
-/* A missing page is an expected state, not a fault: a plain heading, one line and the way home, flush left under the header, with no glyph, no dashed edge and no critical color. A server error keeps Capsomer's failed look. */
-.fh-error-page .cap-error-page[data-status="404"] {
-  align-items: flex-start;
-  max-inline-size: 1100px;
-  padding-inline: 0;
-}
-.fh-error-page .cap-error-page[data-status="404"] .cap-empty,
-.fh-error-page .cap-error-page[data-status="404"] .cap-empty-content,
-.fh-error-page .cap-error-page[data-status="404"] .cap-empty-header {
-  align-items: flex-start;
-  text-align: start;
-}
+/* A missing page is an expected state, not a fault: the 410 withdrawal's calm look, not Capsomer's failed Empty (a critical-colored title and dashed edge, which read as if the site had broken). A server error keeps the failed look. */
 .fh-error-page .cap-error-page[data-status="404"] .cap-empty {
-  border: 0;
-  padding-inline: 0;
+  border-color: transparent;
 }
 .fh-error-page .cap-error-page[data-status="404"] .cap-empty-title {
   color: var(--text);
 }
 .fh-error-page .cap-error-page[data-status="404"] .cap-status-glyph {
-  display: none;
+  color: var(--accent-text);
 }

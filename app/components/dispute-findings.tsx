@@ -4,7 +4,7 @@ import { Panel } from "capsomer/react/panel";
 import { Status } from "capsomer/react/status";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { FAILED_PAYMENT_STATUS_LABELS } from "~/lib/recovery/labels";
-import { declineLabel } from "~/lib/dashboard/recovery-dashboard";
+import { declineWord } from "~/lib/recovery/payments-list";
 import {
   humanCardCheck,
   humanSmartDisputes,
@@ -131,7 +131,7 @@ export function DisputeFindings({
               <div className="fh-dispute-facts fh-soft">
                 <div>
                   Decline category:{" "}
-                  <span className="fh-text">{declineLabel(findings.recovery.declineCategory)}</span>
+                  <span className="fh-text">{declineWord(findings.recovery.declineCategory)}</span>
                 </div>
                 <div>
                   Steps attempted:{" "}

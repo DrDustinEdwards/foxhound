@@ -1,12 +1,13 @@
 import { Icon, iconArrowRight, iconCheck, iconShield } from "capsomer/react/icons";
+import { relative, toMs } from "capsomer/behavior/time";
 import { useId } from "react";
 
 import { data, useFetcher, useNavigation, useRouteLoaderData } from "react-router";
+import { Link } from "capsomer/react/link";
 import { Banner } from "capsomer/react/banner";
 import { Panel } from "capsomer/react/panel";
 import { CopyButton } from "capsomer/react/copy";
 import { Pill } from "capsomer/react/status";
-import { BackLink } from "~/components/back-link";
 import { useShownFor } from "capsomer/react/hooks";
 import "capsomer/banner.css";
 import "capsomer/button.css";
@@ -19,15 +20,18 @@ import "capsomer/link.css";
 import "~/site-header.css";
 
 import { accountPost, accountScope } from "~/lib/auth/context";
+import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
   ACTION_LABELS,
   ACTION_SUCCESS_CLEAR_MS,
-  BACK_LINK,
+  BACK_LINK_DEMO,
+  BACK_LINK_REAL,
   MANUAL_ACTIONS,
   NOTE_SAVED_CLEAR_MS,
   isNotice,
   actionSuccessNotice,
   isDetailActionIntent,
+  recoveredViaWords,
   visibleActionResult,
 } from "~/lib/recovery/payment-detail";
 import { heldReason } from "~/lib/recovery/held-reason.server";
@@ -39,14 +43,19 @@ import { resendDepsFor, triggerDepsFor } from "~/lib/recovery/manual-action-deps
 import { sanitizeEmailPreviewHtml } from "~/lib/recovery/email-preview.server";
 import { recommendOneCustomer } from "~/lib/intelligence/recommendations.server";
 import { RecommendationBanner } from "~/components/recommendation-banner";
-import { FAILED_PAYMENT_STATUS_ACTIVE, RECOVERY_SWITCH_LABEL } from "~/lib/constants";
+import {
+  FAILED_PAYMENT_STATUS_ACTIVE,
+  RECOVERY_SWITCH_LABEL,
+  type AttributionKind,
+} from "~/lib/constants";
 import type { loader as appShellLoader } from "~/layouts/app-shell";
 
 import type { Route } from "./+types/detail";
 import {
   PaymentActionBar,
   PaymentFactPanels,
-  PaymentReceipt,
+  PaymentTiles,
+  OutcomePanel,
 } from "~/components/payment-detail-parts";
 import { NO_CUSTOMER_EMAIL, customerLine, paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { RecoveryTimeline } from "~/components/payment-timeline";
@@ -258,6 +267,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
   } = loaderData;
   const shell = useRouteLoaderData<typeof appShellLoader>("app-shell");
   const isDemo = Boolean(shell?.isDemo);
+  const backLink = isDemo ? BACK_LINK_DEMO : BACK_LINK_REAL;
   const demoReasonId = useId();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -288,7 +298,9 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
   return (
     <div className="fh-payment">
       <header className="fh-payment-header">
-        <BackLink to={BACK_LINK.href}>{BACK_LINK.label}</BackLink>
+        <Link to={backLink.href} className="fh-payment-back fh-small fh-quiet">
+          &larr; {backLink.label}
+        </Link>
         <div className="fh-payment-top">
           <div className="cap-shrink">
             <div className="cap-cluster fh-mb-2" data-gap="3">
@@ -324,10 +336,8 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
                   Copy the customer's payment link
                 </CopyButton>
               ) : null}
-              <span>
-                {paymentKindLabel(failedPayment)}
-                {failedPayment.planName ? <> &middot; {failedPayment.planName}</> : null}
-              </span>
+              <span>&middot; {paymentKindLabel(failedPayment)}</span>
+              {failedPayment.planName ? <span>&middot; {failedPayment.planName}</span> : null}
             </div>
             {heldNote ? <p className="fh-mt-2 fh-small fh-quiet">{heldNote}</p> : null}
           </div>
@@ -354,10 +364,8 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
         livemode={livemode}
       />
 
-      <PaymentReceipt
+      <PaymentTiles
         failedPayment={failedPayment}
-        steps={steps}
-        recovery={recovery}
         estimatedLtvCents={estimatedLtvCents}
         nowMs={nowMs}
       />
@@ -369,6 +377,8 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
         previousFailures={previousFailures}
         nowMs={nowMs}
       />
+
+      <OutcomePanel recovery={recovery} steps={steps} />
 
       <RecoveryTimeline steps={steps} nowMs={nowMs} settled={failedPayment.status !== "active"} />
 
@@ -410,6 +420,29 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
             </noteFetcher.Form>
           </Panel>
         </div>
+      ) : null}
+
+      {failedPayment.status === "recovered" && recovery ? (
+        <Banner
+          tone="ok"
+          title="Payment recovered"
+          actions={
+            <span className="fh-mono fh-title fh-bold">
+              {formatMoney(recovery.amountCents, recovery.currency)}
+            </span>
+          }
+        >
+          {formatMoney(recovery.amountCents, recovery.currency)} recovered via{" "}
+          {recoveredViaWords((recovery.attributionKind as AttributionKind) ?? "stripe_baseline")}{" "}
+          &middot; {relative(toMs(recovery.recoveredAt), nowMs, "UTC")}
+          {/* Only once Stripe's balance transaction has been read. Billing stays
+              on the gross amount above. */}
+          {recovery.netAmountCents != null && recovery.netCurrency ? (
+            <span className="fh-mt-2 fh-line fh-small fh-soft">
+              Net after Stripe fees {formatMoney(recovery.netAmountCents, recovery.netCurrency)}
+            </span>
+          ) : null}
+        </Banner>
       ) : null}
     </div>
   );

@@ -3,8 +3,8 @@
 // They are not the paid generator (app/lib/recovery/email-generation.ts) and not its fallback
 // copy (app/lib/recovery/email-template.ts).
 
-import { DECLINE_CATEGORIES, type DeclineCategory } from "~/lib/constants";
-import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
+import type { DeclineCategory } from "~/lib/constants";
+import { CATEGORY_LABEL, CATEGORY_ORDER } from "~/lib/decline-codes/codes";
 import { isEmailStep, isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
 export const DUNNING_TONES = ["plain", "warm", "direct"] as const;
@@ -36,7 +36,7 @@ function dunningTone(value: string): DunningTone {
 }
 
 function dunningCategory(value: string): DeclineCategory {
-  return (DECLINE_CATEGORIES as readonly string[]).includes(value)
+  return (CATEGORY_ORDER as readonly string[]).includes(value)
     ? (value as DeclineCategory)
     : "soft";
 }
@@ -197,7 +197,7 @@ export function dunningSequence(input: {
   const emails = RECOVERY_SCHEDULES[category].filter((step) => isEmailStep(step.stepType));
   return {
     category,
-    categoryLabel: DECLINE_CATEGORY_LABELS[category],
+    categoryLabel: CATEGORY_LABEL[category],
     tone,
     note: cadenceNote(category),
     emails: emails.map((step, index) => {

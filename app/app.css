@@ -37,7 +37,7 @@
    Foxhound's site parts still win. The forced-colors ring below stays unlayered, so it wins everywhere. */
 @import "capsomer/focus.css";
 
-/* Foxhound's own colors, the ones Capsomer's foxhound site entry does not carry; every other color is a Capsomer token. The chrome (header band, footer, error page bar) is dark in both modes, so its values are set once. --green, --red, --orange and --blue are chart and figure hues; each decline type has one of them everywhere it is named (soft blue, network purple, expired orange, fraud red, revoked pink; unclassified is the muted gray). */
+/* Foxhound's own colors, the ones Capsomer's foxhound site entry does not carry; every other color is a Capsomer token. The chrome (header band, footer, error page bar) is dark in both modes, so its values are set once. --green, --red, --orange and --blue are chart and figure hues; --purple is reserved for Stripe Connect and win-back attribution (DESIGN.md). */
 :root,
 :root[data-theme="dark"] {
   --chrome: #1a1c18;
@@ -55,7 +55,6 @@
   --orange: #f97316;
   --blue: #6c93ef;
   --purple: #a78bfa;
-  --pink: #e879a8;
   --purple-bg: #0f091f;
 }
 :root[data-theme="light"] {
@@ -63,34 +62,10 @@
   --border-sub: #e2e1da;
   --green: #1a7a4a;
   --red: #c92020;
-  --orange: #b05200;
+  --orange: #c45c00;
   --blue: #0d3fb5;
   --purple: #6d4ed0;
-  --pink: #b0206a;
   --purple-bg: #ece6ff;
-}
-
-/* A hub row under the pointer is dark in both themes: the dark values of every token its parts read, set once. */
-.fh-index-row:is(:hover, :focus-within) {
-  --ground: #0e0f0d;
-  --surface: #171815;
-  --raised: #171815;
-  --text: #f1eee9;
-  --muted: #bbb5ac;
-  --dim: #bbb5ab;
-  --line: #36322c;
-  --line-strong: #7f7c73;
-  --border-sub: #222420;
-  --ok: #72cc87;
-  --crit: #ff9e95;
-  --accent-text: #f0b429;
-  --ring: #f0b429;
-  --green: #22c55e;
-  --red: #ef4444;
-  --orange: #f97316;
-  --blue: #6c93ef;
-  --purple: #a78bfa;
-  --pink: #e879a8;
 }
 
 /* Reduced motion: each motion is written inside prefers-reduced-motion: no-preference, so a color fade can stay while a slide goes. No global 0.01ms override: it ends some animations in a jump and breaks scroll-driven effects. */
@@ -171,15 +146,20 @@ body {
   color: var(--header-brand-fg);
 }
 
-/* Tile grids (the app's and the product pages' previews) are two across on a phone: an odd last tile takes the whole row, so no half stands empty. */
-@layer site {
-  @media (width < 30rem) {
-    :is(.fh-recpanel-tiles, .fh-intel-tiles, .fh-payments-tiles, .fh-sequence-tiles)
-      > :last-child:nth-child(odd),
-    .cap-tiles[data-layout="grid"] > .cap-tiles-list > :last-child:nth-child(odd) {
-      grid-column: 1 / -1;
-    }
-  }
+/* The merchant app's page bar: the page's name first, then how fresh its data
+   is (AdminShell's "Updated ..." line), then the demo badge. AdminShell names a
+   page only in its trail below the top level, so the name rides in the bar's
+   status slot and is put first. Each page keeps its own heading. */
+.fh-app .cap-admin-bar-status {
+  order: -1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+.fh-app-page-name {
+  color: var(--text);
+  font-size: var(--title-6);
+  font-weight: var(--weight-semibold);
 }
 
 /* On a phone the section links move into the sheet, so nothing pushes the
@@ -191,10 +171,11 @@ body {
   }
 }
 
-/* Foxhound's avatar menu holds a business's nine rows, which would fill the
-   phone's sheet, so the sheet's account rows are Settings (its hub reaches
-   every settings page), Help, Admin for an admin and Sign out, as the
-   design's phone sheet shows them; the rest stay in the avatar menu. */
+/* The phone's sheet pins the account rows under its list so Sign out is
+   always in view. Foxhound's avatar menu holds a business's nine rows, which
+   would leave the list itself a sliver, so the pinned rows are Settings (its
+   hub reaches every settings page), Help, Admin for an admin and Sign out, as
+   the design's phone sheet shows them; the rest stay in the avatar menu. */
 .fh-cap
   .cap-site-header-sheet-account
   li:has(> a[href]:not([href="/settings"], [href="/help"], [href="/admin"])) {
@@ -292,6 +273,13 @@ body {
 
 /* The shared grids, then Foxhound's type and color roles: its type scale, text grays, status colors, faces and icon sizes, read by every page. Each page's own parts sit in its own sheet. */
 @layer site {
+  .fh-mk-cards-4,
+  .fh-mk-cards-2,
+  .fh-mk-cards-3 {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
   .fh-post-grid,
   .fh-features-grid {
     display: grid;
@@ -300,7 +288,7 @@ body {
   }
   .fh-mkhead-wrap {
     margin-inline: auto;
-    max-width: calc(1100px + 2 * var(--space-7));
+    max-width: 1080px;
     padding-inline: var(--space-5-5);
     padding-top: var(--space-9);
     padding-bottom: var(--space-7-5);
@@ -318,13 +306,17 @@ body {
     }
   }
   .fh-auditsec-grid,
-  .fh-recovery-charts {
+  .fh-recovery-charts,
+  .fh-audit-grid-4 {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
     gap: var(--space-5);
   }
   .fh-hero {
     font-size: var(--display-4);
+  }
+  .fh-statement {
+    font-size: var(--title-1);
   }
   .fh-page-title {
     font-size: var(--title-1-5);
@@ -483,10 +475,19 @@ body {
   .fh-icon-16 {
     --icon-size: var(--title-6);
   }
+  .fh-icon-18 {
+    --icon-size: var(--fs-h3);
+  }
   .fh-icon-fine {
     --icon-stroke: 1.5;
   }
   .fh-icon-175 {
     --icon-stroke: 1.75;
+  }
+  .fh-icon-180 {
+    --icon-stroke: 1.8;
+  }
+  .fh-icon-heavy {
+    --icon-stroke: 2.5;
   }
 }
