@@ -117,36 +117,16 @@
       padding-inline: var(--space-7);
     }
   }
-  .fh-home-grid-2,
   .fh-home-grid-6 {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
     gap: var(--space-5);
   }
-  @media (width >= 48rem) {
-    .fh-home-grid-2 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
   .fh-home-grid-3 {
     display: grid;
   }
-  .fh-home-col {
-    display: flex;
-    height: 100%;
-    flex-direction: column;
-  }
-  .fh-home-text-2 {
-    margin-bottom: var(--space-5);
-    flex: 1;
-    line-height: var(--leading-relaxed);
-  }
   .fh-home-text-3 {
     line-height: var(--leading-normal-5);
-  }
-  .fh-home-band-4 {
-    border-top: var(--line-w) solid var(--border-sub);
-    padding: var(--space-9-5) var(--space-5-5);
   }
   /* How it works: the sample payment at two thirds, the three steps it shows stacked beside it; one column on a phone, the payment first. */
   .fh-home-how {
@@ -169,19 +149,6 @@
   .fh-home-wrap-2 {
     margin-inline: auto;
     max-width: 600px;
-  }
-  .fh-home-band-4 {
-    scroll-margin-top: var(--space-8-5);
-  }
-  @media (width >= 40rem) {
-    .fh-home-band-4 {
-      padding-inline: var(--space-7);
-    }
-  }
-  .fh-home-text-5 {
-    margin-bottom: var(--space-5);
-    min-height: 60px;
-    line-height: var(--leading-normal-5);
   }
   .fh-home-block-13 {
     --pad-card: var(--space-6);
@@ -289,5 +256,26 @@
     border-radius: var(--radius-s-5);
     border-style: solid;
     border-width: var(--line-w);
+  }
+
+  /* Where the app shows in Stripe: a place name beside what its panel shows. */
+  .fh-home-inside {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+  }
+  .fh-home-inside > div {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .fh-home-inside dd {
+    margin: 0;
+  }
+  @media (width >= 40rem) {
+    .fh-home-inside > div {
+      grid-template-columns: 8rem 1fr;
+      gap: var(--space-6);
+      align-items: baseline;
+    }
   }
 }
