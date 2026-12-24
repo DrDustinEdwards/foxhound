@@ -11,9 +11,6 @@
       gap: var(--space-8);
     }
   }
-  .fh-calc-out > :first-child {
-    border-top: var(--line-w) solid var(--text);
-  }
   .fh-calc-row {
     display: flex;
     align-items: center;
