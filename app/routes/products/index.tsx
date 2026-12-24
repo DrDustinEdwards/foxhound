@@ -19,7 +19,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: "Recovery, disputes and churn tools for Stripe",
     description:
-      "Audit, Recovery, Disputes, and Intelligence. Four products that recover failed Stripe payments, fight chargebacks, and predict customer churn.",
+      "Audit, Recovery, Disputes, and Intelligence recover failed Stripe payments, fight chargebacks, and predict customer churn.",
     path: "/products",
     pageType: "CollectionPage",
   });
@@ -30,7 +30,7 @@ export const loader = siteUrlLoader;
 export default function ProductsIndexPage() {
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <MarketingPageHeader title="Four products" />
+      <MarketingPageHeader title="Products" />
       <div className="fh-mk-body fh-mk-body-wide">
         <IndexRows
           rows={PRODUCT_ORDER.map((key) => ({

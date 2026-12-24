@@ -32,7 +32,7 @@ const PRODUCT_ENTRIES = [
   {
     href: "/demos/recovery",
     name: "Recovery",
-    blurb: "Custom email sequences and silent retries for a seeded account of 200 customers.",
+    blurb: "Custom email sequences and silent retries on failed payments.",
   },
   {
     href: "/demos/disputes",
@@ -50,8 +50,8 @@ export default function DemosPage() {
   return (
     <>
       <MarketingPageHeader
-        title="The real product, with sample data"
-        subtext="A seeded account of 200 customers. Nothing you do can change it."
+        title="Demos"
+        subtext="Each one opens the app on a sample account of 200 customers."
       />
 
       <div
