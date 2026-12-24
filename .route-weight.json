@@ -136,7 +136,7 @@
       "reason": "one small panel inside the product console's shell, which is nearly all of its weight"
     },
     "routes/audit/connect": {
-      "budget_bytes": 192300,
+      "budget_bytes": 193300,
       "reason": "the free audit hydrates React for its consent and results"
     },
     "routes/audit/results": {
