@@ -1,9 +1,13 @@
+import { and, desc, eq, ne, notInArray, sql } from "drizzle-orm";
 import { formatDate } from "capsomer/behavior/time";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
+import { disputeEvidence, disputes } from "~/db";
 import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
+import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
 import { getDisputeFeesOwed } from "~/lib/disputes/fees-owed.server";
 import {
+  RESOLVED_DISPUTE_STATES,
   daysUntilDeadline,
   deadlineUrgency,
   disputeListStatus,
@@ -77,24 +81,6 @@ export async function getDisputesPreview(env: Env, nowMs: number): Promise<Dispu
     };
   });
 
-  // The evidence preview: the newest open dispute with evidence staged, read as its detail page reads it.
-  const staged = rows.find((r) => !r.resolved && withEvidence.has(r.id));
-  const detail = staged ? await getDisputeDetail(db, DEMO_ACCOUNT_ID, staged.id) : null;
-  let evidence: PreviewEvidence | null = null;
-  if (staged && detail) {
-    const { structured, narrative } = splitEvidence(detail.evidence, false);
-    evidence = {
-      customer: staged.customer,
-      amount: staged.amount,
-      reason: staged.reason,
-      fields: structured.map((f) => ({
-        label: evidenceFieldLabel(f.fieldName),
-        text: evidenceFieldText(f),
-      })),
-      narrative,
-    };
-  }
-
   return {
     stats: {
       openCount: stats.openCount,
@@ -105,6 +91,46 @@ export async function getDisputesPreview(env: Env, nowMs: number): Promise<Dispu
       winRateSubtext: winRate.subtext,
     },
     rows,
-    evidence,
+    evidence: await stagedEvidence(db),
+  };
+}
+
+type DemoDb = Awaited<ReturnType<typeof demoDb>>;
+
+/** The id of an account's newest open dispute with written evidence staged, or null. */
+export async function newestStagedDisputeId(db: DemoDb, accountId: string): Promise<string | null> {
+  const rows = await db
+    .select({ id: disputes.id })
+    .from(disputes)
+    .innerJoin(disputeEvidence, eq(disputeEvidence.disputeId, disputes.id))
+    .where(
+      and(
+        eq(disputes.accountId, accountId),
+        notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
+        ne(disputeEvidence.fieldName, EVIDENCE_FILE_FIELD),
+        sql`trim(${disputeEvidence.fieldValue}) != ''`,
+      ),
+    )
+    .orderBy(desc(disputes.createdAt), desc(disputes.id))
+    .limit(1);
+  return rows[0]?.id ?? null;
+}
+
+/** The evidence preview: the demo's newest open dispute with evidence staged, read as its detail page reads it. */
+async function stagedEvidence(db: DemoDb): Promise<PreviewEvidence | null> {
+  const id = await newestStagedDisputeId(db, DEMO_ACCOUNT_ID);
+  const detail = id ? await getDisputeDetail(db, DEMO_ACCOUNT_ID, id) : null;
+  if (!detail) return null;
+  const d = detail.dispute;
+  const { structured, narrative } = splitEvidence(detail.evidence, false);
+  return {
+    customer: d.customerName || d.customerEmail || "Unknown",
+    amount: formatMoney(d.amountCents, d.currency),
+    reason: humanizeDisputeReason(d.reason),
+    fields: structured.map((f) => ({
+      label: evidenceFieldLabel(f.fieldName),
+      text: evidenceFieldText(f),
+    })),
+    narrative,
   };
 }

@@ -31,10 +31,14 @@ import {
   RECOVERY_FEE,
 } from "~/lib/marketing/home-copy";
 import { PRODUCT_ORDER, PRODUCTS } from "~/lib/marketing/products";
-import { CARD_DATA_LINE, DISCONNECT_LINE, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import {
-  GOVERNING_LAW_JURISDICTION,
-  LEGAL_NAME,
+  CARD_DATA_LINE,
+  DISCONNECT_LINE,
+  EVIDENCE_APPROVAL_LINE,
+  OPERATOR_LINE,
+  STRIPE_WRITES_LIMITS,
+} from "~/lib/marketing/trust-copy";
+import {
   organizationJsonLd,
   siteUrl,
   softwareApplicationJsonLd,
@@ -97,15 +101,9 @@ export async function loader({ context }: Route.LoaderArgs) {
 const STRIPE_ACCESS: [string, string][] = [
   ["What it never does", `Foxhound ${STRIPE_WRITES_LIMITS}.`],
   ["Card numbers", CARD_DATA_LINE],
-  [
-    "Dispute evidence",
-    "Nothing is submitted until someone on your team approves it, unless you turn auto-submit on.",
-  ],
+  ["Dispute evidence", EVIDENCE_APPROVAL_LINE],
   ["Leaving", DISCONNECT_LINE],
-  [
-    "Who runs it",
-    `Foxhound is operated by ${LEGAL_NAME}, a ${GOVERNING_LAW_JURISDICTION} limited liability company.`,
-  ],
+  ["Who runs it", OPERATOR_LINE],
 ];
 
 export default function Home({ loaderData }: Route.ComponentProps) {

@@ -5,6 +5,8 @@
 // disputes/accept.server (disputes.close), disputes/fraud-warnings.server (refunds.create), card-update/one-time.server
 // (paymentIntents.confirm) and stripe/deauthorize-retry.server (Connect OAuth deauthorize). Add a Stripe write there and it goes here.
 
+import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME } from "~/lib/seo/jsonld";
+
 export const STRIPE_WRITES =
   'retrying payment on an invoice that has already failed, setting the default payment method on a customer and their subscription after that customer updates their card, opening a Stripe checkout when a customer updates their card or a former customer chooses to resubscribe, submitting dispute evidence once someone on the team has approved it or auto-submit is on, closing a dispute at Stripe when the owner chooses to accept it, refunding a charge when the owner presses "Refund this charge" on an early fraud warning, completing a failed one-time payment when the customer pays it on the Foxhound payment page, and, for an account linked before the Foxhound Stripe App existed, revoking that older Stripe link when you disconnect';
 
@@ -32,3 +34,10 @@ export const SUBPROCESSORS = [
   },
   { role: "Sign-In, if you choose it", name: "Google and Apple" },
 ] as const;
+
+/** Who runs Foxhound, as /security and the home page both say it. */
+export const OPERATOR_LINE = `Foxhound is operated by ${LEGAL_NAME}, a ${GOVERNING_LAW_JURISDICTION} limited liability company.`;
+
+/** When dispute evidence goes to Stripe: the same condition STRIPE_WRITES names. */
+export const EVIDENCE_APPROVAL_LINE =
+  "Nothing is submitted until someone on your team approves it, unless you turn auto-submit on.";
