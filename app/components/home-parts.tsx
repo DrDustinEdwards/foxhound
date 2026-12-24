@@ -20,13 +20,15 @@ export function Arrow() {
 export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
   {
     title: "Install it from Stripe",
+    // The install is read and write, so the copy says where the writes are listed, not "read-only".
     body: (
       <>
         Add Foxhound from the{" "}
         <a href={STRIPE_APP_LISTING_URL} rel="external">
           Stripe App Marketplace
         </a>
-        . It leaves your Stripe Billing settings alone.
+        . It leaves your Stripe Billing settings alone, and the{" "}
+        <Link to="/security">security page</Link> lists what it can change.
       </>
     ),
   },
