@@ -9,11 +9,9 @@ import {
   BILLING_FAQ_PARTS,
   MATURITY_DAYS,
   RECOVERY_FEE,
-  SEQUENCE_DAYS,
   DISPUTE_FEE,
   DISPUTE_FEE_CAP,
 } from "~/lib/marketing/home-copy";
-import { DECLINE_CATEGORY_COUNT_WORD_LOWER } from "~/lib/marketing/decline-categories";
 
 export function Arrow() {
   return <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />;
@@ -22,28 +20,25 @@ export function Arrow() {
 export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
   {
     title: "Install it from Stripe",
-    // The install is read and write, so the copy says where the writes are listed, not "read-only". Stripe's own install
-    // page lists every permission before the merchant approves.
+    // The install is read and write, so the copy says where the writes are listed, not "read-only".
     body: (
       <>
         Add Foxhound from the{" "}
         <a href={STRIPE_APP_LISTING_URL} rel="external">
           Stripe App Marketplace
-        </a>{" "}
-        and approve the permissions Stripe lists. It leaves your Stripe Billing settings alone. The{" "}
-        <Link to="/security">security page</Link> lists everything it can change.
+        </a>
+        . It leaves your Stripe Billing settings alone, and the{" "}
+        <Link to="/security">security page</Link> lists what it can change.
       </>
     ),
   },
   {
-    title: "It works each failed payment",
+    title: "Foxhound goes after each failed payment",
     // Not "timed to card network retry windows": the engine times its steps by decline category.
     body: (
       <>
-        When a payment fails, Foxhound sorts the decline into one of{" "}
-        {DECLINE_CATEGORY_COUNT_WORD_LOWER} kinds and follows that kind&apos;s{" "}
-        <Link to="/product/recovery">schedule of card retries and emails</Link>. The longest runs{" "}
-        {SEQUENCE_DAYS} days. Each email is written for that customer.
+        It retries the card and emails the customer on a{" "}
+        <Link to="/product/recovery">schedule</Link> set by why the payment failed.
       </>
     ),
   },
@@ -51,10 +46,8 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     title: `You pay ${RECOVERY_FEE} of what comes back`,
     body: (
       <>
-        Once a month Foxhound bills{" "}
-        <Link to="/pricing">{RECOVERY_FEE} of the payments it recovered</Link> that you have held
-        for {MATURITY_DAYS} days. A payment that never comes back costs nothing, and neither does
-        one Stripe recovers on its own. There is no minimum and no setup fee.
+        Foxhound bills once a month, after you have held the money for {MATURITY_DAYS} days. A
+        payment that never comes back <Link to="/pricing">costs nothing</Link>.
       </>
     ),
   },

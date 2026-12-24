@@ -131,28 +131,24 @@ export function PaymentLine() {
   const ran = SAMPLE_STEPS.filter((s) => s.offsetHours <= SAMPLE_WON.offsetHours);
   return (
     <div className="fh-route fh-route-pay" data-decline={SAMPLE_CATEGORY}>
-      <div className="fh-route-pay-head">
-        <DeclineMark category={SAMPLE_CATEGORY} />
-        <span className="fh-mono fh-caption fh-soft">
-          {usd(SAMPLE_CENTS)} · insufficient_funds · sample
-        </span>
-      </div>
-      <Track
-        category={SAMPLE_CATEGORY}
-        hours={SAMPLE_STEPS.map((s) => s.offsetHours)}
-        wonAtHours={SAMPLE_WON.offsetHours}
-      />
       <ol role="list" className="fh-route-steps">
+        <li>
+          <i data-step="retry" aria-hidden="true" />
+          <span className="fh-copy">A sample {usd(SAMPLE_CENTS)} payment fails</span>
+          <span className="fh-mono fh-caption fh-soft">Insufficient funds</span>
+        </li>
         {ran.map((s) => {
           const won = s === SAMPLE_WON;
+          const retry = isRetryStep(s.stepType);
           return (
-            <li key={s.offsetHours}>
-              <span className="fh-mono fh-caption fh-soft">{spoken(s.offsetHours)}</span>
+            <li key={s.offsetHours} data-won={won ? "" : undefined}>
+              <i data-step={retry ? "retry" : "email"} aria-hidden="true" />
               <span className="fh-copy">
-                {isRetryStep(s.stepType) ? "Card retry" : "Email to the customer"}
+                {retry ? "Card retry" : "Email to the customer"}
+                <span className="fh-mono fh-caption fh-soft"> at {spoken(s.offsetHours)}</span>
               </span>
               <span className={`fh-mono fh-caption ${won ? "fh-semibold fh-success" : "fh-soft"}`}>
-                {won ? "Paid" : isRetryStep(s.stepType) ? "Declined" : "Sent"}
+                {won ? "Paid" : retry ? "Declined" : "Sent"}
               </span>
             </li>
           );
@@ -161,7 +157,7 @@ export function PaymentLine() {
       <dl className="fh-route-totals">
         <div>
           <dt>Recovered</dt>
-          <dd className="fh-success">{usd(SAMPLE_CENTS)}</dd>
+          <dd>{usd(SAMPLE_CENTS)}</dd>
         </div>
         <div>
           <dt>Foxhound fee ({RECOVERY_FEE_PERCENT}%)</dt>
@@ -169,7 +165,7 @@ export function PaymentLine() {
         </div>
         <div>
           <dt>You keep</dt>
-          <dd>{usd(SAMPLE_CENTS - SAMPLE_FEE_CENTS)}</dd>
+          <dd className="fh-success">{usd(SAMPLE_CENTS - SAMPLE_FEE_CENTS)}</dd>
         </div>
       </dl>
     </div>

@@ -138,23 +138,20 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* How it works */}
       <section className="fh-mk-band-short speakable-how-it-works">
         <div className="fh-mk-wrap">
-          <div>
-            <div className="fh-mb-8 fh-center">
-              <h2 className={H2}>How it works</h2>
-            </div>
-          </div>
-          {/* One sample payment along its line, beside the three steps it shows. */}
+          {/* The three steps beside one sample payment that shows them. */}
           <div className="fh-home-how">
+            <div>
+              <h2 className={`fh-mb-7 ${H2}`}>How it works</h2>
+              <ol className="fh-home-how-steps">
+                {HOW_IT_WORKS.map((s) => (
+                  <li key={s.title}>
+                    <div className="fh-mb-2 fh-body fh-medium fh-text">{s.title}</div>
+                    <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
             <PaymentLine />
-            {/* Plain steps: the payment is this section's one line. */}
-            <ol className="fh-home-how-steps">
-              {HOW_IT_WORKS.map((s) => (
-                <li key={s.title}>
-                  <div className="fh-mb-3 fh-body fh-medium fh-text">{s.title}</div>
-                  <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
-                </li>
-              ))}
-            </ol>
           </div>
         </div>
       </section>
