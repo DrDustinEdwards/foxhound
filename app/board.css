@@ -247,4 +247,24 @@
       color: var(--text);
     }
   }
+
+  /* A dispute's staged evidence on a board: each field's name beside its value. */
+  .fh-evidence-prev {
+    margin-bottom: var(--space-6);
+  }
+  .fh-evidence-prev > div {
+    display: grid;
+    gap: var(--space-1) var(--space-5);
+    border-bottom: var(--line-w) solid var(--line);
+    padding-block: var(--space-3);
+  }
+  .fh-evidence-prev dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (width >= 40rem) {
+    .fh-evidence-prev > div {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+    }
+  }
 }

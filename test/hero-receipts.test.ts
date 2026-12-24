@@ -7,6 +7,7 @@ import {
   HeroReceipts,
   RecoverySampleReceipt,
 } from "~/components/hero-receipts";
+import { EvidencePreview } from "~/components/disputes-previews";
 import { PricePlate } from "~/components/index-rows";
 import { DISPUTE_FEE_BPS, RECOVERY_FEE_BPS } from "~/lib/constants";
 import { RECEIPT_SAMPLES } from "~/lib/marketing/receipt-samples";
@@ -80,5 +81,30 @@ describe("a product's price plate", () => {
     expect(plate("recovery")).not.toContain("data-free");
     expect(plate("recovery")).toContain(`${RECOVERY_FEE_BPS / 100}% of recovered`);
     expect(plate("disputes")).toContain(`${DISPUTE_FEE_BPS / 100}% of won, max $500`);
+  });
+});
+
+describe("the disputes page's staged evidence preview", () => {
+  const html = renderToStaticMarkup(
+    createElement(EvidencePreview, {
+      evidence: {
+        customer: "Sample Customer",
+        amount: "$99.00",
+        reason: "Subscription canceled",
+        fields: [{ label: "Service date", text: "2026-12-18" }],
+        narrative: "The customer was charged $99.00.",
+      },
+    }),
+  );
+
+  it("draws the dispute's mark, each field and the narrative under the app's own headings", () => {
+    expect(html).toContain('data-decline="dispute"');
+    expect(html).toContain("Sample Customer");
+    expect(html).toContain("<dt");
+    expect(html).toContain("Service date");
+    expect(html).toContain("2026-12-18");
+    expect(html).toContain("Staged evidence");
+    expect(html).toContain("Evidence narrative");
+    expect(html).toContain("The customer was charged $99.00.");
   });
 });

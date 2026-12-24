@@ -95,7 +95,9 @@ export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = 
               <Link to="/">
                 <Wordmark tone="chrome" />
               </Link>
-              <p className="cap-site-footer-note">The recovery layer for Stripe merchants.</p>
+              <p className="cap-site-footer-note">
+                Failed-payment recovery and dispute evidence for Stripe merchants.
+              </p>
             </div>
             {COLUMNS.map((col) => (
               <LinkColumn
