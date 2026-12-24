@@ -132,11 +132,11 @@
   .fh-home-how {
     display: grid;
     gap: var(--space-7) var(--space-9);
-    align-items: start;
+    align-items: center;
   }
   @media (width >= 60rem) {
     .fh-home-how {
-      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
   }
   .fh-home-how-steps {

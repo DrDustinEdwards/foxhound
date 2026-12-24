@@ -4,7 +4,6 @@ import {
   DISPUTE_FEE_CAP_LABEL,
 } from "~/lib/billing/page";
 import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
-import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 
 // The home page's copy, out of the route so tests and the JSON-LD read one source. Every product fact is read from the
 // engine, never typed: the fee, the cap, the price, the maturity window, the sequence length. Where a sentence would claim more than the engine does, the fix is beside the string (read and write
@@ -13,7 +12,6 @@ import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 export const RECOVERY_FEE = `${RECOVERY_FEE_PERCENT}%`;
 export const DISPUTE_FEE = `${DISPUTE_FEE_PERCENT}%`;
 export const MATURITY_DAYS = RECOVERY_MATURITY_DAYS;
-export const SEQUENCE_DAYS = RECOVERY_SEQUENCE_DAYS;
 
 export const HOME_TITLE = "Foxhound: Recover failed Stripe payments and chargebacks";
 
