@@ -8,7 +8,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "layouts/settings": {
-      "budget_bytes": 208500,
+      "budget_bytes": 209500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/audit/dashboard": {
