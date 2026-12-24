@@ -110,13 +110,6 @@
   .fh-home-text-3 {
     line-height: var(--leading-normal-5);
   }
-  /* On a phone the comparison's rows stack (Capsomer's reflow): Stripe's item, then what Foxhound adds, each the full width from the section's left edge, a rule between pairs. Neither rule changes the table from tablet width up. */
-  .fh-home-compare tbody > tr {
-    padding-inline: 0;
-  }
-  .fh-home-compare tbody > tr > td {
-    grid-column: 1 / -1;
-  }
   #products {
     scroll-margin-top: var(--space-8-5);
   }

@@ -60,6 +60,12 @@ describe("every page in the sitemap is stored for every reader", () => {
 });
 
 describe("nothing drawn for one reader is marked public", () => {
+  it("the Recovery product page is stored for five minutes, with no stale copy after", () => {
+    expect(source("routes/products/recovery.tsx")).toContain(
+      "publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 })",
+    );
+  });
+
   it("the signed-in, admin and sign-in layouts are private and untransformed", () => {
     for (const layout of PRIVATE_LAYOUTS) expect(source(layout), layout).toMatch(PRIVATE);
   });

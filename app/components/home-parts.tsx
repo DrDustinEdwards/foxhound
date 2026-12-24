@@ -101,12 +101,7 @@ export function HomeComparison() {
     <section className="fh-mk-band">
       <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
         <h2 className={H2}>Stripe plus Foxhound</h2>
-        <Table
-          caption="What Stripe does and what Foxhound adds"
-          captionHidden
-          reflow
-          className="fh-home-compare"
-        >
+        <Table caption="What Stripe does and what Foxhound adds" captionHidden reflow>
           <thead>
             <tr>
               <th scope="col">Stripe</th>
