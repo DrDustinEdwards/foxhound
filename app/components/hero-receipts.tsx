@@ -1,4 +1,4 @@
-import { DeclineMark } from "~/components/decline-mark";
+import { DeclineMark, DisputeMark } from "~/components/decline-mark";
 import { Receipt } from "~/components/receipt";
 import { ScheduleTrack } from "~/components/schedule-chart";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
@@ -19,7 +19,7 @@ function PaymentReceipt({ sample }: { sample: ReceiptSample }) {
       track={<ScheduleTrack category={sample.category} wonAtHours={sample.wonAtHours} />}
       rows={sample.steps}
       totals={[
-        { label: "Recovered", value: sample.recovered, good: true },
+        { label: "Recovered", value: sample.recovered, good: sample.wonAtHours !== null },
         { label: "Fee", value: sample.fee },
         { label: "You keep", value: sample.keep },
       ]}
@@ -38,7 +38,7 @@ export function RecoverySampleReceipt() {
 export function DisputeSampleReceipt() {
   return (
     <Receipt
-      title="Sample dispute"
+      title={<DisputeMark>Sample dispute</DisputeMark>}
       reference={DISPUTE_SAMPLE.reason}
       rows={DISPUTE_SAMPLE.rows}
       totals={[

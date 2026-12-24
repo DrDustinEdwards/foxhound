@@ -3,6 +3,7 @@ import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { Link, ButtonLink } from "capsomer/react/link";
+import { formatDate } from "capsomer/behavior/time";
 
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { Picture } from "capsomer/react/picture";
@@ -120,13 +121,7 @@ function BlogHero({
     <section className="fh-blog-feature">
       <div className="fh-board fh-blog-grid" data-cover={cover ? "" : undefined}>
         <div>
-          <h2 className="fh-blog-title fh-bold fh-text">
-            <Link to={`/blog/${post.slug}`} className="fh-blog-link-3 fh-text">
-              {post.title}
-            </Link>
-          </h2>
-          <p className="fh-blog-text fh-body fh-relaxed fh-soft">{post.excerpt}</p>
-          <div className="cap-cluster fh-mt-5 fh-mono fh-copy fh-quiet" data-gap="3">
+          <div className="cap-cluster fh-mono fh-copy fh-quiet" data-gap="3">
             {post.tags[0] ? (
               <Link
                 to={`/blog/tag/${encodeURIComponent(post.tags[0])}`}
@@ -137,6 +132,12 @@ function BlogHero({
               </Link>
             ) : null}
           </div>
+          <h2 className="fh-blog-title fh-bold fh-text">
+            <Link to={`/blog/${post.slug}`} className="fh-blog-link-3 fh-text">
+              {post.title}
+            </Link>
+          </h2>
+          <p className="fh-blog-text fh-body fh-relaxed fh-soft">{post.excerpt}</p>
           {/* Wrapped so the spacing above is the page's, not a class on the button. */}
           <div className="fh-mt-6">
             <ButtonLink
@@ -158,7 +159,20 @@ function BlogHero({
           <Link to={`/blog/${post.slug}`} className="fh-blog-link-4 fh-line">
             <Picture attrs={cover.picture} alt={cover.alt} priority className="fh-mk-cover" />
           </Link>
-        ) : null}
+        ) : (
+          <dl className="fh-blog-facts fh-mono fh-caption">
+            <div>
+              <dt className="fh-soft">By</dt>
+              <dd>{post.author}</dd>
+            </div>
+            {post.updatedAt || post.publishedAt ? (
+              <div>
+                <dt className="fh-soft">{post.updatedAt ? "Updated" : "Published"}</dt>
+                <dd>{formatDate(post.updatedAt ?? post.publishedAt, { style: "medium" })}</dd>
+              </div>
+            ) : null}
+          </dl>
+        )}
       </div>
     </section>
   );

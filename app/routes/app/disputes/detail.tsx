@@ -46,6 +46,7 @@ import {
 } from "~/lib/disputes/labels";
 import { getDisputeDetail, readDisputeSettings } from "~/lib/disputes/queries.server";
 import { buildDisputeTimeline } from "~/lib/disputes/timeline";
+import { DisputeMark } from "~/components/decline-mark";
 import { Receipt } from "~/components/receipt";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { recommendOneCustomer } from "~/lib/intelligence/recommendations.server";
@@ -252,7 +253,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
       <div className="fh-mb-6">
         <Receipt
           dates
-          title={humanizeDisputeReason(dispute.reason)}
+          title={<DisputeMark>{humanizeDisputeReason(dispute.reason)}</DisputeMark>}
           reference={dispute.reason}
           rows={timeline.map((item) => ({
             when: item.at ? (formatDate(item.at, { style: "medium", time: true }) ?? "") : "",
