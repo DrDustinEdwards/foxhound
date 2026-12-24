@@ -17,23 +17,23 @@ import {
   INTELLIGENCE_STEPS,
   intelligenceBlocks,
 } from "~/lib/marketing/intelligence-copy";
-import { getIntelligencePreview } from "~/lib/marketing/intelligence-preview.server";
+import { intelligencePreviewFor } from "~/lib/marketing/intelligence-preview.server";
 import { siteUrl } from "~/lib/seo/jsonld";
 import { productMeta } from "~/lib/marketing/product-meta";
 
 import type { Route } from "./+types/intelligence";
 import "~/products.css";
 
-// The Intelligence spoke, in order: the hero, How it works, three feature blocks (the dashboard; the customer table; the churn bands), Pricing, Questions and the closing block (product-sections-cap.tsx); the one chart is Enarratio's. Every product fact is read from the engine (lib/marketing/intelligence-copy.ts). The previews draw the demo account's rows as its Intelligence pages read them, never a merchant's (lib/marketing/intelligence-preview.server.ts).
+// The Intelligence spoke, in order: the hero, How it works, three feature blocks (the dashboard, plain; the customer table, lifted; the churn bands, plain), Pricing, Questions and the closing block (product-sections-cap.tsx); the one chart is Enarratio's. Every product fact is read from the engine (lib/marketing/intelligence-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/intelligence-preview.server.ts).
 // This page does not claim Intelligence changes failed-payment Recovery timing or computes dispute triage. The FAQ says the one timing it does change: the first win-back email waits longer on an account with Intelligence (winback-copy.ts, process.ts). The path is /product/intelligence.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Intelligence", INTELLIGENCE_META_DESCRIPTION);
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
+export function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  return { siteUrl: siteUrl(env), preview: await getIntelligencePreview(env, Date.now()) };
+  return { siteUrl: siteUrl(env), preview: intelligencePreviewFor(Date.now()) };
 }
 
 export default function IntelligenceProductPage({ loaderData }: Route.ComponentProps) {
@@ -48,7 +48,7 @@ export default function IntelligenceProductPage({ loaderData }: Route.ComponentP
       sectionLabel={INTELLIGENCE_SECTION_LABEL}
       blocks={[
         { ...dashboard, ui: <DashboardPreview preview={preview} /> },
-        { ...score, ui: <CustomerTablePreview preview={preview} /> },
+        { ...score, ui: <CustomerTablePreview preview={preview} />, lifted: true },
         { ...churn, ui: <ChurnBandsPreview preview={preview} /> },
       ]}
       pricing={INTELLIGENCE_PRICING}
@@ -59,5 +59,4 @@ export default function IntelligenceProductPage({ loaderData }: Route.ComponentP
   );
 }
 
-// Five minutes at the edge and nothing stale after it, as /product/recovery: the previews are the demo's figures.
-export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });
+export const headers = () => publicPageHeaders();

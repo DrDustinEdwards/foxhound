@@ -80,3 +80,21 @@ export function getDeclineCodeView(slug: string): DeclineCodeView | null {
   const meta = DECLINE_CODES.find((c) => declineCodeSlug(c.code) === slug);
   return meta ? toView(meta) : null;
 }
+
+export const CATEGORY_LABEL: Record<DeclineCategory, string> = {
+  soft: "Soft decline",
+  network: "Network / processing",
+  expired: "Expired card",
+  fraud: "Fraud / security",
+  revoked: "Revoked authorization",
+  unknown: "Unclassified",
+};
+
+export const CATEGORY_ORDER: DeclineCategory[] = [
+  "soft",
+  "network",
+  "expired",
+  "fraud",
+  "revoked",
+  "unknown",
+];

@@ -1,27 +1,23 @@
+import { Icon, iconAlert, iconPercent, iconTrendingUp } from "capsomer/react/icons";
 import { plural } from "@drdustinedwards/site-helpers/text";
-import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { Table } from "capsomer/react/table";
+import { Pill, Status, type Tone } from "capsomer/react/status";
+import { Link } from "capsomer/react/link";
 import "capsomer/step-indicator.css";
 
-import {
-  FailedPaymentMarks,
-  FailedPaymentRows,
-  FailedPaymentsHead,
-  failedPaymentsCount,
-} from "~/components/recovery-dashboard-payments";
-import { ScheduleChart } from "~/components/schedule-chart";
-import { StepChip } from "~/components/tone-pills";
+import { FailedPaymentsHead } from "~/components/recovery-dashboard-payments";
+import { CategoryPill, StepChip } from "~/components/tone-pills";
 import type { DeclineCategory } from "~/lib/constants";
-import { primaryStats, roiColumns } from "~/lib/dashboard/recovery-dashboard";
-import type { RecoveryPreview } from "~/lib/marketing/recovery-preview";
-import { customerLine } from "~/lib/recovery/payment-kind";
+import type { RecoveryRateTone } from "~/lib/dashboard/recovery-rate";
+import type { PreviewPaymentRow, RecoveryPreview } from "~/lib/marketing/recovery-preview";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
-// The three previews on /product/recovery: the schedules on one time axis (the home page's chart), the
-// dashboard figures and revenue block, and the payments table. SequenceSteps is one category's steps,
-// on /features and in the guide. The sequences are RECOVERY_SCHEDULES. Every figure, label and table row is
-// the demo account's, read and worded by the dashboard's own code (app/lib/marketing/recovery-preview.server.ts).
+// The three previews on /product/recovery: the category sequences (SequenceSteps, also on /features
+// and the guide), the dashboard figures and ROI widget, and the payments table. The sequences are
+// RECOVERY_SCHEDULES and every figure the demo seed (app/lib/marketing/recovery-preview.server.ts).
+
+const CATEGORIES = Object.keys(RECOVERY_SCHEDULES) as DeclineCategory[];
 
 /** Step timing words: "4 hr" under a day, "Day N" from a day on. */
 export function timingLabel(offsetHours: number): string {
@@ -41,11 +37,7 @@ export function SequenceSteps({ category }: { category: DeclineCategory }) {
             {label}: {count}
           </div>
           <div className="cap-steps fh-recprev-block-2" data-variant="inline">
-            <ol
-              aria-label={`${label} sequence, ${count}`}
-              className="cap-steps-list"
-              data-decline={category}
-            >
+            <ol aria-label={`${label} sequence, ${count}`} className="cap-steps-list">
               {steps.map((step) => (
                 <li key={step.stepType} className="cap-step">
                   <StepChip
@@ -62,112 +54,247 @@ export function SequenceSteps({ category }: { category: DeclineCategory }) {
   );
 }
 
-/** The schedules on one time axis, the home page's chart, with the preview's padding. */
 export function CategorySequencePreview() {
   return (
-    <div className="fh-board fh-board-pad">
-      <ScheduleChart />
+    <div className="cap-stack fh-p-5-5" data-gap="5">
+      {CATEGORIES.map((category) => (
+        <div key={category} data-category={category}>
+          <div className="fh-recprev-row">
+            <CategoryPill category={category} />
+            <span className="fh-mono fh-small fh-quiet">
+              {DECLINE_CATEGORY_LABELS[category]} sequence
+            </span>
+          </div>
+          <SequenceSteps category={category} />
+        </div>
+      ))}
     </div>
   );
 }
 
-/** One dashboard figure as the app shows it: its label, the figure in ink, and a line under it. */
+const RATE_STATUS: Record<RecoveryRateTone, { tone: Tone; className: string }> = {
+  green: { tone: "ok", className: "fh-success" },
+  caution: { tone: "warn", className: "fh-caution" },
+  red: { tone: "crit", className: "fh-error" },
+};
+
 function Figure({
+  icon,
   label,
   value,
-  valueClassName = "fh-text",
+  className,
   sub,
 }: {
+  icon: string;
   label: string;
   value: string;
-  valueClassName?: string;
-  sub?: string;
+  className: string;
+  sub?: React.ReactNode;
 }) {
+  // The stat card leads nowhere, so it is a panel with a figure in it, not Capsomer's stat tile, which is always a link or a button.
   return (
-    <li>
-      <p className="fh-mb-3 fh-tiny fh-medium fh-quiet">{label}</p>
-      <p className={`fh-recprev-text-2 fh-mono fh-display fh-medium cap-num ${valueClassName}`}>
-        {value}
-      </p>
-      {sub ? <p className="fh-mt-2 fh-tiny fh-quiet">{sub}</p> : null}
+    <li className="cap-panel">
+      <div className="cap-panel-body">
+        <div>
+          <Icon d={icon} className={`fh-mb-3 fh-icon-16 fh-icon-fine ${className}`} />
+          <p className="fh-mb-3 fh-tiny fh-medium fh-quiet">{label}</p>
+          <p className={`fh-recprev-text-2 fh-mono fh-display fh-bold ${className}`}>{value}</p>
+          {sub ? <div className="fh-mt-2 fh-tiny">{sub}</div> : null}
+        </div>
+      </div>
     </li>
   );
 }
 
-// The dashboard's three stat cards and its revenue block, on the dashboard's own words and figures
-// (primaryStats and roiColumns, as recovery-dashboard-panels.tsx draws them).
-export function DashboardPreview({ preview }: { preview: RecoveryPreview }) {
-  const [month, all] = roiColumns(preview.roi, preview.w.currency);
+function RoiRows({
+  heading,
+  rows,
+}: {
+  heading: string;
+  rows: [string, string, "plain" | "fee" | "net"][];
+}) {
   return (
-    <div className="fh-p-5-5">
-      <ul className="fh-recprev-grid fh-product-figures" aria-label="Recovery figures">
-        {primaryStats(preview.w).map((stat) => (
-          <Figure key={stat.label} {...stat} />
-        ))}
-      </ul>
-      <h4 className="fh-mb-4 fh-small fh-medium fh-text">Foxhound-attributed revenue</h4>
-      <div className="fh-recprev-grid-2">
-        {[month, all].map(({ heading, lines }, column) => (
-          <div key={heading} className={column === 0 ? "fh-recprev-block-5" : "fh-recprev-block-6"}>
-            <h5 className="fh-mk-kicker-gap fh-tiny fh-medium fh-quiet fh-caps">{heading}</h5>
-            <dl className="cap-stack" data-gap="3">
-              {lines.map(({ label, value }, index) => (
-                <div key={label} className="fh-recprev-row-2">
-                  <dt className="fh-small fh-soft">{label}</dt>
-                  <dd
-                    className={`fh-mono fh-body cap-num fh-text ${index === lines.length - 1 ? "fh-bold" : ""}`}
-                  >
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+    <div>
+      <h4 className="fh-mk-kicker-gap fh-tiny fh-medium fh-quiet">{heading}</h4>
+      <dl className="cap-stack" data-gap="3">
+        {rows.map(([label, value, kind]) => (
+          <div key={label} className="fh-recprev-row-2">
+            <dt className={`fh-small ${kind === "fee" ? "fh-quiet" : "fh-soft"}`}>{label}</dt>
+            <dd
+              className={`fh-mono fh-body cap-num ${
+                kind === "net" ? "fh-bold fh-success" : kind === "fee" ? "fh-quiet" : "fh-text"
+              }`}
+            >
+              {value}
+            </dd>
           </div>
         ))}
+      </dl>
+    </div>
+  );
+}
+
+export function DashboardPreview({ preview }: { preview: RecoveryPreview }) {
+  const { dashboard, roi } = preview;
+  const rate = dashboard.rateTone ? RATE_STATUS[dashboard.rateTone] : null;
+  const { thisMonth: month, allTime: all } = roi;
+  return (
+    <div className="fh-p-5-5">
+      <ul className="fh-recprev-grid" aria-label="Recovery figures">
+        <Figure
+          icon={iconTrendingUp}
+          label="Recovered (30d)"
+          value={dashboard.recovered30d}
+          className="fh-success"
+        />
+        <Figure
+          icon={iconAlert}
+          label="Currently at risk"
+          value={dashboard.atRisk}
+          className="fh-error"
+        />
+        <Figure
+          icon={iconPercent}
+          label="Recovery rate"
+          value={dashboard.ratePct === null ? "-" : `${dashboard.ratePct}%`}
+          className={rate?.className ?? "fh-quiet"}
+          sub={<Status tone={rate?.tone ?? "nodata"}>{dashboard.rateBand}</Status>}
+        />
+      </ul>
+      <div className="cap-panel">
+        <div className="cap-panel-body">
+          <div className="fh-recprev-grid-2">
+            <div className="fh-recprev-block-5">
+              <RoiRows
+                heading="This month"
+                rows={[
+                  ["Recovered by Foxhound", month.recovered, "plain"],
+                  [`Foxhound fee (${roi.feePct}%)`, month.fee, "fee"],
+                  ["You kept", month.kept, "net"],
+                ]}
+              />
+            </div>
+            <div className="fh-recprev-block-6">
+              <RoiRows
+                heading="All time"
+                rows={[
+                  ["Total recovered by Foxhound", all.recovered, "plain"],
+                  ["Total fees paid", all.fee, "fee"],
+                  ["Net to you", all.kept, "net"],
+                ]}
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
+/** A payment's status as Capsomer's status badge: the tab word, its glyph and tone. */
+function StatusPill({ row }: { row: PreviewPaymentRow }) {
+  if (row.status === "recovered") return <Pill tone="ok">{row.statusLabel}</Pill>;
+  if (row.status === "failed_unrecovered") return <Pill tone="crit">{row.statusLabel}</Pill>;
+  if (row.status === "cancelled") return <Pill tone="nodata">{row.statusLabel}</Pill>;
+  // Active and Stripe retrying: a sequence is running.
+  return (
+    <Pill tone="info" running>
+      {row.statusLabel}
+    </Pill>
+  );
+}
+
+function FailureCount({ row }: { row: PreviewPaymentRow }) {
+  return row.failureCount > 1 ? <Pill variant="secondary">{row.failureCount}x failure</Pill> : null;
+}
+
 const HEADING_ID = "recovery-preview-payments";
 
-// The dashboard's failed-payments table: its count line, its rows (FailedPaymentRows, without the View column, which leads
-// into the app) and, at phone width, a list with the same marks.
 export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
-  const { steps, nowMs } = preview;
-  // The first four payments: a sample, shown whole.
-  const w = { ...preview.w, recentPayments: preview.w.recentPayments.slice(0, 4) };
+  const { totalCount, activeCount, rows } = preview.payments;
   return (
-    <section>
-      <header className="fh-product-payments-head">
-        <h4 id={HEADING_ID} className="fh-small fh-medium fh-text">
-          Failed payments
-        </h4>
-        <span className="fh-tiny fh-quiet">{failedPaymentsCount(w)}</span>
-      </header>
-      <ul className="fh-recprev-list-2">
-        {w.recentPayments.map((p) => (
-          <li key={p.id} className="fh-recprev-item fh-small">
-            <div className="fh-mk-card-top">
-              <div className="cap-grow">
-                <div className="fh-truncate fh-small fh-medium fh-text">
-                  {customerLine(p.customerName, p.customerEmail)}
+    <div className="fh-p-5-5">
+      <section className="cap-panel">
+        <header className="cap-panel-head">
+          <h4 id={HEADING_ID}>Failed payments</h4>
+          <span className="cap-panel-src">
+            {totalCount} total · {activeCount} active
+          </span>
+          <span className="cap-panel-more">
+            <Link to="/audit">View all</Link>
+          </span>
+        </header>
+        <div className="cap-panel-body" data-flush>
+          <ul className="fh-recprev-list-2">
+            {rows.map((row) => (
+              <li key={row.id} className="fh-recprev-item">
+                <div className="fh-mk-card-top">
+                  <div className="cap-grow">
+                    <div className="fh-truncate fh-small fh-medium fh-text">{row.customer}</div>
+                    {row.email ? (
+                      <div className="fh-truncate fh-tiny fh-quiet">{row.email}</div>
+                    ) : null}
+                  </div>
+                  <span className="fh-nowrap fh-mono fh-small fh-brand">{row.amount}</span>
                 </div>
-              </div>
-              <span className="fh-nowrap fh-mono fh-small">
-                {formatMoney(p.amountCents, p.currency)}
-              </span>
-            </div>
-            <FailedPaymentMarks p={p} held={Boolean(steps[p.id]?.heldNote)} />
-          </li>
-        ))}
-      </ul>
-      <div className="fh-recprev-block-7">
-        <Table caption="Failed payments" captionHidden labelledBy={HEADING_ID} reflow>
-          <FailedPaymentsHead />
-          <FailedPaymentRows w={w} steps={steps} nowMs={nowMs} />
-        </Table>
-      </div>
-    </section>
+                <div className="cap-cluster" data-gap="3">
+                  <CategoryPill category={row.category} />
+                  <StatusPill row={row} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="fh-recprev-block-7">
+            <Table caption="Failed payments" captionHidden labelledBy={HEADING_ID} reflow>
+              <FailedPaymentsHead />
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row">
+                      <div className="cap-cluster" data-gap="3">
+                        <span className="fh-small fh-medium fh-text">{row.customer}</span>
+                        <FailureCount row={row} />
+                      </div>
+                      {row.email ? (
+                        <div className="fh-mt-1 fh-tiny fh-regular fh-quiet">{row.email}</div>
+                      ) : null}
+                      {row.plan ? (
+                        <div className="fh-mt-1 fh-tiny fh-regular fh-quiet">{row.plan}</div>
+                      ) : null}
+                    </th>
+                    <td data-label="Amount" className="fh-nowrap">
+                      <span className="fh-mono fh-small fh-brand">{row.amount}</span>
+                    </td>
+                    <td data-label="Decline">
+                      <CategoryPill category={row.category} />
+                      {row.declineCode ? (
+                        <div className="fh-mt-2 fh-mono fh-tiny fh-quiet">{row.declineCode}</div>
+                      ) : null}
+                    </td>
+                    <td data-label="Steps">
+                      <span
+                        className={`fh-mono fh-tiny ${row.stepsDone > 0 ? "fh-text" : "fh-quiet"}`}
+                      >
+                        {row.stepsDone}/{row.stepsTotal}
+                      </span>
+                      {row.nextStep ? (
+                        <div className="fh-mt-1 fh-tiny fh-brand">Next: {row.nextStep}</div>
+                      ) : null}
+                    </td>
+                    <td data-label="Status">
+                      <StatusPill row={row} />
+                    </td>
+                    <td data-label="Detected" className="fh-nowrap">
+                      <div className="fh-tiny fh-quiet">{row.detectedAgo}</div>
+                      <div className="fh-mt-1 fh-tiny fh-quiet">{row.detectedDate}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

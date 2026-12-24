@@ -241,7 +241,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
 
   const cards: { label: string; value: string; className?: string }[] = [
     { label: "Showing", value: String(countFor(globalCounts, filters.status)) },
-    { label: "Active", value: String(globalCounts.active) },
+    { label: "Active", value: String(globalCounts.active), className: "fh-brand" },
     { label: "Recovered", value: String(globalCounts.recovered), className: "fh-green" },
     { label: "Canceled", value: String(globalCounts.cancelled), className: "fh-quiet" },
     {

@@ -11,20 +11,12 @@
   .fh-console-products,
   .fh-recpanel-tiles,
   .fh-intel-tiles,
+  .fh-payment-tiles,
   .fh-payments-tiles,
   .fh-sequence-tiles {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-4);
-  }
-  /* The three headline figures on a phone: the first across, the other two side by side under it. */
-  @media (width < 48rem) {
-    .fh-recpanel-hero {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .fh-recpanel-hero > :first-child {
-      grid-column: 1 / -1;
-    }
   }
   .fh-console-products {
     margin-bottom: var(--space-7);
@@ -156,15 +148,16 @@
   }
   .fh-warnings-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-3);
   }
   .fh-warnings-note {
     align-self: center;
   }
-  .fh-warnings-reason {
+  .fh-warnings-foot {
     padding-inline: var(--space-5);
-    padding-top: var(--space-4);
+    padding-bottom: var(--space-5);
   }
   .fh-recchart-grid {
     display: grid;
@@ -186,21 +179,8 @@
     align-items: center;
     gap: var(--space-4);
   }
-  /* A decline row's trend line takes the row's color. */
   .fh-recchart-swatch {
     display: inline-flex;
-    --enarratio-series-1: var(--decline, var(--muted));
-  }
-  /* A plain meter is ink, not amber: amber is for things to press. */
-  .fh-app .cap-meter:not([data-tone], [class*="fh-meter-"]) {
-    --cap-meter-color: var(--muted);
-  }
-  /* Queue rows: a hairline between rows, no box in the panel's box. */
-  .fh-queue > .cap-row {
-    border-radius: 0;
-  }
-  .fh-queue > .cap-row + .cap-row {
-    border-top-color: var(--line);
   }
   .fh-recpanel-label {
     display: flex;

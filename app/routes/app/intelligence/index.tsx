@@ -34,6 +34,7 @@ import {
   drawMovement,
   drawMrrTrend,
   drawNrr,
+  drawPlans,
 } from "~/lib/intelligence/dashboard-charts";
 import { healthScoreMeterTone } from "~/lib/intelligence/health-band";
 import {
@@ -45,7 +46,6 @@ import { getHealthDistribution, getMrrSnapshotSeries } from "~/lib/intelligence/
 import { formatMoney, formatMoneyShort, toMajorUnits } from "@dustinedwards/site-runtime/money";
 
 import { ConsolePage } from "~/components/console-page";
-import { PlanBars } from "~/components/plan-bars";
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { readForm } from "@dustinedwards/site-runtime/body";
@@ -116,7 +116,7 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
   const latest = mrrSeries[mrrSeries.length - 1];
 
   return (
-    <ConsolePage title="Overview">
+    <ConsolePage title="Dashboard">
       {!latest ? (
         // The card is a line and two sentences, not a heading, so it is a plain Capsomer panel body rather than Empty (whose title would be a heading).
         <div className="cap-panel">
@@ -196,7 +196,7 @@ function StatCards({ series, latest, nowMs }: { series: Series; latest: Latest; 
   return (
     <div className="fh-intel-tiles">
       <Panel title="MRR" size="sm">
-        <p className={`${figure} fh-text`}>
+        <p className={`${figure} fh-brand`}>
           {formatMoneyShort(latest.totalMrrCents, latest.currency)}
         </p>
       </Panel>
@@ -253,15 +253,15 @@ function MovementCard({ series, currency }: { series: Series; currency: string }
   return <ChartPanel title="MRR movement" draw={draw} />;
 }
 
-/** MRR by plan: the latest snapshot's MRR per plan, largest first. The snapshot keeps MRR per plan and no customer count (buildPlanBreakdown), so no count is shown. */
+/** MRR by plan: the latest snapshot's MRR per plan, largest first, drawn as Enarratio bars. The snapshot keeps MRR per plan and no customer count (buildPlanBreakdown), so no count is shown. */
 function PlanCard({ perPlan, currency }: { perPlan: unknown; currency: string }) {
   const rows = useMemo(() => planBreakdownRows(perPlan), [perPlan]);
-  if (rows.length === 0) return null;
-  return (
-    <Panel title="MRR by plan">
-      <PlanBars rows={rows} currency={currency} source="Stripe subscriptions" />
-    </Panel>
+  const draw = useCallback(
+    (w: number, fit: ChartFit) => drawPlans(rows, currency, w, fit),
+    [rows, currency],
   );
+  if (rows.length === 0) return null;
+  return <ChartPanel title="MRR by plan" gridlines="x" draw={draw} />;
 }
 
 /** Customers per band per sampled day over 90 days (intelligence-ai is daily, so the window is true here), in Foxhound's bands (healthScoreBand). */

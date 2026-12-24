@@ -21,6 +21,7 @@ export interface PreviewDisputeRow {
 }
 
 export interface DisputesPreview {
+  asOf: string;
   stats: {
     openCount: number;
     atStake: string;
@@ -29,16 +30,7 @@ export interface DisputesPreview {
     winRate: string;
     winRateSubtext: string;
   };
-  /** The newest disputes: the table preview draws them all, the dashboard preview the first four. */
-  rows: PreviewDisputeRow[];
-  /** One open dispute's staged evidence, as its page in the app lists it; null when the demo has none staged. */
-  evidence: PreviewEvidence | null;
-}
-
-export interface PreviewEvidence {
-  customer: string;
-  amount: string;
-  reason: string;
-  fields: { label: string; text: string }[];
-  narrative: string;
+  dashboard: PreviewDisputeRow[];
+  /** The first rows of the same list (block 3). */
+  table: PreviewDisputeRow[];
 }

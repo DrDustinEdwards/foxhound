@@ -10,10 +10,3 @@
 @import "capsomer/dialog.css";
 @import "capsomer/popover.css";
 @import "capsomer/theme-switch.css";
-
-/* The sign band: a light rule under the dark band, on the public site and in the app. */
-.fh-cap .cap-site-header {
-  --header-edge: var(--chrome-text);
-  --header-scrolled-edge: var(--chrome-text);
-  border-block-end-width: 2px;
-}

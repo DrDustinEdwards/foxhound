@@ -43,10 +43,10 @@
       transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
   }
-  /* The body under a MarketingPageHeader: the same 1100px column and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
+  /* The body under a MarketingPageHeader: the same 1080px container and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
   .fh-mk-body {
     margin-inline: auto;
-    max-width: calc(1100px + 2 * var(--space-7));
+    max-width: 1080px;
     padding-inline: var(--space-5-5);
     padding-bottom: var(--space-9);
   }
@@ -89,9 +89,21 @@
       color: var(--text);
     }
   }
+  .fh-mk-wrap-text {
+    margin-inline: auto;
+    max-width: 760px;
+  }
   .fh-mk-wrap {
     margin-inline: auto;
     max-width: 1100px;
+  }
+  .fh-mk-lede {
+    margin-inline: auto;
+    max-width: 480px;
+  }
+  .fh-mk-column {
+    display: flex;
+    flex-direction: column;
   }
   .fh-section-trail-block .cap-breadcrumb {
     font-size: var(--fs-tiny-5);
@@ -135,111 +147,66 @@
   :where(.fh-contact-list > :not(:last-child)) {
     margin-block: 0 var(--space-2);
   }
+  @media (width >= 40rem) {
+    .fh-mk-cards-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64rem) {
+    .fh-mk-cards-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 40rem) {
+    .fh-mk-cards-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
   .fh-mk-band {
-    padding: var(--space-8) var(--space-5-5);
+    border-top: var(--line-w) solid var(--border-sub);
+    padding: var(--space-9-5) var(--space-5-5);
   }
   @media (width >= 40rem) {
     .fh-mk-band {
       padding-inline: var(--space-7);
     }
   }
+  .fh-mk-band-short {
+    border-top: var(--line-w) solid var(--border-sub);
+    padding: var(--space-9) var(--space-5-5);
+  }
+  @media (width >= 40rem) {
+    .fh-mk-band-short {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-mk-tile-icon {
+    margin-bottom: var(--space-5);
+    display: inline-flex;
+    height: 2.5rem;
+    width: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-m-5);
+    background-color: var(--raised);
+  }
+  .fh-card-lg {
+    --gap: var(--space-6);
+    --pad-card: var(--space-6);
+  }
+  .fh-card-md {
+    --gap: var(--space-5-5);
+  }
+  .fh-card-sm {
+    --gap: var(--space-5);
+    --pad-card: var(--space-5);
+  }
   .fh-cta-button {
     padding-inline: var(--space-6);
     --cap-btn-fs: var(--title-6);
     --cap-btn-h: 3rem;
   }
-  /* A section's heading sits flush left under a heavy rule: the public pages' one section marker. */
-  .fh-mk-ruled {
-    border-top: var(--space-2) solid var(--text);
-    padding-top: var(--space-5);
-  }
-  /* Tables and questions start at the section's left edge, not a cell's padding in. */
-  :is(.fh-mk-ruled, .fh-mk-body) .cap-table :is(th, td):first-child {
-    padding-inline-start: 0;
-  }
-  .fh-mk-ruled .cap-disclosure {
-    --disclosure-summary-pad: var(--space-2) 0;
-    --disclosure-body-pad: 0 0 var(--space-4);
-  }
-  .fh-mk-ruled .cap-ai-sample-action {
-    align-items: flex-start;
-  }
-  /* A ruled section on the grid: its heading in the left columns, its one body beside it. */
-  @media (width >= 64rem) {
-    .fh-mk-split {
-      display: grid;
-      grid-template-columns: minmax(0, 3fr) minmax(0, 8fr);
-      column-gap: var(--space-7);
-      align-items: start;
-    }
-    .fh-mk-split > h2.fh-section {
-      margin-bottom: 0;
-      font-size: var(--title-2-5);
-      line-height: var(--leading-tight);
-    }
-  }
-  /* Rows under a hairline each, the first under the text color: lists that were card grids. */
-  .fh-mk-rows > * {
-    border-bottom: var(--line-w) solid var(--line);
-    padding-block: var(--space-5);
-  }
-  .fh-mk-rows {
-    border-top: var(--line-w) solid var(--text);
-  }
-  /* The whole row is the link's target, and under the pointer or the keyboard it turns to the board's dark ground (board.css). */
-  .fh-index-row {
-    position: relative;
-    display: grid;
-    gap: var(--space-2) var(--space-7);
-    padding-inline: var(--space-4);
-    & > a::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-    }
-    /* A link or button in the closing cell stays above the row's own target. */
-    & > :last-child :is(a, button) {
-      position: relative;
-      z-index: 1;
-    }
-  }
-  @media (width >= 48rem) {
-    .fh-index-row {
-      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) minmax(0, 3fr);
-      align-items: baseline;
-    }
-  }
-  .fh-sched-row {
-    display: grid;
-    align-items: center;
-    min-height: 44px;
-    border-bottom: var(--line-w) solid var(--line);
-  }
-  @media (width >= 48rem) {
-    .fh-sched-row {
-      grid-template-columns: 190px 1fr;
-    }
-  }
-  .fh-sched-head {
-    min-height: 0;
-    border-bottom-color: var(--text);
-    padding-bottom: var(--space-2);
-    font-size: var(--fs-tiny);
-    text-align: center;
-  }
-  .fh-sched-key {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-6);
-    margin-top: var(--space-4);
-    & > span {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-3);
-      --decline: var(--text);
-    }
-  }
-  /* On a phone a public page's table stacks (Capsomer's reflow). Each cell takes the full width from the section's left edge, with a rule between rows: side-by-side half columns squeeze the words. Neither rule changes a table from tablet width up. */
+  /* On a phone a public page's table stacks (Capsomer's reflow). Each cell takes the full width, because side-by-side half columns squeeze the words. */
   :is(.fh-mk-band, .fh-mk-body) .cap-table-wrap[data-reflow] > .cap-table > tbody > tr {
     padding-inline: 0;
   }
@@ -250,66 +217,5 @@
     > tr
     > :is(td, th) {
     grid-column: 1 / -1;
-  }
-  /* A sequence's steps on a phone: one row of even columns, without the joining rules, which push the last step onto a line of its own. */
-  @media (width < 40rem) {
-    .fh-recprev-block-2 .cap-steps-list {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(0, 1fr);
-    }
-    .fh-recprev-block-2 .cap-step::after {
-      content: none;
-    }
-  }
-  /* A table of named things on a phone (.fh-mk-blocks: the products, the plans, a preview's rows): each row is a block, the name and its figure on one line and the rest under it. The column labels leave the screen and stay for a screen reader. In a preview the rest runs on one line, the last cell at the right edge. */
-  @container cap-table (max-width: 639px) {
-    .fh-mk-blocks > .cap-table > tbody > tr {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      padding-block: var(--space-5);
-      & > :is(td, th) {
-        flex: 0 0 100%;
-        padding: 0;
-      }
-      & > :first-child {
-        flex: 0 1 auto;
-      }
-      & > :nth-child(2) {
-        flex: 1 1 0;
-        text-align: end;
-      }
-      /* A cell the row can do without on a phone (Capsomer's data-drop, which its own reflow overrides). */
-      & > [data-drop] {
-        display: none;
-      }
-      & > [data-label]::before {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        margin: 0;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-    }
-    .fh-preview .fh-mk-blocks > .cap-table > tbody > tr {
-      align-items: center;
-      padding-block: var(--space-4);
-      /* The name and the figure fill the first line between them, so the third cell starts the next. */
-      & > :first-child {
-        flex: 1 1 calc(100% - 7rem - var(--space-5));
-      }
-      & > :nth-child(2) {
-        flex: 1 0 7rem;
-      }
-      & > :nth-child(n + 3) {
-        flex: 0 1 auto;
-      }
-      & > :last-child {
-        margin-inline-start: auto;
-      }
-    }
   }
 }

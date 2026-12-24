@@ -84,8 +84,7 @@ export function merchantAccountMenu({
     detail: name ? email : undefined,
     groups: [
       {
-        // The business heads the group only where it says more than the name above it.
-        label: businessName && businessName !== (name || email) ? businessName : undefined,
+        label: businessName ?? undefined,
         links: rows.map((l) => ({ label: l.label, href: l.to, current: l === current })),
       },
       {
@@ -99,12 +98,11 @@ export function merchantAccountMenu({
   };
 }
 
-/** The theme as Foxhound keeps it. The server resolves it (an account's stored choice, else this device's cookie) and <html data-theme> carries it from the first byte; with no choice (null) the attribute is left off and the page follows the system. Capsomer's theme button copies that answer into this browser's memory before it reads it, and saves every switch where Foxhound keeps it: an authenticated merchant's to accounts.theme through /api/theme, so it follows them across devices, anyone else's to the fh_theme cookie. Fire and forget: the page has already switched, so a failed write must not switch it back; the next request reconciles. Spread onto SiteHeader or AdminShell. */
-export function themeMemory(save: "account" | "cookie", initial: Theme | null) {
-  const themeInitial = initial ?? undefined;
+/** The theme as Foxhound keeps it. The server resolves it (an account's stored choice, else this device's cookie) and <html data-theme> carries it from the first byte. Capsomer's theme button copies that answer into this browser's memory before it reads it, and saves every switch where Foxhound keeps it: an authenticated merchant's to accounts.theme through /api/theme, so it follows them across devices, anyone else's to the fh_theme cookie. Fire and forget: the page has already switched, so a failed write must not switch it back; the next request reconciles. Spread onto SiteHeader or AdminShell. */
+export function themeMemory(save: "account" | "cookie", initial: Theme) {
   return save === "account"
-    ? { themeInitial, onThemeSave: saveAccountTheme }
-    : { themeInitial, themeCookie: THEME_COOKIE };
+    ? { themeInitial: initial, onThemeSave: saveAccountTheme }
+    : { themeInitial: initial, themeCookie: THEME_COOKIE };
 }
 
 function saveAccountTheme(theme: Theme): Promise<Response> {

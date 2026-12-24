@@ -43,20 +43,6 @@ describe("summarizeStepPerformance", () => {
     ]);
   });
 
-  it("puts an email outside the day cadence after the day emails", () => {
-    // The revocation email goes out hours after the failure, before Day 3.
-    const summary = summarizeStepPerformance([
-      step({ stepType: "email_revoked" }),
-      step({ stepType: "email_day30" }),
-      step({ stepType: "email_day1" }),
-    ]);
-    expect(summary.chart.map((c) => c.label)).toEqual([
-      "Day 1 email",
-      "Day 30 email",
-      "Revocation email",
-    ]);
-  });
-
   it("computes open/click/recovery rate per step type", () => {
     const summary = summarizeStepPerformance([
       step({

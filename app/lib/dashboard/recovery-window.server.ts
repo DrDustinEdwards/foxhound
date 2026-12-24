@@ -3,20 +3,12 @@ import type { Db } from "~/db";
 import { DAY_MS, DECLINE_CATEGORIES, type DeclineCategory, HOUR_MS } from "~/lib/constants";
 import { isCardExpiringSoon } from "~/lib/recovery/expiring-card";
 import { listActiveFailedPayments, type FailedPaymentRow } from "~/lib/recovery/queries.server";
-import {
-  listExpiringCardAlerts,
-  listStepsForFailedPayments,
-} from "~/lib/recovery/step-queries.server";
-import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
-import { heldReason } from "~/lib/recovery/held-reason.server";
-import { formatStepType } from "~/lib/recovery/labels";
+import { listExpiringCardAlerts } from "~/lib/recovery/step-queries.server";
 import {
   countActiveWinbacks,
   countFailuresByCustomer,
   getConnectionSummary,
   getMostRecentRecoveryAt,
-  listAttributedRecoveredSince,
-  listBillableRecoveredForRoi,
   listExecutedEmailSteps,
   listFailuresWithOutcome,
   listRecentFailedPayments,
@@ -44,7 +36,6 @@ import {
   SPARKLINE_TRAILING_DAYS,
   type WebhookHealth,
 } from "./recovery-window";
-import { paymentStepSummary, roiColumn, type PaymentStepSummary } from "./recovery-dashboard";
 import { percent } from "capsomer/behavior/meter";
 
 export const UPCOMING_STEPS_WINDOW_MS = 48 * HOUR_MS;
@@ -283,35 +274,4 @@ export async function getRecoveryDashboardWindow(
       currency: r.currency,
     })),
   };
-}
-
-/** The revenue block's figures: this month is every attributed recovery since the 1st (UTC), matured or not; all time is what Foxhound bills (matured). */
-export async function getRecoveryRoi(db: Db, accountId: string, nowMs: number) {
-  const [thisMonth, allTime] = await Promise.all([
-    listAttributedRecoveredSince(db, accountId, startOfUtcMonthMs(nowMs)),
-    listBillableRecoveredForRoi(db, accountId, nowMs, null),
-  ]);
-  return { thisMonth: roiColumn(thisMonth), allTime: roiColumn(allTime) };
-}
-
-/** The Steps column of the failed-payments table: each payment's steps done, total, next step and held note. */
-export async function getPaymentStepSummaries(
-  db: Db,
-  accountId: string,
-  payments: readonly FailedPaymentRow[],
-): Promise<Record<string, PaymentStepSummary>> {
-  const stepRows = await listStepsForFailedPayments(
-    db,
-    accountId,
-    payments.map((p) => p.id),
-  );
-  const summaries: Record<string, PaymentStepSummary> = {};
-  for (const p of payments) {
-    const stepsOf = stepRows.filter((s) => s.failedPaymentId === p.id);
-    summaries[p.id] = {
-      ...paymentStepSummary(stepsOf, formatStepType),
-      heldNote: heldReason(p, stepsOf),
-    };
-  }
-  return summaries;
 }

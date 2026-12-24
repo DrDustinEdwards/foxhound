@@ -3,6 +3,7 @@ import { ButtonLink } from "capsomer/react/link";
 import {
   Outlet,
   useLocation,
+  useMatches,
   useNavigate,
   useNavigation,
   useRouteLoaderData,
@@ -40,8 +41,6 @@ import "capsomer/button.css";
 import "capsomer/route-splash.css";
 import "capsomer/time.css";
 import "~/app-pages.css";
-import "~/app-look.css";
-import "~/flat-status.css";
 import "~/app-console.css";
 import "~/app-audit-disputes.css";
 import "~/app-intelligence.css";
@@ -69,6 +68,7 @@ import { appShellMiddleware } from "~/lib/auth/guards";
 import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
 import { IMPERSONATION_STOP_PATH } from "~/lib/admin/impersonation.server";
 import { authContext } from "~/lib/auth/context";
+import { adminPageName as routePageName } from "~/lib/admin/page";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { errorDetails } from "~/lib/errors/boundary-message";
@@ -81,8 +81,9 @@ import {
   type ProductKey,
   type ProductNavLink,
 } from "~/lib/nav/manifest";
+import { DEFAULT_THEME } from "~/lib/theme";
 import { resolveThemeForRequest } from "~/lib/theme.server";
-import { ReadAtContext, useReadAt } from "~/lib/use-read-at";
+import { useReadAt } from "~/lib/use-read-at";
 
 import { noindexHeader } from "~/lib/seo/noindex";
 
@@ -146,7 +147,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     theme,
     nav,
     userName: auth.userName,
-    // When this page's data was read, for a page head's "Updated ..." line (ConsolePage), shown once the data is a minute old.
+    // When this page's data was read, for the page bar's "Updated ..." line.
     readAt: Date.now(),
   };
 }
@@ -174,6 +175,12 @@ function icon(href: string) {
   return <Icon d={ICONS[href] ?? iconOverview} className="cap-admin-icon" />;
 }
 
+// A product's pages, or the product itself when it has one page.
+function productPages(key: ProductKey): ProductNavLink[] {
+  const product = PRODUCT_MANIFEST[key];
+  return product.links.length > 0 ? product.links : [{ label: "Overview", to: product.href }];
+}
+
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const {
     accountName,
@@ -195,9 +202,12 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   // Capsomer decides when to show the loading state (never during the revalidation after a post), and the app names the paths.
   const splash = shouldShowRouteSplash(useNavigation(), isSplashPath);
 
-  // The menu: the product's pages; on a settings page, the settings list under a row back to the product. A one-page product (Console, Disputes) has no menu: the product switcher already names it, so the page takes the full width. On another platform page (billing, help) the product is the last one you visited, as the switcher already says.
-  const pages = activeProduct.links;
-  const currentPage = nav.isPlatformPage ? undefined : currentRow(pathname, pages);
+  // The menu: the product you are in and its pages; on a settings page, the settings list under a row back to the product. On another platform page (billing, help) the product is the last one you visited, as the switcher already says.
+  const pages = productPages(nav.activeProductKey);
+  // A one-page product (Disputes) marks its one row on every page under it.
+  const currentPage = nav.isPlatformPage
+    ? undefined
+    : (currentRow(pathname, pages) ?? (pages.length === 1 ? pages[0] : undefined));
   const inSettings = isOn(pathname, "/settings");
   const menu: AdminEntry[] = inSettings
     ? [
@@ -235,6 +245,20 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         icon: icon(l.to),
         current: l === currentPage,
       }));
+
+  // The page bar's name: the page you are on, said once. A page that sits under
+  // a menu row without being that row's page (one dispute, under Disputes)
+  // names itself in its route's handle.page.
+  const platformPage = currentRow(pathname, PLATFORM_LINKS);
+  const pageName =
+    routePageName(useMatches()) ??
+    (currentPage
+      ? currentPage.label === "Overview"
+        ? `${activeProduct.label} overview`
+        : currentPage.label
+      : nav.isPlatformPage
+        ? (platformPage?.label ?? "Foxhound")
+        : activeProduct.label);
 
   // The phone's bottom bar: every product then Billing and Settings, up to Capsomer's five.
   const tabLinks: Array<ProductNavLink & { product?: ProductKey }> = [
@@ -293,11 +317,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const currentAccountRow = currentRow(pathname, accountRows);
 
   return (
-    <div
-      className={`fh-cap fh-app${menu.length === 0 ? " fh-app-solo" : ""}`}
-      data-cap-site="foxhound"
-      data-family="amber"
-    >
+    <div className="fh-cap fh-app" data-cap-site="foxhound" data-family="amber">
       <AdminShell
         variant="user"
         // The app's name, for the logo and the phone sheet's heading; the browser title stays each route's own meta title.
@@ -306,14 +326,25 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         nav={menu}
         navLabel={activeProduct.label}
         tabs={tabs}
+        page={pageName}
         prefKey="foxhound-app"
         logo={headerLogo()}
         band="dark"
         switchers={business ? [business, products] : [products]}
         themePrefKey={THEME_PREF_KEY}
-        // The demo saves nothing to an account, so a choice made in it goes to the cookie.
-        {...themeMemory(isDemo ? "cookie" : "account", theme)}
+        {...themeMemory("account", theme)}
         renderLink={renderHeaderLink}
+        updated={{ at: readAt }}
+        status={
+          <>
+            <span className="fh-app-page-name">{pageName}</span>
+            {isDemo ? (
+              <span className="fh-demo-badge fh-mono fh-tiny fh-semibold fh-brand fh-caps">
+                Demo
+              </span>
+            ) : null}
+          </>
+        }
         onHelp={() => void navigate("/help")}
         account={{
           name: userName || email,
@@ -344,7 +375,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   </ButtonLink>
                 )}
                 <ButtonLink href="/demo/exit" size="sm">
-                  Exit demo
+                  {demoSignedIn ? "Exit demo, return to your account" : "Exit demo"}
                 </ButtonLink>
               </>
             }
@@ -359,13 +390,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         ) : null}
         {/* Exactly one <main> on every app page: the shell's own (#cap-main, the skip link's target). The splash replaces only the page, so the header, menu and footer stay put. */}
         <div className="fh-app-page">
-          {splash ? (
-            <RouteSplash mark={{ src: "/icon-512.png", alt: "Foxhound" }} />
-          ) : (
-            <ReadAtContext value={readAt}>
-              <Outlet />
-            </ReadAtContext>
-          )}
+          {splash ? <RouteSplash mark={{ src: "/icon-512.png", alt: "Foxhound" }} /> : <Outlet />}
         </div>
         <Footer variant="app" />
       </AdminShell>
@@ -375,7 +400,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
 // This does NOT catch appShellMiddleware's own throws (the demo read-only guard's 405): middleware runs before this layout's loader, so there is no rendered layout to attach to and root.tsx's ErrorBoundary (no header at all) catches it. It DOES catch an error thrown in a child route's loader or action after the middleware succeeded, which root.tsx's bare boundary would render for, discarding the account name, nav and context this layout resolved. Renders a minimal, self-contained header with no loaderData dependency, since the layout's own loader may or may not have succeeded. Same message selection as root.tsx, so a thrown data(message, {status}) still reads as its own message.
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const rootTheme = useRouteLoaderData<typeof rootLoader>("root")?.theme ?? null;
+  const rootTheme = useRouteLoaderData<typeof rootLoader>("root")?.theme ?? DEFAULT_THEME;
 
   // Capsomer's error page (its failed Empty), as the root boundary draws it (app/root.tsx), under the shell's header.
   return (

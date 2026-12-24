@@ -13,15 +13,8 @@ import {
 } from "~/lib/constants";
 import { STRIPE_AUDIT_SCOPE } from "~/lib/stripe/constants";
 import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
-import {
-  CARD_DATA_LINE,
-  DISCONNECT_LINE,
-  STRIPE_WRITES,
-  STRIPE_WRITES_LIMITS,
-  SUBPROCESSORS,
-  OPERATOR_LINE,
-} from "~/lib/marketing/trust-copy";
-import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { STRIPE_WRITES, STRIPE_WRITES_LIMITS, SUBPROCESSORS } from "~/lib/marketing/trust-copy";
+import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 
@@ -78,10 +71,10 @@ const SECTIONS: LegalSection[] = [
     title: "CARD DATA",
     body: (
       <p>
-        {CARD_DATA_LINE} For a card Foxhound watches, it keeps the brand, last four digits and
-        expiry month and year. When a customer updates a card through a Foxhound link, the page
-        collects nothing: it hands off to Stripe and Foxhound learns only that the payment method
-        changed.
+        The full card number and CVC are entered on Stripe and never reach Foxhound. For a card
+        Foxhound watches, it keeps the brand, last four digits and expiry month and year. When a
+        customer updates a card through a Foxhound link, the page collects nothing: it hands off to
+        Stripe and Foxhound learns only that the payment method changed.
       </p>
     ),
   },
@@ -157,8 +150,8 @@ const SECTIONS: LegalSection[] = [
           data past those windows rather than leaving it to accumulate.
         </p>
         <p>
-          {DISCONNECT_LINE} Canceling the account removes it. Neither waives fees already earned on
-          recoveries Foxhound attributed.
+          Disconnecting Stripe stops recovery work on that account immediately. Canceling the
+          account removes it. Neither waives fees already earned on recoveries Foxhound attributed.
         </p>
       </>
     ),
@@ -188,7 +181,10 @@ const SECTIONS: LegalSection[] = [
     title: "WHO OPERATES FOXHOUND",
     body: (
       <>
-        <p>{OPERATOR_LINE}</p>
+        <p>
+          Foxhound is operated by {LEGAL_NAME}, a {GOVERNING_LAW_JURISDICTION} limited liability
+          company.
+        </p>
         <p>
           Foxhound holds no third-party security certification. Nothing here is an audit,
           attestation or compliance claim, and none will appear on this page until an assessor has

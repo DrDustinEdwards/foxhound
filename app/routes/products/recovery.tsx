@@ -1,6 +1,5 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
-import { RecoverySampleReceipt } from "~/components/hero-receipts";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
 import {
   CategorySequencePreview,
@@ -18,7 +17,7 @@ import {
   RECOVERY_SECTION_LABEL,
   RECOVERY_STEPS,
 } from "~/lib/marketing/recovery-copy";
-import { getRecoveryPreview } from "~/lib/marketing/recovery-preview.server";
+import { recoveryPreviewFor } from "~/lib/marketing/recovery-preview.server";
 import { siteUrl } from "~/lib/seo/jsonld";
 import { productMeta } from "~/lib/marketing/product-meta";
 
@@ -28,15 +27,15 @@ import "~/products.css";
 // draws no table, so the stylesheet loads here rather than with the module.
 import "capsomer/table.css";
 
-// The Recovery spoke, in order: the hero, How it works, three feature blocks (the schedule chart; the dashboard; the payments table), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/recovery-copy.ts). The previews draw the demo account's rows as its dashboard reads them, never a merchant's (lib/marketing/recovery-preview.server.ts). The path is /product/recovery.
+// The Recovery spoke, in order: the hero, How it works, three feature blocks (the category sequences; the dashboard, lifted; the payments table, tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/recovery-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/recovery-preview.server.ts). The path is /product/recovery.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Recovery", RECOVERY_META_DESCRIPTION);
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
+export function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  return { siteUrl: siteUrl(env), preview: await getRecoveryPreview(env, Date.now()) };
+  return { siteUrl: siteUrl(env), preview: recoveryPreviewFor(Date.now()) };
 }
 
 export default function RecoveryProductPage({ loaderData }: Route.ComponentProps) {
@@ -46,7 +45,7 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
   return (
     <ProductPage
       spoke="recovery"
-      hero={{ ...RECOVERY_HERO, aside: <RecoverySampleReceipt /> }}
+      hero={RECOVERY_HERO}
       steps={RECOVERY_STEPS}
       sectionLabel={RECOVERY_SECTION_LABEL}
       blocks={[
@@ -67,11 +66,13 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
           title: dashboard.title,
           body: dashboard.body,
           ui: <DashboardPreview preview={preview} />,
+          lifted: true,
         },
         {
           title: payments.title,
           body: payments.body,
           ui: <PaymentsPreview preview={preview} />,
+          tallLabel: "Failed payments preview",
         },
       ]}
       pricing={RECOVERY_PRICING}
@@ -82,6 +83,4 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
   );
 }
 
-// Five minutes at the edge and nothing stale after it: the previews are the demo's figures, which move with the clock and
-// with the daily reseed, so a copy stored for the usual day would disagree with the demo it links to.
-export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });
+export const headers = () => publicPageHeaders();

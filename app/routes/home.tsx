@@ -1,38 +1,37 @@
 import { pageMeta } from "~/lib/seo/meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import "capsomer/panel.css";
+import "capsomer/status.css";
 import "capsomer/button.css";
 import "capsomer/disclosure.css";
-
+import "capsomer/source-line.css";
+// Capsomer's tokens and the amber family (capbase layer), which every part on this page reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 import { AwayLink, Link, ButtonLink } from "capsomer/react/link";
+import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
+import "capsomer/cta-band.css";
 import "capsomer/hero.css";
-import { DECLINE_PICK_ID, EmailSamples } from "~/components/email-samples";
-import { PaymentBoard } from "~/components/payment-board";
-import { ScheduleChart } from "~/components/schedule-chart";
-import { IndexRows, PricePlate } from "~/components/index-rows";
+import { EmailSamples } from "~/components/email-samples";
+import { CARD, ConnectStripeAction } from "~/components/marketing-card";
+import { RecoveryQueueDemo } from "~/components/recovery-queue-demo";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
 import { getDb } from "~/db";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { getFeaturedPost, listLivePosts } from "~/lib/blog/queries.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { BLOG_STRIP_SIZE, blogStripCards } from "~/lib/marketing/blog-strip";
-import { EXPIRED_RETRY_DAY, SAMPLE_PAYMENT } from "~/lib/marketing/receipt-samples";
+import { blogStripCards } from "~/lib/marketing/blog-strip";
 import {
   BILLING_FAQ_QUESTION,
   FAQS,
   HERO_LEAD,
   HOME_META_DESCRIPTION,
   HOME_TITLE,
+  MATURITY_DAYS,
+  PRODUCT_CARDS,
+  RECOVERY_FEE,
 } from "~/lib/marketing/home-copy";
 import { PRODUCT_ORDER, PRODUCTS } from "~/lib/marketing/products";
-import {
-  CARD_DATA_LINE,
-  DISCONNECT_LINE,
-  EVIDENCE_APPROVAL_LINE,
-  OPERATOR_LINE,
-  STRIPE_WRITES_LIMITS,
-} from "~/lib/marketing/trust-copy";
 import {
   organizationJsonLd,
   siteUrl,
@@ -41,13 +40,18 @@ import {
   websiteJsonLd,
 } from "~/lib/seo/jsonld";
 import type { Route } from "./+types/home";
-import { Arrow, BILLING_ANSWER, H2 } from "~/components/home-parts";
+import {
+  Arrow,
+  HOW_IT_WORKS,
+  BILLING_ANSWER,
+  H2,
+  HomeBlogStrip,
+  HomeComparison,
+  HomeStats,
+} from "~/components/home-parts";
 import "~/home.css";
 
-// The marketing home page, in order: the hero and its board of six sample payments, each decline type's schedule, the
-// email a customer gets, the price, what Foxhound can do in a Stripe account, the questions and the closing sign. One
-// sample payment, the board's first row, runs through them: its ringed stop on the chart, its email and its fee. Copy,
-// and every number in it read from the engine, is in lib/marketing/home-copy.ts.
+// The marketing home page, in order: the hero, the stats, the comparison, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // JSON-LD: Organization, SoftwareApplication, the Speakable WebPage and the WebSite. Every URL comes from the loader's siteUrl.
@@ -64,14 +68,14 @@ export function meta({ loaderData }: Route.MetaArgs) {
       softwareApplicationJsonLd(url),
       speakableWebPageJsonLd(url, {
         path: "/",
-        selectors: [".speakable-hero", ".speakable-schedule", ".speakable-faq"],
+        selectors: [".speakable-hero", ".speakable-how-it-works", ".speakable-faq"],
       }),
       websiteJsonLd(url),
     ],
   );
 }
 
-// The blog list: the featured post first, then the most recent that are not it, five in all, so it ends level with the questions beside it. Trimmed-column queries, never the full-body select.
+// The blog strip: the featured post first, then the two most recent that are not it, or the three most recent when nothing is featured. Trimmed-column queries, never the full-body select.
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   // The blog strip is the page's only database read. A D1 error drops the
@@ -79,10 +83,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   let blogPosts: Awaited<ReturnType<typeof listLivePosts>> = [];
   try {
     const db = getDb(env);
-    const [featured, latest] = await Promise.all([
-      getFeaturedPost(db),
-      listLivePosts(db, BLOG_STRIP_SIZE),
-    ]);
+    const [featured, latest] = await Promise.all([getFeaturedPost(db), listLivePosts(db, 5)]);
     blogPosts = blogStripCards(featured, latest);
   } catch (err) {
     console.error("home blog strip read failed", err);
@@ -90,38 +91,34 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { siteUrl: siteUrl(env), blogPosts };
 }
 
-// What a merchant asks before granting access, in /security's own sentences (lib/marketing/trust-copy.ts).
-const STRIPE_ACCESS: [string, React.ReactNode][] = [
-  [
-    "What it never does",
-    <>
-      Foxhound {STRIPE_WRITES_LIMITS}. <Link to="/security">Every write it makes</Link> is on the
-      security page.
-    </>,
-  ],
-  ["Card numbers", CARD_DATA_LINE],
-  [
-    "Dispute evidence",
-    <>
-      {EVIDENCE_APPROVAL_LINE} <Link to="/product/disputes">See a drafted example</Link>.
-    </>,
-  ],
-  ["Leaving", DISCONNECT_LINE],
-  ["Who runs it", OPERATOR_LINE],
-];
-
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { blogPosts } = loaderData;
 
   return (
     // Capsomer's amber family with Foxhound's neutrals.
-    <div className="fh-cap fh-home" data-cap-site="foxhound" data-family="amber">
+    <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
+      {/* 1. Hero */}
       <div className="fh-home-band speakable-hero">
         <div className="fh-mk-wrap">
           <Hero
             className="fh-home-hero"
-            title={<>Recover failed Stripe payments. Pay nothing until you do.</>}
-            lead={HERO_LEAD}
+            title={
+              <>
+                You pay when
+                <br />
+                you recover.
+                <br />
+                <span className="fh-brand">Not before.</span>
+              </>
+            }
+            lead={
+              <>
+                {HERO_LEAD} <span className="fh-mono fh-text">{RECOVERY_FEE}</span> of what Foxhound
+                recovers. Anything Stripe would have recovered on its own is free. Nothing until you
+                have held the money for <span className="fh-mono fh-text">{MATURITY_DAYS}</span>{" "}
+                days.
+              </>
+            }
             actions={
               <div className="fh-density" data-density="comfortable">
                 <ButtonLink
@@ -133,193 +130,173 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 >
                   Install from Stripe
                 </ButtonLink>
-                <Link to="/demos" className="fh-home-demo fh-semibold">
-                  Try the demo
-                </Link>
-                <p className="fh-home-market fh-caption">
-                  <AwayLink href={STRIPE_APP_LISTING_URL}>On the Stripe App Marketplace</AwayLink>.
-                  No sign-up for the demo.
-                </p>
+                <ButtonLink to="/audit" variant="secondary" size="lg">
+                  Run your free audit
+                </ButtonLink>
               </div>
             }
-            aside={<PaymentBoard />}
+            aside={<RecoveryQueueDemo />}
           />
+
+          <p className="fh-home-block-3 fh-center">
+            <AwayLink href={STRIPE_APP_LISTING_URL} className="fh-home-link-2 fh-mono fh-caption">
+              On the Stripe App Marketplace
+            </AwayLink>
+          </p>
         </div>
       </div>
 
-      <section className="fh-mk-band speakable-schedule">
-        <div className="fh-mk-wrap fh-home-sec">
-          <div className="fh-home-head">
-            <h2 className={H2}>What Foxhound does after each kind of decline</h2>
-            <p className="fh-copy fh-soft">
-              Foxhound sorts every failed payment into one of six decline types. Each type has its
-              own schedule of card retries and customer emails.
-            </p>
-          </div>
-          <div className="fh-home-body">
-            <div className="fh-board fh-board-pad">
-              <ScheduleChart
-                pick={DECLINE_PICK_ID}
-                ring={{ category: SAMPLE_PAYMENT.category, hours: SAMPLE_PAYMENT.wonAtHours }}
-              />
+      {/* Stats: the problem */}
+      <HomeStats />
+
+      {/* Stripe plus Foxhound */}
+      <HomeComparison />
+
+      {/* How it works */}
+      <section className="fh-mk-band-short speakable-how-it-works">
+        <div className="fh-mk-wrap">
+          <div>
+            <div className="fh-mb-8 fh-center">
+              <h2 className={H2}>How it works</h2>
             </div>
-            <p className="fh-home-thread fh-small fh-soft">
-              The <b>{SAMPLE_PAYMENT.amount}</b> soft decline at the top of the page was paid by its
-              day {SAMPLE_PAYMENT.wonOnDay} retry. An expired card is retried on day{" "}
-              {EXPIRED_RETRY_DAY} only if the card has been updated. Pick a row to read its email,
-              or a stop to see what it is.
-            </p>
+          </div>
+          <div className="cap-panel">
+            <div className="cap-panel-body" data-flush>
+              <div className="fh-home-grid-5">
+                {HOW_IT_WORKS.map((s, i) => (
+                  <div
+                    key={s.title}
+                    className={`fh-home-block-10 ${i < 2 ? "fh-home-step-ruled" : ""}`}
+                  >
+                    <div className="fh-mb-3 fh-body fh-medium fh-text">{s.title}</div>
+                    <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="fh-mk-band" id="email">
-        <div className="fh-mk-wrap fh-home-sec">
-          <div className="fh-home-head">
-            <h2 className={H2}>The email your customer gets</h2>
-            <p className="fh-copy fh-soft">
-              Each decline type gets its own wording. Foxhound&apos;s AI writes every email when it
-              is sent, for that customer, in the voice you set.
-            </p>
+      {/* Calculator */}
+      <section className="fh-home-band-2">
+        <div className="fh-mk-wrap">
+          <div>
+            <div className="fh-mb-7-5 fh-center">
+              <h2 className={H2}>What failed payments cost you</h2>
+            </div>
           </div>
-          <div className="fh-home-body">
-            <EmailSamples />
-          </div>
-        </div>
-      </section>
-
-      <section id="products" className="fh-mk-band">
-        <div className="fh-mk-wrap fh-home-sec">
-          <div className="fh-home-head">
-            <h2 className={H2}>You pay when you recover. Not before.</h2>
-            <p className="fh-copy fh-soft">
-              Nothing until Foxhound brings money back, and nothing for what Stripe would have
-              recovered on its own.
-            </p>
-          </div>
-          <div className="fh-home-body">
-            <IndexRows
-              rows={PRODUCT_ORDER.map((key) => ({
-                to: PRODUCTS[key].href,
-                title: PRODUCTS[key].name,
-                text: PRODUCTS[key].description,
-                end: <PricePlate product={key} />,
-              }))}
-            />
-            <p className="fh-home-thread fh-small fh-soft">
-              On the <b>{SAMPLE_PAYMENT.amount}</b> payment: <b>{SAMPLE_PAYMENT.fee}</b> to Foxhound
-              and <b>{SAMPLE_PAYMENT.keep}</b> to you, billed once it has stayed paid for{" "}
-              {SAMPLE_PAYMENT.holdDays} days.
-            </p>
-          </div>
-          <div className="fh-home-wide">
+          <div className="fh-home-wrap-2">
             <RecoveryCalculator />
           </div>
         </div>
       </section>
 
-      <section className="fh-mk-band">
-        <div className="fh-mk-wrap fh-home-sec">
-          <div className="fh-home-head">
-            <h2 className={H2}>What Foxhound can do in your Stripe account</h2>
-            <p className="fh-copy fh-soft">
-              It runs inside your Stripe Dashboard. Open an invoice and the recovery steps are
-              beside it.
-            </p>
-            <img
-              className="fh-board fh-home-shot"
-              src="/home/stripe-panel.webp"
-              width={426}
-              height={404}
-              loading="lazy"
-              decoding="async"
-              alt="The Foxhound panel in the Stripe Dashboard, listing a failed payment and each recovery step with its date"
-            />
-          </div>
-          <div className="fh-home-body">
-            <dl className="fh-mk-rows">
-              {STRIPE_ACCESS.map(([term, text]) => (
-                <div key={term} className="fh-home-fact">
-                  <dt className="fh-body fh-medium fh-text">{term}</dt>
-                  <dd className="fh-home-text-3 fh-copy fh-soft">{text}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-      </section>
-
-      <section className="fh-mk-band speakable-faq">
-        <div className="fh-mk-wrap fh-home-ask" data-posts={blogPosts.length > 0 ? "" : undefined}>
+      <section id="products" className="fh-home-band-4">
+        <div className="fh-mk-wrap">
           <div>
-            <h2 className={H2}>Questions</h2>
-            <div className="fh-home-faqs">
-              {FAQS.map((faq) => (
-                <details
-                  key={faq.question}
-                  className="cap-disclosure"
-                  data-variant="accordion"
-                  name="home-faq"
-                >
-                  <summary>{faq.question}</summary>
-                  <div className="cap-disclosure-body">
-                    <p className="fh-mk-measure fh-copy fh-soft">
-                      {faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer}
-                    </p>
-                  </div>
-                </details>
-              ))}
+            <div className="fh-mb-8 fh-center">
+              <h2 className={H2}>Products</h2>
             </div>
           </div>
-          {blogPosts.length > 0 ? (
-            <div>
-              <h2 className={H2}>From the blog</h2>
-              <ul role="list" className="fh-mk-rows">
-                {blogPosts.map((post) => (
-                  <li key={post.slug}>
-                    <Link to={`/blog/${post.slug}`} className="fh-item-title fh-medium">
-                      {post.title}
-                    </Link>
-                  </li>
-                ))}
-                <li>
-                  <Link to="/blog" className="fh-hover-group fh-small">
-                    All articles <Arrow />
+          <div className="fh-mk-cards-4">
+            {PRODUCT_ORDER.map((key) => {
+              const card = PRODUCT_CARDS[key];
+              return (
+                <div key={key} className="fh-home-grid-3">
+                  <Link to={PRODUCTS[key].href} className={CARD}>
+                    <div className="cap-panel-body">
+                      <div>
+                        <div className="fh-mb-2-5 fh-body fh-medium fh-text">
+                          {PRODUCTS[key].name}
+                        </div>
+                        <p className="fh-home-text-5 fh-small fh-soft">{card.description}</p>
+                        <div className="fh-mono fh-small fh-brand">{card.price}</div>
+                      </div>
+                    </div>
                   </Link>
-                </li>
-              </ul>
-            </div>
-          ) : null}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
+      {/* Email generator */}
       <section className="fh-mk-band">
         <div className="fh-mk-wrap">
-          <div className="fh-home-sign">
-            <span className="fh-home-sign-arrow" aria-hidden="true">
-              <Arrow />
-            </span>
-            <div>
-              <h2 className="fh-section fh-semibold">Recover your failed payments</h2>
-              <p className="fh-body fh-relaxed">
-                Install Foxhound from the Stripe App Marketplace. There is no monthly fee, and
-                disconnecting Stripe stops it.
-              </p>
+          <div>
+            <div className="fh-mb-7-5 fh-center">
+              {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
+              <h2 className={H2}>What a Foxhound recovery email looks like</h2>
             </div>
-            <div className="fh-density" data-density="comfortable">
-              <ButtonLink
-                href={STRIPE_APP_LISTING_URL}
-                away
-                className="fh-semibold"
-                variant="primary"
-                size="lg"
-              >
-                Install from Stripe
-              </ButtonLink>
-            </div>
+          </div>
+          <div className="fh-home-wrap-2">
+            <EmailSamples />
           </div>
         </div>
       </section>
+
+      <section className="fh-mk-band-short speakable-faq">
+        <div className="fh-mk-wrap-text">
+          <div>
+            <div className="fh-mb-8 fh-center">
+              <h2 className={H2}>Common questions</h2>
+            </div>
+          </div>
+          <ul className="cap-stack" data-gap="4">
+            {FAQS.map((faq) => (
+              <li key={faq.question}>
+                <div>
+                  <details
+                    className="fh-home-block-13 cap-disclosure"
+                    data-variant="card"
+                    name="home-faq"
+                  >
+                    <summary>{faq.question}</summary>
+                    <div className="cap-disclosure-body">
+                      <p className="fh-home-text-6 fh-copy fh-soft">
+                        {faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer}
+                      </p>
+                    </div>
+                  </details>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* From the blog: featured first, then the two latest, each a Capsomer panel with a tag, and the title. */}
+      <HomeBlogStrip blogPosts={blogPosts} />
+
+      <CtaBand
+        quiet
+        className="fh-closing-band fh-closing-home"
+        title="Recover your failed payments"
+        actions={
+          <>
+            <ConnectStripeAction />
+            <Link
+              to="/demos/recovery"
+              rel="nofollow"
+              className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
+            >
+              View Recovery demo <Arrow />
+            </Link>
+            <Link
+              to="/demos/disputes"
+              rel="nofollow"
+              className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
+            >
+              View Disputes demo <Arrow />
+            </Link>
+          </>
+        }
+      >
+        Install the Foxhound app from Stripe and it starts on your next failed payment or dispute.
+        No setup fee, no card.
+      </CtaBand>
     </div>
   );
 }

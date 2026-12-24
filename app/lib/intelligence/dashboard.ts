@@ -188,6 +188,11 @@ export function movementAlt(points: readonly MovementWeek[], currency: string): 
   );
 }
 
+export function planAlt(rows: readonly PlanRow[], currency: string): string {
+  if (rows.length === 0) return "MRR by plan: no plans with MRR.";
+  return `MRR by plan, largest first: ${rows.map((r) => `${r.plan} ${formatMoneyShort(r.mrrCents, currency)}`).join(", ")}.`;
+}
+
 /** One day's customer count in each health band. */
 export interface HealthDay {
   date: string;
