@@ -10,10 +10,10 @@ import { AwayLink, Link, ButtonLink } from "capsomer/react/link";
 import { Hero } from "capsomer/react/hero";
 import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
+import { HeroReceipts } from "~/components/hero-receipts";
 import { ConnectStripeAction } from "~/components/marketing-card";
 import { ScheduleChart } from "~/components/schedule-chart";
-import { Table } from "capsomer/react/table";
-import "capsomer/table.css";
+import { IndexRows, PricePlate } from "~/components/index-rows";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
 import { getDb } from "~/db";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
@@ -128,17 +128,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 </p>
               </div>
             }
-            aside={
-              <div className="fh-mk-ruled">
-                <h2 className="fh-mb-4 fh-body fh-semibold fh-text">
-                  What Foxhound does after each kind of decline
-                </h2>
-                <ScheduleChart />
-              </div>
-            }
+            aside={<HeroReceipts />}
           />
         </div>
       </div>
+
+      <section className="fh-mk-band">
+        <div className="fh-mk-wrap">
+          <h2 className={H2}>What Foxhound does after each kind of decline</h2>
+          <div className="fh-board fh-board-pad">
+            <ScheduleChart />
+          </div>
+        </div>
+      </section>
 
       <HomeStats />
 
@@ -168,37 +170,14 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section id="products" className="fh-mk-band">
         <div className="fh-mk-wrap fh-mk-ruled fh-mk-split">
           <h2 className={H2}>Products</h2>
-          <Table
-            caption="Foxhound's products and prices"
-            captionHidden
-            reflow
-            className="fh-mk-blocks"
-          >
-            <thead>
-              <tr>
-                <th scope="col">Product</th>
-                <th scope="col">Price</th>
-                <th scope="col">What it does</th>
-              </tr>
-            </thead>
-            <tbody>
-              {PRODUCT_ORDER.map((key) => (
-                <tr key={key}>
-                  <td data-label="Product">
-                    <Link to={PRODUCTS[key].href} className="fh-item-title fh-semibold">
-                      {PRODUCTS[key].name}
-                    </Link>
-                  </td>
-                  <td data-label="Price">
-                    <span className="fh-small fh-text">{PRODUCT_CARDS[key].price}</span>
-                  </td>
-                  <td data-label="What it does">
-                    <span className="fh-small fh-soft">{PRODUCT_CARDS[key].description}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <IndexRows
+            rows={PRODUCT_ORDER.map((key) => ({
+              to: PRODUCTS[key].href,
+              title: PRODUCTS[key].name,
+              text: PRODUCT_CARDS[key].description,
+              end: <PricePlate product={key} />,
+            }))}
+          />
         </div>
       </section>
 

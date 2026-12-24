@@ -28,6 +28,7 @@ import "~/site-header.css";
 
 import type { Route } from "./+types/index";
 import "~/blog-index.css";
+import "~/board.css";
 
 // A featured-post hero, four curated topic sections in order with label, description and See all, and a "latest" strip of non-featured posts (1080px header, 1280px bands). Post cards are the panel, the tag is the outline pill, Read the guide the primary button; every text link is a 24px target. A section renders whenever any of its curated slugs resolve and shows only when a published post carries its tag, from getPublishedTagSet (the one derivation llms.txt and the archive read), so See all never leads to an empty or missing tag page; the posts.length > 0 floor keeps a zero-card section from rendering.
 
@@ -116,8 +117,8 @@ function BlogHero({
   cover: Route.ComponentProps["loaderData"]["cover"];
 }) {
   return (
-    <section>
-      <div className="fh-blog-grid" data-cover={cover ? "" : undefined}>
+    <section className="fh-blog-feature">
+      <div className="fh-board fh-blog-grid" data-cover={cover ? "" : undefined}>
         <div>
           <h2 className="fh-blog-title fh-bold fh-text">
             <Link to={`/blog/${post.slug}`} className="fh-blog-link-3 fh-text">

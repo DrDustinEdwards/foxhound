@@ -1,0 +1,237 @@
+/* The board: the dark ground Foxhound's instruments are drawn on (a payment's receipt, the schedule chart, the calculator's result, the featured post). It is dark in both themes: app.css sets the dark values of every token its parts read, beside the header band's. In the site layer (app.css). */
+@layer site {
+  .fh-board,
+  .fh-index-row:is(:hover, :focus-within) {
+    background: var(--ground);
+    color: var(--text);
+  }
+  .fh-index-row:is(:hover, :focus-within) > a {
+    color: var(--accent-text);
+  }
+  .fh-board {
+    border: var(--line-w) solid var(--line-strong);
+    border-top: 4px solid var(--text);
+    color-scheme: dark;
+  }
+  .fh-board-pad {
+    padding: var(--space-5) var(--space-5-5);
+  }
+
+  /* The receipt: one payment from its decline to who keeps what. A head (the decline's mark and its code), the one schedule row, each step with its time and outcome, three figures, and a line on why the fee is what it is. */
+  .fh-receipt-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-4) var(--space-5-5);
+    & > :first-child {
+      font-size: var(--fs-h3);
+    }
+  }
+  .fh-receipt-track {
+    border-top: var(--line-w) solid var(--line);
+    padding: var(--space-2) var(--space-4);
+  }
+  .fh-receipt-steps > li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0 var(--space-4);
+    border-top: var(--line-w) solid var(--line);
+    padding: var(--space-3) var(--space-5-5);
+    & > :nth-child(3) {
+      grid-column: 2;
+    }
+  }
+  .fh-receipt-steps[data-dates] > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (width >= 30rem) {
+    .fh-receipt-steps > li {
+      grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+      align-items: baseline;
+      & > :nth-child(3) {
+        grid-column: auto;
+        text-align: end;
+      }
+    }
+  }
+  @media (width >= 30rem) {
+    .fh-receipt-steps[data-dates] > li {
+      grid-template-columns: 12rem minmax(0, 1fr) auto;
+    }
+  }
+  .fh-receipt-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-block-start: 2px solid var(--line);
+    &:has(> :nth-child(2):last-child) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & > div {
+      padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5-5);
+    }
+    & > div:not(:nth-child(3n + 1)) {
+      border-inline-start: 2px solid var(--line);
+      padding-inline-start: var(--space-4);
+    }
+    & > div:nth-child(n + 4) {
+      border-block-start: 2px solid var(--line);
+    }
+    & dt {
+      font-size: var(--fs-tiny);
+      letter-spacing: var(--tracking-wide, 0.06em);
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    & dd {
+      margin-top: var(--space-1);
+      font-family: var(--mono);
+      font-size: clamp(1.125rem, 4.4vw, 1.75rem);
+      font-weight: var(--weight-semibold);
+      line-height: 1.2;
+    }
+    & dd.fh-receipt-sub {
+      font-family: var(--ui);
+      font-size: var(--fs-small);
+      font-weight: var(--weight-regular);
+      color: var(--muted);
+    }
+  }
+  .fh-receipt-note {
+    border-block-start: 2px solid var(--line);
+    padding: var(--space-3) var(--space-5-5);
+  }
+  /* Under the receipt, on paper: what the same payment costs when Stripe's own retry is what recovers it. */
+  .fh-receipt-base {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    border: var(--line-w) solid var(--chrome-text-secondary);
+    border-top: 0;
+    background: var(--chrome-text);
+    padding: var(--space-3) var(--space-5-5);
+    color: var(--chrome);
+    & > :last-child {
+      flex: none;
+      font-weight: var(--weight-bold);
+    }
+  }
+
+  /* A row of steps on a line in the decline type's color: a filled dot for a card retry, an open ring for an email. The schedule chart's rows and a receipt's one row. */
+  .fh-sched-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    & > span {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 36px;
+    }
+    & > [data-seg]::before {
+      content: "";
+      position: absolute;
+      inset: calc(50% - 2px) 0 auto;
+      height: 4px;
+      background: var(--decline);
+    }
+    & > [data-seg="start"]::before {
+      left: 50%;
+    }
+    & > [data-seg="end"]::before {
+      right: 50%;
+    }
+  }
+  :is(.fh-sched-track, .fh-sched-key) i {
+    position: relative;
+    inline-size: 14px;
+    block-size: 14px;
+    border-radius: var(--radius-full);
+    border: 3px solid var(--decline);
+    background: var(--ground);
+    &[data-step="retry"] {
+      background: var(--decline);
+    }
+  }
+  /* On a board, a payment that is recovered ends its schedule there: the step that recovered it is green and the steps that have not run are dimmed. */
+  .fh-sched-track > [data-won]::before {
+    background: linear-gradient(to right, var(--decline) 50%, var(--line) 50%);
+  }
+  .fh-sched-track > [data-won][data-seg="end"]::before {
+    background: var(--decline);
+  }
+  .fh-sched-track > [data-won][data-seg="start"]::before {
+    background: var(--line);
+  }
+  .fh-sched-track > [data-after]::before {
+    background: var(--line);
+  }
+  .fh-sched-track > [data-after] > i {
+    border-color: var(--line-strong);
+    &[data-step="retry"] {
+      background: var(--line-strong);
+    }
+  }
+  .fh-sched-track > [data-won] > i {
+    border-color: var(--green);
+    background: var(--green);
+  }
+
+  /* The decline picker over the home page's receipt: six discs in one row, radios, so it works before any script loads. The chosen disc takes a ring in its color and shows its receipt. */
+  .fh-pick {
+    display: flex;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 var(--space-3) -4px;
+    & > label {
+      display: grid;
+      place-items: center;
+      inline-size: 44px;
+      block-size: 44px;
+      border: 2px solid transparent;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      font-size: 1.25rem;
+    }
+    & > label:has(:checked) {
+      border-color: var(--decline);
+    }
+    & > label:has(:focus-visible) {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    & .fh-decline {
+      gap: 0;
+    }
+  }
+  .fh-pick-set > [data-receipt] {
+    display: none;
+  }
+  .fh-pick-set:has([value="soft"]:checked) > [data-receipt="soft"],
+  .fh-pick-set:has([value="network"]:checked) > [data-receipt="network"],
+  .fh-pick-set:has([value="expired"]:checked) > [data-receipt="expired"],
+  .fh-pick-set:has([value="fraud"]:checked) > [data-receipt="fraud"],
+  .fh-pick-set:has([value="revoked"]:checked) > [data-receipt="revoked"],
+  .fh-pick-set:has([value="unknown"]:checked) > [data-receipt="unknown"] {
+    display: block;
+  }
+
+  /* A price plate: what a product costs, in mono capitals. Filled for a fee, outlined for free. */
+  .fh-plate {
+    display: inline-block;
+    border: var(--line-w) solid var(--text);
+    background: var(--text);
+    padding: var(--space-1) var(--space-3);
+    color: var(--ground);
+    font-family: var(--mono);
+    font-size: var(--fs-tiny);
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    &[data-free] {
+      background: none;
+      color: var(--text);
+    }
+  }
+}

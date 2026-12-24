@@ -50,12 +50,14 @@ function ProductHero({
   headline,
   sub,
   pricing,
+  aside,
   primaryCTA,
   secondaryCTA,
 }: {
   headline: string;
   sub: string;
   pricing: string;
+  aside?: React.ReactNode;
   primaryCTA: CTA;
   secondaryCTA: CTA;
 }) {
@@ -64,6 +66,7 @@ function ProductHero({
       className="speakable-hero fh-product-hero"
       title={headline}
       lead={<span className="speakable-description">{sub}</span>}
+      aside={aside}
       actions={
         <>
           <PrimaryLink cta={primaryCTA} />
@@ -194,7 +197,8 @@ export function ProductPage({
   cta,
 }: {
   spoke: Spoke;
-  hero: { headline: string; sub: string; pricing: string };
+  /** aside: what stands beside the hero's words, a sample receipt on Recovery and Disputes. */
+  hero: { headline: string; sub: string; pricing: string; aside?: React.ReactNode };
   steps: { title: string; body: React.ReactNode }[];
   sectionLabel: string;
   blocks: ProductFeatureBlock[];

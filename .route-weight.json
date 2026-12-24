@@ -32,7 +32,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/disputes/detail": {
-      "budget_bytes": 233500,
+      "budget_bytes": 235500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/disputes/index": {
@@ -76,7 +76,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/detail": {
-      "budget_bytes": 230000,
+      "budget_bytes": 233000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/index": {
@@ -136,7 +136,7 @@
       "reason": "one small panel inside the product console's shell, which is nearly all of its weight"
     },
     "routes/audit/connect": {
-      "budget_bytes": 192300,
+      "budget_bytes": 193300,
       "reason": "the free audit hydrates React for its consent and results"
     },
     "routes/audit/results": {

@@ -59,33 +59,12 @@
     flex-direction: column;
     gap: var(--space-4);
   }
-  .fh-dispute-due {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2) var(--space-4);
-  }
-  .fh-dispute-due .cap-pill {
-    font-size: var(--fs-detail);
-  }
   @media (width >= 48rem) {
     .fh-dispute-header {
       flex-direction: row;
       justify-content: space-between;
       gap: var(--space-5);
     }
-    .fh-dispute-due {
-      flex-direction: column;
-      align-items: flex-end;
-    }
-  }
-  :where(.fh-dispute-timeline > :not(:last-child)) {
-    margin-block: 0 var(--space-3);
-  }
-  .fh-dispute-event {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-5);
   }
   .fh-dispute-group {
     margin-bottom: var(--space-5);
