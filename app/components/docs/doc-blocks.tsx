@@ -93,7 +93,7 @@ function Block({ block }: { block: DocBlock }) {
             {block.items.map((item, i) => (
               <li key={i} className="cap-step fh-subhead fh-relaxed fh-soft">
                 {/* Derived, so a step cannot be inserted without its number following. */}
-                <span className="cap-step-number fh-text" aria-hidden="true">
+                <span className="cap-step-number fh-brand" aria-hidden="true">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <span className="cap-step-name">

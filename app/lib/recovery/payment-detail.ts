@@ -4,7 +4,8 @@
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import type { Tone as StatusTone } from "capsomer/react/status";
 
-import type { Tone } from "~/lib/recovery/labels";
+import type { AttributionKind } from "~/lib/constants";
+import { ATTRIBUTION_KIND_LABELS, type Tone } from "~/lib/recovery/labels";
 
 /** Foxhound's three tones as Capsomer's status tones. */
 export const PILL_TONE: Record<Tone, StatusTone | undefined> = {
@@ -56,6 +57,21 @@ export function stepResultWords(result: string | null, executed: boolean, settle
   return STEP_RESULT_WORDS[result] ?? titleCase(result);
 }
 
+export function declineValueClass(category: string): string {
+  switch (category) {
+    case "soft":
+      return "fh-blue";
+    case "network":
+      return "fh-caution";
+    case "expired":
+      return "fh-brand";
+    case "fraud":
+      return "fh-red";
+    default:
+      return "fh-quiet";
+  }
+}
+
 export function statusValueClass(status: string): string {
   switch (status) {
     case "active":
@@ -67,6 +83,10 @@ export function statusValueClass(status: string): string {
     default:
       return "fh-quiet";
   }
+}
+
+export function recoveredViaWords(kind: AttributionKind): string {
+  return kind === "manual" ? "manually marked" : ATTRIBUTION_KIND_LABELS[kind];
 }
 
 export const ACTION_LABELS = {
@@ -133,7 +153,8 @@ export const MANUAL_ACTIONS = [
   { intent: "resend", label: "Resend last email", variant: "default", needs: "lastEmail" },
 ] as const;
 
-export const BACK_LINK = { href: "/recovery/payments", label: "All payments" };
+export const BACK_LINK_REAL = { href: "/recovery/dashboard", label: "Back to dashboard" };
+export const BACK_LINK_DEMO = { href: "/recovery/payments", label: "Back to payments" };
 
-/** The one line above the demo's controls that need a Stripe account. */
-export const DEMO_DISABLED_REASON = "Connect Stripe to use these.";
+/** The demo title on every control that needs a Stripe account. */
+export const DEMO_DISABLED_REASON = "Connect Stripe to use this";

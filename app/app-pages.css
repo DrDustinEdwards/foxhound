@@ -278,6 +278,14 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+  .fh-demo-badge {
+    border-radius: var(--radius-s-5);
+    border-style: solid;
+    border-width: var(--line-w);
+    border-color: var(--accent);
+    padding-inline: var(--space-2-5);
+    padding-block: var(--space-1);
+  }
   .fh-settings-main {
     min-width: 0px;
     padding-inline: var(--space-5);

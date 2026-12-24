@@ -1,15 +1,27 @@
 /* The parts only the blog's lists (index, archive, tag) use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
+  .fh-blog-post-card-link {
+    --card-lift: 0px;
+    --gap: var(--space-5-5);
+    --pad-card: var(--space-5-5);
+  }
+  .fh-blog-post-card-label {
+    width: fit-content;
+  }
+  .fh-blog-post-card-block {
+    line-height: var(--leading-snug-5);
+  }
   .fh-mk-wide {
     margin-inline: auto;
-    max-width: calc(1100px + 2 * var(--space-7));
-    padding: var(--space-7-5) var(--space-5-5);
-  }
-  /* A section's heading row: the name and what it holds, then See all at the row's end. */
-  .fh-mk-wide .fh-mk-ruled > :first-child {
-    margin-bottom: var(--space-4);
+    max-width: 80rem;
+    padding: var(--space-7-5) var(--space-5);
   }
   @media (width >= 40rem) {
+    .fh-mk-wide {
+      padding-inline: var(--space-6);
+    }
+  }
+  @media (width >= 64rem) {
     .fh-mk-wide {
       padding-inline: var(--space-7);
     }
@@ -73,45 +85,30 @@
       padding-inline: var(--space-7);
     }
   }
-  /* The featured post, on a board (board.css) the width of the page's column. */
-  .fh-blog-feature {
-    margin-inline: auto;
-    max-width: calc(1100px + 2 * var(--space-7));
-    padding: var(--space-5) var(--space-5-5) var(--space-7);
-  }
-  @media (width >= 40rem) {
-    .fh-blog-feature {
-      padding-inline: var(--space-7);
-    }
+  .fh-blog-band {
+    border-bottom: var(--line-w) solid var(--border-sub);
+    background-color: var(--surface);
   }
   .fh-blog-grid {
+    margin-inline: auto;
     display: grid;
+    max-width: 80rem;
     grid-template-columns: repeat(1, minmax(0, 1fr));
     align-items: center;
     gap: var(--space-7);
-    padding: var(--space-6) var(--space-5-5);
+    padding: var(--space-8) var(--space-5);
   }
   @media (width >= 40rem) {
     .fh-blog-grid {
-      padding: var(--space-7);
+      padding-inline: var(--space-6);
     }
   }
   @media (width >= 64rem) {
-    .fh-blog-grid[data-cover] {
+    .fh-blog-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding-inline: var(--space-7);
+      padding-block: var(--space-9);
     }
-    .fh-blog-grid:not([data-cover]) {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 2fr);
-      align-items: end;
-    }
-  }
-  /* The featured post's facts, beside it on a wide page and under it on a narrow one: each under a hairline. */
-  .fh-blog-facts > div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-4);
-    border-top: var(--line-w) solid var(--line);
-    padding-block: var(--space-3);
   }
   .fh-blog-title {
     margin-top: var(--space-4);
@@ -131,12 +128,22 @@
   .fh-blog-text {
     margin-top: var(--space-4);
   }
-  .fh-blog-link-4 {
+  .fh-blog-label {
+    opacity: var(--opacity-faint);
+  }
+  .fh-blog-link-4,
+  .fh-blog-block-5 {
     aspect-ratio: 16 / 9;
     width: 100%;
     overflow: hidden;
     border-radius: var(--radius-l-5);
     border: var(--line-w) solid var(--border-sub);
+  }
+  .fh-blog-link-4 {
+    background-color: var(--ground);
+  }
+  .fh-blog-band-2 {
+    border-bottom: var(--line-w) solid var(--border-sub);
     background-color: var(--ground);
   }
   .fh-blog-text-2 {
@@ -145,5 +152,47 @@
   }
   .fh-blog-link-5 {
     line-height: var(--line-box-6);
+  }
+  .fh-blog-grid-2,
+  .fh-blog-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  .fh-blog-grid-2 {
+    margin-top: var(--space-6);
+  }
+  @media (width >= 40rem) {
+    .fh-blog-grid-2,
+    .fh-blog-grid-3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64rem) {
+    .fh-blog-grid-2,
+    .fh-blog-grid-3 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .fh-blog-band-3 {
+    background-color: var(--ground);
+  }
+  .fh-blog-grid-3 {
+    margin-top: var(--space-5);
+  }
+  .fh-tag-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+  @media (width >= 40rem) {
+    .fh-tag-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64rem) {
+    .fh-tag-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 }

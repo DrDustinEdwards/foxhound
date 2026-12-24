@@ -9,10 +9,7 @@
 
 /* A chart in a titled Panel: the Panel's heading is the title the eye reads,
    so Enarratio's own (which still names the figure, its table and its CSV)
-   is kept for screen readers only. So is every chart's computed summary
-   ("rose from ... to a peak of ..."): the drawing says it to the eye, and the
-   source line stays under it. */
-.cap-chart .enarratio-summary,
+   is kept for screen readers only. */
 .cap-panel-head + .cap-panel-body .cap-chart :is(.enarratio-title, .cap-chart-title) {
   position: absolute;
   width: 1px;

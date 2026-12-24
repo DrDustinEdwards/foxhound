@@ -22,7 +22,7 @@ type FeatureProduct = (typeof FEATURE_PRODUCTS)[number];
 export const FEATURE_FILTERS = ["All", ...FEATURE_PRODUCTS] as const;
 export type FeatureFilterValue = (typeof FEATURE_FILTERS)[number];
 
-interface Feature {
+export interface Feature {
   name: string;
   description: string;
   product: FeatureProduct;

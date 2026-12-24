@@ -24,7 +24,7 @@ export const PRODUCT_ORDER: ProductKey[] = ["dashboard", "recovery", "disputes",
 export const PRODUCT_MANIFEST: Record<ProductKey, ProductManifestEntry> = {
   dashboard: {
     key: "dashboard",
-    label: "Console",
+    label: "Dashboard",
     href: "/console",
     prefix: "/console/",
     links: [],

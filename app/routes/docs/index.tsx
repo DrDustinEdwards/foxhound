@@ -3,19 +3,19 @@ import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Link } from "capsomer/react/link";
 
 import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { DOC_GUIDES } from "~/lib/marketing/docs-content";
+import { DOC_GUIDES, type DocGuide } from "~/lib/marketing/docs-content";
 import { docsItemListJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 
-// Capsomer's tokens and the amber family (capbase layer), which the links and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+import "capsomer/panel.css";
+// Capsomer's tokens and the amber family (capbase layer), which the panel, the accent text and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/index";
 import "~/docs.css";
-import { IndexRows } from "~/components/index-rows";
 
-// The /docs index: the shared page header, the five guides as ruled rows, then the two cross-links. Guide titles and descriptions come from app/lib/marketing/docs-content.ts.
+// The /docs index: the shared page header, Platform as a full-width card above a two-column grid at sm, the four product guides (Audit, Recovery, Disputes, Intelligence), then the two cross-links. Each card is Capsomer's panel in the amber family. Guide titles and descriptions come from app/lib/marketing/docs-content.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // The hub as a LIST, so a crawler reading /docs gets the set rather than five pages it has to discover by link-following. Derived from DOC_GUIDES in render order, so a sixth guide joins it by construction.
@@ -41,14 +41,17 @@ export default function DocsIndexPage() {
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader title="Documentation" />
-      <div className="fh-mk-body fh-mk-body-wide">
-        <IndexRows
-          rows={[platform, ...productGuides].map((g) => ({
-            to: `/docs/${g.slug}`,
-            title: g.title,
-            text: g.description,
-          }))}
-        />
+      <div className="fh-mk-body">
+        <div className="cap-stack" data-gap="5">
+          {/* Platform: full width, the same card as the product guides below. */}
+          <GuideCard guide={platform} />
+
+          <div className="fh-mk-cards-2">
+            {productGuides.map((g) => (
+              <GuideCard key={g.slug} guide={g} />
+            ))}
+          </div>
+        </div>
 
         <div className="cap-cluster fh-docs-block fh-small" data-gap="6">
           <Link to="/features" className={CROSS_LINK}>
@@ -74,5 +77,22 @@ export default function DocsIndexPage() {
 }
 
 const CROSS_LINK = "fh-hover-group fh-mk-fade-link fh-brand";
+
+/** One guide card: Capsomer's linked panel, the whole-card link, at its p-5 and 8px corners. The card takes the amber edge under the pointer without the lift, so the lift is off. "group" carries no style; it drives the arrow's nudge. */
+function GuideCard({ guide }: { guide: DocGuide }) {
+  return (
+    <Link to={`/docs/${guide.slug}`} className="fh-docs-link cap-panel fh-hover-group">
+      <div className="cap-panel-body">
+        <div>
+          <div className="fh-mb-3 fh-item-title fh-medium fh-text">{guide.title}</div>
+          <div className="fh-mb-5 fh-small fh-relaxed fh-soft">{guide.description}</div>
+          <div className="fh-small fh-brand">
+            Read guide <Arrow />
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
 
 export const headers = () => publicPageHeaders();

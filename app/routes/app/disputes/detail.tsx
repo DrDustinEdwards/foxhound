@@ -11,8 +11,8 @@ import { type DisputeState } from "~/lib/constants";
 import { useDraftDirty } from "capsomer/react/form-hooks";
 import { useFetcher, useNavigation, useSearchParams } from "react-router";
 import "capsomer/inline-confirm.css";
+import { Link } from "capsomer/react/link";
 import { Banner } from "capsomer/react/banner";
-import { BackLink } from "~/components/back-link";
 import { Panel } from "capsomer/react/panel";
 import { Pill, Status } from "capsomer/react/status";
 import { SyncDisputeLink } from "~/components/sync-dispute-link";
@@ -20,7 +20,8 @@ import { isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { canApproveDispute } from "~/lib/disputes/approval";
 import {
-  BACK_LINK,
+  BACK_LINK_DEMO,
+  BACK_LINK_REAL,
   SHIPPING_CARRIERS,
   SHIPPING_CARRIER_FIELD,
   SHIPPING_DATE_FIELD,
@@ -46,8 +47,6 @@ import {
 } from "~/lib/disputes/labels";
 import { getDisputeDetail, readDisputeSettings } from "~/lib/disputes/queries.server";
 import { buildDisputeTimeline } from "~/lib/disputes/timeline";
-import { DisputeMark } from "~/components/decline-mark";
-import { Receipt } from "~/components/receipt";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { recommendOneCustomer } from "~/lib/intelligence/recommendations.server";
 import { RecommendationBanner } from "~/components/recommendation-banner";
@@ -61,6 +60,9 @@ import { noindexMeta } from "~/lib/seo/noindex";
 // /disputes/:id: the back link, the header, the timeline, what Foxhound found, the staged evidence, the additional evidence, the sync form, and the approve card. A recommendation banner after the triage banner is worked out when the page loads (recommendOneCustomer). The triage banner and What Foxhound found (billing address, AVS, CVV, Stripe Radar, 3D Secure, Smart Disputes, prior charge history and subscription) are read from Stripe at intake (app/lib/disputes/triage.ts). Evidence files sit between Staged and Additional evidence, over the EVIDENCE R2 bucket (app/lib/disputes/evidence-files.server.ts) and the account-scoped view at /disputes/:id/files/:fileId; until the bucket is bound the upload control's place says so. Shipping fields show in Additional evidence when the account ships physical goods (/settings/disputes) and save with the draft as Stripe's shipping evidence fields. Accept dispute is a two-step "Accept dispute", "Yes, accept", "Cancel", closing the dispute at Stripe and resolving it lost with no fee (app/lib/disputes/accept.server.ts), then back to the list. Auto-submit is not on this page: it is the disputes cron's job (app/lib/cron/dispute-auto-submit.ts), through the same approveAndSubmitDispute as Approve and submit. The approve-and-submit card stands in place of a sticky action bar.
 
 export const meta = noindexMeta("Dispute detail - Foxhound");
+
+// The page bar's name (app-shell.tsx): the route's own title, not the Disputes row's "Disputes overview".
+export const handle = { page: "Dispute detail" };
 
 export async function loader({ context, params }: Route.LoaderArgs) {
   const { env, auth, db, accountId } = accountScope(context);
@@ -157,6 +159,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
   const resolved = isDisputeResolved(state);
   const outcome = outcomeWord(state);
   const days = daysUntilDeadline(dispute.evidenceDeadline, nowMs);
+  const backLink = isDemo ? BACK_LINK_DEMO : BACK_LINK_REAL;
   const shippingEditable = draftEditable && shipsPhysical;
   const { structured, narrative, customerIp, shipping } = splitEvidence(
     evidence,
@@ -210,16 +213,42 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
   return (
     <div className="fh-dispute">
-      <BackLink to={BACK_LINK.href}>{BACK_LINK.label}</BackLink>
+      <Link to={backLink.href} className="fh-dispute-back fh-small fh-quiet">
+        {backLink.label}
+      </Link>
 
       <header className="fh-dispute-header">
         <div>
-          <h1 className="fh-title fh-medium fh-text">
+          <div className="fh-mono fh-display fh-bold fh-tight fh-brand">
+            {formatMoney(dispute.amountCents, dispute.currency)}
+          </div>
+          <h1 className="fh-mt-4 fh-title fh-medium fh-text">
             {dispute.customerName || "Unknown customer"}
           </h1>
+          <div className="fh-mt-1 fh-small fh-quiet">{humanizeDisputeReason(dispute.reason)}</div>
         </div>
-        {/* An inquiry is not a chargeback. */}
-        {!resolved && isInquiryStatus(dispute.status) ? <Pill>Inquiry</Pill> : null}
+        <div className="fh-right">
+          {/* An inquiry is not a chargeback. */}
+          {!resolved && isInquiryStatus(dispute.status) ? (
+            <div className="fh-mb-2">
+              <Pill>Inquiry</Pill>
+            </div>
+          ) : null}
+          {!resolved ? (
+            <div className={`fh-mono fh-small ${deadlineClassName(deadlineUrgency(days))}`}>
+              {deadlineRemaining(days)}
+            </div>
+          ) : null}
+          {resolved && outcome ? (
+            <Pill
+              tone={
+                state === "resolved_won" ? "ok" : state === "resolved_lost" ? "crit" : undefined
+              }
+            >
+              {outcome}
+            </Pill>
+          ) : null}
+        </div>
       </header>
 
       {dispute.triageRecommendation ? (
@@ -249,32 +278,19 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
       <RecommendationBanner prediction={prediction} surface="dispute" nowMs={nowMs} />
 
-      {/* The dispute's receipt: what happened and when, then the amount and the thing to act on (the deadline, red inside the list's urgent band) or, once the bank has decided, the outcome. */}
       <div className="fh-mb-6">
-        <Receipt
-          dates
-          title={<DisputeMark>{humanizeDisputeReason(dispute.reason)}</DisputeMark>}
-          reference={dispute.reason}
-          rows={timeline.map((item) => ({
-            when: item.at ? (formatDate(item.at, { style: "medium", time: true }) ?? "") : "",
-            what: item.label,
-          }))}
-          totals={[
-            { label: "Amount", value: formatMoney(dispute.amountCents, dispute.currency) },
-            resolved
-              ? {
-                  label: "Outcome",
-                  value: outcome ?? "-",
-                  good: state === "resolved_won",
-                  bad: state === "resolved_lost",
-                }
-              : {
-                  label: "Respond",
-                  value: deadlineRemaining(days),
-                  bad: days !== null && deadlineClassName(deadlineUrgency(days)) === "fh-error",
-                },
-          ]}
-        />
+        <Panel title="Timeline">
+          <ol className="fh-dispute-timeline">
+            {timeline.map((item, i) => (
+              <li key={i} className="fh-dispute-event">
+                <span className="fh-dispute-fact-label fh-mono fh-tiny fh-quiet">
+                  {item.at ? (formatDate(item.at, { style: "medium", time: true }) ?? "") : ""}
+                </span>
+                <span className="fh-small fh-text">{item.label}</span>
+              </li>
+            ))}
+          </ol>
+        </Panel>
       </div>
 
       <DisputeFindings dispute={dispute} findings={findings} />
@@ -332,8 +348,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                   ))}
                 </dl>
               ) : null}
-              {/* The demo shows its sample narrative, read-only. */}
-              {!isDemo || narrative ? (
+              {!isDemo ? (
                 <div>
                   <label
                     htmlFor="dispute_evidence_narrative"

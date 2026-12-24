@@ -14,28 +14,24 @@ import type { ProductKey } from "./products";
 
 export interface HubCardCopy {
   description: string;
-  /** The price as the row's plate says it. */
   price: string;
-  free?: boolean;
 }
 
 export const HUB_COPY: Record<ProductKey, HubCardCopy> = {
   audit: {
     description: "Full Stripe diagnostic. See what is leaking in 30 seconds.",
     price: "Free",
-    free: true,
   },
   recovery: {
     description: "Failed payment recovery for Stripe merchants",
-    price: `${RECOVERY_FEE_PERCENT}% of recovered`,
+    price: `${RECOVERY_FEE_PERCENT}% of Foxhound-attributed recoveries`,
   },
   disputes: {
     description: "Chargeback response and recovery. Pay only on success.",
-    price: `${DISPUTE_FEE_PERCENT}% of won, max ${DISPUTE_FEE_CAP_LABEL}`,
+    price: `${DISPUTE_FEE_PERCENT}% on wins, capped at ${DISPUTE_FEE_CAP_LABEL}`,
   },
   intelligence: {
     description: "MRR analytics, churn prediction, customer health scoring, monthly narrative",
     price: "Free",
-    free: true,
   },
 };

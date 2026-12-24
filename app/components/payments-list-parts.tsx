@@ -1,7 +1,7 @@
 import { Table } from "capsomer/react/table";
 import { Panel } from "capsomer/react/panel";
 import { relative, toMs, formatDate } from "capsomer/behavior/time";
-import { Icon, iconTrendingUp } from "capsomer/react/icons";
+import { Icon, iconArrowRight, iconTrendingUp } from "capsomer/react/icons";
 import { Form } from "react-router";
 import type { AmountBounds } from "~/lib/recovery/queries.server";
 import { Link } from "capsomer/react/link";
@@ -10,7 +10,7 @@ import { Banner } from "capsomer/react/banner";
 import { Glyph, Pill } from "capsomer/react/status";
 import { toggleAllVisible, toggleOne } from "capsomer/behavior/bulk-bar";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { bulkResultLine } from "~/lib/recovery/payments-list";
+import { declineWord, bulkResultLine } from "~/lib/recovery/payments-list";
 import {
   failedIds,
   isBulkRefusal,
@@ -32,7 +32,6 @@ import { FailedPaymentStatusPill } from "./failed-payment-status-pill";
 import { BASE, pageHref } from "~/lib/recovery/payments-page";
 import type { PaymentFilterState } from "~/lib/recovery/payment-filters";
 import type { loader } from "~/routes/app/recovery/payments/index";
-import { DeclineMark } from "~/components/decline-mark";
 
 type PaymentRow = Awaited<ReturnType<typeof loader>>["result"]["payments"][number];
 
@@ -195,12 +194,12 @@ export function PaymentsTable({
                   <PaymentSubLines payment={p} spaced />
                 </th>
                 <td data-label="Amount">
-                  <span className="fh-nowrap fh-mono fh-small">
+                  <span className="fh-nowrap fh-mono fh-small fh-brand">
                     {formatMoney(p.amountCents, p.currency)}
                   </span>
                 </td>
                 <td data-label="Decline">
-                  <DeclineMark category={p.declineCategory} />
+                  <Pill variant="outline">{declineWord(p.declineCategory)}</Pill>
                   {p.declineCode ? (
                     <span className="fh-mt-1 fh-line fh-mono fh-tiny fh-break fh-quiet">
                       {p.declineCode}
@@ -214,7 +213,7 @@ export function PaymentsTable({
                     {p.steps.completed}/{p.steps.total}
                   </span>
                   {p.steps.next ? (
-                    <span className="fh-mt-1 fh-line fh-tiny fh-quiet">Next: {p.steps.next}</span>
+                    <span className="fh-mt-1 fh-line fh-tiny fh-brand">Next: {p.steps.next}</span>
                   ) : null}
                   {p.heldNote ? (
                     <span className="fh-mt-1 fh-line fh-tiny fh-quiet">{p.heldNote}</span>
@@ -237,9 +236,10 @@ export function PaymentsTable({
                       to={`${BASE}/${p.id}`}
                       tabIndex={-1}
                       aria-hidden="true"
-                      className="fh-nowrap fh-tiny fh-brand"
+                      className="fh-payments-open fh-nowrap fh-mono fh-tiny fh-quiet"
                     >
-                      View
+                      View{" "}
+                      <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-inline-icon" />
                     </Link>
                   </span>
                 </td>

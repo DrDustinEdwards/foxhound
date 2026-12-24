@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { eq } from "drizzle-orm";
 
-import { disputeEvidence, disputes, earlyFraudWarnings, recoverySteps } from "~/db";
-import { isDisputeResolved } from "~/lib/disputes/labels";
-import { newestStagedDisputeId } from "~/lib/marketing/disputes-preview.server";
+import { disputes, earlyFraudWarnings, recoverySteps } from "~/db";
 import { getRecoveryStats, getMrrAnalytics } from "~/lib/dashboard/stats.server";
 import { DEMO_ACCOUNT_ID, DEMO_BOLT_ACCOUNT_ID } from "~/lib/demo/constants";
 import { BOLT_DISPUTE_SPECS, TEAMFLOW_DISPUTE_SPECS } from "~/lib/demo/disputes-specs";
@@ -52,16 +50,6 @@ describe("demo seeder -> real loaders render populated data", () => {
     const overview = await getIntelligenceOverview(db, DEMO_BOLT_ACCOUNT_ID);
     expect(overview.scoredCustomerCount).toBe(203);
     expect(overview.mrrAtRiskCents).toBeGreaterThan(0);
-  });
-
-  it("finds the newest open dispute with evidence staged, and none once the evidence is gone", async () => {
-    const id = await newestStagedDisputeId(db, DEMO_ACCOUNT_ID);
-    const staged = (await db.select().from(disputes)).find((d) => d.id === id);
-    expect(staged?.accountId).toBe(DEMO_ACCOUNT_ID);
-    expect(isDisputeResolved(staged?.state ?? "resolved_won")).toBe(false);
-
-    await db.delete(disputeEvidence);
-    expect(await newestStagedDisputeId(db, DEMO_ACCOUNT_ID)).toBeNull();
   });
 
   it("shows ids in Stripe's shape and a name on every fraud warning", async () => {

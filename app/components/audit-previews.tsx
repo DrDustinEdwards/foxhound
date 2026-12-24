@@ -15,7 +15,10 @@ export function AuditScopeCard() {
           <li key={s.title} className="cap-panel">
             <div className="cap-panel-body">
               <div className="fh-mk-point-wide">
-                <span aria-hidden="true" className="fh-mt-1 fh-mono fh-card-title fh-tight fh-soft">
+                <span
+                  aria-hidden="true"
+                  className="fh-mt-1 fh-mono fh-card-title fh-tight fh-brand"
+                >
                   {s.icon}
                 </span>
                 <div>
@@ -57,7 +60,7 @@ export function AuditHistoryPreview() {
     <div className="fh-auditprev-block-4">
       <div className="fh-auditprev-row">
         <span className="fh-tiny fh-medium fh-quiet fh-caps-wide">Audit history</span>
-        <span className="fh-mono fh-tiny fh-soft">Monthly auto-run on</span>
+        <span className="fh-mono fh-tiny fh-brand">Monthly auto-run on</span>
       </div>
       <ul className="fh-mk-rules">
         {AUDIT_HISTORY_EXAMPLE.map((run) => (

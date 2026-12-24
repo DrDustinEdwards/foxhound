@@ -4,11 +4,11 @@
   "signed_in": ["layouts/admin-shell", "routes/admin/", "routes/auth/passkey-offer"],
   "routes": {
     "app-shell": {
-      "budget_bytes": 201500,
+      "budget_bytes": 199700,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "layouts/settings": {
-      "budget_bytes": 209500,
+      "budget_bytes": 207700,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/audit/dashboard": {
@@ -16,7 +16,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/audit/run": {
-      "budget_bytes": 255500,
+      "budget_bytes": 253900,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/billing/index": {
@@ -24,7 +24,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/billing/invoice": {
-      "budget_bytes": 213000,
+      "budget_bytes": 211100,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/dashboard": {
@@ -32,7 +32,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/disputes/detail": {
-      "budget_bytes": 235500,
+      "budget_bytes": 232600,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/disputes/index": {
@@ -40,7 +40,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/help": {
-      "budget_bytes": 222500,
+      "budget_bytes": 221000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/intelligence/churn": {
@@ -64,11 +64,11 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/intelligence/reports": {
-      "budget_bytes": 205000,
+      "budget_bytes": 203400,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/expiring-cards": {
-      "budget_bytes": 210500,
+      "budget_bytes": 208600,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/index": {
@@ -76,11 +76,11 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/detail": {
-      "budget_bytes": 233000,
+      "budget_bytes": 227700,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/index": {
-      "budget_bytes": 245000,
+      "budget_bytes": 243400,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/sequences": {
@@ -88,7 +88,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/winback": {
-      "budget_bytes": 211000,
+      "budget_bytes": 209100,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/account": {
@@ -112,7 +112,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/email": {
-      "budget_bytes": 224000,
+      "budget_bytes": 221400,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/hub": {
@@ -136,7 +136,7 @@
       "reason": "one small panel inside the product console's shell, which is nearly all of its weight"
     },
     "routes/audit/connect": {
-      "budget_bytes": 193300,
+      "budget_bytes": 192300,
       "reason": "the free audit hydrates React for its consent and results"
     },
     "routes/audit/results": {
@@ -144,7 +144,7 @@
       "reason": "the free audit hydrates React for its consent and results"
     },
     "routes/auth/connect": {
-      "budget_bytes": 198500,
+      "budget_bytes": 196700,
       "reason": "hydrates React to connect Stripe or accept an invite"
     },
     "routes/auth/email-confirm": {

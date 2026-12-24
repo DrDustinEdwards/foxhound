@@ -2,8 +2,7 @@ import { useState } from "react";
 import { CopyButton } from "capsomer/react/copy";
 import { TextField } from "capsomer/react/field";
 
-import { DECLINE_CATEGORIES } from "~/lib/constants";
-import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
+import { CATEGORY_LABEL, CATEGORY_ORDER } from "~/lib/decline-codes/codes";
 import {
   DUNNING_TONE_LABEL,
   DUNNING_TONES,
@@ -44,9 +43,9 @@ export function DunningForm() {
         name="category"
         label="Decline category"
         defaultValue="soft"
-        options={DECLINE_CATEGORIES.map((category) => ({
+        options={CATEGORY_ORDER.map((category) => ({
           value: category,
-          label: DECLINE_CATEGORY_LABELS[category],
+          label: CATEGORY_LABEL[category],
         }))}
       />
       <p data-out="note" className="fh-body fh-relaxed fh-soft" role="status">

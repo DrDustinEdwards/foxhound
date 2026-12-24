@@ -3,6 +3,7 @@ import { formatDate, relative, toMs } from "capsomer/behavior/time";
 import { Form } from "react-router";
 import { ButtonLink } from "capsomer/react/link";
 import { Panel } from "capsomer/react/panel";
+import { Pill } from "capsomer/react/status";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
   ATTRIBUTION_KIND_LABELS,
@@ -10,8 +11,13 @@ import {
   recoveryLifecycleStatus,
   recoveryLifecycleTone,
 } from "~/lib/recovery/labels";
-import { DEMO_DISABLED_REASON, statusValueClass } from "~/lib/recovery/payment-detail";
-import { declineLabel } from "~/lib/dashboard/recovery-dashboard";
+import {
+  DEMO_DISABLED_REASON,
+  PILL_TONE,
+  declineValueClass,
+  statusValueClass,
+} from "~/lib/recovery/payment-detail";
+import { declineWord } from "~/lib/recovery/payments-list";
 import { isEmailStep } from "~/lib/recovery/schedule";
 import { stepTookEffect } from "~/lib/recovery/step-state";
 import {
@@ -26,8 +32,7 @@ import {
 } from "~/lib/recovery/payment-kind";
 import type { AttributionKind } from "~/lib/constants";
 import type { loader } from "~/routes/app/recovery/payments/detail";
-import { DeclineMark, declineKey } from "~/components/decline-mark";
-import { Receipt, StepTrack } from "~/components/receipt";
+import { StatPanel } from "~/components/stat-panel";
 
 type Detail = Awaited<ReturnType<typeof loader>>;
 type FailedPayment = Detail["failedPayment"];
@@ -54,23 +59,16 @@ export function PaymentActionBar({
   livemode: boolean;
 }) {
   const customerUrl = stripeCustomerUrl(failedPayment.stripeCustomerId, livemode);
-  // The demo shows every button but none acts: each keeps focus and points at the reason above.
+  // The demo shows every button but none acts: each keeps focus and points at the reason below.
   const demoDisabled = {
     type: "button",
     className: "cap-btn",
     "aria-disabled": true,
     "aria-describedby": demoReasonId,
+    title: DEMO_DISABLED_REASON,
   } as const;
   return (
-    <div>
-      {isDemo ? (
-        // Capsomer's disabled buttons keep focus and say why in visible text (button.md).
-        <p className="fh-payment-reason">
-          <span className="cap-btn-reason" id={demoReasonId}>
-            {DEMO_DISABLED_REASON}
-          </span>
-        </p>
-      ) : null}
+    <>
       {actionsVisible ? (
         <div className="fh-payment-chips">
           {visibleActions.map((a) => {
@@ -124,99 +122,53 @@ export function PaymentActionBar({
           </>
         )}
       </div>
-    </div>
+      {isDemo ? (
+        // Capsomer's disabled buttons keep focus and say why in visible text (button.md), not only in a title.
+        <p className="fh-payment-pull">
+          <span className="cap-btn-reason" id={demoReasonId}>
+            {DEMO_DISABLED_REASON}
+          </span>
+        </p>
+      ) : null}
+    </>
   );
 }
 
-/** The payment's receipt, on a board: its decline, its steps as a line (the one that recovered it green, the ones that have not run dim), and its figures. A recovered payment leads with what came back, how, and when; a refunded or disputed one says so. */
-export function PaymentReceipt({
+export function PaymentTiles({
   failedPayment,
-  steps,
-  recovery,
   estimatedLtvCents,
   nowMs,
 }: {
   failedPayment: FailedPayment;
-  steps: Steps;
-  recovery: Recovery;
   estimatedLtvCents: Detail["estimatedLtvCents"];
   nowMs: number;
 }) {
-  const attributionKind = recovery?.attributionKind as AttributionKind | undefined;
-  const creditedStep =
-    recovery?.recoveredByStepId != null
-      ? steps.find((s) => s.id === recovery.recoveredByStepId)
-      : undefined;
-  const lifecycle = recovery ? recoveryLifecycleStatus(recovery) : null;
   return (
-    <div className="fh-mb-5-5">
-      <Receipt
-        data-decline={declineKey(failedPayment.declineCategory)}
-        title={<DeclineMark category={failedPayment.declineCategory} />}
-        reference={failedPayment.declineCode}
-        track={
-          steps.length > 0 ? (
-            <StepTrack
-              category={declineKey(failedPayment.declineCategory)}
-              cells={steps.map((step) => ({
-                line: steps.length > 1,
-                step: isEmailStep(step.stepType) ? "email" : "retry",
-                won: step.id === creditedStep?.id,
-                after: step.executedAt === null,
-              }))}
-            />
-          ) : undefined
-        }
-        totals={[
-          ...(recovery
-            ? [
-                {
-                  label: "Recovered",
-                  value: formatMoney(recovery.amountCents, recovery.currency),
-                  // Only once Stripe's balance transaction has been read. Billing stays on the gross amount.
-                  sub:
-                    recovery.netAmountCents != null && recovery.netCurrency
-                      ? `${formatMoney(recovery.netAmountCents, recovery.netCurrency)} after Stripe fees`
-                      : null,
-                  good: recoveryLifecycleTone(recovery) === "success",
-                },
-                {
-                  label: "Recovered by",
-                  value: attributionKind
-                    ? `${ATTRIBUTION_KIND_LABELS[attributionKind]}${attributionKind === "stripe_baseline" ? " - FREE" : ""}`
-                    : "-",
-                  sub: creditedStep ? `Credited to ${creditedStep.label}` : null,
-                },
-                {
-                  label: "When",
-                  value: relative(toMs(recovery.recoveredAt), nowMs, "UTC"),
-                  sub: formatDate(recovery.recoveredAt, { style: "monthDay" }),
-                },
-              ]
-            : []),
-          {
-            label: "Amount",
-            value: formatMoney(failedPayment.amountCents, failedPayment.currency),
-          },
-          {
-            label: "Detected",
-            value: relative(toMs(failedPayment.detectedAt), nowMs, "UTC"),
-            sub: formatDate(failedPayment.detectedAt, { style: "monthDay" }),
-          },
-          {
-            label: "Customer age",
-            value:
-              failedPayment.customerAgeDays != null ? `${failedPayment.customerAgeDays}d` : "-",
-            sub:
-              estimatedLtvCents != null
-                ? `~${formatMoney(Math.round(estimatedLtvCents), failedPayment.currency)} est. LTV`
-                : null,
-          },
-        ]}
-        note={
-          lifecycle && lifecycle !== "recovered" ? (
-            <span className="fh-error">{RECOVERY_LIFECYCLE_LABELS[lifecycle]}</span>
-          ) : undefined
+    <div className="fh-payment-tiles">
+      <StatPanel
+        label="Amount"
+        value={formatMoney(failedPayment.amountCents, failedPayment.currency)}
+        valueClassName="fh-brand"
+      />
+      <StatPanel
+        label="Decline"
+        mono={false}
+        value={declineWord(failedPayment.declineCategory)}
+        valueClassName={declineValueClass(failedPayment.declineCategory)}
+      />
+      <StatPanel
+        label="Detected"
+        mono={false}
+        value={relative(toMs(failedPayment.detectedAt), nowMs, "UTC")}
+        sub={formatDate(failedPayment.detectedAt, { style: "monthDay" })}
+      />
+      <StatPanel
+        label="Customer age"
+        value={failedPayment.customerAgeDays != null ? `${failedPayment.customerAgeDays}d` : "-"}
+        sub={
+          estimatedLtvCents != null
+            ? `~${formatMoney(Math.round(estimatedLtvCents), failedPayment.currency)} est. LTV`
+            : null
         }
       />
     </div>
@@ -244,7 +196,11 @@ export function PaymentFactPanels({
     <div className="fh-payment-panels">
       <Panel title="Decline details">
         <dl>
-          <DetailRow label="Category" value={declineLabel(failedPayment.declineCategory)} />
+          <DetailRow
+            label="Category"
+            value={declineWord(failedPayment.declineCategory)}
+            valueClass={declineValueClass(failedPayment.declineCategory)}
+          />
           {failedPayment.declineCode ? (
             <DetailRow label="Code" value={failedPayment.declineCode} mono />
           ) : null}
@@ -327,7 +283,7 @@ export function PaymentFactPanels({
                       {relative(toMs(p.detectedAt), nowMs, "UTC")}
                     </span>
                     <span className="fh-payment-link-label">
-                      <DeclineMark category={p.declineCategory} />
+                      <Pill variant="outline">{declineWord(p.declineCategory)}</Pill>
                       <span className={`fh-mono fh-tiny ${statusValueClass(p.status)}`}>
                         {formatMoney(p.amountCents, p.currency)}
                       </span>
@@ -343,7 +299,40 @@ export function PaymentFactPanels({
   );
 }
 
-// Drawn only once a payment has an outcome (detail.tsx).
+export function OutcomePanel({ recovery, steps }: { recovery: Recovery; steps: Steps }) {
+  const attributionKind = recovery?.attributionKind as AttributionKind | undefined;
+  const creditedStep =
+    recovery?.recoveredByStepId != null
+      ? steps.find((s) => s.id === recovery.recoveredByStepId)
+      : undefined;
+  return (
+    <div className="fh-payment-outcome">
+      <h2 className="fh-mono fh-tiny fh-brand fh-caps">Outcome</h2>
+      {recovery ? (
+        <div className="cap-stack fh-mt-3" data-gap="3">
+          <div className="cap-cluster" data-gap="3">
+            <Pill tone={PILL_TONE[recoveryLifecycleTone(recovery)]}>
+              {RECOVERY_LIFECYCLE_LABELS[recoveryLifecycleStatus(recovery)]}
+            </Pill>
+          </div>
+          {attributionKind ? (
+            <div className="cap-cluster" data-gap="3">
+              <span className="fh-mono fh-tiny fh-soft fh-caps">Attribution</span>
+              <Pill variant="outline">
+                {ATTRIBUTION_KIND_LABELS[attributionKind]}
+                {attributionKind === "stripe_baseline" ? " - FREE" : ""}
+              </Pill>
+              {creditedStep ? (
+                <span className="fh-small fh-soft">Credited to {creditedStep.label}</span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function DetailRow({
   label,
   value,
@@ -361,8 +350,8 @@ function DetailRow({
     <div className="fh-payment-fact">
       <dt className="cap-keep fh-tiny fh-quiet">{label}</dt>
       <dd
-        className={`fh-payment-fact-value fh-right ${small ? "fh-tiny" : "fh-small"} ${
-          mono ? "fh-truncate fh-mono" : ""
+        className={`fh-payment-fact-value fh-truncate fh-right ${small ? "fh-tiny" : "fh-small"} ${
+          mono ? "fh-mono" : ""
         } ${valueClass ?? "fh-text"}`}
       >
         {value}

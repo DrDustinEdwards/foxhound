@@ -111,13 +111,6 @@ export function EarlyFraudWarnings({
         meta="Refunding first avoids the dispute fee"
         flush
       >
-        {readOnly && warnings.length > 0 ? (
-          <p className="fh-warnings-reason">
-            <span className="cap-btn-reason" id={DEMO_REASON_ID}>
-              Connect Stripe to use Refund and Dismiss.
-            </span>
-          </p>
-        ) : null}
         {warnings.length === 0 ? (
           <p className="fh-warnings-empty fh-small fh-soft">No open early fraud warnings.</p>
         ) : (
@@ -159,9 +152,9 @@ export function EarlyFraudWarnings({
                     <td data-label="Charge" className="fh-mono fh-tiny fh-break fh-soft">
                       {w.stripeChargeId}
                     </td>
-                    <td className="fh-warnings-actions-cell">
+                    <td data-label="Actions" className="fh-warnings-actions-cell">
                       {readOnly ? (
-                        <div className="fh-warnings-actions fh-demo-actions">
+                        <div className="fh-warnings-actions">
                           <button
                             type="button"
                             className="cap-btn"
@@ -237,6 +230,13 @@ export function EarlyFraudWarnings({
             </tbody>
           </Table>
         )}
+        {readOnly && warnings.length > 0 ? (
+          <p className="fh-warnings-foot">
+            <span className="cap-btn-reason" id={DEMO_REASON_ID}>
+              The demo is read-only, so Refund and Dismiss do nothing here.
+            </span>
+          </p>
+        ) : null}
       </Panel>
 
       {shown ? (

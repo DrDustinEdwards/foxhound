@@ -52,19 +52,33 @@
       padding-inline: var(--space-7);
     }
   }
-  /* The amount and the customer at the left; the deadline and the status at the right, and on a phone in one line under them, flush left. */
+  .fh-dispute-back {
+    margin-bottom: var(--space-6);
+    display: inline-flex;
+    min-height: 1.5rem;
+    align-items: center;
+    text-decoration-line: none;
+  }
+  @media (hover: hover) {
+    .fh-dispute-back:hover {
+      color: var(--text);
+    }
+  }
   .fh-dispute-header {
     margin-bottom: var(--space-6);
     display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-5);
   }
-  @media (width >= 48rem) {
-    .fh-dispute-header {
-      flex-direction: row;
-      justify-content: space-between;
-      gap: var(--space-5);
-    }
+  :where(.fh-dispute-timeline > :not(:last-child)) {
+    margin-block: 0 var(--space-3);
+  }
+  .fh-dispute-event {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-5);
   }
   .fh-dispute-group {
     margin-bottom: var(--space-5);
@@ -112,6 +126,9 @@
     .fh-disputes-tiles {
       --tiles-columns: repeat(5, minmax(0, 1fr));
     }
+  }
+  .fh-disputes-score {
+    margin-left: var(--space-2-5);
   }
   .fh-disputes-link {
     display: inline-flex;

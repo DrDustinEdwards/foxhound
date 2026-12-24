@@ -50,10 +50,6 @@ export const DISPUTES_BLOCKS = {
     title: "Evidence for each dispute",
     body: "Prior charge history, recovery email history, AVS and CVV results, Stripe Radar score, and 3D Secure authentication. All staged before you see the dispute. The triage table shows fight/accept recommendation and confidence for every dispute.",
   },
-  staged: {
-    title: "What a staged draft looks like",
-    body: "One dispute from the sample account, as its page lists it. You read the fields and the narrative, edit what you want, then approve. Nothing goes to Stripe before that unless auto-submit is on.",
-  },
 };
 
 export const DISPUTES_PRICING = {
