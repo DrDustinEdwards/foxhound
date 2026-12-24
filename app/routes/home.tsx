@@ -226,17 +226,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               It runs inside your Stripe Dashboard. Open an invoice and the recovery steps are
               beside it.
             </p>
-          </div>
-          <div className="fh-home-body">
             <img
               className="fh-board fh-home-shot"
               src="/home/stripe-panel.webp"
-              width={688}
+              width={426}
               height={404}
               loading="lazy"
               decoding="async"
-              alt="The Foxhound panel beside an invoice in the Stripe Dashboard, listing the failed payment and each recovery step with its date"
+              alt="The Foxhound panel in the Stripe Dashboard, listing a failed payment and each recovery step with its date"
             />
+          </div>
+          <div className="fh-home-body">
             <dl className="fh-mk-rows">
               {STRIPE_ACCESS.map(([term, text]) => (
                 <div key={term} className="fh-home-fact">

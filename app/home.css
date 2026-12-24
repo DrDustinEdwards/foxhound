@@ -202,8 +202,9 @@
   }
   .fh-home-shot {
     display: block;
-    inline-size: 100%;
+    inline-size: min(100%, 426px);
     block-size: auto;
+    margin-top: var(--space-5);
   }
   :root[data-theme="dark"] .fh-home-shot {
     filter: brightness(0.88);
