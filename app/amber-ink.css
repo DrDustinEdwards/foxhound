@@ -1,0 +1,19 @@
+/* Amber text in the light theme. The brand amber alone is too pale to read on the light page, so Capsomer's light --accent-text is a dark amber, which stops the page looking amber at all. Here the letters keep that dark amber as an outline drawn inside their own shape (the filters in components/amber-ink.tsx fill each letter's interior with the brand amber), so a letter is exactly the shape it is in the dark theme. The filters fill only paint that is dark amber, so a pill or a button keeps its tint. A reader who asks for more contrast, forced colors or print keeps the plain dark amber. */
+@layer site {
+  @media screen and (prefers-contrast: no-preference) and (forced-colors: none) {
+    :root[data-theme="light"][data-cap-site="foxhound"] {
+      :is(.fh-brand, .fh-caution, .fh-queue-step-active, .fh-queue-icon-running, .cap-tile-figure),
+      main :is(a[href]:not([class*="cap-"]), .cap-breadcrumb-link, .cap-btn[data-variant="secondary"], .cap-pill[data-family="amber"]) {
+        filter: url("#fh-amber-ink");
+      }
+      :is(h1 .fh-brand, .fh-brand.fh-hero, .cap-price-card-amount) {
+        filter: url("#fh-amber-ink-large");
+      }
+    }
+  }
+  .fh-amber-ink-defs {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+  }
+}

@@ -112,7 +112,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/email": {
-      "budget_bytes": 221900,
+      "budget_bytes": 222300,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/hub": {
@@ -144,7 +144,7 @@
       "reason": "the free audit hydrates React for its consent and results"
     },
     "routes/auth/connect": {
-      "budget_bytes": 197200,
+      "budget_bytes": 197600,
       "reason": "hydrates React to connect Stripe or accept an invite"
     },
     "routes/auth/email-confirm": {

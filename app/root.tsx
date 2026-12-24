@@ -18,8 +18,11 @@ import { ErrorPage } from "capsomer/react/error-page";
 import { markup } from "capsomer/behavior/trusted-html";
 import { colorSchemeContent } from "capsomer/theme-server";
 import { LinkPrefetch } from "capsomer/react/link";
+import { AmberInkFilters } from "./components/amber-ink";
 import "./app.css";
 import "./app-parts.css";
+// After app.css, which declares the layer order.
+import "./amber-ink.css";
 import { SITE_SCRIPT } from "virtual:islands";
 import {
   ErrorBar,
@@ -124,6 +127,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="fh-root-block-2">
         <LinkPrefetch exclude={NO_PREFETCH}>{children}</LinkPrefetch>
+        {admin ? null : <AmberInkFilters />}
         {hydrates ? (
           <>
             <ScrollRestoration nonce={nonce} />
