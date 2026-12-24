@@ -83,6 +83,7 @@
   --line-strong: #7f7c73;
   --border-sub: #222420;
   --ok: #72cc87;
+  --crit: #ff9e95;
   --accent-text: #f0b429;
   --ring: #f0b429;
   --green: #22c55e;
@@ -174,13 +175,7 @@ body {
 /* Tile grids (the app's and the product pages' previews) are two across on a phone: an odd last tile takes the whole row, so no half stands empty. */
 @layer site {
   @media (width < 30rem) {
-    :is(
-        .fh-recpanel-tiles,
-        .fh-intel-tiles,
-        .fh-payment-tiles,
-        .fh-payments-tiles,
-        .fh-sequence-tiles
-      )
+    :is(.fh-recpanel-tiles, .fh-intel-tiles, .fh-payments-tiles, .fh-sequence-tiles)
       > :last-child:nth-child(odd),
     .cap-tiles[data-layout="grid"] > .cap-tiles-list > :last-child:nth-child(odd) {
       grid-column: 1 / -1;

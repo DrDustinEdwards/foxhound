@@ -46,6 +46,7 @@ import {
 } from "~/lib/disputes/labels";
 import { getDisputeDetail, readDisputeSettings } from "~/lib/disputes/queries.server";
 import { buildDisputeTimeline } from "~/lib/disputes/timeline";
+import { Receipt } from "~/components/receipt";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { recommendOneCustomer } from "~/lib/intelligence/recommendations.server";
 import { RecommendationBanner } from "~/components/recommendation-banner";
@@ -212,39 +213,12 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
       <header className="fh-dispute-header">
         <div>
-          <div className="fh-mono fh-display fh-bold fh-tight fh-text">
-            {formatMoney(dispute.amountCents, dispute.currency)}
-          </div>
-          <h1 className="fh-mt-4 fh-title fh-medium fh-text">
+          <h1 className="fh-title fh-medium fh-text">
             {dispute.customerName || "Unknown customer"}
           </h1>
-          <div className="fh-mt-1 fh-small fh-quiet">{humanizeDisputeReason(dispute.reason)}</div>
         </div>
-        {/* The deadline first, as the thing to act on: red inside the list's urgent band, ink otherwise. Then the status, as the list words it. */}
-        <div className="fh-dispute-due">
-          {resolved ? null : (
-            <div
-              className={
-                days === null
-                  ? "fh-small fh-quiet"
-                  : `fh-card-title fh-semibold ${deadlineClassName(deadlineUrgency(days)) === "fh-error" ? "fh-error" : "fh-text"}`
-              }
-            >
-              {deadlineRemaining(days)}
-            </div>
-          )}
-          {/* An inquiry is not a chargeback. */}
-          {!resolved && isInquiryStatus(dispute.status) ? <Pill>Inquiry</Pill> : null}
-          {resolved && outcome ? (
-            <Pill
-              tone={
-                state === "resolved_won" ? "ok" : state === "resolved_lost" ? "crit" : undefined
-              }
-            >
-              {outcome}
-            </Pill>
-          ) : null}
-        </div>
+        {/* An inquiry is not a chargeback. */}
+        {!resolved && isInquiryStatus(dispute.status) ? <Pill>Inquiry</Pill> : null}
       </header>
 
       {dispute.triageRecommendation ? (
@@ -274,19 +248,32 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
       <RecommendationBanner prediction={prediction} surface="dispute" nowMs={nowMs} />
 
+      {/* The dispute's receipt: what happened and when, then the amount and the thing to act on (the deadline, red inside the list's urgent band) or, once the bank has decided, the outcome. */}
       <div className="fh-mb-6">
-        <Panel title="Timeline">
-          <ol className="fh-dispute-timeline">
-            {timeline.map((item, i) => (
-              <li key={i} className="fh-dispute-event">
-                <span className="fh-dispute-fact-label fh-mono fh-tiny fh-quiet">
-                  {item.at ? (formatDate(item.at, { style: "medium", time: true }) ?? "") : ""}
-                </span>
-                <span className="fh-small fh-text">{item.label}</span>
-              </li>
-            ))}
-          </ol>
-        </Panel>
+        <Receipt
+          dates
+          title={humanizeDisputeReason(dispute.reason)}
+          reference={dispute.reason}
+          rows={timeline.map((item) => ({
+            when: item.at ? (formatDate(item.at, { style: "medium", time: true }) ?? "") : "",
+            what: item.label,
+          }))}
+          totals={[
+            { label: "Amount", value: formatMoney(dispute.amountCents, dispute.currency) },
+            resolved
+              ? {
+                  label: "Outcome",
+                  value: outcome ?? "-",
+                  good: state === "resolved_won",
+                  bad: state === "resolved_lost",
+                }
+              : {
+                  label: "Respond",
+                  value: deadlineRemaining(days),
+                  bad: days !== null && deadlineClassName(deadlineUrgency(days)) === "fh-error",
+                },
+          ]}
+        />
       </div>
 
       <DisputeFindings dispute={dispute} findings={findings} />

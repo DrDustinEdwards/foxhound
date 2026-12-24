@@ -1,5 +1,6 @@
 import type { DeclineCategory } from "~/lib/constants";
 import { DeclineMark } from "~/components/decline-mark";
+import { StepTrack } from "~/components/receipt";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
@@ -28,29 +29,18 @@ export function ScheduleTrack({
   const first = steps[0]?.offsetHours ?? 0;
   const last = steps.at(-1)?.offsetHours ?? 0;
   return (
-    <span className="fh-sched-track" data-decline={category} aria-hidden="true">
-      {(hours ?? steps.map((s) => s.offsetHours)).map((h) => {
+    <StepTrack
+      category={category}
+      cells={(hours ?? steps.map((s) => s.offsetHours)).map((h) => {
         const step = steps.find((s) => s.offsetHours === h);
-        const seg =
-          first === last || h < first || h > last
-            ? undefined
-            : h === first
-              ? "start"
-              : h === last
-                ? "end"
-                : "thru";
-        return (
-          <span
-            key={h}
-            data-seg={seg}
-            data-won={wonAtHours === h ? "" : undefined}
-            data-after={wonAtHours != null && h > wonAtHours ? "" : undefined}
-          >
-            {step ? <i data-step={isRetryStep(step.stepType) ? "retry" : "email"} /> : null}
-          </span>
-        );
+        return {
+          line: first !== last && h >= first && h <= last,
+          step: step ? (isRetryStep(step.stepType) ? "retry" : "email") : undefined,
+          won: wonAtHours === h,
+          after: wonAtHours != null && h > wonAtHours,
+        };
       })}
-    </span>
+    />
   );
 }
 

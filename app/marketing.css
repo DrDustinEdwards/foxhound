@@ -197,6 +197,11 @@
       position: absolute;
       inset: 0;
     }
+    /* A link or button in the closing cell stays above the row's own target. */
+    & > :last-child :is(a, button) {
+      position: relative;
+      z-index: 1;
+    }
   }
   @media (width >= 48rem) {
     .fh-index-row {
@@ -221,41 +226,6 @@
     padding-bottom: var(--space-2);
     font-size: var(--fs-tiny);
     text-align: center;
-  }
-  .fh-sched-track {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    & > span {
-      position: relative;
-      display: grid;
-      place-items: center;
-      min-height: 36px;
-    }
-    & > [data-seg]::before {
-      content: "";
-      position: absolute;
-      inset: calc(50% - 2px) 0 auto;
-      height: 4px;
-      background: var(--decline);
-    }
-    & > [data-seg="start"]::before {
-      left: 50%;
-    }
-    & > [data-seg="end"]::before {
-      right: 50%;
-    }
-  }
-  :is(.fh-sched-track, .fh-sched-key) i {
-    position: relative;
-    inline-size: 14px;
-    block-size: 14px;
-    border-radius: var(--radius-full);
-    border: 3px solid var(--decline);
-    background: var(--ground);
-    &[data-step="retry"] {
-      background: var(--decline);
-    }
   }
   .fh-sched-key {
     display: flex;

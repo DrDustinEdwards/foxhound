@@ -32,7 +32,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/disputes/detail": {
-      "budget_bytes": 233500,
+      "budget_bytes": 235500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/disputes/index": {
@@ -76,7 +76,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/detail": {
-      "budget_bytes": 230000,
+      "budget_bytes": 233000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/index": {

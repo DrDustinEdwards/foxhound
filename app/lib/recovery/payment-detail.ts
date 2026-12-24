@@ -4,8 +4,7 @@
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import type { Tone as StatusTone } from "capsomer/react/status";
 
-import type { AttributionKind } from "~/lib/constants";
-import { ATTRIBUTION_KIND_LABELS, type Tone } from "~/lib/recovery/labels";
+import type { Tone } from "~/lib/recovery/labels";
 
 /** Foxhound's three tones as Capsomer's status tones. */
 export const PILL_TONE: Record<Tone, StatusTone | undefined> = {
@@ -68,10 +67,6 @@ export function statusValueClass(status: string): string {
     default:
       return "fh-quiet";
   }
-}
-
-export function recoveredViaWords(kind: AttributionKind): string {
-  return kind === "manual" ? "manually marked" : ATTRIBUTION_KIND_LABELS[kind];
 }
 
 export const ACTION_LABELS = {
