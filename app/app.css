@@ -70,8 +70,7 @@
   --purple-bg: #ece6ff;
 }
 
-/* The board (board.css) and a hub row under the pointer are dark in both themes: the dark values of every token their parts read, set once. */
-.fh-board,
+/* A hub row under the pointer is dark in both themes: the dark values of every token its parts read, set once. */
 .fh-index-row:is(:hover, :focus-within) {
   --ground: #0e0f0d;
   --surface: #171815;

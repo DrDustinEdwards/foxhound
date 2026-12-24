@@ -1,6 +1,9 @@
-/* The board: the dark ground Foxhound's instruments are drawn on (a payment's receipt, the schedule chart, the calculator's result, the featured post). It is dark in both themes: app.css sets the dark values of every token its parts read, beside the header band's. In the site layer (app.css). */
+/* The board: the ruled panel Foxhound's instruments are drawn on (a payment's receipt, the schedule chart, the calculator's result, the featured post). It follows the theme. In the site layer (app.css). */
 @layer site {
-  .fh-board,
+  .fh-board {
+    background: var(--surface);
+    color: var(--text);
+  }
   .fh-index-row:is(:hover, :focus-within) {
     background: var(--ground);
     color: var(--text);
@@ -11,7 +14,6 @@
   .fh-board {
     border: var(--line-w) solid var(--line-strong);
     border-top: 4px solid var(--text);
-    color-scheme: dark;
   }
   .fh-board-pad {
     padding: var(--space-5) var(--space-5-5);
