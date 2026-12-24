@@ -189,3 +189,6 @@ scripts/out/
 reports/
 
 .cloudflare/
+
+# Written by every build (site-runtime-headers) from the site registry, so never committed.
+public/_headers
