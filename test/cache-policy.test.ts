@@ -17,7 +17,8 @@ type Entry = { file: string; path?: string; index?: boolean; children?: Entry[] 
 
 const APP = join(__dirname, "../app");
 const source = (file: string) => readFileSync(join(APP, file), "utf8");
-const PUBLIC = /export const headers = \(\) => publicPageHeaders\(\);/;
+// The call may name how long the page is stored (the product pages: five minutes, as their previews follow the demo's clock).
+const PUBLIC = /export const headers = \(\) => publicPageHeaders\([^)]*\);/;
 const PRIVATE = /export const headers = \(\) => PRIVATE_PAGE_HEADERS;/;
 
 /** The route tree with each route's module file as its id. */
@@ -59,6 +60,13 @@ describe("every page in the sitemap is stored for every reader", () => {
 });
 
 describe("nothing drawn for one reader is marked public", () => {
+  it("the product pages that preview the demo are stored for five minutes, with no stale copy after", () => {
+    for (const page of ["recovery", "disputes", "intelligence"])
+      expect(source(`routes/products/${page}.tsx`), page).toContain(
+        "publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 })",
+      );
+  });
+
   it("the signed-in, admin and sign-in layouts are private and untransformed", () => {
     for (const layout of PRIVATE_LAYOUTS) expect(source(layout), layout).toMatch(PRIVATE);
   });

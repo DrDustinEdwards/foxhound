@@ -17,7 +17,7 @@ import {
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { healthScoreBand, type HealthScoreBand } from "~/lib/intelligence/health-band";
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
-import { hourlyPreview } from "./hourly-preview";
+import { demoSeededAt } from "~/lib/demo/seed-date.server";
 
 import type { IntelligencePreview, PreviewBand, PreviewCustomerRow } from "./intelligence-preview";
 
@@ -31,13 +31,13 @@ import type { IntelligencePreview, PreviewBand, PreviewCustomerRow } from "./int
 const PREVIEW_CUSTOMER_ROWS = 5;
 const BAND_ORDER: HealthScoreBand[] = ["at_risk", "watch", "healthy"];
 
-function buildIntelligencePreview(now: Date): IntelligencePreview {
-  const customers = buildTeamflowBase(now);
-  const recovery = buildRecoverySeed(DEMO_ACCOUNT_ID, customers, now);
-  const disputes = buildDisputesSeed(DEMO_ACCOUNT_ID, now, DEMO_MEMBER_EMAIL);
+function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePreview {
+  const customers = buildTeamflowBase(seededAt);
+  const recovery = buildRecoverySeed(DEMO_ACCOUNT_ID, customers, seededAt);
+  const disputes = buildDisputesSeed(DEMO_ACCOUNT_ID, seededAt, DEMO_MEMBER_EMAIL);
   const seed = buildIntelligenceSeed({
     accountId: DEMO_ACCOUNT_ID,
-    now,
+    now: seededAt,
     customers,
     failedPayments: recovery.failedPayments,
     recoveredPayments: recovery.recoveredPayments,
@@ -50,7 +50,7 @@ function buildIntelligencePreview(now: Date): IntelligencePreview {
   const latest = snapshots[snapshots.length - 1];
   const { report } = buildNarrativeSeed({
     accountId: DEMO_ACCOUNT_ID,
-    now,
+    now: seededAt,
     customers: seed.customerContext,
     latestMrr: latest,
     idPrefix: "d",
@@ -121,4 +121,6 @@ function buildIntelligencePreview(now: Date): IntelligencePreview {
   };
 }
 
-export const intelligencePreviewFor = hourlyPreview(buildIntelligencePreview);
+/** Built with the date the demo account was seeded with, so the page shows the demo's own figures, read at `nowMs`. */
+export const getIntelligencePreview = async (env: Env, nowMs: number) =>
+  buildIntelligencePreview(await demoSeededAt(env), new Date(nowMs));

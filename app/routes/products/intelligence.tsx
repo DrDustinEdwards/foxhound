@@ -17,7 +17,7 @@ import {
   INTELLIGENCE_STEPS,
   intelligenceBlocks,
 } from "~/lib/marketing/intelligence-copy";
-import { intelligencePreviewFor } from "~/lib/marketing/intelligence-preview.server";
+import { getIntelligencePreview } from "~/lib/marketing/intelligence-preview.server";
 import { siteUrl } from "~/lib/seo/jsonld";
 import { productMeta } from "~/lib/marketing/product-meta";
 
@@ -31,9 +31,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Intelligence", INTELLIGENCE_META_DESCRIPTION);
 }
 
-export function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  return { siteUrl: siteUrl(env), preview: intelligencePreviewFor(Date.now()) };
+  return { siteUrl: siteUrl(env), preview: await getIntelligencePreview(env, Date.now()) };
 }
 
 export default function IntelligenceProductPage({ loaderData }: Route.ComponentProps) {
@@ -59,4 +59,5 @@ export default function IntelligenceProductPage({ loaderData }: Route.ComponentP
   );
 }
 
-export const headers = () => publicPageHeaders();
+// Five minutes at the edge and nothing stale after it: the previews are the demo's figures, which move with the clock and with the daily reseed.
+export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

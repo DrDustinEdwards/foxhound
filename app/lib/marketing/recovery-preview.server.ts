@@ -13,7 +13,7 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { FAILED_PAYMENT_STATUS_LABELS, formatStepType } from "~/lib/recovery/labels";
 import { RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 import { summarizeSequence } from "~/lib/recovery/sequence-summary";
-import { hourlyPreview } from "./hourly-preview";
+import { demoSeededAt } from "~/lib/demo/seed-date.server";
 
 import type { PreviewPaymentRow, RecoveryPreview, RoiColumn } from "./recovery-preview";
 import { percent } from "capsomer/behavior/meter";
@@ -44,9 +44,9 @@ function roiWords(rows: { amountCents: number; currency: string }[]): RoiColumn 
   };
 }
 
-function buildRecoveryPreview(now: Date): RecoveryPreview {
+function buildRecoveryPreview(seededAt: Date, now: Date): RecoveryPreview {
   const nowMs = now.getTime();
-  const seed = buildRecoverySeed(DEMO_ACCOUNT_ID, buildTeamflowBase(now), now);
+  const seed = buildRecoverySeed(DEMO_ACCOUNT_ID, buildTeamflowBase(seededAt), seededAt);
 
   const failures = seed.failedPayments
     .filter((f) => !f.isRenewalNoise && f.deletedAt == null)
@@ -143,6 +143,6 @@ function buildRecoveryPreview(now: Date): RecoveryPreview {
   };
 }
 
-// The seed walks ninety days of a 200-customer account, so one preview serves every request in the same hour; relative times
-// ("2d ago") are read at the hour too, which keeps them right to the day.
-export const recoveryPreviewFor = hourlyPreview(buildRecoveryPreview);
+/** The seed is built with the date the demo account was seeded with, so the page shows the demo's own figures, read at `nowMs`. */
+export const getRecoveryPreview = async (env: Env, nowMs: number) =>
+  buildRecoveryPreview(await demoSeededAt(env), new Date(nowMs));

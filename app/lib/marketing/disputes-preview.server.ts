@@ -13,7 +13,7 @@ import {
 import { computeDisputeStats, winRateCard } from "~/lib/disputes/stats";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { formatAmounts, type CurrencyAmount } from "~/lib/money/totals";
-import { hourlyPreview } from "./hourly-preview";
+import { demoSeededAt } from "~/lib/demo/seed-date.server";
 
 import type { DisputesPreview, PreviewDisputeRow } from "./disputes-preview";
 
@@ -31,9 +31,9 @@ const PREVIEW_TABLE_ROWS = 6;
  *  reads $0.00, as the demo dashboard does. */
 const DEMO_FEES_OWED: CurrencyAmount[] = [];
 
-function buildDisputesPreview(now: Date): DisputesPreview {
+function buildDisputesPreview(seededAt: Date, now: Date): DisputesPreview {
   const nowMs = now.getTime();
-  const seed = buildDisputesSeed(DEMO_ACCOUNT_ID, now, DEMO_MEMBER_EMAIL);
+  const seed = buildDisputesSeed(DEMO_ACCOUNT_ID, seededAt, DEMO_MEMBER_EMAIL);
   const withEvidence = new Set(
     seed.disputeEvidence.filter((e) => e.fieldValue.trim() !== "").map((e) => e.disputeId),
   );
@@ -101,4 +101,6 @@ function buildDisputesPreview(now: Date): DisputesPreview {
   };
 }
 
-export const disputesPreviewFor = hourlyPreview(buildDisputesPreview);
+/** Built with the date the demo account was seeded with, so the page shows the demo's own figures, read at `nowMs`. */
+export const getDisputesPreview = async (env: Env, nowMs: number) =>
+  buildDisputesPreview(await demoSeededAt(env), new Date(nowMs));
