@@ -44,7 +44,7 @@ export default function ToolsIndexPage() {
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
         title="Free Stripe tools"
-        subtext="Four tools for statement descriptors, dispute letters, dunning emails, and decline codes. They run in the browser."
+        subtext="Tools for statement descriptors, dispute letters, dunning emails, and decline codes. They run in the browser."
       />
       <div className="fh-mk-body fh-mk-body-wide">
         <IndexRows

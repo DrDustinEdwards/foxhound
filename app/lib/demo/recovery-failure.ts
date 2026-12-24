@@ -81,7 +81,11 @@ export function buildFailure(
   const ranWithoutRecovery = (planned: Planned): RecoveryStepInsert => {
     const ran = { ...stepFor(planned), executedAt: planned.scheduledAt, attemptCount: 1 };
     if (isRetryStep(planned.stepType)) return { ...ran, result: "retry_failed" };
-    const { opened, clicked } = simulateOpenClick(`${seed}:${planned.stepNumber}`);
+    // The revocation email goes out once or twice in a demo month, so a dice roll usually leaves its row in
+    // Step performance with nothing to draw: the demo's is always opened.
+    const rolled = simulateOpenClick(`${seed}:${planned.stepNumber}`);
+    const opened = rolled.opened || planned.stepType === "email_revoked";
+    const { clicked } = rolled;
     return {
       ...ran,
       result: "email_sent",

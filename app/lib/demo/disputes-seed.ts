@@ -1,5 +1,5 @@
 import { DAY_MS, DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
-import { daysAgo } from "./customer-base";
+import { daysAgo, seededInt } from "./customer-base";
 import type {
   disputeApprovals,
   disputeBalanceTransactions,
@@ -26,6 +26,17 @@ export interface DisputesSeedResult {
 }
 
 const DEMO_STRIPE_DISPUTE_FEE_CENTS = 1500;
+
+const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+/** A sample id in Stripe's shape (`ch_1Demo…`), the same for the same key on every reseed. "Demo" keeps it
+ *  from ever matching a real object. */
+function demoStripeId(kind: string, key: string): string {
+  const [prefix] = kind.split("_");
+  let tail = "";
+  for (let i = 0; i < 16; i++) tail += ID_CHARS[seededInt(`${kind}:${key}:${i}`, ID_CHARS.length)];
+  return `${prefix}_1Demo${tail}`;
+}
 
 /**
  * Build a demo business's dispute set (Teamflow's eight unless `specs` names
@@ -59,8 +70,8 @@ export function buildDisputesSeed(
     disputeRows.push({
       id: spec.id,
       accountId,
-      stripeDisputeId: `dstripe_dp_${spec.id}`,
-      stripeChargeId: `dstripe_ch_${spec.id}`,
+      stripeDisputeId: demoStripeId("dp", spec.id),
+      stripeChargeId: demoStripeId("ch", spec.id),
       stripeCustomerId: spec.stripeCustomerId,
       customerEmail: spec.customerEmail,
       customerName: spec.customerName,
@@ -117,12 +128,12 @@ export function buildDisputesSeed(
     // dispute opens, and reinstates the amount on a win. An inquiry moves no
     // money.
     if (!spec.stripeStatus?.startsWith("warning_")) {
-      const stripeDisputeId = `dstripe_dp_${spec.id}`;
+      const stripeDisputeId = demoStripeId("dp", spec.id);
       fundsRows.push({
         id: `${spec.id}_bt_withdrawn`,
         accountId,
         stripeDisputeId,
-        stripeBalanceTransactionId: `dstripe_txn_${spec.id}_withdrawn`,
+        stripeBalanceTransactionId: demoStripeId("txn", `${spec.id}_withdrawn`),
         kind: "withdrawn",
         amountCents: -spec.amountCents,
         feeCents: DEMO_STRIPE_DISPUTE_FEE_CENTS,
@@ -135,7 +146,7 @@ export function buildDisputesSeed(
           id: `${spec.id}_bt_reinstated`,
           accountId,
           stripeDisputeId,
-          stripeBalanceTransactionId: `dstripe_txn_${spec.id}_reinstated`,
+          stripeBalanceTransactionId: demoStripeId("txn", `${spec.id}_reinstated`),
           kind: "reinstated",
           amountCents: spec.amountCents,
           feeCents: 0,
@@ -189,7 +200,7 @@ function draftedEvidence(spec: DisputeSpec, createdAt: Date): [string, string][]
     ["service_date", chargeDay],
     [
       "subscription_information",
-      `Subscription dstripe_sub_${spec.id} status active. Started ${started}.`,
+      `Subscription ${demoStripeId("sub", spec.id)} status active. Started ${started}.`,
     ],
     [
       NARRATIVE_FIELD,
@@ -233,7 +244,7 @@ export function buildEarlyFraudWarningsSeed(
     },
     {
       n: 3,
-      name: null,
+      name: "Jordan Ortega",
       email: "j.ortega@mailbox.demo",
       cents: 4900,
       type: "card_never_received",
@@ -253,9 +264,9 @@ export function buildEarlyFraudWarningsSeed(
   return specs.map((s) => ({
     id: `${accountId}_efw_${s.n}`,
     accountId,
-    stripeWarningId: `dstripe_issfr_${s.n}`,
-    stripeChargeId: `dstripe_ch_efw_${s.n}`,
-    stripePaymentIntentId: `dstripe_pi_efw_${s.n}`,
+    stripeWarningId: demoStripeId("issfr", String(s.n)),
+    stripeChargeId: demoStripeId("ch_efw", String(s.n)),
+    stripePaymentIntentId: demoStripeId("pi_efw", String(s.n)),
     stripeCustomerId: `cus_teamflow_efw_${s.n}`,
     customerEmail: s.email,
     customerName: s.name,
@@ -266,6 +277,6 @@ export function buildEarlyFraudWarningsSeed(
     createdAt: daysAgo(now, s.days),
     receivedAt: daysAgo(now, s.days),
     refundedAt: s.refunded ? daysAgo(now, s.days - 1) : null,
-    stripeRefundId: s.refunded ? `dstripe_re_efw_${s.n}` : null,
+    stripeRefundId: s.refunded ? demoStripeId("re_efw", String(s.n)) : null,
   }));
 }
