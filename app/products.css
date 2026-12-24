@@ -86,4 +86,20 @@
       --tiles-columns: repeat(5, minmax(0, 1fr));
     }
   }
+  /* The customer column holds a name over an email: wide enough that the email stays on one line. */
+  .fh-preview .cap-feature-media th[scope="row"] {
+    inline-size: 36%;
+  }
+  /* A table that fills the frame keeps the frame's inset on its first and last cells. */
+  .fh-preview
+    .cap-feature-media
+    > .cap-feature-scroll
+    > section
+    .cap-table
+    :is(th, td):first-child {
+    padding-inline-start: var(--space-5-5);
+  }
+  .fh-preview .cap-feature-media > .cap-feature-scroll > section .cap-table :is(th, td):last-child {
+    padding-inline-end: var(--space-5-5);
+  }
 }

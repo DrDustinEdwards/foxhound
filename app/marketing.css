@@ -261,4 +261,16 @@
       --decline: var(--text);
     }
   }
+  /* On a phone a public page's table stacks (Capsomer's reflow). Each cell takes the full width from the section's left edge, with a rule between rows: side-by-side half columns squeeze the words. Neither rule changes a table from tablet width up. */
+  :is(.fh-mk-band, .fh-mk-body) .cap-table-wrap[data-reflow] > .cap-table > tbody > tr {
+    padding-inline: 0;
+  }
+  :is(.fh-mk-band, .fh-mk-body)
+    .cap-table-wrap[data-reflow]
+    > .cap-table
+    > tbody
+    > tr
+    > :is(td, th) {
+    grid-column: 1 / -1;
+  }
 }

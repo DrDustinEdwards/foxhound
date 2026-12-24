@@ -14,11 +14,11 @@ import { resolveThemePreference, THEME_COOKIE, type Theme } from "./theme";
 const SESSION_COOKIE_MARKER = "session_token";
 
 /** One answer per request: the root, the layout and the page loaders all ask, and each asking used to repeat the session read. */
-const themeByRequest = new WeakMap<object, Promise<Theme>>();
+const themeByRequest = new WeakMap<object, Promise<Theme | null>>();
 
 /**
  * The theme this request should render under, preferring the merchant's stored accounts.theme over
- * the device cookie. Under the app shell the signed-in account is already resolved (authContext),
+ * the device cookie; null when neither holds a choice, so the page follows the system. Under the app shell the signed-in account is already resolved (authContext),
  * and its theme came with the membership read, so this costs no database trip; elsewhere the
  * session and account reads only happen for requests that could actually have a stored preference.
  * Worked out once per request. The matching write is setAccountTheme below, which must be called
@@ -28,7 +28,7 @@ export function resolveThemeForRequest(
   env: Env,
   request: Request,
   context: Readonly<RouterContextProvider>,
-): Promise<Theme> {
+): Promise<Theme | null> {
   let theme = themeByRequest.get(context);
   if (!theme) {
     theme = readTheme(env, request, context);
@@ -41,14 +41,15 @@ async function readTheme(
   env: Env,
   request: Request,
   context: Readonly<RouterContextProvider>,
-): Promise<Theme> {
+): Promise<Theme | null> {
   const cookieTheme = readThemeCookie(request, THEME_COOKIE);
 
-  // The demo shows a demo business, but a signed-in visitor keeps their own account's theme, so the demo takes the session path below.
   const auth = resolvedAuth(context);
   if (auth && !auth.isDemo) {
     return resolveThemePreference({ accountTheme: auth.membership.theme, cookieTheme });
   }
+  // The demo saves nothing to an account, so a choice made inside it lives in the cookie and wins there. With none, a signed-in visitor keeps their own account's theme, never the demo business's: the session path below.
+  if (auth && cookieTheme) return cookieTheme;
 
   const header = request.headers.get("Cookie") ?? "";
   if (!header.includes(SESSION_COOKIE_MARKER)) {

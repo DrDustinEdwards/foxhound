@@ -17,7 +17,7 @@ import {
   RECOVERY_SECTION_LABEL,
   RECOVERY_STEPS,
 } from "~/lib/marketing/recovery-copy";
-import { recoveryPreviewFor } from "~/lib/marketing/recovery-preview.server";
+import { getRecoveryPreview } from "~/lib/marketing/recovery-preview.server";
 import { siteUrl } from "~/lib/seo/jsonld";
 import { productMeta } from "~/lib/marketing/product-meta";
 
@@ -27,15 +27,15 @@ import "~/products.css";
 // draws no table, so the stylesheet loads here rather than with the module.
 import "capsomer/table.css";
 
-// The Recovery spoke, in order: the hero, How it works, three feature blocks (the schedule chart; the dashboard; the payments table, tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/recovery-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/recovery-preview.server.ts). The path is /product/recovery.
+// The Recovery spoke, in order: the hero, How it works, three feature blocks (the schedule chart; the dashboard; the payments table, tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/recovery-copy.ts). The previews draw the demo account's rows as its dashboard reads them, never a merchant's (lib/marketing/recovery-preview.server.ts). The path is /product/recovery.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Recovery", RECOVERY_META_DESCRIPTION);
 }
 
-export function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  return { siteUrl: siteUrl(env), preview: recoveryPreviewFor(Date.now()) };
+  return { siteUrl: siteUrl(env), preview: await getRecoveryPreview(env, Date.now()) };
 }
 
 export default function RecoveryProductPage({ loaderData }: Route.ComponentProps) {
@@ -82,4 +82,6 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
   );
 }
 
-export const headers = () => publicPageHeaders();
+// Five minutes at the edge and nothing stale after it: the previews are the demo's figures, which move with the clock and
+// with the daily reseed, so a copy stored for the usual day would disagree with the demo it links to.
+export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

@@ -122,4 +122,25 @@
       font-size: var(--title-1-5);
     }
   }
+
+  /* The email sample's decline cards: the chosen card takes its decline's own color on its edge and as a light tint, with the words in ink; pointing at a card shows that color on the edge alone. */
+  .cap-seg-options[data-layout="cards"] > label:has([data-decline]) {
+    --cap-seg-tone-soft: color-mix(in oklab, var(--cap-seg-tone) 12%, var(--ground));
+    --cap-seg-tone-text: var(--text);
+  }
+  .cap-seg-options[data-layout="cards"] > label:has([data-decline]):hover {
+    border-color: var(--cap-seg-tone);
+  }
+  .cap-seg-options[data-layout="cards"] > label:has([data-decline="soft"]) {
+    --cap-seg-tone: var(--blue);
+  }
+  .cap-seg-options[data-layout="cards"] > label:has([data-decline="network"]) {
+    --cap-seg-tone: var(--purple);
+  }
+  .cap-seg-options[data-layout="cards"] > label:has([data-decline="expired"]) {
+    --cap-seg-tone: var(--orange);
+  }
+  .cap-seg-options[data-layout="cards"] > label:has([data-decline="fraud"]) {
+    --cap-seg-tone: var(--red);
+  }
 }

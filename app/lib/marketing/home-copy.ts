@@ -83,7 +83,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
       "Fixed retry schedule. No customer communication. No logic for why the payment failed. Soft decline, expired card, and fraud all treated the same.",
     foxhoundTitle: `Intelligent ${SEQUENCE_DAYS}-day sequences`,
     // Only the retryable categories get a silent retry, ahead of the first email.
-    foxhoundBody: `AI-written emails, with a silent retry ahead of the first email wherever the decline can be retried. Decline classification by ${DECLINE_CATEGORY_LIST_AND}, each handled by its category's own schedule.`,
+    foxhoundBody: `AI-written emails, with a silent retry ahead of the first email wherever the decline can be retried. Foxhound sorts each decline into a category (${DECLINE_CATEGORY_LIST_AND}) and runs that category's schedule.`,
     foxhoundHref: "/product/recovery",
   },
   {

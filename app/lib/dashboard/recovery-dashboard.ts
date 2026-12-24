@@ -1,18 +1,21 @@
 import { formatDate } from "capsomer/behavior/time";
-import { groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
+import { formatAmounts, groupSumByCurrency, type CurrencyAmount } from "~/lib/money/totals";
 import {
   DAY_MS,
   DECLINE_CATEGORIES,
   type DeclineCategory,
   HOUR_MS,
   RECOVERY_FEE_BPS,
+  RECOVERY_MATURITY_DAYS,
 } from "~/lib/constants";
 import { recoveryFeeCents, unrefundedCents } from "~/lib/billing/fees";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { formatMoney, fromMajorUnits, toMajorUnits } from "@dustinedwards/site-runtime/money";
 
 import { dayKey } from "@dustinedwards/site-runtime/time";
+import { recoveryRateBand, recoveryRateClassName } from "./recovery-rate";
 import type { RecoveryTimingBucket } from "./recovery-window";
+import type { RecoveryDashboardWindow } from "./recovery-window.server";
 import { percent } from "capsomer/behavior/meter";
 
 // The /recovery/dashboard page's display arithmetic: pure, no database, safe in
@@ -47,12 +50,65 @@ export function roiColumn(
   return { recovered, fee, kept };
 }
 
+/** The revenue block's two columns and six lines, as the dashboard's RoiWidget and the /product/recovery preview both print them. */
+export function roiColumns(
+  roi: { thisMonth: RoiColumn; allTime: RoiColumn },
+  currency: string,
+): { heading: string; lines: { label: string; value: string }[] }[] {
+  const column = (heading: string, col: RoiColumn, labels: [string, string, string]) => ({
+    heading,
+    lines: [col.recovered, col.fee, col.kept].map((amounts, i) => ({
+      label: labels[i],
+      value: formatAmounts(amounts, { currency }),
+    })),
+  });
+  return [
+    column("This month", roi.thisMonth, [
+      "Recovered",
+      `Foxhound fee (${RECOVERY_FEE_LABEL}, billed after ${RECOVERY_MATURITY_DAYS} days)`,
+      "You keep",
+    ]),
+    column("All time", roi.allTime, ["Total recovered", "Total fees", "Net to you"]),
+  ];
+}
+
 export function atRiskPctOfMrr(
   atRisk: readonly CurrencyAmount[],
   mrrEstimateCents: number | null,
 ): number | null {
   if (!mrrEstimateCents || mrrEstimateCents <= 0 || atRisk.length !== 1) return null;
   return Math.round((atRisk[0]!.cents / mrrEstimateCents) * 1000) / 10;
+}
+
+/** What the three primary stat cards read from the 30-day window. */
+export type PrimaryStatsWindow = Pick<
+  RecoveryDashboardWindow,
+  "rangeLabel" | "currency" | "recoveredRevenue" | "atRiskRevenue" | "recoveryRatePct"
+> & { connection: { mrrEstimateCents: number | null } | null };
+
+/** The three primary stat cards' labels and figures, as the dashboard's StatCardsPrimary and the /product/recovery preview both print them. A rate with nothing failed is no rate: "-", and why. */
+export function primaryStats(
+  w: PrimaryStatsWindow,
+): { label: string; value: string; sub?: string; valueClassName?: string }[] {
+  const atRiskPct = atRiskPctOfMrr(w.atRiskRevenue, w.connection?.mrrEstimateCents ?? null);
+  return [
+    {
+      label: `Recovered (${w.rangeLabel})`,
+      value: formatAmounts(w.recoveredRevenue, { currency: w.currency }),
+    },
+    {
+      label: "Currently at risk",
+      value: formatAmounts(w.atRiskRevenue, { currency: w.currency }),
+      sub: atRiskPct !== null ? `${atRiskPct}% of MRR` : undefined,
+    },
+    {
+      label: "Recovery rate",
+      value: w.recoveryRatePct === null ? "-" : `${w.recoveryRatePct}%`,
+      valueClassName:
+        w.recoveryRatePct === null ? undefined : recoveryRateClassName(w.recoveryRatePct),
+      sub: recoveryRateBand(w.recoveryRatePct),
+    },
+  ];
 }
 
 export interface DailyRecoveredRow {

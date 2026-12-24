@@ -15,6 +15,8 @@ import {
 import { iconLinks } from "@drdustinedwards/site-helpers/icons";
 import type { Route } from "./+types/root";
 import { ErrorPage } from "capsomer/react/error-page";
+import { markup } from "capsomer/behavior/trusted-html";
+import { colorSchemeContent } from "capsomer/theme-server";
 import { LinkPrefetch } from "capsomer/react/link";
 import "./app.css";
 import "./app-parts.css";
@@ -30,7 +32,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { useNonce } from "@dustinedwards/site-runtime/nonce";
 import { AGENT_SEARCH_META, BEACON_SCRIPT } from "./lib/web-analytics";
 import { PRELOADS } from "./lib/preloads";
-import { DEFAULT_THEME } from "./lib/theme";
+import { DEFAULT_THEME, SYSTEM_THEME_SCRIPT } from "./lib/theme";
 import { usePageHydrates, usePrivatePage } from "./lib/page-hydrates";
 import { resolveThemeForRequest } from "./lib/theme.server";
 import { isAdminPath } from "./lib/nav/paths";
@@ -42,7 +44,7 @@ export function meta({ error }: Route.MetaArgs) {
 // The font preloads, also sent as the Early Hints `Link` header (lib/preloads.ts).
 export const links: Route.LinksFunction = () => [...iconLinks(), ...PRELOADS.links];
 
-// Theme read once at the root so <html data-theme> is right on the first byte. resolveThemeForRequest, not the cookie reader: a signed-in merchant's stored accounts.theme must win here, or a new device would flash the default. Anonymous requests touch no DB.
+// Theme read once at the root so <html data-theme> is right on the first byte; with no stored choice (null) the page is written dark and SYSTEM_THEME_SCRIPT turns it light before the first paint for a reader whose system is light. resolveThemeForRequest, not the cookie reader: a signed-in merchant's stored accounts.theme must win here, or a new device would flash the default. Anonymous requests touch no DB.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   return { theme: await resolveThemeForRequest(env, request, context) };
@@ -70,7 +72,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // before the root loader resolves still gets a safe default instead of
   // throwing.
   const data = useRouteLoaderData<typeof loader>("root");
-  const theme = data?.theme ?? DEFAULT_THEME;
+  const theme = data?.theme ?? null;
   // The render's nonce (site-runtime ./nonce, from ./react-entry), the one the policy names: never loader data, where a
   // stored page would hand every reader the value it was rendered with.
   const nonce = useNonce();
@@ -87,7 +89,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      data-theme={theme}
+      data-theme={theme ?? DEFAULT_THEME}
+      // SYSTEM_THEME_SCRIPT may have changed data-theme before React saw the page.
+      suppressHydrationWarning
       data-family="amber"
       data-cap-site={admin ? undefined : "foxhound"}
       className="fh-root-block"
@@ -96,6 +100,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="text-scale" content="scale" />
+        {/* The canvas the browser paints before the CSS arrives, in the same theme. */}
+        <meta name="color-scheme" content={colorSchemeContent(theme)} />
+        {theme ? null : (
+          <script
+            nonce={nonce}
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={markup(SYSTEM_THEME_SCRIPT)}
+          />
+        )}
         {/* DEV ONLY. style-src has no 'unsafe-inline' for elements, and Vite's dev client injects every
             stylesheet as an inline style element; it copies the nonce from this meta onto each. Production
             serves CSS as <link> files. */}
