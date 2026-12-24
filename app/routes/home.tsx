@@ -161,20 +161,18 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <h2 className={H2}>How it works</h2>
             </div>
           </div>
-          <div className="cap-panel">
-            <div className="cap-panel-body" data-flush>
-              <div className="fh-home-grid-5">
-                {HOW_IT_WORKS.map((s, i) => (
-                  <div
-                    key={s.title}
-                    className={`fh-home-block-10 ${i < 2 ? "fh-home-step-ruled" : ""}`}
-                  >
-                    <div className="fh-mb-3 fh-body fh-medium fh-text">{s.title}</div>
-                    <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {/* One sample payment along its line, beside the three steps it shows. */}
+          <div className="fh-home-how">
+            <PaymentLine />
+            {/* Plain steps: the payment is this section's one line. */}
+            <ol className="fh-home-how-steps">
+              {HOW_IT_WORKS.map((s) => (
+                <li key={s.title}>
+                  <div className="fh-mb-3 fh-body fh-medium fh-text">{s.title}</div>
+                  <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
@@ -186,16 +184,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <h2 className={H2}>Recovery schedules</h2>
           </div>
           <ScheduleChart />
-        </div>
-      </section>
-
-      {/* One sample payment along its line */}
-      <section className="fh-mk-band-short">
-        <div className="fh-mk-wrap">
-          <div className="fh-mb-7-5 fh-center">
-            <h2 className={H2}>A recovered payment</h2>
-          </div>
-          <PaymentLine />
         </div>
       </section>
 

@@ -17,8 +17,6 @@ import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 // and the guide), the dashboard figures and ROI widget, and the payments table. The sequences are
 // RECOVERY_SCHEDULES and every figure the demo seed (app/lib/marketing/recovery-preview.server.ts).
 
-const CATEGORIES = Object.keys(RECOVERY_SCHEDULES) as DeclineCategory[];
-
 /** Step timing words: "4 hr" under a day, "Day N" from a day on. */
 export function timingLabel(offsetHours: number): string {
   if (offsetHours < 24) return `${offsetHours} hr`;
@@ -50,24 +48,6 @@ export function SequenceSteps({ category }: { category: DeclineCategory }) {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-export function CategorySequencePreview() {
-  return (
-    <div className="cap-stack fh-p-5-5" data-gap="5">
-      {CATEGORIES.map((category) => (
-        <div key={category} data-category={category}>
-          <div className="fh-recprev-row">
-            <CategoryPill category={category} />
-            <span className="fh-mono fh-small fh-quiet">
-              {DECLINE_CATEGORY_LABELS[category]} sequence
-            </span>
-          </div>
-          <SequenceSteps category={category} />
-        </div>
-      ))}
     </div>
   );
 }

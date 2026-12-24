@@ -84,7 +84,7 @@ export function ScheduleChart() {
     <div className="fh-route">
       <div className="fh-route-row fh-route-head" aria-hidden="true">
         <span />
-        <span className="fh-route-track fh-mono fh-quiet">
+        <span className="fh-route-track fh-mono fh-medium fh-soft">
           {HOURS.map((h) => (
             <span key={h}>{tick(h)}</span>
           ))}
