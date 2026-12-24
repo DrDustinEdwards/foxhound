@@ -259,10 +259,33 @@
   }
 
   /* Where the app shows in Stripe: a place name beside what its panel shows. */
+  .fh-home-inside-shot {
+    max-width: 56rem;
+    margin: 0 auto var(--space-7);
+  }
+  .fh-home-inside-shot img {
+    display: block;
+    width: 100%;
+    max-width: 22rem;
+    height: auto;
+    margin-inline: auto;
+    border: var(--line-w) solid var(--line);
+    border-radius: var(--radius-l);
+  }
+  @media (width >= 40rem) {
+    .fh-home-inside-shot img {
+      max-width: none;
+    }
+  }
+  .fh-home-inside-shot figcaption {
+    margin-top: var(--space-2);
+    text-align: center;
+  }
   .fh-home-inside {
     display: grid;
     gap: var(--space-5);
-    margin: 0;
+    max-width: 44rem;
+    margin: 0 auto;
   }
   .fh-home-inside > div {
     display: grid;

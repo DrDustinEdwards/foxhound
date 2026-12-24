@@ -164,10 +164,31 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       {/* Where the app shows up in the Stripe Dashboard: stripe-app/stripe-app.json lists these four views. */}
       <section className="fh-mk-band-short">
-        <div className="fh-mk-wrap-text">
+        <div className="fh-mk-wrap">
           <div className="fh-mb-7-5 fh-center">
             <h2 className={H2}>Inside your Stripe Dashboard</h2>
           </div>
+          <figure className="fh-home-inside-shot">
+            <picture>
+              <source
+                media="(width < 40rem)"
+                srcSet="/stripe-invoice-panel-phone.webp"
+                width={398}
+                height={724}
+              />
+              <img
+                src="/stripe-invoice-panel.webp"
+                alt="The Foxhound recovery panel on a Stripe invoice page, listing the retry and email steps for a failed $29.00 payment."
+                width={1488}
+                height={724}
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
+            <figcaption className="fh-caption fh-quiet">
+              The Foxhound panel on an invoice, in a Stripe test account.
+            </figcaption>
+          </figure>
           <dl className="fh-home-inside">
             {INSIDE_STRIPE.map((row) => (
               <div key={row.place}>
