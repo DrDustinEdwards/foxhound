@@ -1,11 +1,8 @@
 import { formatCount } from "@drdustinedwards/site-helpers/text";
-import { groupSumByCurrency } from "~/lib/money/totals";
-import { DEMO_ACCOUNT_ID, DEMO_MEMBER_EMAIL } from "~/lib/demo/constants";
-import { buildTeamflowBase } from "~/lib/demo/customer-roster";
-import { buildDisputesSeed } from "~/lib/demo/disputes-seed";
-import { buildIntelligenceSeed } from "~/lib/demo/intelligence-seed";
-import { buildNarrativeSeed } from "~/lib/demo/narratives-seed";
-import { buildRecoverySeed } from "~/lib/demo/recovery-seed";
+import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
+import { monthKey } from "@dustinedwards/site-runtime/time";
+
+import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { planTierPill } from "~/lib/intelligence/customer-directory";
 import {
   dayOverDayCents,
@@ -14,111 +11,84 @@ import {
   planBreakdownRows,
   signedMoney,
 } from "~/lib/intelligence/dashboard";
-import { monthKey } from "@dustinedwards/site-runtime/time";
-import { healthScoreBand, type HealthScoreBand } from "~/lib/intelligence/health-band";
-import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
-import { hourlyPreview } from "./hourly-preview";
+import { listCustomerDirectory } from "~/lib/intelligence/directory.server";
+import { healthScoreBand } from "~/lib/intelligence/health-band";
+import { getChurnView, getMrrSnapshotSeries } from "~/lib/intelligence/trends.server";
+import { getReportsArchive } from "~/lib/intelligence/views.server";
 
-import type { IntelligencePreview, PreviewBand, PreviewCustomerRow } from "./intelligence-preview";
+import { demoDb } from "./demo-db.server";
+import type { IntelligencePreview, PreviewCustomerRow } from "./intelligence-preview";
 
-// The data behind the /product/intelligence previews: the demo account's seed, never a merchant's rows. Foxhound builds the Teamflow
-// account its demo runs on (app/lib/demo/, pure builders) and reads it the way the merchant Intelligence pages do: Dashboard from
-// the latest MRR snapshot (as the StatCards write it), planBreakdownRows and the month's report (buildNarrativeSeed's);
-// Customers from listCustomerDirectory's default order (health ascending) with planTierPill and an MRR cell ("-" with none);
-// Bands from getChurnBands per healthScoreBand, totaled with groupSumByCurrency. Strings are formatted here,
-// on the server, so server and browser render the same text.
+// The data behind the /product/intelligence previews: the demo account's own rows, read by the functions the demo's Intelligence
+// pages read them with: Dashboard from getMrrSnapshotSeries (as the StatCards write it), planBreakdownRows and the newest report
+// (getReportsArchive); Customers from listCustomerDirectory's default order (health ascending) with planTierPill; Bands from
+// getChurnView. One source, so the page and the demo show the same figures. Strings are formatted here, on the server, so server
+// and browser render the same text. The route stores this page for five minutes, as /product/recovery.
 
 const PREVIEW_CUSTOMER_ROWS = 5;
-const BAND_ORDER: HealthScoreBand[] = ["at_risk", "watch", "healthy"];
 
-function buildIntelligencePreview(now: Date): IntelligencePreview {
-  const customers = buildTeamflowBase(now);
-  const recovery = buildRecoverySeed(DEMO_ACCOUNT_ID, customers, now);
-  const disputes = buildDisputesSeed(DEMO_ACCOUNT_ID, now, DEMO_MEMBER_EMAIL);
-  const seed = buildIntelligenceSeed({
-    accountId: DEMO_ACCOUNT_ID,
-    now,
-    customers,
-    failedPayments: recovery.failedPayments,
-    recoveredPayments: recovery.recoveredPayments,
-    disputes: disputes.disputes,
-  });
+export async function getIntelligencePreview(
+  env: Env,
+  nowMs: number,
+): Promise<IntelligencePreview> {
+  const db = await demoDb(env);
+  const [series, [report], directory, churn] = await Promise.all([
+    getMrrSnapshotSeries(db, DEMO_ACCOUNT_ID, nowMs),
+    getReportsArchive(db, DEMO_ACCOUNT_ID),
+    listCustomerDirectory(db, DEMO_ACCOUNT_ID, {
+      search: null,
+      tier: null,
+      healthBand: null,
+      sort: "health_asc",
+      page: 1,
+    }),
+    getChurnView(db, DEMO_ACCOUNT_ID, nowMs),
+  ]);
+  const latest = series[series.length - 1];
+  const currency = latest?.currency ?? churn.currency;
+  // A flat day reads +$0: the dashboard's "--" would look like a figure that failed to load.
+  const delta = dayOverDayCents(series) ?? 0;
 
-  const snapshots = [...seed.mrrSnapshots].sort(
-    (a, b) => a.snapshotDate.getTime() - b.snapshotDate.getTime(),
-  );
-  const latest = snapshots[snapshots.length - 1];
-  const { report } = buildNarrativeSeed({
-    accountId: DEMO_ACCOUNT_ID,
-    now,
-    customers: seed.customerContext,
-    latestMrr: latest,
-    idPrefix: "d",
-  });
-  const currency = latest?.currency ?? "usd";
-  const daily = snapshots.map((r) => ({
-    at: r.snapshotDate,
-    totalMrrCents: r.totalMrrCents,
-    newMrrCents: r.newMrrCents ?? 0,
-  }));
-  const delta = dayOverDayCents(daily);
-
-  const scored = seed.customerContext.map((c) => ({
-    id: c.stripeCustomerId,
-    name: c.customerName ?? null,
-    tier: c.currentPlanTier ?? null,
-    healthScore: c.healthScore ?? null,
-    mrrCents: c.mrrContributionCents ?? 0,
-    currency: c.currency ?? "usd",
-  }));
-
-  // listCustomerDirectory: unscored last, then health ascending. Array sort is stable, so ties keep the seed's order.
-  const directory = scored
-    .filter((c): c is typeof c & { healthScore: number } => c.healthScore !== null)
-    .sort((a, b) => a.healthScore - b.healthScore);
-  const rows = directory.slice(0, PREVIEW_CUSTOMER_ROWS).map((c): PreviewCustomerRow => {
-    const pill = planTierPill(c.tier);
-    return {
-      id: c.id,
-      name: c.name ?? "(unnamed)",
-      planLabel: pill.label,
-      planTone: pill.tone ?? null,
-      healthScore: c.healthScore,
-      band: healthScoreBand(c.healthScore),
-      mrr: c.mrrCents > 0 ? formatMoney(c.mrrCents, c.currency) : "-",
-    };
-  });
-
-  const bands = BAND_ORDER.map((band): PreviewBand => {
-    const members = directory.filter((c) => healthScoreBand(c.healthScore) === band);
-    // The demo bills in one currency; a second would be a seed change.
-    const [total] = groupSumByCurrency(
-      members.map((c) => ({ currency: c.currency, cents: c.mrrCents })),
-    );
-    return {
-      band,
-      customerCount: members.length,
-      mrr: formatMoneyShort(total?.cents ?? 0, total?.currency ?? currency),
-    };
-  });
+  // The lowest-scored customers who pay today: a canceled customer's MRR cell is a dash on the Customers page, which in a
+  // five-row sample reads as a missing figure.
+  const customers = directory.customers
+    .filter(
+      (c): c is typeof c & { healthScore: number } =>
+        c.healthScore !== null && c.mrrContributionCents > 0,
+    )
+    .slice(0, PREVIEW_CUSTOMER_ROWS)
+    .map((c): PreviewCustomerRow => {
+      const pill = planTierPill(c.currentPlanTier);
+      return {
+        id: c.stripeCustomerId,
+        name: c.customerName ?? "(unnamed)",
+        planLabel: pill.label,
+        planTone: pill.tone ?? null,
+        healthScore: c.healthScore,
+        band: healthScoreBand(c.healthScore),
+        mrr: formatMoney(c.mrrContributionCents, c.currency),
+      };
+    });
 
   return {
-    asOf: now.toISOString(),
     dashboard: {
       mrr: formatMoneyShort(latest?.totalMrrCents ?? 0, currency),
       activeCustomers: formatCount(latest?.activeCustomersCount ?? 0),
-      dayOverDay: delta ? signedMoney(delta, currency) : "--",
-      dayOverDaySign: delta ? (delta > 0 ? 1 : -1) : 0,
-      newMrrMtd: formatMoneyShort(newMrrMonthToDateCents(daily, now.getTime()), currency),
+      dayOverDay: signedMoney(delta, currency),
+      dayOverDaySign: Math.sign(delta) as -1 | 0 | 1,
+      newMrrMtd: formatMoneyShort(newMrrMonthToDateCents(series, nowMs), currency),
       currency,
       // The preview draws the eight largest plans; the dashboard draws them all.
       plans: planBreakdownRows(latest?.perPlanBreakdown ?? null).slice(0, 8),
-      narrativeMonth: monthLabel(monthKey(report.reportMonth)),
-      narrative: report.narrative,
+      narrative: report
+        ? { month: monthLabel(monthKey(report.reportMonth)), text: report.narrative }
+        : null,
     },
-    customers: rows,
-    bands,
+    customers,
+    bands: churn.bands.map((b) => ({
+      band: b.band,
+      customerCount: b.customerCount,
+      mrr: formatMoneyShort(b.mrrCents, churn.currency),
+    })),
   };
 }
-
-export const intelligencePreviewFor = hourlyPreview(buildIntelligencePreview);

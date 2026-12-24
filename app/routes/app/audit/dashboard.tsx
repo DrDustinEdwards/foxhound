@@ -461,7 +461,7 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
                   <td data-label="MRR" data-num="" className="fh-mono">
                     <Amount totals={run.mrr} currency={run.currency} />
                   </td>
-                  <td data-label="View" data-num="">
+                  <td data-num="">
                     <ButtonLink to={`/audit/results/${run.id}`} variant="link">
                       View
                       <span className="cap-sr-only">

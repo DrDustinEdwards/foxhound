@@ -45,6 +45,8 @@
   .fh-audit-figures > div {
     display: flex;
     flex-direction: column-reverse;
+    /* The figures share a top line when one caption runs to two lines. */
+    justify-content: flex-end;
     gap: var(--space-1);
   }
   .fh-auditconnect-row {

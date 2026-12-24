@@ -159,7 +159,7 @@ export function EarlyFraudWarnings({
                     <td data-label="Charge" className="fh-mono fh-tiny fh-break fh-soft">
                       {w.stripeChargeId}
                     </td>
-                    <td data-label="Actions" className="fh-warnings-actions-cell">
+                    <td className="fh-warnings-actions-cell">
                       {readOnly ? (
                         <div className="fh-warnings-actions fh-demo-actions">
                           <button

@@ -3,7 +3,6 @@ import { ButtonLink } from "capsomer/react/link";
 import {
   Outlet,
   useLocation,
-  useMatches,
   useNavigate,
   useNavigation,
   useRouteLoaderData,
@@ -70,7 +69,6 @@ import { appShellMiddleware } from "~/lib/auth/guards";
 import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
 import { IMPERSONATION_STOP_PATH } from "~/lib/admin/impersonation.server";
 import { authContext } from "~/lib/auth/context";
-import { adminPageName as routePageName } from "~/lib/admin/page";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { errorDetails } from "~/lib/errors/boundary-message";
@@ -176,12 +174,6 @@ function icon(href: string) {
   return <Icon d={ICONS[href] ?? iconOverview} className="cap-admin-icon" />;
 }
 
-// A product's pages, or the product itself when it has one page.
-function productPages(key: ProductKey): ProductNavLink[] {
-  const product = PRODUCT_MANIFEST[key];
-  return product.links.length > 0 ? product.links : [{ label: "Overview", to: product.href }];
-}
-
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const {
     accountName,
@@ -203,12 +195,9 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   // Capsomer decides when to show the loading state (never during the revalidation after a post), and the app names the paths.
   const splash = shouldShowRouteSplash(useNavigation(), isSplashPath);
 
-  // The menu: the product you are in and its pages; on a settings page, the settings list under a row back to the product. On another platform page (billing, help) the product is the last one you visited, as the switcher already says.
-  const pages = productPages(nav.activeProductKey);
-  // A one-page product (Disputes) marks its one row on every page under it.
-  const currentPage = nav.isPlatformPage
-    ? undefined
-    : (currentRow(pathname, pages) ?? (pages.length === 1 ? pages[0] : undefined));
+  // The menu: the product's pages; on a settings page, the settings list under a row back to the product. A one-page product (Console, Disputes) has no menu: the product switcher already names it, so the page takes the full width. On another platform page (billing, help) the product is the last one you visited, as the switcher already says.
+  const pages = activeProduct.links;
+  const currentPage = nav.isPlatformPage ? undefined : currentRow(pathname, pages);
   const inSettings = isOn(pathname, "/settings");
   const menu: AdminEntry[] = inSettings
     ? [
@@ -246,18 +235,6 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         icon: icon(l.to),
         current: l === currentPage,
       }));
-
-  // The page bar's name: the page you are on, said once. A page that sits under
-  // a menu row without being that row's page (one dispute, under Disputes)
-  // names itself in its route's handle.page.
-  const platformPage = currentRow(pathname, PLATFORM_LINKS);
-  const pageName =
-    routePageName(useMatches()) ??
-    (currentPage
-      ? currentPage.label
-      : nav.isPlatformPage
-        ? (platformPage?.label ?? "Foxhound")
-        : activeProduct.label);
 
   // The phone's bottom bar: every product then Billing and Settings, up to Capsomer's five.
   const tabLinks: Array<ProductNavLink & { product?: ProductKey }> = [
@@ -316,7 +293,11 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const currentAccountRow = currentRow(pathname, accountRows);
 
   return (
-    <div className="fh-cap fh-app" data-cap-site="foxhound" data-family="amber">
+    <div
+      className={`fh-cap fh-app${menu.length === 0 ? " fh-app-solo" : ""}`}
+      data-cap-site="foxhound"
+      data-family="amber"
+    >
       <AdminShell
         variant="user"
         // The app's name, for the logo and the phone sheet's heading; the browser title stays each route's own meta title.
@@ -325,7 +306,6 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         nav={menu}
         navLabel={activeProduct.label}
         tabs={tabs}
-        page={pageName}
         prefKey="foxhound-app"
         logo={headerLogo()}
         band="dark"
@@ -335,16 +315,6 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         {...themeMemory(isDemo ? "cookie" : "account", theme)}
         renderLink={renderHeaderLink}
         updated={{ at: readAt }}
-        status={
-          <>
-            <span className="fh-app-page-name">{pageName}</span>
-            {isDemo ? (
-              <span className="fh-demo-badge fh-mono fh-tiny fh-semibold fh-brand fh-caps">
-                Demo
-              </span>
-            ) : null}
-          </>
-        }
         onHelp={() => void navigate("/help")}
         account={{
           name: userName || email,

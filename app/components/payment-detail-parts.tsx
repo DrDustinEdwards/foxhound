@@ -11,13 +11,8 @@ import {
   recoveryLifecycleStatus,
   recoveryLifecycleTone,
 } from "~/lib/recovery/labels";
-import {
-  DEMO_DISABLED_REASON,
-  PILL_TONE,
-  declineValueClass,
-  statusValueClass,
-} from "~/lib/recovery/payment-detail";
-import { declineWord } from "~/lib/recovery/payments-list";
+import { DEMO_DISABLED_REASON, PILL_TONE, statusValueClass } from "~/lib/recovery/payment-detail";
+import { declineLabel } from "~/lib/dashboard/recovery-dashboard";
 import { isEmailStep } from "~/lib/recovery/schedule";
 import { stepTookEffect } from "~/lib/recovery/step-state";
 import {
@@ -68,7 +63,7 @@ export function PaymentActionBar({
     "aria-describedby": demoReasonId,
   } as const;
   return (
-    <div className={isDemo ? "fh-demo-actions" : undefined}>
+    <div>
       {isDemo ? (
         // Capsomer's disabled buttons keep focus and say why in visible text (button.md).
         <p className="fh-payment-reason">
@@ -152,8 +147,7 @@ export function PaymentTiles({
       <StatPanel
         label="Decline"
         mono={false}
-        value={declineWord(failedPayment.declineCategory)}
-        valueClassName={declineValueClass(failedPayment.declineCategory)}
+        value={<DeclineMark category={failedPayment.declineCategory} />}
       />
       <StatPanel
         label="Detected"
@@ -195,11 +189,7 @@ export function PaymentFactPanels({
     <div className="fh-payment-panels">
       <Panel title="Decline details">
         <dl>
-          <DetailRow
-            label="Category"
-            value={declineWord(failedPayment.declineCategory)}
-            valueClass={declineValueClass(failedPayment.declineCategory)}
-          />
+          <DetailRow label="Category" value={declineLabel(failedPayment.declineCategory)} />
           {failedPayment.declineCode ? (
             <DetailRow label="Code" value={failedPayment.declineCode} mono />
           ) : null}
@@ -282,9 +272,7 @@ export function PaymentFactPanels({
                       {relative(toMs(p.detectedAt), nowMs, "UTC")}
                     </span>
                     <span className="fh-payment-link-label">
-                      <DeclineMark category={p.declineCategory}>
-                        {declineWord(p.declineCategory)}
-                      </DeclineMark>
+                      <DeclineMark category={p.declineCategory} />
                       <span className={`fh-mono fh-tiny ${statusValueClass(p.status)}`}>
                         {formatMoney(p.amountCents, p.currency)}
                       </span>

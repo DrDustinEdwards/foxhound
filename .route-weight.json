@@ -8,7 +8,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "layouts/settings": {
-      "budget_bytes": 207900,
+      "budget_bytes": 208500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/audit/dashboard": {
@@ -16,7 +16,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/audit/run": {
-      "budget_bytes": 253900,
+      "budget_bytes": 254500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/billing/index": {
@@ -24,7 +24,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/billing/invoice": {
-      "budget_bytes": 211400,
+      "budget_bytes": 212000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/dashboard": {
@@ -40,7 +40,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/help": {
-      "budget_bytes": 221000,
+      "budget_bytes": 221500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/intelligence/churn": {
@@ -76,7 +76,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/detail": {
-      "budget_bytes": 227700,
+      "budget_bytes": 229000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/payments/index": {
@@ -88,7 +88,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/winback": {
-      "budget_bytes": 209300,
+      "budget_bytes": 209500,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/account": {
@@ -112,7 +112,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/email": {
-      "budget_bytes": 222600,
+      "budget_bytes": 223000,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/settings/hub": {
@@ -144,7 +144,7 @@
       "reason": "the free audit hydrates React for its consent and results"
     },
     "routes/auth/connect": {
-      "budget_bytes": 197100,
+      "budget_bytes": 197500,
       "reason": "hydrates React to connect Stripe or accept an invite"
     },
     "routes/auth/email-confirm": {

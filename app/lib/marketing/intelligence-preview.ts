@@ -15,14 +15,13 @@ export interface PreviewCustomerRow {
   mrr: string;
 }
 
-export interface PreviewBand {
+interface PreviewBand {
   band: HealthScoreBand;
   customerCount: number;
   mrr: string;
 }
 
 export interface IntelligencePreview {
-  asOf: string;
   dashboard: {
     mrr: string;
     activeCustomers: string;
@@ -31,8 +30,8 @@ export interface IntelligencePreview {
     newMrrMtd: string;
     currency: string;
     plans: PlanRow[];
-    narrativeMonth: string;
-    narrative: string;
+    /** The newest monthly report, null before the first is written. */
+    narrative: { month: string; text: string } | null;
   };
   customers: PreviewCustomerRow[];
   bands: PreviewBand[];

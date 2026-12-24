@@ -47,20 +47,6 @@ export function amountSliderStep(currency: string): number {
   return 10 * 10 ** currencyExponent(currency);
 }
 
-/** Foxhound's two extra categories take the same treatment. */
-export const DECLINE_CATEGORY_WORDS: Record<string, string> = {
-  soft: "Soft",
-  network: "Network",
-  expired: "Expired",
-  fraud: "Fraud",
-  revoked: "Revoked",
-  unknown: "Unknown",
-};
-
-export function declineWord(category: string): string {
-  return DECLINE_CATEGORY_WORDS[category] ?? category;
-}
-
 export function sliderAmount(
   minor: number,
   currency: string,

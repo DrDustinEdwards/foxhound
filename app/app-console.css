@@ -18,6 +18,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-4);
   }
+  /* The three headline figures on a phone: the first across, the other two side by side under it. */
+  @media (width < 48rem) {
+    .fh-recpanel-hero {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .fh-recpanel-hero > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
   .fh-console-products {
     margin-bottom: var(--space-7);
   }
@@ -148,7 +157,6 @@
   }
   .fh-warnings-actions {
     display: flex;
-    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-3);
   }

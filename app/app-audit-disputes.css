@@ -127,9 +127,6 @@
       --tiles-columns: repeat(5, minmax(0, 1fr));
     }
   }
-  .fh-disputes-score {
-    margin-left: var(--space-2-5);
-  }
   .fh-disputes-link {
     display: inline-flex;
     min-height: 1.5rem;

@@ -148,20 +148,21 @@ body {
   color: var(--header-brand-fg);
 }
 
-/* The merchant app's page bar: the page's name first, then how fresh its data
-   is (AdminShell's "Updated ..." line), then the demo badge. AdminShell names a
-   page only in its trail below the top level, so the name rides in the bar's
-   status slot and is put first. Each page keeps its own heading. */
-.fh-app .cap-admin-bar-status {
-  order: -1;
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-}
-.fh-app-page-name {
-  color: var(--text);
-  font-size: var(--title-6);
-  font-weight: var(--weight-semibold);
+/* Tile grids (the app's and the product pages' previews) are two across on a phone: an odd last tile takes the whole row, so no half stands empty. */
+@layer site {
+  @media (width < 30rem) {
+    :is(
+        .fh-recpanel-tiles,
+        .fh-intel-tiles,
+        .fh-payment-tiles,
+        .fh-payments-tiles,
+        .fh-sequence-tiles
+      )
+      > :last-child:nth-child(odd),
+    .cap-tiles[data-layout="grid"] > .cap-tiles-list > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 /* On a phone the section links move into the sheet, so nothing pushes the

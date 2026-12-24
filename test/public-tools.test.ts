@@ -3,7 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CATEGORY_ORDER, declineCodePath } from "~/lib/decline-codes/codes";
+import { DECLINE_CATEGORIES } from "~/lib/constants";
+import { declineCodePath } from "~/lib/decline-codes/codes";
 import { isEmailStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 import {
   declineQueryMatches,
@@ -218,7 +219,7 @@ describe("rebuttal letter templates", () => {
 
 describe("dunning sequence templates", () => {
   it("uses the email steps of each decline category, and only those", () => {
-    for (const category of CATEGORY_ORDER) {
+    for (const category of DECLINE_CATEGORIES) {
       const sequence = dunningSequence({ company: "Acme", tone: "plain", category });
       const emails = RECOVERY_SCHEDULES[category].filter((step) => isEmailStep(step.stepType));
       expect(sequence.emails.map((email) => email.id)).toEqual(emails.map((step) => step.stepType));
