@@ -300,6 +300,9 @@
   }
   .fh-payment-fact-value {
     margin-left: var(--space-4);
+  }
+  /* An id is cut to fit; words wrap. */
+  .fh-payment-fact-value.fh-truncate {
     max-width: 200px;
   }
   .fh-payment-dot-pending {

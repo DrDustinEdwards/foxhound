@@ -30,7 +30,7 @@ const PRODUCT_ENTRIES = [
   {
     href: "/demos/dashboard",
     icon: iconOverview,
-    name: "Dashboard",
+    name: "Console",
     blurb: "Recovered revenue, recovery rate, and free MRR analytics at a glance.",
   },
   {

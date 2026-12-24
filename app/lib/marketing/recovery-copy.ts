@@ -73,11 +73,12 @@ export const RECOVERY_BLOCKS = {
     linkText: "Smart Retries",
     linkHref: "https://docs.stripe.com/billing/revenue-recovery/smart-retries",
     // A soft decline's retries are not timed to card network windows, so no line says they are.
-    bodyAfter: `treat all declines the same. Foxhound classifies every decline code, ${DECLINE_CATEGORY_PHRASE}, and runs the sequence set for its category. A fraud decline gets no retry steps. An expired card gets emails focused on updating payment info. A soft decline gets a silent retry first, then both emails and retries.`,
+    bodyAfter: `treat all declines the same. Foxhound classifies every decline code and runs the sequence set for its category. A fraud decline gets no retry steps. An expired card gets emails focused on updating payment info. A soft decline gets a silent retry first, then both emails and retries.`,
   },
   dashboard: {
     title: "The recovery dashboard",
-    body: "The recovery dashboard shows recovered revenue, MRR at risk, recovery rate, the ROI breakdown, and each active payment with its sequence progress. Every step, scheduled, sent, pending, has exact timestamps and results. Email previews visible on every completed step.",
+    // The dashboard's own labels: Recovered (30d), Currently at risk, Recovery rate, Foxhound-attributed revenue.
+    body: "The recovery dashboard shows recovered revenue, revenue currently at risk, the recovery rate, Foxhound-attributed revenue with the fee, and recent failed payments with their sequence progress. Each step shows when it is scheduled, when it ran, and the result. Every sent email has a preview.",
   },
   payments: {
     title: "Your failed payments",

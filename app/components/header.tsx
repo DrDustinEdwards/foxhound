@@ -12,7 +12,7 @@ import {
 } from "./site-header";
 import { MARKETING_PILL_ITEMS } from "~/lib/nav/manifest";
 import { usePageHydrates } from "~/lib/page-hydrates";
-import { DEFAULT_THEME, type Theme } from "~/lib/theme";
+import type { Theme } from "~/lib/theme";
 import type { loader as rootLoader } from "~/root";
 
 export const NAV_LINKS = [
@@ -42,7 +42,7 @@ export function Header({
   isAuthenticated: boolean;
   /** The layout's resolved theme. Left out on a page with no loader of its
    *  own for it, which then takes the root's (the theme <html> was drawn in). */
-  theme?: Theme;
+  theme?: Theme | null;
   // The account props are optional: the public-utility routes (card-update, unsubscribe) render
   // the header signed out, with no session to resolve them from.
   isAdmin?: boolean;
@@ -62,7 +62,7 @@ export function Header({
   const { pathname } = useLocation();
   const submit = useSubmit();
   const rootTheme = useRouteLoaderData<typeof rootLoader>("root")?.theme;
-  const serverTheme = theme ?? rootTheme ?? DEFAULT_THEME;
+  const serverTheme = theme ?? rootTheme ?? null;
   const hydrates = usePageHydrates();
 
   const sections: HeaderSection[] = NAV_LINKS.map((item) => ({

@@ -1,5 +1,6 @@
 import { classifyDecline, isRetryable } from "~/lib/recovery/decline";
 import type { DeclineCategory } from "~/lib/constants";
+import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 
 // The code list for the /decline-codes library. Each code's category comes from classifyDecline, never from this list.
 export interface DeclineCodeMeta {
@@ -81,14 +82,8 @@ export function getDeclineCodeView(slug: string): DeclineCodeView | null {
   return meta ? toView(meta) : null;
 }
 
-export const CATEGORY_LABEL: Record<DeclineCategory, string> = {
-  soft: "Soft decline",
-  network: "Network / processing",
-  expired: "Expired card",
-  fraud: "Fraud / security",
-  revoked: "Revoked authorization",
-  unknown: "Unclassified",
-};
+/** The app's own names, so the public decline pages and the app say the same words. */
+export const CATEGORY_LABEL = DECLINE_CATEGORY_LABELS;
 
 export const CATEGORY_ORDER: DeclineCategory[] = [
   "soft",

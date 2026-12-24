@@ -341,4 +341,28 @@
     justify-content: space-between;
     gap: var(--space-5);
   }
+
+  /* The app's phone menu sheet scrolls as one piece under its title and Close. Capsomer pins the account rows under a list that scrolls alone, and the app's list (accounts, products, pages) left that window too short to show its last row. */
+  .fh-app .cap-site-header-sheet {
+    overflow-y: auto;
+  }
+  .fh-app .cap-site-header-sheet > .cap-dialog-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    padding-block-end: var(--space-3);
+    background: inherit;
+  }
+  .fh-app .cap-site-header-sheet > .cap-dialog-body {
+    flex: none;
+    padding-block-start: 0;
+    overflow: visible;
+  }
+  .fh-app .cap-site-header-sheet > .cap-dialog-close {
+    position: sticky;
+    z-index: 2;
+    order: -1;
+    align-self: flex-end;
+    margin-block-end: calc(-1 * var(--target));
+  }
 }
