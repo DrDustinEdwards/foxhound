@@ -23,3 +23,10 @@
 }
 
 /* Every chart passes hoverTitles: false: the charts have no hover tooltips, and Enarratio's per-mark <title> would bring them back. The mark details move to data-enarratio-label, which ChartFrame's enhance (Enarratio's keyboard reading and focus details) still reads. */
+
+/* Series are told apart by color, their legend and their labels: no stripes or dots over the fills.
+   Enarratio still shows its textures to a reader who asks for more contrast or forced colors. */
+.enarratio,
+.enarratio-tooltip {
+  --enarratio-opacity-texture: 0;
+}
