@@ -104,16 +104,16 @@
     border-block-start: 2px solid var(--line);
     padding: var(--space-3) var(--space-5-5);
   }
-  /* Under the receipt, on paper: what the same payment costs when Stripe's own retry is what recovers it. */
+  /* Under the receipt, on the page's ground: what the same payment costs when Stripe's own retry is what recovers it. */
   .fh-receipt-base {
     display: flex;
     justify-content: space-between;
     gap: var(--space-4);
-    border: var(--line-w) solid var(--chrome-text-secondary);
+    border: var(--line-w) solid var(--line-strong);
     border-top: 0;
-    background: var(--chrome-text);
+    background: var(--ground);
     padding: var(--space-3) var(--space-5-5);
-    color: var(--chrome);
+    color: var(--text);
     & > :last-child {
       flex: none;
       font-weight: var(--weight-bold);
