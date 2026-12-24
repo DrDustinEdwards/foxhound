@@ -184,10 +184,6 @@
     background: var(--green);
   }
 
-  .fh-route-pay {
-    max-width: 44rem;
-    margin-inline: auto;
-  }
   .fh-route-pay-head {
     display: flex;
     flex-wrap: wrap;

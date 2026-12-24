@@ -1,11 +1,8 @@
+import { ScheduleChart } from "~/components/route-lines";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
-import {
-  CategorySequencePreview,
-  DashboardPreview,
-  PaymentsPreview,
-} from "~/components/recovery-previews";
+import { DashboardPreview, PaymentsPreview } from "~/components/recovery-previews";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   RECOVERY_BLOCKS,
@@ -60,7 +57,7 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
               {categories.bodyAfter}
             </>
           ),
-          ui: <CategorySequencePreview />,
+          ui: <ScheduleChart />,
         },
         {
           title: dashboard.title,
