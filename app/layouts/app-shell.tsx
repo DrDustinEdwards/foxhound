@@ -81,7 +81,6 @@ import {
   type ProductKey,
   type ProductNavLink,
 } from "~/lib/nav/manifest";
-import { DEFAULT_THEME } from "~/lib/theme";
 import { resolveThemeForRequest } from "~/lib/theme.server";
 import { useReadAt } from "~/lib/use-read-at";
 
@@ -332,7 +331,8 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         band="dark"
         switchers={business ? [business, products] : [products]}
         themePrefKey={THEME_PREF_KEY}
-        {...themeMemory("account", theme)}
+        // The demo saves nothing to an account, so a choice made in it goes to the cookie.
+        {...themeMemory(isDemo ? "cookie" : "account", theme)}
         renderLink={renderHeaderLink}
         updated={{ at: readAt }}
         status={
@@ -400,7 +400,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
 // This does NOT catch appShellMiddleware's own throws (the demo read-only guard's 405): middleware runs before this layout's loader, so there is no rendered layout to attach to and root.tsx's ErrorBoundary (no header at all) catches it. It DOES catch an error thrown in a child route's loader or action after the middleware succeeded, which root.tsx's bare boundary would render for, discarding the account name, nav and context this layout resolved. Renders a minimal, self-contained header with no loaderData dependency, since the layout's own loader may or may not have succeeded. Same message selection as root.tsx, so a thrown data(message, {status}) still reads as its own message.
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const rootTheme = useRouteLoaderData<typeof rootLoader>("root")?.theme ?? DEFAULT_THEME;
+  const rootTheme = useRouteLoaderData<typeof rootLoader>("root")?.theme ?? null;
 
   // Capsomer's error page (its failed Empty), as the root boundary draws it (app/root.tsx), under the shell's header.
   return (

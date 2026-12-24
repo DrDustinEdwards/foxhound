@@ -44,6 +44,7 @@ import { CRON_LOCK_LEASE_MS, DAY_MS, DISPUTE_FEE_CAP_CENTS } from "~/lib/constan
 
 import {
   BOLT_DEMO,
+  DEMO_ACCOUNT_AGE_MS,
   DEMO_BUSINESSES,
   DEMO_MEMBER_EMAIL,
   DEMO_RESET_CRON_NAME,
@@ -188,7 +189,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     id: accountId,
     name: business.name,
     currency: "usd",
-    createdAt: new Date(now.getTime() - 400 * DAY_MS),
+    createdAt: new Date(now.getTime() - DEMO_ACCOUNT_AGE_MS),
     billingExempt: true,
     processingPaused: true,
     onboardingCompleted: true,
@@ -203,7 +204,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     userId: business.memberUserId,
     role: "owner",
     status: "active",
-    createdAt: new Date(now.getTime() - 400 * DAY_MS),
+    createdAt: new Date(now.getTime() - DEMO_ACCOUNT_AGE_MS),
   });
 
   await db.insert(stripeConnections).values({

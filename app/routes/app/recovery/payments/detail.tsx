@@ -378,7 +378,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
         nowMs={nowMs}
       />
 
-      <OutcomePanel recovery={recovery} steps={steps} />
+      {recovery ? <OutcomePanel recovery={recovery} steps={steps} /> : null}
 
       <RecoveryTimeline steps={steps} nowMs={nowMs} settled={failedPayment.status !== "active"} />
 

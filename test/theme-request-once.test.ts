@@ -2,7 +2,7 @@ import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authContext, type AuthContext } from "~/lib/auth/context";
-import { DEFAULT_THEME, resolveThemePreference } from "~/lib/theme";
+import { resolveThemePreference } from "~/lib/theme";
 
 // The app shell's pages ask for the theme from three loaders (root, layout, page). Under the shell
 // the account is already resolved, so the theme must come from that membership with no session or
@@ -44,8 +44,8 @@ function signedIn(overrides: Partial<AuthContext> = {}): RouterContextProvider {
   return context;
 }
 
-const request = () =>
-  new Request("https://foxhoundapp.com/console", { headers: { Cookie: COOKIES } });
+const request = (cookie = COOKIES) =>
+  new Request("https://foxhoundapp.com/console", { headers: { Cookie: cookie } });
 
 beforeEach(() => {
   harness.sessionReads = 0;
@@ -63,10 +63,21 @@ describe("resolveThemeForRequest under the app shell", () => {
     expect(resolveThemeForRequest({} as Env, request(), context)).toBe(first);
   });
 
-  it("keeps the session path for the demo, so its demo business's theme never wins", async () => {
+  it("takes the demo visitor's cookie choice over the demo business's theme, with no session read", async () => {
     await expect(
       resolveThemeForRequest({} as Env, request(), signedIn({ isDemo: true })),
     ).resolves.toBe("dark");
+    expect(harness.sessionReads).toBe(0);
+  });
+
+  it("keeps the session path for a demo visitor with no cookie, and follows the system when nobody is signed in", async () => {
+    await expect(
+      resolveThemeForRequest(
+        {} as Env,
+        request("better-auth.session_token=tok"),
+        signedIn({ isDemo: true }),
+      ),
+    ).resolves.toBeNull();
     expect(harness.sessionReads).toBe(1);
   });
 
@@ -88,6 +99,10 @@ describe("resolveThemeForRequest under the app shell", () => {
 describe("resolveThemePreference", () => {
   it("falls back to the cookie without an account theme, and ignores an empty one", () => {
     expect(resolveThemePreference({ accountTheme: null, cookieTheme: "light" })).toBe("light");
-    expect(resolveThemePreference({ accountTheme: "", cookieTheme: "light" })).toBe(DEFAULT_THEME);
+    expect(resolveThemePreference({ accountTheme: "", cookieTheme: "light" })).toBeNull();
+  });
+
+  it("answers null with no account and no cookie, so the page follows the system", () => {
+    expect(resolveThemePreference({ accountTheme: null, cookieTheme: null })).toBeNull();
   });
 });

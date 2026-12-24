@@ -58,12 +58,12 @@ export const STATS: HomeStat[] = [
   },
   {
     stat: `1 in ${100 / STRIPE_LAPSED_PAYMENT_FAILURE_PERCENT}`,
-    body: "subscription cancellations are purely due to payment failures. These customers never chose to leave, their payment just failed.",
+    body: "subscription cancellations are purely due to payment failures. These customers never chose to leave. Their payment failed.",
     href: STAT_SOURCES.stripeSmartRetries,
   },
   {
     stat: `${STRIPE_RECOVERED_MONTHS} months`,
-    body: "is how long recovered subscriptions continue on average. One recovered payment is not one month of revenue, it is most of a year.",
+    body: "is how long a subscription continues on average after Stripe's tools recover its payment.",
     href: STAT_SOURCES.stripeSmartRetries,
   },
 ];

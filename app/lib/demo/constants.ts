@@ -62,3 +62,6 @@ export const DEMO_RESET_CRON_NAME = "demo-reset";
  */
 export const DEMO_READ_ONLY_MESSAGE =
   "Actions are disabled in this demo. Explore freely; nothing here can be changed.";
+
+/** How old the seed makes a demo account: its row is created this long before the seed's `now`. */
+export const DEMO_ACCOUNT_AGE_MS = 400 * 86_400_000;
