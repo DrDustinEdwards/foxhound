@@ -13,7 +13,7 @@ import { Hero } from "capsomer/react/hero";
 import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
-import { CARD, ConnectStripeAction } from "~/components/marketing-card";
+import { ConnectStripeAction } from "~/components/marketing-card";
 import { RecoveryQueueDemo } from "~/components/recovery-queue-demo";
 import { PaymentLine, ScheduleChart } from "~/components/route-lines";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
@@ -26,13 +26,12 @@ import {
   BILLING_FAQ_QUESTION,
   FAQS,
   HERO_LEAD,
+  INSIDE_STRIPE,
   HOME_META_DESCRIPTION,
   HOME_TITLE,
   MATURITY_DAYS,
-  PRODUCT_CARDS,
   RECOVERY_FEE,
 } from "~/lib/marketing/home-copy";
-import { PRODUCT_ORDER, PRODUCTS } from "~/lib/marketing/products";
 import {
   organizationJsonLd,
   siteUrl,
@@ -47,12 +46,11 @@ import {
   BILLING_ANSWER,
   H2,
   HomeBlogStrip,
-  HomeComparison,
-  HomeStats,
+  StripePanelSample,
 } from "~/components/home-parts";
 import "~/home.css";
 
-// The marketing home page, in order: the hero, the stats, the comparison, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
+// The marketing home page, about the Stripe app, in order: the hero, how it works, where it shows in Stripe, the schedules, a sample email, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   // JSON-LD: Organization, SoftwareApplication, the Speakable WebPage and the WebSite. Every URL comes from the loader's siteUrl.
@@ -147,12 +145,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
 
-      {/* Stats: the problem */}
-      <HomeStats />
-
-      {/* Stripe plus Foxhound */}
-      <HomeComparison />
-
       {/* How it works */}
       <section className="fh-mk-band-short speakable-how-it-works">
         <div className="fh-mk-wrap">
@@ -177,6 +169,26 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
+      {/* Where the app shows up in the Stripe Dashboard: stripe-app/stripe-app.json lists these four views. */}
+      <section className="fh-mk-band-short">
+        <div className="fh-mk-wrap">
+          <div className="fh-mb-7-5 fh-center">
+            <h2 className={H2}>Inside your Stripe Dashboard</h2>
+          </div>
+          <div className="fh-home-inside-row">
+            <StripePanelSample />
+            <dl className="fh-home-inside">
+              {INSIDE_STRIPE.map((row) => (
+                <div key={row.place}>
+                  <dt className="fh-body fh-medium fh-text">{row.place}</dt>
+                  <dd className="fh-copy fh-soft">{row.shows}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </section>
+
       {/* The schedules as lines with stops */}
       <section className="fh-mk-band-short">
         <div className="fh-mk-wrap">
@@ -184,50 +196,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <h2 className={H2}>Recovery schedules</h2>
           </div>
           <ScheduleChart />
-        </div>
-      </section>
-
-      {/* Calculator */}
-      <section className="fh-home-band-2">
-        <div className="fh-mk-wrap">
-          <div>
-            <div className="fh-mb-7-5 fh-center">
-              <h2 className={H2}>What failed payments cost you</h2>
-            </div>
-          </div>
-          <div className="fh-home-wrap-2">
-            <RecoveryCalculator />
-          </div>
-        </div>
-      </section>
-
-      <section id="products" className="fh-home-band-4">
-        <div className="fh-mk-wrap">
-          <div>
-            <div className="fh-mb-8 fh-center">
-              <h2 className={H2}>Products</h2>
-            </div>
-          </div>
-          <div className="fh-mk-cards-4">
-            {PRODUCT_ORDER.map((key) => {
-              const card = PRODUCT_CARDS[key];
-              return (
-                <div key={key} className="fh-home-grid-3">
-                  <Link to={PRODUCTS[key].href} className={CARD}>
-                    <div className="cap-panel-body">
-                      <div>
-                        <div className="fh-mb-2-5 fh-body fh-medium fh-text">
-                          {PRODUCTS[key].name}
-                        </div>
-                        <p className="fh-home-text-5 fh-small fh-soft">{card.description}</p>
-                        <div className="fh-mono fh-small fh-brand">{card.price}</div>
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
         </div>
       </section>
 
@@ -242,6 +210,20 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
           <div className="fh-home-wrap-2">
             <EmailSamples />
+          </div>
+        </div>
+      </section>
+
+      {/* Calculator */}
+      <section className="fh-home-band-2">
+        <div className="fh-mk-wrap">
+          <div>
+            <div className="fh-mb-7-5 fh-center">
+              <h2 className={H2}>What failed payments cost you</h2>
+            </div>
+          </div>
+          <div className="fh-home-wrap-2">
+            <RecoveryCalculator />
           </div>
         </div>
       </section>

@@ -3,15 +3,10 @@
 
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { Link } from "capsomer/react/link";
-import { SourceLine } from "capsomer/react/source-line";
-import { Table } from "capsomer/react/table";
-import "capsomer/table.css";
+import { HoundMark } from "~/components/hound-mark";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import {
   BILLING_FAQ_PARTS,
-  citation,
-  COMPARISON_ROWS,
-  STATS,
   MATURITY_DAYS,
   RECOVERY_FEE,
   SEQUENCE_DAYS,
@@ -77,69 +72,6 @@ export const BILLING_ANSWER = (
 
 export const H2 = "fh-home-h2 fh-section fh-semibold fh-text";
 
-export function HomeStats() {
-  return (
-    <section className="fh-home-band-2">
-      <div className="fh-mk-wrap">
-        <div>
-          <div className="fh-mb-8 fh-center">
-            <h2 className={H2}>Failed payments in Stripe&apos;s numbers</h2>
-          </div>
-        </div>
-        <div className="fh-home-grid-2">
-          {STATS.map((item) => (
-            <div key={item.stat} className="fh-home-grid-3">
-              <div className="fh-home-col">
-                <div className="fh-mb-5 fh-mono fh-hero fh-semibold fh-tight fh-brand">
-                  {item.stat}
-                </div>
-                <p className="fh-home-text-2 fh-copy fh-soft">{item.body}</p>
-                <SourceLine href={item.href} name={citation(item.href)} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function HomeComparison() {
-  return (
-    <section className="fh-mk-band">
-      <div className="fh-mk-wrap">
-        <div className="fh-mb-8 fh-center">
-          <h2 className={H2}>Stripe plus Foxhound</h2>
-        </div>
-        <Table caption="What Stripe does and what Foxhound adds" captionHidden reflow>
-          <thead>
-            <tr>
-              <th scope="col">Stripe</th>
-              <th scope="col">Foxhound adds</th>
-            </tr>
-          </thead>
-          <tbody>
-            {COMPARISON_ROWS.map((row) => (
-              <tr key={row.stripeTitle}>
-                <td data-label="Stripe">
-                  <p className="fh-mb-3 fh-body fh-medium fh-text">{row.stripeTitle}</p>
-                  <p className="fh-home-text-3 fh-copy fh-soft">{row.stripeBody}</p>
-                </td>
-                <td data-label="Foxhound adds">
-                  <p className="fh-mb-3 fh-body fh-semibold fh-text">
-                    <Link to={row.foxhoundHref}>{row.foxhoundTitle}</Link>
-                  </p>
-                  <p className="fh-home-text-3 fh-copy fh-soft">{row.foxhoundBody}</p>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </div>
-    </section>
-  );
-}
-
 export function HomeBlogStrip({
   blogPosts,
 }: {
@@ -179,4 +111,48 @@ export function HomeBlogStrip({
       </div>
     </section>
   ) : null;
+}
+
+/** The sample recovery the drawn panel shows, worded as stripe-app/src/components/RecoveryLine.tsx words a real one. */
+const PANEL_STEPS = [
+  { at: "Dec 12", label: "Card retry", outcome: "Declined" },
+  { at: "Dec 12", label: "Email", outcome: "Sent" },
+  { at: "Dec 14", label: "Card retry", outcome: "Scheduled" },
+  { at: "Dec 15", label: "Email", outcome: "Scheduled" },
+  { at: "Dec 19", label: "Email", outcome: "Scheduled" },
+];
+
+/** The app's invoice panel, drawn here with sample data in the layout the Stripe Dashboard gives it. */
+export function StripePanelSample() {
+  return (
+    <figure className="fh-home-panel">
+      <div className="fh-home-panel-box">
+        <div className="fh-home-panel-bar fh-small fh-semibold">
+          <HoundMark className="fh-home-panel-mark" />
+          Foxhound
+        </div>
+        <div className="fh-home-panel-body">
+          <p className="fh-body fh-semibold fh-text">Foxhound recovery</p>
+          <div>
+            <p className="fh-small fh-medium fh-text">$149.00 failed on Dec 12: Active</p>
+            <p className="fh-small fh-soft">Subscription or invoice</p>
+            <p className="fh-small fh-soft">2 steps of 8 sent; next on Dec 14</p>
+          </div>
+          <div>
+            <p className="fh-mb-2 fh-small fh-semibold fh-text">Steps</p>
+            <ul className="fh-home-panel-steps fh-small">
+              {PANEL_STEPS.map((s) => (
+                <li key={s.at + s.label}>
+                  <span className="fh-soft">{s.at}</span>
+                  <span className="fh-text">{s.label}</span>
+                  <span className="fh-soft">{s.outcome}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+      <figcaption className="fh-caption fh-quiet">The panel on an invoice. Sample data.</figcaption>
+    </figure>
+  );
 }
