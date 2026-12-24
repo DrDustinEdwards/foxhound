@@ -164,27 +164,19 @@
   }
 }
 
-/* Enarratio's stylesheet is outside the layers, so these are too. A chart's Sound, Range and Download controls stay (they are how a chart is heard and taken away) as quiet words under the drawing, at the right of the source line, not a row of boxed buttons over it: every chart then starts at the same height under its panel's heading, whichever controls it has. The figure is a wrapping row whose parts each take a whole line, but for the source and the controls, which share the last one (the controls drop under a source too long to share it). */
+/* Enarratio's stylesheet is outside the layers, so these are too. A chart's Sound, Range and Download controls stay (they are how a chart is heard and taken away) as quiet words on their own line under the source, at the right, not a row of boxed buttons over the drawing: every chart then starts at the same height under its panel's heading and ends at the same height beside its pair, whichever controls it has. */
 .fh-app figure.enarratio {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-4);
-}
-.fh-app figure.enarratio > * {
-  flex: 0 0 100%;
-  min-width: 0;
+  flex-direction: column;
 }
 .fh-app figure.enarratio > .enarratio-source {
-  flex: 0 1 auto;
   order: 1;
 }
 .fh-app figure.enarratio > .enarratio-controls {
-  flex: none;
   order: 2;
+  justify-content: flex-end;
   gap: var(--space-4);
   margin-block: var(--space-1) 0;
-  margin-inline-start: auto;
   /* Sized by its words: as a size container it would have no width of its own. */
   container-type: normal;
 }

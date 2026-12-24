@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { eq } from "drizzle-orm";
+
+import { disputes, earlyFraudWarnings, recoverySteps } from "~/db";
 import { getRecoveryStats, getMrrAnalytics } from "~/lib/dashboard/stats.server";
 import { DEMO_ACCOUNT_ID, DEMO_BOLT_ACCOUNT_ID } from "~/lib/demo/constants";
 import { BOLT_DISPUTE_SPECS, TEAMFLOW_DISPUTE_SPECS } from "~/lib/demo/disputes-specs";
@@ -47,6 +50,28 @@ describe("demo seeder -> real loaders render populated data", () => {
     const overview = await getIntelligenceOverview(db, DEMO_BOLT_ACCOUNT_ID);
     expect(overview.scoredCustomerCount).toBe(203);
     expect(overview.mrrAtRiskCents).toBeGreaterThan(0);
+  });
+
+  it("shows ids in Stripe's shape and a name on every fraud warning", async () => {
+    const warnings = await db.select().from(earlyFraudWarnings);
+    expect(warnings.length).toBeGreaterThan(0);
+    for (const w of warnings) {
+      expect(w.stripeChargeId).toMatch(/^ch_1Demo[A-Za-z0-9]{16}$/);
+      expect(w.customerName).toBeTruthy();
+    }
+    for (const d of await db.select().from(disputes)) {
+      expect(d.stripeDisputeId).toMatch(/^dp_1Demo[A-Za-z0-9]{16}$/);
+    }
+  });
+
+  it("every revocation email was opened, so its row in Step performance draws", async () => {
+    const revoked = await db
+      .select()
+      .from(recoverySteps)
+      .where(eq(recoverySteps.stepType, "email_revoked"));
+    const sent = revoked.filter((s) => s.result === "email_sent");
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((s) => s.openedAt !== null)).toBe(true);
   });
 
   it("is deterministic + idempotent: re-seeding yields the same single portfolio", async () => {
