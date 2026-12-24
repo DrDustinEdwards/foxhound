@@ -40,7 +40,14 @@ import {
   websiteJsonLd,
 } from "~/lib/seo/jsonld";
 import type { Route } from "./+types/home";
-import { Arrow, HOW_IT_WORKS, BILLING_ANSWER, H2, HomeBlogStrip } from "~/components/home-parts";
+import {
+  Arrow,
+  HOW_IT_WORKS,
+  BILLING_ANSWER,
+  H2,
+  HomeBlogStrip,
+  StripePanelSample,
+} from "~/components/home-parts";
 import "~/home.css";
 
 // The marketing home page, about the Stripe app, in order: the hero, how it works, where it shows in Stripe, the schedules, a sample email, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
@@ -168,35 +175,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <div className="fh-mb-7-5 fh-center">
             <h2 className={H2}>Inside your Stripe Dashboard</h2>
           </div>
-          <figure className="fh-home-inside-shot">
-            <picture>
-              <source
-                media="(width < 40rem)"
-                srcSet="/stripe-invoice-panel-phone.webp"
-                width={398}
-                height={724}
-              />
-              <img
-                src="/stripe-invoice-panel.webp"
-                alt="The Foxhound recovery panel on a Stripe invoice page, listing the retry and email steps for a failed $29.00 payment."
-                width={1488}
-                height={724}
-                loading="lazy"
-                decoding="async"
-              />
-            </picture>
-            <figcaption className="fh-caption fh-quiet">
-              The Foxhound panel on an invoice, in a Stripe test account.
-            </figcaption>
-          </figure>
-          <dl className="fh-home-inside">
-            {INSIDE_STRIPE.map((row) => (
-              <div key={row.place}>
-                <dt className="fh-body fh-medium fh-text">{row.place}</dt>
-                <dd className="fh-copy fh-soft">{row.shows}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="fh-home-inside-row">
+            <StripePanelSample />
+            <dl className="fh-home-inside">
+              {INSIDE_STRIPE.map((row) => (
+                <div key={row.place}>
+                  <dt className="fh-body fh-medium fh-text">{row.place}</dt>
+                  <dd className="fh-copy fh-soft">{row.shows}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
       </section>
 

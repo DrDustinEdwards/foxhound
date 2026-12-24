@@ -259,33 +259,71 @@
   }
 
   /* Where the app shows in Stripe: a place name beside what its panel shows. */
-  .fh-home-inside-shot {
-    max-width: 56rem;
-    margin: 0 auto var(--space-7);
+  .fh-home-inside-row {
+    display: grid;
+    gap: var(--space-8);
+    align-items: center;
+    justify-items: center;
   }
-  .fh-home-inside-shot img {
-    display: block;
-    width: 100%;
-    max-width: 22rem;
-    height: auto;
-    margin-inline: auto;
-    border: var(--line-w) solid var(--line);
-    border-radius: var(--radius-l);
-  }
-  @media (width >= 40rem) {
-    .fh-home-inside-shot img {
-      max-width: none;
+  @media (width >= 60rem) {
+    .fh-home-inside-row {
+      grid-template-columns: 20rem minmax(0, 34rem);
+      justify-content: center;
+      gap: var(--space-9);
     }
   }
-  .fh-home-inside-shot figcaption {
+  /* The app's panel as the Stripe Dashboard frames it: a brand bar, then the panel's own lines. */
+  .fh-home-panel {
+    width: 100%;
+    max-width: 20rem;
+    margin: 0;
+  }
+  .fh-home-panel-box {
+    overflow: hidden;
+    border: var(--line-w) solid var(--line-strong);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+  }
+  .fh-home-panel-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    background: var(--header-brand);
+    color: var(--header-brand-fg);
+  }
+  .fh-home-panel-mark {
+    block-size: 1.1rem;
+    inline-size: auto;
+  }
+  .fh-home-panel-body {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-4);
+  }
+  .fh-home-panel-body p {
+    margin: 0;
+  }
+  .fh-home-panel-steps {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fh-home-panel-steps li {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr auto;
+    gap: var(--space-3);
+  }
+  .fh-home-panel figcaption {
     margin-top: var(--space-2);
     text-align: center;
   }
   .fh-home-inside {
     display: grid;
     gap: var(--space-5);
-    max-width: 44rem;
-    margin: 0 auto;
+    margin: 0;
   }
   .fh-home-inside > div {
     display: grid;

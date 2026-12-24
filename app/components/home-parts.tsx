@@ -3,6 +3,7 @@
 
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { Link } from "capsomer/react/link";
+import { HoundMark } from "~/components/hound-mark";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import {
   BILLING_FAQ_PARTS,
@@ -110,4 +111,48 @@ export function HomeBlogStrip({
       </div>
     </section>
   ) : null;
+}
+
+/** The sample recovery the drawn panel shows, worded as stripe-app/src/components/RecoveryLine.tsx words a real one. */
+const PANEL_STEPS = [
+  { at: "Dec 12", label: "Card retry", outcome: "Declined" },
+  { at: "Dec 12", label: "Email", outcome: "Sent" },
+  { at: "Dec 14", label: "Card retry", outcome: "Scheduled" },
+  { at: "Dec 15", label: "Email", outcome: "Scheduled" },
+  { at: "Dec 19", label: "Email", outcome: "Scheduled" },
+];
+
+/** The app's invoice panel, drawn here with sample data in the layout the Stripe Dashboard gives it. */
+export function StripePanelSample() {
+  return (
+    <figure className="fh-home-panel">
+      <div className="fh-home-panel-box">
+        <div className="fh-home-panel-bar fh-small fh-semibold">
+          <HoundMark className="fh-home-panel-mark" />
+          Foxhound
+        </div>
+        <div className="fh-home-panel-body">
+          <p className="fh-body fh-semibold fh-text">Foxhound recovery</p>
+          <div>
+            <p className="fh-small fh-medium fh-text">$149.00 failed on Dec 12: Active</p>
+            <p className="fh-small fh-soft">Subscription or invoice</p>
+            <p className="fh-small fh-soft">2 steps of 8 sent; next on Dec 14</p>
+          </div>
+          <div>
+            <p className="fh-mb-2 fh-small fh-semibold fh-text">Steps</p>
+            <ul className="fh-home-panel-steps fh-small">
+              {PANEL_STEPS.map((s) => (
+                <li key={s.at + s.label}>
+                  <span className="fh-soft">{s.at}</span>
+                  <span className="fh-text">{s.label}</span>
+                  <span className="fh-soft">{s.outcome}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+      <figcaption className="fh-caption fh-quiet">The panel on an invoice. Sample data.</figcaption>
+    </figure>
+  );
 }
