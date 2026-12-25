@@ -14,6 +14,7 @@ import {
   type SampleMail,
   WRITING_NOTE,
 } from "~/lib/marketing/email-sample";
+import { botCheckToken } from "~/lib/marketing/email-sample-check";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 
 import "capsomer/button.css";
@@ -34,7 +35,7 @@ const CATEGORIES: { id: MarketingEmailCategory; tone?: "info" | "warn" | "crit" 
 
 const BUTTON_LABEL = "Update your card";
 
-export function EmailSamples() {
+export function EmailSamples({ botCheckKey }: { botCheckKey: string | null }) {
   const [type, setType] = useState<MarketingEmailCategory>("soft");
   const [company, setCompany] = useState("");
   const [price, setPrice] = useState("");
@@ -42,6 +43,7 @@ export function EmailSamples() {
   const [written, setWritten] = useState<{ mail?: SampleMail; note: string } | null>(null);
   // A newer request wins: a slower earlier answer, or one the visitor has since typed past, is dropped.
   const call = useRef(0);
+  const check = useRef<HTMLDivElement>(null);
   const change = <T,>(set: (value: T) => void, value: T) => {
     call.current++;
     setWritten(null);
@@ -52,14 +54,20 @@ export function EmailSamples() {
     if (busy) return;
     const mine = ++call.current;
     setWritten({ note: WRITING_NOTE });
-    void generateEmailSample(type, company, price).then((generated) => {
-      if (mine !== call.current) return;
-      setWritten(generated ? { mail: generated, note: GENERATED_NOTE } : { note: FAILED_NOTE });
-    });
+    void botCheckToken(check.current, botCheckKey ?? undefined)
+      .then((token) => generateEmailSample(type, company, price, token))
+      .then((generated) => {
+        if (mine !== call.current) return;
+        setWritten(generated ? { mail: generated, note: GENERATED_NOTE } : { note: FAILED_NOTE });
+      });
   };
   const mail = written?.mail ?? exampleMail(type, company, price);
   return (
-    <div data-island="email-generator" className="fh-mail">
+    <div
+      data-island="email-generator"
+      className="fh-mail"
+      data-bot-check={botCheckKey ?? undefined}
+    >
       <form onSubmit={(e) => e.preventDefault()}>
         <Segmented
           legend={<span className="fh-label">Why the payment failed</span>}
@@ -142,6 +150,7 @@ export function EmailSamples() {
           Generate custom email
         </button>
       </div>
+      <div ref={check} data-mail="check" />
     </div>
   );
 }
