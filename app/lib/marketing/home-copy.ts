@@ -45,11 +45,11 @@ export const FAQS: HomeFaq[] = [
   {
     question: "What counts as a recovery?",
     answer:
-      "A payment counts when Foxhound's work came before it: a retry it scheduled went through, the customer clicked or otherwise acted on an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own is shown to you and never billed. So is one the customer makes on their own.",
+      "A payment counts when the work Foxhound did came before it: a retry it scheduled went through, the customer clicked or otherwise acted on an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own is shown to you and never billed. So is one the customer makes on their own.",
   },
   {
     question: BILLING_FAQ_QUESTION,
-    answer: `Recovery is ${RECOVERY_FEE} of the prior month's matured recoveries, meaning recoveries you've held for ${MATURITY_DAYS} or more days, billed in each monthly run. Disputes are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and Audit are always free. You owe nothing for sequences that do not recover.`,
+    answer: `Recovery is ${RECOVERY_FEE} of each recovery you have held for ${MATURITY_DAYS} or more days. Foxhound bills once a month. Disputes are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and Audit are always free. You owe nothing for sequences that do not recover.`,
   },
   // Replies go to the merchant's own address through the reply-to setting (app/lib/email/send.ts); until one is saved a reply
   // goes to the From line, as /docs/platform says.
@@ -72,7 +72,7 @@ export const FAQS: HomeFaq[] = [
 /** The billing answer in its linked form: text runs and the four product links. Joined, it is that FAQ's answer. */
 export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   { to: "/product/recovery", label: "Recovery" },
-  ` is ${RECOVERY_FEE} of the prior month's matured recoveries, meaning recoveries you've held for ${MATURITY_DAYS} or more days, billed in each monthly run. `,
+  ` is ${RECOVERY_FEE} of each recovery you have held for ${MATURITY_DAYS} or more days. Foxhound bills once a month. `,
   { to: "/product/disputes", label: "Disputes" },
   ` are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. `,
   { to: "/product/intelligence", label: "Intelligence" },

@@ -49,7 +49,7 @@ export function samplePrice(input: string): string {
 }
 export const EXAMPLE_NOTE = "A sample for a fictional customer.";
 export const GENERATED_NOTE = "Written by AI just now, for a fictional customer.";
-export const FAILED_NOTE = "That one didn't work. Try again.";
+export const FAILED_NOTE = "That one did not work. Try again.";
 
 const EXAMPLES: Record<MarketingEmailCategory, (company: string, price: string) => string[]> = {
   soft: (c, p) => [
