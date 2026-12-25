@@ -236,8 +236,8 @@ export async function draftDisputeEvidence(
       meter,
       {
         model: MODEL_RECOVERY_EMAIL,
-        max_tokens: 500,
-        thinking: { type: "disabled" },
+        // The model always thinks, and thinking counts toward this cap.
+        max_tokens: 4000,
         output_config: { effort: "low" },
         system: buildSystemPrompt(),
         messages: [{ role: "user", content: buildUserPrompt(facts) + instruction }],
