@@ -81,13 +81,13 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   " are always free. You owe nothing for sequences that do not recover.",
 ];
 
-/** The facts under the hero. Each is stated in full elsewhere: the fee and contract and cancelling under Questions, card
- *  data and encryption on /security, Texas on /about. */
+/** The facts under the hero. Each is stated in full elsewhere: the fee and cancelling under Questions, card data,
+ *  encryption, and Cloudflare on /security, Texas on /about. */
 export const HERO_FACTS: { text: string; to?: string }[] = [
   { text: "No monthly fee", to: "/pricing" },
-  { text: "No contract" },
   { text: "Cancel any time" },
   { text: "No card numbers stored", to: "/security#card-data" },
   { text: "AES-256 encryption", to: "/security#encryption" },
+  { text: "Runs on Cloudflare", to: "/security" },
   { text: "Texas, US law", to: "/about" },
 ];
