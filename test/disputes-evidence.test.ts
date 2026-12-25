@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // The model call, stubbed: a test reads the prompt the draft would send.
 const prompts = vi.hoisted(() => [] as string[]);
+const requests = vi.hoisted(() => [] as Record<string, unknown>[]);
 vi.mock("~/lib/ai/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/ai/client")>()),
   askStructured: async (
@@ -10,6 +11,7 @@ vi.mock("~/lib/ai/client", async (importOriginal) => ({
     request: { messages: Array<{ content: string }> },
   ) => {
     prompts.push(request.messages[0]!.content);
+    requests.push(request);
     return { ok: true, value: { uncategorizedText: "Summary." } };
   },
 }));
@@ -21,6 +23,7 @@ import {
   withStripeFacts,
   type EvidenceFacts,
 } from "~/lib/disputes/evidence";
+import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
 import { emptyFieldFills } from "~/lib/disputes/redraft.server";
 import { emptyDisputeContext } from "~/lib/disputes/triage";
 
@@ -239,6 +242,9 @@ describe("the date the draft is told about", () => {
     );
     expect(prompts[0]).toContain("Service date: 2026-09-01");
     expect(prompts[0]).not.toContain("ubscription start");
+    // The recovery model refuses a thinking setting, and thinking counts toward max_tokens.
+    expect(requests.at(-1)).toMatchObject({ model: MODEL_RECOVERY_EMAIL, max_tokens: 4000 });
+    expect(requests.at(-1)).not.toHaveProperty("thinking");
 
     const withSub = {
       ...context,

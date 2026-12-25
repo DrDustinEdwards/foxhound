@@ -112,7 +112,7 @@ export type BillingLineItemType = "recovery_fee" | "dispute_fee" | "adjustment" 
 
 // One place holds every model id; the ai_calls cost map must cover each id here.
 /** Recovery / dunning copy generation. */
-export const MODEL_RECOVERY_EMAIL = "claude-sonnet-5";
+export const MODEL_RECOVERY_EMAIL = "claude-sonnet-5-6";
 /** Unauthenticated home-page email sample generator. */
 export const MODEL_MARKETING_EMAIL_SAMPLE = "claude-haiku-5-5";
 /** The audit's three-sentence summary. */

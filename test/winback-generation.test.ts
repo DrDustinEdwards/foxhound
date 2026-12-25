@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNTRUSTED_DATA_RULE } from "@dustinedwards/site-runtime/anthropic";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
 
 // The win-back AI half. The model is stubbed at the fetch seam, so the real request that leaves is read.
 
@@ -220,6 +221,17 @@ describe("a live generation sends the model's copy", () => {
       '- Cancellation reason: <data label="cancel_reason">too expensive</data>',
     );
     expect(prompt).toContain('- Name: <data label="customer_name">Jane</data>');
+  });
+
+  it("sends the recovery model no thinking setting, which it refuses, and room to think", async () => {
+    seedStep();
+
+    await runWinbackSends(env, NOW);
+
+    const body = harness.requests[0].body;
+    expect(body.model).toBe(MODEL_RECOVERY_EMAIL);
+    expect(body).not.toHaveProperty("thinking");
+    expect(body.max_tokens).toBe(4000);
   });
 
   it("a cached step does not call the model again", async () => {
