@@ -200,7 +200,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="fh-home-band-2">
         <div className="fh-mk-wrap">
           <RecoveryCalculator
-            heading={<h2 className={`fh-mb-7 ${H2}`}>What you&apos;d get back</h2>}
+            heading={<h2 className={`fh-mb-7 ${H2}`}>What you would get back</h2>}
           />
         </div>
       </section>
