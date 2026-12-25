@@ -1,5 +1,5 @@
 import { rangeFill } from "capsomer/behavior/range-slider";
-import { calculatorFigures, fmt } from "../lib/marketing/calculator-math";
+import { calculatorFigures, fmt, onSlider } from "../lib/marketing/calculator-math";
 
 // An island (devkit ./islands): the home page's recovery calculator (components/recovery-calculator.tsx) on a page that does not hydrate, with the same math and words as the React one.
 export default function start(
@@ -56,13 +56,12 @@ export default function start(
   };
   for (const input of [mrr, failure, recovery]) input.addEventListener("input", update);
   // While a finger is on a slider, the answer stays in view (home-motion.css).
-  el.addEventListener(
-    "touchstart",
-    (event) => el.toggleAttribute("data-dragging", event.target instanceof HTMLInputElement),
-    { passive: true },
-  );
-  for (const end of ["touchend", "touchcancel"])
-    el.addEventListener(end, () => el.removeAttribute("data-dragging"));
+  for (const touch of ["touchstart", "touchend", "touchcancel"] as const)
+    el.addEventListener(
+      touch,
+      (event) => el.toggleAttribute("data-dragging", onSlider(event.touches)),
+      { passive: true },
+    );
   // A slider the browser restored on back or forward keeps its place, so the figures follow it at once.
   update();
 }
