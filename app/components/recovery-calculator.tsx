@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type TouchEvent } from "react";
 import { ButtonLink } from "capsomer/react/link";
-import { RECOVERY_FEE_BPS, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
+import { RECOVERY_FEE_BPS } from "~/lib/constants";
 import { calculatorFigures, fmt, onSlider } from "~/lib/marketing/calculator-math";
 import { STRIPE_RECOVERY_RATE_PERCENT } from "~/lib/marketing/statistics";
 
@@ -127,8 +127,7 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
         </dl>
         <p className="fh-calc-note fh-caption fh-soft">
           Stripe&apos;s {STRIPE_RECOVERY_RATE_PERCENT}% is its own figure (stripe.com/billing). The
-          two percentages you set are estimates, not Foxhound results. Foxhound bills after you have
-          held the money for {RECOVERY_MATURITY_DAYS} days.
+          two percentages you set are your own estimates.
         </p>
         <ButtonLink to="/audit" variant="secondary">
           Get your real numbers from a free audit

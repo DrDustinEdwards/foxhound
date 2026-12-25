@@ -58,7 +58,7 @@ export function HeroPanel() {
   return (
     <div ref={panel} className="fh-hero-panel" data-island="hero-panel">
       <StripePanel
-        caption="The Foxhound panel on your Stripe home page and the three payments behind it, with sample data"
+        caption="Sample data"
         below={
           <ul role="list" className="fh-hero-payments fh-small">
             {HERO_PAYMENTS.map((payment, i) => (

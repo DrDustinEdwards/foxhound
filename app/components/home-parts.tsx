@@ -29,8 +29,7 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
         <a href={STRIPE_APP_LISTING_URL} rel="external">
           Stripe App Marketplace
         </a>
-        . It leaves your Stripe Billing settings alone, and the{" "}
-        <Link to="/security">security page</Link> lists what it can change.
+        . Your Stripe Billing settings stay as they are.
       </>
     ),
   },
@@ -48,8 +47,8 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     title: `You pay ${RECOVERY_FEE} of what comes back`,
     body: (
       <>
-        Foxhound bills once a month, after you have held the money for {MATURITY_DAYS} days. A
-        payment that never comes back <Link to="/pricing">costs nothing</Link>.
+        Foxhound bills once a month. You hold the money for {MATURITY_DAYS} days first. A payment
+        that never comes back <Link to="/pricing">costs nothing</Link>.
       </>
     ),
   },
@@ -157,9 +156,7 @@ export function HomeInsideStripe() {
     <section className="fh-mk-band-short">
       <div className="fh-mk-wrap">
         <h2 className={`fh-mb-3 ${H2}`}>Inside your Stripe Dashboard</h2>
-        <p className="fh-mb-7 fh-copy fh-soft">
-          Foxhound adds a panel to the Stripe pages you already use. These three show sample data.
-        </p>
+        <p className="fh-mb-7 fh-copy fh-soft">Sample data</p>
         <div className="fh-home-panels">
           <StripePanel caption="On a customer's page">
             <p className="fh-body fh-semibold fh-text">Failed payments</p>
@@ -208,9 +205,8 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
     title: "Foxhound drafts the response",
     body: (
       <>
-        When a customer disputes a charge, Foxhound{" "}
-        <Link to="/product/disputes">builds the evidence</Link> from the payment&apos;s history and
-        Stripe&apos;s own signals.
+        Foxhound <Link to="/product/disputes">builds the evidence</Link> from the payment&apos;s
+        history and Stripe&apos;s own signals.
       </>
     ),
   },

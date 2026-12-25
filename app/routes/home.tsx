@@ -109,8 +109,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <>
                 Foxhound retries the card and emails your customer based on why the payment failed.
                 It drafts your chargeback responses too. You pay{" "}
-                <span className="fh-mono fh-text">{RECOVERY_FEE}</span> of what it recovers or wins,
-                and nothing if it doesn&apos;t.
+                <span className="fh-mono fh-text">{RECOVERY_FEE}</span> of what it recovers or wins.
+                If nothing comes back, you pay nothing.
               </>
             }
             actions={
@@ -160,10 +160,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* The schedules as lines with stops */}
       <section className="fh-mk-band-short">
         <div className="fh-mk-wrap">
-          <h2 className={`fh-mb-3 ${H2}`}>Recovery schedules</h2>
-          <p className="fh-mb-6 fh-copy fh-soft">
-            What Foxhound does depends on why the payment failed.
-          </p>
+          <h2 className={`fh-mb-6 ${H2}`}>Recovery schedules</h2>
           <ScheduleChart />
           <p className="fh-home-note fh-copy fh-soft">
             Every Stripe decline code falls into one of these kinds.{" "}
@@ -181,15 +178,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <div className="fh-home-how">
             <div>
               <h2 className={`fh-mb-6 ${H2}`}>Recovery emails</h2>
-              <div className="fh-home-how-steps">
-                <p className="fh-copy fh-soft">
-                  Foxhound writes each email for that customer when it is time to send it, based on
-                  why their payment failed.
-                </p>
-                <p className="fh-copy fh-soft">
-                  Every email carries a link where the customer can update their card.
-                </p>
-              </div>
+              <p className="fh-copy fh-soft">
+                Foxhound writes each email for that customer. Every email has a link to update their
+                card.
+              </p>
             </div>
             <EmailSamples botCheckKey={loaderData.botCheckKey} />
           </div>
@@ -231,8 +223,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <div>
             <h2 className={`fh-mb-3 ${H2}`}>Start with the payments that already failed</h2>
             <p className="fh-copy fh-soft">
-              Install Foxhound and it reads in your last 30 days of failed payments and disputes.
-              You pay {RECOVERY_FEE} of what comes back, and nothing if it doesn&apos;t.
+              Install Foxhound. It reads in your last 30 days of failed payments and disputes.
             </p>
           </div>
           <div className="fh-home-close-actions">
