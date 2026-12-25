@@ -406,6 +406,13 @@
     border-radius: var(--radius-l);
     background: var(--surface);
     padding: var(--space-5);
+    /* One height for every email, so picking a type or generating one moves nothing below it. A longer one scrolls. */
+    align-content: start;
+    block-size: 32rem;
+    overflow-y: auto;
+    @media (min-width: 40rem) {
+      block-size: 27rem;
+    }
     & > header {
       display: flex;
       align-items: center;
@@ -449,6 +456,11 @@
     gap: var(--space-3);
     & > p {
       margin: 0;
+      /* On a phone the note keeps its own line, so a longer note never moves the button. */
+      flex: 1 1 100%;
+      @media (min-width: 40rem) {
+        flex: 0 1 auto;
+      }
     }
   }
 }
