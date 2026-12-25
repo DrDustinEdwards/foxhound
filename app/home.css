@@ -328,6 +328,25 @@
   .fh-home-close-row {
     justify-content: space-between;
   }
+  /* The facts under the hero: plain words at one weight, two to a line on a phone and one row from a tablet up. */
+  .fh-home-facts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2) var(--space-6);
+    margin: var(--space-8) 0 0;
+    padding: 0;
+    list-style: none;
+    & a {
+      color: inherit;
+      font-weight: inherit;
+    }
+  }
+  @media (width >= 40rem) {
+    .fh-home-facts {
+      display: flex;
+      flex-wrap: wrap;
+    }
+  }
   /* The calculator: the answer large, then one bar splitting the failed payments three ways. */
   .fh-calc {
     align-items: start;

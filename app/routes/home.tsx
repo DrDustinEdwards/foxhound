@@ -27,6 +27,7 @@ import {
   HOME_META_DESCRIPTION,
   HOME_TITLE,
   RECOVERY_FEE,
+  HERO_FACTS,
 } from "~/lib/marketing/home-copy";
 import {
   organizationJsonLd,
@@ -131,6 +132,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             }
             aside={<HeroPanel />}
           />
+          <ul role="list" className="fh-home-facts fh-small fh-soft">
+            {HERO_FACTS.map((fact) => (
+              <li key={fact.text}>{fact.to ? <Link to={fact.to}>{fact.text}</Link> : fact.text}</li>
+            ))}
+          </ul>
         </div>
       </div>
 
