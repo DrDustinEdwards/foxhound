@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type TouchEvent } from "react";
 import { ButtonLink } from "capsomer/react/link";
 import { RECOVERY_FEE_BPS, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
-import { calculatorFigures, fmt } from "~/lib/marketing/calculator-math";
+import { calculatorFigures, fmt, onSlider } from "~/lib/marketing/calculator-math";
 import { STRIPE_RECOVERY_RATE_PERCENT } from "~/lib/marketing/statistics";
 
 import { RangeField } from "capsomer/react/field";
@@ -24,6 +24,9 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
   // draw a rate from and refuses to project one, so the only honest control is one the reader sets.
   const [recoveryShare, setRecoveryShare] = useState(DEFAULT_ASSUMED_RECOVERY_SHARE);
   const [failureShare, setFailureShare] = useState(DEFAULT_ASSUMED_FAILURE_SHARE);
+  // While a finger is on a slider, the answer stays in view (home-motion.css).
+  const [dragging, setDragging] = useState(false);
+  const touched = (event: TouchEvent) => setDragging(onSlider(event.nativeEvent.touches));
 
   const {
     failedRevenue,
@@ -47,6 +50,10 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
     <div
       className="fh-home-how fh-calc"
       data-island="calculator"
+      data-dragging={dragging ? "" : undefined}
+      onTouchStart={touched}
+      onTouchEnd={touched}
+      onTouchCancel={touched}
       data-props={JSON.stringify({
         stripeRecoveryRatePercent: STRIPE_RECOVERY_RATE_PERCENT,
         recoveryFeeBps: RECOVERY_FEE_BPS,

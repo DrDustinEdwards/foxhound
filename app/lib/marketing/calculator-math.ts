@@ -39,3 +39,7 @@ export function calculatorFigures({
 export function fmt(n: number): string {
   return "$" + formatCount(n);
 }
+
+/** Whether any finger still down is on a slider: while one is, the calculator keeps its answer in view (home-motion.css). */
+export const onSlider = (touches: TouchList): boolean =>
+  Array.from(touches).some((touch) => touch.target instanceof HTMLInputElement);
