@@ -123,7 +123,7 @@
       background: var(--decline);
     }
   }
-  /* Each stop says what it is under the pointer. */
+  /* Each stop says what it is under the pointer, or when its cell is tapped (data-open, lib/marketing/route-stop.ts). */
   .fh-route-track i::after {
     content: attr(data-tip);
     position: absolute;
@@ -142,12 +142,23 @@
     pointer-events: none;
     transition: opacity var(--dur-quick);
   }
+  .fh-route-track > :nth-child(-n + 3) > i::after {
+    inset-inline: -8px auto;
+    translate: none;
+  }
   .fh-route-track > :nth-last-child(-n + 3) > i::after {
     inset-inline: auto -8px;
     translate: none;
   }
+  .fh-route-track > [data-open] > i {
+    transform: scale(1.2);
+    z-index: 2;
+    &::after {
+      opacity: 1;
+    }
+  }
   @media (hover: hover) {
-    .fh-route-track i:hover {
+    .fh-route-track > span:hover > i {
       transform: scale(1.2);
       z-index: 2;
       &::after {

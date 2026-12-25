@@ -67,6 +67,31 @@
       }
     }
   }
+  /* On a phone the answer sits below the sliders, so it stays in view at the foot of the screen while one is dragged. Its
+     column becomes part of the calculator's own flow, or the answer could not leave it. */
+  @media (width < 60rem) {
+    .fh-calc {
+      display: block;
+      & > :first-child {
+        margin-block-end: var(--space-7);
+      }
+      & > :last-child {
+        display: contents;
+      }
+    }
+    /* One line at any phone width, so the bar it becomes stays short. */
+    .fh-calc-answer {
+      font-size: min(calc(var(--title-1) * 1.5), 10vw);
+      white-space: nowrap;
+    }
+    .fh-calc[data-dragging] .fh-calc-answer {
+      position: sticky;
+      inset-block-end: var(--space-3);
+      z-index: 2;
+      background: var(--surface);
+      box-shadow: 0 0 0 var(--space-3) var(--surface);
+    }
+  }
   @keyframes fh-rise {
     from {
       opacity: 0;

@@ -1,8 +1,11 @@
+import { useEffect, useRef } from "react";
+
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import type { DeclineCategory } from "~/lib/constants";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
+import { showStop } from "~/lib/marketing/route-stop";
 import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
 import "~/route-lines.css";
@@ -90,8 +93,18 @@ function Track({
 }
 
 export function ScheduleChart() {
+  // A tap opens a stop's label, a pointer's extra on a drawing whose steps are already said in words; the route-stops
+  // island does the same on a page that does not hydrate.
+  const chart = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = chart.current;
+    if (!el) return;
+    const tap = (event: Event) => showStop(el, event.target);
+    el.addEventListener("click", tap);
+    return () => el.removeEventListener("click", tap);
+  }, []);
   return (
-    <div className="fh-route">
+    <div ref={chart} className="fh-route" data-island="route-stops">
       <p className="fh-route-key fh-caption fh-quiet">
         <span>
           <i data-step="retry" aria-hidden="true" /> Card retry

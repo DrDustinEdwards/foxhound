@@ -55,6 +55,14 @@ export default function start(
     grow("unpaid", f.stillUnpaid);
   };
   for (const input of [mrr, failure, recovery]) input.addEventListener("input", update);
+  // While a finger is on a slider, the answer stays in view (home-motion.css).
+  el.addEventListener(
+    "touchstart",
+    (event) => el.toggleAttribute("data-dragging", event.target instanceof HTMLInputElement),
+    { passive: true },
+  );
+  for (const end of ["touchend", "touchcancel"])
+    el.addEventListener(end, () => el.removeAttribute("data-dragging"));
   // A slider the browser restored on back or forward keeps its place, so the figures follow it at once.
   update();
 }

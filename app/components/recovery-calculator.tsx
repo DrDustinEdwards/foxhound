@@ -24,6 +24,8 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
   // draw a rate from and refuses to project one, so the only honest control is one the reader sets.
   const [recoveryShare, setRecoveryShare] = useState(DEFAULT_ASSUMED_RECOVERY_SHARE);
   const [failureShare, setFailureShare] = useState(DEFAULT_ASSUMED_FAILURE_SHARE);
+  // While a finger is on a slider, the answer stays in view (home-motion.css).
+  const [dragging, setDragging] = useState(false);
 
   const {
     failedRevenue,
@@ -47,6 +49,10 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
     <div
       className="fh-home-how fh-calc"
       data-island="calculator"
+      data-dragging={dragging ? "" : undefined}
+      onTouchStart={(event) => setDragging(event.target instanceof HTMLInputElement)}
+      onTouchEnd={() => setDragging(false)}
+      onTouchCancel={() => setDragging(false)}
       data-props={JSON.stringify({
         stripeRecoveryRatePercent: STRIPE_RECOVERY_RATE_PERCENT,
         recoveryFeeBps: RECOVERY_FEE_BPS,
