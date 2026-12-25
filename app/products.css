@@ -60,18 +60,35 @@
     border-bottom: var(--line-w) solid var(--line);
     padding: var(--space-9) var(--space-5-5);
   }
-  /* How it works: Capsomer's process steps, the step name 0.9375rem and its text 0.875rem. */
-  .fh-product-band-2 .cap-process {
-    --fs-h3: 0.9375rem;
-    --text-size: var(--fs-body);
+  /* How it works: the home page's step list, three across from 60rem. */
+  @media (width >= 60rem) {
+    .fh-product-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-8);
+    }
+  }
+  /* Pricing: the price card beside what the price includes. */
+  .fh-product-price {
+    display: grid;
+    gap: var(--space-8);
+    align-items: start;
+  }
+  @media (width >= 60rem) {
+    .fh-product-price {
+      grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+      gap: var(--space-10);
+    }
+  }
+  .fh-product-included {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
   }
   @media (width >= 40rem) {
     .fh-product-band-2 {
       padding-inline: var(--space-7);
     }
-  }
-  .fh-product-block-3 {
-    margin-bottom: var(--space-9);
   }
   .fh-product-band-3 {
     border-bottom: var(--line-w) solid var(--line);
@@ -95,8 +112,7 @@
     }
   }
   .fh-product-wrap-4 {
-    margin-inline: auto;
-    max-width: 620px;
+    max-width: 760px;
   }
   .fh-demos-grid {
     display: grid;

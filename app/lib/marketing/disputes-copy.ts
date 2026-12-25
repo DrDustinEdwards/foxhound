@@ -36,8 +36,6 @@ export const DISPUTES_STEPS = [
   },
 ];
 
-export const DISPUTES_SECTION_LABEL = "What you see after connecting";
-
 export const DISPUTES_BLOCKS = {
   dashboard: {
     title: "The disputes dashboard",
@@ -55,8 +53,8 @@ export const DISPUTES_BLOCKS = {
 export const DISPUTES_PRICING = {
   price: pct,
   priceLabel: `of disputes Foxhound wins, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute`,
-  points: [
-    "Nothing on disputes you lose or accept",
+  points: ["Nothing on disputes you lose or accept", "Invoiced monthly with the Recovery fee"],
+  included: [
     "Evidence built automatically from 5 sources",
     "Triage score from 0 to 100 with a fight or accept recommendation",
     // app/lib/cron/dispute-auto-submit.ts: off until turned on.
@@ -65,7 +63,6 @@ export const DISPUTES_PRICING = {
     "Deadline reminder emails at 3 days and 1 day",
     // Won and lost counts go on the customer's Intelligence profile (buildDisputeSignals); the score counts disputes, not outcomes (risk.ts).
     "Outcomes show on the customer profile in Intelligence",
-    "Invoiced monthly with the Recovery fee",
   ],
 };
 
@@ -89,5 +86,5 @@ export const DISPUTES_FAQS = [
 
 export const DISPUTES_BOTTOM_CTA = {
   title: "Stop losing disputes to missed deadlines.",
-  sub: `Connect Stripe. Foxhound starts building evidence on every new dispute. It needs read and write access to Stripe. You pay ${pct} only when you win.`,
+  sub: `Install Foxhound. It starts building evidence on every new dispute. It needs read and write access to Stripe. You pay ${pct} only when you win.`,
 };

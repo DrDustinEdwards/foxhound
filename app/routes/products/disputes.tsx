@@ -1,7 +1,8 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
 import { DashboardPreview, DisputeTablePreview } from "~/components/disputes-previews";
-import { ProductPage } from "~/components/product-sections-cap";
+import { DisputePanel } from "~/components/home-parts";
+import { INSTALL_CTA, ProductPage } from "~/components/product-sections-cap";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   DISPUTES_BLOCKS,
@@ -10,7 +11,6 @@ import {
   DISPUTES_HERO,
   DISPUTES_META_DESCRIPTION,
   DISPUTES_PRICING,
-  DISPUTES_SECTION_LABEL,
   DISPUTES_STEPS,
 } from "~/lib/marketing/disputes-copy";
 import { getDisputesPreview } from "~/lib/marketing/disputes-preview.server";
@@ -21,8 +21,6 @@ import type { Route } from "./+types/disputes";
 import "~/products.css";
 
 // The Disputes spoke, in order: the hero, How it works, two feature blocks (the disputes dashboard and the dispute table, both tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/disputes-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/disputes-preview.server.ts). The path is /product/disputes.
-
-const CONNECT = { href: "/connect", label: "Connect Stripe" };
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Disputes", DISPUTES_META_DESCRIPTION);
@@ -42,7 +40,7 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
       spoke="disputes"
       hero={DISPUTES_HERO}
       steps={DISPUTES_STEPS}
-      sectionLabel={DISPUTES_SECTION_LABEL}
+      picture={<DisputePanel caption="Sample data" />}
       blocks={[
         {
           title: dashboard.title,
@@ -60,7 +58,7 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
       pricing={DISPUTES_PRICING}
       faqs={DISPUTES_FAQS}
       closing={DISPUTES_BOTTOM_CTA}
-      cta={CONNECT}
+      cta={INSTALL_CTA}
     />
   );
 }

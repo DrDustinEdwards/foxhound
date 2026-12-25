@@ -69,8 +69,6 @@ export const INTELLIGENCE_STEPS = [
   },
 ];
 
-export const INTELLIGENCE_SECTION_LABEL = "What you see after connecting";
-
 /** The three feature blocks. The first takes the preview's active-customer figure. */
 export function intelligenceBlocks(activeCustomers: string) {
   return {
@@ -85,18 +83,14 @@ export function intelligenceBlocks(activeCustomers: string) {
       // On the customer page each signal that moved the score is listed with its points (customer.tsx).
       body: `The health score comes from ${signalCount.toLowerCase()} signals: ${signalList}. Every signal that moved the score is shown with its points. Customers are sorted with the lowest score first.`,
     },
-    churn: {
-      title: "At-risk MRR by health band",
-      body: "The Churn page splits your MRR across three health bands. High-risk customers are sorted by MRR with the largest first.",
-    },
   };
 }
 
 export const INTELLIGENCE_PRICING = {
   price: "Free",
   priceLabel: INTELLIGENCE_FREE_SENTENCE,
-  points: [
-    `Nightly health scores for up to ${customerCap} customers per account`,
+  points: [`Nightly health scores for up to ${customerCap} customers per account`],
+  included: [
     "Four recommended actions",
     `Nightly plain-English assessment for the ${INTELLIGENCE_NARRATIVE_TOP_N} most at-risk customers`,
     // GRR is computed but drawn nowhere, so it is not ticked.
@@ -110,6 +104,11 @@ export const INTELLIGENCE_PRICING = {
 };
 
 export const INTELLIGENCE_FAQS = [
+  {
+    question: "How is at-risk MRR shown?",
+    answer:
+      "The Churn page splits your MRR across three health bands. High-risk customers are sorted by MRR with the largest first.",
+  },
   {
     question: "How is the health score calculated?",
     // Risk.ts's signals and baseline are the score; each factor that moved it is listed on the customer page with its points.

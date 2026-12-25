@@ -1,7 +1,8 @@
 import { ScheduleChart } from "~/components/route-lines";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
-import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
+import { InvoicePanel } from "~/components/home-parts";
+import { INSTALL_CTA, ProductPage } from "~/components/product-sections-cap";
 import { DashboardPreview, PaymentsPreview } from "~/components/recovery-previews";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
@@ -11,7 +12,6 @@ import {
   RECOVERY_HERO,
   RECOVERY_META_DESCRIPTION,
   RECOVERY_PRICING,
-  RECOVERY_SECTION_LABEL,
   RECOVERY_STEPS,
 } from "~/lib/marketing/recovery-copy";
 import { getRecoveryPreview } from "~/lib/marketing/recovery-preview.server";
@@ -44,7 +44,7 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
       spoke="recovery"
       hero={RECOVERY_HERO}
       steps={RECOVERY_STEPS}
-      sectionLabel={RECOVERY_SECTION_LABEL}
+      picture={<InvoicePanel caption="Sample data" />}
       blocks={[
         {
           title: categories.title,
@@ -75,7 +75,7 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
       pricing={RECOVERY_PRICING}
       faqs={RECOVERY_FAQS}
       closing={RECOVERY_BOTTOM_CTA}
-      cta={AUDIT_CTA}
+      cta={INSTALL_CTA}
     />
   );
 }

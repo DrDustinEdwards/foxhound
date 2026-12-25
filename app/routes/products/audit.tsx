@@ -9,7 +9,6 @@ import {
   AUDIT_HERO,
   AUDIT_META_DESCRIPTION,
   AUDIT_PRICING,
-  AUDIT_SECTION_LABEL,
   AUDIT_STEPS,
 } from "~/lib/marketing/audit-copy";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
@@ -32,10 +31,13 @@ export default function AuditProductPage() {
       spoke="audit"
       hero={AUDIT_HERO}
       steps={AUDIT_STEPS}
-      sectionLabel={AUDIT_SECTION_LABEL}
+      picture={
+        <div className="cap-panel">
+          <AISummaryPreview />
+        </div>
+      }
       blocks={[
         { ...AUDIT_BLOCKS.scopes, ui: <AuditScopeCard /> },
-        { ...AUDIT_BLOCKS.summary, ui: <AISummaryPreview />, lifted: true },
         { ...AUDIT_BLOCKS.history, ui: <AuditHistoryPreview /> },
       ]}
       pricing={AUDIT_PRICING}

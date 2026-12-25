@@ -13,7 +13,6 @@ import {
   INTELLIGENCE_HERO,
   INTELLIGENCE_META_DESCRIPTION,
   INTELLIGENCE_PRICING,
-  INTELLIGENCE_SECTION_LABEL,
   INTELLIGENCE_STEPS,
   intelligenceBlocks,
 } from "~/lib/marketing/intelligence-copy";
@@ -38,18 +37,17 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export default function IntelligenceProductPage({ loaderData }: Route.ComponentProps) {
   const { preview } = loaderData;
-  const { dashboard, score, churn } = intelligenceBlocks(preview.dashboard.activeCustomers);
+  const { dashboard, score } = intelligenceBlocks(preview.dashboard.activeCustomers);
 
   return (
     <ProductPage
       spoke="intelligence"
       hero={INTELLIGENCE_HERO}
       steps={INTELLIGENCE_STEPS}
-      sectionLabel={INTELLIGENCE_SECTION_LABEL}
+      picture={<ChurnBandsPreview preview={preview} />}
       blocks={[
         { ...dashboard, ui: <DashboardPreview preview={preview} /> },
         { ...score, ui: <CustomerTablePreview preview={preview} />, lifted: true },
-        { ...churn, ui: <ChurnBandsPreview preview={preview} /> },
       ]}
       pricing={INTELLIGENCE_PRICING}
       faqs={INTELLIGENCE_FAQS}
