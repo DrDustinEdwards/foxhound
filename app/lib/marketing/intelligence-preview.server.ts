@@ -18,6 +18,9 @@ import { monthKey } from "@dustinedwards/site-runtime/time";
 import { healthScoreBand, type HealthScoreBand } from "~/lib/intelligence/health-band";
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { demoPreview } from "~/lib/demo/seed-date.server";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { siteUrl } from "~/lib/seo/jsonld";
+import type { RouterContextProvider } from "react-router";
 
 import type { IntelligencePreview, PreviewBand, PreviewCustomerRow } from "./intelligence-preview";
 
@@ -121,4 +124,14 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
   };
 }
 
-export const getIntelligencePreview = demoPreview(buildIntelligencePreview);
+const getIntelligencePreview = demoPreview(buildIntelligencePreview);
+
+/** The loader of a public page that draws the Intelligence preview: `export const loader = intelligencePreviewLoader;`. */
+export async function intelligencePreviewLoader({
+  context,
+}: {
+  context: Readonly<RouterContextProvider>;
+}) {
+  const { env } = context.get(cloudflareContext);
+  return { siteUrl: siteUrl(env), preview: await getIntelligencePreview(env, Date.now()) };
+}

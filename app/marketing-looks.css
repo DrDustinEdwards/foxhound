@@ -194,6 +194,9 @@
   display: grid;
   justify-items: center;
 }
+.fh-product-hero .cap-hero-aside > * {
+  inline-size: 100%;
+}
 
 /* Capsomer's quiet CTA band as Foxhound's closing sections: a plain section with a rule above, the words centered in a column. --fh-closing-w is the column. */
 .fh-closing-band {

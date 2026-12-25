@@ -6,7 +6,6 @@ import {
   DashboardPreview,
 } from "~/components/intelligence-previews";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   INTELLIGENCE_BOTTOM_CTA,
   INTELLIGENCE_FAQS,
@@ -16,8 +15,7 @@ import {
   INTELLIGENCE_STEPS,
   intelligenceBlocks,
 } from "~/lib/marketing/intelligence-copy";
-import { getIntelligencePreview } from "~/lib/marketing/intelligence-preview.server";
-import { siteUrl } from "~/lib/seo/jsonld";
+import { intelligencePreviewLoader } from "~/lib/marketing/intelligence-preview.server";
 import { productMeta } from "~/lib/marketing/product-meta";
 
 import type { Route } from "./+types/intelligence";
@@ -30,10 +28,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Intelligence", INTELLIGENCE_META_DESCRIPTION);
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  return { siteUrl: siteUrl(env), preview: await getIntelligencePreview(env, Date.now()) };
-}
+export const loader = intelligencePreviewLoader;
 
 export default function IntelligenceProductPage({ loaderData }: Route.ComponentProps) {
   const { preview } = loaderData;

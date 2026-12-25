@@ -56,6 +56,19 @@
       padding-inline: var(--space-7);
     }
   }
+  /* On a phone a tall preview shows whole: a short window there cuts a stacked row in half. */
+  @media (width < 40rem) {
+    .fh-product-band {
+      --cap-feature-scroll-h: none;
+    }
+    /* Four sample rows are enough there, and a stacked figure reads from the left like its neighbors. */
+    .fh-product-band .cap-table > tbody > tr:nth-child(n + 5) {
+      display: none;
+    }
+    .fh-product-band .cap-table-wrap[data-reflow] > .cap-table > tbody > tr > td {
+      text-align: start;
+    }
+  }
   .fh-product-band-2 {
     border-bottom: var(--line-w) solid var(--line);
     padding: var(--space-9) var(--space-5-5);
@@ -128,6 +141,37 @@
   }
   .fh-products-block {
     margin-bottom: var(--space-3);
+  }
+  /* The hub: one row per product, its words beside its picture, a rule between rows. */
+  .fh-products-rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    & > li {
+      display: grid;
+      gap: var(--space-6);
+      align-items: center;
+      padding-block: var(--space-8);
+    }
+    & > li + li {
+      border-top: var(--line-w) solid var(--line);
+    }
+    & > li:first-child {
+      padding-block-start: 0;
+    }
+  }
+  .fh-products-picture {
+    display: grid;
+    justify-items: center;
+    & > * {
+      inline-size: 100%;
+    }
+  }
+  @media (width >= 56rem) {
+    .fh-products-rows > li {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-9);
+    }
   }
   @media (width >= 48rem) {
     .fh-dispprev-tiles-5 {

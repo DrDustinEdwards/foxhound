@@ -36,7 +36,6 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         "Foxhound runs the full audit on demand: connect Stripe from the audit page and the run happens while you wait. The audit only reads. It writes nothing back to Stripe.",
         "No Foxhound account is required. Share the audit link with colleagues: they can run it against their own Stripe account without signing up.",
-        { kind: "widget", name: "audit-scopes" },
         {
           kind: "note",
           body: `The audit uses a connection of its own, separate from the one a Foxhound account uses. ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} Your billing configuration, your subscriptions and your payment methods are never touched.`,
@@ -46,6 +45,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: `The ${scopeCount} scopes`,
       body: [
+        { kind: "widget", name: "audit-scopes" },
         { kind: "h3", text: "Failed invoices" },
         `Every failed invoice in the lookback window that is still unpaid: how many, their total value, and how the total splits across Foxhound's ${DECLINE_CATEGORY_COUNT_WORD_LOWER} decline categories.`,
         `The audit does not project a recovery rate from platform-wide statistics. Its recoverable estimate is a flat assumption of ${AUDIT_RECOVERY_ESTIMATE_PCT}%, because there is no Foxhound history to draw a measured rate from.`,
