@@ -161,11 +161,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* The schedules as lines with stops */}
       <section className="fh-mk-band-short">
         <div className="fh-mk-wrap">
-          <div className="fh-mb-7-5 fh-center">
-            <h2 className={H2}>Recovery schedules</h2>
-          </div>
+          <h2 className={`fh-mb-3 ${H2}`}>Recovery schedules</h2>
+          <p className="fh-mb-6 fh-copy fh-soft">
+            What Foxhound does depends on why the payment failed.
+          </p>
           <ScheduleChart />
-          <p className="fh-home-note fh-center fh-copy fh-soft">
+          <p className="fh-home-note fh-copy fh-soft">
             Every Stripe decline code falls into one of these kinds.{" "}
             <Link to="/decline-codes">Look up a decline code</Link>.
           </p>

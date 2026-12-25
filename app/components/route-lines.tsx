@@ -26,6 +26,16 @@ const LETTER: Record<DeclineCategory, string> = {
   unknown: "U",
 };
 
+// Why each type's schedule looks the way it does, as the Recovery docs explain it (lib/marketing/docs-recovery.ts).
+const WHY: Record<DeclineCategory, string> = {
+  soft: "The card may work later, so it is retried first.",
+  network: "A processing error, so the card is retried twice before any email.",
+  expired: "A retry fails until the card changes, so emails go first.",
+  fraud: "Never retried. The emails ask the customer to act.",
+  revoked: "One email, then Foxhound stops.",
+  unknown: "No retry on a code Foxhound has not classified.",
+};
+
 const tick = (hours: number) => (hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`);
 const spoken = (hours: number) =>
   hours < 24 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : `day ${Math.round(hours / 24)}`;
@@ -82,6 +92,14 @@ function Track({
 export function ScheduleChart() {
   return (
     <div className="fh-route">
+      <p className="fh-route-key fh-caption fh-quiet">
+        <span>
+          <i data-step="retry" aria-hidden="true" /> Card retry
+        </span>
+        <span>
+          <i data-step="email" aria-hidden="true" /> Email to the customer
+        </span>
+      </p>
       <div className="fh-route-row fh-route-head" aria-hidden="true">
         <span />
         <span className="fh-route-track fh-mono fh-medium fh-soft">
@@ -102,19 +120,12 @@ export function ScheduleChart() {
                   .join(", ")}
                 .
               </span>
+              <span className="fh-route-why fh-caption fh-soft">{WHY[category]}</span>
             </span>
             <Track category={category} hours={HOURS} />
           </li>
         ))}
       </ul>
-      <p className="fh-route-key fh-caption fh-quiet">
-        <span>
-          <i data-step="retry" aria-hidden="true" /> Card retry
-        </span>
-        <span>
-          <i data-step="email" aria-hidden="true" /> Email to the customer
-        </span>
-      </p>
     </div>
   );
 }
