@@ -28,8 +28,8 @@ export function calculatorFigures({
   return {
     failedRevenue,
     stripeRecovers,
-    remaining,
     foxhoundRecovers,
+    stillUnpaid: remaining - foxhoundRecovers,
     foxhoundFee,
     netGain,
     netGainAnnual: netGain * 12,

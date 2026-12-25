@@ -1,13 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ButtonLink } from "capsomer/react/link";
 import { RECOVERY_FEE_BPS, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
-import { AUDIT_ACCESS_CHIP } from "~/lib/marketing/audit-access";
 import { calculatorFigures, fmt } from "~/lib/marketing/calculator-math";
 import { STRIPE_RECOVERY_RATE_PERCENT } from "~/lib/marketing/statistics";
 
 import { RangeField } from "capsomer/react/field";
 
-import "capsomer/panel.css";
 import "capsomer/button.css";
 import "capsomer/field.css";
 
@@ -19,8 +17,8 @@ const DEFAULT_ASSUMED_FAILURE_SHARE = 8;
 
 const percent = (value: number) => `${value}%`;
 
-// Pure client math on Capsomer's panel and RangeField sliders.
-export function RecoveryCalculator() {
+// Pure client math on Capsomer's RangeField sliders: the answer, then a bar splitting the failed payments three ways.
+export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
   const [mrr, setMrr] = useState(25000);
   // THE RECOVERY SHARE IS THE VISITOR'S ASSUMPTION, NOT FOXHOUND'S CLAIM: Foxhound has no ledger to
   // draw a rate from and refuses to project one, so the only honest control is one the reader sets.
@@ -30,8 +28,8 @@ export function RecoveryCalculator() {
   const {
     failedRevenue,
     stripeRecovers,
-    remaining,
     foxhoundRecovers,
+    stillUnpaid,
     foxhoundFee,
     netGain,
     netGainAnnual,
@@ -47,138 +45,93 @@ export function RecoveryCalculator() {
     // On a page that does not hydrate, the calculator island (islands/calculator.ts) runs the same math
     // on the same markup; data-calc names each figure it writes.
     <div
-      className="fh-calc-block cap-panel"
+      className="fh-home-how fh-calc"
       data-island="calculator"
       data-props={JSON.stringify({
         stripeRecoveryRatePercent: STRIPE_RECOVERY_RATE_PERCENT,
         recoveryFeeBps: RECOVERY_FEE_BPS,
       })}
     >
-      <div className="cap-panel-body">
-        <div className="fh-calc-cols">
-          <div>
-            <Slider
-              id="mrr-slider"
-              label="Monthly recurring revenue"
-              min={1000}
-              max={500000}
-              step={1000}
-              value={mrr}
-              onChange={setMrr}
-              format={fmt}
-              minLabel="$1k"
-              maxLabel="$500k"
-            />
-            <Slider
-              id="failure-share-slider"
-              label="Failed share of MRR (estimate)"
-              min={0}
-              max={20}
-              step={1}
-              value={failureShare}
-              onChange={setFailureShare}
-              format={percent}
-              minLabel="0%"
-              maxLabel="20%"
-            />
-            <Slider
-              id="recovery-share-slider"
-              label="Recovered by Foxhound (estimate)"
-              min={0}
-              max={100}
-              step={1}
-              value={recoveryShare}
-              onChange={setRecoveryShare}
-              format={percent}
-              minLabel="0%"
-              maxLabel="100%"
-            />
-          </div>
-          <div>
-            <div className="cap-stack fh-mb-6" data-gap="4">
-              <Row
-                name="failedRevenue"
-                label="Failed payments per month"
-                sub={`${failureShare}% of MRR, the share you set above`}
-                value={fmt(failedRevenue)}
-              />
-              <Row
-                name="stripeRecovers"
-                label="Stripe's recovery tools recover"
-                sub={`${STRIPE_RECOVERY_RATE_PERCENT}% average, stripe.com/billing`}
-                value={fmt(stripeRecovers)}
-                valueClassName="fh-soft"
-              />
-              <Row
-                name="remaining"
-                label="Still unpaid"
-                sub="The payments Foxhound goes after"
-                value={fmt(remaining)}
-                valueClassName="fh-brand"
-              />
-              <Row
-                name="foxhoundRecovers"
-                label="Foxhound recovers from that"
-                sub="Counted when a Foxhound retry, email click, or card update led to it"
-                value={fmt(foxhoundRecovers)}
-                valueClassName="fh-success"
-              />
-              <Row
-                name="foxhoundFee"
-                label="Foxhound fee"
-                sub={`${RECOVERY_FEE_BPS / 100}% of what Foxhound recovers`}
-                value={`-${fmt(foxhoundFee)}`}
-                valueClassName="fh-soft"
-              />
-              <div className="fh-calc-row">
-                <div>
-                  <p className="fh-subhead fh-medium fh-text">Net revenue retained</p>
-                  <p className="fh-calc-text fh-mono fh-tiny fh-quiet">
-                    Nothing is billed until you have held the money for {RECOVERY_MATURITY_DAYS}{" "}
-                    days.
-                  </p>
-                </div>
-                <div className="fh-right">
-                  <p className="fh-mono fh-title fh-semibold fh-success">
-                    <span data-calc="netGainAnnual">{`+${fmt(netGainAnnual)}`}</span>
-                    <span className="fh-caption fh-regular fh-quiet">/yr</span>
-                  </p>
-                  {/* Full strength: at 70% this line and its "/mo" measure under 4.5:1 in both themes (3.02 and 3.29). */}
-                  <p className="fh-calc-text fh-mono fh-subhead fh-medium fh-success">
-                    <span data-calc="netGain">{`+${fmt(netGain)}`}</span>
-                    <span className="fh-tiny fh-regular fh-quiet">/mo</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+      <div>
+        {heading}
+        <Slider
+          id="mrr-slider"
+          label="Your monthly subscription revenue"
+          min={1000}
+          max={500000}
+          step={1000}
+          value={mrr}
+          onChange={setMrr}
+          format={fmt}
+          minLabel="$1k"
+          maxLabel="$500k"
+        />
+        <Slider
+          id="failure-share-slider"
+          label="How much of it fails"
+          min={0}
+          max={20}
+          step={1}
+          value={failureShare}
+          onChange={setFailureShare}
+          format={percent}
+          minLabel="0%"
+          maxLabel="20%"
+        />
+        <Slider
+          id="recovery-share-slider"
+          label="Of the rest, Foxhound recovers"
+          min={0}
+          max={100}
+          step={1}
+          value={recoveryShare}
+          onChange={setRecoveryShare}
+          format={percent}
+          minLabel="0%"
+          maxLabel="100%"
+        />
+      </div>
+      <div>
+        <p className="fh-calc-answer fh-success">
+          <span data-calc="netGainAnnual">{fmt(netGainAnnual)}</span> a year
+        </p>
+        <p className="fh-copy fh-text">
+          You keep <span data-calc="netGain">{fmt(netGain)}</span> a month after Foxhound&apos;s{" "}
+          {RECOVERY_FEE_BPS / 100}% fee of <span data-calc="foxhoundFee">{fmt(foxhoundFee)}</span>.
+        </p>
+        <p className="fh-calc-of fh-label">
+          Of <span data-calc="failedRevenue">{fmt(failedRevenue)}</span> in failed payments a month
+        </p>
+        <div className="fh-calc-bar" aria-hidden="true">
+          <span data-calc-part="stripe" style={{ flexGrow: stripeRecovers }} />
+          <span data-calc-part="foxhound" style={{ flexGrow: foxhoundRecovers }} />
+          <span data-calc-part="unpaid" style={{ flexGrow: stillUnpaid }} />
         </div>
-        <div className="fh-calc-foot">
-          <p className="fh-mb-6 fh-center fh-mono fh-source fh-quiet">
-            The {STRIPE_RECOVERY_RATE_PERCENT}% is Stripe&apos;s figure (stripe.com/billing). The
-            other two shares are your estimates, not Foxhound results.
-          </p>
-
-          <div className="fh-mk-centered">
-            <ButtonLink
-              to="/audit"
-              className="fh-calc-link fh-semibold"
-              variant="primary"
-              size="lg"
-            >
-              Get your actual numbers free
-            </ButtonLink>
-          </div>
-          <p className="fh-mt-4 fh-center fh-mono fh-tiny fh-quiet">
-            Free audit &middot; No account required &middot; {AUDIT_ACCESS_CHIP}
-          </p>
-        </div>
+        <dl className="fh-calc-parts">
+          <Part part="stripe" name="stripeRecovers" value={fmt(stripeRecovers)}>
+            Stripe&apos;s recovery tools recover
+          </Part>
+          <Part part="foxhound" name="foxhoundRecovers" value={fmt(foxhoundRecovers)}>
+            Foxhound recovers
+          </Part>
+          <Part part="unpaid" name="stillUnpaid" value={fmt(stillUnpaid)}>
+            Stays unpaid
+          </Part>
+        </dl>
+        <p className="fh-calc-note fh-caption fh-soft">
+          Stripe&apos;s {STRIPE_RECOVERY_RATE_PERCENT}% is its own figure (stripe.com/billing). The
+          two percentages you set are estimates, not Foxhound results. Foxhound bills after you have
+          held the money for {RECOVERY_MATURITY_DAYS} days.
+        </p>
+        <ButtonLink to="/audit" variant="secondary">
+          Get your real numbers from a free audit
+        </ButtonLink>
       </div>
     </div>
   );
 }
 
-/** One of the calculator's three sliders, with its caption-style label and end labels. */
+/** One of the calculator's three sliders, with its end labels. */
 function Slider({
   label,
   minLabel,
@@ -200,9 +153,9 @@ function Slider({
     <div className="fh-mb-6">
       <RangeField
         {...range}
-        label={<span className="fh-mono fh-tiny fh-quiet fh-caps-wide">{label}</span>}
-        minLabel={<span className="fh-mono fh-source fh-quiet">{minLabel}</span>}
-        maxLabel={<span className="fh-mono fh-source fh-quiet">{maxLabel}</span>}
+        label={label}
+        minLabel={<span className="fh-caption fh-soft">{minLabel}</span>}
+        maxLabel={<span className="fh-caption fh-soft">{maxLabel}</span>}
         // react-dom sets a client-only style.caretColor on a controlled range input
         // (a Firefox workaround), so hydration would warn about a false mismatch.
         suppressHydrationWarning
@@ -211,31 +164,26 @@ function Slider({
   );
 }
 
-function Row({
+/** One part of the bar, named beside its swatch. */
+function Part({
+  part,
   name,
-  label,
-  sub,
   value,
-  valueClassName = "fh-text",
+  children,
 }: {
+  part: string;
   /** What the calculator island calls this figure (data-calc). */
   name: string;
-  label: string;
-  sub: string;
   value: string;
-  valueClassName?: string;
+  children: ReactNode;
 }) {
   return (
-    <div className="fh-calc-row-2">
-      <div>
-        <p className="fh-copy fh-text">{label}</p>
-        <p className="fh-calc-text fh-mono fh-tiny fh-quiet" data-calc={`${name}-sub`}>
-          {sub}
-        </p>
-      </div>
-      <div className={`fh-mono fh-subhead fh-medium ${valueClassName}`} data-calc={name}>
-        {value}
-      </div>
+    <div>
+      <dt>
+        <span className="fh-calc-swatch" data-calc-part={part} aria-hidden="true" />
+        {children}
+      </dt>
+      <dd data-calc={name}>{value}</dd>
     </div>
   );
 }
