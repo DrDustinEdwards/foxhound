@@ -140,7 +140,6 @@ const PANEL_STEPS = [
   { at: "Dec 14, 2026", label: "Card retry", outcome: "Scheduled" },
 ];
 
-/** Where the app shows in Stripe: three of its panels drawn side by side, worded as stripe-app/src words the real ones. */
 /** One failed payment as the app's panels write it: what failed and where it stands, its kind, then its progress. */
 function PanelLine({ status, where }: { status: string; where: string }) {
   return (
@@ -152,6 +151,7 @@ function PanelLine({ status, where }: { status: string; where: string }) {
   );
 }
 
+/** Where the app shows in Stripe: three of its panels drawn side by side, worded as stripe-app/src words the real ones. */
 export function HomeInsideStripe() {
   return (
     <section className="fh-mk-band-short">

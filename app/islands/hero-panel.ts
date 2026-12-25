@@ -1,12 +1,11 @@
 import {
   FINAL_FRAME,
   FRAMES,
+  FRESH_MS,
   IN_RECOVERY_LABEL,
   RECOVERED_LABEL,
   REDUCED_MOTION_QUERY,
 } from "../lib/marketing/hero-panel-frames";
-
-const FRESH_MS = 1200;
 
 // An island (devkit ./islands): the home hero's panel (components/hero-panel.tsx) on a page that does not hydrate.
 // It plays the same frames on the server's markup, the first one drawn already; a figure that changed is marked

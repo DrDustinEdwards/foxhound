@@ -5,6 +5,7 @@ import { StripePanel } from "~/components/home-parts";
 import {
   FINAL_FRAME,
   FRAMES,
+  FRESH_MS,
   HERO_PAYMENTS,
   IN_RECOVERY_LABEL,
   RECOVERED_LABEL,
@@ -17,20 +18,31 @@ import {
 export function HeroPanel() {
   const reducedMotion = usePrefersReducedMotion();
   const [tickIndex, setTickIndex] = useState(0);
+  // A figure that just changed is marked for a moment, as the island marks it.
+  const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
     if (reducedMotion) return;
     let frame = 0;
     let frameTimer: ReturnType<typeof setTimeout>;
+    let freshTimer: ReturnType<typeof setTimeout>;
     const advance = () => {
       frame = (frame + 1) % FRAMES.length;
       setTickIndex(frame);
+      // The loop's return to its start is a reset, not news.
+      setFresh(frame > 0);
+      clearTimeout(freshTimer);
+      freshTimer = setTimeout(() => setFresh(false), FRESH_MS);
       frameTimer = setTimeout(advance, FRAMES[frame]!.holdMs);
     };
     frameTimer = setTimeout(advance, FRAMES[0]!.holdMs);
-    return () => clearTimeout(frameTimer);
+    return () => {
+      clearTimeout(frameTimer);
+      clearTimeout(freshTimer);
+    };
   }, [reducedMotion]);
 
+  const mark = fresh && !reducedMotion ? "" : undefined;
   const index = reducedMotion ? FINAL_FRAME : tickIndex;
   const frame = FRAMES[index]!;
 
@@ -55,19 +67,19 @@ export function HeroPanel() {
         <dl className="fh-home-panel-figures">
           <div>
             <dt className="fh-soft">Recovered this month</dt>
-            <dd className="fh-hero-figure fh-green" data-hero="recovered">
+            <dd className="fh-hero-figure fh-green" data-hero="recovered" data-fresh={mark}>
               {frame.recovered}
             </dd>
           </div>
           <div>
             <dt className="fh-soft">Recovery rate</dt>
-            <dd className="fh-hero-figure fh-text" data-hero="rate">
+            <dd className="fh-hero-figure fh-text" data-hero="rate" data-fresh={mark}>
               {frame.rate}
             </dd>
           </div>
           <div>
             <dt className="fh-soft">At risk now</dt>
-            <dd className="fh-hero-figure fh-text" data-hero="atRisk">
+            <dd className="fh-hero-figure fh-text" data-hero="atRisk" data-fresh={mark}>
               {frame.atRisk}
             </dd>
             <dd className="fh-small fh-soft" data-hero="inRecovery">

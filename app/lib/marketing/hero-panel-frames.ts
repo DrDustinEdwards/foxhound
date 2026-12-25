@@ -44,6 +44,9 @@ export const HERO_PAYMENTS = [
 export const RECOVERED_LABEL = "Recovered";
 export const IN_RECOVERY_LABEL = "In recovery";
 
+/** How long a figure that just changed stays marked. */
+export const FRESH_MS = 1200;
+
 export const FINAL_FRAME = FRAMES.length - 1;
 
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
