@@ -59,7 +59,7 @@
   .fh-route-why {
     display: block;
     margin-top: var(--space-1);
-    font-weight: var(--weight-normal);
+    font-weight: var(--weight-regular);
   }
   .fh-route-head {
     min-height: 0;
