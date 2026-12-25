@@ -18,7 +18,7 @@ const themeByRequest = new WeakMap<object, Promise<Theme | null>>();
 
 /**
  * The theme this request should render under, preferring the merchant's stored accounts.theme over
- * the device cookie; null when neither holds a choice, so the page follows the system. Under the app shell the signed-in account is already resolved (authContext),
+ * the device cookie; null when neither holds a choice, so the page is written in the default. Under the app shell the signed-in account is already resolved (authContext),
  * and its theme came with the membership read, so this costs no database trip; elsewhere the
  * session and account reads only happen for requests that could actually have a stored preference.
  * Worked out once per request. The matching write is setAccountTheme below, which must be called
