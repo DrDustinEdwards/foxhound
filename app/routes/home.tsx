@@ -8,9 +8,7 @@ import "capsomer/source-line.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part on this page reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 import { Link, ButtonLink } from "capsomer/react/link";
-import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
-import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
 import { CTA_BUTTON } from "~/components/marketing-card";
@@ -38,7 +36,6 @@ import {
 } from "~/lib/seo/jsonld";
 import type { Route } from "./+types/home";
 import {
-  Arrow,
   HOW_IT_WORKS,
   HomeInsideStripe,
   BILLING_ANSWER,
@@ -207,44 +204,36 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       </section>
 
       <section className="fh-mk-band-short speakable-faq">
-        <div className="fh-mk-wrap-text">
-          <div>
-            <div className="fh-mb-8 fh-center">
-              <h2 className={H2}>Common questions</h2>
+        <div className="fh-mk-wrap">
+          <div className="fh-home-how fh-home-faq">
+            <h2 className={H2}>Questions</h2>
+            <div>
+              {FAQS.map((faq, index) => (
+                <details key={faq.question} name="home-faq" open={index === 0}>
+                  <summary className="fh-body fh-medium fh-text">{faq.question}</summary>
+                  <p className="fh-home-text-6 fh-copy fh-soft">
+                    {faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer}
+                  </p>
+                </details>
+              ))}
             </div>
           </div>
-          <ul className="cap-stack" data-gap="4">
-            {FAQS.map((faq) => (
-              <li key={faq.question}>
-                <div>
-                  <details
-                    className="fh-home-block-13 cap-disclosure"
-                    data-variant="card"
-                    name="home-faq"
-                  >
-                    <summary>{faq.question}</summary>
-                    <div className="cap-disclosure-body">
-                      <p className="fh-home-text-6 fh-copy fh-soft">
-                        {faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer}
-                      </p>
-                    </div>
-                  </details>
-                </div>
-              </li>
-            ))}
-          </ul>
         </div>
       </section>
 
-      {/* From the blog: featured first, then the two latest, each a Capsomer panel with a tag, and the title. */}
+      {/* From the blog: featured first, then the two latest, each a title and its summary. */}
       <HomeBlogStrip blogPosts={blogPosts} />
 
-      <CtaBand
-        quiet
-        className="fh-closing-band fh-closing-home"
-        title="Recover your failed payments"
-        actions={
-          <>
+      <section className="fh-home-close">
+        <div className="fh-mk-wrap fh-home-close-row">
+          <div>
+            <h2 className={`fh-mb-3 ${H2}`}>Start with the payments that already failed</h2>
+            <p className="fh-copy fh-soft">
+              Install Foxhound and it reads in your last 30 days of failed payments and disputes.
+              You pay {RECOVERY_FEE} of what comes back, and nothing if it doesn&apos;t.
+            </p>
+          </div>
+          <div className="fh-home-close-actions">
             <div className="fh-density" data-density="comfortable">
               <ButtonLink
                 href={STRIPE_APP_LISTING_URL}
@@ -256,28 +245,15 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 Install from Stripe
               </ButtonLink>
             </div>
-            <div className="fh-home-closing-links">
-              <Link
-                to="/demos/recovery"
-                rel="nofollow"
-                className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
-              >
-                View Recovery demo <Arrow />
-              </Link>
-              <Link
-                to="/demos/disputes"
-                rel="nofollow"
-                className="fh-mk-quiet-link fh-hover-group fh-copy fh-soft"
-              >
-                View Disputes demo <Arrow />
-              </Link>
-            </div>
-          </>
-        }
-      >
-        Install Foxhound from the Stripe App Marketplace. It starts on your next failed payment or
-        dispute. No setup fee, no card.
-      </CtaBand>
+            <Link to="/demos/recovery" rel="nofollow">
+              See the Recovery demo
+            </Link>
+            <Link to="/demos/disputes" rel="nofollow">
+              See the Disputes demo
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

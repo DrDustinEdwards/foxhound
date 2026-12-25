@@ -11,7 +11,7 @@ type HomeProps = { loaderData: { siteUrl: string; blogPosts: Post[] } };
 interface Post {
   slug: string;
   title: string;
-  tags: string[];
+  excerpt: string;
   featured: boolean;
 }
 
@@ -19,11 +19,11 @@ const POSTS: Post[] = [
   {
     slug: "a-featured",
     title: "The featured one",
-    tags: ["failed-payments"],
+    excerpt: "About the featured one.",
     featured: true,
   },
-  { slug: "b-latest", title: "Latest", tags: ["dunning"], featured: false },
-  { slug: "c-second", title: "Second", tags: [], featured: false },
+  { slug: "b-latest", title: "Latest", excerpt: "", featured: false },
+  { slug: "c-second", title: "Second", excerpt: "", featured: false },
 ];
 
 function render(blogPosts: Post[] = POSTS): string {
@@ -63,6 +63,26 @@ describe("the home loader", () => {
     } as unknown as Parameters<typeof loader>[0]);
     expect(data.blogPosts).toEqual([]);
     expect(render([])).not.toContain("From the blog");
+  });
+});
+
+describe("the home page's last sections", () => {
+  const html = render();
+
+  it("opens the first question and leaves the rest closed", () => {
+    expect(
+      html.match(/<details[^>]*name="home-faq"[^>]*>/g)?.map((d) => d.includes("open")),
+    ).toEqual([true, false, false, false, false, false, false]);
+  });
+
+  it("shows each post's summary and no tag", () => {
+    expect(html).toContain("About the featured one.");
+    expect(html).not.toContain("failed payments</div>");
+  });
+
+  it("closes on the last 30 days and the fee", () => {
+    expect(html).toContain("your last 30 days of failed payments and disputes");
+    expect(html).toContain("You pay 20% of what comes back");
   });
 });
 

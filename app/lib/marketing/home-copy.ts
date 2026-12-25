@@ -22,7 +22,7 @@ export const DISPUTE_FEE_CAP = DISPUTE_FEE_CAP_LABEL;
 
 /** Where the app appears in the Stripe Dashboard and what each panel shows: the four dashboard views in
  *  stripe-app/stripe-app.json and their components (Summary, RecoveryLine, DisputeReview). */
-export const BILLING_FAQ_QUESTION = "How does billing work exactly?";
+export const BILLING_FAQ_QUESTION = "How does billing work?";
 
 export interface HomeFaq {
   question: string;
@@ -33,40 +33,39 @@ export interface HomeFaq {
  *  is the same sentence. */
 export const FAQS: HomeFaq[] = [
   {
-    question: "Does Foxhound touch my Stripe billing configuration?",
+    question: "Does Foxhound change my Stripe Billing settings?",
     answer:
       "No. Foxhound needs write access to retry a failed invoice, and it leaves your Stripe Billing settings as they are. The security page lists every write it makes.",
   },
-  // Replies go to the merchant's own address through the reply-to setting (app/lib/email/send.ts); until one is saved a reply
-  // goes to the From line, as /docs/platform says.
   {
-    question: "Which failed payments does Foxhound recover?",
+    question: "Which failed payments does it work on?",
     answer:
-      "Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customer pays by hand, Checkout and Payment Link payments, and other one-time payments. For one-time payments Foxhound emails the customer a link to finish paying, three times at most, and never retries a card. The fee works the same for all four.",
+      "Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customer pays by hand, Checkout and Payment Link payments, and other one-time payments. For a one-time payment Foxhound emails the customer a link to finish paying, three times at most, and never retries the card. The fee is the same for all four.",
   },
   {
-    question: "What happens if a customer replies to a recovery email?",
+    question: "What counts as a recovery?",
     answer:
-      "It goes to the reply-to address you set in Settings, under Email, so a customer who answers reaches your own inbox, not a no-reply address. Use an inbox somebody reads, because a customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
-  },
-  {
-    question: "What counts as a recovery Foxhound can bill for?",
-    answer:
-      "Only recoveries where a Foxhound action provably preceded payment: a scheduled retry succeeded, a dunning email was clicked or otherwise engaged (not just opened), or a card was updated through a Foxhound page. Anything Stripe recovers on its own is recorded and shown to you as free, never billed. This holds for every kind of failed payment Foxhound recovers, and a customer who pays on their own is free.",
+      "A payment counts when Foxhound's work came before it: a retry it scheduled went through, the customer clicked or otherwise acted on an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own, or one the customer makes on their own, is shown to you and never billed.",
   },
   {
     question: BILLING_FAQ_QUESTION,
     answer: `Recovery is ${RECOVERY_FEE} of the prior month's matured recoveries, meaning recoveries you've held for ${MATURITY_DAYS} or more days, billed in each monthly run. Disputes are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and Audit are always free. You owe nothing for sequences that do not recover.`,
   },
+  // Replies go to the merchant's own address through the reply-to setting (app/lib/email/send.ts); until one is saved a reply
+  // goes to the From line, as /docs/platform says.
   {
-    question: "Can I see what the emails look like before they send?",
+    question: "What if a customer replies to an email?",
     answer:
-      "Each email is written at send time from the customer, the decline and your brand voice, so there is no draft sitting there to preview. Every email that goes out is visible in your dashboard afterwards, with click tracking. You set the brand voice that shapes all of them, in one place or per decline category.",
+      "The reply goes to the reply-to address you set in Settings, under Email, so it lands in your own inbox. Use an inbox somebody reads, because a customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
   },
   {
-    question: "Can I cancel or pause anytime?",
+    question: "Can I read an email before it goes out?",
     answer:
-      "Yes. Disconnect Stripe from your settings page and all active sequences stop immediately. No contracts, no minimum commitments. You are billed only for recoveries that already happened and have matured.",
+      "No. Each email is written when it is time to send it, from the customer, the decline, and your brand voice. Every email that went out is in your dashboard afterwards, with its clicks. You set the brand voice once, or per decline type.",
+  },
+  {
+    question: "Can I pause or cancel?",
+    answer: `Yes. Disconnect Stripe on your settings page and every active sequence stops at once. There is no contract and no minimum. You are billed only for recoveries that already happened and that you have held for ${MATURITY_DAYS} days.`,
   },
 ];
 
