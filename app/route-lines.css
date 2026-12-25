@@ -165,6 +165,55 @@
       }
     }
   }
+  /* A vertical route arrives a stop at a time as it scrolls into view: each stop rises in, the line below it draws down, and the last stop (paid or won) rings once. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .fh-route-steps > li {
+        animation: fh-route-stop linear both;
+        animation-timeline: view();
+        animation-range: entry 10% entry 110%;
+        &::before {
+          transform-origin: top;
+          animation: fh-route-down linear both;
+          animation-timeline: view();
+          animation-range: entry 60% entry 160%;
+        }
+      }
+      .fh-route-steps > [data-won] > i {
+        animation: fh-route-ring linear both;
+        animation-timeline: view();
+        animation-range: entry 100% entry 260%;
+      }
+    }
+  }
+  @keyframes fh-route-stop {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+  @keyframes fh-route-down {
+    from {
+      scale: 1 0;
+    }
+  }
+  @keyframes fh-route-ring {
+    0% {
+      box-shadow:
+        0 0 0 2px var(--ground),
+        0 0 0 2px var(--green);
+    }
+    60% {
+      box-shadow:
+        0 0 0 2px var(--ground),
+        0 0 0 9px color-mix(in oklab, var(--green) 35%, transparent);
+    }
+    100% {
+      box-shadow:
+        0 0 0 2px var(--ground),
+        0 0 0 14px transparent;
+    }
+  }
   @keyframes fh-route-draw {
     from {
       clip-path: inset(-4rem 100% -4rem -6rem);
