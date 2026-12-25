@@ -2,7 +2,6 @@ import { isRouteErrorResponse } from "react-router";
 import { ErrorPage } from "capsomer/react/error-page";
 import { ButtonLink } from "capsomer/react/link";
 import { copyright } from "capsomer/behavior/family-footer";
-import { LEGAL_NAME } from "~/lib/seo/jsonld";
 
 import { errorDetails } from "~/lib/errors/boundary-message";
 import "~/error-page.css";
@@ -26,7 +25,7 @@ export function ErrorBar() {
 export function ErrorFooter() {
   return (
     <footer className="fh-error-view-footer fh-center fh-small fh-quiet">
-      {copyright(LEGAL_NAME)}
+      {copyright("Foxhound")}, part of Foxing
     </footer>
   );
 }
