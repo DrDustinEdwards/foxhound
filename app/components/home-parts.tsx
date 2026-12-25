@@ -110,30 +110,99 @@ export function HomeBlogStrip({
   ) : null;
 }
 
-/** The app's payment panel with one dispute on it, drawn with sample data and worded as stripe-app/src/components/RecoveryLine.tsx (DisputeLine) and DisputeReview.tsx word a real one. */
-function StripePanelSample() {
+/** The app's panel as the Stripe Dashboard frames it, drawn with sample data: the brand bar, the panel's own lines, a caption. */
+function StripePanel({
+  title = "Foxhound",
+  caption,
+  children,
+}: {
+  title?: string;
+  caption: string;
+  children: React.ReactNode;
+}) {
   return (
     <figure className="fh-home-panel">
       <div className="fh-home-panel-box">
         <div className="fh-home-panel-bar fh-small fh-semibold">
           <HoundMark className="fh-home-panel-mark" />
-          Foxhound
+          {title}
         </div>
-        <div className="fh-home-panel-body">
-          <p className="fh-body fh-semibold fh-text">Disputes</p>
-          <div>
-            <p className="fh-small fh-medium fh-text">
-              $129.00 disputed (product not received): Pending review
-            </p>
-            <p className="fh-small fh-soft">Evidence due Dec 20</p>
-          </div>
-          <span className="fh-home-panel-button fh-small fh-medium">Review response</span>
+        <div className="fh-home-panel-body">{children}</div>
+      </div>
+      <figcaption className="fh-caption fh-quiet">{caption}</figcaption>
+    </figure>
+  );
+}
+
+// The home panel's four figures, labeled as stripe-app/src/components/Summary.tsx labels them. The sample values are the
+// hero queue's own end state: two payments recovered, one still in recovery.
+const PANEL_FIGURES: { label: string; value: string; note?: string }[] = [
+  { label: "Recovered this month", value: "$478.00" },
+  { label: "Recovery rate", value: "67%" },
+  { label: "At risk now", value: "$599.00", note: "1 payment in recovery" },
+  { label: "Open disputes", value: "1" },
+];
+
+// The invoice panel's steps, worded as app/lib/stripe-app/objects.server.ts (panelStep) words them: the soft decline's first three steps.
+const PANEL_STEPS = [
+  { at: "Dec 12, 2026", label: "Card retry", outcome: "Declined" },
+  { at: "Dec 12, 2026", label: "Email", outcome: "Sent" },
+  { at: "Dec 14, 2026", label: "Card retry", outcome: "Scheduled" },
+];
+
+/** Where the app shows in Stripe: three of its panels drawn side by side, worded as stripe-app/src words the real ones. */
+export function HomeInsideStripe() {
+  return (
+    <section className="fh-mk-band-short">
+      <div className="fh-mk-wrap">
+        <h2 className={`fh-mb-3 ${H2}`}>Inside your Stripe Dashboard</h2>
+        <p className="fh-mb-7 fh-copy fh-soft">
+          Foxhound adds a panel to the Stripe pages you already use. These three show sample data.
+        </p>
+        <div className="fh-home-panels">
+          <StripePanel caption="On your Stripe home page">
+            <dl className="fh-home-panel-figures">
+              {PANEL_FIGURES.map((f) => (
+                <div key={f.label}>
+                  <dt className="fh-small fh-soft">{f.label}</dt>
+                  <dd className="fh-body fh-semibold fh-text">{f.value}</dd>
+                  {f.note ? <dd className="fh-small fh-soft">{f.note}</dd> : null}
+                </div>
+              ))}
+            </dl>
+          </StripePanel>
+          <StripePanel title="Foxhound recovery" caption="On an invoice with a failed payment">
+            <div>
+              <p className="fh-small fh-medium fh-text">$149.00 failed on Dec 12, 2026: Active</p>
+              <p className="fh-small fh-soft">Subscription or invoice</p>
+              <p className="fh-small fh-soft">2 steps of 8 sent; next on Dec 14, 2026</p>
+            </div>
+            <div>
+              <p className="fh-mb-2 fh-body fh-semibold fh-text">Steps</p>
+              <ul role="list" className="fh-home-panel-steps fh-small">
+                {PANEL_STEPS.map((step, i) => (
+                  <li key={i}>
+                    <span className="fh-soft">{step.at}</span>
+                    <span className="fh-text">{step.label}</span>
+                    <span className="fh-soft">{step.outcome}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </StripePanel>
+          <StripePanel caption="On a disputed payment">
+            <p className="fh-body fh-semibold fh-text">Disputes</p>
+            <div>
+              <p className="fh-small fh-medium fh-text">
+                $129.00 disputed (product not received): Pending review
+              </p>
+              <p className="fh-small fh-soft">Evidence due Dec 20, 2026</p>
+            </div>
+            <span className="fh-home-panel-button fh-small fh-medium">Review response</span>
+          </StripePanel>
         </div>
       </div>
-      <figcaption className="fh-caption fh-quiet">
-        The panel on a disputed payment. Sample data.
-      </figcaption>
-    </figure>
+    </section>
   );
 }
 
@@ -145,9 +214,8 @@ export function HomeDisputes() {
         <div className="fh-mb-7-5 fh-center">
           <h2 className={H2}>Chargebacks</h2>
         </div>
-        <div className="fh-home-inside-row">
-          <StripePanelSample />
-          <div className="fh-home-how-steps">
+        <div>
+          <div className="fh-home-three">
             <p className="fh-copy fh-soft">
               When a customer disputes a charge, Foxhound{" "}
               <Link to="/product/disputes">drafts the response</Link> from the payment&apos;s

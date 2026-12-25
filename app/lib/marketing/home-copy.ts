@@ -22,20 +22,6 @@ export const DISPUTE_FEE_CAP = DISPUTE_FEE_CAP_LABEL;
 
 /** Where the app appears in the Stripe Dashboard and what each panel shows: the four dashboard views in
  *  stripe-app/stripe-app.json and their components (Summary, RecoveryLine, DisputeReview). */
-export const INSIDE_STRIPE: { place: string; shows: string }[] = [
-  {
-    place: "Home",
-    shows: "Recovered this month, your recovery rate, what is at risk now, and your open disputes.",
-  },
-  { place: "Invoice", shows: "Every retry and email Foxhound has scheduled for that invoice." },
-  { place: "Customer", shows: "Every failed payment and dispute for that customer, newest first." },
-  {
-    place: "Payment",
-    shows:
-      "The failed payment and any dispute on it. Review the drafted response there and submit it to Stripe.",
-  },
-];
-
 export const BILLING_FAQ_QUESTION = "How does billing work exactly?";
 
 export interface HomeFaq {
