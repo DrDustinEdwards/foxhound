@@ -4,6 +4,7 @@
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { Link } from "capsomer/react/link";
 import { HoundMark } from "~/components/hound-mark";
+import { DisputeLine } from "~/components/route-lines";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import {
   BILLING_FAQ_PARTS,
@@ -206,29 +207,44 @@ export function HomeInsideStripe() {
   );
 }
 
-/** Chargebacks: what Foxhound drafts, who submits it and what a win costs. The fee and its cap are the billing constants. */
+const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
+  {
+    title: "Foxhound drafts the response",
+    body: (
+      <>
+        When a customer disputes a charge, Foxhound{" "}
+        <Link to="/product/disputes">builds the evidence</Link> from the payment&apos;s history and
+        Stripe&apos;s own signals.
+      </>
+    ),
+  },
+  {
+    title: "You read it and submit it",
+    body: "You can do that inside Stripe or in Foxhound. Nothing goes to the bank without you unless you turn on auto-submit.",
+  },
+  {
+    title: `You pay ${DISPUTE_FEE} of a dispute you win`,
+    body: `The fee is capped at ${DISPUTE_FEE_CAP}. A dispute you lose costs nothing.`,
+  },
+];
+
+/** Chargebacks, the mirror of How it works: one sample dispute down its line, beside the three steps it shows. */
 export function HomeDisputes() {
   return (
     <section className="fh-mk-band-short">
       <div className="fh-mk-wrap">
-        <div className="fh-mb-7-5 fh-center">
-          <h2 className={H2}>Chargebacks</h2>
-        </div>
-        <div>
-          <div className="fh-home-three">
-            <p className="fh-copy fh-soft">
-              When a customer disputes a charge, Foxhound{" "}
-              <Link to="/product/disputes">drafts the response</Link> from the payment&apos;s
-              history, Stripe&apos;s own signals, and the transaction record.
-            </p>
-            <p className="fh-copy fh-soft">
-              You read it and submit it, inside Stripe or in Foxhound. Nothing goes to Stripe
-              without you unless you turn on auto-submit.
-            </p>
-            <p className="fh-copy fh-soft">
-              The fee is {DISPUTE_FEE} of a dispute you win, capped at {DISPUTE_FEE_CAP}. A dispute
-              you lose costs nothing.
-            </p>
+        <div className="fh-home-how fh-home-how-flip">
+          <DisputeLine />
+          <div>
+            <h2 className={`fh-mb-7 ${H2}`}>Chargebacks</h2>
+            <ol className="fh-home-how-steps">
+              {DISPUTE_STEPS.map((s) => (
+                <li key={s.title}>
+                  <div className="fh-mb-2 fh-body fh-medium fh-text">{s.title}</div>
+                  <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </div>
