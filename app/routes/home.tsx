@@ -178,13 +178,20 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* Email generator */}
       <section className="fh-mk-band">
         <div className="fh-mk-wrap">
-          <div>
-            <div className="fh-mb-7-5 fh-center">
-              {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
-              <h2 className={H2}>What a Foxhound recovery email looks like</h2>
+          {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
+          <div className="fh-home-how">
+            <div>
+              <h2 className={`fh-mb-6 ${H2}`}>Recovery emails</h2>
+              <div className="fh-home-how-steps">
+                <p className="fh-copy fh-soft">
+                  Foxhound writes each email for that customer when it is time to send it, based on
+                  why their payment failed.
+                </p>
+                <p className="fh-copy fh-soft">
+                  Every email carries a link where the customer can update their card.
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="fh-home-wrap-2">
             <EmailSamples />
           </div>
         </div>

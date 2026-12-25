@@ -1,88 +1,101 @@
-import { Icon, iconArrowRight } from "capsomer/react/icons";
-import { useState } from "react";
-import { AiSample, type AiSampleResult } from "capsomer/react/ai-sample";
 import { Segmented } from "capsomer/react/segmented";
 
-import { generateEmailSample, type MarketingEmailCategory } from "~/lib/marketing/email-sample";
+import {
+  EXAMPLE_NOTE,
+  exampleMail,
+  type MarketingEmailCategory,
+  SAMPLE_COMPANY,
+  SAMPLE_PRICE,
+} from "~/lib/marketing/email-sample";
+import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 
-import "capsomer/ai-sample.css";
 import "capsomer/button.css";
+import "capsomer/field.css";
 import "capsomer/segmented.css";
 
-// The home page's live email generator on Capsomer's AI sample: a decline type picker, a generate
-// button and the output or a failure line. On a page that does not hydrate, the email-generator
-// island (islands/email-generator.ts) runs the same markup through capsomer/behavior/ai-sample.
-// A failed call or a visitor over the rate limit shows a failure line, never a stored sample passed
-// off as one generated just now.
+// The home page's sample email, drawn as the message a customer gets: who it is from, the subject, the message and its
+// update-card button. The server draws the first example; the email-generator island (islands/email-generator.ts) redraws it
+// when the visitor picks a decline type or types their own company and price, and runs the live AI call.
 
-interface CategoryMeta {
-  id: MarketingEmailCategory;
-  label: string;
-  tone?: "info" | "warn" | "crit";
-}
-
-const CATEGORIES: CategoryMeta[] = [
-  { id: "soft", label: "Insufficient funds", tone: "info" },
-  { id: "network", label: "Processing failure", tone: "warn" },
-  { id: "expired", label: "Card needs updating" },
-  { id: "fraud", label: "Bank flagged the charge", tone: "crit" },
+const CATEGORIES: { id: MarketingEmailCategory; tone?: "info" | "warn" | "crit" }[] = [
+  { id: "soft", tone: "info" },
+  { id: "network", tone: "warn" },
+  { id: "expired" },
+  { id: "fraud", tone: "crit" },
 ];
 
-/** What the page shows before the visitor generates one: a fixed example, labeled as one, so it is never taken for an email written just now. */
-const EXAMPLE: AiSampleResult = {
-  fields: [
-    { label: "Subject", value: "Your Acme payment didn't go through" },
-    {
-      label: "Body",
-      value:
-        "Hi Sam,\n\nYour card was declined for your $29.00 Acme subscription on December 12. That usually means the account was short that day, and it often clears on its own.\n\nWe'll try the card again in a couple of days, so you don't need to do anything. If you'd rather use a different card, you can change it here:\nhttps://example.com/update-card\n\nThanks,\nAcme",
-      mono: true,
-    },
-  ],
-  note: "A sample for a fictional customer. The button writes a fresh one with AI.",
-};
+const BUTTON_LABEL = "Update your card";
 
 export function EmailSamples() {
-  const [category, setCategory] = useState<MarketingEmailCategory>("soft");
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<AiSampleResult | null>(EXAMPLE);
-
-  async function generate(data: FormData) {
-    setResult(null);
-    setBusy(true);
-    const next = await generateEmailSample(data);
-    setBusy(false);
-    setResult(next);
-  }
-
+  const mail = exampleMail("soft");
   return (
-    <div data-island="email-generator">
-      <AiSample
-        title="Email generator"
-        busy={busy}
-        result={result}
-        onGenerate={(data) => void generate(data)}
-        onChange={() => setResult(null)}
-        button={
-          <>
-            <span className="cap-btn-label">Generate recovery email</span>
-            <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine" data-icon="end" />
-          </>
-        }
-      >
+    <div data-island="email-generator" className="fh-mail">
+      <form>
         <Segmented
-          legend={<span className="fh-label">Decline type</span>}
+          legend={<span className="fh-label">Why the payment failed</span>}
           name="decline-type"
           layout="cards"
-          value={category}
-          onChange={setCategory}
+          value="soft"
+          onChange={() => {}}
           options={CATEGORIES.map((c) => ({
             value: c.id,
             tone: c.tone,
-            label: <span className="fh-line fh-caption fh-medium">{c.label}</span>,
+            label: (
+              <span className="fh-line fh-caption fh-medium">{DECLINE_CATEGORY_LABELS[c.id]}</span>
+            ),
           }))}
         />
-      </AiSample>
+        <div className="fh-mail-fields">
+          <label className="cap-field">
+            <span className="fh-label">Your company</span>
+            <input
+              className="cap-input"
+              name="company"
+              placeholder={SAMPLE_COMPANY}
+              maxLength={30}
+            />
+          </label>
+          <label className="cap-field">
+            <span className="fh-label">Your price</span>
+            <input className="cap-input" name="price" placeholder={SAMPLE_PRICE} maxLength={12} />
+          </label>
+        </div>
+      </form>
+      <article className="fh-mail-msg" aria-live="polite">
+        <header>
+          <span className="fh-mail-avatar" data-mail="initial" aria-hidden="true">
+            {mail.company.charAt(0).toUpperCase()}
+          </span>
+          <div>
+            <p className="fh-small fh-semibold fh-text" data-mail="from">
+              {mail.company} Billing
+            </p>
+            <p className="fh-caption fh-soft">to Sam</p>
+          </div>
+        </header>
+        <h3 className="fh-body fh-semibold fh-text" data-mail="subject">
+          {mail.subject}
+        </h3>
+        <div className="fh-mail-body fh-copy" data-mail="body" data-button={BUTTON_LABEL}>
+          {mail.parts.map((part, i) =>
+            part === null ? (
+              <span key={i} className="fh-mail-button fh-small fh-semibold">
+                {BUTTON_LABEL}
+              </span>
+            ) : (
+              <p key={i}>{part}</p>
+            ),
+          )}
+        </div>
+      </article>
+      <div className="fh-mail-foot">
+        <p className="fh-caption fh-quiet" data-mail="note">
+          {EXAMPLE_NOTE}
+        </p>
+        <button type="button" className="cap-btn" data-size="sm" data-mail="generate">
+          Write a new one with AI
+        </button>
+      </div>
     </div>
   );
 }
