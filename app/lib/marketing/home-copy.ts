@@ -89,5 +89,5 @@ export const HERO_FACTS: { text: string; to?: string }[] = [
   { text: "No card numbers stored", to: "/security#card-data" },
   { text: "AES-256 encryption", to: "/security#encryption" },
   { text: "Runs on Cloudflare", to: "/security" },
-  { text: "Texas, US law", to: "/about" },
+  { text: "Based in Texas, US", to: "/about" },
 ];
