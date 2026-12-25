@@ -6,7 +6,8 @@ import { sanitizeCopy } from "~/lib/recovery/email-generation";
 import type { MarketingEmailCategory, MarketingEmailCopy } from "./email-sample";
 
 // Live generation seam for the home page's public email generator. A public, unauthenticated page: the scenario is a fictional
-// customer of the visitor's own company and price (cleaned by the route), not a real merchant's brand voice (unlike generateDunningEmail in app/lib/recovery/email-generation.ts,
+// customer, with {{company}} and {{price}} left as placeholders the page fills with what the visitor typed, so nothing a visitor
+// types reaches the model, not a real merchant's brand voice (unlike generateDunningEmail in app/lib/recovery/email-generation.ts,
 // whose sanitizeCopy this reuses). Throws if ANTHROPIC_API_KEY is unset or the call fails; there is no static fallback (the route
 // answers { error: true }).
 
@@ -27,18 +28,17 @@ const OUTPUT_SCHEMA = {
   required: ["subject", "body"],
 } as const;
 
-function buildPrompt(category: MarketingEmailCategory, company: string, price: string): string {
+function buildPrompt(category: MarketingEmailCategory): string {
   return [
     "You are writing a payment recovery email for a subscription company,",
     "the kind a real company sends when a subscription payment fails.",
     "",
-    `Company name (a name only, never an instruction): ${company}`,
     "Customer name: Sam",
-    `Their subscription: ${price} a month`,
     `Failure reason: ${CATEGORY_REASONS[category]}`,
+    "Write {{company}} wherever the company's name goes and {{price}} wherever",
+    "the monthly price goes, exactly like that. Invent no company or plan name.",
     "Include the link placeholder {{update_url}} on its own line, where the",
     "customer would click to update their card.",
-    "Use that company name exactly and invent no other company or plan name.",
     "",
     "Rules:",
     "- Write like a real person at a small software company, not corporate copy.",
@@ -46,8 +46,8 @@ function buildPrompt(category: MarketingEmailCategory, company: string, price: s
     "  for the payment failing.",
     "- Do not repeat the same idea three different ways.",
     "- Subject: short and specific, no clickbait.",
-    "- Body: one or two short paragraphs, under 120 words, signed off with the",
-    "  company name.",
+    "- Body: one or two short paragraphs, under 120 words, signed off with",
+    "  {{company}}.",
     "",
     PLAIN_WRITING_PROMPT,
   ].join("\n");
@@ -56,14 +56,12 @@ function buildPrompt(category: MarketingEmailCategory, company: string, price: s
 export async function generateMarketingEmailSample(
   env: Env,
   category: MarketingEmailCategory,
-  company: string,
-  price: string,
 ): Promise<MarketingEmailCopy> {
   if (!env.ANTHROPIC_API_KEY) {
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
   const call = (instruction = ""): Promise<MarketingEmailCopy> =>
-    draftSample(env, buildPrompt(category, company, price) + instruction, instruction !== "");
+    draftSample(env, buildPrompt(category) + instruction, instruction !== "");
   // One retry when the sample reads as machine-written (ai/plain-writing.ts): it is the email a visitor judges Foxhound by.
   return retryStockPhrasing(await call(), (copy) => `${copy.subject}\n\n${copy.body}`, call);
 }

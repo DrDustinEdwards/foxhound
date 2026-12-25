@@ -31,7 +31,7 @@ export const SAMPLE_COMPANY = "Acme";
 export const SAMPLE_PRICE = "$29.00";
 export const WRITING_NOTE = "Writing…";
 
-/** A visitor's company as the page and the generation prompt may use it: a name's characters only, 40 at most, or the sample. */
+/** A visitor's company as the page may show it: a name's characters only, 40 at most, or the sample. */
 export function sampleCompany(input: string): string {
   return (
     input
@@ -92,8 +92,8 @@ const GENERATE_ACTION = "/marketing/generate-email-sample";
 const UPDATE_URL = "{{update_url}}";
 
 /** Runs the generation route for a decline type. Anything but an email (the route's { error: true }, a network failure, a non-JSON
- *  body) is null, a failed generation. The email's update link becomes the page's button, placed after the paragraph that held it. The route writes for the same company
- *  and price, cleaned the same way. */
+ *  body) is null, a failed generation. The email's update link becomes the page's button, placed after the paragraph that held it. The route writes {{company}} and {{price}};
+ *  the visitor's own, cleaned, are filled in here. */
 export async function generateEmailSample(
   category: MarketingEmailCategory,
   company = "",
@@ -103,19 +103,23 @@ export async function generateEmailSample(
   try {
     const response = await fetch(GENERATE_ACTION, {
       method: "POST",
-      body: new URLSearchParams({ category, company, price }),
+      body: new URLSearchParams({ category }),
     });
     result = (await response.json()) as Partial<MarketingEmailCopy>;
   } catch {
     return null;
   }
   if (typeof result.subject !== "string" || typeof result.body !== "string") return null;
+  // The model wrote {{company}} and {{price}}; what the visitor typed goes in here, never into the prompt.
+  const named = sampleCompany(company);
+  const fill = (text: string) =>
+    text.replaceAll("{{company}}", named).replaceAll("{{price}}", samplePrice(price));
   const parts: (string | null)[] = [];
-  for (const paragraph of result.body.split(/\n{2,}/)) {
+  for (const paragraph of fill(result.body).split(/\n{2,}/)) {
     const text = paragraph.replace(UPDATE_URL, "").trim();
     if (text) parts.push(text);
     if (paragraph.includes(UPDATE_URL)) parts.push(null);
   }
   if (!parts.includes(null)) parts.push(null);
-  return { company: sampleCompany(company), subject: result.subject, parts };
+  return { company: named, subject: fill(result.subject), parts };
 }
