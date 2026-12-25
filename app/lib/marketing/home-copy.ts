@@ -45,7 +45,7 @@ export const FAQS: HomeFaq[] = [
   {
     question: "What counts as a recovery?",
     answer:
-      "A payment counts when Foxhound's work came before it: a retry it scheduled went through, the customer clicked an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own, or one the customer makes on their own, is shown to you and never billed.",
+      "A payment counts when Foxhound's work came before it: a retry it scheduled went through, the customer clicked or otherwise acted on an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own, or one the customer makes on their own, is shown to you and never billed.",
   },
   {
     question: BILLING_FAQ_QUESTION,
@@ -56,7 +56,7 @@ export const FAQS: HomeFaq[] = [
   {
     question: "What if a customer replies to an email?",
     answer:
-      "The reply goes to the reply-to address you set in Settings, under Email, so it lands in your own inbox. Until you set one, replies go to the address in the From line.",
+      "The reply goes to the reply-to address you set in Settings, under Email, so it lands in your own inbox. Use an inbox somebody reads, because a customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
   },
   {
     question: "Can I read an email before it goes out?",

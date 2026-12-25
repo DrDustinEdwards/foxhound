@@ -66,6 +66,26 @@ describe("the home loader", () => {
   });
 });
 
+describe("the home page's last sections", () => {
+  const html = render();
+
+  it("opens the first question and leaves the rest closed", () => {
+    expect(
+      html.match(/<details[^>]*name="home-faq"[^>]*>/g)?.map((d) => d.includes("open")),
+    ).toEqual([true, false, false, false, false, false, false]);
+  });
+
+  it("shows each post's summary and no tag", () => {
+    expect(html).toContain("About the featured one.");
+    expect(html).not.toContain("failed payments</div>");
+  });
+
+  it("closes on the last 30 days and the fee", () => {
+    expect(html).toContain("your last 30 days of failed payments and disputes");
+    expect(html).toContain("You pay 20% of what comes back");
+  });
+});
+
 describe("blogStripCards", async () => {
   const { blogStripCards } = await import("~/lib/marketing/blog-strip");
   const p = (slug: string) => ({ slug });
