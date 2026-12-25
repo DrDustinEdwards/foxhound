@@ -133,8 +133,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   </ButtonLink>
                 </div>
                 <p className="fh-home-audit fh-small fh-soft">
-                  The free audit shows what failed in your last {AUDIT_LOOKBACK_DAYS} days. It needs
-                  no Foxhound account.
+                  <span>
+                    The free audit shows what failed in your last {AUDIT_LOOKBACK_DAYS} days.
+                  </span>{" "}
+                  <span>It needs no Foxhound account.</span>
                 </p>
               </>
             }

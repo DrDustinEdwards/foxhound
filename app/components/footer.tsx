@@ -118,7 +118,7 @@ export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = 
         >
           <span className="fh-footer-mark" aria-hidden />
           <span className="cap-site-footer-note fh-mono fh-tiny">
-            {copyright("Foxhound")}, part of Foxing.
+            {copyright("Foxhound")}, part of Foxing LLC.
           </span>
           {variant === "auth" ? (
             <nav

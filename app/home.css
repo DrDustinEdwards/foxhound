@@ -328,7 +328,7 @@
   .fh-home-close-row {
     justify-content: space-between;
   }
-  /* The facts under the hero: plain words at one weight, two to a line on a phone and one row from a tablet up. */
+  /* The facts under the hero: plain words at one weight, two to a line on a phone and one row spread edge to edge from a tablet up. */
   .fh-home-facts {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -345,6 +345,12 @@
     .fh-home-facts {
       display: flex;
       flex-wrap: wrap;
+      justify-content: center;
+    }
+  }
+  @media (width >= 56rem) {
+    .fh-home-facts {
+      justify-content: space-between;
     }
   }
   /* The calculator: the answer large, then one bar splitting the failed payments three ways. */
