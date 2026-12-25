@@ -45,6 +45,7 @@ import {
   HomeDisputes,
 } from "~/components/home-parts";
 import "~/home.css";
+import "~/home-motion.css";
 
 // The marketing home page, about the Stripe app, in order: the hero, how it works, where it shows in Stripe, the schedules, a sample email, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
 
