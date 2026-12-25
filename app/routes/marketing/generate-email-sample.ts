@@ -40,16 +40,23 @@ export async function action({ request, context }: Route.ActionArgs) {
   const categoryInput = String(form.get("category") ?? "");
   const category: MarketingEmailCategory = isValidCategory(categoryInput) ? categoryInput : "soft";
 
-  // Fail closed: this spends the Anthropic key. The second bucket caps all visitors.
+  // Fail closed: this spends the Anthropic key. One visitor gets 3 a minute and 10 an hour; the last bucket caps all visitors at 100 an hour (Dustin, 2026-12-25).
   const allowed =
     (await isIpWithinRateLimit(
       env,
       request,
       "marketing_email_sample",
-      { max: 10, windowMs: 60_000 },
+      { max: 3, windowMs: 60_000 },
       { failClosed: true },
     )) &&
-    (await isWithinRateLimit(env, "sample_all", "all", 600, 3_600_000, {
+    (await isIpWithinRateLimit(
+      env,
+      request,
+      "marketing_email_sample_hour",
+      { max: 10, windowMs: 3_600_000 },
+      { failClosed: true },
+    )) &&
+    (await isWithinRateLimit(env, "sample_all", "all", 100, 3_600_000, {
       failClosed: true,
     }));
   if (!allowed) return data(UNAVAILABLE, { status: 429 });

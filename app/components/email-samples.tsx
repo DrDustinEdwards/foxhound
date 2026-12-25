@@ -1,11 +1,18 @@
 import { Segmented } from "capsomer/react/segmented";
+import { useRef, useState } from "react";
 
 import {
   EXAMPLE_NOTE,
   exampleMail,
+  FAILED_NOTE,
+  GENERATED_NOTE,
+  generateEmailSample,
+  isEmailCategory,
   type MarketingEmailCategory,
   SAMPLE_COMPANY,
   SAMPLE_PRICE,
+  type SampleMail,
+  WRITING_NOTE,
 } from "~/lib/marketing/email-sample";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 
@@ -14,8 +21,9 @@ import "capsomer/field.css";
 import "capsomer/segmented.css";
 
 // The home page's sample email, drawn as the message a customer gets: who it is from, the subject, the message and its
-// update-card button. The server draws the first example; the email-generator island (islands/email-generator.ts) redraws it
-// when the visitor picks a decline type or types their own company and price, and runs the live AI call.
+// update-card button. Picking a decline type or typing a company and price redraws the stored example, and the button asks
+// for one written by AI. A signed-in visitor's page hydrates and this component does that itself; on a page that does not
+// hydrate the email-generator island (islands/email-generator.ts) does the same on this markup.
 
 const CATEGORIES: { id: MarketingEmailCategory; tone?: "info" | "warn" | "crit" }[] = [
   { id: "soft", tone: "info" },
@@ -27,16 +35,38 @@ const CATEGORIES: { id: MarketingEmailCategory; tone?: "info" | "warn" | "crit" 
 const BUTTON_LABEL = "Update your card";
 
 export function EmailSamples() {
-  const mail = exampleMail("soft");
+  const [type, setType] = useState<MarketingEmailCategory>("soft");
+  const [company, setCompany] = useState("");
+  const [price, setPrice] = useState("");
+  // The AI's email and its note stand until the visitor changes the type, the company or the price.
+  const [written, setWritten] = useState<{ mail?: SampleMail; note: string } | null>(null);
+  // A newer request wins: a slower earlier answer, or one the visitor has since typed past, is dropped.
+  const call = useRef(0);
+  const change = <T,>(set: (value: T) => void, value: T) => {
+    call.current++;
+    setWritten(null);
+    set(value);
+  };
+  const busy = written?.note === WRITING_NOTE;
+  const generate = () => {
+    if (busy) return;
+    const mine = ++call.current;
+    setWritten({ note: WRITING_NOTE });
+    void generateEmailSample(type, company, price).then((generated) => {
+      if (mine !== call.current) return;
+      setWritten(generated ? { mail: generated, note: GENERATED_NOTE } : { note: FAILED_NOTE });
+    });
+  };
+  const mail = written?.mail ?? exampleMail(type, company, price);
   return (
     <div data-island="email-generator" className="fh-mail">
-      <form>
+      <form onSubmit={(e) => e.preventDefault()}>
         <Segmented
           legend={<span className="fh-label">Why the payment failed</span>}
           name="decline-type"
           layout="cards"
-          value="soft"
-          onChange={() => {}}
+          value={type}
+          onChange={(value) => change(setType, isEmailCategory(value) ? value : "soft")}
           options={CATEGORIES.map((c) => ({
             value: c.id,
             tone: c.tone,
@@ -53,11 +83,20 @@ export function EmailSamples() {
               name="company"
               placeholder={SAMPLE_COMPANY}
               maxLength={30}
+              value={company}
+              onChange={(e) => change(setCompany, e.target.value)}
             />
           </label>
           <label className="cap-field">
             <span className="fh-label">Your price</span>
-            <input className="cap-input" name="price" placeholder={SAMPLE_PRICE} maxLength={12} />
+            <input
+              className="cap-input"
+              name="price"
+              placeholder={SAMPLE_PRICE}
+              maxLength={12}
+              value={price}
+              onChange={(e) => change(setPrice, e.target.value)}
+            />
           </label>
         </div>
       </form>
@@ -90,10 +129,17 @@ export function EmailSamples() {
       </article>
       <div className="fh-mail-foot">
         <p className="fh-caption fh-quiet" data-mail="note">
-          {EXAMPLE_NOTE}
+          {written?.note ?? EXAMPLE_NOTE}
         </p>
-        <button type="button" className="cap-btn" data-size="sm" data-mail="generate">
-          Write a new one with AI
+        <button
+          type="button"
+          className="cap-btn"
+          data-size="sm"
+          data-mail="generate"
+          aria-busy={busy || undefined}
+          onClick={generate}
+        >
+          Generate custom email
         </button>
       </div>
     </div>
