@@ -28,6 +28,7 @@ export function calculatorFigures({
   return {
     failedRevenue,
     stripeRecovers,
+    remaining,
     foxhoundRecovers,
     stillUnpaid: remaining - foxhoundRecovers,
     foxhoundFee,

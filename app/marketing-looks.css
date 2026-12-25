@@ -106,7 +106,46 @@
 }
 @media (min-width: 640px) {
   .fh-home-hero .cap-hero-actions {
-    grid-auto-flow: column;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* The line under the two buttons takes their row width and adds none of its own. */
+.fh-home-audit {
+  inline-size: 0;
+  min-inline-size: 100%;
+}
+@media (min-width: 640px) {
+  .fh-home-audit {
+    grid-column: 1 / -1;
+  }
+  /* One sentence to a line. */
+  .fh-home-audit > span {
+    display: block;
+  }
+}
+/* Side by side, the hero's two halves are one width and one height: the panel's box grows to the text's foot. */
+@media (min-width: 56rem) {
+  .fh-home-hero[data-aside] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .fh-home-hero .cap-hero-aside {
+    align-items: stretch;
+  }
+  .fh-home-hero .fh-hero-panel {
+    display: flex;
+    align-self: stretch;
+  }
+  .fh-home-hero .fh-home-panel,
+  .fh-home-hero .fh-home-panel-box {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    max-inline-size: none;
+  }
+  .fh-home-hero .fh-home-panel-body {
+    flex: 1;
+    align-content: center;
   }
 }
 .fh-home-hero .cap-hero-aside {

@@ -15,6 +15,7 @@ describe("calculatorFigures", () => {
     expect(figures(25_000, 8, 52)).toEqual({
       failedRevenue: 2000,
       stripeRecovers: 1100,
+      remaining: 900,
       foxhoundRecovers: 468,
       stillUnpaid: 432,
       foxhoundFee: 94,

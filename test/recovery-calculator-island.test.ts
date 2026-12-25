@@ -28,6 +28,7 @@ describe("the calculator's markup, as its island reads it", () => {
     for (const name of [
       "failedRevenue",
       "stripeRecovers",
+      "remaining",
       "foxhoundRecovers",
       "stillUnpaid",
       "foxhoundFee",
@@ -37,5 +38,14 @@ describe("the calculator's markup, as its island reads it", () => {
       expect(html).toContain(`data-calc="${name}"`);
     for (const id of ["mrr-slider", "failure-share-slider", "recovery-share-slider"])
       expect(html).toContain(`id="${id}"`);
+  });
+
+  // The summary line and the bar both show what Foxhound recovers, so the island writes every match of a name.
+  it("shows what Foxhound recovers in two places, with one figure", () => {
+    const shown = [...html.matchAll(/data-calc="foxhoundRecovers"[^>]*>([^<]+)</g)].map(
+      (m) => m[1],
+    );
+    expect(shown).toHaveLength(2);
+    expect(shown[0]).toBe(shown[1]);
   });
 });

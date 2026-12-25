@@ -216,7 +216,7 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
   },
   {
     title: `You pay ${DISPUTE_FEE} of a dispute you win`,
-    body: `The fee is capped at ${DISPUTE_FEE_CAP}. A dispute you lose costs nothing.`,
+    body: `The fee is capped at ${DISPUTE_FEE_CAP} per dispute. A dispute you lose costs nothing.`,
   },
 ];
 
