@@ -11,6 +11,7 @@ import {
   type SampleMail,
   WRITING_NOTE,
 } from "../lib/marketing/email-sample";
+import { botCheckToken } from "../lib/marketing/email-sample-check";
 
 export default function start(el: HTMLElement): void {
   const form = el.querySelector("form");
@@ -62,11 +63,13 @@ export default function start(el: HTMLElement): void {
     button.setAttribute("aria-busy", "true");
     text("note", WRITING_NOTE);
     const { type, company, price } = chosen();
-    void generateEmailSample(type, company, price).then((mail) => {
-      if (mine !== call) return;
-      button.removeAttribute("aria-busy");
-      if (mail) draw(mail, GENERATED_NOTE);
-      else text("note", FAILED_NOTE);
-    });
+    void botCheckToken(part("check"), el.dataset.botCheck)
+      .then((token) => generateEmailSample(type, company, price, token))
+      .then((mail) => {
+        if (mine !== call) return;
+        button.removeAttribute("aria-busy");
+        if (mail) draw(mail, GENERATED_NOTE);
+        else text("note", FAILED_NOTE);
+      });
   });
 }

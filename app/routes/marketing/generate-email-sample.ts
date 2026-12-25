@@ -4,6 +4,7 @@ import { data, redirect } from "react-router";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { isIpWithinRateLimit, isWithinRateLimit } from "~/lib/http/rate-limit";
 import {
+  BOT_CHECK_FIELD,
   MARKETING_EMAIL_CATEGORIES,
   type MarketingEmailCategory,
 } from "~/lib/marketing/email-sample";
@@ -11,6 +12,7 @@ import { generateMarketingEmailSample } from "~/lib/marketing/home-email-sample.
 
 import type { Route } from "./+types/generate-email-sample";
 import { readForm } from "@dustinedwards/site-runtime/body";
+import { turnstileSiteKey, verifyTurnstile } from "@dustinedwards/site-runtime/turnstile";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 // Live generation for the home page's email generator: unauthenticated, so abuse protection is mandatory. The rate limit is a dedicated bucket checked here in the action (not the shared top-level limitPublicActions path). Over the limit (429) or when generation fails (503), the action answers { error: true } and the generator shows "Generation failed. Try again.", rather than passing a stored sample off as one generated in real time.
@@ -60,6 +62,20 @@ export async function action({ request, context }: Route.ActionArgs) {
       failClosed: true,
     }));
   if (!allowed) return data(UNAVAILABLE, { status: 429 });
+
+  // The bot check, when the site has its keys: a script with no browser has no token. After the limits, so a flood of
+  // tokenless posts costs no call to Cloudflare either.
+  if (turnstileSiteKey(env)) {
+    const check = await verifyTurnstile(
+      String(form.get(BOT_CHECK_FIELD) ?? ""),
+      env.TURNSTILE_SECRET_KEY,
+      {
+        remoteIp: request.headers.get("CF-Connecting-IP"),
+        hostname: new URL(request.url).hostname,
+      },
+    );
+    if (!check.ok) return data(UNAVAILABLE, { status: 403 });
+  }
 
   try {
     const copy = await generateMarketingEmailSample(env, category);

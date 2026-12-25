@@ -19,6 +19,7 @@ import { getDb } from "~/db";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { getFeaturedPost, listLivePosts } from "~/lib/blog/queries.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
+import { turnstileSiteKey } from "@dustinedwards/site-runtime/turnstile";
 import { blogStripCards } from "~/lib/marketing/blog-strip";
 import {
   BILLING_FAQ_QUESTION,
@@ -82,7 +83,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   } catch (err) {
     console.error("home blog strip read failed", err);
   }
-  return { siteUrl: siteUrl(env), blogPosts };
+  return { siteUrl: siteUrl(env), blogPosts, botCheckKey: turnstileSiteKey(env) };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
@@ -189,7 +190,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 </p>
               </div>
             </div>
-            <EmailSamples />
+            <EmailSamples botCheckKey={loaderData.botCheckKey} />
           </div>
         </div>
       </section>

@@ -82,17 +82,20 @@ describe("what a visitor typed, before the page shows it", () => {
 });
 
 describe("generateEmailSample with a company and price", () => {
-  it("fills them into the model's placeholders and never posts them", async () => {
+  it("fills them into the model's placeholders and posts only the type and the bot check's token", async () => {
     reply({
       subject: "Your {{company}} card expired",
       body: "Hi Sam,\n\nYour {{price}} payment failed.\n\n{{update_url}}\n\nThanks,\n{{company}}",
     });
-    expect(await generateEmailSample("expired", "Basecamp<", "$49.00")).toEqual({
+    expect(await generateEmailSample("expired", "Basecamp<", "$49.00", "bot-token")).toEqual({
       company: "Basecamp",
       subject: "Your Basecamp card expired",
       parts: ["Hi Sam,", "Your $49.00 payment failed.", null, "Thanks,\nBasecamp"],
     });
     const sent = vi.mocked(fetch).mock.calls[0]![1]!.body as URLSearchParams;
-    expect(Object.fromEntries(sent)).toEqual({ category: "expired" });
+    expect(Object.fromEntries(sent)).toEqual({
+      category: "expired",
+      "cf-turnstile-response": "bot-token",
+    });
   });
 });

@@ -88,6 +88,8 @@ export function exampleMail(
   };
 }
 
+/** The form field Turnstile's own widget uses for its token. */
+export const BOT_CHECK_FIELD = "cf-turnstile-response";
 const GENERATE_ACTION = "/marketing/generate-email-sample";
 const UPDATE_URL = "{{update_url}}";
 
@@ -98,12 +100,13 @@ export async function generateEmailSample(
   category: MarketingEmailCategory,
   company = "",
   price = "",
+  botCheck = "",
 ): Promise<SampleMail | null> {
   let result: Partial<MarketingEmailCopy>;
   try {
     const response = await fetch(GENERATE_ACTION, {
       method: "POST",
-      body: new URLSearchParams({ category }),
+      body: new URLSearchParams({ category, [BOT_CHECK_FIELD]: botCheck }),
     });
     result = (await response.json()) as Partial<MarketingEmailCopy>;
   } catch {
