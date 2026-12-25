@@ -308,29 +308,18 @@
     margin-top: var(--space-2);
     text-align: center;
   }
-  /* Where the app shows in Stripe: four short entries, side by side when there is room. */
-  .fh-home-inside {
-    display: grid;
-    gap: var(--space-6);
-    margin: 0;
-  }
-  .fh-home-inside > div {
-    display: grid;
-    gap: var(--space-1);
-    align-content: start;
-  }
-  .fh-home-inside dd {
-    margin: 0;
-  }
-  @media (width >= 40rem) {
-    .fh-home-inside {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-7);
+  /* The Stripe section reads text first: the same two columns the other way round. */
+  @media (width >= 60rem) {
+    .fh-home-inside-flip {
+      grid-template-columns: minmax(0, 34rem) 20rem;
     }
   }
-  @media (width >= 64rem) {
-    .fh-home-inside {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+  .fh-home-panel-figures {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    & dd {
+      margin: 0;
     }
   }
   .fh-home-panel-button {

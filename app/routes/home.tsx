@@ -25,7 +25,6 @@ import { blogStripCards } from "~/lib/marketing/blog-strip";
 import {
   BILLING_FAQ_QUESTION,
   FAQS,
-  INSIDE_STRIPE,
   HOME_META_DESCRIPTION,
   HOME_TITLE,
   RECOVERY_FEE,
@@ -41,6 +40,7 @@ import type { Route } from "./+types/home";
 import {
   Arrow,
   HOW_IT_WORKS,
+  HomeInsideStripe,
   BILLING_ANSWER,
   H2,
   HomeBlogStrip,
@@ -156,22 +156,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {/* Where the app shows up in the Stripe Dashboard: stripe-app/stripe-app.json lists these four views. */}
-      <section className="fh-mk-band-short">
-        <div className="fh-mk-wrap">
-          <div className="fh-mb-7-5 fh-center">
-            <h2 className={H2}>Inside your Stripe Dashboard</h2>
-          </div>
-          <dl className="fh-home-inside">
-            {INSIDE_STRIPE.map((row) => (
-              <div key={row.place}>
-                <dt className="fh-body fh-medium fh-text">{row.place}</dt>
-                <dd className="fh-copy fh-soft">{row.shows}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
+      <HomeInsideStripe />
 
       {/* The schedules as lines with stops */}
       <section className="fh-mk-band-short">
