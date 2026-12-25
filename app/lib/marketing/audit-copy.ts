@@ -118,6 +118,7 @@ export const AUDIT_PRICING = {
     `${AUDIT_SCOPE_COUNT_WORD} diagnostic scopes: failed invoices, failed one-time payments, expiring cards, disputes, business health`,
     "AI-generated plain-English summary",
     "No account required",
+    "Results are not saved without an account",
     "Persistent history with a Foxhound account",
     "Monthly auto-run with email delivery (toggle on in Settings)",
     `Reads only and disconnects after ${AUDIT_GRANT_MINUTES} minutes`,

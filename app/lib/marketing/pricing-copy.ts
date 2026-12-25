@@ -56,7 +56,7 @@ export const PRICING_CARDS: PricingCard[] = [
     features: [
       "Silent retry before any customer email where the decline allows one",
       `Up to ${RECOVERY_SEQUENCE_DAYS}-day sequences across ${DECLINE_CATEGORY_COUNT} decline categories`,
-      "Payments that Stripe recovers are free",
+      "Payments that Stripe recovers without Foxhound are free",
       `No fee until you have held the recovery ${RECOVERY_MATURITY_DAYS} days`,
       "Card-update link in subscription and invoice emails",
       "Open and click tracking",
@@ -119,4 +119,4 @@ export const PRICING_FAQS: PricingFaq[] = [
   },
 ];
 
-export const PRICING_META_DESCRIPTION = `Pay when Foxhound recovers. Payments that Stripe recovers are free. Nothing is billed until you have held a recovery for ${RECOVERY_MATURITY_DAYS} days.`;
+export const PRICING_META_DESCRIPTION = `Pay when Foxhound recovers. Payments that Stripe recovers without Foxhound are free. Nothing is billed until you have held a recovery for ${RECOVERY_MATURITY_DAYS} days.`;
