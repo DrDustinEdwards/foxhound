@@ -25,7 +25,7 @@ export function ErrorBar() {
 export function ErrorFooter() {
   return (
     <footer className="fh-error-view-footer fh-center fh-small fh-quiet">
-      {copyright("Foxhound")}
+      {copyright("Foxhound")}, part of Foxing
     </footer>
   );
 }

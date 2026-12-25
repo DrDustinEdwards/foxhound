@@ -117,7 +117,9 @@ export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = 
           data-ruled={variant === "marketing" ? "" : undefined}
         >
           <span className="fh-footer-mark" aria-hidden />
-          <span className="cap-site-footer-note fh-mono fh-tiny">{copyright("Foxhound")}.</span>
+          <span className="cap-site-footer-note fh-mono fh-tiny">
+            {copyright("Foxhound")}, part of Foxing.
+          </span>
           {variant === "auth" ? (
             <nav
               aria-label="Legal"

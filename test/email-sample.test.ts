@@ -20,7 +20,7 @@ describe("exampleMail", () => {
   it("writes the visitor's company and price into the stored example", () => {
     const mail = exampleMail("expired", " Basecamp ", "$49.00");
     expect(mail.company).toBe("Basecamp");
-    expect(mail.subject).toBe("The card on your Basecamp account has expired");
+    expect(mail.subject).toBe("Your card for Basecamp expired");
     expect(mail.parts.join(" ")).toContain("Your $49.00 Basecamp payment");
     expect(mail.parts.filter((part) => part === null)).toHaveLength(1);
     expect(mail.parts.at(-1)).toBe("Thanks,\nBasecamp");

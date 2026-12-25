@@ -35,17 +35,17 @@ export const FAQS: HomeFaq[] = [
   {
     question: "Does Foxhound change my Stripe Billing settings?",
     answer:
-      "No. Foxhound needs write access to retry a failed invoice, and it leaves your Stripe Billing settings as they are. The security page lists every write it makes.",
+      "No. Foxhound retries failed invoices. It changes nothing in your Stripe Billing settings. The security page lists every write it makes.",
   },
   {
     question: "Which failed payments does it work on?",
     answer:
-      "Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customer pays by hand, Checkout and Payment Link payments, and other one-time payments. For a one-time payment Foxhound emails the customer a link to finish paying, three times at most, and never retries the card. The fee is the same for all four.",
+      "Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customer pays by hand, Checkout and Payment Link payments, and other one-time payments. For a one-time payment Foxhound emails the customer a link to finish paying. It sends that at most three times. It never retries the card. The fee is the same for all four.",
   },
   {
     question: "What counts as a recovery?",
     answer:
-      "A payment counts when Foxhound's work came before it: a retry it scheduled went through, the customer clicked or otherwise acted on an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own, or one the customer makes on their own, is shown to you and never billed.",
+      "A payment counts when Foxhound's work came before it: a retry it scheduled went through, the customer clicked or otherwise acted on an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own is shown to you and never billed. So is one the customer makes on their own.",
   },
   {
     question: BILLING_FAQ_QUESTION,
@@ -56,12 +56,12 @@ export const FAQS: HomeFaq[] = [
   {
     question: "What if a customer replies to an email?",
     answer:
-      "The reply goes to the reply-to address you set in Settings, under Email, so it lands in your own inbox. Use an inbox somebody reads, because a customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
+      "The reply goes to the reply-to address you set in Settings under Email. Use an inbox somebody reads. A customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
   },
   {
     question: "Can I read an email before it goes out?",
     answer:
-      "No. Each email is written when it is time to send it, from the customer, the decline, and your brand voice. Every email that went out is in your dashboard afterwards, with its clicks. You set the brand voice once, or per decline type.",
+      "No. Foxhound writes each email when it is time to send it. It works from the customer, the decline, and your brand voice. Your dashboard keeps every email that went out and its clicks. You set the brand voice once or per decline type.",
   },
   {
     question: "Can I pause or cancel?",
@@ -79,4 +79,15 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   " and ",
   { to: "/product/audit", label: "Audit" },
   " are always free. You owe nothing for sequences that do not recover.",
+];
+
+/** The facts under the hero. Each is stated in full elsewhere: the fee and canceling under Questions, card data,
+ *  encryption, and Cloudflare on /security, Texas on /about. */
+export const HERO_FACTS: { text: string; to?: string }[] = [
+  { text: "No monthly fee", to: "/pricing" },
+  { text: "Cancel any time" },
+  { text: "No card numbers stored", to: "/security#card-data" },
+  { text: "AES-256 encryption", to: "/security#encryption" },
+  { text: "Runs on Cloudflare", to: "/security" },
+  { text: "Based in Texas, US", to: "/about" },
 ];

@@ -31,11 +31,11 @@ const LETTER: Record<DeclineCategory, string> = {
 
 // Why each type's schedule looks the way it does, as the Recovery docs explain it (lib/marketing/docs-recovery.ts).
 const WHY: Record<DeclineCategory, string> = {
-  soft: "The card may work later, so it is retried first.",
-  network: "A processing error, so the card is retried twice before any email.",
-  expired: "A retry fails until the card changes, so emails go first.",
+  soft: "Retried first. The card may work later.",
+  network: "Retried twice before any email.",
+  expired: "Emails go first. A retry fails until the card changes.",
   fraud: "Never retried. The emails ask the customer to act.",
-  revoked: "One email, then Foxhound stops.",
+  revoked: "One email.",
   unknown: "No retry on a code Foxhound has not classified.",
 };
 

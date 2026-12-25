@@ -27,7 +27,8 @@ export interface SampleMail {
   parts: (string | null)[];
 }
 
-export const SAMPLE_COMPANY = "Acme";
+export const SAMPLE_COMPANY = "Northbend Maps";
+export const SAMPLE_CUSTOMER = "Hannah";
 export const SAMPLE_PRICE = "$29.00";
 export const WRITING_NOTE = "Writing…";
 
@@ -52,24 +53,24 @@ export const FAILED_NOTE = "That one didn't work. Try again.";
 
 const EXAMPLES: Record<MarketingEmailCategory, (company: string, price: string) => string[]> = {
   soft: (c, p) => [
-    `Your ${c} payment didn't go through`,
-    `Your card was declined for your ${p} ${c} subscription on December 12. That usually means the account was short that day, and it often clears on its own.`,
-    "We'll try the card again in a couple of days, so you don't need to do anything. If you'd rather use a different card, you can change it here.",
+    `Your ${c} payment did not go through`,
+    `Your ${p} ${c} payment did not go through on December 12. Sometimes a balance is low for a day.`,
+    "We will try the card again in a couple of days. You do not need to do anything. You can switch cards below.",
   ],
   network: (c, p) => [
-    `We couldn't process your ${c} payment`,
-    `Your ${p} ${c} payment on December 12 hit a processing error between the banks. We have tried it again since and it still hasn't gone through.`,
-    "The quickest fix is to enter your card again, or use a different one.",
+    `A bank error stopped your ${c} payment`,
+    `A processing error between banks stopped your ${p} ${c} payment on December 12. We tried the card again. It still did not go through.`,
+    "Re-entering your card fixes this. You can also use another card below.",
   ],
   expired: (c, p) => [
-    `The card on your ${c} account has expired`,
-    `Your ${p} ${c} payment on December 12 was declined because the card we have for you has expired.`,
-    "It takes about a minute to add the new one.",
+    `Your card for ${c} expired`,
+    `Your ${p} ${c} payment did not go through on December 12. The card on file expired.`,
+    "You can add your new card below. It takes about a minute.",
   ],
   fraud: (c, p) => [
     `Your bank declined your ${c} payment`,
-    `Your bank declined your ${p} ${c} payment on December 12. Banks sometimes block a charge they don't recognize, even when it really is you.`,
-    "If you call the number on the back of your card and tell them the charge is yours, they can clear it. You can also use a different card.",
+    `Your bank declined your ${p} ${c} payment on December 12 as suspected fraud.`,
+    "Call the number on the back of your card to tell them the charge is yours. You can also use a different card below.",
   ],
 };
 
@@ -84,7 +85,7 @@ export function exampleMail(
   return {
     company,
     subject: subject!,
-    parts: ["Hi Sam,", ...paragraphs, null, `Thanks,\n${company}`],
+    parts: [`Hi ${SAMPLE_CUSTOMER},`, ...paragraphs, null, `Thanks,\n${company}`],
   };
 }
 

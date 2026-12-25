@@ -91,6 +91,20 @@
       background: var(--surface);
       box-shadow: 0 0 0 var(--space-3) var(--surface);
     }
+    /* The three Stripe panels sit side by side and swipe. The next one shows at the edge, so the row reads as a row. */
+    .fh-home-panels {
+      grid-auto-flow: column;
+      grid-auto-columns: min(85%, 24rem);
+      gap: var(--space-4);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      & > .fh-home-panel {
+        scroll-snap-align: start;
+        animation: none;
+      }
+    }
   }
   @keyframes fh-rise {
     from {

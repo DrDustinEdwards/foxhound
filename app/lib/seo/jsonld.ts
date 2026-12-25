@@ -73,6 +73,22 @@ export function speakableWebPageJsonLd(url: string, opts: { path: string; select
   });
 }
 
+/** A page's questions and answers, as the page prints them. */
+export function faqPageJsonLd(
+  url: string,
+  path: string,
+  faqs: { question: string; answer: string }[],
+) {
+  return thing("FAQPage", {
+    "@id": `${url}${path}#faq`,
+    mainEntity: faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: { "@type": "Answer", text: faq.answer },
+    })),
+  });
+}
+
 // No sitelinks-searchbox SearchAction, deliberately: it promises that a search URL template works,
 // and the site has no search.
 export function websiteJsonLd(url: string) {
