@@ -86,6 +86,8 @@ export default function PricingPage() {
 
       <p className="fh-pricing-text-2 fh-center fh-small fh-soft">
         Multiple Stripe accounts supported at the same per-account rate.
+        <br />
+        There is no contract. You can stop at any time by disconnecting Stripe.
       </p>
 
       <section className="fh-mk-band-short speakable-pricing-faq">
