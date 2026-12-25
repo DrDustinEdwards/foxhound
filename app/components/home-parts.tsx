@@ -133,9 +133,6 @@ export function StripePanel({
   );
 }
 
-// The home panel's four figures, labeled as stripe-app/src/components/Summary.tsx labels them. The sample values are the
-// hero queue's own end state: two payments recovered, one still in recovery.
-
 // The invoice panel's steps, worded as app/lib/stripe-app/objects.server.ts (panelStep) words them: the soft decline's first three steps.
 const PANEL_STEPS = [
   { at: "Dec 12, 2026", label: "Card retry", outcome: "Declined" },
