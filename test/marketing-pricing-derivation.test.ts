@@ -42,12 +42,12 @@ describe("/pricing follows the engine constants", () => {
   const html = render();
 
   it("the maturity window comes from RECOVERY_MATURITY_DAYS, in the bullet, the FAQ and the meta description", () => {
-    expect(html).toContain(">No fee until the recovery has matured 45 days<");
-    expect(html).toContain("recoveries you&#x27;ve held for 45 or more days");
+    expect(html).toContain(">No fee until you have held the recovery 45 days<");
+    expect(html).toContain("recoveries you have held for 45 or more days");
     const tags = meta({ loaderData: { siteUrl: "https://example.com" } } as never);
     const description = tags.find((t) => (t as { name?: string }).name === "description") as
       | { content?: string }
       | undefined;
-    expect(description?.content).toContain("matured for 45 days");
+    expect(description?.content).toContain("held a recovery for 45 days");
   });
 });

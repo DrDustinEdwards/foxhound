@@ -29,15 +29,14 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
   audit: {
     key: "audit",
     name: "Audit",
-    description:
-      "Free Stripe diagnostic. See what Stripe already recovered, what is still unpaid, and what Foxhound would add.",
+    description: "Free Stripe diagnostic. See what is still unpaid and what Foxhound would add.",
     price: "Free",
     href: "/product/audit",
   },
   recovery: {
     key: "recovery",
     name: "Recovery",
-    description: `AI email sequences and silent retries across ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories, ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} different sequences.`,
+    description: `AI-written emails and silent retries for up to ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories run on ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} schedules.`,
     price: `${RECOVERY_FEE_PERCENT}%`,
     priceLabel: "of Foxhound-attributed recoveries",
     href: "/product/recovery",
@@ -46,7 +45,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
     key: "disputes",
     name: "Disputes",
     description:
-      "Evidence drafted for every dispute. You approve every submission before it reaches Stripe, or turn on auto-submit.",
+      "Evidence drafted for every dispute. You approve each submission before it reaches Stripe.",
     price: `${DISPUTE_FEE_PERCENT}%`,
     priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL}`,
     href: "/product/disputes",

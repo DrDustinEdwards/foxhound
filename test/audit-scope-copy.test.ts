@@ -15,7 +15,7 @@ describe("the audit's scopes in the copy", () => {
       "Open disputes",
       "Business health",
     ]);
-    expect(AUDIT_STEPS[1].body).toMatch(/^Five scopes read your account/);
+    expect(AUDIT_STEPS[1].body).toMatch(/^Foxhound reads five scopes: /);
     expect(AUDIT_PRICING.points[0]).toMatch(/^Five diagnostic scopes: /);
     for (const title of titles) {
       const words = title.replace(/^Open /, "").toLowerCase();

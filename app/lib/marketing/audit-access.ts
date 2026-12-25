@@ -11,6 +11,6 @@ export const AUDIT_SCOPE_WORDS = STRIPE_AUDIT_SCOPE.split("_").join(" and ");
 
 export const AUDIT_ACCESS_CHIP = `Reads only, disconnects after ${AUDIT_GRANT_MINUTES} minutes`;
 
-export const AUDIT_ACCESS_ASK = `Stripe asks for full (${AUDIT_SCOPE_WORDS}) access, because Stripe no longer offers read-only access to platforms like Foxhound.`;
+export const AUDIT_ACCESS_ASK = `Stripe asks for full (${AUDIT_SCOPE_WORDS}) access. Stripe no longer offers read-only access to platforms like Foxhound.`;
 
-export const AUDIT_ACCESS_PROMISE = `Foxhound only reads during the audit, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes unless you connect a Foxhound account.`;
+export const AUDIT_ACCESS_PROMISE = `Foxhound only reads during the audit. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes unless you connect a Foxhound account.`;

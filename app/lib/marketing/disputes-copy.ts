@@ -10,29 +10,29 @@ import { DEADLINE_SOON_DAYS, DEADLINE_URGENT_DAYS } from "~/lib/disputes/labels"
 const pct = `${DISPUTE_FEE_PERCENT}%`;
 
 // Submission waits for an approval, and the fee is capped.
-export const DISPUTES_META_DESCRIPTION = `Automated dispute evidence building and Stripe submission once you approve. ${pct} only when you win, capped at ${DISPUTE_FEE_CAP_LABEL}.`;
+export const DISPUTES_META_DESCRIPTION = `Foxhound drafts dispute evidence and sends it to Stripe after you approve. You pay ${pct} of a win, capped at ${DISPUTE_FEE_CAP_LABEL}.`;
 
 export const DISPUTES_HERO = {
-  headline: "Dispute evidence, drafted for your approval",
+  headline: "Dispute evidence drafted for your approval",
   // Foxhound submits only what a person approved.
-  sub: "When a dispute opens, Foxhound builds evidence from your recovery history, Stripe signals, and transaction data, then submits it to Stripe once someone on your team approves it. You pay nothing on disputes you lose or accept.",
+  sub: "Foxhound builds evidence when a dispute opens. It draws on the payment history and the signals Stripe records. It submits the evidence after someone on your team approves it. A dispute you lose or accept costs nothing.",
   pricing: `${pct} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} · Nothing on losses or accepted disputes · Invoiced monthly`,
 };
 
 export const DISPUTES_STEPS = [
   {
     title: "Dispute opens on Stripe",
-    body: "Foxhound receives the webhook within seconds and begins building evidence from prior charges, recovery emails, AVS/CVV results, Radar signals, and 3DS authentication data.",
+    body: "Foxhound hears about the dispute from Stripe within seconds. It starts building evidence from prior charges, recovery emails, AVS and CVV results, Radar signals, and 3D Secure data.",
   },
   {
     // Foxhound stages a draft for every dispute.
     title: "Foxhound scores the dispute",
-    body: "A 0-100 triage score with a fight or accept recommendation. Every dispute has its evidence pre-staged.",
+    body: "Each dispute gets a triage score from 0 to 100 and a recommendation to fight or accept. The evidence is ready before you open the dispute.",
   },
   {
     title: "Submit or accept",
     // "approve it and" names the approval gate.
-    body: `Review staged evidence, approve it and submit. Or accept if the score is low. Auto-submit fires 24 hours before the deadline if enabled. ${pct} only when the submission wins.`,
+    body: `Review the evidence and approve it. Foxhound then submits it. Accept the dispute instead if the score is low. Auto-submit sends the evidence 24 hours before the deadline if you turn it on. You pay ${pct} only when the submission wins.`,
   },
 ];
 
@@ -43,12 +43,12 @@ export const DISPUTES_BLOCKS = {
     title: "The disputes dashboard",
     // A deadline inside the soon band is amber, as the dashboard draws it (deadlineClassName, the caution token). The Mode column
     // is not drawn on the dashboard or this preview.
-    body: `The disputes dashboard shows every open and closed dispute with customer, amount, reason, Foxhound's status, and deadline proximity. Deadlines inside ${DEADLINE_SOON_DAYS} days appear in amber. Inside ${DEADLINE_URGENT_DAYS} days, red.`,
+    body: `The dashboard lists every open and closed dispute. Each row shows the customer, amount, reason, status, and deadline. A deadline inside ${DEADLINE_SOON_DAYS} days shows in amber. A deadline inside ${DEADLINE_URGENT_DAYS} days shows in red.`,
   },
   evidence: {
     // The Stripe Radar link is plain text here, as the block body is a string.
     title: "Evidence for each dispute",
-    body: "Prior charge history, recovery email history, AVS and CVV results, Stripe Radar score, and 3D Secure authentication. All staged before you see the dispute. The triage table shows fight/accept recommendation and confidence for every dispute.",
+    body: "Each dispute comes with prior charges, recovery email history, AVS and CVV results, the Stripe Radar score, and 3D Secure authentication. All of it is ready before you open the dispute. The triage table shows the recommendation and its confidence.",
   },
 };
 
@@ -58,14 +58,14 @@ export const DISPUTES_PRICING = {
   points: [
     "Nothing on disputes you lose or accept",
     "Evidence built automatically from 5 sources",
-    "0-100 triage score with fight/accept recommendation",
+    "Triage score from 0 to 100 with a fight or accept recommendation",
     // app/lib/cron/dispute-auto-submit.ts: off until turned on.
-    "Auto-submit 24 hours before the deadline (toggle on)",
+    "Auto-submit 24 hours before the deadline (off until you turn it on)",
     // app/lib/cron/dispute-reminders.ts sends both.
     "Deadline reminder emails at 3 days and 1 day",
     // Won and lost counts go on the customer's Intelligence profile (buildDisputeSignals); the score counts disputes, not outcomes (risk.ts).
-    "Outcome feeds back into the customer's Intelligence profile",
-    "Invoiced monthly alongside Recovery fee",
+    "Outcomes show on the customer profile in Intelligence",
+    "Invoiced monthly with the Recovery fee",
   ],
 };
 
@@ -74,20 +74,20 @@ export const DISPUTES_FAQS = [
     question: "Does Foxhound handle all dispute types?",
     // Foxhound takes in every reason Stripe sends and drafts the subscription record and the recovery email log.
     answer:
-      "Foxhound drafts evidence for every dispute reason Stripe sends, fraudulent, subscription_canceled and unrecognized among them. Fraudulent disputes have the highest win rate when authentication signals exist. Subscription_canceled disputes depend on the subscription record and email history.",
+      "Yes. Foxhound drafts evidence for every dispute reason Stripe sends. A canceled-subscription dispute depends on the subscription record and email history.",
   },
   {
     question: "What if I want to submit evidence myself?",
     answer:
-      "You can edit any pre-staged evidence before submitting. Add context in the uncategorized text field, attach files, or rewrite the structured evidence. Foxhound's evidence is a starting point, not a constraint.",
+      "You can edit any drafted evidence before you submit it. You can add your own text and attach files.",
   },
   {
     question: "What does Foxhound charge if a dispute is accepted?",
-    answer: `Nothing. Foxhound's ${pct} fee only applies to disputes that Foxhound wins. Accepted disputes and lost disputes have no Foxhound fee.`,
+    answer: `Nothing. The ${pct} fee applies only to disputes that Foxhound wins.`,
   },
 ];
 
 export const DISPUTES_BOTTOM_CTA = {
   title: "Stop losing disputes to missed deadlines.",
-  sub: `Connect Stripe and Foxhound starts building evidence on every new dispute automatically. Read and write Stripe access, and ${pct} only when you win.`,
+  sub: `Connect Stripe. Foxhound starts building evidence on every new dispute. It needs read and write access to Stripe. You pay ${pct} only when you win.`,
 };
