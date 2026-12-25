@@ -89,5 +89,5 @@ export const DISPUTES_FAQS = [
 
 export const DISPUTES_BOTTOM_CTA = {
   title: "Stop losing disputes to missed deadlines.",
-  sub: `Connect Stripe. Foxhound starts building evidence on every new dispute. You pay ${pct} only when you win.`,
+  sub: `Connect Stripe. Foxhound starts building evidence on every new dispute. It needs read and write access to Stripe. You pay ${pct} only when you win.`,
 };
