@@ -74,7 +74,7 @@ export const DISPUTES_FAQS = [
     question: "Does Foxhound handle all dispute types?",
     // Foxhound takes in every reason Stripe sends and drafts the subscription record and the recovery email log.
     answer:
-      "Yes. Foxhound drafts evidence for every dispute reason Stripe sends. The subscription record and email history matter most in a canceled-subscription dispute.",
+      "Yes. Foxhound drafts evidence for every dispute reason Stripe sends. A canceled-subscription dispute depends on the subscription record and email history.",
   },
   {
     question: "What if I want to submit evidence myself?",

@@ -122,6 +122,7 @@ export const AUDIT_PRICING = {
     "Persistent history with a Foxhound account",
     "Monthly auto-run with email delivery (toggle on in Settings)",
     `Reads only and disconnects after ${AUDIT_GRANT_MINUTES} minutes`,
+    "Changes nothing in your Stripe account",
   ],
 };
 
