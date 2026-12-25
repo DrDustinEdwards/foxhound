@@ -97,6 +97,18 @@
   align-items: center;
   gap: var(--space-5);
 }
+/* The home hero's two buttons are one size: each as wide as the longer one, stacked on a phone and side by side from 40rem. */
+.fh-home-hero .cap-hero-actions {
+  display: grid;
+  grid-auto-columns: 1fr;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+@media (min-width: 640px) {
+  .fh-home-hero .cap-hero-actions {
+    grid-auto-flow: column;
+  }
+}
 .fh-home-hero .cap-hero-aside {
   display: flex;
   align-items: center;
