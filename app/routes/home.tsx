@@ -30,6 +30,7 @@ import {
   HERO_FACTS,
 } from "~/lib/marketing/home-copy";
 import {
+  faqPageJsonLd,
   organizationJsonLd,
   siteUrl,
   softwareApplicationJsonLd,
@@ -51,7 +52,7 @@ import "~/home-motion.css";
 // The marketing home page, about the Stripe app, in order: the hero, how it works, where it shows in Stripe, the schedules, a sample email, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  // JSON-LD: Organization, SoftwareApplication, the Speakable WebPage and the WebSite. Every URL comes from the loader's siteUrl.
+  // JSON-LD: Organization, SoftwareApplication, the Speakable WebPage, the WebSite and the FAQ. Every URL comes from the loader's siteUrl.
   return pageMeta(
     loaderData,
     {
@@ -68,6 +69,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
         selectors: [".speakable-hero", ".speakable-how-it-works", ".speakable-faq"],
       }),
       websiteJsonLd(url),
+      faqPageJsonLd(url, "/", FAQS),
     ],
   );
 }
