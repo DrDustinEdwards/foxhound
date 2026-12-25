@@ -264,7 +264,10 @@
   .fh-home-three {
     display: grid;
     gap: var(--space-7);
-    align-items: start;
+  }
+  .fh-home-panels > .fh-home-panel {
+    display: grid;
+    grid-template-rows: 1fr auto;
   }
   @media (width >= 60rem) {
     .fh-home-panels,
