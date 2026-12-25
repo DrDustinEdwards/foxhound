@@ -52,9 +52,14 @@
   }
   @media (width >= 48rem) {
     .fh-route-row {
-      grid-template-columns: 190px 1fr;
-      padding-block: 0;
+      grid-template-columns: 300px 1fr;
+      padding-block: var(--space-3);
     }
+  }
+  .fh-route-why {
+    display: block;
+    margin-top: var(--space-1);
+    font-weight: var(--weight-regular);
   }
   .fh-route-head {
     min-height: 0;
@@ -67,7 +72,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3) var(--space-6);
-    margin-top: var(--space-4);
+    margin: 0 0 var(--space-6);
     --decline: var(--text);
     & > span {
       display: inline-flex;
