@@ -1,3 +1,4 @@
+import { titleCase } from "@drdustinedwards/site-helpers/text";
 // Pieces of the home page (routes/home.tsx split): arrows, the how-it-works steps
 // and the billing answer.
 
@@ -73,7 +74,7 @@ export const H2 = "fh-home-h2 fh-section fh-semibold fh-text";
 export function HomeBlogStrip({
   blogPosts,
 }: {
-  blogPosts: { slug: string; title: string; excerpt: string }[];
+  blogPosts: { slug: string; title: string; excerpt: string; tags: string[] }[];
 }) {
   return blogPosts.length > 0 ? (
     <section className="fh-home-band-6">
@@ -82,15 +83,20 @@ export function HomeBlogStrip({
           <h2 className={H2}>From the blog</h2>
           <Link to="/blog">All articles</Link>
         </div>
-        <ul className="fh-home-grid-6 fh-home-posts">
+        {/* One row a post, the whole row its link: topic, title, summary, and an arrow. */}
+        <ul className="fh-home-posts">
           {blogPosts.map((post) => (
             <li key={post.slug}>
-              <h3 className="fh-mb-2 fh-body fh-medium">
-                <Link to={`/blog/${post.slug}`} className="fh-text">
-                  {post.title}
-                </Link>
-              </h3>
-              <p className="fh-home-text-6 fh-copy fh-soft">{post.excerpt}</p>
+              <Link to={`/blog/${post.slug}`}>
+                <span className="fh-small fh-medium fh-soft">
+                  {post.tags[0] ? titleCase(post.tags[0]) : null}
+                </span>
+                <h3 className="fh-home-post-title fh-semibold fh-text">{post.title}</h3>
+                <p className="fh-home-text-6 fh-copy fh-soft">{post.excerpt}</p>
+                <span className="fh-home-post-arrow fh-text" aria-hidden="true">
+                  →
+                </span>
+              </Link>
             </li>
           ))}
         </ul>

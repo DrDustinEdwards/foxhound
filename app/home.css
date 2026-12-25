@@ -80,11 +80,6 @@
       padding-inline: var(--space-7);
     }
   }
-  .fh-home-grid-6 {
-    display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: var(--space-5);
-  }
   .fh-home-text-3 {
     line-height: var(--leading-normal-5);
   }
@@ -137,11 +132,6 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-  }
-  @media (width >= 40rem) {
-    .fh-home-grid-6 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
   .fh-home-h2 {
     margin-bottom: var(--space-4);
@@ -304,19 +294,52 @@
     margin: 0 0 var(--space-5);
     max-inline-size: 38rem;
   }
+  /* The blog strip: one row a post. On a phone the topic, title, and summary stack with the arrow beside the topic. */
   .fh-home-posts {
-    gap: var(--space-7);
     margin: 0;
+    border-top: var(--line-w) solid var(--line-strong);
     padding: 0;
-    list-style: none; /* Each post shares the row's two lines (title, summary), so the summaries start level whatever a title wraps to. */
-    & > li {
+    list-style: none;
+    & > li > a {
       display: grid;
-      grid-template-rows: subgrid;
-      grid-row: span 2;
-      row-gap: var(--space-2);
-      & > h3 {
+      grid-template-columns: 1fr auto;
+      gap: var(--space-2) var(--space-4);
+      border-bottom: var(--line-w) solid var(--line);
+      border-radius: 0;
+      padding-block: var(--space-5);
+      font-weight: var(--weight-regular);
+      text-decoration: none;
+      & > :is(h3, p) {
+        grid-column: 1 / -1;
         margin: 0;
       }
+      &:hover .fh-home-post-title {
+        text-decoration: underline;
+      }
+      &:hover .fh-home-post-arrow {
+        translate: var(--space-1) 0;
+      }
+    }
+  }
+  .fh-home-post-title {
+    font-size: var(--title-4);
+    line-height: var(--leading-snug);
+  }
+  .fh-home-post-arrow {
+    grid-area: 1 / 2;
+    transition: translate 150ms;
+  }
+  @media (width >= 60rem) {
+    .fh-home-posts > li > a {
+      grid-template-columns: 9rem minmax(0, 1.1fr) minmax(0, 1.4fr) auto;
+      gap: var(--space-6);
+      align-items: baseline;
+      & > :is(h3, p) {
+        grid-column: auto;
+      }
+    }
+    .fh-home-post-arrow {
+      grid-area: auto;
     }
   }
   /* The closing: one sentence, the install button beside it. */

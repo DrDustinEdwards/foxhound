@@ -12,6 +12,7 @@ interface Post {
   slug: string;
   title: string;
   excerpt: string;
+  tags: string[];
   featured: boolean;
 }
 
@@ -20,10 +21,11 @@ const POSTS: Post[] = [
     slug: "a-featured",
     title: "The featured one",
     excerpt: "About the featured one.",
+    tags: ["decline-codes"],
     featured: true,
   },
-  { slug: "b-latest", title: "Latest", excerpt: "", featured: false },
-  { slug: "c-second", title: "Second", excerpt: "", featured: false },
+  { slug: "b-latest", title: "Latest", excerpt: "", tags: [], featured: false },
+  { slug: "c-second", title: "Second", excerpt: "", tags: [], featured: false },
 ];
 
 function render(blogPosts: Post[] = POSTS): string {
@@ -63,6 +65,18 @@ describe("the home loader", () => {
     } as unknown as Parameters<typeof loader>[0]);
     expect(data.blogPosts).toEqual([]);
     expect(render([])).not.toContain("From the blog");
+  });
+
+  it("draws each post as one linked row with its topic, title, and summary", () => {
+    const html = render();
+    const row = html.slice(
+      html.indexOf('href="/blog/a-featured"'),
+      html.indexOf('href="/blog/b-latest"'),
+    );
+    expect(row).toContain("Decline Codes");
+    expect(row).toContain("The featured one");
+    expect(row).toContain("About the featured one.");
+    expect(html.match(/href="\/blog\/[abc]-/g)).toHaveLength(3);
   });
 });
 
