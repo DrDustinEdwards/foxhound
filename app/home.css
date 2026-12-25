@@ -308,7 +308,16 @@
     gap: var(--space-7);
     margin: 0;
     padding: 0;
-    list-style: none;
+    list-style: none; /* Each post shares the row's two lines (title, summary), so the summaries start level whatever a title wraps to. */
+    & > li {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 2;
+      row-gap: var(--space-2);
+      & > h3 {
+        margin: 0;
+      }
+    }
   }
   /* The closing: one sentence, the install button beside it. */
   .fh-home-close {
