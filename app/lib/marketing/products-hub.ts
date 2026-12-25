@@ -1,3 +1,4 @@
+import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
 import {
   DISPUTE_FEE_PERCENT,
   RECOVERY_FEE_PERCENT,
@@ -19,19 +20,19 @@ export interface HubCardCopy {
 
 export const HUB_COPY: Record<ProductKey, HubCardCopy> = {
   audit: {
-    description: "Full Stripe diagnostic. See what is leaking in 30 seconds.",
+    description: `See what failed in your Stripe account in the last ${AUDIT_LOOKBACK_DAYS} days.`,
     price: "Free",
   },
   recovery: {
-    description: "Failed payment recovery for Stripe merchants",
+    description: "Foxhound retries the card and emails your customer.",
     price: `${RECOVERY_FEE_PERCENT}% of Foxhound-attributed recoveries`,
   },
   disputes: {
-    description: "Chargeback response and recovery. Pay only on success.",
+    description: "Foxhound drafts your chargeback response for you to approve.",
     price: `${DISPUTE_FEE_PERCENT}% on wins, capped at ${DISPUTE_FEE_CAP_LABEL}`,
   },
   intelligence: {
-    description: "MRR analytics, churn prediction, customer health scoring, monthly narrative",
+    description: "Each customer gets a health score from 0 to 100.",
     price: "Free",
   },
 };
