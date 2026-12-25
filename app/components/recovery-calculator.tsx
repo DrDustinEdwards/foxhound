@@ -54,6 +54,10 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
       onTouchStart={touched}
       onTouchEnd={touched}
       onTouchCancel={touched}
+      data-props={JSON.stringify({
+        stripeRecoveryRatePercent: STRIPE_RECOVERY_RATE_PERCENT,
+        recoveryFeeBps: RECOVERY_FEE_BPS,
+      })}
     >
       <div>
         {heading}
