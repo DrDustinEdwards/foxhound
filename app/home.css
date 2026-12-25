@@ -85,9 +85,6 @@
     grid-template-columns: repeat(1, minmax(0, 1fr));
     gap: var(--space-5);
   }
-  .fh-home-grid-3 {
-    display: grid;
-  }
   .fh-home-text-3 {
     line-height: var(--leading-normal-5);
   }
@@ -122,9 +119,6 @@
     margin-inline: auto;
     max-width: 600px;
   }
-  .fh-home-block-13 {
-    --pad-card: var(--space-6);
-  }
   .fh-home-text-6 {
     line-height: var(--leading-relaxed);
   }
@@ -141,26 +135,13 @@
   .fh-home-row-3 {
     margin-bottom: var(--space-7);
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
   }
   @media (width >= 40rem) {
     .fh-home-grid-6 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-  }
-  .fh-home-link-3 {
-    height: 100%;
-    border-radius: var(--radius-l);
-    --gap: var(--space-5-5);
-    --pad-card: var(--space-5-5);
-    --surface: var(--ground);
-  }
-  .fh-home-block-14 {
-    height: 100%;
-  }
-  .fh-home-title-3 {
-    line-height: var(--leading-snug-5);
   }
   .fh-home-h2 {
     margin-bottom: var(--space-4);
@@ -308,12 +289,41 @@
   .fh-home-note {
     margin: var(--space-6) 0 0;
   }
-  .fh-home-closing-links {
+  /* Questions: the heading beside the list, each question a plain line that opens. */
+  .fh-home-faq {
+    align-items: start;
+  }
+  .fh-home-faq details {
+    border-bottom: var(--line-w) solid var(--border-sub);
+  }
+  .fh-home-faq summary {
+    padding-block: var(--space-4);
+    cursor: pointer;
+  }
+  .fh-home-faq p {
+    margin: 0 0 var(--space-5);
+    max-inline-size: 38rem;
+  }
+  .fh-home-posts {
+    gap: var(--space-7);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The closing: one sentence, the install button beside it. */
+  .fh-home-close {
+    border-top: var(--line-w) solid var(--border-sub);
+    padding: var(--space-9-5) var(--space-5-5);
+  }
+  .fh-home-close-row,
+  .fh-home-close-actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-3) var(--space-6);
-    inline-size: 100%;
+    align-items: center;
+    gap: var(--space-5) var(--space-7);
+  }
+  .fh-home-close-row {
+    justify-content: space-between;
   }
   .fh-queue-legend {
     margin-top: var(--space-2);

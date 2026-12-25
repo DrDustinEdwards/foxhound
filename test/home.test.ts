@@ -11,7 +11,7 @@ type HomeProps = { loaderData: { siteUrl: string; blogPosts: Post[] } };
 interface Post {
   slug: string;
   title: string;
-  tags: string[];
+  excerpt: string;
   featured: boolean;
 }
 
@@ -19,11 +19,11 @@ const POSTS: Post[] = [
   {
     slug: "a-featured",
     title: "The featured one",
-    tags: ["failed-payments"],
+    excerpt: "About the featured one.",
     featured: true,
   },
-  { slug: "b-latest", title: "Latest", tags: ["dunning"], featured: false },
-  { slug: "c-second", title: "Second", tags: [], featured: false },
+  { slug: "b-latest", title: "Latest", excerpt: "", featured: false },
+  { slug: "c-second", title: "Second", excerpt: "", featured: false },
 ];
 
 function render(blogPosts: Post[] = POSTS): string {

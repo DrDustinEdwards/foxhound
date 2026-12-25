@@ -73,39 +73,27 @@ export const H2 = "fh-home-h2 fh-section fh-semibold fh-text";
 export function HomeBlogStrip({
   blogPosts,
 }: {
-  blogPosts: { slug: string; title: string; tags: string[] }[];
+  blogPosts: { slug: string; title: string; excerpt: string }[];
 }) {
   return blogPosts.length > 0 ? (
     <section className="fh-home-band-6">
       <div className="fh-mk-wrap">
-        <div>
-          <div className="fh-home-row-3">
-            <h2 className="fh-copy fh-regular fh-soft">From the blog</h2>
-            <Link to="/blog" className="fh-mk-quiet-link fh-hover-group fh-caption fh-quiet">
-              All articles <Arrow />
-            </Link>
-          </div>
+        <div className="fh-home-row-3">
+          <h2 className={H2}>From the blog</h2>
+          <Link to="/blog">All articles</Link>
         </div>
-        <div className="fh-home-grid-6">
+        <ul className="fh-home-grid-6 fh-home-posts">
           {blogPosts.map((post) => (
-            <div key={post.slug} className="fh-home-grid-3">
-              <Link to={`/blog/${post.slug}`} className="fh-home-link-3 cap-panel">
-                <div className="cap-panel-body">
-                  <div className="cap-stack fh-home-block-14" data-gap="4">
-                    {post.tags[0] ? (
-                      <div className="fh-mono fh-tiny fh-quiet">
-                        {post.tags[0].replace(/-/g, " ")}
-                      </div>
-                    ) : null}
-                    <h3 className="fh-home-title-3 fh-item-title fh-medium fh-text">
-                      {post.title}
-                    </h3>
-                  </div>
-                </div>
-              </Link>
-            </div>
+            <li key={post.slug}>
+              <h3 className="fh-mb-2 fh-body fh-medium">
+                <Link to={`/blog/${post.slug}`} className="fh-text">
+                  {post.title}
+                </Link>
+              </h3>
+              <p className="fh-home-text-6 fh-copy fh-soft">{post.excerpt}</p>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   ) : null;
