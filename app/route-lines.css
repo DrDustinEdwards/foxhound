@@ -176,24 +176,24 @@
       }
     }
   }
-  /* A vertical route arrives a stop at a time as it scrolls into view: each stop rises in, the line below it draws down, and the last stop (paid or won) rings once. */
+  /* A vertical route arrives a stop at a time as it scrolls into view: each stop rises in, the line below it draws down, and the last stop (paid or won) rings once. The ranges are lengths, so every stop is finished a short way above the screen's foot whatever its height. */
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: view()) {
       .fh-route-steps > li {
         animation: fh-route-stop linear both;
         animation-timeline: view();
-        animation-range: entry 10% entry 110%;
+        animation-range: entry 0 entry 60px;
         &::before {
           transform-origin: top;
           animation: fh-route-down linear both;
           animation-timeline: view();
-          animation-range: entry 60% entry 160%;
+          animation-range: entry 20px entry 90px;
         }
       }
       .fh-route-steps > [data-won] > i {
         animation: fh-route-ring linear both;
         animation-timeline: view();
-        animation-range: entry 100% entry 260%;
+        animation-range: entry 60px entry 130px;
       }
     }
   }
