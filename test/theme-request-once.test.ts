@@ -70,7 +70,7 @@ describe("resolveThemeForRequest under the app shell", () => {
     expect(harness.sessionReads).toBe(0);
   });
 
-  it("keeps the session path for a demo visitor with no cookie, and follows the system when nobody is signed in", async () => {
+  it("keeps the session path for a demo visitor with no cookie, and answers null when nobody is signed in", async () => {
     await expect(
       resolveThemeForRequest(
         {} as Env,
@@ -102,7 +102,7 @@ describe("resolveThemePreference", () => {
     expect(resolveThemePreference({ accountTheme: "", cookieTheme: "light" })).toBeNull();
   });
 
-  it("answers null with no account and no cookie, so the page follows the system", () => {
+  it("answers null with no account and no cookie, so the page is written dark", () => {
     expect(resolveThemePreference({ accountTheme: null, cookieTheme: null })).toBeNull();
   });
 });
