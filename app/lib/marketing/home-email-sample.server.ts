@@ -3,6 +3,7 @@ import { PLAIN_WRITING_PROMPT, retryStockPhrasing } from "~/lib/ai/plain-writing
 import { MODEL_MARKETING_EMAIL_SAMPLE } from "~/lib/constants";
 import { sanitizeCopy } from "~/lib/recovery/email-generation";
 
+import { SAMPLE_CUSTOMER } from "./email-sample";
 import type { MarketingEmailCategory, MarketingEmailCopy } from "./email-sample";
 
 // Live generation seam for the home page's public email generator. A public, unauthenticated page: the scenario is a fictional
@@ -33,7 +34,7 @@ function buildPrompt(category: MarketingEmailCategory): string {
     "You are writing a payment recovery email for a subscription company,",
     "the kind a real company sends when a subscription payment fails.",
     "",
-    "Customer name: Sam",
+    `Customer name: ${SAMPLE_CUSTOMER}`,
     `Failure reason: ${CATEGORY_REASONS[category]}`,
     "Write {{company}} wherever the company's name goes and {{price}} wherever",
     "the monthly price goes, exactly like that. Invent no company or plan name.",
