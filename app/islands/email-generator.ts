@@ -24,6 +24,8 @@ export default function start(el: HTMLElement): void {
     const node = part(name);
     if (node) node.textContent = value;
   };
+  // Replays the body's fade (two keyframes of one look, swapped): for a new type or a new AI email, never a keystroke.
+  const fade = () => body.toggleAttribute("data-flip");
   const draw = (mail: SampleMail, note: string) => {
     text("initial", mail.company.charAt(0).toUpperCase());
     text("from", `${mail.company} Billing`);
@@ -50,10 +52,13 @@ export default function start(el: HTMLElement): void {
 
   // A newer request wins: a slower earlier answer, or one the visitor has since typed past, is dropped.
   let call = 0;
+  let shown: string = chosen().type;
   form.addEventListener("input", () => {
     call++;
     button.removeAttribute("aria-busy");
     const { type, company, price } = chosen();
+    if (type !== shown) fade();
+    shown = type;
     draw(exampleMail(type, company, price), EXAMPLE_NOTE);
   });
   form.addEventListener("submit", (e) => e.preventDefault());
@@ -68,8 +73,10 @@ export default function start(el: HTMLElement): void {
       .then((mail) => {
         if (mine !== call) return;
         button.removeAttribute("aria-busy");
-        if (mail) draw(mail, GENERATED_NOTE);
-        else text("note", FAILED_NOTE);
+        if (mail) {
+          fade();
+          draw(mail, GENERATED_NOTE);
+        } else text("note", FAILED_NOTE);
       });
   });
 }

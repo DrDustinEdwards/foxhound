@@ -123,7 +123,13 @@ export function EmailSamples({ botCheckKey }: { botCheckKey: string | null }) {
         <h3 className="fh-body fh-semibold fh-text" data-mail="subject">
           {mail.subject}
         </h3>
-        <div className="fh-mail-body fh-copy" data-mail="body" data-button={BUTTON_LABEL}>
+        <div
+          // A new key redraws the body, which replays its fade: a new type or a new AI email, never a keystroke.
+          key={`${type}:${written?.mail?.subject ?? ""}`}
+          className="fh-mail-body fh-copy"
+          data-mail="body"
+          data-button={BUTTON_LABEL}
+        >
           {mail.parts.map((part, i) =>
             part === null ? (
               <span key={i} className="fh-mail-button fh-small fh-semibold">
