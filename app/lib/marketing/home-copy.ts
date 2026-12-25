@@ -81,7 +81,7 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   " are always free. You owe nothing for sequences that do not recover.",
 ];
 
-/** The facts under the hero. Each is stated in full elsewhere: the fee and cancelling under Questions, card data,
+/** The facts under the hero. Each is stated in full elsewhere: the fee and canceling under Questions, card data,
  *  encryption, and Cloudflare on /security, Texas on /about. */
 export const HERO_FACTS: { text: string; to?: string }[] = [
   { text: "No monthly fee", to: "/pricing" },
