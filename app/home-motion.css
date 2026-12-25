@@ -2,13 +2,14 @@
 @layer site {
   /* Motion. Everything here is extra: under reduced motion, or where the browser cannot tie an animation to the scroll,
      the page is drawn finished. Nothing loops below the hero, and no text a visitor reads waits on an animation. */
-  .fh-calc-bar > span {
-    transition: flex-grow var(--dur-base) var(--ease-out);
-  }
+  /* A color fade moves nothing, so it stays under reduced motion (app.css). */
   .fh-hero-payments > li {
     transition: background-color 600ms;
   }
   @media (prefers-reduced-motion: no-preference) {
+    .fh-calc-bar > span {
+      transition: flex-grow var(--dur-base) var(--ease-out);
+    }
     /* The hero's panel settles in; a figure that just changed ticks up into place; the payment that came back glows once. */
     .fh-hero-panel {
       animation: fh-rise 320ms var(--ease-out) both;
