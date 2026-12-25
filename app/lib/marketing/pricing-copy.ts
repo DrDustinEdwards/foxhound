@@ -119,4 +119,4 @@ export const PRICING_FAQS: PricingFaq[] = [
   },
 ];
 
-export const PRICING_META_DESCRIPTION = `Pay when Foxhound recovers. Payments that Stripe recovers without Foxhound are free. Nothing is billed until you have held a recovery for ${RECOVERY_MATURITY_DAYS} days.`;
+export const PRICING_META_DESCRIPTION = `Pay when Foxhound recovers. Nothing is billed until you have held a recovery for ${RECOVERY_MATURITY_DAYS} days.`;
