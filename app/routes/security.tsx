@@ -93,7 +93,7 @@ const SECTIONS: LegalSection[] = [
           Keys are a keyring rather than a single value: every stored record carries the id of the
           key that encrypted it, so a key can be rotated by adding a new one and re-encrypting on
           read, without a migration that has to touch every row at once. Traffic in transit is TLS
-          end to end, terminated by Cloudflare.
+          end to end, terminated by Cloudflare. Cloudflare shields the site from DDoS attacks.
         </p>
       </>
     ),

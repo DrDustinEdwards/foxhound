@@ -52,8 +52,8 @@ export default function AboutPage() {
             Stripe recovers a payment on its own, Foxhound shows it and never bills for it.
           </p>
           <p>
-            Foxhound is part of Foxing, a Texas LLC based in Texas, US. It runs on Cloudflare and
-            stores no card numbers.
+            Foxhound is part of Foxing LLC. The company is based in Texas, US. Foxhound stores no
+            card numbers.
           </p>
           <p>
             If you have questions, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.

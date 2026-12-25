@@ -3,7 +3,7 @@ import {
   RECOVERY_FEE_PERCENT,
   DISPUTE_FEE_CAP_LABEL,
 } from "~/lib/billing/page";
-import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
+import { RECOVERY_MATURITY_DAYS, STRIPE_APP_LISTING_URL } from "~/lib/constants";
 
 // The home page's copy, out of the route so tests and the JSON-LD read one source. Every product fact is read from the
 // engine, never typed: the fee, the cap, the price, the maturity window, the sequence length. Where a sentence would claim more than the engine does, the fix is beside the string (read and write
@@ -84,10 +84,10 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
 /** The facts under the hero. Each is stated in full elsewhere: the fee and canceling under Questions, card data,
  *  encryption, and Cloudflare on /security, Texas on /about. */
 export const HERO_FACTS: { text: string; to?: string }[] = [
+  { text: "On the Stripe App Marketplace", to: STRIPE_APP_LISTING_URL },
   { text: "No monthly fee", to: "/pricing" },
   { text: "Cancel any time" },
-  { text: "No card numbers stored", to: "/security#card-data" },
+  { text: "Card numbers stay on Stripe", to: "/security#card-data" },
   { text: "AES-256 encryption", to: "/security#encryption" },
-  { text: "Runs on Cloudflare", to: "/security" },
   { text: "Based in Texas, US", to: "/about" },
 ];
