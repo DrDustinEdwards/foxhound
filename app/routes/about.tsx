@@ -1,5 +1,7 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
+import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { RECOVERY_FEE } from "~/lib/marketing/home-copy";
 import { organizationJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
@@ -13,7 +15,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
     loaderData,
     {
       title: "About Foxhound",
-      description: "Foxhound is run from Texas and installs as a Stripe App.",
+      description:
+        "Foxhound is an automated service built for Foxing creators. Any Stripe merchant can install it as a Stripe App.",
       path: "/about",
     },
     (url) => [organizationJsonLd(url)],
@@ -26,29 +29,34 @@ export default function AboutPage() {
   return (
     <div>
       {/* div, not main: marketing.tsx already renders this page's one main landmark. */}
-      <MarketingPageHeader title="Held to Stripe's own numbers" />
+      <MarketingPageHeader title="About Foxhound" />
       <div className="fh-mk-body">
         <div className="cap-stack fh-body fh-relaxed fh-soft" data-gap="6">
           <p>
-            Foxhound started as a rebuild of an earlier payment recovery product, this time built
-            around a stricter promise: Foxhound only earns money when it creates money the merchant
-            can verify they would not otherwise have.
+            Foxing (<a href="https://foxing.app">foxing.app</a>) is a reading app where writers and
+            book club leaders are paid by readers through Stripe. Foxhound is an automated service
+            built for those creators. It is also a Stripe App that any Stripe merchant can install
+            from the{" "}
+            <a href={STRIPE_APP_LISTING_URL} rel="external">
+              Stripe App Marketplace
+            </a>
+            .
           </p>
           <p>
-            That promise shows up in the product, not just the pricing page. Every billed dollar
-            links back to the evidence that earned it, a retry that succeeded, an email that was
-            actually clicked, a card that was actually updated. Recoveries Stripe&apos;s own tools
-            would have gotten anyway are recorded and shown for free. Dispute evidence is drafted
-            automatically, but nothing reaches Stripe without a person&apos;s approval: they sign
-            off on each dispute, or turn on auto-submit themselves, and it is off by default.
+            When a payment fails, Foxhound retries the card and emails the customer on a schedule
+            set by why the payment failed. When a chargeback comes in, Foxhound drafts a response.
+            Nothing goes to the bank without your approval unless you turn on auto-submit.
           </p>
           <p>
-            Foxhound is run from Texas under US law. It installs as a Stripe App, runs on Cloudflare
-            Workers, and does not store card numbers.
+            Foxhound charges {RECOVERY_FEE} of what it recovers or wins and nothing otherwise. If
+            Stripe recovers a payment on its own, Foxhound shows it and never bills for it.
           </p>
           <p>
-            Questions, bug reports, or just curious how something works: reach out at{" "}
-            <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+            Foxhound is part of Foxing, a Texas LLC based in Texas, US. It runs on Cloudflare and
+            stores no card numbers.
+          </p>
+          <p>
+            If you have questions, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
           </p>
         </div>
       </div>
