@@ -90,7 +90,7 @@ export function generateWinbackEmail(
 ): Promise<EmailCopy> {
   return generateGuardedCopy(env, meter, {
     kind: "win-back email",
-    maxTokens: 1000,
+    maxTokens: 4000,
     prompt: buildWinbackPrompt(input),
     samples: input.voiceSamples ?? [],
     url: input.resubscribeUrl,

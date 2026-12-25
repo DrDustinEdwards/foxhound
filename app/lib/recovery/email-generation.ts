@@ -452,8 +452,8 @@ export async function generateGuardedCopy(
       meter,
       {
         model: MODEL_RECOVERY_EMAIL,
+        // The model always thinks, and thinking counts toward this cap.
         max_tokens: input.maxTokens,
-        thinking: { type: "disabled" },
         output_config: { effort: "low" },
         system: input.system,
         messages: [{ role: "user", content: input.prompt + instruction }],
@@ -484,7 +484,7 @@ export function generateDunningEmail(
   const prompts = buildPrompts(input);
   return generateGuardedCopy(env, meter, {
     kind: "recovery email",
-    maxTokens: 2000,
+    maxTokens: 4000,
     system: prompts.system,
     prompt: prompts.user,
     samples: input.merchant.voiceSamples ?? [],
