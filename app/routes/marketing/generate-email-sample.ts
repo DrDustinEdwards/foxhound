@@ -5,6 +5,8 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { isIpWithinRateLimit, isWithinRateLimit } from "~/lib/http/rate-limit";
 import {
   MARKETING_EMAIL_CATEGORIES,
+  sampleCompany,
+  samplePrice,
   type MarketingEmailCategory,
 } from "~/lib/marketing/email-sample";
 import { generateMarketingEmailSample } from "~/lib/marketing/home-email-sample.server";
@@ -55,7 +57,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!allowed) return data(UNAVAILABLE, { status: 429 });
 
   try {
-    const copy = await generateMarketingEmailSample(env, category);
+    // The visitor's company and price reach the prompt only as a cleaned name and a checked amount.
+    const copy = await generateMarketingEmailSample(
+      env,
+      category,
+      sampleCompany(String(form.get("company") ?? "")),
+      samplePrice(String(form.get("price") ?? "")),
+    );
     return data(copy);
   } catch (err) {
     console.error("marketing email sample generation failed", err);

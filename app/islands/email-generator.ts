@@ -9,6 +9,7 @@ import {
   generateEmailSample,
   isEmailCategory,
   type SampleMail,
+  WRITING_NOTE,
 } from "../lib/marketing/email-sample";
 
 export default function start(el: HTMLElement): void {
@@ -59,7 +60,9 @@ export default function start(el: HTMLElement): void {
     if (button.getAttribute("aria-busy") === "true") return;
     const mine = ++call;
     button.setAttribute("aria-busy", "true");
-    void generateEmailSample(chosen().type).then((mail) => {
+    text("note", WRITING_NOTE);
+    const { type, company, price } = chosen();
+    void generateEmailSample(type, company, price).then((mail) => {
       if (mine !== call) return;
       button.removeAttribute("aria-busy");
       if (mail) draw(mail, GENERATED_NOTE);

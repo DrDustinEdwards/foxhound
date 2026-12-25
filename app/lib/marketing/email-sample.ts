@@ -29,6 +29,23 @@ export interface SampleMail {
 
 export const SAMPLE_COMPANY = "Acme";
 export const SAMPLE_PRICE = "$29.00";
+export const WRITING_NOTE = "Writing…";
+
+/** A visitor's company as the page and the generation prompt may use it: a name's characters only, 40 at most, or the sample. */
+export function sampleCompany(input: string): string {
+  return (
+    input
+      .replace(/[^\p{L}\p{N} .,&'-]/gu, "")
+      .trim()
+      .slice(0, 40) || SAMPLE_COMPANY
+  );
+}
+
+/** A visitor's price the same way: a currency sign and an amount, or the sample. */
+export function samplePrice(input: string): string {
+  const price = input.trim();
+  return /^[$€£]?\d{1,6}([.,]\d{2})?$/.test(price) ? price : SAMPLE_PRICE;
+}
 export const EXAMPLE_NOTE = "A sample for a fictional customer.";
 export const GENERATED_NOTE = "Written by AI just now, for a fictional customer.";
 export const FAILED_NOTE = "That one didn't work. Try again.";
@@ -62,8 +79,8 @@ export function exampleMail(
   companyInput = "",
   priceInput = "",
 ): SampleMail {
-  const company = companyInput.trim() || SAMPLE_COMPANY;
-  const [subject, ...paragraphs] = EXAMPLES[category](company, priceInput.trim() || SAMPLE_PRICE);
+  const company = sampleCompany(companyInput);
+  const [subject, ...paragraphs] = EXAMPLES[category](company, samplePrice(priceInput));
   return {
     company,
     subject: subject!,
@@ -75,15 +92,18 @@ const GENERATE_ACTION = "/marketing/generate-email-sample";
 const UPDATE_URL = "{{update_url}}";
 
 /** Runs the generation route for a decline type. Anything but an email (the route's { error: true }, a network failure, a non-JSON
- *  body) is null, a failed generation. The email's update link becomes the page's button, placed after the paragraph that held it. */
+ *  body) is null, a failed generation. The email's update link becomes the page's button, placed after the paragraph that held it. The route writes for the same company
+ *  and price, cleaned the same way. */
 export async function generateEmailSample(
   category: MarketingEmailCategory,
+  company = "",
+  price = "",
 ): Promise<SampleMail | null> {
   let result: Partial<MarketingEmailCopy>;
   try {
     const response = await fetch(GENERATE_ACTION, {
       method: "POST",
-      body: new URLSearchParams({ category }),
+      body: new URLSearchParams({ category, company, price }),
     });
     result = (await response.json()) as Partial<MarketingEmailCopy>;
   } catch {
@@ -97,5 +117,5 @@ export async function generateEmailSample(
     if (paragraph.includes(UPDATE_URL)) parts.push(null);
   }
   if (!parts.includes(null)) parts.push(null);
-  return { company: SAMPLE_COMPANY, subject: result.subject, parts };
+  return { company: sampleCompany(company), subject: result.subject, parts };
 }
