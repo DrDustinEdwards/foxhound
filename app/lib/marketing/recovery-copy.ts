@@ -42,7 +42,7 @@ export const RECOVERY_HERO = {
   // Foxhound bills only the recoveries it attributes to its own action; Stripe-baseline recoveries are free (PRICING.md; app/lib/billing/billable-predicates.ts).
   headline: "Recover failed Stripe payments",
   sub: `Foxhound retries the card and sends AI-written emails for up to ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories run on ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} schedules. You pay only when Foxhound recovers a payment.`,
-  pricing: `${pct} of Foxhound-attributed recoveries · No monthly fee · Invoiced monthly`,
+  pricing: `${pct} of what Foxhound recovers · No monthly fee · Invoiced monthly`,
 };
 
 export const RECOVERY_STEPS = [
@@ -85,7 +85,7 @@ export const RECOVERY_BLOCKS = {
 
 export const RECOVERY_PRICING = {
   price: pct,
-  priceLabel: "of Foxhound-attributed recoveries, invoiced monthly",
+  priceLabel: "of what Foxhound recovers, invoiced monthly",
   points: ["No monthly fee", "Unlimited Stripe accounts at the same per-account rate"],
   included: [
     `Up to ${RECOVERY_SEQUENCE_DAYS}-day sequences across ${DECLINE_CATEGORY_COUNT} decline categories`,
