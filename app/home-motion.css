@@ -55,7 +55,7 @@
     @supports (animation-timeline: view()) {
       /* The three Stripe panels rise in as the section scrolls into view, one after another. */
       .fh-home-panels > .fh-home-panel {
-        animation: fh-rise linear both;
+        animation: fh-lift linear both;
         animation-timeline: view();
         animation-range: entry 0 entry 90px;
         &:nth-child(2) {
@@ -104,6 +104,12 @@
         scroll-snap-align: start;
         animation: none;
       }
+    }
+  }
+  /* The scroll-tied rise has no fade, for the reason the route stops have none. */
+  @keyframes fh-lift {
+    from {
+      translate: 0 12px;
     }
   }
   @keyframes fh-rise {

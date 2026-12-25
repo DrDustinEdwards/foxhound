@@ -197,9 +197,9 @@
       }
     }
   }
+  /* No fade: a stop that rests at the foot of the screen would sit half-faded, under the contrast it needs. */
   @keyframes fh-route-stop {
     from {
-      opacity: 0;
       translate: 0 8px;
     }
   }
