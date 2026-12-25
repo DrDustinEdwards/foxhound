@@ -72,55 +72,55 @@ export const AUDIT_META_DESCRIPTION =
 
 export const AUDIT_HERO = {
   headline: "Free audit of your Stripe account",
-  sub: `A full diagnostic across failed invoices, failed one-time payments, expiring cards, open disputes, and business health. AI summary. No signup, no credit card. Foxhound only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+  sub: `The audit reads failed invoices, failed one-time payments, expiring cards, open disputes, and business health. An AI summary explains the result. It needs no signup and no credit card. Foxhound only reads and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
   pricing: `Always free · No account required · Disconnects after ${AUDIT_GRANT_MINUTES} minutes`,
 };
 
 export const AUDIT_STEPS = [
   {
     title: "Authorize the audit",
-    body: `A short Stripe grant. Stripe asks for ${AUDIT_SCOPE_WORDS} access. During the audit Foxhound only reads and writes nothing. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. Takes 30 seconds.`,
+    body: `Stripe asks for ${AUDIT_SCOPE_WORDS} access. Foxhound only reads during the audit. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. The grant takes 30 seconds.`,
   },
   {
     title: "Foxhound runs the diagnostic",
     // Only the uncollectible-invoice and failed one-time payment reads are bounded by the lookback; open invoices, subscriptions and disputes are read whole
     // (app/lib/stripe/reads.ts), the dispute win rate is all time, expiring cards and business health are the account today.
-    body: `${AUDIT_SCOPE_COUNT_WORD} scopes read your account, going back ${AUDIT_LOOKBACK_DAYS} days for failed invoices and failed one-time payments: failed invoices, failed one-time payments, expiring cards, open disputes, and business health. AI generates a plain-English summary.`,
+    body: `Foxhound reads ${AUDIT_SCOPE_COUNT_WORD.toLowerCase()} scopes: failed invoices, failed one-time payments, expiring cards, open disputes, and business health. Failed invoices and failed one-time payments go back ${AUDIT_LOOKBACK_DAYS} days. AI writes a plain-English summary.`,
   },
   {
     title: "See your results",
-    body: "Results are immediate. Save them to your account for persistent history and monthly auto-run.",
+    body: "Results show at once. Save them to a Foxhound account to keep a history and run the audit monthly.",
   },
 ];
 
 export const AUDIT_BLOCKS = {
   scopes: {
     title: "What the audit reads",
-    body: "Failed invoices show what is unrecovered. Failed one-time payments show the checkout and other payments that failed with no invoice behind them. Expiring cards show MRR at risk before the failure happens. Open disputes show the amount at stake and historical win rates. Business health shows MRR, ARR, and voluntary vs involuntary churn rate.",
+    body: "Failed invoices show what is unrecovered. Failed one-time payments show the checkout and other payments that failed with no invoice behind them. Expiring cards show MRR at risk before the failure happens. Open disputes show the amount at stake and historical win rates. Business health shows MRR, ARR, active subscriptions, and churn rate.",
   },
   summary: {
     title: "AI summary",
     // The prompt asks for three sentences in a fixed plan and says nothing about a clean account; a static note stands in when
     // the model cannot answer (AUDIT_SUMMARY_FALLBACK).
-    body: `At the top of every audit result, an AI-generated ${summarySentences}-sentence interpretation: ${summaryPlan}. If the summary cannot be generated, a general note stands in its place.`,
+    body: `Every audit result opens with an AI summary of ${summarySentences} sentences: ${summaryPlan}. A general note stands in if the summary cannot be written.`,
   },
   history: {
     title: "Audit history",
     // An anonymous run is not saved; a signed-in run is saved only when the audited Stripe account is connected to the account.
-    body: `Without an account, results are not saved: they show while the ${AUDIT_GRANT_MINUTES}-minute session lasts. With a Foxhound account, every audit of your connected Stripe account saves permanently at /audit/dashboard. Enable monthly auto-run and Foxhound re-runs the diagnostic on the ${autoRunDay} of each month and emails you results.`,
+    body: `Results are not saved without an account. They show while the ${AUDIT_GRANT_MINUTES}-minute session lasts. A Foxhound account saves every audit of your connected Stripe account at /audit/dashboard. Turn on monthly auto-run and Foxhound runs the audit on the ${autoRunDay} of each month and emails you the results.`,
   },
 };
 
 export const AUDIT_PRICING = {
   price: "Free",
-  priceLabel: "Always. No strings.",
+  priceLabel: "Always free",
   points: [
     `${AUDIT_SCOPE_COUNT_WORD} diagnostic scopes: failed invoices, failed one-time payments, expiring cards, disputes, business health`,
     "AI-generated plain-English summary",
-    "No account required, results are not saved without one",
+    "No account required",
     "Persistent history with a Foxhound account",
     "Monthly auto-run with email delivery (toggle on in Settings)",
-    `Reads only and disconnects after ${AUDIT_GRANT_MINUTES} minutes, your billing configuration is never touched`,
+    `Reads only and disconnects after ${AUDIT_GRANT_MINUTES} minutes`,
   ],
 };
 
@@ -128,22 +128,22 @@ export const AUDIT_FAQS = [
   {
     question: "Does the audit require a Foxhound account?",
     answer:
-      "No. Connect your Stripe account at /audit and results appear immediately. No email, no signup, no credit card. If you want to save results and enable monthly auto-run, you can create a free account afterward.",
+      "No. Connect your Stripe account at /audit and results appear at once. The audit asks for no email and no credit card. You can create a free account afterward to save results and run the audit monthly.",
   },
   {
     question: "What Stripe access does the audit request?",
-    answer: `${AUDIT_ACCESS_ASK} The audit reads your invoices, payments, subscriptions, disputes, and customer data. It never modifies payment methods, subscription logic, or any other Stripe settings. ${AUDIT_ACCESS_PROMISE} You can also disconnect from your Stripe dashboard at any time.`,
+    answer: `${AUDIT_ACCESS_ASK} The audit reads your invoices, payments, subscriptions, disputes, and customer data. It changes nothing in Stripe. ${AUDIT_ACCESS_PROMISE} You can also disconnect from your Stripe Dashboard at any time.`,
   },
   {
     question: "How accurate is the recovery estimate?",
     // The baseline is read from the constant the results page uses; there is no platform rate.
-    answer: `It is an assumption, not a measurement. The estimate is ${AUDIT_RECOVERY_ESTIMATE_PCT}% of your unrecovered failed invoices and failed one-time payments. Foxhound does not yet have a recovery rate of its own to base it on, so your real result may be higher or lower. The other figures in the audit are what your account actually shows.`,
+    answer: `It is an assumption. The estimate is ${AUDIT_RECOVERY_ESTIMATE_PCT}% of your unrecovered failed invoices and failed one-time payments. Foxhound has no measured recovery rate of its own yet. Your real result may be higher or lower. The other figures in the audit come straight from your account.`,
   },
 ];
 
 export const AUDIT_BOTTOM_CTA = {
   title: "Run the audit on your Stripe account",
-  sub: "Free, reads only, 30 seconds.",
+  sub: "It is free and takes 30 seconds.",
 };
 
 /** The Plain English preview: an example summary in the prompt's plan. Each figure is a separate part so it can be set in
@@ -155,9 +155,9 @@ export const AUDIT_SUMMARY_EXAMPLE: Array<string | { figure: string }> = [
   { figure: "6" },
   " invoices in the last ",
   { figure: String(AUDIT_LOOKBACK_DAYS) },
-  " days. Foxhound recovers payments like these as they fail, with a sequence matched to the decline, and bills only on what it recovers. Three cards expire by the end of next month, representing ",
+  " days. Foxhound recovers payments like these as they fail and bills only on what it recovers. Three cards expire by the end of next month. That puts ",
   { figure: "$297/mo" },
-  " in MRR at risk.",
+  " of MRR at risk.",
 ];
 
 /** The Track over time preview: three example runs, dated on the day the monthly audit fires. */

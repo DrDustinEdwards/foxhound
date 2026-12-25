@@ -5,7 +5,7 @@ import {
   HEALTH_SIGNAL_LABELS,
   type HealthSignal,
 } from "~/lib/intelligence/risk";
-import { countWord, DECLINE_CATEGORY_COUNT } from "~/lib/marketing/decline-categories";
+import { countWord } from "~/lib/marketing/decline-categories";
 import { INTELLIGENCE_FREE_SENTENCE } from "~/lib/marketing/pricing-copy";
 import { INTELLIGENCE_WINBACK_SENTENCE } from "~/lib/marketing/winback-copy";
 import { listText } from "capsomer/behavior/hooks";
@@ -41,12 +41,12 @@ const signalsExplained = listText(
 );
 
 export const INTELLIGENCE_META_DESCRIPTION =
-  "Customer health scoring, churn prediction, and MRR trend analysis for Stripe merchants. Free.";
+  "Churn risk scores and MRR trends for your Stripe customers. Free on every Foxhound account.";
 
 export const INTELLIGENCE_HERO = {
   headline: "Churn risk scores for your Stripe customers",
   // The signals are risk.ts's and the rules produce four actions; the price is free and the pricing line says so.
-  sub: `0-100 health scores per customer, derived from ${signalList}. Four recommended actions. Daily MRR tracking with NRR and churn rate trends.`,
+  sub: `Each customer gets a health score from 0 to 100. The score comes from ${signalList}. Foxhound recommends one of four actions. MRR, NRR, and churn rate update daily.`,
   pricing: "Free · No subscription · Account-wide",
 };
 
@@ -55,17 +55,17 @@ export const INTELLIGENCE_STEPS = [
     title: "Intelligence scores every customer nightly",
     // Foxhound's signals are risk.ts's, a sync reads up to INTELLIGENCE_MAX_CUSTOMERS_SCANNED customers, and the narrative
     // assesses the INTELLIGENCE_NARRATIVE_TOP_N most at risk (narrativeFactsFor), from a template, not a model (narrative.ts).
-    body: `${signalCount} signals, ${signalList}, combine into a 0-100 health score for every customer Foxhound reads from Stripe, up to ${customerCap} per account. Each night a plain-English assessment is written for each of the ${INTELLIGENCE_NARRATIVE_TOP_N} most at-risk customers, from the signals that moved its score.`,
+    body: `${signalCount} signals combine into a health score from 0 to 100: ${signalList}. Every customer Foxhound reads from Stripe gets one, up to ${customerCap} per account. Each night Foxhound writes a plain-English assessment for the ${INTELLIGENCE_NARRATIVE_TOP_N} customers most at risk.`,
   },
   {
     // Four actions are recommend.ts's; the two that ask for you are the Recommendations page's sections (app/routes/app/intelligence/recommendations.tsx).
-    title: "Four recommended actions surface",
-    body: "Personal outreach for high-value customers showing risk. Continue automated where the automated flow is enough, with high-value customers flagged to watch closely. Each recommendation is actionable.",
+    title: "Foxhound recommends one of four actions",
+    body: "Personal outreach is recommended for a high-value customer showing risk. Other customers stay on the automated flow. High-value customers are flagged to watch closely.",
   },
   {
     // intelligence-sync runs daily, and the dashboard sums movement by week.
     title: "MRR data updates daily",
-    body: "New, expansion, reactivation, contraction, and churn MRR tracked week by week. NRR and GRR computed from Stripe subscription data. No manual data entry.",
+    body: "Foxhound tracks new, expansion, reactivation, contraction, and churn MRR week by week. NRR and GRR come from your Stripe subscription data. You enter nothing by hand.",
   },
 ];
 
@@ -77,17 +77,17 @@ export function intelligenceBlocks(activeCustomers: string) {
     dashboard: {
       title: "MRR trends and plan breakdown",
       // The narrative is on the dashboard, not the weekly digest; no plan is named because a merchant's plans are their own.
-      body: `MRR tracked across ${activeCustomers} active customers. Per-plan breakdown with bar proportions. Monthly narrative summarizing what happened and what to watch, on the dashboard. Day-over-day MRR delta shown on every load.`,
+      body: `MRR is tracked across ${activeCustomers} active customers and broken down by plan. A monthly narrative on the dashboard says what happened and what to watch. The change in MRR since yesterday shows on every load.`,
     },
     score: {
       // The score ranks; the recommended action comes from the recommend.ts rules, not from the score.
       title: "Customer health scores",
       // On the customer page each signal that moved the score is listed with its points (customer.tsx).
-      body: `The health score is derived from ${signalCount.toLowerCase()} independent signals: ${signalList}. The score is not a black box, every signal that moved it is shown separately. Customers sorted by health score ascending so worst-health customers surface first.`,
+      body: `The health score comes from ${signalCount.toLowerCase()} signals: ${signalList}. Every signal that moved the score is shown with its points. Customers are sorted with the lowest score first.`,
     },
     churn: {
       title: "At-risk MRR by health band",
-      body: "The Churn page distributes your MRR across three health bands, high risk, medium, and healthy. High-risk customers are sorted by MRR contribution descending so your highest-value at-risk customers surface first.",
+      body: "The Churn page splits your MRR across three health bands. High-risk customers are sorted by MRR with the largest first.",
     },
   };
 }
@@ -96,8 +96,8 @@ export const INTELLIGENCE_PRICING = {
   price: "Free",
   priceLabel: INTELLIGENCE_FREE_SENTENCE,
   points: [
-    `Health scores for every Stripe customer, up to ${customerCap} per account, updated nightly`,
-    "Four recommendation types, actionable, not just labels",
+    `Nightly health scores for up to ${customerCap} customers per account`,
+    "Four recommended actions",
     `Nightly plain-English assessment for the ${INTELLIGENCE_NARRATIVE_TOP_N} most at-risk customers`,
     // GRR is computed but drawn nowhere, so it is not ticked.
     "Daily MRR snapshots with NRR and movement waterfall",
@@ -113,19 +113,19 @@ export const INTELLIGENCE_FAQS = [
   {
     question: "How is the health score calculated?",
     // Risk.ts's signals and baseline are the score; each factor that moved it is listed on the customer page with its points.
-    answer: `${signalCount} signals move the 0-100 score up or down from a baseline of ${HEALTH_SCORE_BASELINE}: ${signalsExplained}. Each signal that moved the score is shown separately, with its points, on the customer detail page.`,
+    answer: `${signalCount} signals move the score up or down from a baseline of ${HEALTH_SCORE_BASELINE}: ${signalsExplained}. The customer page shows each signal that moved the score and its points.`,
   },
   {
     question: "Does Intelligence affect my Recovery sequences?",
     // Foxhound has no deprioritize delay and computes no dispute triage: failed-payment RECOVERY_SCHEDULES are keyed on decline
     // category alone. It does keep the win-back gate (process.ts resolveWinbackStep1Offset), which delays win-back step 1 for
     // every customer not flagged winback_priority, so the answer says so (winback-copy.ts).
-    answer: `Not for failed payments. Retries and recovery emails follow the decline category alone, one schedule for each of the ${countWord(DECLINE_CATEGORY_COUNT).toLowerCase()} decline categories, the same for every customer, and Intelligence scores no dispute. One timing does change. ${INTELLIGENCE_WINBACK_SENTENCE}`,
+    answer: `Not for failed payments. Retries and recovery emails follow the decline category alone. Intelligence scores no dispute. One timing does change. ${INTELLIGENCE_WINBACK_SENTENCE}`,
   },
   {
     question: "What is the difference between Intelligence and the free Audit?",
     answer:
-      "The Audit is a one-time diagnostic snapshot of your Stripe account. Intelligence is a continuous nightly scoring system that tracks customer health over time, surfaces actionable recommendations, and tracks MRR trends. The Audit is a starting point. Intelligence is an ongoing operational layer.",
+      "The Audit is a one-time snapshot of your Stripe account. Intelligence runs every night. It tracks customer health and MRR over time.",
   },
 ];
 
