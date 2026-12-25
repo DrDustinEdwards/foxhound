@@ -4,7 +4,7 @@ import { type HeaderAccount, type LinkProps } from "capsomer/react/site-header";
 
 import "~/site-header.css";
 import { PLATFORM_LINKS } from "~/lib/nav/manifest";
-import { THEME_COOKIE, type Theme } from "~/lib/theme";
+import { DEFAULT_THEME, THEME_COOKIE, type Theme } from "~/lib/theme";
 
 // What the public site, the merchant app and the admin share in Capsomer's site header (capsomer/react/site-header): the wordmark, the link renderer, the avatar menu, and where the theme button saves a choice.
 
@@ -98,9 +98,9 @@ export function merchantAccountMenu({
   };
 }
 
-/** The theme as Foxhound keeps it. The server resolves it (an account's stored choice, else this device's cookie) and <html data-theme> carries it from the first byte; with no choice (null) the attribute is left off and the page follows the system. Capsomer's theme button copies that answer into this browser's memory before it reads it, and saves every switch where Foxhound keeps it: an authenticated merchant's to accounts.theme through /api/theme, so it follows them across devices, anyone else's to the fh_theme cookie. Fire and forget: the page has already switched, so a failed write must not switch it back; the next request reconciles. Spread onto SiteHeader or AdminShell. */
+/** The theme as Foxhound keeps it. The server resolves it (an account's stored choice, else this device's cookie) and <html data-theme> carries it from the first byte; with no choice (null) the page is dark and the button starts there. Capsomer's theme button copies that answer into this browser's memory before it reads it, and saves every switch where Foxhound keeps it: an authenticated merchant's to accounts.theme through /api/theme, so it follows them across devices, anyone else's to the fh_theme cookie. Fire and forget: the page has already switched, so a failed write must not switch it back; the next request reconciles. Spread onto SiteHeader or AdminShell. */
 export function themeMemory(save: "account" | "cookie", initial: Theme | null) {
-  const themeInitial = initial ?? undefined;
+  const themeInitial = initial ?? DEFAULT_THEME;
   return save === "account"
     ? { themeInitial, onThemeSave: saveAccountTheme }
     : { themeInitial, themeCookie: THEME_COOKIE };
