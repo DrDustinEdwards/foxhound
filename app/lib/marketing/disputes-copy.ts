@@ -85,6 +85,6 @@ export const DISPUTES_FAQS = [
 ];
 
 export const DISPUTES_BOTTOM_CTA = {
-  title: "Stop losing disputes to missed deadlines.",
+  title: "Stop losing disputes to missed deadlines",
   sub: `Install Foxhound. It starts building evidence on every new dispute. It needs read and write access to Stripe. You pay ${pct} only when you win.`,
 };

@@ -5,6 +5,7 @@ import {
   CustomerTablePreview,
   DashboardPreview,
 } from "~/components/intelligence-previews";
+import { SamplePicture } from "~/components/home-parts";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
 import {
   INTELLIGENCE_BOTTOM_CTA,
@@ -39,7 +40,11 @@ export default function IntelligenceProductPage({ loaderData }: Route.ComponentP
       spoke="intelligence"
       hero={INTELLIGENCE_HERO}
       steps={INTELLIGENCE_STEPS}
-      picture={<ChurnBandsPreview preview={preview} />}
+      picture={
+        <SamplePicture>
+          <ChurnBandsPreview preview={preview} />
+        </SamplePicture>
+      }
       blocks={[
         { ...dashboard, ui: <DashboardPreview preview={preview} /> },
         { ...score, ui: <CustomerTablePreview preview={preview} />, lifted: true },

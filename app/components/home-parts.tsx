@@ -152,6 +152,16 @@ function PanelLine({ status, where }: { status: string; where: string }) {
   );
 }
 
+/** One of the product's own screens as a picture, captioned as sample data like the app's panels. */
+export function SamplePicture({ children }: { children: React.ReactNode }) {
+  return (
+    <figure className="fh-sample">
+      {children}
+      <figcaption className="fh-caption fh-quiet">Sample data</figcaption>
+    </figure>
+  );
+}
+
 /** The app's panel on an invoice with a failed payment. */
 export function InvoicePanel({ caption = "On an invoice with a failed payment" }) {
   return (

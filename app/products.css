@@ -73,6 +73,22 @@
     }
   }
   @media (width < 40rem) {
+    /* The two money columns stack there, so a wrapped label cannot knock their rows out of line. */
+    .fh-recprev-grid-2 {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-5);
+    }
+    .fh-recprev-block-5 {
+      border-right: 0;
+      border-bottom: var(--line-w) solid var(--line);
+      padding: 0 0 var(--space-5);
+    }
+    .fh-recprev-block-6 {
+      padding-left: 0;
+    }
+    .fh-product-band .fh-recprev-list-2 > li:nth-child(n + 5) {
+      display: none;
+    }
     /* Four sample rows are enough there, and a stacked figure reads from the left like its neighbors. */
     .fh-product-band .cap-table > tbody > tr:nth-child(n + 5) {
       display: none;

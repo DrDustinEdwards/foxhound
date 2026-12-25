@@ -154,9 +154,7 @@ export function ChurnBandsPreview({ preview }: { preview: IntelligencePreview })
                   <Pill tone={METER_TONE[b.band]}>{BAND_LABEL[b.band]}</Pill>
                 </p>
                 <p className="fh-mono fh-title fh-medium cap-num fh-text">{b.customerCount}</p>
-                <p className="fh-mt-1 fh-mono fh-small fh-soft fh-nowrap">
-                  {b.mrr}/mo{b.band === "at_risk" ? " at risk" : ""}
-                </p>
+                <p className="fh-mt-1 fh-mono fh-small fh-soft">{b.mrr}/mo</p>
               </div>
             </div>
           </li>

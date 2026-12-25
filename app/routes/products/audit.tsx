@@ -1,6 +1,7 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
 import { AISummaryPreview, AuditHistoryPreview, AuditScopeCard } from "~/components/audit-previews";
+import { SamplePicture } from "~/components/home-parts";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
 import {
   AUDIT_BLOCKS,
@@ -32,9 +33,11 @@ export default function AuditProductPage() {
       hero={AUDIT_HERO}
       steps={AUDIT_STEPS}
       picture={
-        <div className="cap-panel">
-          <AISummaryPreview />
-        </div>
+        <SamplePicture>
+          <div className="cap-panel">
+            <AISummaryPreview />
+          </div>
+        </SamplePicture>
       }
       blocks={[
         { ...AUDIT_BLOCKS.scopes, ui: <AuditScopeCard /> },

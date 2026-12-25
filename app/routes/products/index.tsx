@@ -5,7 +5,7 @@ import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import "capsomer/button.css";
 
 import { AISummaryPreview } from "~/components/audit-previews";
-import { DisputePanel, H2, InvoicePanel } from "~/components/home-parts";
+import { DisputePanel, H2, InvoicePanel, SamplePicture } from "~/components/home-parts";
 import { ChurnBandsPreview } from "~/components/intelligence-previews";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { intelligencePreviewLoader } from "~/lib/marketing/intelligence-preview.server";
@@ -38,13 +38,19 @@ export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) 
   // Each product beside a picture of it: the app's panel in Stripe, or the product's own screen.
   const pictures: Record<ProductKey, React.ReactNode> = {
     audit: (
-      <div className="cap-panel">
-        <AISummaryPreview />
-      </div>
+      <SamplePicture>
+        <div className="cap-panel">
+          <AISummaryPreview />
+        </div>
+      </SamplePicture>
     ),
     recovery: <InvoicePanel caption="Sample data" />,
     disputes: <DisputePanel caption="Sample data" />,
-    intelligence: <ChurnBandsPreview preview={loaderData.preview} />,
+    intelligence: (
+      <SamplePicture>
+        <ChurnBandsPreview preview={loaderData.preview} />
+      </SamplePicture>
+    ),
   };
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
