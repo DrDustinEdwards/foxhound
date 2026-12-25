@@ -373,4 +373,70 @@
   .fh-calc-foot {
     margin-top: var(--space-6);
   }
+  /* The sample email: its controls, then the message as an inbox shows it, then the note and the AI button. */
+  .fh-mail {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .fh-mail > form {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .fh-mail-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .fh-mail-msg {
+    display: grid;
+    gap: var(--space-4);
+    border: var(--line-w) solid var(--line-strong);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    padding: var(--space-5);
+    & > header {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      border-bottom: var(--line-w) solid var(--line);
+      padding-bottom: var(--space-4);
+    }
+    & p,
+    & h3 {
+      margin: 0;
+    }
+  }
+  .fh-mail-avatar {
+    display: grid;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border-radius: var(--radius-full);
+    background: var(--header-brand);
+    color: var(--header-brand-fg);
+    font-weight: var(--weight-semibold);
+  }
+  .fh-mail-body {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: start;
+    color: var(--text);
+    white-space: pre-line;
+  }
+  .fh-mail-button {
+    border-radius: var(--radius-s-5);
+    background: var(--text);
+    padding: var(--space-3) var(--space-5);
+    color: var(--ground);
+  }
+  .fh-mail-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    & > p {
+      margin: 0;
+    }
+  }
 }
