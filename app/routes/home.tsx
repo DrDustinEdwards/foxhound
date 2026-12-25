@@ -16,7 +16,7 @@ import { HeroPanel } from "~/components/hero-panel";
 import { PaymentLine, ScheduleChart } from "~/components/route-lines";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
 import { getDb } from "~/db";
-import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { AUDIT_LOOKBACK_DAYS, STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { getFeaturedPost, listLivePosts } from "~/lib/blog/queries.server";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { turnstileSiteKey } from "@dustinedwards/site-runtime/turnstile";
@@ -117,20 +117,26 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               </>
             }
             actions={
-              <div className="fh-density" data-density="comfortable">
-                <ButtonLink
-                  href={STRIPE_APP_LISTING_URL}
-                  away
-                  className="fh-semibold"
-                  variant="primary"
-                  size="lg"
-                >
-                  Install from Stripe
-                </ButtonLink>
-                <ButtonLink to="/audit" variant="secondary" size="lg">
-                  Free failed-payment audit
-                </ButtonLink>
-              </div>
+              <>
+                <div className="fh-density" data-density="comfortable">
+                  <ButtonLink
+                    href={STRIPE_APP_LISTING_URL}
+                    away
+                    className="fh-semibold"
+                    variant="primary"
+                    size="lg"
+                  >
+                    Install from Stripe
+                  </ButtonLink>
+                  <ButtonLink to="/audit" variant="secondary" size="lg">
+                    Free failed-payment audit
+                  </ButtonLink>
+                </div>
+                <p className="fh-home-audit fh-small fh-soft">
+                  The free audit shows what failed in your last {AUDIT_LOOKBACK_DAYS} days. It needs
+                  no Foxhound account.
+                </p>
+              </>
             }
             aside={<HeroPanel />}
           />
@@ -171,7 +177,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <h2 className={`fh-mb-6 ${H2}`}>Recovery schedules</h2>
           <ScheduleChart />
           <p className="fh-home-note fh-copy fh-soft">
-            Every Stripe decline code falls into one of these kinds.{" "}
+            Every Stripe decline code fits one of these six schedules.{" "}
             <Link to="/decline-codes">Look up a decline code</Link>.
           </p>
         </div>
@@ -200,7 +206,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="fh-home-band-2">
         <div className="fh-mk-wrap">
           <RecoveryCalculator
-            heading={<h2 className={`fh-mb-7 ${H2}`}>What you would get back</h2>}
+            heading={<h2 className={`fh-mb-7 ${H2}`}>Estimate your monthly recovery</h2>}
           />
         </div>
       </section>

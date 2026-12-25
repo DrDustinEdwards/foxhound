@@ -35,7 +35,7 @@ const WHY: Record<DeclineCategory, string> = {
   network: "Retried twice before any email.",
   expired: "Emails go first. A retry fails until the card changes.",
   fraud: "Never retried. The emails ask the customer to act.",
-  revoked: "One email.",
+  revoked: "One email. The customer told the bank to stop the charges.",
   unknown: "No retry on a code Foxhound has not classified.",
 };
 

@@ -31,6 +31,7 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
   const {
     failedRevenue,
     stripeRecovers,
+    remaining,
     foxhoundRecovers,
     stillUnpaid,
     foxhoundFee,
@@ -87,7 +88,12 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
         />
         <Slider
           id="recovery-share-slider"
-          label="Of the rest, Foxhound recovers"
+          label={
+            <span className="fh-calc-long">
+              Share of the remaining <span data-calc="remaining">{fmt(remaining)}</span> that
+              Foxhound recovers
+            </span>
+          }
           min={0}
           max={100}
           step={1}
@@ -103,9 +109,9 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
           <span data-calc="netGainAnnual">{fmt(netGainAnnual)}</span> a year
         </p>
         <p className="fh-copy fh-text">
-          You keep <span data-calc="netGain">{fmt(netGain)}</span> a month after the{" "}
-          {RECOVERY_FEE_BPS / 100}% Foxhound fee of{" "}
-          <span data-calc="foxhoundFee">{fmt(foxhoundFee)}</span>.
+          Foxhound recovers <span data-calc="foxhoundRecovers">{fmt(foxhoundRecovers)}</span> a
+          month. You keep <span data-calc="netGain">{fmt(netGain)}</span> a month after the{" "}
+          <span data-calc="foxhoundFee">{fmt(foxhoundFee)}</span> fee.
         </p>
         <p className="fh-calc-of fh-label">
           Of <span data-calc="failedRevenue">{fmt(failedRevenue)}</span> in failed payments a month
@@ -117,7 +123,7 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
         </div>
         <dl className="fh-calc-parts">
           <Part part="stripe" name="stripeRecovers" value={fmt(stripeRecovers)}>
-            Stripe recovery tools recover
+            Stripe recovery tools recover ({STRIPE_RECOVERY_RATE_PERCENT}%)
           </Part>
           <Part part="foxhound" name="foxhoundRecovers" value={fmt(foxhoundRecovers)}>
             Foxhound recovers
@@ -146,7 +152,7 @@ function Slider({
   ...range
 }: {
   id: string;
-  label: string;
+  label: ReactNode;
   min: number;
   max: number;
   step: number;

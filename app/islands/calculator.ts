@@ -12,8 +12,7 @@ export default function start(
   const recovery = slider("recovery-share-slider");
   if (!mrr || !failure || !recovery) return;
   const set = (name: string, text: string) => {
-    const out = el.querySelector(`[data-calc="${name}"]`);
-    if (out) out.textContent = text;
+    for (const out of el.querySelectorAll(`[data-calc="${name}"]`)) out.textContent = text;
   };
   const grow = (part: string, amount: number) =>
     el
@@ -45,6 +44,7 @@ export default function start(
     sync(recovery, `${values.recoveryShare}%`);
     set("failedRevenue", fmt(f.failedRevenue));
     set("stripeRecovers", fmt(f.stripeRecovers));
+    set("remaining", fmt(f.remaining));
     set("foxhoundRecovers", fmt(f.foxhoundRecovers));
     set("stillUnpaid", fmt(f.stillUnpaid));
     set("foxhoundFee", fmt(f.foxhoundFee));

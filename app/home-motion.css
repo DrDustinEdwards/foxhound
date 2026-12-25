@@ -147,3 +147,10 @@
     }
   }
 }
+
+@layer site {
+  /* A long slider label wraps inside its own space and leaves the value on the first line. */
+  .fh-calc-long {
+    flex: 1;
+  }
+}

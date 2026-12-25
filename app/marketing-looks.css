@@ -106,7 +106,17 @@
 }
 @media (min-width: 640px) {
   .fh-home-hero .cap-hero-actions {
-    grid-auto-flow: column;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* The line under the two buttons takes their row width and adds none of its own. */
+.fh-home-audit {
+  inline-size: 0;
+  min-inline-size: 100%;
+}
+@media (min-width: 640px) {
+  .fh-home-audit {
+    grid-column: 1 / -1;
   }
 }
 .fh-home-hero .cap-hero-aside {
