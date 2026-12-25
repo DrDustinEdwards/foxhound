@@ -106,13 +106,16 @@ export function HomeBlogStrip({
 }
 
 /** The app's panel as the Stripe Dashboard frames it, drawn with sample data: the brand bar, the panel's own lines, a caption. */
-function StripePanel({
+export function StripePanel({
   title = "Foxhound",
   caption,
+  below,
   children,
 }: {
   title?: string;
   caption: string;
+  /** Drawn under the panel's box, above its caption. */
+  below?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -124,6 +127,7 @@ function StripePanel({
         </div>
         <div className="fh-home-panel-body">{children}</div>
       </div>
+      {below}
       <figcaption className="fh-caption fh-quiet">{caption}</figcaption>
     </figure>
   );
@@ -131,12 +135,6 @@ function StripePanel({
 
 // The home panel's four figures, labeled as stripe-app/src/components/Summary.tsx labels them. The sample values are the
 // hero queue's own end state: two payments recovered, one still in recovery.
-const PANEL_FIGURES: { label: string; value: string; note?: string }[] = [
-  { label: "Recovered this month", value: "$478.00" },
-  { label: "Recovery rate", value: "67%" },
-  { label: "At risk now", value: "$599.00", note: "1 payment in recovery" },
-  { label: "Open disputes", value: "1" },
-];
 
 // The invoice panel's steps, worded as app/lib/stripe-app/objects.server.ts (panelStep) words them: the soft decline's first three steps.
 const PANEL_STEPS = [
@@ -146,6 +144,17 @@ const PANEL_STEPS = [
 ];
 
 /** Where the app shows in Stripe: three of its panels drawn side by side, worded as stripe-app/src words the real ones. */
+/** One failed payment as the app's panels write it: what failed and where it stands, its kind, then its progress. */
+function PanelLine({ status, where }: { status: string; where: string }) {
+  return (
+    <div>
+      <p className="fh-small fh-medium fh-text">$149.00 failed on {status}</p>
+      <p className="fh-small fh-soft">Subscription or invoice</p>
+      <p className="fh-small fh-soft">{where}</p>
+    </div>
+  );
+}
+
 export function HomeInsideStripe() {
   return (
     <section className="fh-mk-band-short">
@@ -155,23 +164,19 @@ export function HomeInsideStripe() {
           Foxhound adds a panel to the Stripe pages you already use. These three show sample data.
         </p>
         <div className="fh-home-panels">
-          <StripePanel caption="On your Stripe home page">
-            <dl className="fh-home-panel-figures">
-              {PANEL_FIGURES.map((f) => (
-                <div key={f.label}>
-                  <dt className="fh-small fh-soft">{f.label}</dt>
-                  <dd className="fh-body fh-semibold fh-text">{f.value}</dd>
-                  {f.note ? <dd className="fh-small fh-soft">{f.note}</dd> : null}
-                </div>
-              ))}
-            </dl>
+          <StripePanel caption="On a customer's page">
+            <p className="fh-body fh-semibold fh-text">Failed payments</p>
+            <PanelLine
+              status="Dec 12, 2026: Active"
+              where="2 steps of 8 sent; next on Dec 14, 2026"
+            />
+            <PanelLine status="Sep 12, 2026: Recovered" where="Recovered $149.00 on Sep 14, 2026" />
           </StripePanel>
           <StripePanel title="Foxhound recovery" caption="On an invoice with a failed payment">
-            <div>
-              <p className="fh-small fh-medium fh-text">$149.00 failed on Dec 12, 2026: Active</p>
-              <p className="fh-small fh-soft">Subscription or invoice</p>
-              <p className="fh-small fh-soft">2 steps of 8 sent; next on Dec 14, 2026</p>
-            </div>
+            <PanelLine
+              status="Dec 12, 2026: Active"
+              where="2 steps of 8 sent; next on Dec 14, 2026"
+            />
             <div>
               <p className="fh-mb-2 fh-body fh-semibold fh-text">Steps</p>
               <ul role="list" className="fh-home-panel-steps fh-small">

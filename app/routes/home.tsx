@@ -12,7 +12,7 @@ import { Hero } from "capsomer/react/hero";
 import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
 import { CTA_BUTTON } from "~/components/marketing-card";
-import { RecoveryQueueDemo } from "~/components/recovery-queue-demo";
+import { HeroPanel } from "~/components/hero-panel";
 import { PaymentLine, ScheduleChart } from "~/components/route-lines";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
 import { getDb } from "~/db";
@@ -128,7 +128,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 </ButtonLink>
               </div>
             }
-            aside={<RecoveryQueueDemo />}
+            aside={<HeroPanel />}
           />
         </div>
       </div>
