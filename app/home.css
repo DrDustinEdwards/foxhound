@@ -259,24 +259,33 @@
   }
 
   /* Where the app shows in Stripe: a place name beside what its panel shows. */
-  .fh-home-inside-row {
+  /* The app's panels side by side when there is room, each at its own height; stacked on a phone. */
+  .fh-home-panels,
+  .fh-home-three {
     display: grid;
-    gap: var(--space-8);
-    align-items: center;
-    justify-items: center;
+    gap: var(--space-7);
+    align-items: start;
   }
   @media (width >= 60rem) {
-    .fh-home-inside-row {
-      grid-template-columns: 20rem minmax(0, 34rem);
-      justify-content: center;
-      gap: var(--space-9);
+    .fh-home-panels,
+    .fh-home-three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   /* The app's panel as the Stripe Dashboard frames it: a brand bar, then the panel's own lines. */
   .fh-home-panel {
     width: 100%;
-    max-width: 20rem;
+    max-width: 24rem;
     margin: 0;
+  }
+  .fh-home-panel-steps {
+    display: grid;
+    gap: var(--space-2);
+    & > li {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-3);
+    }
   }
   .fh-home-panel-box {
     overflow: hidden;
@@ -307,12 +316,6 @@
   .fh-home-panel figcaption {
     margin-top: var(--space-2);
     text-align: center;
-  }
-  /* The Stripe section reads text first: the same two columns the other way round. */
-  @media (width >= 60rem) {
-    .fh-home-inside-flip {
-      grid-template-columns: minmax(0, 34rem) 20rem;
-    }
   }
   .fh-home-panel-figures {
     display: grid;
