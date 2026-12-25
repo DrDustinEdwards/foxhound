@@ -138,6 +138,15 @@
     .fh-home-how {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
+    .fh-home-how-flip {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+  }
+  /* The flipped row still reads heading first on a phone. */
+  @media (width < 60rem) {
+    .fh-home-how-flip > :first-child {
+      order: 1;
+    }
   }
   .fh-home-how-steps {
     display: grid;
@@ -260,8 +269,7 @@
 
   /* Where the app shows in Stripe: a place name beside what its panel shows. */
   /* The app's panels side by side when there is room, each at its own height; stacked on a phone. */
-  .fh-home-panels,
-  .fh-home-three {
+  .fh-home-panels {
     display: grid;
     gap: var(--space-7);
   }
@@ -270,8 +278,7 @@
     grid-template-rows: 1fr auto;
   }
   @media (width >= 60rem) {
-    .fh-home-panels,
-    .fh-home-three {
+    .fh-home-panels {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }

@@ -19,6 +19,9 @@
   .fh-route [data-decline="revoked"] {
     --decline: var(--pink);
   }
+  .fh-route[data-dispute] {
+    --decline: var(--header-brand);
+  }
   .fh-decline {
     display: inline-flex;
     align-items: center;
