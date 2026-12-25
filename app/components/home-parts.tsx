@@ -158,7 +158,7 @@ export function HomeInsideStripe() {
         <h2 className={`fh-mb-3 ${H2}`}>Inside your Stripe Dashboard</h2>
         <p className="fh-mb-7 fh-copy fh-soft">Sample data</p>
         <div className="fh-home-panels">
-          <StripePanel caption="On a customer's page">
+          <StripePanel caption="On the customer page">
             <p className="fh-body fh-semibold fh-text">Failed payments</p>
             <PanelLine
               status="Dec 12, 2026: Active"
@@ -205,8 +205,8 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
     title: "Foxhound drafts the response",
     body: (
       <>
-        Foxhound <Link to="/product/disputes">builds the evidence</Link> from the payment&apos;s
-        history and Stripe&apos;s own signals.
+        Foxhound <Link to="/product/disputes">builds the evidence</Link> from the payment history
+        and the signals Stripe records.
       </>
     ),
   },
