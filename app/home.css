@@ -19,43 +19,6 @@
     display: flex;
     justify-content: center;
   }
-  .fh-calc-block {
-    --gap: var(--space-6);
-    --pad-card: var(--space-6);
-  }
-  @media (width >= 40rem) {
-    .fh-calc-block {
-      --gap: var(--space-7);
-      --pad-card: var(--space-7);
-    }
-  }
-  .fh-calc-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: var(--space-4);
-  }
-  .fh-calc-text {
-    margin-top: var(--space-1);
-  }
-  .fh-calc-link {
-    width: 100%;
-    padding-inline: var(--space-6);
-    --cap-btn-h: 3rem;
-  }
-  @media (width >= 40rem) {
-    .fh-calc-link {
-      width: auto;
-      min-width: 280px;
-    }
-  }
-  .fh-calc-row-2 {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: var(--line-w) solid var(--border-sub);
-    padding-block: var(--space-4);
-  }
   .fh-queue-block {
     padding: var(--space-3-5) var(--space-4);
   }
@@ -345,21 +308,6 @@
   .fh-home-note {
     margin: var(--space-6) 0 0;
   }
-  .fh-home-wrap-calc {
-    margin-inline: auto;
-    max-width: 600px;
-  }
-  @media (width >= 64rem) {
-    .fh-home-wrap-calc {
-      max-width: 60rem;
-    }
-    .fh-calc-cols {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-      gap: var(--space-9);
-      align-items: start;
-    }
-  }
   .fh-home-closing-links {
     display: flex;
     flex-wrap: wrap;
@@ -370,8 +318,62 @@
   .fh-queue-legend {
     margin-top: var(--space-2);
   }
-  .fh-calc-foot {
-    margin-top: var(--space-6);
+  /* The calculator: the answer large, then one bar splitting the failed payments three ways. */
+  .fh-calc {
+    align-items: start;
+  }
+  .fh-calc-answer {
+    margin: 0 0 var(--space-2);
+    font-size: calc(var(--title-1) * 1.5);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+    font-variant-numeric: tabular-nums;
+  }
+  .fh-calc-of {
+    margin: var(--space-7) 0 var(--space-3);
+  }
+  .fh-calc-bar {
+    display: flex;
+    block-size: var(--space-6);
+    overflow: hidden;
+    border-radius: var(--radius-s);
+  }
+  .fh-calc-bar > span {
+    flex-basis: 0;
+  }
+  [data-calc-part="stripe"] {
+    background: var(--dim);
+  }
+  [data-calc-part="foxhound"] {
+    background: var(--ok);
+  }
+  [data-calc-part="unpaid"] {
+    background: var(--border-sub);
+  }
+  .fh-calc-parts {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .fh-calc-parts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+  .fh-calc-parts dd {
+    margin: 0;
+    font-weight: var(--weight-medium);
+  }
+  .fh-calc-swatch {
+    display: inline-block;
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+    margin-inline-end: var(--space-2);
+    border-radius: var(--radius-hair);
+  }
+  .fh-calc-note {
+    margin: var(--space-6) 0 var(--space-5);
   }
   /* The sample email: its controls, then the message as an inbox shows it, then the note and the AI button. */
   .fh-mail {

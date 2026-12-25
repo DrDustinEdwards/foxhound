@@ -15,6 +15,10 @@ export default function start(
     const out = el.querySelector(`[data-calc="${name}"]`);
     if (out) out.textContent = text;
   };
+  const grow = (part: string, amount: number) =>
+    el
+      .querySelector<HTMLElement>(`.fh-calc-bar [data-calc-part="${part}"]`)
+      ?.style.setProperty("flex-grow", String(amount));
   // Each slider's readout is RangeField's, at the end of its label's line (Capsomer's HTML contract).
   const readout = (input: HTMLInputElement, text: string) => {
     const out = input.closest(".cap-field")?.querySelector(".cap-range-field-value");
@@ -40,13 +44,15 @@ export default function start(
     sync(failure, `${values.failureShare}%`);
     sync(recovery, `${values.recoveryShare}%`);
     set("failedRevenue", fmt(f.failedRevenue));
-    set("failedRevenue-sub", `${values.failureShare}% of MRR, the share you set above`);
     set("stripeRecovers", fmt(f.stripeRecovers));
-    set("remaining", fmt(f.remaining));
     set("foxhoundRecovers", fmt(f.foxhoundRecovers));
-    set("foxhoundFee", `-${fmt(f.foxhoundFee)}`);
-    set("netGainAnnual", `+${fmt(f.netGainAnnual)}`);
-    set("netGain", `+${fmt(f.netGain)}`);
+    set("stillUnpaid", fmt(f.stillUnpaid));
+    set("foxhoundFee", fmt(f.foxhoundFee));
+    set("netGainAnnual", fmt(f.netGainAnnual));
+    set("netGain", fmt(f.netGain));
+    grow("stripe", f.stripeRecovers);
+    grow("foxhound", f.foxhoundRecovers);
+    grow("unpaid", f.stillUnpaid);
   };
   for (const input of [mrr, failure, recovery]) input.addEventListener("input", update);
   // A slider the browser restored on back or forward keeps its place, so the figures follow it at once.
