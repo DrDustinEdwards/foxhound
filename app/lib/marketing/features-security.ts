@@ -4,50 +4,50 @@ import type { FeatureSection } from "~/lib/marketing/features-content";
 export function securitySection(): FeatureSection {
   return {
     id: "security",
-    label: "Security and compliance",
-    title: "Security and compliance",
+    label: "Security and Compliance",
+    title: "Security and Compliance",
     features: [
       {
-        name: "Narrow Stripe scope",
+        name: "Narrow Stripe Scope",
         description: `The Foxhound Stripe App asks for read and write permissions. A retry of a failed invoice is a write. The Security page lists every write. The free audit only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
         product: "Platform",
       },
       {
-        name: "Tenant isolation",
+        name: "Tenant Isolation",
         description:
           "D1 has no row-level security, so every query helper takes the account as a required first argument. No query for your data can reach another account's.",
         product: "Platform",
         internal: true,
       },
       {
-        name: "AES-256-GCM encryption",
+        name: "AES-256-GCM Encryption",
         description:
           "All stored Stripe access tokens encrypted at rest. Decrypted only in memory when used.",
         product: "Platform",
         internal: true,
       },
       {
-        name: "Stripe webhook verification",
+        name: "Stripe Webhook Verification",
         description:
           "All incoming Stripe webhooks verified with constructEventAsync signature verification. Stripe's default replay window enforced.",
         product: "Platform",
         internal: true,
       },
       {
-        name: "Admin double-gate",
+        name: "Admin Double-Gate",
         description:
           "Admin needs Cloudflare Access and an address on the admin list. The admin connector asks the admin API again on every call.",
         product: "Platform",
         internal: true,
       },
       {
-        name: "Rate limiting",
+        name: "Rate Limiting",
         description: "Durable Object rate limiting on the audit, sign-in, and the MCP endpoint.",
         product: "Platform",
         internal: true,
       },
       {
-        name: "CAN-SPAM compliance",
+        name: "CAN-SPAM Compliance",
         description:
           "Every commercial email carries List-Unsubscribe headers, a signed unsubscribe link, and a physical address. Opt-outs are honored per business. A send without an address is refused.",
         product: "Platform",
@@ -59,13 +59,13 @@ export function securitySection(): FeatureSection {
         product: "Platform",
       },
       {
-        name: "CVD accessibility",
+        name: "CVD Accessibility",
         description: "Status is never color alone: every status badge carries its word.",
         product: "Platform",
         internal: true,
       },
       {
-        name: "Disposable email blocklist",
+        name: "Disposable Email Blocklist",
         description: "Disposable email domains blocked at signup.",
         product: "Platform",
         internal: true,

@@ -13,7 +13,7 @@ import type { Route } from "./+types/winback";
 import { noindexMeta } from "~/lib/seo/noindex";
 import "capsomer/table.css";
 
-export const meta = noindexMeta("Win-back - Foxhound");
+export const meta = noindexMeta("Win-Back - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { db, accountId } = accountScope(context);
@@ -38,7 +38,7 @@ export default function Winback({ loaderData }: Route.ComponentProps) {
   const { sequences } = loaderData;
 
   return (
-    <ConsolePage title="Win-back">
+    <ConsolePage title="Win-Back">
       {sequences.length === 0 ? (
         <p className="fh-empty-box fh-body fh-quiet">No cancellations yet.</p>
       ) : (

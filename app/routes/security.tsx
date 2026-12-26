@@ -40,7 +40,7 @@ const sentence = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}.`;
 const SECTIONS: LegalSection[] = [
   {
     id: "stripe-access",
-    title: "What Foxhound can do in your Stripe account",
+    title: "What Foxhound Can Do in Your Stripe Account",
     body: (
       <>
         <p>
@@ -61,7 +61,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "card-data",
-    title: "Card data",
+    title: "Card Data",
     body: (
       <p>
         The full card number and CVC are entered on Stripe and never reach Foxhound. Foxhound keeps
@@ -72,7 +72,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "encryption",
-    title: "Encryption at rest",
+    title: "Encryption at Rest",
     body: (
       <>
         <p>
@@ -85,7 +85,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "sessions",
-    title: "Accounts and sessions",
+    title: "Accounts and Sessions",
     body: (
       <>
         <p>
@@ -132,7 +132,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "retention",
-    title: "How long data is kept",
+    title: "How Long Data Is Kept",
     body: (
       <>
         <p>
@@ -178,7 +178,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "disclosure",
-    title: "Reporting a vulnerability",
+    title: "Reporting a Vulnerability",
     body: (
       <>
         <p>
@@ -195,7 +195,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "entity",
-    title: "Who operates Foxhound",
+    title: "Who Operates Foxhound",
     body: (
       <>
         <p>
@@ -218,19 +218,19 @@ export default function SecurityPage() {
           <>
             <dl className="fh-facts">
               <div>
-                <dt>Stripe access token</dt>
+                <dt>Stripe Access Token</dt>
                 <dd>AES-256-GCM</dd>
               </div>
               <div>
-                <dt>Card number and CVC</dt>
+                <dt>Card Number and CVC</dt>
                 <dd>Stay on Stripe</dd>
               </div>
               <div>
-                <dt>Free audit access</dt>
+                <dt>Free Audit Access</dt>
                 <dd>Ends after {AUDIT_GRANT_MINUTES} minutes</dd>
               </div>
               <div>
-                <dt>Dispute files</dt>
+                <dt>Dispute Files</dt>
                 <dd>Deleted after {RETENTION_DISPUTE_FILES_DAYS} days</dd>
               </div>
             </dl>

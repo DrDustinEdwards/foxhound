@@ -11,9 +11,9 @@ import { RECOVERY_MATURITY_DAYS, STRIPE_APP_LISTING_URL } from "~/lib/constants"
 
 export const RECOVERY_FEE = `${RECOVERY_FEE_PERCENT}%`;
 export const DISPUTE_FEE = `${DISPUTE_FEE_PERCENT}%`;
-export const MATURITY_DAYS = RECOVERY_MATURITY_DAYS;
+const MATURITY_DAYS = RECOVERY_MATURITY_DAYS;
 
-export const HOME_TITLE = "Foxhound: Recover failed Stripe payments and chargebacks";
+export const HOME_TITLE = "Foxhound: Recover Failed Stripe Payments and Chargebacks";
 
 /** Dispute evidence is drafted and the merchant signs it; nothing is billed until a recovery has matured. */
 export const HOME_META_DESCRIPTION = `Foxhound is a Stripe app that recovers failed payments and drafts chargeback evidence. You pay ${RECOVERY_FEE} of what it recovers, after ${MATURITY_DAYS} days.`;
@@ -22,7 +22,7 @@ export const DISPUTE_FEE_CAP = DISPUTE_FEE_CAP_LABEL;
 
 /** Where the app appears in the Stripe Dashboard and what each panel shows: the four dashboard views in
  *  stripe-app/stripe-app.json and their components (Summary, RecoveryLine, DisputeReview). */
-export const BILLING_FAQ_QUESTION = "How does billing work?";
+export const BILLING_FAQ_QUESTION = "How Does Billing Work?";
 
 export interface HomeFaq {
   question: string;
@@ -33,17 +33,17 @@ export interface HomeFaq {
  *  is the same sentence. */
 export const FAQS: HomeFaq[] = [
   {
-    question: "Does Foxhound change my Stripe Billing settings?",
+    question: "Does Foxhound Change My Stripe Billing Settings?",
     answer:
       "No. Foxhound retries failed invoices. It changes nothing in your Stripe Billing settings. The security page lists every write it makes.",
   },
   {
-    question: "Which failed payments does it work on?",
+    question: "Which Failed Payments Does It Work On?",
     answer:
       "Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customer pays by hand, Checkout and Payment Link payments, and other one-time payments. For a one-time payment Foxhound emails the customer a link to finish paying. It sends that at most three times. It never retries the card. The fee is the same for all four.",
   },
   {
-    question: "What counts as a recovery?",
+    question: "What Counts as a Recovery?",
     answer:
       "A payment counts when the work Foxhound did came before it: a retry it scheduled went through, the customer clicked or otherwise acted on an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own is shown to you and never billed. So is one the customer makes on their own.",
   },
@@ -54,17 +54,17 @@ export const FAQS: HomeFaq[] = [
   // Replies go to the merchant's own address through the reply-to setting (app/lib/email/send.ts); until one is saved a reply
   // goes to the From line, as /docs/platform says.
   {
-    question: "What if a customer replies to an email?",
+    question: "What If a Customer Replies to an Email?",
     answer:
       "The reply goes to the reply-to address you set in Settings under Email. Use an inbox somebody reads. A customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
   },
   {
-    question: "Can I read an email before it goes out?",
+    question: "Can I Read an Email Before It Goes Out?",
     answer:
       "No. Foxhound writes each email when it is time to send it. It works from the customer, the decline, and your brand voice. Your dashboard keeps every email that went out and its clicks. You set the brand voice once or per decline type.",
   },
   {
-    question: "Can I pause or cancel?",
+    question: "Can I Pause or Cancel?",
     answer: `Yes. Disconnect Stripe on your settings page and every active sequence stops at once. There is no contract and no minimum. You are billed only for recoveries that already happened and that you have held for ${MATURITY_DAYS} days.`,
   },
 ];

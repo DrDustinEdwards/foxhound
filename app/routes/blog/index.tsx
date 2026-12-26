@@ -34,7 +34,7 @@ import "~/blog-index.css";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
-    title: "Stripe payment recovery and dispute guides",
+    title: "Stripe Payment Recovery and Dispute Guides",
     description:
       "Guides on Stripe payment recovery, dispute handling, and subscription intelligence.",
     path: "/blog",

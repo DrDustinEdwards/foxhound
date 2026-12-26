@@ -67,13 +67,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /** The page's headings, which the tab's title repeats; the card form's is drawn where it is asked for. */
 const TITLES = {
-  invalid: "Link not found",
-  resolved: "Nothing to do here",
-  handled: "Nothing to do here",
-  ended: "This offer has ended",
-  done: "Payment method updated",
-  resubscribe: "Reactivate your subscription",
-  resubscribed: "Welcome back",
+  invalid: "Link Not Found",
+  resolved: "Nothing to Do Here",
+  handled: "Nothing to Do Here",
+  ended: "This Offer Has Ended",
+  done: "Payment Method Updated",
+  resubscribe: "Reactivate Your Subscription",
+  resubscribed: "Welcome Back",
   ...ONE_TIME_TITLES,
 } as const;
 

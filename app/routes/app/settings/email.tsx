@@ -48,7 +48,7 @@ import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/l
 
 // THE RECOVERY EMAILS CARD: the master switch (accounts.live_sends_enabled, off until the merchant turns it on: no customer is emailed and no card retried before that), win-back sequences and expiring card alerts, the switches that turn emails to customers on or off. It keeps its own form and save bar, and the NULL-is-ON pair: a merchant who never touched it has both on.
 
-export const meta = noindexMeta("Email settings - Foxhound");
+export const meta = noindexMeta("Email Settings - Foxhound");
 
 const NULL_IS_ON = true;
 

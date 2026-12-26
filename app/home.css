@@ -170,20 +170,9 @@
   .fh-home-note {
     margin: var(--space-6) 0 0;
   }
-  /* Questions: the heading beside the list, each question a plain line that opens. */
+  /* Questions: the heading beside the list (the list itself is .fh-questions, home-shared.css). */
   .fh-home-faq {
     align-items: start;
-  }
-  .fh-home-faq details {
-    border-bottom: var(--line-w) solid var(--border-sub);
-  }
-  .fh-home-faq summary {
-    padding-block: var(--space-4);
-    cursor: pointer;
-  }
-  .fh-home-faq p {
-    margin: 0 0 var(--space-5);
-    max-inline-size: 38rem;
   }
   /* The blog strip: one row a post. On a phone the topic, title, and summary stack with the arrow beside the topic. */
   .fh-home-posts {

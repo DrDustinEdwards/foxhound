@@ -62,7 +62,7 @@ function SectionInlineExample({ id }: { id: string }) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
-    title: "Features for Stripe payment recovery",
+    title: "Features for Stripe Payment Recovery",
     description: FEATURES_META_DESCRIPTION,
     path: "/features",
   });

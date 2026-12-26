@@ -40,7 +40,7 @@ export default function Open({ loaderData }: Route.ComponentProps) {
   if (loaderData.kind === "elsewhere") {
     return (
       <div className="fh-welcome">
-        <Panel title="This page isn't in your accounts">
+        <Panel title="This Page Isn't in Your Accounts">
           <p className="fh-small fh-quiet">
             You&apos;re signed in as {loaderData.email}, and the link is for a Foxhound account this
             sign-in doesn&apos;t belong to. If you linked Foxhound in Stripe with another sign-in,
@@ -62,7 +62,7 @@ export default function Open({ loaderData }: Route.ComponentProps) {
   const name = loaderData.accountName ?? "your other account";
   return (
     <div className="fh-welcome">
-      <Panel title="This page is in another of your accounts">
+      <Panel title="This Page Is in Another of Your Accounts">
         <p className="fh-small fh-quiet">
           You are on {loaderData.activeName ?? "one account"}, and the page you opened belongs to{" "}
           {name}.

@@ -85,6 +85,16 @@ export function getDeclineCodeView(slug: string): DeclineCodeView | null {
 /** The app's own names, so the public decline pages and the app say the same words. */
 export const CATEGORY_LABEL = DECLINE_CATEGORY_LABELS;
 
+/** The same names in Title Case, for the library's group headings. */
+export const CATEGORY_HEADING: Record<DeclineCategory, string> = {
+  soft: "Soft Decline",
+  network: "Network Error",
+  expired: "Expired Card",
+  fraud: "Suspected Fraud",
+  revoked: "Revoked Authorization",
+  unknown: "Unclassified Decline",
+};
+
 export const CATEGORY_ORDER: DeclineCategory[] = [
   "soft",
   "network",

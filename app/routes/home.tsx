@@ -45,6 +45,7 @@ import {
   H2,
   HomeBlogStrip,
   HomeDisputes,
+  Questions,
 } from "~/components/home-parts";
 import "~/home.css";
 import "~/home-motion.css";
@@ -103,9 +104,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             className="fh-home-hero"
             title={
               <>
-                Recover failed payments
+                Recover Failed Payments
                 <br />
-                <span className="fh-brand">without leaving Stripe</span>
+                <span className="fh-brand">Without Leaving Stripe</span>
               </>
             }
             lead={
@@ -156,7 +157,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           {/* The three steps beside one sample payment that shows them. */}
           <div className="fh-home-how">
             <div>
-              <h2 className={`fh-mb-7 ${H2}`}>How it works</h2>
+              <h2 className={`fh-mb-7 ${H2}`}>How It Works</h2>
               <ol className="fh-home-how-steps">
                 {HOW_IT_WORKS.map((s) => (
                   <li key={s.title}>
@@ -176,7 +177,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* The schedules as lines with stops */}
       <section className="fh-mk-band-short">
         <div className="fh-mk-wrap">
-          <h2 className={`fh-mb-6 ${H2}`}>Recovery schedules</h2>
+          <h2 className={`fh-mb-6 ${H2}`}>Recovery Schedules</h2>
           <ScheduleChart />
           <p className="fh-home-note fh-copy fh-soft">
             Every Stripe decline code fits one of these six schedules.{" "}
@@ -190,7 +191,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className="fh-mk-wrap">
           <div className="fh-home-how">
             <div>
-              <h2 className={`fh-mb-6 ${H2}`}>One-time payments</h2>
+              <h2 className={`fh-mb-6 ${H2}`}>One-Time Payments</h2>
               <p className="fh-copy fh-soft">
                 A failed Checkout or Payment Link payment gets up to three emails. Each has a link
                 to finish paying. Foxhound never retries the card.
@@ -209,7 +210,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
           <div className="fh-home-how">
             <div>
-              <h2 className={`fh-mb-6 ${H2}`}>Recovery emails</h2>
+              <h2 className={`fh-mb-6 ${H2}`}>Recovery Emails</h2>
               <p className="fh-copy fh-soft">
                 Foxhound writes each email for that customer. Every email has a link to update their
                 card.
@@ -224,7 +225,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="fh-home-band-2">
         <div className="fh-mk-wrap">
           <RecoveryCalculator
-            heading={<h2 className={`fh-mb-7 ${H2}`}>Estimate your monthly recovery</h2>}
+            heading={<h2 className={`fh-mb-7 ${H2}`}>Estimate Your Monthly Recovery</h2>}
           />
         </div>
       </section>
@@ -233,16 +234,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <div className="fh-mk-wrap">
           <div className="fh-home-how fh-home-faq">
             <h2 className={H2}>Questions</h2>
-            <div>
-              {FAQS.map((faq, index) => (
-                <details key={faq.question} name="home-faq" open={index === 0}>
-                  <summary className="fh-body fh-medium fh-text">{faq.question}</summary>
-                  <p className="fh-home-text-6 fh-copy fh-soft">
-                    {faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer}
-                  </p>
-                </details>
-              ))}
-            </div>
+            <Questions
+              name="home-faq"
+              items={FAQS.map((faq) => ({
+                question: faq.question,
+                answer: faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer,
+              }))}
+            />
           </div>
         </div>
       </section>
@@ -253,7 +251,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="fh-home-close">
         <div className="fh-mk-wrap fh-home-close-row">
           <div>
-            <h2 className={`fh-mb-3 ${H2}`}>Start with the payments that already failed</h2>
+            <h2 className={`fh-mb-3 ${H2}`}>Start With the Payments That Already Failed</h2>
             <p className="fh-copy fh-soft">
               Install Foxhound. It reads in your last 30 days of failed payments and disputes.
             </p>

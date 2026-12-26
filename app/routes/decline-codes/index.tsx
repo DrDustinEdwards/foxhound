@@ -10,6 +10,7 @@ import { BADGE_PILL } from "~/lib/recovery/labels";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { ToolReading } from "~/components/tools/tool-parts";
 import {
+  CATEGORY_HEADING,
   CATEGORY_LABEL,
   CATEGORY_ORDER,
   DECLINE_CODES,
@@ -77,7 +78,7 @@ export default function DeclineCodesIndex() {
   return (
     <div>
       <MarketingPageHeader
-        title="Stripe decline code library"
+        title="Stripe Decline Code Library"
         subtext="Search by the Stripe code or a phrase. Each group shows what Foxhound does with that kind of decline."
       />
 
@@ -125,7 +126,7 @@ export default function DeclineCodesIndex() {
               hidden={shown.length === 0}
             >
               <div className="fh-codes-row">
-                <h2 className="fh-title fh-medium fh-text">{CATEGORY_LABEL[group.category]}</h2>
+                <h2 className="fh-title fh-medium fh-text">{CATEGORY_HEADING[group.category]}</h2>
                 <Pill {...BADGE_PILL[categoryBadgeTone(group.category)]}>
                   {CATEGORY_STATUS_LABEL[group.category]}
                 </Pill>

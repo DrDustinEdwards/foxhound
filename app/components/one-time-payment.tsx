@@ -19,12 +19,12 @@ const THE_MERCHANT = "the merchant";
 
 /** Each state's heading, which is also the tab's title. */
 export const ONE_TIME_TITLES: Record<OneTimeViewState["state"], string> = {
-  finish: "Finish your payment",
-  pay: "Finish your payment",
-  paid: "Payment received",
-  processing: "Payment processing",
-  canceled: "Nothing to pay here",
-  unavailable: "This payment can't be finished here",
+  finish: "Finish Your Payment",
+  pay: "Finish Your Payment",
+  paid: "Payment Received",
+  processing: "Payment Processing",
+  canceled: "Nothing to Pay Here",
+  unavailable: "This Payment Can't Be Finished Here",
 };
 
 /** What failed, as this page says it for every kind of payment. `purchase` is what it was for, when Stripe named it. */

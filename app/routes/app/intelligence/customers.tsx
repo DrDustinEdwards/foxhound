@@ -149,7 +149,7 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
   const noData = result.totalCount === 0 && !filtered;
 
   // The H1 is `{accountName} customers`; with no name the heading is "Customers" (not "Customers customers").
-  const heading = accountName ? `${accountName} customers` : "Customers";
+  const heading = accountName ? `${accountName} Customers` : "Customers";
 
   return (
     <ConsolePage
@@ -164,7 +164,7 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
       }
     >
       {noData ? (
-        <Empty kind="nothing-yet" titleAs="h2" title="No customer data yet" />
+        <Empty kind="nothing-yet" titleAs="h2" title="No Customer Data Yet" />
       ) : (
         <>
           <div className="fh-mb-6">

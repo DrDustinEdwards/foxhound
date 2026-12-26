@@ -40,26 +40,26 @@ const summaryPlan = listText(
 export const AUDIT_SCOPES = [
   {
     icon: "↯",
-    title: "Failed invoices",
+    title: "Failed Invoices",
     desc: "Unpaid invoices that failed, their total value, and the decline behind each",
   },
   {
     icon: "¤",
-    title: "Failed one-time payments",
+    title: "Failed One-Time Payments",
     desc: "Checkout and other one-time payments that failed and are still unpaid",
   },
   {
     icon: "⊘",
-    title: "Expiring cards",
+    title: "Expiring Cards",
     desc: "Cards expired or expiring by the end of next month, and MRR at risk",
   },
   // The dispute read carries no deadline; it carries the amount.
   {
     icon: "⚖",
-    title: "Open disputes",
+    title: "Open Disputes",
     desc: "Active disputes, the amount at stake, and historical win rate",
   },
-  { icon: "◎", title: "Business health", desc: "MRR, ARR, active subscriptions, and churn rate" },
+  { icon: "◎", title: "Business Health", desc: "MRR, ARR, active subscriptions, and churn rate" },
 ];
 
 /** How many scopes the audit reads, as a word ("Five"): counted from the cards above, never typed. */
@@ -69,41 +69,41 @@ export const AUDIT_META_DESCRIPTION =
   "Free Stripe diagnostic. See failed invoices, failed one-time payments, expiring cards, open disputes, and business health in 30 seconds. No account required.";
 
 export const AUDIT_HERO = {
-  headline: "Free audit of your Stripe account",
+  headline: "Free Audit of Your Stripe Account",
   sub: `The audit reads failed invoices, failed one-time payments, expiring cards, open disputes, and business health. An AI summary explains the result. It needs no signup and no credit card. Foxhound only reads and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
   pricing: `Always free · No account required · Disconnects after ${AUDIT_GRANT_MINUTES} minutes`,
 };
 
 export const AUDIT_STEPS = [
   {
-    title: "Authorize the audit",
+    title: "Authorize the Audit",
     body: `Stripe asks for ${AUDIT_SCOPE_WORDS} access. Foxhound only reads during the audit. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. The grant takes 30 seconds.`,
   },
   {
-    title: "Foxhound runs the diagnostic",
+    title: "Foxhound Runs the Diagnostic",
     // Only the uncollectible-invoice and failed one-time payment reads are bounded by the lookback; open invoices, subscriptions and disputes are read whole
     // (app/lib/stripe/reads.ts), the dispute win rate is all time, expiring cards and business health are the account today.
     body: `Foxhound reads ${AUDIT_SCOPE_COUNT_WORD.toLowerCase()} scopes: failed invoices, failed one-time payments, expiring cards, open disputes, and business health. Failed invoices and failed one-time payments go back ${AUDIT_LOOKBACK_DAYS} days. AI writes a plain-English summary.`,
   },
   {
-    title: "See your results",
+    title: "See Your Results",
     body: "Results show at once. Save them to a Foxhound account to keep a history and run the audit monthly.",
   },
 ];
 
 export const AUDIT_BLOCKS = {
   scopes: {
-    title: "What the audit reads",
+    title: "What the Audit Reads",
     body: "Failed invoices show what is unrecovered. Failed one-time payments show the checkout and other payments that failed with no invoice behind them. Expiring cards show MRR at risk before the failure happens. Open disputes show the amount at stake and historical win rates. Business health shows MRR, ARR, active subscriptions, and churn rate.",
   },
   summary: {
-    title: "AI summary",
+    title: "AI Summary",
     // The prompt asks for three sentences in a fixed plan and says nothing about a clean account; a static note stands in when
     // the model cannot answer (AUDIT_SUMMARY_FALLBACK).
     body: `Every audit result opens with an AI summary of ${summarySentences} sentences: ${summaryPlan}. A general note stands in if the summary cannot be written.`,
   },
   history: {
-    title: "Audit history",
+    title: "Audit History",
     // An anonymous run is not saved; a signed-in run is saved only when the audited Stripe account is connected to the account.
     body: `Results are not saved without an account. They show while the ${AUDIT_GRANT_MINUTES}-minute session lasts. A Foxhound account saves every audit of your connected Stripe account at /audit/dashboard. Turn on monthly auto-run and Foxhound runs the audit on the ${autoRunDay} of each month and emails you the results.`,
   },
@@ -127,25 +127,25 @@ export const AUDIT_PRICING = {
 };
 
 export const AUDIT_FAQS = [
-  { question: "What does the AI summary say?", answer: AUDIT_BLOCKS.summary.body },
+  { question: "What Does the AI Summary Say?", answer: AUDIT_BLOCKS.summary.body },
   {
-    question: "Does the audit require a Foxhound account?",
+    question: "Does the Audit Require a Foxhound Account?",
     answer:
       "No. Connect your Stripe account at /audit and results appear at once. The audit asks for no email and no credit card. You can create a free account afterward to save results and run the audit monthly.",
   },
   {
-    question: "What Stripe access does the audit request?",
+    question: "What Stripe Access Does the Audit Request?",
     answer: `${AUDIT_ACCESS_ASK} The audit reads your invoices, payments, subscriptions, disputes, and customer data. It changes nothing in Stripe. ${AUDIT_ACCESS_PROMISE} You can also disconnect from your Stripe Dashboard at any time.`,
   },
   {
-    question: "How accurate is the recovery estimate?",
+    question: "How Accurate Is the Recovery Estimate?",
     // The baseline is read from the constant the results page uses; there is no platform rate.
     answer: `It is an assumption. The estimate is ${AUDIT_RECOVERY_ESTIMATE_PCT}% of your unrecovered failed invoices and failed one-time payments. Foxhound has no measured recovery rate of its own yet. Your real result may be higher or lower. The other figures in the audit come straight from your account.`,
   },
 ];
 
 export const AUDIT_BOTTOM_CTA = {
-  title: "Run the audit on your Stripe account",
+  title: "Run the Audit on Your Stripe Account",
   sub: "It is free and takes 30 seconds.",
 };
 

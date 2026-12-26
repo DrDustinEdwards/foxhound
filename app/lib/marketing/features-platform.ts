@@ -7,7 +7,7 @@ export function platformSection(): FeatureSection {
     title: "Platform",
     features: [
       {
-        name: "Cross-product integration points",
+        name: "Cross-Product Integration Points",
         description:
           "Recovery history grounds dispute evidence. Dispute history and recovery engagement feed the Intelligence health score.",
         product: "Platform",

@@ -38,7 +38,7 @@ import { MCP_CALLS_SHOWN, outcomeWords } from "~/lib/admin/mcps";
 // OWNERS ONLY: a key can change the account's settings and brand voice, so only the account's owner creates or revokes one, as only an owner invites (/settings/team).
 // THE SECRET IS SHOWN ONCE. It lives only on the action's response and in the one <pre>; it is never logged, never put in a URL, and never stored (only its hash is, in issueMcpToken).
 
-export const meta = noindexMeta("API keys - Foxhound");
+export const meta = noindexMeta("API Keys - Foxhound");
 
 /** The owner's own call log, or why it is not shown: a failed read says so rather than looking like no calls. */
 type CallLog =
@@ -190,7 +190,7 @@ function GenerateForm({ error }: { error?: string }) {
   }, [name]);
 
   return (
-    <Panel title="Generate a new API key">
+    <Panel title="Generate a New API Key">
       <DemoForm method="post" className="cap-stack" data-gap="5">
         <input type="hidden" name="_action" value="create" />
         <Field label="Name" error={error} announce>
@@ -233,7 +233,7 @@ export default function ApiKeySettings({ loaderData, actionData }: Route.Compone
   const revokeError = result?.action === "revoke" && !result.ok ? result.error : undefined;
 
   return (
-    <SettingsLayout renderLink={routerRenderLink} title="API keys">
+    <SettingsLayout renderLink={routerRenderLink} title="API Keys">
       <Panel>
         <div className="fh-keys-head">
           {keys ? (
@@ -327,7 +327,7 @@ function CallLogPanel({ log }: { log: Exclude<CallLog, { state: "owner-only" }> 
   return (
     <section className="fh-mt-6 cap-panel" aria-labelledby={headingId}>
       <div className="cap-panel-body">
-        <h2 id={headingId}>Agent activity</h2>
+        <h2 id={headingId}>Agent Activity</h2>
         <p className="fh-small fh-soft">
           Every call an agent made with this account&apos;s keys, newest first, {MCP_CALLS_SHOWN} at
           a time. Revoke a key above to stop an agent.

@@ -41,7 +41,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     loaderData,
     {
       title: guide.title,
-      suffix: " - Foxhound docs",
+      suffix: " - Foxhound Docs",
       description: guide.description,
       path: `/docs/${guide.slug}`,
     },

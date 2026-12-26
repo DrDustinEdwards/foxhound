@@ -64,7 +64,7 @@ describe("the home loader", () => {
       params: {},
     } as unknown as Parameters<typeof loader>[0]);
     expect(data.blogPosts).toEqual([]);
-    expect(render([])).not.toContain("From the blog");
+    expect(render([])).not.toContain("From the Blog");
   });
 
   it("draws each post as one linked row with its topic, title, and summary", () => {
@@ -96,7 +96,7 @@ describe("the home page's last sections", () => {
 
   it("closes on the last 30 days and the fee", () => {
     expect(html).toContain("your last 30 days of failed payments and disputes");
-    expect(html).toContain("You pay 20% of what comes back");
+    expect(html).toContain("You Pay 20% of What Comes Back");
   });
 });
 

@@ -50,7 +50,7 @@ import "~/audit-tool.css";
 export const handle = { hydrate: true };
 
 // A token-gated render of somebody's live financials. Never indexable.
-export const meta = noindexMeta("Your Stripe audit - Foxhound");
+export const meta = noindexMeta("Your Stripe Audit - Foxhound");
 
 /** Why a completed run was not written to history. Null means it was. */
 type NotSavedReason = "anonymous" | "not_your_account";
@@ -132,7 +132,7 @@ function WhatsNext({
 }) {
   if (signedIn) {
     return (
-      <Panel title="What's next">
+      <Panel title="What's Next">
         {notSaved === null ? (
           <ButtonLink to="/audit/dashboard">View audit history</ButtonLink>
         ) : (
@@ -213,7 +213,7 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
   return (
     <div className="fh-results-block fh-cap cap-page" data-cap-site="foxhound" data-family="amber">
       <div className="fh-mb-6">
-        <PageHead title={`Your last ${run.lookbackDays} days in Stripe`} />
+        <PageHead title={`Your Last ${run.lookbackDays} Days in Stripe`} />
         <p className="fh-mt-3 fh-small fh-soft">
           Run <Time at={run.runAt} tip />.
           {signedIn ? null : (
@@ -238,8 +238,8 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
         notSaved={notSaved}
         heading={
           anyAbove(failedPaymentTotals(run))
-            ? "Start recovering these payments"
-            : "Start with Foxhound"
+            ? "Start Recovering These Payments"
+            : "Start With Foxhound"
         }
       />
     </div>

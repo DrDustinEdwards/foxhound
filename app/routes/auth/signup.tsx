@@ -69,7 +69,7 @@ export default function Signup({ loaderData, actionData }: Route.ComponentProps)
   return (
     <AuthCard>
       <AuthHeading
-        title="Create your account"
+        title="Create Your Account"
         subtitle={
           loaderData.next === HELD_INSTALL_PATH
             ? HELD_INSTALL_NOTE

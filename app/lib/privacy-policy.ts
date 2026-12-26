@@ -31,7 +31,7 @@ export const policy = privacyPolicy({
   features: [
     {
       id: "account",
-      title: "Your account",
+      title: "Your Account",
       blocks: [
         "Foxhound is for businesses. An account holds your name, email address and business name, a passkey if you add one (Foxhound keeps only its public key), and your contact preferences. If you sign in with Google or Apple, they tell Foxhound your name and email address.",
         "When you sign in, Foxhound keeps the city, region and country Cloudflare places the request in, for the session list in your account settings. It does not collect a precise location.",
@@ -40,7 +40,7 @@ export const policy = privacyPolicy({
     },
     {
       id: "stripe-data",
-      title: "Your Stripe data",
+      title: "Your Stripe Data",
       blocks: [
         "When you connect a Stripe account, Foxhound receives the data it needs to run for you: your customers' names and email addresses, their subscriptions, invoices and payments, failed payments with the reasons Stripe gives, and disputes with what Stripe holds on the disputed charge, such as a billing address and the customer's IP address at purchase.",
         "From that billing history and from email opens, fixed rules (not AI) work out a health score from 0 to 100 for each customer, a risk band and a recommended next step for you.",
@@ -61,7 +61,7 @@ export const policy = privacyPolicy({
     },
     {
       id: "evidence-extension",
-      title: "The Foxhound extension for Chrome",
+      title: "The Foxhound Extension for Chrome",
       blocks: [
         "The Foxhound extension for Chrome takes a picture of the page you are on when you click its icon or press its shortcut. It reads no other page. The picture shows what is on that page, which can include an email or a chat with a customer.",
         "It keeps the picture until you remove it, and saving replaces it with the version you cropped and covered. It also keeps the page title, the page address without the part after a question mark or a number sign, the time, and your note. For a dispute you open from Foxhound, it keeps the customer name, amount, reason, and deadline. For a dispute you add yourself, it keeps the reason, the name, the date, and the cover letter you type.",
@@ -72,14 +72,14 @@ export const policy = privacyPolicy({
     },
     {
       id: "email",
-      title: "Emails Foxhound sends for you",
+      title: "Emails Foxhound Sends for You",
       blocks: [
         "Foxhound sends recovery and win-back emails to your customers on your behalf, from Cloudflare's email service, or through Amazon SES if you set up your own sending address. When someone opens one or clicks a link in it, Foxhound records the open or the click through its own link and image, not through a third-party tracking service.",
       ],
     },
     {
       id: "ai",
-      title: "AI features",
+      title: "AI Features",
       blocks: [
         "Anthropic's Claude drafts recovery and win-back emails in your brand voice, drafts dispute evidence and summarizes audit results, so the text it works from, which can include your customers' names and payment details, goes to Anthropic. AI-drafted evidence goes to Stripe only when someone on your team approves it, or when you have turned on auto-submit, which is off by default and records who turned it on and when. AI does not build advertising profiles.",
       ],

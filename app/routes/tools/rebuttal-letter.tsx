@@ -28,8 +28,8 @@ export default function RebuttalLetterPage() {
   return (
     <div>
       <MarketingPageHeader
-        trail={[{ label: "Tools", href: TOOLS_PATH }, { label: "Rebuttal letter" }]}
-        title="Chargeback rebuttal letter generator"
+        trail={[{ label: "Tools", href: TOOLS_PATH }, { label: "Rebuttal Letter" }]}
+        title="Chargeback Rebuttal Letter Generator"
         subtext="Pick the Stripe dispute reason and fill in what you know. Empty fields stay as blanks. Nothing is sent anywhere."
       />
       <div className="fh-mk-body fh-mk-body-wide">
@@ -37,7 +37,7 @@ export default function RebuttalLetterPage() {
         <div className="fh-tool-notes">
           <ToolReading links={TOOL_READING[PATH] ?? []} />
           <ToolCta
-            title="Foxhound writes the letter from the dispute"
+            title="Foxhound Writes the Letter From the Dispute"
             body="This page is a blank template. Foxhound drafts the evidence from the dispute and the charge. You approve it before it is submitted."
             to="/product/disputes"
             label="See Disputes"

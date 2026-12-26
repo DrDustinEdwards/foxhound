@@ -200,12 +200,12 @@ function StatCards({ series, latest, nowMs }: { series: Series; latest: Latest; 
           {formatMoneyShort(latest.totalMrrCents, latest.currency)}
         </p>
       </Panel>
-      <Panel title="Day-over-day" size="sm">
+      <Panel title="Day-Over-Day" size="sm">
         <p className={`${figure} ${deltaClass}`}>
           {delta ? signedMoney(delta, latest.currency) : "--"}
         </p>
       </Panel>
-      <Panel title="Active customers" size="sm">
+      <Panel title="Active Customers" size="sm">
         <p className={`${figure} fh-text`}>{formatCount(latest.activeCustomersCount)}</p>
       </Panel>
       <Panel title="New MRR (MTD)" size="sm">
@@ -223,7 +223,7 @@ function MrrTrend({ series, currency }: { series: Series; currency: string }) {
     (w: number, fit: ChartFit) => drawMrrTrend(series, currency, w, fit),
     [series, currency],
   );
-  return <ChartPanel title="MRR trend (90 days)" draw={draw} />;
+  return <ChartPanel title="MRR Trend (90 Days)" draw={draw} />;
 }
 
 /** NRR: every 7th daily snapshot, withheld until some snapshot carries a positive retention figure. Single series, so no legend. */
@@ -231,7 +231,7 @@ function NrrCard({ series }: { series: Series }) {
   const sampled = useMemo(() => sampleEveryNth(series), [series]);
   const draw = useCallback((w: number, fit: ChartFit) => drawNrr(sampled, w, fit), [sampled]);
   if (!series.some((p) => (p.nrrPct ?? 0) > 0)) return null;
-  return <ChartPanel title="Net Revenue Retention (90 days)" draw={draw} />;
+  return <ChartPanel title="Net Revenue Retention (90 Days)" draw={draw} />;
 }
 
 /** MRR movement: five series, stacked, gated on any non-zero movement, one bar per week of summed daily movement. */
@@ -250,7 +250,7 @@ function MovementCard({ series, currency }: { series: Series; currency: string }
       Math.round(toMajorUnits(p.churnMrrCents, currency)) !== 0,
   );
   if (!moved) return null;
-  return <ChartPanel title="MRR movement" draw={draw} />;
+  return <ChartPanel title="MRR Movement" draw={draw} />;
 }
 
 /** MRR by plan: the latest snapshot's MRR per plan, largest first, drawn as Enarratio bars. The snapshot keeps MRR per plan and no customer count (buildPlanBreakdown), so no count is shown. */
@@ -261,14 +261,14 @@ function PlanCard({ perPlan, currency }: { perPlan: unknown; currency: string })
     [rows, currency],
   );
   if (rows.length === 0) return null;
-  return <ChartPanel title="MRR by plan" gridlines="none" draw={draw} />;
+  return <ChartPanel title="MRR by Plan" gridlines="none" draw={draw} />;
 }
 
 /** Customers per band per sampled day over 90 days (intelligence-ai is daily, so the window is true here), in Foxhound's bands (healthScoreBand). */
 function HealthCard({ days }: { days: Route.ComponentProps["loaderData"]["healthDistribution"] }) {
   const draw = useCallback((w: number, fit: ChartFit) => drawHealth(days, w, fit), [days]);
   if (days.length === 0) return null;
-  return <ChartPanel title="Customer health distribution" draw={draw} />;
+  return <ChartPanel title="Customer Health Distribution" draw={draw} />;
 }
 
 /**
@@ -319,7 +319,7 @@ function MonthlySummary({
   const label = monthLabel(month);
   return (
     <Panel
-      title="Monthly summary"
+      title="Monthly Summary"
       actions={
         <span className="cap-cluster" data-gap="4">
           <span className="fh-intel-month">

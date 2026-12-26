@@ -92,20 +92,20 @@ export interface PricingFaq {
 
 export const PRICING_FAQS: PricingFaq[] = [
   {
-    question: "Is there a free trial?",
+    question: "Is There a Free Trial?",
     answer:
       "The Audit is always free and needs no account. Recovery and Disputes need no trial. They charge only on results. You pay nothing if Foxhound recovers nothing.",
   },
   {
-    question: 'What counts as a "recovered" payment?',
+    question: 'What Counts as a "Recovered" Payment?',
     answer: `A payment is recovered when Foxhound work came before it. That means a scheduled retry succeeded, the customer clicked or otherwise engaged with a recovery email, or the customer updated the card on a Foxhound page. The same rule covers every kind of failed payment. A customer who pays without any of that is free. A click counts only within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment. A click that looks automated, such as a mail scanner following links, is shown on the ledger and never billed. A payment that Stripe Smart Retries recover is recorded as free.`,
   },
   {
-    question: "When am I actually billed?",
+    question: "When Am I Actually Billed?",
     answer: `Foxhound bills once a month. Each bill covers recoveries you have held for ${RECOVERY_MATURITY_DAYS} or more days. No recovery is billed before then.`,
   },
   {
-    question: "Can I use multiple products together?",
+    question: "Can I Use Multiple Products Together?",
     answer:
       "Yes. Each product works alone and has its own price. Recovery email history goes into Disputes evidence when you use both.",
   },

@@ -40,7 +40,7 @@ export function drawMrrTrend(
 ): string {
   const yLabel = `MRR (${unit(currency)})`;
   return areaChart({
-    title: "MRR trend",
+    title: "MRR Trend",
     source: { name: "Stripe subscriptions" },
     data: points.map((p) => ({ Date: p.at, mrr: whole(p.totalMrrCents, currency) })),
     x: "Date",
@@ -118,7 +118,7 @@ export function drawMovement(
   fit: ChartFit = {},
 ): string {
   return barChart({
-    title: "MRR movement by week",
+    title: "MRR Movement by Week",
     source: { name: "Stripe subscriptions" },
     data: movementRows(points, currency),
     x: "Week",
@@ -154,7 +154,7 @@ export function drawPlans(
 ): string {
   const yLabel = `MRR (${unit(currency)})`;
   return barChart({
-    title: "MRR by plan",
+    title: "MRR by Plan",
     source,
     data: rows.map((r) => ({ Plan: r.plan, mrr: whole(r.mrrCents, currency) })),
     x: "Plan",
@@ -184,7 +184,7 @@ export function drawHealth(days: readonly HealthDay[], width: number, fit: Chart
   const label = (d: HealthDay) =>
     formatDate(new Date(`${d.date}T00:00:00Z`), { style: "monthDay" }) ?? "";
   return barChart({
-    title: "Customer health distribution",
+    title: "Customer Health Distribution",
     source: { name: "Stripe subscriptions" },
     data: days.flatMap((d) => [
       { Day: label(d), band: "High risk", count: d.atRisk },

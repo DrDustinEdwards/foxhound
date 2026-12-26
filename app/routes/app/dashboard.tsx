@@ -106,13 +106,13 @@ export default function Console({ loaderData }: Route.ComponentProps) {
 
       <section className="fh-mt-7-5" aria-labelledby="mrr-analytics">
         <h2 id="mrr-analytics" className="fh-title fh-medium fh-text">
-          MRR analytics
+          MRR Analytics
         </h2>
 
         {latest ? (
           <div className="fh-console-charts">
             <ChartPanel
-              title="MRR trend"
+              title="MRR Trend"
               level={3}
               more={
                 <span className="fh-mono fh-body fh-medium cap-num fh-text">
@@ -125,14 +125,14 @@ export default function Console({ loaderData }: Route.ComponentProps) {
             />
 
             <ChartPanel
-              title="Movements (latest month)"
+              title="Movements (Latest Month)"
               level={3}
               gridlines="none"
               width={560}
               draw={(width, fit) => drawLatestMovement(latest, latest.currency, width, fit)}
             />
 
-            <Panel title="Churn rate" level={3}>
+            <Panel title="Churn Rate" level={3}>
               <p className="fh-mono fh-title cap-num fh-text">
                 {churnRateLabel(latest.voluntaryChurnRateBps)} voluntary,{" "}
                 {churnRateLabel(latest.involuntaryChurnRateBps)} involuntary

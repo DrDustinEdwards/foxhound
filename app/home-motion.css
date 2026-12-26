@@ -31,23 +31,6 @@
     .fh-mail:has([data-mail="generate"][aria-busy="true"]) .fh-mail-body {
       animation: fh-writing var(--dur-pulse) ease-in-out infinite;
     }
-    /* A question opens and closes at its own height. */
-    .fh-home-faq {
-      interpolate-size: allow-keywords;
-    }
-    .fh-home-faq details::details-content {
-      block-size: 0;
-      overflow: clip;
-      opacity: 0;
-      transition:
-        block-size var(--dur-base) var(--ease-out),
-        opacity var(--dur-base),
-        content-visibility var(--dur-base) allow-discrete;
-    }
-    .fh-home-faq details[open]::details-content {
-      block-size: auto;
-      opacity: 1;
-    }
     /* A button gives under the finger. */
     .fh-cap .cap-btn:active {
       scale: 0.98;

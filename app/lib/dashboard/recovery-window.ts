@@ -200,3 +200,8 @@ export function classifyWebhookHealth(lastWebhookAt: Date | null, nowMs: number)
     return { tone: "neutral", label: "No webhook in the last day" };
   return { tone: "failure", label: "No webhook in over 3 days" };
 }
+
+/** A range's label where it stands in a panel title: "all time" reads "All Time"; "7d", "30d" and "90d" stay. */
+export function rangeTitle(rangeLabel: string): string {
+  return rangeLabel === "all time" ? "All Time" : rangeLabel;
+}

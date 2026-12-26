@@ -6,7 +6,7 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/reports";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-export const meta = noindexMeta("Intelligence reports - Foxhound");
+export const meta = noindexMeta("Intelligence Reports - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { db, accountId } = accountScope(context);

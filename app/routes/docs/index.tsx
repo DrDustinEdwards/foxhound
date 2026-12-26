@@ -22,7 +22,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(
     loaderData,
     {
-      title: "User guides: setup, recovery and disputes",
+      title: "User Guides: Setup, Recovery and Disputes",
       description:
         "User guides for Foxhound: platform setup, recovery, disputes, and intelligence.",
       path: "/docs",

@@ -5,7 +5,7 @@ import { ButtonLink, Link } from "capsomer/react/link";
 export function ToolReading({ links }: { links: { to: string; label: string }[] }) {
   return (
     <div>
-      <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Related reading</h2>
+      <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Related Reading</h2>
       <ul className="fh-contact-list">
         {links.map((link) => (
           <li key={link.to}>

@@ -146,7 +146,7 @@ export function DashboardPreview({ preview }: { preview: RecoveryPreview }) {
           <div className="fh-recprev-grid-2">
             <div className="fh-recprev-block-5">
               <RoiRows
-                heading="This month"
+                heading="This Month"
                 rows={[
                   ["Recovered by Foxhound", month.recovered, "plain"],
                   [`Foxhound fee (${roi.feePct}%)`, month.fee, "fee"],
@@ -156,7 +156,7 @@ export function DashboardPreview({ preview }: { preview: RecoveryPreview }) {
             </div>
             <div className="fh-recprev-block-6">
               <RoiRows
-                heading="All time"
+                heading="All Time"
                 rows={[
                   ["Total recovered by Foxhound", all.recovered, "plain"],
                   ["Total fees paid", all.fee, "fee"],
@@ -196,7 +196,7 @@ export function PaymentsPreview({ preview }: { preview: RecoveryPreview }) {
     <div className="fh-p-5-5">
       <section className="cap-panel">
         <header className="cap-panel-head">
-          <h4 id={HEADING_ID}>Failed payments</h4>
+          <h4 id={HEADING_ID}>Failed Payments</h4>
           <span className="cap-panel-src">
             {totalCount} total · {activeCount} active
           </span>

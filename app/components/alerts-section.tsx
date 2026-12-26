@@ -175,7 +175,7 @@ export function AlertsSection({
       </div>
 
       <div className="fh-mb-6">
-        <Panel title="Recent triggers">
+        <Panel title="Recent Triggers">
           {history.length === 0 ? (
             <p className="fh-small fh-quiet">No alerts have fired yet.</p>
           ) : (
@@ -273,7 +273,7 @@ function CreateAlertForm({
 
   return (
     <div className="fh-alerts-form">
-      <Panel title="Create a new alert" level={3}>
+      <Panel title="Create a New Alert" level={3}>
         <DemoForm method="post" className="cap-shrink">
           <input type="hidden" name="_action" value="create" />
           <div className="cap-stack fh-small" data-gap="5">

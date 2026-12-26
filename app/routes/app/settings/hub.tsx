@@ -33,15 +33,15 @@ interface SettingsHubEntry {
 }
 
 export const SETTINGS_HUB_ENTRIES: SettingsHubEntry[] = [
-  { to: "/settings/stripe", label: "Stripe connections" },
+  { to: "/settings/stripe", label: "Stripe Connections" },
   { to: "/settings/email", label: "Email" },
-  { to: "/settings/brand-voice", label: "Brand voice" },
+  { to: "/settings/brand-voice", label: "Brand Voice" },
   { to: "/settings/disputes", label: "Disputes" },
   { to: "/settings/audit", label: "Audit" },
-  { to: "/settings/notifications", label: "Notifications and alerts" },
+  { to: "/settings/notifications", label: "Notifications and Alerts" },
   { to: "/settings/team", label: "Team" },
-  { to: "/settings/api-keys", label: "API keys" },
-  { to: "/settings/account", label: "My account" },
+  { to: "/settings/api-keys", label: "API Keys" },
+  { to: "/settings/account", label: "My Account" },
 ];
 
 export async function loader({ context }: Route.LoaderArgs) {

@@ -27,7 +27,7 @@ export const EVIDENCE_FILES_LIMITS_LINE = `JPG, PNG, or PDF. One file of each ki
  */
 export const EVIDENCE_FILES_UNAVAILABLE_LINE = "File uploads are not available yet.";
 
-export const EVIDENCE_FILE_REMOVE_CONFIRM = "Remove this file?";
+export const EVIDENCE_FILE_REMOVE_CONFIRM = "Remove This File?";
 
 /**
  * Every named outcome of the file paths. A route answers one of these, never a

@@ -264,7 +264,7 @@ describe("audit money figures, one line per currency", () => {
     };
     const bareHtml = renderRun(bare);
     expect(bareHtml).toContain("Not measured on this run.");
-    expect(bareHtml.slice(0, bareHtml.indexOf("Business snapshot"))).not.toContain("None detected");
+    expect(bareHtml.slice(0, bareHtml.indexOf("Business Snapshot"))).not.toContain("None detected");
 
     await save(oneTimeRun(), RAN_AT);
     const history = await renderHistory();

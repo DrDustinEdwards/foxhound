@@ -236,7 +236,7 @@ export default function StripeAppInstalled({ loaderData, actionData }: Route.Com
   return (
     <ConnectFrame>
       <ConnectHeading
-        title="Link this Stripe account?"
+        title="Link This Stripe Account?"
         subtitle={`You're signed in as ${view.email}. Stripe sent this browser an install of Foxhound for Stripe account ${view.stripeAccountId} (${mode}). ${joins}`}
       />
       {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}

@@ -28,7 +28,7 @@ export function DisputeReview({
   return (
     <>
       <Button onPress={() => setShown(true)}>Review response</Button>
-      <FocusView title="Dispute response" shown={shown} setShown={setShown}>
+      <FocusView title="Dispute Response" shown={shown} setShown={setShown}>
         {shown ? (
           <Fetched context={context} load={(c) => fetchDispute(c, dispute.id)}>
             {(review) => (
@@ -73,7 +73,7 @@ function ReviewBody({
     <Box css={{ stack: "y", rowGap: "large" }}>
       <Box css={{ font: "bodyEmphasized" }}>{review.dispute.stateLabel}</Box>
       <Box css={{ stack: "y", rowGap: "small" }}>
-        <Box css={{ font: "heading" }}>Written response</Box>
+        <Box css={{ font: "heading" }}>Written Response</Box>
         <Box>{review.narrative || "No written response saved yet."}</Box>
       </Box>
       {review.fields.length > 0 ? (

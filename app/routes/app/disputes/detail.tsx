@@ -60,10 +60,10 @@ import { noindexMeta } from "~/lib/seo/noindex";
 
 // /disputes/:id: the back link, the header, the timeline, what Foxhound found, the staged evidence, the additional evidence, the sync form, and the approve card. A recommendation banner after the triage banner is worked out when the page loads (recommendOneCustomer). The triage banner and What Foxhound found (billing address, AVS, CVV, Stripe Radar, 3D Secure, Smart Disputes, prior charge history and subscription) are read from Stripe at intake (app/lib/disputes/triage.ts). Evidence files sit between Staged and Additional evidence, over the EVIDENCE R2 bucket (app/lib/disputes/evidence-files.server.ts) and the account-scoped view at /disputes/:id/files/:fileId; until the bucket is bound the upload control's place says so. Shipping fields show in Additional evidence when the account ships physical goods (/settings/disputes) and save with the draft as Stripe's shipping evidence fields. Accept dispute is a two-step "Accept dispute", "Yes, accept", "Cancel", closing the dispute at Stripe and resolving it lost with no fee (app/lib/disputes/accept.server.ts), then back to the list. Auto-submit is not on this page: it is the disputes cron's job (app/lib/cron/dispute-auto-submit.ts), through the same approveAndSubmitDispute as Approve and submit. The approve-and-submit card stands in place of a sticky action bar.
 
-export const meta = noindexMeta("Dispute detail - Foxhound");
+export const meta = noindexMeta("Dispute Detail - Foxhound");
 
 // The page bar's name (app-shell.tsx): the route's own title, not the Disputes row's "Disputes overview".
-export const handle = { page: "Dispute detail" };
+export const handle = { page: "Dispute Detail" };
 
 export async function loader({ context, params }: Route.LoaderArgs) {
   const { env, auth, db, accountId } = accountScope(context);
@@ -226,7 +226,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
             {formatMoney(dispute.amountCents, dispute.currency)}
           </div>
           <h1 className="fh-mt-4 fh-title fh-medium fh-text">
-            {dispute.customerName || "Unknown customer"}
+            {dispute.customerName || "Unknown Customer"}
           </h1>
           <div className="fh-mt-1 fh-small fh-quiet">{humanizeDisputeReason(dispute.reason)}</div>
         </div>
@@ -330,7 +330,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
       >
         <input type="hidden" name="intent" value="save" />
         <div className="fh-mb-6">
-          <Panel title="Staged evidence">
+          <Panel title="Staged Evidence">
             <div className="fh-small">
               {inStripe.size > 0 ? (
                 <p className="fh-mb-3 fh-quiet">{EVIDENCE_IN_STRIPE_LINE}</p>
@@ -389,7 +389,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
         {draftEditable ? (
           <div className="fh-mb-6">
-            <Panel title="Additional evidence (optional)">
+            <Panel title="Additional Evidence (Optional)">
               <div className="fh-small">
                 <label htmlFor="dispute_customer_ip" className="cap-field-label">
                   Customer IP

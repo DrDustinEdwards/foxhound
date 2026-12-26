@@ -28,12 +28,12 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "platform",
   title: "Platform",
   description: "Connecting Stripe, settings, team management, and billing.",
-  heading: "Platform setup",
+  heading: "Platform Setup",
   sections: [
     {
-      heading: "Getting started",
+      heading: "Getting Started",
       body: [
-        { kind: "h3", text: "How Foxhound works" },
+        { kind: "h3", text: "How Foxhound Works" },
         "Foxhound watches your connected Stripe account for failed payments. Stripe sends a webhook within seconds of a failure. Foxhound reads the decline code and sorts the failure into a category. It then opens a recovery sequence. You do nothing.",
         {
           kind: "p",
@@ -49,7 +49,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "note",
           body: "Foxhound starts after Stripe Smart Retries have finished. It does not interfere with Stripe recovery. A payment that Stripe brings back is recorded and never billed.",
         },
-        { kind: "h3", text: "Connecting your Stripe account" },
+        { kind: "h3", text: "Connecting Your Stripe Account" },
         `Foxhound connects to your Stripe account through the Foxhound Stripe App. The app asks for read and write permissions. A retry of a failed invoice is a write. Foxhound reads invoices, subscriptions, payments, disputes, and customer data. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}.`,
         {
           kind: "steps",
@@ -77,24 +77,24 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         { kind: "h3", text: "Disconnecting Stripe" },
         "You can disconnect at any time from your Stripe dashboard. You can also disconnect under Stripe connections in Foxhound Settings. You disconnect one Stripe account at a time. Disconnecting stops recovery work on that Stripe account immediately. Any other Stripe account you have connected keeps running. Disconnecting does not close your Foxhound account. It does not waive fees already earned on recoveries Foxhound made. Those fees are still invoiced. To stop everything, cancel the account under Danger zone in Settings and My account.",
-        { kind: "h3", text: "Initial setup" },
+        { kind: "h3", text: "Initial Setup" },
         "Set three things before your first failure. All three change what your customers read. Then turn recovery on.",
-        { kind: "h3", text: "Turning recovery on" },
+        { kind: "h3", text: "Turning Recovery On" },
         `Settings and Email holds the "${RECOVERY_SWITCH_LABEL}" switch. It starts off. While it is off, Foxhound records failed payments. It contacts no customer and charges no card. Each email and retry that comes due is marked "Skipped: customer emails and retries off" on the payment timeline. Turning the switch on later does not go back to them. A connection in Stripe test mode never emails anyone. It always retries, whatever the switch says. Only test cards can be charged there. Set the sender name and send yourself a test email first.`,
         `Below it sits "${ONE_TIME_EMAILS_TOGGLE_LABEL}". It is on by default. It covers the emails for Checkout and other one-time payments. "${RECOVERY_SWITCH_LABEL}" still gates all sending. Failed one-time payments still show in your dashboard when it is off.`,
-        { kind: "h3", text: "Sender name" },
+        { kind: "h3", text: "Sender Name" },
         "Settings and Email holds the sender name. Your customers see it in the From line of every recovery email. Recovery email goes out under your account name until you set it. Send test email delivers a sample to your own address through the real sending path. The From line you see is the one your customers get.",
-        { kind: "h3", text: "Reply-to email" },
+        { kind: "h3", text: "Reply-To Email" },
         "This is also in Settings and Email. Set the address your customers reach when they reply to a recovery email. Use an inbox that someone reads. A customer who replies is often trying to fix a payment. Replies go to the address in the From line until you set one.",
-        { kind: "h3", text: "Update payment page" },
+        { kind: "h3", text: "Update Payment Page" },
         "This is also in Settings and Email. It is optional. Set the https address of your own page for changing a card. Emails about a failed subscription payment or an expiring card then link to your page. Clicks are still counted. Foxhound charges the new card for the failed payment once it is saved in Stripe as the default for the customer or the subscription. Emails about one-time payments and invoices paid by hand still link to the page for that payment.",
-        { kind: "h3", text: "Brand voice" },
+        { kind: "h3", text: "Brand Voice" },
         'Settings and Brand voice sets a different tone for each failure category. A category left on "Same as main voice" falls back to the main one.',
         {
           kind: "tip",
           body: "The industry, customer type, and monthly revenue fields under Settings and My account are optional. They go into the prompt for every recovery email when you fill them in. A message written for a B2B account reads differently from one written for a consumer store.",
         },
-        { kind: "h3", text: "What happens when your first payment fails" },
+        { kind: "h3", text: "What Happens When Your First Payment Fails" },
         "Nothing is required of you. The sequence runs automatically. These steps are for a subscription or invoice that Stripe charges automatically.",
         {
           kind: "steps",
@@ -135,9 +135,9 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: "Additional features",
+      heading: "Additional Features",
       body: [
-        { kind: "h3", text: "Expiring card alerts" },
+        { kind: "h3", text: "Expiring Card Alerts" },
         `Foxhound checks your active subscriptions nightly. It emails a customer once when a card is within ${EXPIRING_CARD_DAYS_AHEAD} days of expiring. The email asks for a card update. It comes from your sender name. It links to the same hosted card-update page a recovery email uses.`,
         "It sends once per card and expiry month. A card that has already expired gets no alert. The payment has failed by then and the recovery sequence handles it.",
         {
@@ -146,7 +146,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         "This alert is never billed. It prevents a failure. No payment is recovered and no fee applies.",
         `Stripe can send its own expiring-card email too. A customer may get both. To turn off the Foxhound email, switch off "${EXPIRING_CARD_TOGGLE_LABEL}" in Settings and Email. To turn off the Stripe email, switch off "${STRIPE_EXPIRING_CARD_SETTING}" in your Stripe Dashboard. The Foxhound email is on unless you turn it off.`,
-        { kind: "h3", text: "Win-back sequences" },
+        { kind: "h3", text: "Win-Back Sequences" },
         `Foxhound starts a win-back sequence when a customer chooses to cancel a subscription. The sequence is three emails. The first goes out an hour after the cancellation. The second goes out at four days. The last goes out at fourteen days. ${INTELLIGENCE_WINBACK_SENTENCE} Each email is written in your brand voice for its step. The first is warmer and the last is lighter. Each links to a page where that customer can restart the same plan through Stripe.`,
         "Win-back never offers something you may not deliver. It starts only when the Stripe record shows the customer chose to leave. That means the customer gave a cancellation reason or the subscription was left to run to the end of its period. It does not start when the subscription was ended at once with no reason from the customer. Your own system or someone in the Dashboard can end one that way. It does not start when the subscription was set to end from the start or on a fixed date. It does not start when the subscription ended over a failed payment or a dispute. It does not start when the price or product is archived. It does not start when the price was created for that one purchase. Foxhound checks again before each email and when the customer presses the button. It also stops if the last payment was refunded or the customer already has the plan again.",
         `To keep win-back away from one plan or one subscription, add the metadata ${WINBACK_METADATA_KEY} with the value off to the product, price, or subscription in Stripe. The new subscription carries the metadata and description of the old one. Your own system can tell what it is for.`,
@@ -157,9 +157,9 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         "A reactivation is not billed. Win-back brings back a customer who chose to leave. No failed payment is recovered and no fee applies.",
         `The switch is "${WINBACK_TOGGLE_LABEL}" in Settings and Email. It is on unless you turn it off. "${RECOVERY_SWITCH_LABEL}" still gates all sending. An email that comes due while either switch is off is skipped for good. The buttons in emails already sent stop working when win-back is off.`,
-        { kind: "h3", text: "Weekly digest" },
+        { kind: "h3", text: "Weekly Digest" },
         "The weekly digest is a Monday morning summary of the previous seven days. It covers revenue recovered, recovery rate, payments failed and recovered, revenue still at risk, active sequences, emails sent, and win-back sequences running. It is off until you enable it on the notifications page. It goes to the same notification email. It arrives once a week, including in a quiet week.",
-        { kind: "h3", text: "Slack notifications" },
+        { kind: "h3", text: "Slack Notifications" },
         "Foxhound posts to Slack when a recovery email goes out and when a retry brings a payment back. It posts to an incoming webhook that you paste on the notifications page.",
         {
           kind: "steps",
@@ -174,7 +174,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "note",
           body: "Foxhound accepts only a URL on the Slack webhook host. An address that points somewhere else is refused. A delivery that fails is reported to you.",
         },
-        { kind: "h3", text: "Free lost-revenue audit" },
+        { kind: "h3", text: "Free Lost-Revenue Audit" },
         {
           kind: "p",
           body: [
@@ -187,10 +187,10 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: "Settings reference",
+      heading: "Settings Reference",
       body: [
         "Settings has nine pages: Stripe connections, Email, Brand voice, Disputes, Audit, Notifications and alerts, Team, API keys, and My account. The menu down the side lists them.",
-        { kind: "h3", text: "Email settings" },
+        { kind: "h3", text: "Email Settings" },
         "Found in Settings and Email.",
         {
           kind: "table",
@@ -235,13 +235,13 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "note",
           body: "Every account sends from the verified Foxhound address. It is not a setting.",
         },
-        { kind: "h3", text: "Brand voice" },
+        { kind: "h3", text: "Brand Voice" },
         'An email uses the voice set for its decline category. It uses the main voice when the category has none. It uses the Foxhound default when neither is set. The page holds a voice for each category: soft declines, expired cards, network declines, and fraud or hard declines. A category left on "Same as main voice" falls back to the main one.',
         {
           kind: "tip",
           body: "A fraud-flagged decline often reads better in a softer voice than an expired card does. The category fields let you set that.",
         },
-        { kind: "h3", text: "Merchant context" },
+        { kind: "h3", text: "Merchant Context" },
         "The industry, customer type, and monthly revenue you enter under Settings and My account go to the AI with every recovery email. A message written for a B2B SaaS account reads differently from one written for a consumer store. The email leaves that context out when the fields are blank.",
         {
           kind: "table",
@@ -294,9 +294,9 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Alerts" },
         "The Alerts section of Settings and Notifications sets a threshold on any of eleven metrics: recovery rate, MRR at risk, active sequences, emails sent in the last 7 days, open disputes, disputes due in 48 hours, dispute amount at stake, high-risk customers, MRR at risk from Intelligence, audit revenue leaking, and the change in leaking since the prior audit. Choose whether the alert fires below or above your number. Choose email or Slack.",
         "Foxhound checks your alerts after each recovery run. Every breach is recorded under Recent triggers on that page. Each alert is sent no more than once a day. Email goes to your notification address. Slack goes to the webhook on the notifications page.",
-        { kind: "h3", text: "API keys" },
+        { kind: "h3", text: "API Keys" },
         "Settings and API keys issues credentials for external AI agents. A key is shown once when you generate it. Foxhound stores only its hash and cannot show the key again. Name each key so you can tell them apart. Revoke any key from the same page. A revoked key stops working immediately.",
-        { kind: "h3", text: "Connecting an agent" },
+        { kind: "h3", text: "Connecting an Agent" },
         {
           kind: "p",
           body: [
@@ -318,7 +318,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         { kind: "h3", text: "Team" },
         "Invite teammates from Settings and Team. The page lists everyone on the account as Owner or Member. An invite that nobody has accepted yet is marked Pending.",
-        { kind: "h3", text: "Inviting a team member" },
+        { kind: "h3", text: "Inviting a Team Member" },
         {
           kind: "steps",
           items: [
@@ -335,17 +335,17 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "note",
           body: "An invite belongs to the address it was sent to. It is refused when you open it signed in as someone else. An invite to an account you are already on takes you to that account.",
         },
-        { kind: "h3", text: "Removing a team member" },
+        { kind: "h3", text: "Removing a Team Member" },
         "Click Remove member next to a member and confirm. Only the owner can remove a member. Access ends immediately. The owner cannot be removed.",
         { kind: "h3", text: "Roles" },
         "Each person on an account is its Owner or a Member. The owner invites and removes members. Only the owner connects or disconnects Stripe, puts the card on file for billing, creates or revokes API keys, turns dispute auto-submit on or off, accepts a dispute, and cancels the account. Every other setting is open to every member.",
-        { kind: "h3", text: "Billing and subscription" },
+        { kind: "h3", text: "Billing and Subscription" },
         `Each monthly run bills the matured recoveries of the prior month at ${RECOVERY_FEE_PERCENT}%. A recovery matures once it has held for ${RECOVERY_MATURITY_DAYS} days. A payment that Stripe recovers is never billed. A dispute is billed at ${DISPUTE_FEE_PERCENT}% only when you win. That fee is capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and the audit are always free.`,
         "You put a payment method on file once under Billing. Invoices and the full evidence ledger are there at any time.",
         `With no payment method on file, Stripe emails you each invoice. It is due in ${INVOICE_DAYS_UNTIL_DUE} days. While an invoice is overdue, Foxhound starts no new recoveries, win-back emails, or dispute work. Recoveries already running finish. Failed subscription payments and disputes that arrive meanwhile are kept, and work on them starts when the invoice is paid.`,
         { kind: "h3", text: "Cancellation" },
         "Cancel account is under Danger zone in Settings and My account. Only the owner sees it. It disconnects every Stripe connection on the account. No further sequence runs. Recoveries Foxhound already made are still invoiced. Your billing history and its evidence stay intact.",
-        { kind: "h3", text: "Account deletion" },
+        { kind: "h3", text: "Account Deletion" },
         "Delete account is also under Danger zone in Settings and My account. It permanently deletes your login and your personal data. It removes you from every account you belong to. Each account you own is cleared too. Customer names and emails are removed and every active recovery sequence is canceled. Foxhound keeps the amounts, dates, and Stripe ids of the payments it recovered. Its fees are billed on them. Deletion cannot be undone.",
       ],
     },

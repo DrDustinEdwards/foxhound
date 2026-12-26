@@ -12,7 +12,7 @@ import type { Route } from "./+types/expiring-cards";
 import { noindexMeta } from "~/lib/seo/noindex";
 import "capsomer/table.css";
 
-export const meta = noindexMeta("Expiring cards - Foxhound");
+export const meta = noindexMeta("Expiring Cards - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { db, accountId } = accountScope(context);
@@ -27,7 +27,7 @@ export default function ExpiringCards({ loaderData }: Route.ComponentProps) {
   const now = new Date(nowMs);
 
   return (
-    <ConsolePage title="Expiring cards">
+    <ConsolePage title="Expiring Cards">
       {alerts.length === 0 ? (
         <p className="fh-empty-box fh-body fh-quiet">No expiring cards detected yet.</p>
       ) : (

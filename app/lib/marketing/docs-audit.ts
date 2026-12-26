@@ -23,7 +23,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
   heading: "Audit",
   sections: [
     {
-      heading: "How the Audit works",
+      heading: "How the Audit Works",
       body: [
         {
           kind: "p",
@@ -42,16 +42,16 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: `The ${scopeCount} scopes`,
+      heading: `The ${AUDIT_SCOPE_COUNT_WORD} Scopes`,
       body: [
         { kind: "widget", name: "audit-scopes" },
-        { kind: "h3", text: "Failed invoices" },
+        { kind: "h3", text: "Failed Invoices" },
         `This scope covers every failed invoice in the lookback window that is still unpaid. It shows how many there are and their total value. It splits the total across the ${DECLINE_CATEGORY_COUNT_WORD_LOWER} Foxhound decline categories.`,
         `The audit does not project a recovery rate from platform-wide statistics. Its recoverable estimate is a flat assumption of ${AUDIT_RECOVERY_ESTIMATE_PCT}%. There is no Foxhound history yet to measure a rate from.`,
-        { kind: "h3", text: "Failed one-time payments" },
+        { kind: "h3", text: "Failed One-Time Payments" },
         "This scope covers every one-time payment created in the lookback window that failed and is still unpaid. That means a Stripe Checkout, a Payment Link, or another payment with no invoice behind it. The audit shows how many there are and their total value. It splits the total across the same decline categories. A payment that belongs to an invoice is counted once, with the failed invoices.",
         "An account can have more payments than one audit checks. The results then say the figure is a lower bound and not a complete count.",
-        { kind: "h3", text: "Expiring cards" },
+        { kind: "h3", text: "Expiring Cards" },
         "This scope covers active subscriptions whose card has expired or expires this month or next. Each customer is counted once. The audit shows the MRR at risk if those payments fail.",
         {
           kind: "p",
@@ -60,21 +60,21 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
             ` The Stripe card updater prevents many expired-card failures before they happen. The audit checks the last ${CAU_EVENT_RETENTION_DAYS} days. It shows an advisory when Stripe updated none of your cards and ${MIN_EXPIRED_DECLINES_FOR_CAU_ADVISORY} or more expired-card declines hit your account in that window. The advisory lists the common causes.`,
           ],
         },
-        { kind: "h3", text: "Open disputes" },
+        { kind: "h3", text: "Open Disputes" },
         "This scope covers every open dispute. It shows how many there are and the amount at stake. It also shows the disputes you lost without submitting any evidence. Your won and lost record sits beside them.",
-        { kind: "h3", text: "Business health" },
+        { kind: "h3", text: "Business Health" },
         "This scope shows your MRR, ARR, active subscription count, and churn rate. Churn is split in two. Voluntary churn means the customer canceled. Involuntary churn means a payment failed. Foxhound works on the involuntary rate.",
       ],
     },
     {
-      heading: "Reading your results",
+      heading: "Reading Your Results",
       body: [
         "The summary at the top is a few plain sentences on what stands out. A fixed sentence takes its place when the AI model is not available.",
-        `The results below it come in three sections. Revenue leaking now shows failed invoices by category, the Card Updater line, failed one-time payments by category, expiring cards, and past-due subscriptions. It also shows a recoverable estimate that assumes ${AUDIT_RECOVERY_ESTIMATE_PCT}% of the failed invoices and failed one-time payments come back. Disputes and Business snapshot follow. A scope that could not be read says so. It does not show a zero that would mean unknown. A run saved before the audit read one-time payments says they were not measured on that run.`,
+        `The results below it come in three sections. Revenue Leaking Now shows failed invoices by category, the Card Updater line, failed one-time payments by category, expiring cards, and past-due subscriptions. It also shows a recoverable estimate that assumes ${AUDIT_RECOVERY_ESTIMATE_PCT}% of the failed invoices and failed one-time payments come back. Disputes and Business Snapshot follow. A scope that could not be read says so. It does not show a zero that would mean unknown. A run saved before the audit read one-time payments says they were not measured on that run.`,
       ],
     },
     {
-      heading: "Saving results",
+      heading: "Saving Results",
       body: [
         {
           kind: "p",
@@ -88,7 +88,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: "Auto-run",
+      heading: "Auto-Run",
       body: [
         "Auto-run needs a Foxhound account. Turn on the monthly audit digest under Settings and Audit. Foxhound then runs the whole audit on the 1st of each month. It emails the result to your notification address. The email links to that run and says what Foxhound recovered for you. It is one email. It uses the lookback you set on the same page. Nothing is billed for it.",
         {
@@ -98,7 +98,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: "Using the audit to evaluate Foxhound",
+      heading: "Using the Audit to Evaluate Foxhound",
       body: [
         `The failed invoices scope and the failed one-time payments scope show what Foxhound would work on. They are the money that failed and is still unpaid. The Foxhound fee is ${RECOVERY_FEE_PERCENT}% of a recovery it can show it caused. Foxhound charges nothing on what Stripe recovers by itself. No recovery means no cost.`,
         "Both scopes can read zero. Foxhound Recovery then has nothing to add right now. The audit will not tell you otherwise.",

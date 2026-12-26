@@ -32,22 +32,22 @@ export const loader = siteUrlLoader;
 // What the audit reads, five entries. The expiring-cards entry includes already-expired cards, as the engine does. Past-due subscriptions and the Card Updater advisory render on the results page, not here.
 const COVERS: ReadonlyArray<readonly [string, string]> = [
   [
-    "Failed invoices",
+    "Failed Invoices",
     `Payments that Stripe marked uncollectible in the last ${AUDIT_LOOKBACK_DAYS} days. Each shows its decline reason and an estimate of what is recoverable.`,
   ],
   [
-    "Failed one-time payments",
+    "Failed One-Time Payments",
     `Checkout and other one-time payments that failed in the last ${AUDIT_LOOKBACK_DAYS} days and are still unpaid. Each shows its decline reason.`,
   ],
   [
-    "Expiring cards",
+    "Expiring Cards",
     "Customers whose card has expired or expires by the end of next month. The audit shows the MRR at risk.",
   ],
   [
-    "Open disputes",
+    "Open Disputes",
     "Open chargebacks, your won and lost record, and the revenue from disputes accepted without evidence.",
   ],
-  ["Business health", "MRR, ARR, active subscriptions, and voluntary versus involuntary churn."],
+  ["Business Health", "MRR, ARR, active subscriptions, and voluntary versus involuntary churn."],
 ];
 
 const RUN = { href: "/audit/connect", label: "See my numbers" };
@@ -57,7 +57,7 @@ export default function AuditPage() {
     // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /demos and /pricing).
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber" data-density="comfortable">
       <ProductHero
-        headline="See what failed in your Stripe account"
+        headline="See What Failed in Your Stripe Account"
         sub={`The free audit reads your last ${AUDIT_LOOKBACK_DAYS} days in Stripe. It takes 30 seconds and needs no Foxhound account.`}
         pricing={`Free · ${AUDIT_ACCESS_CHIP}`}
         picture={<AuditSamplePicture />}
@@ -66,7 +66,7 @@ export default function AuditPage() {
       />
       <section className="fh-product-band-2">
         <div className="fh-mk-wrap">
-          <SectionHeading>What the audit covers</SectionHeading>
+          <SectionHeading>What the Audit Covers</SectionHeading>
           <ul role="list" className="fh-name-rows">
             {COVERS.map(([title, desc]) => (
               <li key={title}>

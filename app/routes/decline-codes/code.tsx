@@ -4,9 +4,6 @@ import "capsomer/status.css";
 import { ButtonLink, Link } from "capsomer/react/link";
 
 import { BADGE_PILL } from "~/lib/recovery/labels";
-import { Faq } from "capsomer/react/faq";
-import "capsomer/disclosure.css";
-import "capsomer/faq.css";
 import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
 import { CodeText } from "~/components/code-text";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
@@ -27,6 +24,7 @@ import {
 import { siteUrl } from "~/lib/seo/jsonld";
 import { pageMeta } from "~/lib/seo/meta";
 
+import { Questions } from "~/components/home-parts";
 import type { Route } from "./+types/code";
 import "capsomer/button.css";
 import "capsomer/panel.css";
@@ -47,10 +45,10 @@ export function loader({ params, context }: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Decline code - Foxhound" }];
+  if (!loaderData) return [{ title: "Decline Code - Foxhound" }];
   const { view } = loaderData;
   return pageMeta(loaderData, {
-    title: `${view.displayName} (${view.code}) decline code`,
+    title: `${view.displayName} (${view.code}) Decline Code`,
     description: `What "${view.displayName}" means on a declined card, why it happens and how to fix it. Stripe decline code ${view.code}.`,
     path: declineCodePath(view.code),
   });
@@ -64,7 +62,7 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
     // the pills, panels, FAQ, button and focus ring read the family.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
-        trail={[{ label: "Decline codes", href: DECLINE_CODES_PATH }, { label: view.displayName }]}
+        trail={[{ label: "Decline Codes", href: DECLINE_CODES_PATH }, { label: view.displayName }]}
         title={view.displayName}
         subtext={<CodeText text={content.meaning} />}
       />
@@ -79,14 +77,14 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
         </div>
 
         <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">Why it happens</h2>
+          <h2 className="fh-code-title fh-title fh-medium fh-text">Why It Happens</h2>
           <p className="fh-body fh-relaxed fh-soft">
             <CodeText text={content.whyItHappens} />
           </p>
         </section>
 
         <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">Can a retry fix it?</h2>
+          <h2 className="fh-code-title fh-title fh-medium fh-text">Can a Retry Fix It?</h2>
           <p className="fh-body fh-relaxed fh-soft">
             <CodeText text={content.howToFix} />
           </p>
@@ -98,7 +96,7 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
         </section>
 
         <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound recovers it</h2>
+          <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound Recovers It</h2>
           <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
           <p className="fh-body fh-relaxed fh-soft">
             <Link to="/blog/stripe-failed-payment-recovery">
@@ -109,8 +107,7 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
 
         <section className="fh-mb-7-5">
           <h2 className="fh-mb-5 fh-title fh-medium fh-text">Questions</h2>
-          <Faq
-            variant="cards"
+          <Questions
             name="decline-code-faq"
             items={content.faqs.map((f) => ({
               question: f.question.replaceAll("`", ""),
@@ -125,7 +122,7 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
 
         {related.length > 0 ? (
           <section className="fh-mb-7-5">
-            <h2 className="fh-mb-4 fh-title fh-medium fh-text">Related decline codes</h2>
+            <h2 className="fh-mb-4 fh-title fh-medium fh-text">Related Decline Codes</h2>
             <ul className="fh-small fh-relaxed">
               {related.map((other) => (
                 <li key={other.code}>
@@ -138,7 +135,7 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
 
         <section className="fh-code-close">
           <h2 className="fh-code-title fh-title fh-medium fh-text">
-            See the declines in your Stripe account
+            See the Declines in Your Stripe Account
           </h2>
           <p className="fh-mb-5-5 fh-body fh-relaxed fh-soft">
             The free audit shows what failed in your last {AUDIT_LOOKBACK_DAYS} days. It needs no

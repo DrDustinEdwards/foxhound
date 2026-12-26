@@ -32,31 +32,31 @@ export const meta = noindexMeta("Help - Foxhound");
 /** The seven quick answers, each checked against what Foxhound actually does. Two differ from the obvious wording: (1) recovery is SILENT-RETRY-FIRST, so a soft or network decline leads with a quiet retry before the customer is emailed at all (app/lib/recovery/schedule.ts RECOVERY_SCHEDULES), which "the first email sends within an hour" would misdescribe; (6) there is no per-step body editor, so only the brand voice half of that answer is kept, including per-category tone (app/routes/app/settings/brand-voice.tsx). The recovery-rate bands are DESIGN.md's 0-20 red / 21-35 caution (orange) / 36+ green; the payments list labels a running sequence "Active" (app/lib/recovery/labels.ts); fraud schedules carry no retry step; and the payment detail renders a sent step's subject and body with per-step open and click counts. */
 const QUICK_ANSWERS = [
   {
-    q: "Why hasn't my payment recovered yet?",
+    q: "Why Hasn't My Payment Recovered Yet?",
     a: `Recovery sequences run over ${RECOVERY_SEQUENCE_DAYS} days. For a soft or network decline Foxhound retries the card quietly first, before your customer is emailed at all, so a payment that would have gone through on its own never turns into a dunning email. An expired card or a suspected fraud block cannot be retried that way, so those lead with the email and its card-update link. Check the payment detail page to see exactly when the next step is scheduled.`,
   },
   {
-    q: "Which failed payments does Foxhound recover?",
+    q: "Which Failed Payments Does Foxhound Recover?",
     a: `Four kinds: subscriptions and invoices Stripe charges automatically, invoices your customers pay by hand, Checkout and Payment Link payments, and other one-time payments. Foxhound retries the card only for the first kind. For the others it emails the customer a link to finish paying, up to three times, and never retries. A payment with no customer email is shown as not recoverable by email and nothing is sent. The "${ONE_TIME_EMAILS_TOGGLE_LABEL}" switch in Settings, Email controls the one-time emails, and "${RECOVERY_SWITCH_LABEL}" still gates all sending.`,
   },
   {
-    q: "How do I know if a sequence is running?",
+    q: "How Do I Know If a Sequence Is Running?",
     a: "Go to Recovery, then Payments, and find the payment. If the status shows Active, the sequence is running. The payment detail page shows every step, scheduled, sent, and pending, with exact timestamps.",
   },
   {
-    q: "What does the recovery rate percentage mean?",
+    q: "What Does the Recovery Rate Percentage Mean?",
     a: `Recovery rate is the percentage of failed payments that were successfully recovered during the selected period. Up to ${RECOVERY_RATE_RED_MAX}% is low (shown in red), ${RECOVERY_RATE_RED_MAX + 1}-${RECOVERY_RATE_CAUTION_MAX}% is typical (amber), and above ${RECOVERY_RATE_CAUTION_MAX}% is strong (green). Early accounts with few data points will see more variance.`,
   },
   {
-    q: "Why did a sequence stop before all steps ran?",
+    q: "Why Did a Sequence Stop Before All Steps Ran?",
     a: "Sequences stop automatically when a payment recovers: the remaining steps cancel immediately. They also stop if you use Stop recovery on the payment, if the subscription is canceled, if you cancel a one-time payment, or if the decline is classified as fraud (fraud sequences have no retry steps).",
   },
   {
-    q: "How do I see what email was sent to a customer?",
+    q: "How Do I See What Email Was Sent to a Customer?",
     a: "Go to Recovery, then Payments, click the payment, and open any completed email step in the timeline. The full subject line and email body are shown. Open and click counts are tracked per step.",
   },
   {
-    q: "Can I change what the recovery emails say?",
+    q: "Can I Change What the Recovery Emails Say?",
     a: "Yes. Go to Settings, then Brand voice, to change the tone for all emails or per decline category. Foxhound writes each email in that voice when the step sends.",
   },
 ];
@@ -96,7 +96,7 @@ export default function Help({ loaderData }: Route.ComponentProps) {
       {/* Section 1: Quick answers. Prose, so no shared component: a heading and
           its answer on the five text sizes. */}
       <section className="fh-mb-8">
-        <h2 className={SECTION_LABEL}>Common questions</h2>
+        <h2 className={SECTION_LABEL}>Common Questions</h2>
         <div className="fh-help-faq">
           {QUICK_ANSWERS.map((item) => (
             <div key={item.q}>
@@ -129,11 +129,11 @@ export default function Help({ loaderData }: Route.ComponentProps) {
           edges. Each cron's name is its row header, so a screen reader hears
           the job with its time and its status. */}
       <section className="fh-mb-8">
-        <h2 className={SECTION_LABEL}>Platform status</h2>
+        <h2 className={SECTION_LABEL}>Platform Status</h2>
 
         <div className="fh-mb-5">
           <StatusTable
-            title="Background jobs"
+            title="Background Jobs"
             headingId="help-background-jobs"
             columns={["Job", "Last succeeded", "Status"]}
           >
@@ -154,7 +154,7 @@ export default function Help({ loaderData }: Route.ComponentProps) {
         </div>
 
         <StatusTable
-          title="MCP connectors"
+          title="MCP Connectors"
           headingId="help-mcp-connectors"
           columns={["Connector", "Tools", "Status"]}
         >

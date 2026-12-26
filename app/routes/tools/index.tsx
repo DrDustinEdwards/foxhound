@@ -19,7 +19,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(
     loaderData,
     {
-      title: "Free Stripe tools",
+      title: "Free Stripe Tools",
       description:
         "Free Stripe tools: a statement descriptor checker, a chargeback rebuttal letter, a dunning email sequence, and decline code search. No signup.",
       path: TOOLS_PATH,
@@ -44,7 +44,7 @@ export default function ToolsIndexPage() {
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
-        title="Free Stripe tools"
+        title="Free Stripe Tools"
         subtext="Each tool runs in your browser. No account is needed."
       />
       <div className="fh-mk-body fh-mk-body-wide">

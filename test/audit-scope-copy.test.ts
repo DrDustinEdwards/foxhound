@@ -9,11 +9,11 @@ describe("the audit's scopes in the copy", () => {
   it("every stated count of scopes is the number of scopes the copy lists", () => {
     const titles = AUDIT_SCOPES.map((s) => s.title);
     expect(titles).toEqual([
-      "Failed invoices",
-      "Failed one-time payments",
-      "Expiring cards",
-      "Open disputes",
-      "Business health",
+      "Failed Invoices",
+      "Failed One-Time Payments",
+      "Expiring Cards",
+      "Open Disputes",
+      "Business Health",
     ]);
     expect(AUDIT_STEPS[1].body).toMatch(/^Foxhound reads five scopes: /);
     expect(AUDIT_PRICING.included[0]).toMatch(/^Five diagnostic scopes: /);
@@ -25,7 +25,7 @@ describe("the audit's scopes in the copy", () => {
     // The guide says the same number and has one heading per scope, in the same order.
     const [intro, scopes] = AUDIT_GUIDE.sections;
     expect(JSON.stringify(intro.body)).toContain("It reads five scopes");
-    expect(scopes.heading).toBe("The five scopes");
+    expect(scopes.heading).toBe("The Five Scopes");
     const headings = scopes.body.flatMap((block) =>
       typeof block === "object" && block.kind === "h3" ? [block.text] : [],
     );

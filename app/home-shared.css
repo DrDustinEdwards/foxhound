@@ -76,6 +76,10 @@
       margin: 0;
     }
   }
+  /* The audit picture's three figures sit in one row inside its panel. */
+  .fh-audit-sample-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .fh-home-panel-button {
     justify-self: start;
     padding: var(--space-2) var(--space-3);
@@ -109,6 +113,40 @@
       display: grid;
       grid-template-columns: 16rem minmax(0, 44rem);
       gap: var(--space-7);
+    }
+  }
+  /* Questions, on every public page: each a plain line that opens. */
+  .fh-questions details {
+    border-bottom: var(--line-w) solid var(--border-sub);
+  }
+  .fh-questions summary {
+    padding-block: var(--space-4);
+    cursor: pointer;
+  }
+  .fh-questions-answer {
+    margin: 0 0 var(--space-5);
+    max-inline-size: 38rem;
+    & p {
+      margin: 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* A question opens and closes at its own height. */
+    .fh-questions {
+      interpolate-size: allow-keywords;
+    }
+    .fh-questions details::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        block-size var(--dur-base) var(--ease-out),
+        opacity var(--dur-base),
+        content-visibility var(--dur-base) allow-discrete;
+    }
+    .fh-questions details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
     }
   }
 }

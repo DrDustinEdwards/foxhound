@@ -7,7 +7,7 @@ import { fetchInvoice } from "../lib/foxhound";
 
 /** stripe.dashboard.invoice.detail: what Foxhound is doing to recover this invoice. */
 const InvoiceDetail = (context: ExtensionContextValue) => (
-  <DetailPanel context={context} title="Foxhound recovery" load={fetchInvoice}>
+  <DetailPanel context={context} title="Foxhound Recovery" load={fetchInvoice}>
     {({ recovery }) =>
       recovery ? (
         <Recovery recovery={recovery} locale={context.userContext.locale} />

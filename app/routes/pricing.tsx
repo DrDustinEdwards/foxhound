@@ -2,12 +2,11 @@ import { pageMeta } from "~/lib/seo/meta";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { Faq } from "capsomer/react/faq";
 import { Link } from "capsomer/react/link";
 import { PriceCard, PriceGrid } from "capsomer/react/price-card";
 import "capsomer/hero.css";
 
-import { ClosingButtons } from "~/components/home-parts";
+import { ClosingButtons, Questions } from "~/components/home-parts";
 import { SectionHeading } from "~/components/product-sections-cap";
 import {
   PRICING_CARDS,
@@ -35,7 +34,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(
     loaderData,
     {
-      title: "Pricing: pay only for payments Foxhound recovers",
+      title: "Pricing: Pay Only for Payments Foxhound Recovers",
       description: PRICING_META_DESCRIPTION,
       path: "/pricing",
     },
@@ -92,7 +91,7 @@ export default function PricingPage() {
       <section className="fh-pricing-wrap fh-pricing-close speakable-pricing-faq">
         <SectionHeading>Questions</SectionHeading>
         <div className="fh-product-wrap-4">
-          <Faq variant="cards" name="pricing" items={PRICING_FAQS} />
+          <Questions name="pricing" items={PRICING_FAQS} />
         </div>
         <ClosingButtons className="fh-pricing-buttons" />
       </section>

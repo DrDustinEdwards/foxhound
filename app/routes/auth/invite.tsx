@@ -18,7 +18,7 @@ import type { Route } from "./+types/invite";
 export const handle = { hydrate: true, privatePage: true };
 
 export function meta() {
-  return [{ title: "Team invite - Foxhound" }];
+  return [{ title: "Team Invite - Foxhound" }];
 }
 
 /** The invite token, carried across sign-up for one hour. A __Host- cookie
@@ -99,13 +99,13 @@ export default function Invite({ loaderData, actionData }: Route.ComponentProps)
       <div className="fh-center">
         {error ? (
           <div role="alert">
-            <h1 className="fh-mb-3 fh-subsection fh-semibold fh-text">Invite invalid</h1>
+            <h1 className="fh-mb-3 fh-subsection fh-semibold fh-text">Invite Invalid</h1>
             <p className="fh-copy fh-quiet">{error}</p>
           </div>
         ) : (
           <>
             <AuthHeading
-              title="You've been invited"
+              title="You've Been Invited"
               subtitle={
                 <>
                   Join <strong className="fh-text">{loaderData.accountName ?? "a team"}</strong>

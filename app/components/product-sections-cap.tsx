@@ -5,12 +5,10 @@ import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
 import { Link, ButtonLink } from "capsomer/react/link";
 import { appLinkRel } from "~/lib/marketing/app-links";
-import { Faq, type FaqItem } from "capsomer/react/faq";
-import { H2 } from "~/components/home-parts";
+import type { FaqItem } from "capsomer/react/faq";
+import { H2, Questions } from "~/components/home-parts";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 
-import "capsomer/disclosure.css";
-import "capsomer/faq.css";
 import "capsomer/feature.css";
 import "capsomer/cta-band.css";
 import "capsomer/hero.css";
@@ -95,7 +93,7 @@ function HowItWorks({ steps }: { steps: { title: string; body: React.ReactNode }
   return (
     <section className="fh-product-band-2">
       <div className="fh-mk-wrap">
-        <SectionHeading>How it works</SectionHeading>
+        <SectionHeading>How It Works</SectionHeading>
         <ol className="fh-home-how-steps fh-product-steps">
           {steps.map((step) => (
             <li key={step.title}>
@@ -190,7 +188,7 @@ function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
       <div className="fh-mk-wrap">
         <SectionHeading>Questions</SectionHeading>
         <div className="fh-product-wrap-4">
-          <Faq variant="cards" name={name} items={faqs} />
+          <Questions name={name} items={faqs} />
         </div>
       </div>
     </section>

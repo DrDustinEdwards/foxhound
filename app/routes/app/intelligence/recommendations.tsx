@@ -37,11 +37,11 @@ interface Section {
 // The sections, less the actions nothing produces (see above).
 const SECTIONS: Section[] = [
   {
-    title: "Reach out personally",
+    title: "Reach Out Personally",
     actions: ["personal_outreach"],
   },
   {
-    title: "Watch closely",
+    title: "Watch Closely",
     actions: ["continue_automated_priority"],
   },
 ];

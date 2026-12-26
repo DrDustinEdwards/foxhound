@@ -245,7 +245,7 @@ export function DisputeFeesSection({
   const stateNote = billingStateNote(accountBillingState);
   return (
     <Panel
-      title="Dispute fees"
+      title="Dispute Fees"
       meta={`${DISPUTE_FEE_PERCENT}% of disputes won, capped at ${DISPUTE_FEE_CAP_LABEL} each`}
       footer={
         // PRICING.md: "$500, converted at Stripe's rate on the day the dispute resolves".
@@ -284,7 +284,7 @@ export function DisputeFeesSection({
 
 export function PaymentMethodSection({ card, busy }: { card: CardSummary | null; busy: boolean }) {
   return (
-    <Panel title="Payment method">
+    <Panel title="Payment Method">
       <div className="fh-setting-row">
         {card ? (
           <div>

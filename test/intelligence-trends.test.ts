@@ -245,7 +245,7 @@ describe("the churn page", () => {
       scoredCustomerCount: 0,
       ratePoints: [{ at: new Date("2026-01-01T00:00:00Z"), voluntaryPct: 0, involuntaryPct: null }],
     });
-    expect(html).not.toContain("Churn rate over time");
+    expect(html).not.toContain("Churn Rate Over Time");
     expect(html).not.toContain("data-enarratio");
   });
 

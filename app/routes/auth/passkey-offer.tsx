@@ -69,7 +69,7 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
 
   return (
     <AuthCard>
-      <AuthHeading title="You're signed in" subtitle="Add a passkey to skip the email next time." />
+      <AuthHeading title="You're Signed In" subtitle="Add a passkey to skip the email next time." />
       <div className="fh-auth-form">
         <Button
           type="button"

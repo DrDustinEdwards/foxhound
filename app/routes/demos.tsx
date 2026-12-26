@@ -25,7 +25,7 @@ import "~/products.css";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
-    title: "Live demo",
+    title: "Live Demo",
     description:
       "Explore the real Foxhound app with a full sample account: recovery sequences, dispute review and MRR intelligence. No signup needed.",
     path: "/demos",

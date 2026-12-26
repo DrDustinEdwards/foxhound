@@ -164,7 +164,7 @@ export default function Billing({ loaderData }: Route.ComponentProps) {
 
         <PaymentMethodSection card={card} busy={busy} />
 
-        <Panel title="Evidence ledger">
+        <Panel title="Evidence Ledger">
           {entries.length === 0 ? (
             <p className="fh-small fh-quiet">Nothing to show yet.</p>
           ) : (

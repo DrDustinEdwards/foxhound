@@ -25,6 +25,7 @@ import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import type { RecoveryDashboardWindow } from "~/lib/dashboard/recovery-window.server";
 import {
   RECOVERY_RANGES,
+  rangeTitle,
   type RecoveryRange,
   type WebhookHealthTone,
 } from "~/lib/dashboard/recovery-window";
@@ -80,7 +81,7 @@ export function onboardingSteps({
     },
     {
       id: "sender",
-      title: "Set your sender name",
+      title: "Set Your Sender Name",
       detail:
         "Customers see this name in recovery emails. Add a reply-to address too, or their replies will not reach you.",
       done: senderNameSet,
@@ -92,7 +93,7 @@ export function onboardingSteps({
     },
     {
       id: "alerts",
-      title: "Set your notification email",
+      title: "Set Your Notification Email",
       detail: "Recovery and dispute alerts go here. None are sent until you save an address.",
       done: alertAddressSet,
       action: (
@@ -103,7 +104,7 @@ export function onboardingSteps({
     },
     {
       id: "customer-emails",
-      title: "Turn on recovery",
+      title: "Turn on Recovery",
       detail: "No customer is emailed and no card is retried until this is on",
       done: customerEmailsOn,
       action: (
@@ -116,7 +117,7 @@ export function onboardingSteps({
 }
 
 export const ONBOARDING_READY = {
-  title: "You're ready",
+  title: "You're Ready",
   detail: "Foxhound will automatically detect and recover failed payments",
 };
 
@@ -163,13 +164,13 @@ export function StatCardsPrimary({ w }: { w: RecoveryDashboardWindow }) {
       <StatCard
         primary
         icon={iconTrendingUp}
-        label={`Recovered (${w.rangeLabel})`}
+        label={`Recovered (${rangeTitle(w.rangeLabel)})`}
         value={formatAmounts(w.recoveredRevenue, { currency: w.currency })}
       />
       <StatCard
         primary
         icon={iconAlert}
-        label="Currently at risk"
+        label="Currently at Risk"
         value={formatAmounts(w.atRiskRevenue, { currency: w.currency })}
         sub={atRiskPct !== null ? `${atRiskPct}% of MRR` : undefined}
       />
@@ -177,7 +178,7 @@ export function StatCardsPrimary({ w }: { w: RecoveryDashboardWindow }) {
       <StatCard
         primary
         icon={iconPercent}
-        label="Recovery rate"
+        label="Recovery Rate"
         value={w.recoveryRatePct === null ? "-" : `${w.recoveryRatePct}%`}
         valueClassName={
           w.recoveryRatePct === null ? undefined : recoveryRateClassName(w.recoveryRatePct)
@@ -193,26 +194,26 @@ export function StatCardsSecondary({ w }: { w: RecoveryDashboardWindow }) {
     <div className="fh-recpanel-tiles">
       <StatCard
         icon={iconActivity}
-        label="Active sequences"
+        label="Active Sequences"
         value={String(w.activePaymentsCount)}
       />
-      <StatCard icon={iconRefresh} label="Win-backs active" value={String(w.activeWinbacksCount)} />
-      <StatCard icon={iconCard} label="Cards expiring" value={String(w.expiringCardsCount)} />
+      <StatCard icon={iconRefresh} label="Win-Backs Active" value={String(w.activeWinbacksCount)} />
+      <StatCard icon={iconCard} label="Cards Expiring" value={String(w.expiringCardsCount)} />
       <StatCard
         icon={iconClock}
-        label="Avg days to recovery"
+        label="Avg Days to Recovery"
         value={w.avgDaysToRecovery === null ? "-" : `${w.avgDaysToRecovery}d`}
         sub={w.avgDaysToRecovery === null ? "No data" : `across ${w.recoveryDaysCount}`}
       />
       <StatCard
         icon={iconTag}
-        label="Best category"
+        label="Best Category"
         value={w.bestCategory ? DECLINE_CATEGORY_LABELS[w.bestCategory.cat] : "-"}
         sub={w.bestCategory ? `${w.bestCategory.rate}% recovery` : "Need more"}
       />
       <StatCard
         icon={iconSend}
-        label="Emails sent"
+        label="Emails Sent"
         value={String(w.emailsSentInRange.sent)}
         sub={`${w.emailsSentInRange.openRatePct}% open · ${w.emailsSentInRange.clickRatePct}% click`}
       />
@@ -243,7 +244,7 @@ export function RoiWidget({
   const empty = roi.thisMonth.recovered.length === 0 && roi.allTime.recovered.length === 0;
   return (
     <Panel
-      title="Foxhound-attributed revenue"
+      title="Foxhound-Attributed Revenue"
       meta={
         empty
           ? undefined
@@ -256,7 +257,7 @@ export function RoiWidget({
         <div className="fh-recpanel-pair">
           {[
             {
-              heading: "This month",
+              heading: "This Month",
               col: roi.thisMonth,
               labels: [
                 "Recovered",
@@ -265,7 +266,7 @@ export function RoiWidget({
               ],
             },
             {
-              heading: "All time",
+              heading: "All Time",
               col: roi.allTime,
               labels: ["Total recovered", "Total fees", "Net to you"],
             },
@@ -287,7 +288,7 @@ export function RoiWidget({
 
 export function WinBackCard({ w }: { w: RecoveryDashboardWindow }) {
   return (
-    <Panel title={`Win-back attribution · ${w.rangeLabel}`}>
+    <Panel title={`Win-Back Attribution · ${rangeTitle(w.rangeLabel)}`}>
       {w.reactivatedCount === 0 ? (
         <p className="fh-mb-4 fh-small fh-quiet">No reactivations yet</p>
       ) : (
@@ -323,7 +324,7 @@ export function RecoveryQueue({
     return <p className="fh-recpanel-empty fh-small fh-quiet">Nothing in the queue.</p>;
   }
   return (
-    <Panel title={`Recovery queue · next ${hours}h`}>
+    <Panel title={`Recovery Queue · Next ${hours}h`}>
       <ul className="cap-rows" role="list" data-gap="xs">
         {w.upcomingSteps.map((s) => (
           <Row
@@ -378,7 +379,7 @@ export function DeliverabilityPanel({
   const rate = (pct: number | null) => (pct === null ? "-" : `${pct}%`);
   return (
     <div className="fh-mb-5-5">
-      <Panel title={`Email deliverability · ${rangeLabel}`}>
+      <Panel title={`Email Deliverability · ${rangeTitle(rangeLabel)}`}>
         {f === null ? (
           <p className="fh-small fh-quiet">No bounces or spam reports in this range.</p>
         ) : (
