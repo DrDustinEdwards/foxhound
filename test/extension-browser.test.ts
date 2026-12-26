@@ -162,6 +162,8 @@ it("opens the dispute again when its page is closed, and shows why a file was re
   await refusing.goto(`${origin}/disputes/d1?refuse`);
   // The page says the dispute holds no files, so both are ready to send again.
   await expect.poll(() => shown(panel, "In Foxhound"), { timeout: 5_000 }).toBe(0);
+  // Chrome holds back the picture work of a page nobody can see, which a side panel never is.
+  await panel.bringToFront();
   await panel.getByRole("button", { name: "Add to dispute" }).click();
   await expect.poll(() => shown(panel, "Upload failed."), { timeout: 5_000 }).toBe(2);
   await panel.close();
