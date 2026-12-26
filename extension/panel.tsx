@@ -7,6 +7,7 @@ import { Field, TextField } from "capsomer/react/field";
 import { Panel } from "capsomer/react/panel";
 import { Select } from "capsomer/react/select";
 import { Status } from "capsomer/react/status";
+import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { HOUND_MARK_PATH, HOUND_MARK_VIEWBOX } from "~/lib/brand/hound-mark";
 import {
   EVIDENCE_FILE_KINDS,
@@ -82,29 +83,32 @@ function base64(bytes: Uint8Array): Promise<string> {
   });
 }
 
-function Thumbnail({ capture }: { capture: Capture }) {
+function Thumbnail({ capture, removable }: { capture: Capture; removable: boolean }) {
   const picture = useBlobImage(capture.image);
   return (
     <li className="fx-capture">
       <img ref={picture} alt="" />
       <span className="fx-capture-title">{capture.title || capture.url}</span>
-      <Button
-        size="sm"
-        variant="quiet"
-        label={`Remove ${capture.title || capture.url}`}
-        onClick={() => void remove("captures", capture.id)}
-      >
-        Remove
-      </Button>
+      {removable ? (
+        <Button
+          size="sm"
+          variant="quiet"
+          aria-label={`Remove ${capture.title || capture.url}`}
+          onClick={() => void remove("captures", capture.id)}
+        >
+          Remove
+        </Button>
+      ) : null}
     </li>
   );
 }
 
-function CaptureList({ captures }: { captures: Capture[] }) {
+/** A page kept for every dispute is removed from its own list, never from inside one dispute. */
+function CaptureList({ captures, caseId }: { captures: Capture[]; caseId: string | null }) {
   return captures.length ? (
     <ul className="fx-captures">
       {captures.map((c) => (
-        <Thumbnail key={c.id} capture={c} />
+        <Thumbnail key={c.id} capture={c} removable={c.caseId === caseId} />
       ))}
     </ul>
   ) : null;
@@ -126,6 +130,7 @@ function NewDispute({ onDone }: { onDone: () => void }) {
           amount: "",
           reason,
           deadline: null,
+          used: 0,
           url: null,
           held: [],
           outbox: [],
@@ -177,13 +182,15 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
   async function build() {
     setError(null);
     setBuilding(true);
+    const sending = open.outbox.reduce((sum, f) => sum + f.base64.length * 0.75, 0);
+    const room = DISPUTE_EVIDENCE_MAX_TOTAL_BYTES - open.used - sending;
     try {
       if (!open.url) {
-        const [pdf] = await buildPdfs([groups.flat()]);
+        const [pdf] = await buildPdfs([groups.flat()], room);
         download(pdf!, `Dispute evidence ${open.label}.pdf`);
         return;
       }
-      const pdfs = await buildPdfs(groups);
+      const pdfs = await buildPdfs(groups, room);
       const files = await Promise.all(
         pdfs.map(async (pdf, i) => {
           const kind = groups[i]![0]!.kind!;
@@ -245,7 +252,7 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
               </div>
               {refused ? <p className="fx-refused">{refused.message}</p> : null}
               {!held && !mine.length && hint ? <p className="fx-quiet">{hint}</p> : null}
-              {held ? null : <CaptureList captures={mine} />}
+              {held ? null : <CaptureList captures={mine} caseId={open.id} />}
             </li>
           );
         })}
@@ -269,7 +276,15 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
         </Button>
       </div>
       {open.url ? null : (
-        <p className="fx-quiet">Upload the PDF when you counter the dispute in Stripe.</p>
+        <>
+          <p className="fx-quiet">Upload the PDF when you counter the dispute in Stripe.</p>
+          <p className="fx-quiet">
+            <a href="https://foxhoundapp.com/product/disputes" target="_blank" rel="noreferrer">
+              Foxhound
+            </a>{" "}
+            drafts dispute responses for you to approve.
+          </p>
+        </>
       )}
     </>
   );
@@ -281,7 +296,8 @@ function App() {
   if (!kept) return null;
   const { cases, captures, notice } = kept;
   const open = cases.find((c) => c.id === kept.activeCase);
-  const fresh = captures.find((c) => c.kind === null);
+  const unsaved = captures.filter((c) => c.kind === null);
+  const fresh = unsaved[0];
   const library = captures.filter((c) => c.kind !== null && c.caseId === null);
 
   return (
@@ -297,11 +313,13 @@ function App() {
           {notice}
         </p>
       ) : null}
+      {unsaved.length > 1 ? <p role="status">{`New capture 1 of ${unsaved.length}`}</p> : null}
       {fresh ? (
         <Editor
           key={fresh.id}
           capture={fresh}
           kinds={open ? evidenceNeeds(open.reason).map((n) => n.kind) : []}
+          held={open?.held ?? []}
           inCase={Boolean(open)}
           onSave={(saved, everyDispute) =>
             void update("captures", saved.id, () => ({
@@ -310,6 +328,11 @@ function App() {
             }))
           }
           onDiscard={() => void remove("captures", fresh.id)}
+          onLarger={(draft) =>
+            void update("captures", fresh.id, (row) => row && { ...row, draft }).then(() =>
+              chrome.tabs.create({ url: "panel.html" }),
+            )
+          }
         />
       ) : adding ? (
         <NewDispute onDone={() => setAdding(false)} />
@@ -336,13 +359,17 @@ function App() {
           ) : null}
           {open ? <OpenCase key={open.id} open={open} captures={captures} /> : null}
           <div>
-            <Button size="sm" onClick={() => setAdding(true)}>
+            <Button
+              size="sm"
+              variant={open?.url ? "quiet" : undefined}
+              onClick={() => setAdding(true)}
+            >
               Add a Stripe dispute
             </Button>
           </div>
           {library.length ? (
             <Panel title="Kept for every dispute" size="sm">
-              <CaptureList captures={library} />
+              <CaptureList captures={library} caseId={null} />
             </Panel>
           ) : null}
         </>

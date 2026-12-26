@@ -27,7 +27,8 @@ async function keep(tab: chrome.tabs.Tab, picture: Promise<string>) {
       id,
       caseId: null,
       kind: null,
-      url: tab.url ?? "",
+      // A search or a sign-in link can carry private details, and this is printed on the evidence.
+      url: (tab.url ?? "").replace(/[?#].*/, ""),
       title: tab.title ?? "",
       takenAt: Date.now(),
       note: "",

@@ -287,7 +287,7 @@ describe("upload", () => {
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({
       fileOutcome: "file_too_large",
-      error: "A dispute's files can total 4.5 MB at most.",
+      error: "The files on a dispute can total 4.5 MB at most.",
     });
     expect(fileRows()).toHaveLength(0);
     expect(bucket.objects.size).toBe(0);

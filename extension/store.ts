@@ -12,6 +12,23 @@ export interface Case extends CaptureDispute {
   refused: { kind: EvidenceFileKind; message: string }[];
 }
 
+/** A rectangle on the picture, in fractions of its width and height. */
+export interface Mark {
+  id: number;
+  tool: "crop" | "box" | "cover";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Draft {
+  marks: Mark[];
+  kind: string;
+  note: string;
+  everyDispute: boolean;
+}
+
 export interface Capture {
   id: string;
   /** Null for a page kept for every dispute. */
@@ -25,6 +42,8 @@ export interface Capture {
   image: Blob;
   /** Picture pixels to one page pixel. */
   scale: number;
+  /** The unsaved edits, handed over when the merchant opens the larger editor. */
+  draft?: Draft;
 }
 
 interface State {

@@ -86,9 +86,13 @@ export function CaptureEvidence({
       return;
     }
     say(
-      data && "error" in data
-        ? { type: "refused", id: current.id, message: String(data.error) }
-        : { type: "saved", id: current.id },
+      data && "fileOutcome" in data && data.fileOutcome === "uploaded"
+        ? { type: "saved", id: current.id }
+        : {
+            type: "refused",
+            id: current.id,
+            message: data && "error" in data ? String(data.error) : "Upload failed.",
+          },
     );
     setQueue((q) => q.slice(1));
   }, [current, state, data, submit]);

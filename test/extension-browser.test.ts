@@ -21,7 +21,7 @@ const DISPUTE_PAGE = `<title>Dispute</title><button>Capture evidence</button><sc
   window.files = [];
   const port = chrome.runtime.connect("${EXTENSION}", { name: "${CAPTURE_PORT}" });
   const tell = (start) => port.postMessage({ type: "dispute", start, held: [], dispute:
-    { id: "d1", label: "Hannah Cole", amount: "$129.00", reason: "subscription_canceled", deadline: null } });
+    { id: "d1", label: "Hannah Cole", amount: "$129.00", reason: "subscription_canceled", deadline: null, used: 0 } });
   port.onMessage.addListener((m) => {
     if (!m.file) return;
     window.files.push(m.file);
@@ -177,14 +177,44 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   await panel.getByRole("button", { name: "Add dispute" }).click();
   await panel.getByRole("button", { name: "Download PDF" }).waitFor();
   const policy = await context.newPage();
-  await policy.goto(`${origin}/refunds`);
+  await policy.goto(`${origin}/refunds?token=secret`);
   await capture(policy, panel);
-  await panel.getByLabel("What this shows").selectOption("refund_policy");
-  await panel.getByLabel("Keep for every dispute").check();
-  await panel.getByRole("button", { name: "Save" }).click();
+  await capture(policy, panel);
+  await panel.getByText("New capture 1 of 2").waitFor();
+  await panel.getByRole("button", { name: "Discard" }).click();
+  await panel.getByText("New capture 1 of 2").waitFor({ state: "detached" });
+
+  // The larger editor opens with the edits so far.
+  await panel.getByText("Cover", { exact: true }).click();
+  await drag(panel, [0.1, 0.1], [0.5, 0.5]);
+  await panel.getByLabel("Note (optional)").fill("Shown at checkout.");
+  await panel.setViewportSize({ width: 400, height: 800 });
+  const opening = context.waitForEvent("page");
+  await panel.getByRole("button", { name: "Open larger" }).click();
+  const larger = await opening;
+  expect(await larger.getByLabel("Note (optional)").inputValue()).toBe("Shown at checkout.");
+  await larger.locator('.fx-mark[data-tool="cover"]').waitFor();
+  await larger.getByLabel("What this shows").selectOption("refund_policy");
+  await larger.getByLabel("Keep for every dispute").check();
+  await larger.getByRole("button", { name: "Save" }).click();
+  await larger.getByRole("heading", { name: "Kept for every dispute" }).waitFor();
+  await larger.close();
+  await panel.bringToFront();
   await panel.getByRole("heading", { name: "Kept for every dispute" }).waitFor();
+  await panel.getByRole("heading", { name: "Kept for every dispute" }).waitFor();
+
+  // It is removed from its own list, not from inside one dispute.
+  expect(await panel.getByRole("button", { name: /^Remove (?!dispute)/ }).count()).toBe(1);
 
   const download = panel.waitForEvent("download");
   await panel.getByRole("button", { name: "Download PDF" }).click();
   expect((await download).suggestedFilename()).toBe("Dispute evidence Sam.pdf");
+  const kept = await panel.evaluate(async () => {
+    const open = indexedDB.open("foxhound-evidence");
+    await new Promise((done) => (open.onsuccess = done));
+    const all = open.result.transaction("captures").objectStore("captures").getAll();
+    await new Promise((done) => (all.onsuccess = done));
+    return (all.result as { url: string }[]).map((c) => c.url);
+  });
+  expect(kept).toContain(`${origin}/refunds`);
 }, 30_000);

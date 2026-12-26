@@ -137,6 +137,12 @@ async function findFileRow(
   return row;
 }
 
+/** The bytes the dispute's files take of Stripe's limit. */
+export async function evidenceBytes(bucket: Pick<EvidenceBucket, "head">, keys: string[]) {
+  const sizes = await Promise.all(keys.map(async (key) => (await bucket.head(key))?.size ?? 0));
+  return sizes.reduce((sum, n) => sum + n, 0);
+}
+
 export interface UploadEvidenceFileInput {
   accountId: string;
   disputeId: string;
@@ -179,9 +185,11 @@ export async function uploadEvidenceFile(
     return "file_kind_taken";
 
   // Two uploads at once can both pass this; the submission checks the total again.
-  const sizes = await Promise.all(held.map(async (r) => (await bucket.head(r.key))?.size ?? 0));
-  if (sizes.reduce((sum, n) => sum + n, file.size) > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)
-    return "file_too_large";
+  const used = await evidenceBytes(
+    bucket,
+    held.map((r) => r.key),
+  );
+  if (used + file.size > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES) return "file_too_large";
 
   const key = evidenceObjectKey(
     input.accountId,

@@ -27,19 +27,19 @@ Foxhound is not made by Stripe.
 
 ## Permissions
 
-| Permission                                 | Why                                                                                                                        |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `activeTab`                                | Takes a picture of the page, with its address and title, only when the merchant clicks the icon or presses its shortcut.   |
-| `sidePanel`                                | Shows the captures and the dispute's file list beside the page.                                                            |
-| `externally_connectable` (foxhoundapp.com) | Lets a dispute page on foxhoundapp.com send the dispute's name, amount, reason, and deadline, and take the finished files. |
+| Permission                                 | Why                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `activeTab`                                | Takes a picture of the page, with its address and title, only when the merchant clicks the icon or presses its shortcut.  |
+| `sidePanel`                                | Shows the captures and the file list for the dispute beside the page.                                                     |
+| `externally_connectable` (foxhoundapp.com) | Lets a dispute page on foxhoundapp.com send the customer name, amount, reason, and deadline, and take the finished files. |
 
 - **Single purpose:** Capture web pages as evidence for a payment dispute.
 - **Remote code:** None.
 
 ## Privacy
 
-- **Data handled:** website content (the pictures the merchant takes, with their addresses and titles) and the dispute's customer name, amount, reason, and deadline.
-- **Where it is kept:** on the merchant's computer. "Remove" and "Remove dispute" delete it, and so does removing the extension.
+- **Data handled:** website content (the pictures the merchant takes, with their addresses and titles) and the customer name, amount, reason, and deadline of the dispute.
+- **Where it is kept:** on the computer of the merchant. "Remove" and "Remove dispute" delete it, and so does removing the extension.
 - **Who receives it:** no one, until the merchant adds files to a dispute in Foxhound.
 - **Not sold, not used for anything but the dispute, not used for credit decisions.**
 - **Policy URL:** https://foxhoundapp.com/privacy. Add the extension to it before the first submission.

@@ -45,6 +45,10 @@ ul {
 }
 .fx-quiet {
   color: var(--muted);
+
+  & a {
+    color: var(--accent-text);
+  }
 }
 .fx-refused {
   color: var(--crit);

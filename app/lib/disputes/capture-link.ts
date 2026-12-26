@@ -16,6 +16,8 @@ export interface CaptureDispute {
   reason: string;
   /** ISO 8601. */
   deadline: string | null;
+  /** Bytes the dispute's files already take of Stripe's limit. */
+  used: number;
 }
 
 export function captureDispute(
@@ -23,6 +25,7 @@ export function captureDispute(
     Dispute,
     "id" | "customerName" | "amountCents" | "currency" | "reason" | "evidenceDeadline"
   >,
+  used: number,
 ): CaptureDispute {
   return {
     id: dispute.id,
@@ -30,6 +33,7 @@ export function captureDispute(
     amount: formatMoney(dispute.amountCents, dispute.currency),
     reason: dispute.reason,
     deadline: dispute.evidenceDeadline?.toISOString() ?? null,
+    used,
   };
 }
 

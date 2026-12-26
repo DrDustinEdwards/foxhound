@@ -1,4 +1,3 @@
-import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { evidenceKindLabel } from "~/lib/disputes/evidence-files";
 import { pdfOfPages } from "./pdf";
 import type { Capture } from "./store";
@@ -35,23 +34,32 @@ async function draw(capture: Capture): Promise<OffscreenCanvas> {
   context.textBaseline = "top";
   let y = MARGIN;
 
-  /** Text over as many lines as it needs, a long address broken inside a word, up to `most`. */
+  /** Text over as many lines as it needs, a long address broken inside a word. Past `most` lines it ends in an ellipsis. */
   function write(text: string, font: string, most: number) {
     context.font = font;
-    let line = "";
-    let lines = 0;
-    for (const char of text) {
-      if (context.measureText(line + char).width > WIDTH - 2 * MARGIN) {
-        if (++lines === most) return;
-        const space = char === " " ? line.length : line.lastIndexOf(" ") + 1;
-        context.fillText(space ? line.slice(0, space) : line, MARGIN, y);
-        y += LINE;
-        line = space ? line.slice(space) : "";
+    const fits = (line: string) => context.measureText(line).width <= WIDTH - 2 * MARGIN;
+    const lines: string[] = [];
+    for (const paragraph of text.split("\n")) {
+      let line = "";
+      for (const char of paragraph) {
+        if (!fits(line + char)) {
+          const space = char === " " ? line.length : line.lastIndexOf(" ") + 1;
+          lines.push(space ? line.slice(0, space) : line);
+          line = space ? line.slice(space) : "";
+        }
+        line += char;
       }
-      line += char;
+      lines.push(line);
     }
-    context.fillText(line, MARGIN, y);
-    y += LINE;
+    if (lines.length > most) {
+      let last = lines[most - 1]!;
+      while (!fits(`${last}…`)) last = last.slice(0, -1);
+      lines.splice(most - 1, Infinity, `${last}…`);
+    }
+    for (const line of lines) {
+      context.fillText(line, MARGIN, y);
+      y += LINE;
+    }
   }
 
   write(evidenceKindLabel(capture.kind!), `bold ${TEXT + 8}px Arial, sans-serif`, 1);
@@ -75,8 +83,11 @@ async function draw(capture: Capture): Promise<OffscreenCanvas> {
   return canvas;
 }
 
-/** One PDF for each group of captures, at the best picture quality that keeps them all within Stripe's limit. Throws the line to show when they cannot fit. */
-export async function buildPdfs(groups: Capture[][]): Promise<Uint8Array<ArrayBuffer>[]> {
+/** One PDF for each group of captures, at the best picture quality that keeps them all within `room`, the bytes Stripe's limit has left. Throws the line to show when they cannot fit. */
+export async function buildPdfs(
+  groups: Capture[][],
+  room: number,
+): Promise<Uint8Array<ArrayBuffer>[]> {
   if (groups.flat().length > MAX_PAGES)
     throw new Error(`Stripe takes ${MAX_PAGES} pages at most. Remove some captures.`);
   const drawn = await Promise.all(groups.map((group) => Promise.all(group.map(draw))));
@@ -97,8 +108,7 @@ export async function buildPdfs(groups: Capture[][]): Promise<Uint8Array<ArrayBu
         ),
       ),
     );
-    if (pdfs.reduce((sum, pdf) => sum + pdf.length, 0) <= DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)
-      return pdfs;
+    if (pdfs.reduce((sum, pdf) => sum + pdf.length, 0) <= room) return pdfs;
   }
-  throw new Error("Stripe takes 4.5 MB at most. Remove some captures or crop them closer.");
+  throw new Error("Stripe takes 4.5 MB for one dispute. Remove some captures or crop them closer.");
 }

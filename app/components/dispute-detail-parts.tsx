@@ -20,7 +20,6 @@ import {
   EVIDENCE_FILES_UNAVAILABLE_LINE,
   EVIDENCE_UPLOAD_FORM_ID,
   evidenceFileHref,
-  fileNameFromPath,
 } from "~/lib/disputes/evidence-files";
 import { confirmSubmit } from "capsomer/behavior/confirm-dialog";
 import type { action } from "~/routes/app/disputes/detail";
@@ -93,7 +92,7 @@ export function EvidenceFileForms() {
   );
 }
 
-/** The dispute's file uploads on Capsomer's FileAttach: a "What the file is" list of the kinds not yet taken, an "Upload file" control while one is left, the files by name, kind and date with "Remove file". Choosing a file uploads it at once, after the part's checks; without script its Upload button posts the same form. Read-only once approved or submitted, and in the demo. With no bucket bound, the upload control's place says so. */
+/** The dispute's file uploads on Capsomer's FileAttach: a "What the file is" list of the kinds not yet taken, an "Upload file" control while one is left, the files by kind and date with "Remove file". Choosing a file uploads it at once, after the part's checks; without script its Upload button posts the same form. Read-only once approved or submitted, and in the demo. With no bucket bound, the upload control's place says so. */
 export function EvidenceFiles({
   disputeId,
   files,
@@ -151,9 +150,9 @@ export function EvidenceFiles({
       <FileAttach
         files={files.map((f) => ({
           id: f.id,
-          name: fileNameFromPath(f.fieldValue),
+          name: evidenceKindLabel(evidenceFileKind(f.fieldValue)),
           href: available ? evidenceFileHref(disputeId, f.id) : undefined,
-          meta: `${evidenceKindLabel(evidenceFileKind(f.fieldValue))} · ${formatDate(f.createdAt, { style: "medium" }) ?? ""}`,
+          meta: formatDate(f.createdAt, { style: "medium" }) ?? "",
         }))}
         form={EVIDENCE_UPLOAD_FORM_ID}
         accept={DISPUTE_EVIDENCE_ALLOWED_TYPES.join(",")}

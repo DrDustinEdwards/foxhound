@@ -9,19 +9,9 @@ import {
   isEvidenceFileKind,
   type EvidenceFileKind,
 } from "~/lib/disputes/evidence-files";
-import type { Capture } from "./store";
+import type { Capture, Draft, Mark } from "./store";
 
-type Tool = "crop" | "box" | "cover";
-
-/** A rectangle on the picture, in fractions of its width and height. */
-interface Mark {
-  id: number;
-  tool: Tool;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+type Tool = Mark["tool"];
 
 const TOOLS: { value: Tool; label: string }[] = [
   { value: "crop", label: "Crop" },
@@ -82,25 +72,30 @@ export function useBlobImage(blob: Blob) {
 export function Editor({
   capture,
   kinds,
+  held,
   inCase,
   onSave,
   onDiscard,
+  onLarger,
 }: {
   capture: Capture;
   /** The kinds the open dispute needs, listed first. */
   kinds: EvidenceFileKind[];
+  /** The kinds it already has in Foxhound, which take no second file. */
+  held: EvidenceFileKind[];
   inCase: boolean;
   onSave: (saved: Capture, everyDispute: boolean) => void;
   onDiscard: () => void;
+  onLarger: (draft: Draft) => void;
 }) {
   const [tool, setTool] = useState<Tool>("crop");
-  const [marks, setMarks] = useState<Mark[]>([]);
+  const [marks, setMarks] = useState<Mark[]>(capture.draft?.marks ?? []);
   const [drawing, setDrawing] = useState<{ id: number; x: number; y: number } | null>(null);
-  const [kind, setKind] = useState("");
-  const [note, setNote] = useState("");
-  const [everyDispute, setEveryDispute] = useState(!inCase);
+  const [kind, setKind] = useState(capture.draft?.kind ?? "");
+  const [note, setNote] = useState(capture.draft?.note ?? "");
+  const [everyDispute, setEveryDispute] = useState(capture.draft?.everyDispute ?? !inCase);
   const [missing, setMissing] = useState(false);
-  const nextId = useRef(1);
+  const nextId = useRef(Math.max(0, ...marks.map((m) => m.id)) + 1);
   const picture = useBlobImage(capture.image);
   const [width, setWidth] = useState(0);
 
@@ -182,7 +177,7 @@ export function Editor({
         e.preventDefault();
         if (!isEvidenceFileKind(kind)) return setMissing(true);
         void bake(capture, marks).then((image) =>
-          onSave({ ...capture, kind, note: note.trim(), image }, everyDispute),
+          onSave({ ...capture, kind, note: note.trim(), image, draft: undefined }, everyDispute),
         );
       }}
     >
@@ -210,7 +205,7 @@ export function Editor({
           size="sm"
           variant="quiet"
           className="fx-larger"
-          onClick={() => void chrome.tabs.create({ url: "panel.html" })}
+          onClick={() => onLarger({ marks, kind, note, everyDispute })}
         >
           Open larger
         </Button>
@@ -273,7 +268,13 @@ export function Editor({
             {...p}
             value={kind}
             onChange={(e) => setKind(e.currentTarget.value)}
-            options={[{ value: "", label: "Choose one" }, ...first, ...rest]}
+            options={[
+              { value: "", label: "Choose one" },
+              ...[...first, ...rest].map(({ value, label }) => ({
+                value,
+                label: held.includes(value) ? `${label} (in Foxhound)` : label,
+              })),
+            ]}
           />
         )}
       </Field>
