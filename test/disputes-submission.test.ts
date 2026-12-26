@@ -178,7 +178,7 @@ describe("submitDisputeEvidenceWithClient", () => {
     expect(result).toEqual({
       ok: false,
       refused: true,
-      error: "Stripe did not take evidence file 1 of 1: upload refused",
+      error: 'Stripe did not take the file marked "Receipt": upload refused',
     });
     expect(update).not.toHaveBeenCalled();
   });
