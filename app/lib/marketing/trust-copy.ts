@@ -24,16 +24,16 @@ export const STRIPE_WRITES_LIMITS =
 
 // Rendered as a list by /privacy and as one sentence by /security.
 export const SUBPROCESSORS = [
-  { role: "AI Service Providers", name: "Anthropic" },
-  { role: "Invoice and Billing", name: "Stripe" },
-  { role: "Website Performance Monitoring", name: "Sentry" },
+  { role: "AI service provider", name: "Anthropic" },
+  { role: "Invoices and billing", name: "Stripe" },
+  { role: "Website performance monitoring", name: "Sentry" },
   {
-    role: "Cloud Computing Services, Database and File Storage, Email Delivery, and Website Analytics",
+    role: "Cloud computing, database and file storage, email delivery, and website analytics",
     name: "Cloudflare",
   },
   {
-    role: "Off-Site Backup Storage, and Email Delivery (Amazon SES) for merchants who send from their own domain",
+    role: "Off-site backup storage, and email delivery (Amazon SES) for merchants who send from their own domain",
     name: "Amazon Web Services",
   },
-  { role: "Sign-In, if you choose it", name: "Google and Apple" },
+  { role: "Sign-in, if you choose it", name: "Google and Apple" },
 ] as const;

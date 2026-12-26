@@ -145,6 +145,10 @@
     display: grid;
     gap: var(--space-7);
   }
+  /* The bare copy button lines up with the address above it. */
+  .fh-contact .cap-copy-button {
+    margin-inline-start: calc(var(--space-1-5) - var(--pad-x));
+  }
   .fh-contact-address {
     font-size: var(--title-4);
     overflow-wrap: anywhere;
@@ -253,6 +257,7 @@
   }
   /* A two-column table with rules between rows and no box. */
   .fh-plain-table {
+    margin-block-end: var(--space-5);
     width: 100%;
     border-collapse: collapse;
     text-align: start;
