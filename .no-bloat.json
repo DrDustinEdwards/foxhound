@@ -3,7 +3,7 @@
     "jscpd": "jscpd@5.4.1"
   },
   "baseline": {
-    "measured_at": "bc5adba",
+    "measured_at": "eaca243",
     "knip": {},
     "jscpd": {
       "clones": 0,

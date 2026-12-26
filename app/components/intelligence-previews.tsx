@@ -40,7 +40,7 @@ function planFrame(draw: (width: number) => string): string {
   const start = narrow.indexOf('<div class="enarratio-frame');
   const end = narrow.indexOf("</svg></div>", start) + "</svg></div>".length;
   return frameHtml(draw(480), {
-    gridlines: "x",
+    gridlines: "none",
     ...(start >= 0 && end > start ? { redraw: { narrow: narrow.slice(start, end) } } : {}),
   });
 }
