@@ -15,6 +15,9 @@ const LINE = 46;
 /** Stripe refuses 50 pages or more. */
 const MAX_PAGES = 49;
 
+/** Some disputes have a lower limit, which Stripe tells only once the files are there (docs.stripe.com/disputes/best-practices). Its own example is 17. */
+export const MANY_PAGES = 15;
+
 /** The time zone is named, because a bank reads the page somewhere else. */
 const TAKEN: Intl.DateTimeFormatOptions = {
   year: "numeric",
@@ -25,7 +28,8 @@ const TAKEN: Intl.DateTimeFormatOptions = {
   timeZoneName: "short",
 };
 
-async function draw(capture: Capture, quality: number) {
+/** An empty page, written from the top down. */
+function newPage() {
   const canvas = new OffscreenCanvas(WIDTH, HEIGHT);
   const context = canvas.getContext("2d")!;
   context.fillStyle = "#fff";
@@ -35,7 +39,7 @@ async function draw(capture: Capture, quality: number) {
   let y = MARGIN;
 
   /** Text over as many lines as it needs, a long address broken inside a word. Past `most` lines it ends in an ellipsis. */
-  function write(text: string, font: string, most: number) {
+  function write(text: string, most: number, font = `${TEXT}px Arial, sans-serif`) {
     context.font = font;
     const fits = (line: string) => context.measureText(line).width <= WIDTH - 2 * MARGIN;
     const lines: string[] = [];
@@ -62,16 +66,29 @@ async function draw(capture: Capture, quality: number) {
     }
   }
 
-  write(evidenceKindLabel(capture.kind!), `bold ${TEXT + 8}px Arial, sans-serif`, 1);
-  y += 10;
-  if (capture.note) write(capture.note, `${TEXT}px Arial, sans-serif`, 8);
-  write(capture.url, `${TEXT}px Arial, sans-serif`, 3);
-  write(
-    `Captured ${new Date(capture.takenAt).toLocaleString("en-US", TAKEN)}`,
-    `${TEXT}px Arial, sans-serif`,
-    1,
-  );
-  y += 30;
+  /** Leaves a space, and returns where the next line goes. */
+  function skip(space: number) {
+    return (y += space);
+  }
+
+  async function print(quality: number) {
+    const jpeg = await canvas.convertToBlob({ type: "image/jpeg", quality });
+    return { jpeg: new Uint8Array(await jpeg.arrayBuffer()), width: WIDTH, height: HEIGHT };
+  }
+
+  return { context, write, skip, print };
+}
+
+const HEADING = `bold ${TEXT + 8}px Arial, sans-serif`;
+
+async function draw(capture: Capture, quality: number) {
+  const { context, write, skip, print } = newPage();
+  write(evidenceKindLabel(capture.kind!), 1, HEADING);
+  skip(10);
+  if (capture.note) write(capture.note, 8);
+  write(capture.url, 3);
+  write(`Captured ${new Date(capture.takenAt).toLocaleString("en-US", TAKEN)}`, 1);
+  const y = skip(30);
 
   const image = await createImageBitmap(capture.image);
   const fit = Math.min((WIDTH - 2 * MARGIN) / image.width, (HEIGHT - MARGIN - y) / image.height);
@@ -81,21 +98,33 @@ async function draw(capture: Capture, quality: number) {
   context.lineWidth = 2;
   context.strokeRect(MARGIN, y, image.width * fit, image.height * fit);
   image.close();
-  const jpeg = await canvas.convertToBlob({ type: "image/jpeg", quality });
-  return { jpeg: new Uint8Array(await jpeg.arrayBuffer()), width: WIDTH, height: HEIGHT };
+  return print(quality);
 }
 
-/** One PDF for each group of captures, at the best picture quality that keeps them all within `room`, the bytes Stripe's limit has left. Throws the line to show when they cannot fit. */
+function drawLetter(letter: string, quality: number) {
+  const { write, skip, print } = newPage();
+  write("Response to the dispute", 1, HEADING);
+  skip(10);
+  write(new Date().toLocaleDateString("en-US", { dateStyle: "long" }), 1);
+  skip(LINE);
+  write(letter, Infinity);
+  if (skip(0) > HEIGHT - MARGIN)
+    throw new Error("The cover letter is longer than one page. Shorten it.");
+  return print(quality);
+}
+
+/** One PDF for each group of captures, the letter first, at the best picture quality that keeps them all within `room`, the bytes Stripe's limit has left. Throws the line to show when they cannot fit. */
 export async function buildPdfs(
   groups: Capture[][],
   room: number,
+  letter?: string,
 ): Promise<Uint8Array<ArrayBuffer>[]> {
-  if (groups.flat().length > MAX_PAGES)
+  if (groups.flat().length + (letter ? 1 : 0) > MAX_PAGES)
     throw new Error(`Stripe takes ${MAX_PAGES} pages at most. Remove some captures.`);
   for (const quality of [0.92, 0.8, 0.65, 0.5]) {
     const pdfs = [];
-    for (const group of groups) {
-      const pages = [];
+    for (const [i, group] of groups.entries()) {
+      const pages = letter && i === 0 ? [await drawLetter(letter, quality)] : [];
       // One at a time: a drawn page takes 15 MB of memory until it is a JPEG.
       for (const capture of group) pages.push(await draw(capture, quality));
       pdfs.push(pdfOfPages(pages));

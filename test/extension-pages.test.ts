@@ -64,3 +64,15 @@ it("prints every line of a note, and marks an address it has to cut", async () =
     `${"a".repeat(74)}…`,
   ]);
 });
+
+it("prints the cover letter as the first page, and refuses one that takes more than a page", async () => {
+  await buildPdfs([[capture()], [capture()]], 4_500_000, "We shipped it.\n\nIt arrived.");
+  expect(printed.filter((line) => line === "We shipped it." || line === "Refund policy")).toEqual([
+    "We shipped it.",
+    "Refund policy",
+    "Refund policy",
+  ]);
+  await expect(buildPdfs([[capture()]], 4_500_000, "Line\n".repeat(60))).rejects.toThrow(
+    "The cover letter is longer than one page.",
+  );
+});

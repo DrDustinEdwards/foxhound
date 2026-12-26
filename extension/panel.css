@@ -8,6 +8,8 @@
 @import "capsomer/layout.css";
 @import "capsomer/button.css";
 @import "capsomer/field.css";
+@import "capsomer/copy.css";
+@import "capsomer/disclosure.css";
 @import "capsomer/panel.css";
 @import "capsomer/segmented.css";
 @import "capsomer/select.css";
@@ -52,6 +54,18 @@ ul {
 }
 .fx-refused {
   color: var(--crit);
+}
+.fx-subhead {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.fx-reply {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  font: inherit;
+  white-space: pre-wrap;
 }
 .fx-needs,
 .fx-captures {

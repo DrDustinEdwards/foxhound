@@ -5,6 +5,7 @@ import { formatDate } from "capsomer/behavior/time";
 import { Button } from "capsomer/react/button";
 import { Field, TextField } from "capsomer/react/field";
 import { Panel } from "capsomer/react/panel";
+import { Segmented } from "capsomer/react/segmented";
 import { Select } from "capsomer/react/select";
 import { Status } from "capsomer/react/status";
 import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
@@ -15,43 +16,40 @@ import {
   type EvidenceFileKind,
 } from "~/lib/disputes/evidence-files";
 import { EVIDENCE_REASONS, evidenceNeeds, type EvidenceNeed } from "~/lib/disputes/evidence-needs";
-import { humanizeDisputeReason } from "~/lib/disputes/labels";
+import { DEADLINE_URGENT_DAYS, humanizeDisputeReason } from "~/lib/disputes/labels";
+import { daysLeft, dueText, showDaysLeft } from "./days-left";
+import { DeclineCodes } from "./decline-codes";
 import { Editor, useBlobImage } from "./editor";
-import { buildPdfs } from "./pages";
-import { list, onChange, read, remove, setState, update, type Capture, type Case } from "./store";
+import { blanksIn, Letter } from "./letter";
+import { buildPdfs, MANY_PAGES } from "./pages";
+import {
+  list,
+  onChange,
+  read,
+  remove,
+  setState,
+  update,
+  type Capture,
+  type Case,
+  type Tables,
+} from "./store";
 import "./panel.css";
 
-interface Kept {
-  cases: Case[];
-  captures: Capture[];
-  activeCase: string | null;
-  notice: string | null;
-}
-
-function useKept(): Kept | null {
-  const [kept, setKept] = useState<Kept | null>(null);
+/** The rows of one table, read again whenever it changes. Null until the first read. */
+function useRows<N extends keyof Tables>(name: N): Tables[N][] | null {
+  const [rows, setRows] = useState<Tables[N][] | null>(null);
   useEffect(() => {
     let latest = 0;
     async function load() {
       const turn = ++latest;
-      const [cases, captures, state] = await Promise.all([
-        list("cases"),
-        list("captures"),
-        read("state", "state"),
-      ]);
+      const found = await list(name);
       // Two quick changes can finish reading out of order; the last one started has both.
-      if (turn !== latest) return;
-      setKept({
-        cases,
-        captures: captures.sort((a, b) => a.takenAt - b.takenAt),
-        activeCase: state?.activeCase ?? null,
-        notice: state?.notice ?? null,
-      });
+      if (turn === latest) setRows(found);
     }
     void load();
-    return onChange(() => void load());
-  }, []);
-  return kept;
+    return onChange(name, () => void load());
+  }, [name]);
+  return rows;
 }
 
 /** The dispute's kinds in order, with any other kind the merchant saved a page for. */
@@ -188,7 +186,11 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
     const room = DISPUTE_EVIDENCE_MAX_TOTAL_BYTES - open.used - sending;
     try {
       if (!open.url) {
-        const [pdf] = await buildPdfs([groups.flat()], room);
+        // Read again: the letter was saved by the same click that asked for the PDF.
+        const letter = (await read("cases", open.id))?.letter?.trim();
+        if (letter && blanksIn(letter))
+          throw new Error("The cover letter still has blanks. Fill in or delete each bracket.");
+        const [pdf] = await buildPdfs([groups.flat()], room, letter);
         download(pdf!, `Dispute evidence ${open.label}.pdf`);
         return;
       }
@@ -224,18 +226,46 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
     await setState({ activeCase: null });
   }
 
-  const deadline = open.deadline ? formatDate(new Date(open.deadline), { style: "medium" }) : null;
+  const edit = (change: Partial<Case>) =>
+    update("cases", open.id, (row) => row && { ...row, ...change });
+
+  const days = daysLeft(open);
+  const pages = groups.flat().length + (open.url || !open.letter ? 0 : 1);
   return (
     <>
       <p className="fx-quiet">
         {[open.amount, humanizeDisputeReason(open.reason)].filter(Boolean).join(" · ")}
-        {deadline ? (
+        {open.url && open.deadline ? (
           <>
             <br />
-            Respond by {deadline}
+            Respond by {formatDate(open.deadline, { style: "medium", zone: "viewer" })}
           </>
         ) : null}
       </p>
+      {open.url ? null : (
+        <TextField
+          label="Respond by"
+          type="date"
+          // Swedish dates are written the way a date field wants them.
+          defaultValue={open.deadline ? new Date(open.deadline).toLocaleDateString("sv-SE") : ""}
+          onChange={(e) => {
+            const day = e.currentTarget.value;
+            void edit({ deadline: day ? new Date(`${day}T23:59:59`).toISOString() : null });
+          }}
+        />
+      )}
+      {open.done || days !== null ? (
+        <div className="cap-cluster" data-gap="3" data-align="center">
+          {open.done ? (
+            <Status tone="ok">Done</Status>
+          ) : (
+            <Status tone={days! <= DEADLINE_URGENT_DAYS ? "crit" : "info"}>{dueText(days!)}</Status>
+          )}
+          <Button size="sm" variant="quiet" onClick={() => void edit({ done: !open.done })}>
+            {open.done ? "Not done" : "Mark done"}
+          </Button>
+        </div>
+      ) : null}
       <ul className="fx-needs">
         {needs.map(({ kind, hint }) => {
           const mine = ofKind(kind);
@@ -262,6 +292,13 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
           );
         })}
       </ul>
+      {open.url ? null : <Letter open={open} />}
+      {pages >= MANY_PAGES ? (
+        <p role="status">
+          This makes {pages} pages. Some disputes allow fewer pages than others. Keep the pages that
+          matter most.
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="fx-refused">
           {error}
@@ -301,12 +338,18 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
 }
 
 function App() {
-  const kept = useKept();
+  const cases = useRows("cases");
+  const pictures = useRows("captures");
+  const states = useRows("state");
   const [adding, setAdding] = useState(false);
   const [forEvery, setForEvery] = useState(false);
-  if (!kept) return null;
-  const { cases, captures, notice } = kept;
-  const open = cases.find((c) => c.id === kept.activeCase);
+  const [view, setView] = useState("disputes");
+  // Chrome may have stopped the service worker, which draws them otherwise.
+  useEffect(() => void showDaysLeft(), [cases]);
+  if (!cases || !pictures || !states) return null;
+  const captures = [...pictures].sort((a, b) => a.takenAt - b.takenAt);
+  const notice = states[0]?.notice;
+  const open = cases.find((c) => c.id === states[0]?.activeCase);
   const unsaved = captures.filter((c) => c.kind === null);
   const fresh = unsaved[0];
   const library = captures.filter((c) => c.kind !== null && c.caseId === null);
@@ -317,8 +360,22 @@ function App() {
         <svg viewBox={HOUND_MARK_VIEWBOX} aria-hidden="true">
           <path fillRule="evenodd" d={HOUND_MARK_PATH} />
         </svg>
-        <h1>Dispute evidence</h1>
+        <h1>Foxhound</h1>
       </header>
+      {/* A new capture is for a dispute, so it takes the panel. */}
+      {fresh ? null : (
+        <Segmented
+          legend="Show"
+          hideLegend
+          size="sm"
+          options={[
+            { value: "disputes", label: "Disputes" },
+            { value: "codes", label: "Decline codes" },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      )}
       {notice ? (
         <p role="alert" className="fx-refused">
           {notice}
@@ -349,6 +406,8 @@ function App() {
             )
           }
         />
+      ) : view === "codes" && !fresh ? (
+        <DeclineCodes />
       ) : adding ? (
         <NewDispute onDone={() => setAdding(false)} />
       ) : (

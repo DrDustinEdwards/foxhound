@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Foxhound Dispute Evidence",
+  "name": "Foxhound: Dispute Evidence, Chargeback Letters, and Decline Codes",
   "short_name": "Foxhound",
   "version": "1.0.0",
-  "description": "Capture web pages as evidence for a Stripe dispute, and save them as one PDF or add them to Foxhound.",
+  "description": "Capture pages as evidence for a Stripe dispute, write the cover letter, and look up Stripe decline codes.",
   "minimum_chrome_version": "116",
-  "permissions": ["activeTab", "sidePanel"],
+  "permissions": ["activeTab", "alarms", "sidePanel"],
   "action": {
     "default_title": "Capture this page",
     "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }

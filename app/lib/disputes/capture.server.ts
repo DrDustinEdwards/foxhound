@@ -41,6 +41,10 @@ export async function captureOf(env: Env, db: Db, detail: Detail) {
     : 0;
   return {
     extensionId: env.CAPTURE_EXTENSION_ID,
-    dispute: captureDispute(detail.dispute, used),
+    // A dispute that takes no more evidence has no date left to count to.
+    dispute: captureDispute(
+      open ? detail.dispute : { ...detail.dispute, evidenceDeadline: null },
+      used,
+    ),
   };
 }

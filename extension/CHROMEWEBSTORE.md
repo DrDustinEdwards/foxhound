@@ -4,14 +4,14 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 
 ## Store listing
 
-- **Name:** Foxhound Dispute Evidence
+- **Name:** Foxhound: Dispute Evidence, Chargeback Letters, and Decline Codes. Stripe does not allow its name in the name of another product (stripe.com/legal/marks). The summary and the description may say what the extension works with.
 - **Category:** Tools
 - **Language:** English (United States)
-- **Summary:** Capture web pages as evidence for a Stripe dispute, and save them as one PDF or add them to Foxhound.
+- **Summary:** Capture pages as evidence for a Stripe dispute, write the cover letter, and look up Stripe decline codes.
 
 **Description**
 
-Capture the pages that support your side of a Stripe dispute.
+Capture the pages that support your side of a Stripe dispute or chargeback.
 
 Click the Foxhound icon on any page to take a picture of it. Crop it to the part that matters, draw a box around the important line, and cover private details. Say what it shows, and add a note.
 
@@ -20,6 +20,12 @@ Choose the dispute reason to see which files help. Keep your refund and cancella
 Answering in Stripe: download one PDF within the Stripe file size limit and upload it with your response.
 
 Answering in Foxhound: open a dispute and choose Capture evidence. Capture your pages, then click Add to dispute. Foxhound puts the files on that dispute.
+
+Add a cover letter as the first page of the PDF. It starts from a template for the dispute reason, and you fill in the facts.
+
+See the days left to respond on the Foxhound icon. Mark a dispute done when you have responded.
+
+Look up a Stripe decline code. Read what it means and whether a retry can fix it, and copy a reply to send to the customer.
 
 Your captures stay on your computer until you remove them. Foxhound receives a file only when you add it to a dispute.
 
@@ -30,17 +36,18 @@ Foxhound is not made by Stripe.
 | Permission                                 | Why                                                                                                                       |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | `activeTab`                                | Takes a picture of the page, with its address and title, only when the merchant clicks the icon or presses its shortcut.  |
+| `alarms`                                   | Updates the number of days left to respond on the icon as time passes. It sends no notifications.                         |
 | `sidePanel`                                | Shows the captures and the file list for the dispute beside the page.                                                     |
 | `externally_connectable` (foxhoundapp.com) | Lets a dispute page on foxhoundapp.com send the customer name, amount, reason, and deadline, and take the finished files. |
 
-- **Single purpose:** Capture web pages as evidence for a payment dispute.
+- **Single purpose:** Help a merchant answer Stripe payment problems: disputes and declined payments.
 - **Remote code:** None.
 
 ## Privacy
 
 - **Data to tick on the Privacy tab** (Chrome counts data kept only on the computer):
   - **Personally identifiable information:** the customer name on a dispute, or what the merchant types to name one.
-  - **Financial and payment information:** the amount, reason, and deadline of the dispute.
+  - **Financial and payment information:** the amount, reason, and deadline of the dispute, and the cover letter a merchant writes.
   - **Web history:** the address, title, and time of each page the merchant captures, and of no other page.
   - **Website content:** the pictures the merchant takes, with the notes they add.
   - **Personal communications:** the emails and chats a merchant chooses to capture.
