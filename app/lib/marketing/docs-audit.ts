@@ -70,7 +70,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Reading your results",
       body: [
         "The summary at the top is a few plain sentences on what stands out. A fixed sentence takes its place when the AI model is not available.",
-        `The results below it come in three sections. Revenue leaking now shows failed invoices by category, the Card Updater line, failed one-time payments by category, expiring cards, and past-due subscriptions. It also shows a recoverable estimate that assumes ${AUDIT_RECOVERY_ESTIMATE_PCT}% of the failed invoices and failed one-time payments come back. Disputes unmanaged and Business snapshot follow. A scope that could not be read says so. It does not show a zero that would mean unknown. A run saved before the audit read one-time payments says they were not measured on that run.`,
+        `The results below it come in three sections. Revenue leaking now shows failed invoices by category, the Card Updater line, failed one-time payments by category, expiring cards, and past-due subscriptions. It also shows a recoverable estimate that assumes ${AUDIT_RECOVERY_ESTIMATE_PCT}% of the failed invoices and failed one-time payments come back. Disputes and Business snapshot follow. A scope that could not be read says so. It does not show a zero that would mean unknown. A run saved before the audit read one-time payments says they were not measured on that run.`,
       ],
     },
     {

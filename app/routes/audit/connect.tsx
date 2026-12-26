@@ -37,15 +37,15 @@ export const handle = { hydrate: true };
 // Not indexable: this is a step inside a flow, and the sitemap omits it too. robots.txt carries the same exclusion.
 export const meta = noindexMeta("Connect your Stripe account - Foxhound");
 
-const CAN_DO = [
-  "View failed invoices and payment history",
-  "Scan decline codes and categories",
-  "Calculate your recoverable revenue",
+const READS = [
+  "Failed invoices and failed one-time payments",
+  "Disputes",
+  "Subscriptions and card expiry dates",
 ];
 
-const CAN_NEVER_DO = [
-  "Create new charges or move money",
-  "Access your payouts or bank account",
+const NEVER_DOES = [
+  "Create charges or move money",
+  "Reach your payouts or bank account",
   "Store your Stripe data permanently",
 ];
 
@@ -93,22 +93,16 @@ export async function action({ request, context }: Route.ActionArgs) {
   });
 }
 
-/** One centered card: Capsomer's panel through its HTML contract, body only, because the React Panel always draws an h2 header band and this page's one heading is its h1. */
+/** One plain column under the marketing shell, which is not a Capsomer family, so it names the amber family itself. */
 function AuditConnectFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="fh-auditconnect-row">
-      <div
-        className="fh-auditconnect-block fh-cap"
-        data-cap-site="foxhound"
-        data-family="amber"
-        data-audit-connect=""
-      >
-        <section className="cap-panel">
-          <div className="cap-panel-body">
-            <div className="fh-auditconnect-block-2">{children}</div>
-          </div>
-        </section>
-      </div>
+    <div
+      className="fh-auditconnect-block fh-cap"
+      data-cap-site="foxhound"
+      data-family="amber"
+      data-audit-connect=""
+    >
+      {children}
     </div>
   );
 }
@@ -130,13 +124,10 @@ export default function AuditConnect({ loaderData }: Route.ComponentProps) {
 
   return (
     <AuditConnectFrame>
-      <h1 className="fh-mb-3 fh-center fh-title fh-semibold fh-text">
-        Connect your Stripe account
-      </h1>
-      <p className="fh-auditconnect-text fh-center fh-small fh-relaxed fh-quiet">
-        {AUDIT_ACCESS_ASK} We only read, to scan your failed payments from the last{" "}
-        {loaderData.lookbackDays} days. We disconnect ourselves after {AUDIT_GRANT_MINUTES} minutes
-        unless you connect a Foxhound account. We never store your data permanently.
+      <h1 className="fh-mb-3 fh-title fh-semibold fh-text">Connect your Stripe account</h1>
+      <p className="fh-auditconnect-text fh-body fh-relaxed fh-soft">
+        {AUDIT_ACCESS_ASK} The audit only reads. It covers the last {loaderData.lookbackDays} days.
+        Access ends after {AUDIT_GRANT_MINUTES} minutes.
       </p>
 
       {message ? (
@@ -146,11 +137,16 @@ export default function AuditConnect({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       <div className="fh-auditconnect-grid">
-        <PermissionList id="audit-connect-can" heading="What we can do" items={CAN_DO} allowed />
+        <PermissionList
+          id="audit-connect-can"
+          heading="What the audit reads"
+          items={READS}
+          allowed
+        />
         <PermissionList
           id="audit-connect-cannot"
-          heading="What we never do"
-          items={CAN_NEVER_DO}
+          heading="What the audit never does"
+          items={NEVER_DOES}
           allowed={false}
         />
       </div>
@@ -161,7 +157,6 @@ export default function AuditConnect({ loaderData }: Route.ComponentProps) {
             type="submit"
             variant="primary"
             size="lg"
-            block
             wrap
             pending={busy}
             pendingLabel={PENDING_LABEL}
@@ -170,13 +165,12 @@ export default function AuditConnect({ loaderData }: Route.ComponentProps) {
           </Button>
         </Form>
       ) : (
-        <p className="fh-center fh-small fh-quiet">
+        <p className="fh-small fh-quiet">
           Stripe Connect is not configured in this environment yet.
         </p>
       )}
 
-      <p className="fh-mt-5 fh-center fh-tiny fh-quiet">
-        {"Reads only · Secure · Free · "}
+      <p className="fh-mt-5 fh-small">
         <AuthLink to="/demos/recovery">See a demo first</AuthLink>
       </p>
     </AuditConnectFrame>
