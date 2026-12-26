@@ -299,7 +299,8 @@ describe("/billing renders the page on Foxhound's engine", () => {
     expect(html).toContain("$46.00");
     // The whole invoice (recovery plus dispute fees) is NOT the recovery fee.
     expect(html).not.toContain("$296");
-    expect(html).toContain("Next invoice: August 1, 2026. Billing has not started");
+    expect(html).toContain("Next invoice: August 1, 2026.");
+    expect(html).not.toContain("Billing has not started");
   });
 
   describe("states where the next-invoice line would be false", () => {
