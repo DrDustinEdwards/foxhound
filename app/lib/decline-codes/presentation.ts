@@ -38,17 +38,17 @@ export const CATEGORY_STATUS_LABEL: Record<DeclineCategory, string> = {
 
 export function recoveryApproach(view: DeclineCodeView): string {
   if (view.category === "fraud") {
-    return `Fraud and security declines are never retried, silently or otherwise. Foxhound sends a gentle, clearly worded email sequence across ${FRAUD_SEQUENCE_DAYS} days that names the situation plainly and points the customer to their card issuer, rather than repeating the same charge against a flag the issuer already raised.`;
+    return `Foxhound never retries a fraud or security decline. It sends emails over ${FRAUD_SEQUENCE_DAYS} days with a link to update the card. The emails do not say why the bank declined.`;
   }
   if (view.category === "expired") {
-    return "Expired and stale-card declines do not recover through a repeat charge against the same card details. Foxhound skips straight to the card-update path: a hosted, no-login link goes out by email, and an expiring-card alert can fire ahead of the renewal date when the expiration is already visible on the stored card, so the update happens before the charge ever fails.";
+    return "Charging an expired card again does not work. Foxhound emails the customer a link to update the card. No login is needed. It can also warn the customer before the renewal date when the stored card is about to expire.";
   }
   if (view.category === "revoked") {
-    return "This code means the cardholder went to their bank and revoked the standing authorization for recurring charges, an explicit instruction to stop. Foxhound treats it as a hard stop rather than a recovery to push on: no retry runs (the bank has blocked charges) and no multi-step dunning sequence goes out. Instead a single, respectful email offers a clean choice, cancel and let the subscription end, or add a fresh payment method if they meant to keep it. After that one message the sequence holds, so a customer who chose to leave is never chased.";
+    return "The cardholder told the bank to stop recurring charges. Foxhound does not retry. It sends one email. The customer can add a new payment method or let the subscription end. Nothing more is sent.";
   }
   if (view.category === "unknown") {
-    return "This code has no dedicated bucket in the recovery engine's classification sets, so it fails closed rather than defaulting to a silent retry: no repeat charge runs against a code Foxhound cannot classify. Recovery goes straight to an email-only sequence carrying the hosted card-update link, until this code earns its own bucket.";
+    return "Foxhound has no rule for this code yet. It does not retry the card. It sends emails with a link to update the card.";
   }
   // soft, network (retryable === true)
-  return "A Foxhound-scheduled silent retry runs first, timed for the specific decline pattern rather than an immediate repeat. If the retry succeeds, the customer never sees anything happened. If it does not, Foxhound moves to a dunning email sequence across the following weeks, written in the merchant's own brand voice, with a hosted card-update link on every email as a passive fallback channel.";
+  return "Foxhound retries the card first. The timing depends on the decline. The customer hears nothing when a retry works. Emails follow when it does not. Each one is written in your brand voice and has a link to update the card.";
 }

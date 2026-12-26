@@ -12,6 +12,28 @@
       align-items: start;
     }
   }
+  @media (width >= 64rem) {
+    /* The inputs stay in view while a long result scrolls. */
+    .fh-tool-in {
+      position: sticky;
+      top: var(--space-9);
+    }
+  }
+  .fh-tool-in .fh-mk-grid-2 {
+    align-items: end;
+  }
+  /* An evidence field: its Stripe name over what goes in it. */
+  .fh-tool-fields {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    & > li {
+      display: grid;
+      gap: var(--space-1);
+    }
+  }
   .fh-tool-notes {
     display: grid;
     gap: var(--space-7);

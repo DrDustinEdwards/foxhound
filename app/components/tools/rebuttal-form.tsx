@@ -4,6 +4,7 @@ import { TextField } from "capsomer/react/field";
 
 import {
   detailLabel,
+  evidenceHint,
   EMPTY_LETTER_INPUT,
   extraFieldsFor,
   fieldsClearedOnReasonChange,
@@ -96,14 +97,14 @@ export function RebuttalForm() {
           <TextField
             name="company"
             label="Company name"
-            placeholder="Acme"
+            placeholder="Northbend Maps"
             autoComplete="organization"
           />
           <TextField name="product" label="Product" placeholder="Pro plan" />
           <TextField
             name="customer"
             label="Customer name"
-            placeholder="Jane Bird"
+            placeholder="Hannah Cole"
             autoComplete="name"
           />
           <TextField name="amount" label="Amount" placeholder="$49.00" />
@@ -133,19 +134,19 @@ export function RebuttalForm() {
             {result.letter}
           </pre>
           <p className="fh-small fh-soft">
-            This is not legal advice, it does not predict the result, and submitting it in the
-            Dashboard files the response. Stripe sends every evidence field you include. Brackets
-            are blanks: replace them with records you have, or leave them out.
+            This is not legal advice. It does not predict the result. Submitting it in the Dashboard
+            files the response. Stripe sends every evidence field you include. Replace each bracket
+            with a record you have or delete it.
           </p>
         </div>
 
         <div>
           <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe evidence fields</h2>
-          <ul data-out="evidence" className="fh-contact-list" role="status">
+          <ul data-out="evidence" className="fh-tool-fields" role="status">
             {result.evidence.map((item) => (
               <li key={item.field}>
                 <code className="fh-mono">{item.field}</code>
-                {item.kind === "file" ? " (file)" : ""} {item.hint}
+                <span>{evidenceHint(item)}</span>
               </li>
             ))}
           </ul>

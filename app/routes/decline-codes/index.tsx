@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Pill } from "capsomer/react/status";
 import "capsomer/status.css";
@@ -141,7 +141,18 @@ export default function DeclineCodesIndex() {
                     hidden={!declineQueryMatches(haystack(code), query)}
                   >
                     <span className="fh-body fh-medium fh-text">{code.displayName}</span>
-                    <span className="fh-mono fh-tiny fh-quiet">{code.code}</span>
+                    <span className="fh-mono fh-tiny fh-regular fh-quiet">
+                      {code.code.split("_").map((part, i) => (
+                        <Fragment key={i}>
+                          {i > 0 ? (
+                            <>
+                              _<wbr />
+                            </>
+                          ) : null}
+                          {part}
+                        </Fragment>
+                      ))}
+                    </span>
                   </Link>
                 ))}
               </div>

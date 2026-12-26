@@ -28,7 +28,7 @@ export function DunningForm() {
         <TextField
           name="company"
           label="Company name"
-          placeholder="Acme"
+          placeholder="Northbend Maps"
           autoComplete="organization"
         />
         <SelectField

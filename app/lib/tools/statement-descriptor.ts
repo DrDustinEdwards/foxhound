@@ -87,7 +87,7 @@ function lengthDetail(value: string, min: number, max: number, name: string): De
     label: `${min} to ${max} characters`,
     pass,
     detail: pass
-      ? `${n} characters.`
+      ? `Yours has ${n}.`
       : n < min
         ? `${n} characters. ${name === "prefix" ? "A shortened prefix" : "A statement descriptor"} needs at least ${min}.`
         : `${n} characters. Stripe keeps at most ${max}.`,
@@ -397,7 +397,7 @@ function previewOf(
 function recognizabilityTips(descriptor: string, prefix: string, suffix: string): string[] {
   const tips = [
     "Use the name customers already know from your site or signup. Stripe asks for your doing-business-as name, not a parent company or a payment processor. This page cannot check that name.",
-    "Issuers often print the line in capitals. A descriptor that only makes sense with mixed case will not read that way on a statement.",
+    "Issuers often print the line in capitals. Pick a name that still reads well that way.",
     "Japanese kanji and kana descriptors use different length rules. This checker covers the Latin descriptor only.",
   ];
   if (

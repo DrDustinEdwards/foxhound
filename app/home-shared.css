@@ -93,6 +93,7 @@
   }
   .fh-name-rows {
     display: grid;
+    text-wrap: pretty;
     gap: var(--space-6);
     margin: 0;
     padding: 0;

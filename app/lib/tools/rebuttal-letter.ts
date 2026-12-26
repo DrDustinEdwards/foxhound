@@ -204,7 +204,7 @@ function reasonParagraph(input: LetterInput, reason: RebuttalReason): string {
 function evidenceRows(reason: RebuttalReason): { field: string; hint: string }[] {
   const letter = {
     field: "uncategorized_text",
-    hint: "Paste the letter here. Keep it to the facts the other fields support.",
+    hint: "Paste the letter here. State only facts your other evidence backs.",
   };
   const product = {
     field: "product_description",
@@ -212,15 +212,15 @@ function evidenceRows(reason: RebuttalReason): { field: string; hint: string }[]
   };
   const communication = {
     field: "customer_communication",
-    hint: "File. Messages with this customer about this charge.",
+    hint: "Messages with this customer about this charge.",
   };
   const cancellationPolicy = {
     field: "cancellation_policy",
-    hint: "File. The cancellation policy as the customer was shown it.",
+    hint: "The cancellation policy as the customer was shown it.",
   };
   const refundPolicy = {
     field: "refund_policy",
-    hint: "File. The refund policy as the customer was shown it.",
+    hint: "The refund policy as the customer was shown it.",
   };
   switch (reason) {
     case "fraudulent":
@@ -268,7 +268,7 @@ function evidenceRows(reason: RebuttalReason): { field: string; hint: string }[]
         { field: "shipping_address", hint: "The address the order was sent to." },
         {
           field: "shipping_documentation",
-          hint: "File. Proof of delivery, if you have it.",
+          hint: "Proof of delivery, if you have it.",
         },
         { field: "service_date", hint: "When the product was supplied." },
         communication,
@@ -286,7 +286,7 @@ function evidenceRows(reason: RebuttalReason): { field: string; hint: string }[]
         },
         {
           field: "duplicate_charge_documentation",
-          hint: "File. The two charges, if a document shows them.",
+          hint: "The two charges, if a document shows them.",
         },
         communication,
       ];
@@ -448,4 +448,9 @@ export function detailLabel(reason: string): string {
     default:
       return "One fact you can document";
   }
+}
+
+/** What goes beside an evidence field name: its hint, marked when the field takes a file. */
+export function evidenceHint(item: { kind: "text" | "file"; hint: string }): string {
+  return item.kind === "file" ? `A file. ${item.hint}` : item.hint;
 }
