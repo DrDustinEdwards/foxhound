@@ -22,7 +22,7 @@ export const STRIPE_WRITES = `${STRIPE_WRITE_LIST.slice(0, -1).join(", ")}, and,
 export const STRIPE_WRITES_LIMITS =
   "never changes prices, products or subscription plans, never charges a customer except by retrying a failed invoice or through a checkout or payment form the customer completes, and never reaches payouts or bank accounts";
 
-// Rendered as a list by /privacy and as one sentence by /security.
+// Rendered as a list by /privacy and as a table by /security.
 export const SUBPROCESSORS = [
   { role: "AI service provider", name: "Anthropic" },
   { role: "Invoices and billing", name: "Stripe" },

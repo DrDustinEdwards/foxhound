@@ -171,7 +171,7 @@ const SECTIONS: LegalSection[] = [
         </table>
         <p>
           Disconnecting Stripe stops recovery work on that account immediately. Canceling the
-          account removes it. Fees already earned still apply.
+          account removes it. Neither waives fees Foxhound already earned.
         </p>
       </>
     ),
