@@ -1,20 +1,34 @@
 /* The parts only the decline-code pages use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  @media (width >= 40rem) {
-    .fh-mk-cards-3 {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+  /* The codes of one group: plain links, two to a row on a phone, three from 64rem. */
+  .fh-codes-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-6);
   }
   @media (width >= 64rem) {
-    .fh-mk-cards-3 {
+    .fh-codes-list {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
+  .fh-codes-link {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    text-decoration: none;
+    &[hidden] {
+      display: none;
+    }
+    &:hover > :first-child {
+      color: var(--accent-text);
+    }
+  }
+  .fh-code-close {
+    border-top: var(--line-w) solid var(--line);
+    padding-top: var(--space-8);
+  }
   .fh-code-title {
     margin-bottom: var(--space-4);
-  }
-  .fh-code-text {
-    margin-bottom: var(--space-3);
   }
   .fh-codes-band {
     border-bottom: var(--line-w) solid var(--border-sub);
@@ -29,8 +43,5 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-  }
-  .fh-codes-block {
-    margin-bottom: var(--space-3);
   }
 }

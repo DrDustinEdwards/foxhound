@@ -2,6 +2,7 @@ import { enhance } from "capsomer/behavior/copy";
 
 import {
   detailLabel,
+  evidenceHint,
   extraFieldsFor,
   fieldsClearedOnReasonChange,
   letterInputFromForm,
@@ -36,10 +37,9 @@ export default function start(el: HTMLElement): void {
           code.className = "fh-mono";
           code.textContent = item.field;
           li.insertAdjacentElement("beforeend", code);
-          li.insertAdjacentText(
-            "beforeend",
-            `${item.kind === "file" ? " (file)" : ""} ${item.hint}`,
-          );
+          const hint = document.createElement("span");
+          hint.textContent = evidenceHint(item);
+          li.insertAdjacentElement("beforeend", hint);
           return li;
         }),
       );

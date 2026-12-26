@@ -180,16 +180,8 @@
     border-radius: var(--radius-m-5);
     background-color: var(--raised);
   }
-  .fh-card-lg {
-    --gap: var(--space-6);
-    --pad-card: var(--space-6);
-  }
   .fh-card-md {
     --gap: var(--space-5-5);
-  }
-  .fh-card-sm {
-    --gap: var(--space-5);
-    --pad-card: var(--space-5);
   }
   .fh-cta-button {
     padding-inline: var(--space-6);

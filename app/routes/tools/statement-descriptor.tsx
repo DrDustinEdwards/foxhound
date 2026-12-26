@@ -1,6 +1,4 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { Link } from "capsomer/react/link";
-
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { StatementChecker } from "~/components/tools/statement-checker";
 import { ToolReading } from "~/components/tools/tool-parts";
@@ -31,20 +29,20 @@ export default function StatementDescriptorPage() {
       <MarketingPageHeader
         trail={[{ label: "Tools", href: TOOLS_PATH }, { label: "Statement descriptor" }]}
         title="Stripe statement descriptor checker"
-        subtext="Paste the statement descriptor, and a shortened prefix and dynamic suffix if you use them. Each Stripe rule is marked pass or fail."
+        subtext="Type a statement descriptor. Each Stripe rule is marked pass or fail."
       />
-      <div className="fh-mk-body cap-stack" data-gap="8">
+      <div className="fh-mk-body fh-mk-body-wide">
         <StatementChecker />
-        <p className="fh-small fh-soft">
-          Rules follow{" "}
-          <a href="https://docs.stripe.com/get-started/account/statement-descriptors">
-            Stripe's statement descriptor guide
-          </a>
-          . The issuer still decides what prints on the statement. A worked repair is in the posts
-          below, and the account setting itself is described on{" "}
-          <Link to="/blog/stripe-billing-descriptor">the billing descriptor guide</Link>.
-        </p>
-        <ToolReading links={TOOL_READING[PATH] ?? []} />
+        <div className="fh-tool-notes">
+          <p className="fh-small fh-soft">
+            The rules come from the{" "}
+            <a href="https://docs.stripe.com/get-started/account/statement-descriptors">
+              Stripe statement descriptor guide
+            </a>
+            . The issuer decides what prints on the statement.
+          </p>
+          <ToolReading links={TOOL_READING[PATH] ?? []} />
+        </div>
       </div>
     </div>
   );

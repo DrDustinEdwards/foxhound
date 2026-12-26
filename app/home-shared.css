@@ -91,4 +91,24 @@
     border-top: var(--line-w) solid var(--line);
     padding-top: var(--space-8);
   }
+  .fh-name-rows {
+    display: grid;
+    text-wrap: pretty;
+    gap: var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    & > li {
+      display: grid;
+      gap: var(--space-2);
+    }
+  }
+  /* A name beside its line from 48rem; the name over it below. */
+  @media (width >= 48rem) {
+    .fh-name-rows > li {
+      display: grid;
+      grid-template-columns: 16rem minmax(0, 44rem);
+      gap: var(--space-7);
+    }
+  }
 }

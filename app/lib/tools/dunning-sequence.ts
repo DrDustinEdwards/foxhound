@@ -72,7 +72,7 @@ function cadenceNote(category: DeclineCategory): string {
   if (retries === 0) {
     return `This category does not retry the same card. The sequence is ${emails} ${emails === 1 ? "email" : "emails"}. The email does not guess a cause.`;
   }
-  return `This category runs ${retries} silent ${retries === 1 ? "retry" : "retries"} before or between the emails. The ${emails} emails are below. A retry that collects the payment should cancel any email that has not gone out yet.`;
+  return `Foxhound retries this kind of decline ${retries} ${retries === 1 ? "time" : "times"} and sends ${emails} emails. Cancel the emails still to go once a retry collects the payment.`;
 }
 
 function situation(category: DeclineCategory, company: string): string {
@@ -90,11 +90,9 @@ function situation(category: DeclineCategory, company: string): string {
   }
 }
 
-function ask(
-  category: DeclineCategory,
-  tone: DunningTone,
-  stage: "first" | "middle" | "last",
-): string {
+type Stage = "first" | "middle" | "last";
+
+function ask(category: DeclineCategory, tone: DunningTone, stage: Stage): string {
   if (category === "revoked") {
     return "If you want to pay with a different card, it is here: [update link].";
   }
@@ -109,20 +107,47 @@ function ask(
   return "You can update the card here: [update link].";
 }
 
-function opening(tone: DunningTone, stage: "first" | "middle" | "last"): string {
+/** The line under the greeting in each follow-up, in order. The last email always takes the last line. */
+const FOLLOW_UPS: Record<DunningTone, string[]> = {
+  warm: [
+    "A note to follow the earlier one.",
+    "This payment is still open.",
+    "I wanted to check on this once more.",
+    "This is the last note about this payment.",
+  ],
+  direct: [
+    "Following up on the earlier note.",
+    "This payment is still open.",
+    "The payment has not gone through yet.",
+    "This is the last note about this payment.",
+  ],
+  plain: [
+    "This follows the earlier note about the same payment.",
+    "This payment is still open.",
+    "The payment has not gone through yet.",
+    "This is the last note about this payment.",
+  ],
+};
+
+function opening(tone: DunningTone, stage: Stage, followUp: number): string {
   const hello = tone === "direct" ? "Hi [customer name]." : "Hi [customer name],";
   if (stage === "first") return hello;
-  if (tone === "warm") return `${hello}\n\nA note to follow the earlier one.`;
-  if (tone === "direct") return `${hello}\n\nFollowing up on the earlier note.`;
-  return `${hello}\n\nThis follows the earlier note about the same payment.`;
+  const lines = FOLLOW_UPS[tone];
+  const line = stage === "last" ? lines.at(-1) : lines[Math.min(followUp, lines.length - 2)];
+  return `${hello}\n\n${line}`;
 }
 
 function subjectFor(
   category: DeclineCategory,
   tone: DunningTone,
   company: string,
-  stage: "first" | "middle" | "last",
+  stage: Stage,
 ): string {
+  if (stage === "last") {
+    if (tone === "direct") return `Last note: payment to ${company}`;
+    if (tone === "warm") return `One last note about your payment to ${company}`;
+    return `Last note about a payment to ${company}`;
+  }
   if (stage !== "first") {
     if (tone === "direct") return `Still open: payment to ${company}`;
     if (tone === "warm") return `Checking in on your payment to ${company}`;
@@ -148,10 +173,11 @@ function bodyFor(
   category: DeclineCategory,
   tone: DunningTone,
   company: string,
-  stage: "first" | "middle" | "last",
+  stage: Stage,
+  followUp: number,
 ): string {
   const lines = [
-    opening(tone, stage),
+    opening(tone, stage, followUp),
     "",
     situation(category, company),
     "The amount is [amount].",
@@ -206,7 +232,7 @@ export function dunningSequence(input: {
         id: step.stepType,
         when: whenLabel(step.stepType, step.offsetHours),
         subject: subjectFor(category, tone, company, stage),
-        body: bodyFor(category, tone, company, stage),
+        body: bodyFor(category, tone, company, stage, index - 1),
       };
     }),
   };
