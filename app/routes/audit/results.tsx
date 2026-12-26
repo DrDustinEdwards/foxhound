@@ -167,10 +167,11 @@ function WhatsNext({
 /** The answer first: up to four figures from the run. A scope that was not read is left out, never shown as zero. */
 function TopFigures({ run }: { run: AuditRunView }) {
   const cur = run.currency;
-  const anyFailed = run.failedInvoices !== null || run.failedOneTimePayments !== null;
+  // Both kinds of failed payment were read, or the total would be part of one passed off as whole.
+  const allFailedRead = run.failedInvoices !== null && run.failedOneTimePayments !== null;
   const failed = failedPaymentTotals(run);
   const figures: [string, readonly string[]][] = [
-    ...(anyFailed
+    ...(allFailedRead
       ? ([
           ["Failed payments", formatTotals(failed, cur)],
           ["Estimated recoverable", formatTotals(recoverableTotals(failed), cur)],
