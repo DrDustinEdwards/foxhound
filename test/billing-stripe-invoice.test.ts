@@ -251,7 +251,7 @@ describe("createPlatformInvoice call shape", () => {
 describe("collection method follows the payment method on file", () => {
   const callOf = (method: string) => mockStripe.calls.find((c) => c.method === method)!;
 
-  it("a customer with no default payment method gets send_invoice, 30 days, and a finalize that lets Stripe email it", async () => {
+  it("a customer with no default payment method gets send_invoice, 7 days, and a finalize that lets Stripe email it", async () => {
     mockStripe.customer.value = {
       id: "cus_1",
       email: "billing@example.com",
@@ -265,7 +265,7 @@ describe("collection method follows the payment method on file", () => {
       Record<string, unknown>,
     ];
     expect(createParams.collection_method).toBe("send_invoice");
-    expect(createParams.days_until_due).toBe(30);
+    expect(createParams.days_until_due).toBe(7);
     // Still a held draft while items attach, so a half-built invoice is never emailed.
     expect(createParams.auto_advance).toBe(false);
     expect(createOptions.idempotencyKey).toBe(platformInvoiceIdempotencyKey("inv_1"));

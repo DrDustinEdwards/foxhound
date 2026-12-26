@@ -270,6 +270,15 @@
       padding-block: var(--space-7-5);
     }
   }
+  /* The overdue-bill banner, in the page column's gutters. */
+  .fh-bill-notice {
+    padding: var(--space-5) var(--space-5) 0;
+  }
+  @media (width >= 48rem) {
+    .fh-bill-notice {
+      padding-inline: var(--space-7);
+    }
+  }
   .fh-console-charts {
     margin-top: var(--space-5);
   }

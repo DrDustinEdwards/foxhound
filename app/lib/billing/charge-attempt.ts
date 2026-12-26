@@ -1,7 +1,8 @@
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 
 import type { Db, MoneyWriteBatch } from "~/db";
 import { billingInvoices } from "~/db";
+import { draftDisputesHeldFor } from "~/lib/disputes/redraft.server";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import type { ChargeRetryDeps, SweepResult } from "./charge-retry";
@@ -30,6 +31,10 @@ function buildChargeAttemptUpdate(
         stripeInvoiceUrl: input.hostedInvoiceUrl,
         chargeAttemptCount: input.attemptCount,
         lastChargeAttemptAt: input.now,
+        // The due date counts from here (overdue.ts), and an invoice.finalized arriving after this write is not applied.
+        ...(input.stripeInvoiceId && input.status !== "draft"
+          ? { finalizedAt: sql`coalesce(${billingInvoices.finalizedAt}, ${input.now.getTime()})` }
+          : {}),
       })
       .where(
         and(
@@ -112,7 +117,7 @@ export async function settleEmailedInvoice(
   return { invoiceId: invoice.id, outcome: "skipped", reason: "emailed_invoice_awaiting_payment" };
 }
 
-export function writeAttempt(
+export async function writeAttempt(
   env: Env,
   invoice: StrandedInvoice,
   input: {
@@ -122,8 +127,8 @@ export function writeAttempt(
     attemptCount: number;
     now: Date;
   },
-): Promise<unknown> {
-  return executeMoneyWrite(env, {
+): Promise<void> {
+  await executeMoneyWrite(env, {
     accountId: invoice.accountId,
     // Per attempt, so a genuine second attempt is not swallowed by the DO's
     // idempotency fast path while a redelivered single attempt still is.
@@ -138,4 +143,8 @@ export function writeAttempt(
         now: input.now,
       }),
   });
+  // Stripe's own event finds the row already settled and stops there, so the drafts start here too.
+  if (input.status === "paid" || input.status === "void") {
+    await draftDisputesHeldFor(env, invoice.accountId, invoice.id, input.now);
+  }
 }

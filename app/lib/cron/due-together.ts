@@ -1,10 +1,11 @@
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, asc, eq, exists, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, exists, isNull, ne, not, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { type Db, failedPayments, getDb, recoverySteps } from "~/db";
+import { beganWhileOverdue } from "~/lib/billing/overdue";
 import { DAY_MS, FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import { ENGAGEMENT_CLICK_PATH } from "~/lib/email/constants";
 import { purchaseForEmail } from "~/lib/recovery/email-generation";
@@ -20,6 +21,7 @@ import { type DueTogetherKey, dueTogetherCondition, stepPendingCondition } from 
 // (recovery_steps.sent_with_step_id), and an open or click of that email is stamped on all of them (engagement/record.ts).
 //   - Not grouped: a one-time payment (nothing is owed for it, and they already wait their turn), and a payment whose
 //     authorization the customer revoked, which gets one note and no reminder.
+//   - Nor a payment waiting on the merchant's overdue Foxhound bill (billing/overdue.ts).
 //   - A merchant's own edited email is never covered: it is sent on its day, and its payment is listed until then.
 
 /** How far ahead a payment's own next email can be and still be replaced by the one that lists it. */
@@ -63,6 +65,7 @@ export async function loadAlsoDue(
         ),
         eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
         dueTogetherCondition(),
+        not(beganWhileOverdue(failedPayments.accountId, failedPayments.detectedAt)),
         ne(failedPayments.id, payment.failedPaymentId),
         isNull(failedPayments.deletedAt),
       ),

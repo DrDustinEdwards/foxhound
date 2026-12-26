@@ -1,13 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { runChargeRetrySweep } from "~/lib/billing/charge-retry";
-import { PLATFORM_CHARGES_ENABLED } from "~/lib/billing/charges-switch";
 import { createPlatformInvoice, payPlatformInvoice } from "~/lib/billing/stripe-invoice";
 
-// While the switch (app/lib/billing/charges-switch.ts) is false no merchant is charged, whatever D1 says.
+// Turning the switch (app/lib/billing/charges-switch.ts) off stops every charge, whatever D1 says.
+vi.mock("~/lib/billing/charges-switch", () => ({
+  PLATFORM_CHARGES_ENABLED: false,
+  PLATFORM_TAX_ENABLED: false,
+}));
+
 describe("the platform charges switch", () => {
-  it("is off, and while off nothing reaches Stripe", async () => {
-    expect(PLATFORM_CHARGES_ENABLED).toBe(false);
+  it("while off lets nothing reach Stripe", async () => {
     const env = {} as Env; // any D1 or Stripe access would throw on this
     await expect(runChargeRetrySweep(env, Date.now())).resolves.toEqual([]);
     await expect(

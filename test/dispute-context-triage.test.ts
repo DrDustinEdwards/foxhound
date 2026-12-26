@@ -196,6 +196,7 @@ describe("dispute context and triage from Stripe", () => {
       disputeUrl: "https://example.com/disputes/d1",
       triage,
       autoSubmit: false,
+      billOverdue: false,
     });
     expect(mail.notice.body).toContain(
       "Recommendation: FIGHT (85/100). 3 prior successful charges, AVS and CVV both passed.",

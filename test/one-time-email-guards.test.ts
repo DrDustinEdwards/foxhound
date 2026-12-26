@@ -69,6 +69,28 @@ describe("who is never emailed about a failed one-time payment", () => {
     expect((await steps(db)).some((s) => s.result === null)).toBe(false);
   });
 
+  it("the merchant's Foxhound bill is overdue: recorded with the reason, no email planned", async () => {
+    const db = await seed();
+    const sent = new Date(NOW.getTime() - 8 * 24 * HOUR_MS);
+    await db.insert(schema.billingInvoices).values({
+      accountId: ACCOUNT_ID,
+      currency: "usd",
+      periodStart: sent,
+      periodEnd: sent,
+      status: "finalized",
+      stripeInvoiceId: "in_fee",
+      idempotencyKey: "k",
+      createdAt: sent,
+      finalizedAt: sent,
+    });
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    expect(await notEmailed(db, "pi_1")).toEqual({
+      status: "failed_unrecovered",
+      results: ["email_skipped_bill_overdue"],
+    });
+  });
+
   it("a recipient already being emailed about another one-time payment: this one waits its turn, with no steps", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method" };
