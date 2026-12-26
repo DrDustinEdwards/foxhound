@@ -2,6 +2,8 @@ import { pageMeta } from "~/lib/seo/meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { ButtonLink } from "capsomer/react/link";
 import { AuditSamplePicture } from "~/components/audit-previews";
+import { AUDIT_BOTTOM_CTA } from "~/lib/marketing/audit-copy";
+import { Closing } from "~/components/home-parts";
 import { ProductHero, SectionHeading } from "~/components/product-sections-cap";
 import "capsomer/panel.css";
 import "capsomer/button.css";
@@ -50,7 +52,7 @@ const COVERS: ReadonlyArray<readonly [string, string]> = [
   ["Business Health", "MRR, ARR, active subscriptions, and voluntary versus involuntary churn."],
 ];
 
-const RUN = { href: "/audit/connect", label: "See my numbers" };
+const RUN = { href: "/audit/connect", label: "Run your free audit" };
 
 export default function AuditPage() {
   return (
@@ -75,16 +77,22 @@ export default function AuditPage() {
               </li>
             ))}
           </ul>
-          <div className="fh-products-close fh-audit-close">
+        </div>
+      </section>
+      <Closing
+        title={AUDIT_BOTTOM_CTA.title}
+        text={AUDIT_BOTTOM_CTA.sub}
+        actions={
+          <>
             <ButtonLink to={RUN.href} variant="primary" size="lg">
               {RUN.label}
             </ButtonLink>
             <ButtonLink to="/demos/recovery" rel="nofollow" variant="secondary" size="lg">
               Open the demo
             </ButtonLink>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
     </div>
   );
 }

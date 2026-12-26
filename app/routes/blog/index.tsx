@@ -132,7 +132,7 @@ function BlogHero({
             ) : null}
           </div>
           {/* Wrapped so the spacing above is the page's, not a class on the button. */}
-          <div className="fh-mt-6">
+          <div className="fh-mt-6" data-density="comfortable">
             <ButtonLink
               to={`/blog/${post.slug}`}
               className="fh-hover-group"

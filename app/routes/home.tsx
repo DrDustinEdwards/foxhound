@@ -11,7 +11,6 @@ import { Link, ButtonLink } from "capsomer/react/link";
 import { Hero } from "capsomer/react/hero";
 import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
-import { CTA_BUTTON } from "~/components/marketing-card";
 import { HeroPanel } from "~/components/hero-panel";
 import { OneTimeLine, PaymentLine, ScheduleChart } from "~/components/route-lines";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
@@ -45,6 +44,7 @@ import {
   H2,
   HomeBlogStrip,
   HomeDisputes,
+  Closing,
   Questions,
 } from "~/components/home-parts";
 import "~/home.css";
@@ -232,51 +232,34 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <section className="fh-mk-band-short speakable-faq">
         <div className="fh-mk-wrap">
-          <div className="fh-home-how fh-home-faq">
-            <h2 className={H2}>Questions</h2>
-            <Questions
-              name="home-faq"
-              items={FAQS.map((faq) => ({
-                question: faq.question,
-                answer: faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer,
-              }))}
-            />
-          </div>
+          <Questions
+            name="home-faq"
+            items={FAQS.map((faq) => ({
+              question: faq.question,
+              answer: faq.question === BILLING_FAQ_QUESTION ? BILLING_ANSWER : faq.answer,
+            }))}
+          />
         </div>
       </section>
 
       {/* From the blog: featured first, then the two latest, each a title and its summary. */}
       <HomeBlogStrip blogPosts={blogPosts} />
 
-      <section className="fh-home-close">
-        <div className="fh-mk-wrap fh-home-close-row">
-          <div>
-            <h2 className={`fh-mb-3 ${H2}`}>Start With the Payments That Already Failed</h2>
-            <p className="fh-copy fh-soft">
-              Install Foxhound. It reads in your last 30 days of failed payments and disputes.
-            </p>
-          </div>
-          <div className="fh-home-close-actions">
-            <div className="fh-density" data-density="comfortable">
-              <ButtonLink
-                href={STRIPE_APP_LISTING_URL}
-                away
-                className={CTA_BUTTON}
-                variant="primary"
-                size="lg"
-              >
-                Install from Stripe
-              </ButtonLink>
-            </div>
+      <Closing
+        actions={
+          <>
+            <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="primary" size="lg">
+              Install from Stripe
+            </ButtonLink>
             <Link to="/demos/recovery" rel="nofollow">
               See the Recovery demo
             </Link>
             <Link to="/demos/disputes" rel="nofollow">
               See the Disputes demo
             </Link>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
     </div>
   );
 }

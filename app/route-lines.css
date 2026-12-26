@@ -1,23 +1,8 @@
 /* The home page's route drawings (components/route-lines.tsx): each decline type's schedule as a line in its color with a stop per step, and one sample payment followed along its line. Both lie on the page itself, with no box or background. In the site layer (app.css). */
 @layer site {
-  .fh-route {
+  /* The colors by decline type are app.css's. */
+  :where(.fh-route) {
     --decline: var(--muted);
-  }
-  .fh-route [data-decline="soft"],
-  .fh-route[data-decline="soft"] {
-    --decline: var(--blue);
-  }
-  .fh-route [data-decline="network"] {
-    --decline: var(--purple);
-  }
-  .fh-route [data-decline="expired"] {
-    --decline: var(--orange);
-  }
-  .fh-route [data-decline="fraud"] {
-    --decline: var(--red);
-  }
-  .fh-route [data-decline="revoked"] {
-    --decline: var(--pink);
   }
   .fh-route[data-dispute] {
     --decline: var(--header-brand);

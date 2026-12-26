@@ -8,7 +8,7 @@ import { HealthScoreBadge } from "~/components/docs/health-score-badge";
 import { SequenceSteps } from "~/components/recovery-previews";
 import { FeatureFilter } from "~/components/feature-filter";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { ClosingButtons, H2 } from "~/components/home-parts";
+import { Closing, H2 } from "~/components/home-parts";
 import { ProductTag } from "~/components/tone-pills";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { FEATURE_FILTER_CSS } from "~/lib/http/inline-styles";
@@ -139,9 +139,8 @@ export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
             </div>
           </div>
         </div>
-
-        <ClosingButtons className="fh-features-close" />
       </div>
+      <Closing />
     </div>
   );
 }

@@ -23,10 +23,6 @@
       color: var(--accent-text);
     }
   }
-  .fh-code-close {
-    border-top: var(--line-w) solid var(--line);
-    padding-top: var(--space-8);
-  }
   .fh-code-title {
     margin-bottom: var(--space-4);
   }

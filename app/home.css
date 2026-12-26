@@ -170,10 +170,6 @@
   .fh-home-note {
     margin: var(--space-6) 0 0;
   }
-  /* Questions: the heading beside the list (the list itself is .fh-questions, home-shared.css). */
-  .fh-home-faq {
-    align-items: start;
-  }
   /* The blog strip: one row a post. On a phone the topic, title, and summary stack with the arrow beside the topic. */
   .fh-home-posts {
     margin: 0;
@@ -223,20 +219,6 @@
     }
   }
   /* The closing: one sentence, the install button beside it. */
-  .fh-home-close {
-    border-top: var(--line-w) solid var(--border-sub);
-    padding: var(--space-9-5) var(--space-5-5);
-  }
-  .fh-home-close-row,
-  .fh-home-close-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-5) var(--space-7);
-  }
-  .fh-home-close-row {
-    justify-content: space-between;
-  }
   /* The facts under the hero: plain words at one weight, two to a line on a phone and one row spread edge to edge from a tablet up. */
   .fh-home-facts {
     display: grid;
@@ -327,6 +309,12 @@
   .fh-mail > form {
     display: grid;
     gap: var(--space-4);
+  }
+  /* A chosen decline type takes the color its schedule has (app.css). */
+  .fh-mail [data-layout="cards"] > label {
+    --cap-seg-tone: var(--decline);
+    --cap-seg-tone-soft: color-mix(in oklab, var(--decline) 16%, var(--ground));
+    --cap-seg-tone-text: color-mix(in oklab, var(--decline) 65%, var(--text));
   }
   .fh-mail-fields {
     display: grid;

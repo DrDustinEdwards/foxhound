@@ -264,17 +264,55 @@ export function HomeDisputes() {
   );
 }
 
-/** The two buttons /products and /features close on. */
-export function ClosingButtons({ className }: { className?: string }) {
+const FREE_AUDIT = "Free failed-payment audit";
+
+/** Every public page's last section: what to do next, then the install and the free audit. */
+export function Closing({
+  title = "Start With the Payments That Already Failed",
+  text = "Install Foxhound. It reads in your last 30 days of failed payments and disputes.",
+  lead = "install",
+  actions,
+}: {
+  title?: string;
+  text?: React.ReactNode;
+  /** Which button is the amber one. */
+  lead?: "install" | "audit";
+  /** In place of the two buttons. */
+  actions?: React.ReactNode;
+}) {
+  const install = (
+    <ButtonLink
+      key="install"
+      href={STRIPE_APP_LISTING_URL}
+      away
+      variant={lead === "install" ? "primary" : "secondary"}
+      size="lg"
+    >
+      Install from Stripe
+    </ButtonLink>
+  );
+  const audit = (
+    <ButtonLink
+      key="audit"
+      to="/audit"
+      variant={lead === "audit" ? "primary" : "secondary"}
+      size="lg"
+    >
+      {FREE_AUDIT}
+    </ButtonLink>
+  );
   return (
-    <div className={className ? `fh-products-close ${className}` : "fh-products-close"}>
-      <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="primary" size="lg">
-        Install from Stripe
-      </ButtonLink>
-      <ButtonLink to="/audit" variant="secondary" size="lg">
-        Free failed-payment audit
-      </ButtonLink>
-    </div>
+    <section className="fh-close">
+      <div className="fh-mk-wrap fh-close-row">
+        <div>
+          <h2 className={`fh-mb-3 ${H2}`}>{title}</h2>
+          <p className="fh-copy fh-soft">{text}</p>
+        </div>
+        <div className="fh-close-actions" data-density="comfortable">
+          {actions ?? (lead === "install" ? [install, audit] : [audit, install])}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -314,7 +352,7 @@ export function PictureRows({
   );
 }
 
-/** The questions list on every public page: one open at a time, the first open, every answer in the HTML. */
+/** The questions on every public page: the heading beside the list, one open at a time, the first open, every answer in the HTML. */
 export function Questions({
   name,
   items,
@@ -323,13 +361,16 @@ export function Questions({
   items: readonly { question: string; answer: React.ReactNode }[];
 }) {
   return (
-    <div className="fh-questions">
-      {items.map((item, index) => (
-        <details key={item.question} name={name} open={index === 0}>
-          <summary className="fh-body fh-medium fh-text">{item.question}</summary>
-          <div className="fh-questions-answer fh-copy fh-soft">{item.answer}</div>
-        </details>
-      ))}
+    <div className="fh-questions-row">
+      <h2 className={H2}>Questions</h2>
+      <div className="fh-questions">
+        {items.map((item, index) => (
+          <details key={item.question} name={name} open={index === 0}>
+            <summary className="fh-body fh-medium fh-text">{item.question}</summary>
+            <div className="fh-questions-answer fh-copy fh-soft">{item.answer}</div>
+          </details>
+        ))}
+      </div>
     </div>
   );
 }

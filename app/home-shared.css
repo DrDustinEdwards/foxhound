@@ -87,13 +87,40 @@
     border-radius: var(--radius-s-5);
     color: var(--text);
   }
-  /* The two closing buttons of /products and /features. */
-  .fh-products-close {
+  /* Every public page's last section: the words on the left, the buttons on the right. */
+  .fh-close {
+    border-top: var(--line-w) solid var(--border-sub);
+    padding: var(--space-9-5) var(--space-5-5);
+  }
+  @media (width >= 40rem) {
+    .fh-close {
+      padding-inline: var(--space-7);
+    }
+  }
+  .fh-close h2 {
+    text-wrap: balance;
+  }
+  .fh-close-row,
+  .fh-close-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-4);
-    border-top: var(--line-w) solid var(--line);
-    padding-top: var(--space-8);
+    align-items: center;
+    gap: var(--space-5) var(--space-7);
+  }
+  .fh-close-row {
+    justify-content: space-between;
+  }
+  @media (width >= 60rem) {
+    .fh-close-row,
+    .fh-close-actions {
+      flex-wrap: nowrap;
+    }
+    .fh-close-actions {
+      flex: none;
+    }
+  }
+  .fh-close-actions {
+    column-gap: var(--space-4);
   }
   .fh-name-rows {
     display: grid;
@@ -115,7 +142,17 @@
       gap: var(--space-7);
     }
   }
-  /* Questions, on every public page: each a plain line that opens. */
+  /* Questions, on every public page: the heading beside the list from 60rem, each question a plain line that opens. */
+  .fh-questions-row {
+    display: grid;
+    gap: var(--space-5) var(--space-9);
+    align-items: start;
+  }
+  @media (width >= 60rem) {
+    .fh-questions-row {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
   .fh-questions details {
     border-bottom: var(--line-w) solid var(--border-sub);
   }
@@ -124,7 +161,8 @@
     cursor: pointer;
   }
   .fh-questions-answer {
-    margin: 0 0 var(--space-5);
+    /* Padding, not a margin: a margin joins the height only once the opening ends, a jump on its last frame. */
+    padding-block-end: var(--space-5);
     max-inline-size: 38rem;
     & p {
       margin: 0;

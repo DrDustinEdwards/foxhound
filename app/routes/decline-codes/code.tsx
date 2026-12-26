@@ -1,7 +1,7 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Pill } from "capsomer/react/status";
 import "capsomer/status.css";
-import { ButtonLink, Link } from "capsomer/react/link";
+import { Link } from "capsomer/react/link";
 
 import { BADGE_PILL } from "~/lib/recovery/labels";
 import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
@@ -24,9 +24,8 @@ import {
 import { siteUrl } from "~/lib/seo/jsonld";
 import { pageMeta } from "~/lib/seo/meta";
 
-import { Questions } from "~/components/home-parts";
+import { Closing, Questions } from "~/components/home-parts";
 import type { Route } from "./+types/code";
-import "capsomer/button.css";
 import "capsomer/panel.css";
 import "~/reference.css";
 
@@ -105,21 +104,6 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
           </p>
         </section>
 
-        <section className="fh-mb-7-5">
-          <h2 className="fh-mb-5 fh-title fh-medium fh-text">Questions</h2>
-          <Questions
-            name="decline-code-faq"
-            items={content.faqs.map((f) => ({
-              question: f.question.replaceAll("`", ""),
-              answer: (
-                <p>
-                  <CodeText text={f.answer} />
-                </p>
-              ),
-            }))}
-          />
-        </section>
-
         {related.length > 0 ? (
           <section className="fh-mb-7-5">
             <h2 className="fh-mb-4 fh-title fh-medium fh-text">Related Decline Codes</h2>
@@ -132,20 +116,27 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
             </ul>
           </section>
         ) : null}
-
-        <section className="fh-code-close">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">
-            See the Declines in Your Stripe Account
-          </h2>
-          <p className="fh-mb-5-5 fh-body fh-relaxed fh-soft">
-            The free audit shows what failed in your last {AUDIT_LOOKBACK_DAYS} days. It needs no
-            Foxhound account.
-          </p>
-          <ButtonLink to="/audit" variant="primary">
-            See my numbers
-          </ButtonLink>
-        </section>
       </div>
+      <section className="fh-mk-band-short">
+        <div className="fh-mk-wrap">
+          <Questions
+            name="decline-code-faq"
+            items={content.faqs.map((f) => ({
+              question: f.question.replaceAll("`", ""),
+              answer: (
+                <p>
+                  <CodeText text={f.answer} />
+                </p>
+              ),
+            }))}
+          />
+        </div>
+      </section>
+      <Closing
+        title="See the Declines in Your Stripe Account"
+        text={`The free audit shows what failed in your last ${AUDIT_LOOKBACK_DAYS} days. It needs no Foxhound account.`}
+        lead="audit"
+      />
     </div>
   );
 }

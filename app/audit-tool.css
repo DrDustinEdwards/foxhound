@@ -6,9 +6,6 @@
     margin: 0;
     padding-inline: var(--space-5-5);
   }
-  .fh-audit-close {
-    margin-top: var(--space-9);
-  }
   .fh-auditconnect-block {
     margin-inline: auto;
     padding: var(--space-8-5) var(--space-5);

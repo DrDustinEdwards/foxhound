@@ -43,10 +43,10 @@
       transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
   }
-  /* The body under a MarketingPageHeader: the same 1080px container and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
+  /* The body under a MarketingPageHeader: the same 1100px container and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
   .fh-mk-body {
     margin-inline: auto;
-    max-width: 1080px;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding-inline: var(--space-5-5);
     padding-bottom: var(--space-9);
   }
@@ -76,10 +76,6 @@
     .fh-mkhead-wrap {
       padding-inline: var(--space-7);
     }
-  }
-  .fh-mk-big-button {
-    padding-inline: var(--space-6);
-    --cap-btn-h: 3rem;
   }
   .fh-mk-quiet-link {
     line-height: var(--line-box-6);

@@ -4,16 +4,7 @@ import { CATEGORY_PILL_WORDS } from "~/lib/marketing/recovery-copy";
 
 import "capsomer/status.css";
 
-// Tinted pills as Capsomer badges with no glyph, each on its own tint with an edge in its color: the decline category (soft blue, network amber, expired orange, fraud red; revoked red and unclassified gray), the sequence step (blue for an email, amber for a retry, its timing in mono beneath) and the product tag on a feature card (Recovery amber, Disputes blue, Intelligence green, Audit and Platform gray).
-
-const TONE: Record<DeclineCategory, "info" | "accent" | "warn" | "crit" | "nodata"> = {
-  soft: "info",
-  network: "accent",
-  expired: "warn",
-  fraud: "crit",
-  revoked: "crit",
-  unknown: "nodata",
-};
+// Tinted pills as Capsomer badges with no glyph, each on its own tint with an edge in its color: the decline category (in its schedule's color, app.css), the sequence step (blue for an email, amber for a retry, its timing in mono beneath) and the product tag on a feature card (Recovery amber, Disputes blue, Intelligence green, Audit and Platform gray).
 
 // Capsomer's tag badge: the word on its tone's tint with an edge in the word's own color
 // (--tag-edge, app.css), or, for the accent, the amber family's tint and text. fh-pill-word keeps
@@ -21,13 +12,12 @@ const TONE: Record<DeclineCategory, "info" | "accent" | "warn" | "crit" | "nodat
 const AMBER = "amber";
 
 export function CategoryPill({ category }: { category: DeclineCategory }) {
-  const tone = TONE[category];
   return (
     <span
       className="cap-pill fh-pill-word"
       data-variant="tag"
-      data-tone={tone === "accent" ? undefined : tone}
-      data-family={tone === "accent" ? AMBER : undefined}
+      data-family={AMBER}
+      data-decline={category}
     >
       {CATEGORY_PILL_WORDS[category]}
     </span>

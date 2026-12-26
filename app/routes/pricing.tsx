@@ -6,8 +6,7 @@ import { Link } from "capsomer/react/link";
 import { PriceCard, PriceGrid } from "capsomer/react/price-card";
 import "capsomer/hero.css";
 
-import { ClosingButtons, Questions } from "~/components/home-parts";
-import { SectionHeading } from "~/components/product-sections-cap";
+import { Closing, Questions } from "~/components/home-parts";
 import {
   PRICING_CARDS,
   PRICING_FAQS,
@@ -89,12 +88,9 @@ export default function PricingPage() {
         time by disconnecting Stripe.
       </p>
       <section className="fh-pricing-wrap fh-pricing-close speakable-pricing-faq">
-        <SectionHeading>Questions</SectionHeading>
-        <div className="fh-product-wrap-4">
-          <Questions name="pricing" items={PRICING_FAQS} />
-        </div>
-        <ClosingButtons className="fh-pricing-buttons" />
+        <Questions name="pricing" items={PRICING_FAQS} />
       </section>
+      <Closing />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 @layer site {
   .fh-mk-wide {
     margin-inline: auto;
-    max-width: 80rem;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding: var(--space-7-5) var(--space-5);
   }
   @media (width >= 40rem) {
@@ -94,7 +94,7 @@
   .fh-blog-grid {
     margin-inline: auto;
     display: grid;
-    max-width: 80rem;
+    max-width: calc(1100px + 2 * var(--space-7));
     grid-template-columns: repeat(1, minmax(0, 1fr));
     align-items: center;
     gap: var(--space-7);

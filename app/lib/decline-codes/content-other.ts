@@ -11,7 +11,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Sometimes. Stripe does not list this code as a hard decline. Smart Retries retries it up to 8 times within 2 weeks on the default setting. A retry can work if the customer pays down the balance. A retry cannot work if the charge is bigger than the card allows. Ask the customer to contact the bank about the limit or to use a different card if the retries do not recover the payment. Link the customer to your payment update page.",
     faqs: [
       {
-        question: "Does Foxhound have special handling built for `card_velocity_exceeded`?",
+        question: "Does Foxhound Have Special Handling Built for `card_velocity_exceeded`?",
         answer:
           "No. The classifier does not name this code and Foxhound treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
@@ -21,17 +21,17 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "Stripe uses it when a card exceeds its balance or its credit limit. It also covers a charge over the transaction amount limit. It covers more than too many transactions.",
       },
       {
-        question: "Is this decline retryable at all?",
+        question: "Is This Decline Retryable at All?",
         answer:
           "Stripe does not list it as a hard decline. A retry can work once the customer pays down the balance. Foxhound does not retry this code and sends a card update email.",
       },
       {
-        question: "Who can raise the limit?",
+        question: "Who Can Raise the Limit?",
         answer:
           "Only the card issuer. Stripe says the customer needs to contact the card issuer for more information.",
       },
       {
-        question: "Should I worry that an unclassified code gets less careful treatment?",
+        question: "Should I Worry That an Unclassified Code Gets Less Careful Treatment?",
         answer:
           "No. Foxhound does not retry a code it does not recognize. That is the more cautious path. No custom retry rule exists yet for this code.",
       },
@@ -48,28 +48,28 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The same wrong CVC produces the same decline every time. The issuing bank will not authorize a charge with a code that does not match its records. Ask the customer to confirm the card details.",
     faqs: [
       {
-        question: "Does `incorrect_cvc` mean the card is stolen or blocked?",
+        question: "Does `incorrect_cvc` Mean the Card Is Stolen or Blocked?",
         answer:
           "No. The security code sent with the charge did not match the records at the issuing bank. The card and the account are otherwise unaffected.",
       },
       {
         question:
-          "Will retrying the same charge eventually get an `incorrect_cvc` decline to succeed?",
+          "Will Retrying the Same Charge Eventually Get an `incorrect_cvc` Decline to Succeed?",
         answer:
           "No. The same wrong CVC produces the same decline every time. Only a corrected code changes the outcome.",
       },
       {
-        question: "Does Foxhound automatically email the customer for this code today?",
+        question: "Does Foxhound Automatically Email the Customer for This Code Today?",
         answer:
           "Yes. Foxhound has no named rule for `incorrect_cvc` and treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
       {
-        question: "What should a customer do if they see this decline on their subscription?",
+        question: "What Should a Customer Do If They See This Decline on Their Subscription?",
         answer:
           "The customer should go to the payment update page and re-enter the card security code carefully. Waiting for an automatic retry does not help.",
       },
       {
-        question: "What is the most common cause of `incorrect_cvc`?",
+        question: "What Is the Most Common Cause of `incorrect_cvc`?",
         answer:
           "A typo. The customer updates the payment details and mistypes the three or four digit code.",
       },
@@ -86,26 +86,26 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     faqs: [
       {
         question:
-          "Is `invalid_cvc` different from `incorrect_cvc` in a way that changes how a merchant should respond?",
+          "Is `invalid_cvc` Different From `incorrect_cvc` in a Way That Changes How a Merchant Should Respond?",
         answer:
           "Not in practice. Stripe uses the two codes in slightly different situations. Both need a corrected code from the customer.",
       },
       {
-        question: "Can the bank clear an `invalid_cvc` decline on its own over time?",
+        question: "Can the Bank Clear an `invalid_cvc` Decline on Its Own Over Time?",
         answer: "No. Time does not change this. A wrong code stays wrong.",
       },
       {
-        question: "Does Foxhound email the customer about `invalid_cvc`?",
+        question: "Does Foxhound Email the Customer About `invalid_cvc`?",
         answer:
           "Yes. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
       {
-        question: "What is the fastest fix a merchant can suggest to a customer?",
+        question: "What Is the Fastest Fix a Merchant Can Suggest to a Customer?",
         answer:
           "Send a direct link to update payment details. Ask the customer to re-enter the card and the security code. An automatic retry cannot succeed against a mismatched CVC.",
       },
       {
-        question: "Should a merchant be worried this decline signals fraud?",
+        question: "Should a Merchant Be Worried This Decline Signals Fraud?",
         answer:
           "No. A mismatched security code is most often a typing slip during a routine update. On its own it is not evidence of fraud.",
       },
@@ -121,27 +121,27 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. Every attempt with the same wrong digits produces the same decline. The customer must re-enter the number correctly. A short plain message that asks the customer to confirm the payment details tends to get faster action than waiting.",
     faqs: [
       {
-        question: "Does `incorrect_number` mean the bank declined the card for a real reason?",
+        question: "Does `incorrect_number` Mean the Bank Declined the Card for a Real Reason?",
         answer:
           "No. The number typically does not get far enough for a bank decision. It fails the Stripe check because the digits do not form a valid card number.",
       },
       {
-        question: "Will retrying the charge with the same card number eventually succeed?",
+        question: "Will Retrying the Charge With the Same Card Number Eventually Succeed?",
         answer:
           "No. The wrong number stays wrong on every attempt. Only a corrected number changes the result.",
       },
       {
-        question: "Does Foxhound handle `incorrect_number` with an immediate no-retry email today?",
+        question: "Does Foxhound Handle `incorrect_number` With an Immediate No-Retry Email Today?",
         answer:
           "Yes. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
       {
-        question: "What should a merchant tell a customer who hits this decline?",
+        question: "What Should a Merchant Tell a Customer Who Hits This Decline?",
         answer:
           "Ask the customer to re-enter the card number carefully on the payment update page. That resolves it faster than an automatic retry can.",
       },
       {
-        question: "Is `incorrect_number` more common on any particular device or entry method?",
+        question: "Is `incorrect_number` More Common on Any Particular Device or Entry Method?",
         answer:
           "It clusters around manual entry. A long card number is easy to mistype or misread on a mobile keyboard.",
       },
@@ -157,26 +157,26 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The same malformed number fails every time. The customer must submit a correct number. Send the customer to the payment update page to re-enter the card number.",
     faqs: [
       {
-        question: "Is `invalid_number` the same problem as `incorrect_number`?",
+        question: "Is `invalid_number` the Same Problem as `incorrect_number`?",
         answer:
           "For recovery, yes. Stripe applies them in slightly different situations. In both cases the customer needs to re-enter a correct card number.",
       },
       {
-        question: "Can waiting for a retry fix this decline?",
+        question: "Can Waiting for a Retry Fix This Decline?",
         answer: "No. A malformed card number stays malformed on every attempt.",
       },
       {
-        question: "Does Foxhound email the customer about `invalid_number`?",
+        question: "Does Foxhound Email the Customer About `invalid_number`?",
         answer:
           "Yes. Foxhound has no named rule for this code today and treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
       {
-        question: "What is the most reliable way to resolve `invalid_number` for a customer?",
+        question: "What Is the Most Reliable Way to Resolve `invalid_number` for a Customer?",
         answer:
           "Send the customer to the payment update page to re-enter the card number. That is the only action that changes the outcome.",
       },
       {
-        question: "Should a merchant treat `invalid_number` as a sign of fraud or a stolen card?",
+        question: "Should a Merchant Treat `invalid_number` as a Sign of Fraud or a Stolen Card?",
         answer:
           "Generally no. This decline usually reflects a formatting or entry error at submission. It is not evidence of a compromised card.",
       },
@@ -192,27 +192,27 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Yes. The bank did not act on the request and a later resend can work. The card is usually fine. Follow up directly on the account if the pattern repeats.",
     faqs: [
       {
-        question: "Does `no_action_taken` mean the bank rejected the payment?",
+        question: "Does `no_action_taken` Mean the Bank Rejected the Payment?",
         answer:
           "Not exactly. The bank did not act on the authorization request at all. The cause is often an incomplete request or a processing issue at the bank.",
       },
       {
-        question: "Does the Foxhound decline classifier name `no_action_taken`?",
+        question: "Does the Foxhound Decline Classifier Name `no_action_taken`?",
         answer:
           "No. Foxhound treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
       {
-        question: "Does Foxhound treat a code the classifier does not name as risky?",
+        question: "Does Foxhound Treat a Code the Classifier Does Not Name as Risky?",
         answer:
           "Foxhound treats it with caution. It does not retry a code it does not recognize. The named network codes get retries.",
       },
       {
-        question: "Should I contact the customer right after a `no_action_taken` decline?",
+        question: "Should I Contact the Customer Right After a `no_action_taken` Decline?",
         answer:
           "A retry is the better first step in general because the bank likely did not fully process the request. Foxhound treats the code as unknown and sends the card update email first.",
       },
       {
-        question: "How does `no_action_taken` differ from a hard decline like a closed account?",
+        question: "How Does `no_action_taken` Differ From a Hard Decline Like a Closed Account?",
         answer:
           "A hard decline reflects a definite state of the account or card that a retry cannot change. `no_action_taken` reflects a request the bank did not fully process. A retry can work.",
       },
@@ -228,27 +228,27 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No, not in the same currency. The same charge in the same currency on the same card fails every time. Offer a currency the card supports if your billing system can charge in more than one currency. Otherwise ask the customer for a different card that supports your billing currency. Flag a cluster of this code to a person on your team. A cluster can mean you bill in the wrong currency for a market.",
     faqs: [
       {
-        question: "Does `currency_not_supported` mean the card is out of money?",
+        question: "Does `currency_not_supported` Mean the Card Is Out of Money?",
         answer:
           "No. It has nothing to do with balance. The card is not set up to process charges in the currency of the transaction.",
       },
       {
-        question: "Will retrying the same charge eventually work?",
+        question: "Will Retrying the Same Charge Eventually Work?",
         answer:
           "No, not in the same currency. Time and repeated attempts do not change the mismatch.",
       },
       {
-        question: "What is the fix?",
+        question: "What Is the Fix?",
         answer:
           "Bill the customer in a currency the card supports if your system can charge in more than one currency. Otherwise ask for a different card that supports your billing currency.",
       },
       {
-        question: "Does Foxhound retry this code automatically today?",
+        question: "Does Foxhound Retry This Code Automatically Today?",
         answer:
           "No. Foxhound has no named rule for `currency_not_supported` and runs no automatic retry. It sends a card update email. That email is a rough fit for a currency mismatch. It still gets someone to look at the account.",
       },
       {
-        question: "Should I be concerned if I see a cluster of this code across many customers?",
+        question: "Should I Be Concerned If I See a Cluster of This Code Across Many Customers?",
         answer:
           "It is worth a look. A cluster can point to a currency support issue in one market or to a recent pattern of reissued cards among your customers.",
       },
@@ -265,7 +265,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Sometimes. A retry can work only after the cardholder contacts the bank. A retry with no change will most likely hit the same hold. Tell the customer clearly that the bank has asked for a call. A message to update the card is the wrong message here because the same bank can place the same hold on a new card. The charge or a retry should go through normally after the call.",
     faqs: [
       {
-        question: "What does the customer actually need to do?",
+        question: "What Does the Customer Actually Need to Do?",
         answer:
           "Call the bank. The issuer has placed a hold. The cardholder typically must verify something with the issuer before the charge will go through.",
       },
@@ -275,17 +275,17 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "Usually not. The same kind of hold can reappear on a new card if the customer does not call the bank. The issue is a verification hold at the bank and not the card number.",
       },
       {
-        question: "Does Foxhound know to send a different message for this code?",
+        question: "Does Foxhound Know to Send a Different Message for This Code?",
         answer:
           "Not yet. Foxhound has no named rule for `call_issuer` and runs no automatic retry. It sends the standard card update email without a request to call the bank.",
       },
       {
-        question: "Can a scheduled retry succeed for this code?",
+        question: "Can a Scheduled Retry Succeed for This Code?",
         answer:
           "Yes. A later retry on the same card can succeed once the customer has called the bank and the hold is cleared. No new payment method is needed.",
       },
       {
-        question: "Is this a sign of fraud on the account?",
+        question: "Is This a Sign of Fraud on the Account?",
         answer:
           "Not necessarily. It is often a routine security or verification hold from the issuing bank. It does not indicate wrongdoing by the cardholder or by you.",
       },
@@ -301,27 +301,27 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Sometimes. An immediate retry of the same charge will likely trigger the same duplicate check. Check your own integration first and find out why two attempts happened. One cleanly spaced retry after the duplicate detection window has passed will usually succeed. The card and the amount were not the problem.",
     faqs: [
       {
-        question: "Is `duplicate_transaction` usually the fault of the customer?",
+        question: "Is `duplicate_transaction` Usually the Fault of the Customer?",
         answer:
           "No. It almost always reflects two nearly identical charge attempts sent close together from the merchant side.",
       },
       {
-        question: "Should I retry immediately?",
+        question: "Should I Retry Immediately?",
         answer:
           "Not right away. An immediate retry with the same amount and card can trigger the same duplicate check. Space the retry out and find out why two attempts happened.",
       },
       {
-        question: "What should I check in my own systems?",
+        question: "What Should I Check in My Own Systems?",
         answer:
           "Look for a webhook that fires more than once for the same invoice. Look for automated and manual retries that overlap. Look for two processes that try to collect on the same invoice at once.",
       },
       {
-        question: "Does Foxhound handle this differently from other unclassified codes?",
+        question: "Does Foxhound Handle This Differently From Other Unclassified Codes?",
         answer:
           "No. Foxhound treats it as unknown like every other unrecognized code and runs no automatic retry. The email fallback is an imperfect fit because the card was not the problem. Review this code by hand if it recurs.",
       },
       {
-        question: "If I see this code repeatedly, what does that mean?",
+        question: "If I See This Code Repeatedly, What Does That Mean?",
         answer:
           "It is a strong signal to audit your billing integration for overlapping retries or duplicate webhooks. It does not mean something is wrong with the cards.",
       },

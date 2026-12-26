@@ -2,7 +2,7 @@ import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import "capsomer/button.css";
 
 import { AuditSamplePicture } from "~/components/audit-previews";
-import { ClosingButtons, DisputePanel, InvoicePanel, PictureRows } from "~/components/home-parts";
+import { Closing, DisputePanel, InvoicePanel, PictureRows } from "~/components/home-parts";
 import { ChurnBandsPreview } from "~/components/intelligence-previews";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { intelligencePreviewLoader } from "~/lib/marketing/intelligence-preview.server";
@@ -52,8 +52,8 @@ export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) 
             picture: pictures[key],
           }))}
         />
-        <ClosingButtons />
       </div>
+      <Closing />
     </div>
   );
 }

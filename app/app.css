@@ -240,6 +240,34 @@ body {
   --accent-text: var(--purple);
 }
 
+/* One color for each decline type, wherever it is drawn: the schedules, the sample email's buttons and the category pills. */
+[data-decline="soft"],
+.fh-mail label:has([value="soft"]) {
+  --decline: var(--blue);
+}
+[data-decline="network"],
+.fh-mail label:has([value="network"]) {
+  --decline: var(--purple);
+}
+[data-decline="expired"],
+.fh-mail label:has([value="expired"]) {
+  --decline: var(--orange);
+}
+[data-decline="fraud"],
+.fh-mail label:has([value="fraud"]) {
+  --decline: var(--red);
+}
+[data-decline="revoked"] {
+  --decline: var(--pink);
+}
+[data-decline="unknown"] {
+  --decline: var(--muted);
+}
+.cap-pill[data-decline] {
+  --accent-soft: color-mix(in oklab, var(--decline) 16%, var(--ground));
+  --accent-text: color-mix(in oklab, var(--decline) 65%, var(--text));
+}
+
 /* The page fills the main column, so on a short page the footer sits at the
    bottom of the window, not under the last card. AdminShell's main row already
    stretches to the window (grid row 1fr, min-height 100dvh). */
@@ -288,7 +316,7 @@ body {
   }
   .fh-mkhead-wrap {
     margin-inline: auto;
-    max-width: 1080px;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding-inline: var(--space-5-5);
     padding-top: var(--space-9);
     padding-bottom: var(--space-7-5);
@@ -322,7 +350,8 @@ body {
     font-size: var(--title-1);
   }
   .fh-page-title {
-    font-size: var(--title-1-5);
+    font-size: var(--display-5);
+    line-height: var(--leading-tight);
   }
   .fh-display {
     font-size: var(--title-2-5);
