@@ -123,7 +123,7 @@ function Block({ block }: { block: DocBlock }) {
 
     case "table":
       return (
-        <Table caption={block.label} captionHidden className="fh-my-6">
+        <Table caption={block.label} captionHidden reflow className="fh-my-6">
           <thead>
             <tr>
               {block.columns.map((column) => (
@@ -142,7 +142,7 @@ function Block({ block }: { block: DocBlock }) {
                       <Rich content={cell} />
                     </th>
                   ) : (
-                    <td key={j}>
+                    <td key={j} data-label={block.columns[j]}>
                       <Rich content={cell} />
                     </td>
                   ),

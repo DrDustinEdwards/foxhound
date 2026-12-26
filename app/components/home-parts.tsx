@@ -7,6 +7,8 @@ import { Link } from "capsomer/react/link";
 import { HoundMark } from "~/components/hound-mark";
 import { DisputeLine } from "~/components/route-lines";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+
+import "~/home-shared.css";
 import {
   BILLING_FAQ_PARTS,
   MATURITY_DAYS,
@@ -150,6 +152,53 @@ function PanelLine({ status, where }: { status: string; where: string }) {
   );
 }
 
+/** One of the product's own screens as a picture, captioned as sample data like the app's panels. */
+export function SamplePicture({ children }: { children: React.ReactNode }) {
+  return (
+    <figure className="fh-sample">
+      {children}
+      <figcaption className="fh-caption fh-quiet">Sample data</figcaption>
+    </figure>
+  );
+}
+
+/** The app's panel on an invoice with a failed payment. */
+export function InvoicePanel({ caption = "On an invoice with a failed payment" }) {
+  return (
+    <StripePanel title="Foxhound recovery" caption={caption}>
+      <PanelLine status="Dec 12, 2026: Active" where="2 steps of 8 sent; next on Dec 14, 2026" />
+      <div>
+        <p className="fh-mb-2 fh-body fh-semibold fh-text">Steps</p>
+        <ul role="list" className="fh-home-panel-steps fh-small">
+          {PANEL_STEPS.map((step, i) => (
+            <li key={i}>
+              <span className="fh-soft">{step.at}</span>
+              <span className="fh-text">{step.label}</span>
+              <span className="fh-soft">{step.outcome}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </StripePanel>
+  );
+}
+
+/** The app's panel on a disputed payment. */
+export function DisputePanel({ caption = "On a disputed payment" }) {
+  return (
+    <StripePanel caption={caption}>
+      <p className="fh-body fh-semibold fh-text">Disputes</p>
+      <div>
+        <p className="fh-small fh-medium fh-text">
+          $129.00 disputed (product not received): Pending review
+        </p>
+        <p className="fh-small fh-soft">Evidence due Dec 20, 2026</p>
+      </div>
+      <span className="fh-home-panel-button fh-small fh-medium">Review response</span>
+    </StripePanel>
+  );
+}
+
 /** Where the app shows in Stripe: three of its panels drawn side by side, worded as stripe-app/src words the real ones. */
 export function HomeInsideStripe() {
   return (
@@ -166,34 +215,8 @@ export function HomeInsideStripe() {
             />
             <PanelLine status="Sep 12, 2026: Recovered" where="Recovered $149.00 on Sep 14, 2026" />
           </StripePanel>
-          <StripePanel title="Foxhound recovery" caption="On an invoice with a failed payment">
-            <PanelLine
-              status="Dec 12, 2026: Active"
-              where="2 steps of 8 sent; next on Dec 14, 2026"
-            />
-            <div>
-              <p className="fh-mb-2 fh-body fh-semibold fh-text">Steps</p>
-              <ul role="list" className="fh-home-panel-steps fh-small">
-                {PANEL_STEPS.map((step, i) => (
-                  <li key={i}>
-                    <span className="fh-soft">{step.at}</span>
-                    <span className="fh-text">{step.label}</span>
-                    <span className="fh-soft">{step.outcome}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </StripePanel>
-          <StripePanel caption="On a disputed payment">
-            <p className="fh-body fh-semibold fh-text">Disputes</p>
-            <div>
-              <p className="fh-small fh-medium fh-text">
-                $129.00 disputed (product not received): Pending review
-              </p>
-              <p className="fh-small fh-soft">Evidence due Dec 20, 2026</p>
-            </div>
-            <span className="fh-home-panel-button fh-small fh-medium">Review response</span>
-          </StripePanel>
+          <InvoicePanel />
+          <DisputePanel />
         </div>
       </div>
     </section>

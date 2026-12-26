@@ -1,12 +1,13 @@
 import { FeatureBlock, Features } from "capsomer/react/feature";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { PriceCard, PriceGrid } from "capsomer/react/price-card";
-import { ProcessSteps } from "capsomer/react/process";
 import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
 import { Link, ButtonLink } from "capsomer/react/link";
 import { appLinkRel } from "~/lib/marketing/app-links";
 import { Faq, type FaqItem } from "capsomer/react/faq";
+import { H2 } from "~/components/home-parts";
+import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 
 import "capsomer/disclosure.css";
 import "capsomer/faq.css";
@@ -15,12 +16,11 @@ import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 import "capsomer/panel.css";
 import "capsomer/price-card.css";
-import "capsomer/process.css";
 import "capsomer/button.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part below reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
-// The /product spoke page built from Capsomer's parts: six sections at five container widths (680 hero, 760 how it works, 1100 feature blocks, 480 pricing and closing) and a 620px FAQ. All four spokes render ProductPage. Card padding and button heights are set through Capsomer's own variables (--pad-card, --cap-btn-h), not by CSS laid over its parts.
+// The /product spoke page built from Capsomer's parts: six sections in the 1100px column, headings set as the home page sets them. All four spokes render ProductPage. Card padding and button heights are set through Capsomer's own variables (--pad-card, --cap-btn-h), not by CSS laid over its parts.
 
 interface CTA {
   href: string;
@@ -29,68 +29,81 @@ interface CTA {
 
 /** A Capsomer primary button that is a link, at the large size. */
 function PrimaryLink({ cta }: { cta: CTA }) {
-  return (
-    <ButtonLink
-      to={cta.href}
-      rel={appLinkRel(cta.href)}
-      className="fh-mk-big-button"
-      variant="primary"
-      size="lg"
-    >
+  const look = { className: "fh-mk-big-button", variant: "primary", size: "lg" } as const;
+  // The Stripe App Marketplace listing is another site.
+  return cta.href.startsWith("https://") ? (
+    <ButtonLink href={cta.href} away {...look}>
+      {cta.label}
+    </ButtonLink>
+  ) : (
+    <ButtonLink to={cta.href} rel={appLinkRel(cta.href)} {...look}>
       {cta.label}
     </ButtonLink>
   );
 }
 
-/** A section's name as its heading, centered. */
-function SectionLabel({ children, className }: { children: React.ReactNode; className: string }) {
-  return <h2 className={`fh-label ${className} fh-center`}>{children}</h2>;
+/** A section's name as its heading, as the home page sets one. */
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return <h2 className={`fh-mb-7 ${H2}`}>{children}</h2>;
 }
 
 function ProductHero({
   headline,
   sub,
   pricing,
+  picture,
   primaryCTA,
   secondaryCTA,
 }: {
   headline: string;
   sub: string;
   pricing: string;
+  picture: React.ReactNode;
   primaryCTA: CTA;
   secondaryCTA: CTA;
 }) {
   return (
-    <Hero
-      className="speakable-hero fh-product-hero"
-      align="center"
-      title={headline}
-      lead={<span className="speakable-description">{sub}</span>}
-      actions={
-        <>
-          <PrimaryLink cta={primaryCTA} />
-          {/* Its 24px line height keeps the link a 24px target. */}
-          <Link
-            to={secondaryCTA.href}
-            className="fh-mk-quiet-link fh-hover-group fh-subhead fh-soft"
-          >
-            {secondaryCTA.label}{" "}
-            <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
-          </Link>
-        </>
-      }
-    >
-      <p className="fh-mono fh-small fh-quiet">{pricing}</p>
-    </Hero>
+    <div className="fh-product-top speakable-hero">
+      <div className="fh-mk-wrap">
+        <Hero
+          className="fh-product-hero"
+          title={headline}
+          lead={<span className="speakable-description">{sub}</span>}
+          actions={
+            <>
+              <PrimaryLink cta={primaryCTA} />
+              {/* Its 24px line height keeps the link a 24px target. */}
+              <Link
+                to={secondaryCTA.href}
+                className="fh-mk-quiet-link fh-hover-group fh-subhead fh-soft"
+              >
+                {secondaryCTA.label}{" "}
+                <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
+              </Link>
+            </>
+          }
+          aside={picture}
+        >
+          <p className="fh-small fh-quiet">{pricing}</p>
+        </Hero>
+      </div>
+    </div>
   );
 }
 
 function HowItWorks({ steps }: { steps: { title: string; body: React.ReactNode }[] }) {
   return (
     <section className="fh-product-band-2">
-      <div className="fh-mk-wrap-text">
-        <SectionLabel className="fh-mb-7-5">How it works</SectionLabel>
-        <ProcessSteps steps={steps.map((step) => ({ title: step.title, text: step.body }))} />
+      <div className="fh-mk-wrap">
+        <SectionHeading>How it works</SectionHeading>
+        <ol className="fh-home-how-steps fh-product-steps">
+          {steps.map((step) => (
+            <li key={step.title}>
+              <div className="fh-mb-2 fh-body fh-medium fh-text">{step.title}</div>
+              <p className="fh-home-text-3 fh-copy fh-soft">{step.body}</p>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
@@ -106,17 +119,10 @@ interface ProductFeatureBlock {
   tallLabel?: string;
 }
 
-function FeatureBlocks({
-  sectionLabel,
-  blocks,
-}: {
-  sectionLabel: string;
-  blocks: ProductFeatureBlock[];
-}) {
+function FeatureBlocks({ blocks }: { blocks: ProductFeatureBlock[] }) {
   return (
     <section className="fh-product-band speakable-features">
       <div className="fh-mk-wrap">
-        <SectionLabel className="fh-product-block-3">{sectionLabel}</SectionLabel>
         <Features>
           {blocks.map((block) => (
             <FeatureBlock
@@ -126,6 +132,8 @@ function FeatureBlocks({
               media={block.ui}
               scrollLabel={block.tallLabel}
               lifted={block.lifted}
+              headingLevel="h2"
+              alignStart
             />
           ))}
         </Features>
@@ -134,29 +142,42 @@ function FeatureBlocks({
   );
 }
 
+/** The price beside what it includes. */
 function ProductPricing({
   price,
   priceLabel,
   points,
+  included,
   cta,
 }: {
   price: string;
   priceLabel: string;
   points: string[];
+  included: string[];
   cta: CTA;
 }) {
   return (
     <section className="fh-product-band-3">
-      <div className="fh-mk-lede">
-        <SectionLabel className="fh-mb-7">Pricing</SectionLabel>
-        <PriceGrid>
-          <PriceCard
-            price={price}
-            label={priceLabel}
-            points={points}
-            action={<PrimaryLink cta={cta} />}
-          />
-        </PriceGrid>
+      <div className="fh-mk-wrap">
+        <SectionHeading>Pricing</SectionHeading>
+        <div className="fh-product-price">
+          <PriceGrid>
+            <PriceCard
+              price={price}
+              label={priceLabel}
+              points={points}
+              action={<PrimaryLink cta={cta} />}
+            />
+          </PriceGrid>
+          <div>
+            <h3 className="fh-mb-4 fh-body fh-medium fh-text">Included</h3>
+            <ul role="list" className="fh-product-included fh-copy fh-soft">
+              {included.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -166,9 +187,11 @@ function ProductPricing({
 function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
   return (
     <section className="fh-product-band-2">
-      <div className="fh-product-wrap-4">
-        <SectionLabel className="fh-mb-7">Questions</SectionLabel>
-        <Faq variant="cards" name={name} items={faqs} />
+      <div className="fh-mk-wrap">
+        <SectionHeading>Questions</SectionHeading>
+        <div className="fh-product-wrap-4">
+          <Faq variant="cards" name={name} items={faqs} />
+        </div>
       </div>
     </section>
   );
@@ -189,12 +212,12 @@ function BottomCTA({ title, sub, cta }: { title: string; sub: string; cta: CTA }
 
 type Spoke = "audit" | "recovery" | "disputes" | "intelligence";
 
-/** A whole spoke, in order: the hero, How it works, the feature blocks, Pricing, Questions and the closing block, every button to `cta`. */
+/** A whole spoke, in order: the hero beside its picture, How it works, the feature blocks, Pricing, Questions and the closing block, every button to `cta`. */
 export function ProductPage({
   spoke,
   hero,
+  picture,
   steps,
-  sectionLabel,
   blocks,
   pricing,
   faqs,
@@ -203,10 +226,11 @@ export function ProductPage({
 }: {
   spoke: Spoke;
   hero: { headline: string; sub: string; pricing: string };
+  /** Drawn beside the hero's words: the app's panel in Stripe, or the product's own screen. */
+  picture: React.ReactNode;
   steps: { title: string; body: React.ReactNode }[];
-  sectionLabel: string;
   blocks: ProductFeatureBlock[];
-  pricing: { price: string; priceLabel: string; points: string[] };
+  pricing: { price: string; priceLabel: string; points: string[]; included: string[] };
   faqs: FaqItem[];
   closing: { title: string; sub: string };
   cta: CTA;
@@ -216,11 +240,12 @@ export function ProductPage({
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <ProductHero
         {...hero}
+        picture={picture}
         primaryCTA={cta}
         secondaryCTA={{ href: `/docs/${spoke}`, label: "Read the guide" }}
       />
       <HowItWorks steps={steps} />
-      <FeatureBlocks sectionLabel={sectionLabel} blocks={blocks} />
+      <FeatureBlocks blocks={blocks} />
       <ProductPricing {...pricing} cta={cta} />
       <ProductFAQ name={`${spoke}-faq`} faqs={faqs} />
       <BottomCTA {...closing} cta={cta} />
@@ -230,3 +255,6 @@ export function ProductPage({
 
 /** The free audit, the primary button on every spoke but Disputes. */
 export const AUDIT_CTA: CTA = { href: "/audit", label: "Run your free audit" };
+
+/** The Stripe App Marketplace listing, the primary button on Recovery and Disputes: the app installs from there. */
+export const INSTALL_CTA: CTA = { href: STRIPE_APP_LISTING_URL, label: "Install from Stripe" };

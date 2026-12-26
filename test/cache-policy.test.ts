@@ -61,7 +61,7 @@ describe("every page in the sitemap is stored for every reader", () => {
 
 describe("nothing drawn for one reader is marked public", () => {
   it("the product pages that preview the demo are stored for five minutes, with no stale copy after", () => {
-    for (const page of ["recovery", "disputes", "intelligence"])
+    for (const page of ["index", "recovery", "disputes", "intelligence"])
       expect(source(`routes/products/${page}.tsx`), page).toContain(
         "publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 })",
       );

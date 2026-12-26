@@ -152,9 +152,9 @@ const TIER_LABEL: Record<DemoTier, string> = {
 export function planNameFor(c: DemoCustomer): string {
   const parts: string[] = [];
   if (c.seats > 1) parts.push(`${c.seats} seats`);
-  if (c.addonCents > 0) parts.push("with add-on");
+  if (c.addonCents > 0) parts.push("add-on");
   if (c.billingCadence === "annual") parts.push("annual");
-  return parts.length ? `${TIER_LABEL[c.tier]} (${parts.join(", ")})` : TIER_LABEL[c.tier];
+  return parts.length ? `${TIER_LABEL[c.tier]}, ${parts.join(", ")}` : TIER_LABEL[c.tier];
 }
 
 // Seeded helpers (FNV-1a, shared with recovery-seed.ts and intelligence-seed.ts

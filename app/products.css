@@ -56,22 +56,80 @@
       padding-inline: var(--space-7);
     }
   }
+  /* A tall preview shows whole, five sample rows of it: a short window cuts a row in half. */
+  .fh-product-band {
+    --cap-feature-scroll-h: none;
+  }
+  .fh-product-band .cap-table > tbody > tr:nth-child(n + 6) {
+    display: none;
+  }
+  /* A lone last box takes the whole row. */
+  .fh-product-band .fh-mk-doc-cards > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  @media (width < 48rem) {
+    .fh-dispprev-tiles-5 .cap-tiles-list > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (width < 40rem) {
+    /* The two money columns stack there, so a wrapped label cannot knock their rows out of line. */
+    .fh-recprev-grid-2 {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-5);
+    }
+    .fh-recprev-block-5 {
+      border-right: 0;
+      border-bottom: var(--line-w) solid var(--line);
+      padding: 0 0 var(--space-5);
+    }
+    .fh-recprev-block-6 {
+      padding-left: 0;
+    }
+    .fh-product-band .fh-recprev-list-2 > li:nth-child(n + 5) {
+      display: none;
+    }
+    /* Four sample rows are enough there, and a stacked figure reads from the left like its neighbors. */
+    .fh-product-band .cap-table > tbody > tr:nth-child(n + 5) {
+      display: none;
+    }
+    .fh-product-band .cap-table-wrap[data-reflow] > .cap-table > tbody > tr > td {
+      text-align: start;
+    }
+  }
   .fh-product-band-2 {
     border-bottom: var(--line-w) solid var(--line);
     padding: var(--space-9) var(--space-5-5);
   }
-  /* How it works: Capsomer's process steps, the step name 0.9375rem and its text 0.875rem. */
-  .fh-product-band-2 .cap-process {
-    --fs-h3: 0.9375rem;
-    --text-size: var(--fs-body);
+  /* How it works: the home page's step list, three across from 60rem. */
+  @media (width >= 60rem) {
+    .fh-product-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-8);
+    }
+  }
+  /* Pricing: the price card beside what the price includes. */
+  .fh-product-price {
+    display: grid;
+    gap: var(--space-8);
+    align-items: start;
+  }
+  @media (width >= 60rem) {
+    .fh-product-price {
+      grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+      gap: var(--space-10);
+    }
+  }
+  .fh-product-included {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
   }
   @media (width >= 40rem) {
     .fh-product-band-2 {
       padding-inline: var(--space-7);
     }
-  }
-  .fh-product-block-3 {
-    margin-bottom: var(--space-9);
   }
   .fh-product-band-3 {
     border-bottom: var(--line-w) solid var(--line);
@@ -95,8 +153,7 @@
     }
   }
   .fh-product-wrap-4 {
-    margin-inline: auto;
-    max-width: 620px;
+    max-width: 760px;
   }
   .fh-demos-grid {
     display: grid;
@@ -112,6 +169,44 @@
   }
   .fh-products-block {
     margin-bottom: var(--space-3);
+  }
+  /* The hub: one row per product, its words beside its picture, a rule between rows. */
+  .fh-products-rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    & > li {
+      display: grid;
+      gap: var(--space-6);
+      align-items: center;
+      padding-block: var(--space-8);
+    }
+    & > li + li {
+      border-top: var(--line-w) solid var(--line);
+    }
+    & > li:first-child {
+      padding-block-start: 0;
+    }
+  }
+  .fh-products-close {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    border-top: var(--line-w) solid var(--line);
+    padding-top: var(--space-8);
+  }
+  .fh-products-picture {
+    display: grid;
+    justify-items: center;
+    & > * {
+      inline-size: 100%;
+    }
+  }
+  @media (width >= 56rem) {
+    .fh-products-rows > li {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-9);
+    }
   }
   @media (width >= 48rem) {
     .fh-dispprev-tiles-5 {

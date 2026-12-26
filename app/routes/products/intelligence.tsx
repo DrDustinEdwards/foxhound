@@ -5,20 +5,18 @@ import {
   CustomerTablePreview,
   DashboardPreview,
 } from "~/components/intelligence-previews";
+import { SamplePicture } from "~/components/home-parts";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
-import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   INTELLIGENCE_BOTTOM_CTA,
   INTELLIGENCE_FAQS,
   INTELLIGENCE_HERO,
   INTELLIGENCE_META_DESCRIPTION,
   INTELLIGENCE_PRICING,
-  INTELLIGENCE_SECTION_LABEL,
   INTELLIGENCE_STEPS,
   intelligenceBlocks,
 } from "~/lib/marketing/intelligence-copy";
-import { getIntelligencePreview } from "~/lib/marketing/intelligence-preview.server";
-import { siteUrl } from "~/lib/seo/jsonld";
+import { intelligencePreviewLoader } from "~/lib/marketing/intelligence-preview.server";
 import { productMeta } from "~/lib/marketing/product-meta";
 
 import type { Route } from "./+types/intelligence";
@@ -31,25 +29,25 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Intelligence", INTELLIGENCE_META_DESCRIPTION);
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  return { siteUrl: siteUrl(env), preview: await getIntelligencePreview(env, Date.now()) };
-}
+export const loader = intelligencePreviewLoader;
 
 export default function IntelligenceProductPage({ loaderData }: Route.ComponentProps) {
   const { preview } = loaderData;
-  const { dashboard, score, churn } = intelligenceBlocks(preview.dashboard.activeCustomers);
+  const { dashboard, score } = intelligenceBlocks(preview.dashboard.activeCustomers);
 
   return (
     <ProductPage
       spoke="intelligence"
       hero={INTELLIGENCE_HERO}
       steps={INTELLIGENCE_STEPS}
-      sectionLabel={INTELLIGENCE_SECTION_LABEL}
+      picture={
+        <SamplePicture>
+          <ChurnBandsPreview preview={preview} />
+        </SamplePicture>
+      }
       blocks={[
         { ...dashboard, ui: <DashboardPreview preview={preview} /> },
         { ...score, ui: <CustomerTablePreview preview={preview} />, lifted: true },
-        { ...churn, ui: <ChurnBandsPreview preview={preview} /> },
       ]}
       pricing={INTELLIGENCE_PRICING}
       faqs={INTELLIGENCE_FAQS}

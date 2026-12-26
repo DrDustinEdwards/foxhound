@@ -36,6 +36,43 @@
     --gap: var(--space-5-5);
     --pad-card: var(--space-5-5);
   }
+  /* From 64rem the contents hold beside the guide as it scrolls; below that they sit above it. */
+  .fh-doc-main {
+    max-width: 720px;
+  }
+  @media (width >= 64rem) {
+    .fh-doc-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+      gap: var(--space-9);
+      align-items: start;
+    }
+    .fh-doc-layout > .fh-doc-nav {
+      position: sticky;
+      inset-block-start: var(--space-9-5);
+      grid-column: 2;
+      grid-row: 1;
+      margin: 0;
+      & .fh-mk-grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .fh-doc-layout > .fh-doc-main {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .fh-doc-main > section:first-child > .fh-doc-title {
+      margin-top: 0;
+    }
+  }
+  .fh-doc-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    margin-top: var(--space-9);
+    border-top: var(--line-w) solid var(--line);
+    padding-top: var(--space-6);
+  }
   .fh-doc-item {
     line-height: var(--line-box-6);
   }

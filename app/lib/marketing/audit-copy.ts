@@ -36,8 +36,6 @@ const summaryPlan = listText(
   }),
 );
 
-export const AUDIT_SECTION_LABEL = "What you get";
-
 /** A glyph, a title and one line per scope. */
 export const AUDIT_SCOPES = [
   {
@@ -115,18 +113,21 @@ export const AUDIT_PRICING = {
   price: "Free",
   priceLabel: "Always free",
   points: [
-    `${AUDIT_SCOPE_COUNT_WORD} diagnostic scopes: failed invoices, failed one-time payments, expiring cards, disputes, business health`,
-    "AI-generated plain-English summary",
     "No account required",
     "Results are not saved without an account",
-    "Persistent history with a Foxhound account",
-    "Monthly auto-run with email delivery (toggle on in Settings)",
     `Reads only and disconnects after ${AUDIT_GRANT_MINUTES} minutes`,
     "Changes nothing in your Stripe account",
+  ],
+  included: [
+    `${AUDIT_SCOPE_COUNT_WORD} diagnostic scopes: failed invoices, failed one-time payments, expiring cards, disputes, business health`,
+    "AI-generated plain-English summary",
+    "Persistent history with a Foxhound account",
+    "Monthly auto-run with email delivery (toggle on in Settings)",
   ],
 };
 
 export const AUDIT_FAQS = [
+  { question: "What does the AI summary say?", answer: AUDIT_BLOCKS.summary.body },
   {
     question: "Does the audit require a Foxhound account?",
     answer:

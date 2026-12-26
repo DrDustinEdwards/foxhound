@@ -1,6 +1,7 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
 import { AISummaryPreview, AuditHistoryPreview, AuditScopeCard } from "~/components/audit-previews";
+import { SamplePicture } from "~/components/home-parts";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
 import {
   AUDIT_BLOCKS,
@@ -9,7 +10,6 @@ import {
   AUDIT_HERO,
   AUDIT_META_DESCRIPTION,
   AUDIT_PRICING,
-  AUDIT_SECTION_LABEL,
   AUDIT_STEPS,
 } from "~/lib/marketing/audit-copy";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
@@ -32,10 +32,15 @@ export default function AuditProductPage() {
       spoke="audit"
       hero={AUDIT_HERO}
       steps={AUDIT_STEPS}
-      sectionLabel={AUDIT_SECTION_LABEL}
+      picture={
+        <SamplePicture>
+          <div className="cap-panel">
+            <AISummaryPreview />
+          </div>
+        </SamplePicture>
+      }
       blocks={[
         { ...AUDIT_BLOCKS.scopes, ui: <AuditScopeCard /> },
-        { ...AUDIT_BLOCKS.summary, ui: <AISummaryPreview />, lifted: true },
         { ...AUDIT_BLOCKS.history, ui: <AuditHistoryPreview /> },
       ]}
       pricing={AUDIT_PRICING}

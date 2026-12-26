@@ -154,37 +154,48 @@
   justify-content: center;
 }
 
-.fh-product-hero {
-  --hero-title: var(--display-5);
-  --hero-lead-size: 1.0625rem;
+.fh-product-top {
   border-bottom: var(--line-w) solid var(--line);
-  padding: var(--space-9-5) var(--space-5-5);
+  padding: var(--space-9) var(--space-5-5);
 }
 @media (min-width: 640px) {
-  .fh-product-hero {
+  .fh-product-top {
     padding-inline: var(--space-7);
   }
 }
-.fh-product-hero .cap-hero-text {
-  max-inline-size: 680px;
+.fh-product-hero {
+  --hero-title: var(--display-5);
+  --hero-lead-size: 1.0625rem;
+}
+@media (min-width: 56rem) {
+  .fh-product-hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
 }
 .fh-product-hero .cap-hero-title {
   margin: 0 0 var(--space-5);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
-  white-space: pre-line;
   color: var(--text);
 }
 .fh-product-hero .cap-hero-lead {
-  max-inline-size: 520px;
-  margin: 0 auto var(--space-4);
+  margin: 0 0 var(--space-4);
   line-height: var(--leading-relaxed-5);
   color: var(--muted);
 }
 .fh-product-hero .cap-hero-body {
   max-inline-size: none;
   margin: 0 0 var(--space-7);
+}
+/* The hero's picture: centered in its half, the app's panel at its own width. */
+.fh-product-hero .cap-hero-aside {
+  display: grid;
+  justify-items: center;
+}
+.fh-product-hero .cap-hero-aside > * {
+  inline-size: 100%;
 }
 
 /* Capsomer's quiet CTA band as Foxhound's closing sections: a plain section with a rule above, the words centered in a column. --fh-closing-w is the column. */
