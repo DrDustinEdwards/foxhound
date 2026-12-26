@@ -70,7 +70,7 @@ export async function redraftDisputeEvidence(
 }
 
 /**
- * A fee invoice was paid: draft the open disputes that arrived while it was overdue. Never throws; one that fails keeps
+ * A fee invoice was paid or voided: draft the open disputes that arrived while it was overdue. Never throws; one that fails keeps
  * its "Draft response" button, and auto-submit drafts it before submitting.
  */
 export async function draftDisputesHeldFor(

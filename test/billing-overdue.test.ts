@@ -219,7 +219,7 @@ describe("disputes", () => {
     expect(await submit(day(-1))).toMatchObject(noConnection);
   });
 
-  it("drafts the ones that arrived meanwhile when the bill is paid, and leaves written ones alone", async () => {
+  it("drafts the ones that arrived meanwhile when the monthly retry collects the bill, and leaves written ones alone", async () => {
     const add = (id: string, createdAt: number, narrative?: string) => {
       sqlite
         .prepare(
@@ -247,8 +247,13 @@ describe("disputes", () => {
 
     await draftDisputesHeldFor(env, "a", "inv", NOW);
     expect(drafts()).toEqual([written]);
-    setInvoice("status = 'paid'");
-    await draftDisputesHeldFor(env, "a", "inv", NOW);
+    await writeAttempt(env, { id: "inv", accountId: "a" } as never, {
+      status: "paid",
+      stripeInvoiceId: "in_fee",
+      hostedInvoiceUrl: null,
+      attemptCount: 1,
+      now: NOW,
+    });
     expect(drafts()).toEqual([{ d: "during", v: "Drafted." }, written]);
   });
 });

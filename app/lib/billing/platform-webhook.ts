@@ -212,7 +212,7 @@ export async function processPlatformWebhook(
       build: (db) => buildPlatformBillingBatch(db, { claim, target, now: receivedAt }),
     });
     if (!applied) return { status: "duplicate" };
-    if (target.status === "paid") {
+    if (target.status === "paid" || target.status === "void") {
       await draftDisputesHeldFor(env, target.accountId, target.billingInvoiceId, receivedAt);
     }
     return { status: "applied" };
