@@ -47,9 +47,10 @@ function newPage() {
       let line = "";
       for (const char of paragraph) {
         if (!fits(line + char)) {
-          const space = char === " " ? line.length : line.lastIndexOf(" ") + 1;
+          const space = char === " " ? 0 : line.lastIndexOf(" ") + 1;
           lines.push(space ? line.slice(0, space) : line);
           line = space ? line.slice(space) : "";
+          if (char === " ") continue;
         }
         line += char;
       }

@@ -53,11 +53,12 @@ it("lowers the picture quality until every PDF fits in the room left, and says s
 
 it("prints every line of a note, and marks an address it has to cut", async () => {
   await buildPdfs(
-    [[capture({ note: "First line\nSecond line", url: "a".repeat(400) })]],
+    [[capture({ note: `First line\n${"b".repeat(75)} Second line`, url: "a".repeat(400) })]],
     4_500_000,
   );
-  expect(printed.slice(1, 6)).toEqual([
+  expect(printed.slice(1, 7)).toEqual([
     "First line",
+    "b".repeat(75),
     "Second line",
     "a".repeat(75),
     "a".repeat(75),
