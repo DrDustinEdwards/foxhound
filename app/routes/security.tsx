@@ -44,34 +44,18 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Merchant accounts connect by installing the Foxhound Stripe App. The free audit uses a
-          short Stripe grant of its own. Each asks for the access described here.
+          The free audit and the Foxhound Stripe App each ask Stripe for {STRIPE_AUDIT_SCOPE}{" "}
+          access. Stripe offers platforms no read-only access.
         </p>
-        <p>
-          <strong className="fh-text">
-            The free audit requests {STRIPE_AUDIT_SCOPE} scope too.
-          </strong>{" "}
-          Stripe no longer offers read-only access to platforms like Foxhound, so Stripe asks you
-          for full (read and write) access. During the audit Foxhound only reads invoices,
-          subscriptions, disputes and customer records to produce the report, and writes nothing.
-          After {AUDIT_GRANT_MINUTES} minutes Foxhound disconnects itself from your Stripe account,
-          unless you connect a Foxhound account.
-        </p>
-        <p>
-          <strong className="fh-text">Merchant onboarding installs the Foxhound Stripe App.</strong>{" "}
-          The app asks for write permissions because recovery involves writes. Foxhound writes for
-          these things and no others.
-        </p>
+        <p>The free audit only reads. It disconnects itself after {AUDIT_GRANT_MINUTES} minutes.</p>
+        <p>The Stripe App writes for these things and no others.</p>
         <ul>
           {STRIPE_WRITE_LIST.map((write) => (
             <li key={write}>{sentence(write)}</li>
           ))}
         </ul>
         <p>Foxhound {STRIPE_WRITES_LIMITS}.</p>
-        <p>
-          An audit prospect who becomes a merchant installs the Stripe App at that point. The audit
-          connection is never silently upgraded.
-        </p>
+        <p>An audit connection never becomes a merchant connection.</p>
       </>
     ),
   },
@@ -80,10 +64,9 @@ const SECTIONS: LegalSection[] = [
     title: "Card data",
     body: (
       <p>
-        The full card number and CVC are entered on Stripe and never reach Foxhound. For a card
-        Foxhound watches, it keeps the brand, last four digits and expiry month and year. When a
-        customer updates a card through a Foxhound link, the page collects nothing: it hands off to
-        Stripe and Foxhound learns only that the payment method changed.
+        The full card number and CVC are entered on Stripe and never reach Foxhound. Foxhound keeps
+        the brand, last four digits, and expiry date. A customer who updates a card does it on
+        Stripe.
       </p>
     ),
   },
@@ -93,17 +76,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          The Stripe access token for a connected account is encrypted before it is stored, using
-          AES-256-GCM with a 96-bit initialization vector per record. A Slack webhook URL, if you
-          add one for alerts, is sealed with the same keyring. Nothing else Foxhound stores is a
-          credential.
+          The Stripe access token is encrypted with AES-256-GCM before it is stored. A Slack webhook
+          URL is encrypted the same way. Keys can be rotated.
         </p>
-        <p>
-          Keys are a keyring rather than a single value: every stored record carries the id of the
-          key that encrypted it, so a key can be rotated by adding a new one and re-encrypting on
-          read, without a migration that has to touch every row at once. Traffic in transit is TLS
-          end to end, terminated by Cloudflare. Cloudflare shields the site from DDoS attacks.
-        </p>
+        <p>Traffic is encrypted with TLS. Cloudflare shields the site from DDoS attacks.</p>
       </>
     ),
   },
@@ -113,18 +89,13 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Sign-in has no passwords: a link or code sent to your email, a passkey, or your Google or
-          Apple account. Sessions are stored in Cloudflare D1, the same database as the rest of the
-          application data. Sessions are not held in a key-value store or in a third-party session
-          service.
+          Sign-in has no passwords. You sign in with an emailed link or code, a passkey, or your
+          Google or Apple account.
         </p>
         <p>
-          API keys for the Foxhound MCP endpoint are shown once, at the moment you generate them,
-          and only a hash is stored, so Foxhound cannot show you a key again and cannot leak one it
-          does not hold. Revoking a key takes effect immediately. Some actions are never available
-          to an API key at all: submitting dispute evidence, connecting or disconnecting Stripe, and
-          anything that records an outcome or bills. Those require a signed-in person, and the
-          endpoint exposes no tool for them.
+          An API key is shown once and Foxhound stores only a hash of it. Revoking a key takes
+          effect immediately. An API key cannot submit dispute evidence, connect or disconnect
+          Stripe, or bill.
         </p>
       </>
     ),
@@ -135,8 +106,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Foxhound shares data with these providers. The same list is in the{" "}
-          <Link to="/privacy">privacy policy</Link>.
+          The same list is in the <Link to="/privacy">privacy policy</Link>.
         </p>
         <table className="fh-plain-table">
           <thead>
@@ -201,7 +171,7 @@ const SECTIONS: LegalSection[] = [
         </table>
         <p>
           Disconnecting Stripe stops recovery work on that account immediately. Canceling the
-          account removes it. Neither waives fees already earned on recoveries Foxhound attributed.
+          account removes it. Fees already earned still apply.
         </p>
       </>
     ),
@@ -213,15 +183,12 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with what you found and how
-          to reproduce it. The same address is published at{" "}
-          <a href="/.well-known/security.txt">/.well-known/security.txt</a> per RFC 9116, with an
-          expiry date so you can tell the contact is current.
+          to reproduce it. The address is also at{" "}
+          <a href="/.well-known/security.txt">/.well-known/security.txt</a>.
         </p>
         <p>
-          Foxhound is a small operation and runs no bug bounty, so there is no payment and no triage
-          queue. What there is: a real address that a person reads, and no legal action against
-          anyone who reports a genuine issue in good faith and gives us a chance to fix it before
-          publishing.
+          There is no bug bounty. Foxhound takes no legal action against anyone who reports an issue
+          in good faith and gives us time to fix it.
         </p>
       </>
     ),
@@ -235,11 +202,7 @@ const SECTIONS: LegalSection[] = [
           Foxhound is operated by {LEGAL_NAME}, a {GOVERNING_LAW_JURISDICTION} limited liability
           company.
         </p>
-        <p>
-          Foxhound holds no third-party security certification. Nothing here is an audit,
-          attestation or compliance claim, and none will appear on this page until an assessor has
-          signed one.
-        </p>
+        <p>Foxhound holds no third-party security certification.</p>
       </>
     ),
   },
@@ -253,11 +216,6 @@ export default function SecurityPage() {
         updated="2026-11-11"
         intro={
           <>
-            <p>
-              This page covers what Foxhound can reach in a connected Stripe account and how that
-              access is stored. It lists who else processes the data. It says how to report a
-              vulnerability. This page describes how the system works today.
-            </p>
             <dl className="fh-facts">
               <div>
                 <dt>Stripe access token</dt>
