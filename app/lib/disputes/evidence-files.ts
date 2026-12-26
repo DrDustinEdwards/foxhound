@@ -53,10 +53,10 @@ export const EVIDENCE_FILE_MESSAGES: Record<EvidenceFileOutcome, string> = {
   uploaded: "",
   deleted: "",
   uploads_unavailable: EVIDENCE_FILES_UNAVAILABLE_LINE,
-  evidence_locked: "This dispute's evidence is locked: it has been approved or submitted.",
+  evidence_locked: "The evidence is locked: it has been approved or submitted.",
   file_required: "Choose a file to upload.",
   file_type_not_allowed: "Only JPG, PNG, or PDF files are allowed.",
-  file_too_large: `A dispute's files can total ${MAX_TOTAL_LABEL} at most.`,
+  file_too_large: `The files on a dispute can total ${MAX_TOTAL_LABEL} at most.`,
   file_kind_required: "Say what the file is, then choose it again.",
   file_kind_taken:
     "Stripe takes one file of each kind. Remove the one there, or combine them into one PDF.",
@@ -147,7 +147,7 @@ export const EVIDENCE_FILE_KINDS = [
   { value: "refund_policy", label: "Refund policy" },
   { value: "cancellation_policy", label: "Cancellation policy" },
   { value: "customer_signature", label: "Customer signature" },
-  { value: "duplicate_charge_documentation", label: "Other charge's receipt" },
+  { value: "duplicate_charge_documentation", label: "Receipt for the other charge" },
   { value: "uncategorized_file", label: "Something else" },
 ] as const;
 

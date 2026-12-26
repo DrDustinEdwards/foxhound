@@ -1,0 +1,143 @@
+@import "capsomer/reset.css" layer(cap.reset);
+@import "capsomer/tokens.css";
+@import "capsomer/family-amber.css";
+@import "capsomer/site-foxhound.css";
+@import "capsomer/fonts-dm-sans.css";
+@import "capsomer/focus.css";
+@import "capsomer/utilities.css";
+@import "capsomer/layout.css";
+@import "capsomer/button.css";
+@import "capsomer/field.css";
+@import "capsomer/panel.css";
+@import "capsomer/segmented.css";
+@import "capsomer/select.css";
+@import "capsomer/status.css";
+
+body {
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--ground);
+  color: var(--text);
+  font: var(--fs-body) / var(--leading) var(--ui);
+}
+main {
+  max-inline-size: 60rem;
+  margin-inline: auto;
+}
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+.fx-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  & svg {
+    block-size: 1.5rem;
+    fill: var(--accent-text);
+  }
+  & h1 {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+}
+.fx-quiet {
+  color: var(--muted);
+
+  & a {
+    color: var(--accent-text);
+  }
+}
+.fx-refused {
+  color: var(--crit);
+}
+.fx-needs,
+.fx-captures {
+  list-style: none;
+}
+.fx-needs > li {
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--line);
+}
+.fx-need {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  & h2 {
+    margin: 0;
+    font-size: var(--fs-body);
+    font-weight: var(--weight-heading);
+  }
+}
+.fx-capture {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block-start: var(--space-2);
+
+  & img {
+    inline-size: 4rem;
+    block-size: 3rem;
+    object-fit: cover;
+    object-position: top left;
+    border: 1px solid var(--line);
+  }
+}
+.fx-capture-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-picture {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  cursor: crosshair;
+  touch-action: none;
+
+  & img {
+    display: block;
+    inline-size: 100%;
+  }
+}
+.fx-mark {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: inherit;
+
+  &[data-tool="crop"] {
+    /* Dims what the crop leaves out. */
+    outline: 100vmax solid rgb(0 0 0 / 60%);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  &[data-tool="box"] {
+    border: 2px solid #000;
+    box-shadow:
+      0 0 0 2px #fff,
+      inset 0 0 0 1px #fff;
+  }
+  &[data-tool="cover"] {
+    background: #000;
+  }
+  &:focus-visible {
+    box-shadow: 0 0 0 3px var(--ring);
+  }
+}
+.fx-keyboard:not(:focus-visible) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (width >= 700px) {
+  .fx-larger {
+    display: none;
+  }
+}

@@ -4,6 +4,8 @@
 import { formatDate } from "capsomer/behavior/time";
 import { DISPUTE_EVIDENCE_ALLOWED_TYPES, DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { useFetcher } from "react-router";
+import { CaptureEvidence } from "~/components/capture-evidence";
+import type { CaptureDispute } from "~/lib/disputes/capture-link";
 import { Panel } from "capsomer/react/panel";
 import { FileAttach } from "capsomer/react/file-attach";
 import "capsomer/file-attach.css";
@@ -12,12 +14,12 @@ import {
   EVIDENCE_DELETE_FORM_ID,
   EVIDENCE_FILE_KINDS,
   evidenceFileKind,
+  isEvidenceFileKind,
   evidenceKindLabel,
   EVIDENCE_FILE_REMOVE_CONFIRM,
   EVIDENCE_FILES_UNAVAILABLE_LINE,
   EVIDENCE_UPLOAD_FORM_ID,
   evidenceFileHref,
-  fileNameFromPath,
 } from "~/lib/disputes/evidence-files";
 import { confirmSubmit } from "capsomer/behavior/confirm-dialog";
 import type { action } from "~/routes/app/disputes/detail";
@@ -90,13 +92,14 @@ export function EvidenceFileForms() {
   );
 }
 
-/** The dispute's file uploads on Capsomer's FileAttach: a "What the file is" list of the kinds not yet taken, an "Upload file" control while one is left, the files by name, kind and date with "Remove file". Choosing a file uploads it at once, after the part's checks; without script its Upload button posts the same form. Read-only once approved or submitted, and in the demo. With no bucket bound, the upload control's place says so. */
+/** The dispute's file uploads on Capsomer's FileAttach: a "What the file is" list of the kinds not yet taken, an "Upload file" control while one is left, the files by kind and date with "Remove file". Choosing a file uploads it at once, after the part's checks; without script its Upload button posts the same form. Read-only once approved or submitted, and in the demo. With no bucket bound, the upload control's place says so. */
 export function EvidenceFiles({
   disputeId,
   files,
   inStripe,
   editable,
   available,
+  capture,
 }: {
   disputeId: string;
   /** The evidence fields Stripe already holds. */
@@ -104,6 +107,8 @@ export function EvidenceFiles({
   files: { id: string; fieldValue: string; createdAt: Date }[];
   editable: boolean;
   available: boolean;
+  /** What the capture extension needs to know of the dispute; null while the extension is not in the store. */
+  capture: { extensionId: string; dispute: CaptureDispute } | null;
 }) {
   const upload = useFetcher<typeof action>({ key: UPLOAD_FETCHER_KEY });
   const remove = useFetcher<typeof action>({ key: DELETE_FETCHER_KEY });
@@ -117,6 +122,14 @@ export function EvidenceFiles({
 
   return (
     <Panel title="Evidence files">
+      {capture ? (
+        <CaptureEvidence
+          key={disputeId}
+          {...capture}
+          held={[...taken].filter(isEvidenceFileKind)}
+          editable={canChange}
+        />
+      ) : null}
       {canChange && kindsLeft.length > 0 ? (
         <div className="fh-mb-5-5">
           <div className="cap-select-wrap">
@@ -142,9 +155,9 @@ export function EvidenceFiles({
       <FileAttach
         files={files.map((f) => ({
           id: f.id,
-          name: fileNameFromPath(f.fieldValue),
+          name: evidenceKindLabel(evidenceFileKind(f.fieldValue)),
           href: available ? evidenceFileHref(disputeId, f.id) : undefined,
-          meta: `${evidenceKindLabel(evidenceFileKind(f.fieldValue))} · ${formatDate(f.createdAt, { style: "medium" }) ?? ""}`,
+          meta: formatDate(f.createdAt, { style: "medium" }) ?? "",
         }))}
         form={EVIDENCE_UPLOAD_FORM_ID}
         accept={DISPUTE_EVIDENCE_ALLOWED_TYPES.join(",")}

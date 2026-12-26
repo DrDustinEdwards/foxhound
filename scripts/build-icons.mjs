@@ -66,3 +66,10 @@ writeFileSync(
   new URL("../stripe-app/icon.png", import.meta.url),
   new Resvg(listing, { fitTo: { mode: "width", value: 512 } }).render().asPng(),
 );
+
+// The Chrome extension's icons (extension/manifest.json), on the same tile.
+for (const size of [16, 48, 128])
+  writeFileSync(
+    new URL(`../extension/icons/${size}.png`, import.meta.url),
+    new Resvg(listing, { fitTo: { mode: "width", value: size } }).render().asPng(),
+  );

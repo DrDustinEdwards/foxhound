@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Foxhound Dispute Evidence",
+  "short_name": "Foxhound",
+  "version": "1.0.0",
+  "description": "Capture web pages as evidence for a Stripe dispute, and save them as one PDF or add them to Foxhound.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "sidePanel"],
+  "action": {
+    "default_title": "Capture this page",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "background": { "service_worker": "service-worker.js", "type": "module" },
+  "side_panel": { "default_path": "panel.html" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+E" } }
+  },
+  "externally_connectable": { "matches": ["https://foxhoundapp.com/*"] }
+}

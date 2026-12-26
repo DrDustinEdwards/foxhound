@@ -137,6 +137,19 @@ async function findFileRow(
   return row;
 }
 
+/** The bytes the files among a dispute's evidence rows take of Stripe's limit. */
+export async function evidenceBytes(
+  bucket: Pick<EvidenceBucket, "head"> | undefined,
+  rows: Pick<typeof disputeEvidence.$inferSelect, "fieldName" | "fieldValue">[],
+) {
+  const sizes = await Promise.all(
+    rows
+      .filter((r) => r.fieldName === EVIDENCE_FILE_FIELD)
+      .map(async (r) => (await bucket?.head(r.fieldValue))?.size ?? 0),
+  );
+  return sizes.reduce((sum, n) => sum + n, 0);
+}
+
 export interface UploadEvidenceFileInput {
   accountId: string;
   disputeId: string;
@@ -162,7 +175,7 @@ export async function uploadEvidenceFile(
   if (!isEvidenceFileKind(kind)) return "file_kind_required";
 
   const held = await db
-    .select({ key: disputeEvidence.fieldValue })
+    .select({ fieldName: disputeEvidence.fieldName, fieldValue: disputeEvidence.fieldValue })
     .from(disputeEvidence)
     .where(fileRowsOf(input.accountId, input.disputeId));
   // A file Stripe already holds takes its kind too.
@@ -173,14 +186,13 @@ export async function uploadEvidenceFile(
     eq(disputeEvidence.fieldName, kind),
   );
   if (
-    held.some((r) => evidenceFileKind(r.key) === kind) ||
+    held.some((r) => evidenceFileKind(r.fieldValue) === kind) ||
     (await db.select({ id: disputeEvidence.id }).from(disputeEvidence).where(atStripe)).length > 0
   )
     return "file_kind_taken";
 
   // Two uploads at once can both pass this; the submission checks the total again.
-  const sizes = await Promise.all(held.map(async (r) => (await bucket.head(r.key))?.size ?? 0));
-  if (sizes.reduce((sum, n) => sum + n, file.size) > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)
+  if ((await evidenceBytes(bucket, held)) + file.size > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)
     return "file_too_large";
 
   const key = evidenceObjectKey(
