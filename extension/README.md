@@ -1,10 +1,11 @@
-# Foxhound Dispute Evidence
+# The Foxhound extension for Chrome
 
-A Chrome extension that captures web pages as evidence for a Stripe dispute. It works alone, with one PDF to upload in Stripe, and with Foxhound, where the files go onto the dispute.
+It captures web pages as evidence for a Stripe dispute, writes the cover letter, counts the days left, and looks up decline codes. It works alone, with one PDF to upload in Stripe, and with Foxhound, where the files go onto the dispute.
 
 - `service-worker.ts` takes the picture when the merchant clicks the toolbar icon, opens the side panel, and talks to the dispute page.
 - `panel.tsx` is the side panel. `editor.tsx` crops, boxes, and covers a new picture. Saving keeps only the edited picture.
 - `pages.ts` draws each capture as a printed page and fits the PDFs within Stripe's limit. `pdf.ts` writes the file.
+- `letter.tsx` is the optional cover letter, `days-left.ts` puts the days to the first deadline on the toolbar icon, and `decline-codes.tsx` is the lookup. Their words come from the site: `app/lib/tools/` and `app/lib/decline-codes/`.
 - `store.ts` keeps everything in IndexedDB on the merchant's computer.
 - What it shares with the site is in `app/lib/disputes/`: `capture-link.ts` (the messages), `evidence-needs.ts` (what each reason needs), and `evidence-files.ts` (the kinds). The page's half is `app/components/capture-evidence.tsx`, which uploads with its own signed-in session, so the extension never holds a login.
 

@@ -19,7 +19,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "A SaaS business usually sees `fraudulent` in two places. The first is signup. Someone tests a stolen card number against your checkout page. The second is a renewal on an older account. A compromised card was used at signup and the fraud signal became clear later. Recurring billing without 3D Secure at signup lets fraudsters validate stolen cards cheaply.",
     howToFix:
-      "No. The block comes from a Stripe risk assessment and not from a temporary problem at the bank. Repeated retries can hurt the standing of your account with Stripe. Do not retry. Foxhound sends its fraud emails by default. Use Stop recovery on the payment when the account looks suspicious because a fraudster who created the account would get the email. Check the account age and the billing name. Check for other declined cards and unusual usage. A person can ask an established customer to pay again through a hosted payment page. Lock the account and stop billing when the signals look bad.",
+      "No. The block comes from a Stripe risk assessment and not from a temporary problem at the bank. Repeated retries can hurt the standing of your account with Stripe. Do not retry. Do not email a suspicious account because a fraudster who created it would get the email. Check the account age and the billing name. Check for other declined cards and unusual usage. A person can ask an established customer to pay again through a hosted payment page. Lock the account and stop billing when the signals look bad.",
     faqs: [
       {
         question: "Does `fraudulent` mean the customer did something wrong?",
@@ -94,7 +94,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "Two different situations produce this code on a recurring charge. In the first a long-time customer had the card stolen and the bank shut it down. In the second someone created the subscription with a stolen card. The two call for opposite responses. Check the account before you contact anyone.",
     howToFix:
-      "No. The issuing bank blocked the card for good. Stop all retries at once. Repeated attempts on a stolen card raise the risk of network penalties against your Stripe account. Foxhound sends its fraud emails by default. Check the account for fraud signals. Use Stop recovery on the payment for a suspicious account and review it by hand. That address may not belong to the real cardholder. Ask an established customer to update the payment method the same way you would for a lost card.",
+      "No. The issuing bank blocked the card for good. Stop all retries at once. Repeated attempts on a stolen card raise the risk of network penalties against your Stripe account. Check the account for fraud signals. Do not email a suspicious account. That address may not belong to the real cardholder. Ask an established customer to update the payment method the same way you would for a lost card.",
     faqs: [
       {
         question: "Should I retry the charge if I think it might just be a mix-up?",
@@ -130,7 +130,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "This code is rare for an online SaaS business. On a recurring charge it usually means the same problem as `lost_card` or `stolen_card`. The card was reported to the network as compromised. Treat it as seriously as those two codes.",
     howToFix:
-      "No. This is a hard block from the card network. Stop retrying the card at once. Repeated attempts can draw unwanted network attention to your merchant account. Check the account age and whether the subscription started shortly before the decline. Check whether other cards on file were declined. Ask a legitimate customer for a new payment method in a plain message. Foxhound sends its fraud emails by default. Use Stop recovery on the payment for a new or suspicious account.",
+      "No. This is a hard block from the card network. Stop retrying the card at once. Repeated attempts can draw unwanted network attention to your merchant account. Check the account age and whether the subscription started shortly before the decline. Check whether other cards on file were declined. Ask a legitimate customer for a new payment method in a plain message. Do not email a new or suspicious account.",
     faqs: [
       {
         question:
@@ -166,7 +166,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "This code appears on recurring billing when a card that worked before has been reported lost or stolen. The bank may also restrict a card over a security concern or a compliance hold. The customer usually still wants the service.",
     howToFix:
-      "No. This is a hard restriction from the issuer and not a temporary hold. The same card will keep failing. Stop retrying at once. Look at the account age and how recently the subscription started. Look for other declined cards and unusual usage. Ask the customer to add a new card in a plain message that does not accuse. Foxhound sends its fraud emails by default. Use Stop recovery on the payment when the account looks off.",
+      "No. This is a hard restriction from the issuer and not a temporary hold. The same card will keep failing. Stop retrying at once. Look at the account age and how recently the subscription started. Look for other declined cards and unusual usage. Ask the customer to add a new card in a plain message that does not accuse. Do not email a suspicious account.",
     faqs: [
       {
         question: "How is `restricted_card` different from `pickup_card`?",
@@ -277,7 +277,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "The specific cause behind this code is not shown. On recurring billing it typically appears on a renewal. The network has decided that further attempts on this card and transaction should stop. The reasons are internal to its own risk or compliance systems.",
     howToFix:
-      "No. The network told you not to retry. The Foxhound decline classifier recognizes this code and places it in the fraud and hard-decline bucket. That is the same bucket used for a card reported lost or stolen. Foxhound never retries it. Do not schedule manual retries against the same card for this transaction. Contact the customer directly and ask for another payment method.",
+      "No. The network told you not to retry. Do not schedule manual retries against the same card for this transaction. Contact the customer directly and ask for another payment method.",
     faqs: [
       {
         question: "Does Stripe explain what triggered a `do_not_try_again` decline?",

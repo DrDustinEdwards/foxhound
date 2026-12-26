@@ -1,11 +1,20 @@
 /// <reference types="chrome" />
 import { CAPTURE_PORT, type PageMessage } from "~/lib/disputes/capture-link";
-import { read, setState, update } from "./store";
+import { showDaysLeft } from "./days-left";
+import { onChange, read, setState, update } from "./store";
 
 const NO_PICTURE = "Chrome does not allow a picture of this page.";
 
 /** The open dispute pages, by dispute. A page opens a new port whenever Chrome stops this worker. */
 const pages = new Map<string, chrome.runtime.Port>();
+
+// Chrome drops the days on the icon when it closes, and they change overnight.
+void showDaysLeft();
+void chrome.action.setBadgeBackgroundColor({ color: "#b3261e" });
+void chrome.alarms.create("days left", { periodInMinutes: 60 });
+chrome.alarms.onAlarm.addListener(() => void showDaysLeft());
+chrome.runtime.onStartup.addListener(() => void showDaysLeft());
+onChange("cases", () => void showDaysLeft());
 
 chrome.action.onClicked.addListener((tab) => {
   const web = /^https?:/.test(tab.url ?? "");

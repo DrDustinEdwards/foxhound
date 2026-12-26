@@ -8,6 +8,7 @@ import { Faq } from "capsomer/react/faq";
 import "capsomer/disclosure.css";
 import "capsomer/faq.css";
 import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
+import { CodeText } from "~/components/code-text";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { redirect } from "react-router";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -153,16 +154,3 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
 }
 
 export const headers = () => publicPageHeaders();
-
-/** The content's `code` spans (a decline code's name, written in backticks) as code, the rest as text. */
-function CodeText({ text }: { text: string }) {
-  return text.split("`").map((part, i) =>
-    i % 2 ? (
-      <code key={i} className="fh-mono fh-text">
-        {part}
-      </code>
-    ) : (
-      part
-    ),
-  );
-}

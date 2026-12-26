@@ -10,6 +10,10 @@ export interface Case extends CaptureDispute {
   /** Files waiting for the dispute page to take them. */
   outbox: CaptureFile[];
   refused: { kind: EvidenceFileKind; message: string }[];
+  /** The cover letter, the first page of a PDF for Stripe. */
+  letter?: string;
+  /** The merchant has responded, so the toolbar icon stops counting. */
+  done?: boolean;
 }
 
 /** A rectangle on the picture, in fractions of its width and height. */
@@ -52,7 +56,7 @@ interface State {
   notice: string | null;
 }
 
-interface Tables {
+export interface Tables {
   cases: Case;
   captures: Capture;
   state: State;
@@ -79,9 +83,11 @@ async function table<N extends keyof Tables>(name: N, mode: IDBTransactionMode) 
 
 const changes = new BroadcastChannel("changes");
 
-export function onChange(listener: () => void): () => void {
+export function onChange(name: keyof Tables, listener: () => void): () => void {
   const heard = new BroadcastChannel("changes");
-  heard.onmessage = listener;
+  heard.onmessage = ({ data }) => {
+    if (data === name) listener();
+  };
   return () => heard.close();
 }
 
