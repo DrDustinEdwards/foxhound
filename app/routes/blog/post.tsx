@@ -36,7 +36,6 @@ import { draftPostContext } from "~/lib/preview-context";
 import { pageMeta, safeCanonicalUrl } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/post";
-import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { POST_TOOL_NOTES } from "~/lib/tools/catalog";
 import { MarketingError } from "~/components/error-view";
 import { markup } from "capsomer/behavior/trusted-html";
@@ -237,27 +236,6 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
           title: r.title,
         }))}
       />
-
-      <div className="fh-post-row-3">
-        <img
-          src="/favicon.svg"
-          alt="Foxhound"
-          width={44}
-          height={44}
-          loading="lazy"
-          decoding="async"
-          className="fh-post-block-2"
-        />
-        <div>
-          <p className="fh-post-text-2 fh-mono fh-tiny fh-quiet">Published by</p>
-          <p className="fh-mb-2 fh-item-title fh-medium fh-text">{post.author}</p>
-          <p className="fh-copy fh-relaxed fh-soft">
-            Foxhound recovers failed Stripe payments, handles disputes, and surfaces subscription
-            intelligence. {RECOVERY_FEE_PERCENT}% of Foxhound-attributed recoveries only, nothing
-            until then.
-          </p>
-        </div>
-      </div>
 
       {previous || next ? (
         <nav

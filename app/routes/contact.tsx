@@ -32,9 +32,9 @@ export default function ContactPage() {
       <div className="fh-mk-body">
         <div className="cap-stack fh-body fh-relaxed fh-soft" data-gap="6">
           <p>
-            Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Responses within 24 hours
-            on business days.
+            Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
           </p>
+          <p>We answer within 24 hours on business days.</p>
           <div>
             <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">What to include</h2>
             <ul className="fh-contact-list">

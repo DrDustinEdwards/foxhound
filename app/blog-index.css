@@ -44,6 +44,19 @@
       background-color: var(--surface);
     }
   }
+  /* The topic at the row's end from 48rem; the filter above says it on phones. */
+  .fh-archive-topic {
+    display: none;
+  }
+  @media (width >= 48rem) {
+    .fh-archive-topic {
+      display: block;
+      margin-inline-start: auto;
+    }
+    .fh-archive-link > .cap-grow {
+      max-width: 44rem;
+    }
+  }
   .fh-archive-text-3 {
     font-size: var(--fs-body);
     line-height: var(--leading-snug-5);

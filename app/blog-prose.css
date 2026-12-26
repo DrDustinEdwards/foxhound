@@ -182,31 +182,6 @@
     border-color: var(--line);
     padding-bottom: var(--space-7);
   }
-  .fh-post-row-3,
-  .fh-post-grid-2,
-  .fh-post-wrap {
-    border-top-style: solid;
-    border-top-width: var(--line-w);
-    border-color: var(--line);
-  }
-  .fh-post-row-3 {
-    margin-top: var(--space-8);
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-5);
-    padding-top: var(--space-7);
-  }
-  .fh-post-block-2 {
-    height: 2.75rem;
-    width: 2.75rem;
-    flex-shrink: 0;
-    border-radius: var(--radius-l);
-  }
-  .fh-post-text-2 {
-    margin-bottom: var(--space-1);
-    letter-spacing: var(--tracking-widest);
-    text-transform: uppercase;
-  }
   .fh-post-grid-2 {
     margin-inline: auto;
     margin-top: var(--space-9);

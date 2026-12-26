@@ -37,7 +37,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 const SECTIONS: LegalSection[] = [
   {
     id: "stripe-access",
-    title: "WHAT FOXHOUND CAN DO IN YOUR STRIPE ACCOUNT",
+    title: "What Foxhound can do in your Stripe account",
     body: (
       <>
         <p>
@@ -55,8 +55,8 @@ const SECTIONS: LegalSection[] = [
           unless you connect a Foxhound account.
         </p>
         <p>
-          <strong className="fh-text">Merchant onboarding installs the Foxhound Stripe App</strong>,
-          which asks for write permissions because recovery involves writes. Foxhound writes for
+          <strong className="fh-text">Merchant onboarding installs the Foxhound Stripe App.</strong>{" "}
+          The app asks for write permissions because recovery involves writes. Foxhound writes for
           these things and no others: {STRIPE_WRITES}. It {STRIPE_WRITES_LIMITS}.
         </p>
         <p>
@@ -68,7 +68,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "card-data",
-    title: "CARD DATA",
+    title: "Card data",
     body: (
       <p>
         The full card number and CVC are entered on Stripe and never reach Foxhound. For a card
@@ -80,7 +80,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "encryption",
-    title: "ENCRYPTION AT REST",
+    title: "Encryption at rest",
     body: (
       <>
         <p>
@@ -100,7 +100,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "sessions",
-    title: "ACCOUNTS AND SESSIONS",
+    title: "Accounts and sessions",
     body: (
       <>
         <p>
@@ -122,7 +122,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "subprocessors",
-    title: "SUBPROCESSORS",
+    title: "Subprocessors",
     body: (
       <>
         <p>
@@ -138,7 +138,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "retention",
-    title: "HOW LONG DATA IS KEPT",
+    title: "How long data is kept",
     body: (
       <>
         <p>
@@ -158,7 +158,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "disclosure",
-    title: "REPORTING A VULNERABILITY",
+    title: "Reporting a vulnerability",
     body: (
       <>
         <p>
@@ -178,7 +178,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "entity",
-    title: "WHO OPERATES FOXHOUND",
+    title: "Who operates Foxhound",
     body: (
       <>
         <p>
@@ -203,10 +203,9 @@ export default function SecurityPage() {
         updated="2026-11-11"
         intro={
           <p>
-            This page describes what Foxhound can reach in a connected Stripe account, how that
-            access is stored, who else processes the data, and how to report a vulnerability. It
-            states what the system does today. Where Foxhound has no certification, it says so
-            rather than implying one.
+            This page covers what Foxhound can reach in a connected Stripe account and how that
+            access is stored. It lists who else processes the data. It says how to report a
+            vulnerability. Everything here is what the system does today.
           </p>
         }
         sections={SECTIONS}
