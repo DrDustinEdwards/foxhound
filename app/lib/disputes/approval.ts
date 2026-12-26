@@ -60,6 +60,8 @@ export interface ApproveAndSubmitDeps {
   submittedAtStripe: () => Promise<boolean>;
   /** Phase B: submit the merchant-approved evidence to Stripe. */
   submit: () => Promise<DisputeSubmissionResult>;
+  /** Drop the pending record after a certain refusal, so the merchant can fix the evidence and approve again. */
+  releaseApproval: () => Promise<void>;
   /**
    * Phase C: confirm the submission (buildSubmissionConfirmationBatch: advance
    * state to submitted + set submitted_at). Reached ONLY after Stripe accepted.
@@ -86,9 +88,12 @@ export async function approveAndSubmit(
   if (pending === "created" || !(await deps.submittedAtStripe())) {
     const submission = await deps.submit();
     if (!submission.ok) {
+      if (submission.refused) await deps.releaseApproval();
       return {
         status: "error",
-        message: `Stripe did not accept the submission: ${submission.error}`,
+        message: submission.refused
+          ? `Nothing was submitted. ${submission.error}`
+          : `Stripe did not confirm the submission: ${submission.error}`,
       };
     }
   }

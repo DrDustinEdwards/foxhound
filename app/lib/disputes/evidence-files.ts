@@ -1,7 +1,6 @@
 import {
   DISPUTE_EVIDENCE_ALLOWED_TYPES,
-  DISPUTE_EVIDENCE_MAX_FILES,
-  DISPUTE_EVIDENCE_MAX_SIZE_BYTES,
+  DISPUTE_EVIDENCE_MAX_TOTAL_BYTES,
   type DisputeEvidenceFileType,
 } from "~/lib/constants";
 
@@ -18,7 +17,9 @@ export const EVIDENCE_UPLOAD_FORM_ID = "dispute-evidence-upload";
 /** The same for the Remove file buttons. */
 export const EVIDENCE_DELETE_FORM_ID = "dispute-evidence-delete";
 
-export const EVIDENCE_FILES_LIMITS_LINE = `JPG, PNG, or PDF. ${DISPUTE_EVIDENCE_MAX_SIZE_BYTES / (1024 * 1024)} MB max. ${DISPUTE_EVIDENCE_MAX_FILES} files max per dispute.`;
+const MAX_TOTAL_LABEL = `${DISPUTE_EVIDENCE_MAX_TOTAL_BYTES / 1_000_000} MB`;
+
+export const EVIDENCE_FILES_LIMITS_LINE = `JPG, PNG, or PDF. One file of each kind and ${MAX_TOTAL_LABEL} in total per dispute. Stripe also refuses evidence of 50 pages or more.`;
 
 /**
  * In the upload control's place while the EVIDENCE bucket is not bound. Copy
@@ -40,7 +41,8 @@ export type EvidenceFileOutcome =
   | "file_required"
   | "file_type_not_allowed"
   | "file_too_large"
-  | "max_files_exceeded"
+  | "file_kind_required"
+  | "file_kind_taken"
   | "upload_failed"
   | "delete_failed"
   | "not_saved"
@@ -54,8 +56,10 @@ export const EVIDENCE_FILE_MESSAGES: Record<EvidenceFileOutcome, string> = {
   evidence_locked: "This dispute's evidence is locked: it has been approved or submitted.",
   file_required: "Choose a file to upload.",
   file_type_not_allowed: "Only JPG, PNG, or PDF files are allowed.",
-  file_too_large: `Files must be ${DISPUTE_EVIDENCE_MAX_SIZE_BYTES / (1024 * 1024)} MB or smaller.`,
-  max_files_exceeded: `Maximum ${DISPUTE_EVIDENCE_MAX_FILES} files per dispute.`,
+  file_too_large: `A dispute's files can total ${MAX_TOTAL_LABEL} at most.`,
+  file_kind_required: "Say what the file is, then choose it again.",
+  file_kind_taken:
+    "Stripe takes one file of each kind. Remove the one there, or combine them into one PDF.",
   upload_failed: "Upload failed.",
   delete_failed: "Could not remove the file.",
   not_saved: "This dispute changed, so nothing was saved. Reload to see the current evidence.",
@@ -71,7 +75,8 @@ export const EVIDENCE_FILE_STATUS: Record<EvidenceFileOutcome, number> = {
   file_required: 400,
   file_type_not_allowed: 400,
   file_too_large: 400,
-  max_files_exceeded: 400,
+  file_kind_required: 400,
+  file_kind_taken: 409,
   upload_failed: 500,
   delete_failed: 500,
   not_saved: 409,
@@ -119,8 +124,13 @@ export function evidenceObjectName(
   return `${uuid}.${ext || TYPE_EXTENSION[type]}`;
 }
 
-export function evidenceObjectKey(accountId: string, disputeId: string, name: string): string {
-  return `${accountId}/${disputeId}/${name}`;
+export function evidenceObjectKey(
+  accountId: string,
+  disputeId: string,
+  kind: EvidenceFileKind,
+  name: string,
+): string {
+  return `${accountId}/${disputeId}/${kind}/${name}`;
 }
 
 /** The account-scoped view link the section's file names open. */
@@ -128,18 +138,39 @@ export function evidenceFileHref(disputeId: string, evidenceId: string): string 
   return `/disputes/${encodeURIComponent(disputeId)}/files/${encodeURIComponent(evidenceId)}`;
 }
 
-export const STRIPE_FILE_SLOTS = [
-  "receipt",
-  "service_documentation",
-  "shipping_documentation",
-  "customer_communication",
-  "uncategorized_file",
+/** What a file can be: Stripe's evidence fields that take one, each holding one file. */
+export const EVIDENCE_FILE_KINDS = [
+  { value: "receipt", label: "Receipt" },
+  { value: "customer_communication", label: "Customer communication" },
+  { value: "service_documentation", label: "Proof of service" },
+  { value: "shipping_documentation", label: "Proof of shipping" },
+  { value: "refund_policy", label: "Refund policy" },
+  { value: "cancellation_policy", label: "Cancellation policy" },
+  { value: "customer_signature", label: "Customer signature" },
+  { value: "duplicate_charge_documentation", label: "Other charge's receipt" },
+  { value: "uncategorized_file", label: "Something else" },
 ] as const;
+
+export type EvidenceFileKind = (typeof EVIDENCE_FILE_KINDS)[number]["value"];
+
+export function isEvidenceFileKind(value: unknown): value is EvidenceFileKind {
+  return EVIDENCE_FILE_KINDS.some((k) => k.value === value);
+}
+
+/** The kind is the key's folder. A file uploaded before kinds were asked for counts as "Something else". */
+export function evidenceFileKind(key: string): EvidenceFileKind {
+  const folder = key.split("/").at(-2);
+  return isEvidenceFileKind(folder) ? folder : "uncategorized_file";
+}
+
+export function evidenceKindLabel(kind: EvidenceFileKind): string {
+  return EVIDENCE_FILE_KINDS.find((k) => k.value === kind)!.label;
+}
 
 /** One file read from the bucket for the submission. */
 export interface EvidenceFileUpload {
   name: string;
   contentType: string;
   bytes: Uint8Array;
-  slot?: number;
+  kind: EvidenceFileKind;
 }

@@ -181,4 +181,27 @@ describe("auto-submit fires inside 24 hours, only on a standing opt-in, through 
     await tick();
     expect(harness.submitted).toHaveLength(1);
   });
+
+  it("emails the merchant once when the submission is refused, and tries again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await seedAccount("on", { autoSubmit: true });
+    seedDispute("due", "on", 10);
+    // A file the merchant approved that cannot be read: nothing goes to Stripe.
+    sqlite
+      .prepare(
+        "INSERT INTO dispute_evidence (id, dispute_id, account_id, field_name, field_value, created_at) VALUES ('ev_file', 'due', 'on', 'file_upload', 'on/due/gone.pdf', 1000)",
+      )
+      .run();
+
+    await tick();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await tick();
+
+    expect(harness.submitted).toEqual([]);
+    expect(sqlite.prepare("SELECT count(*) AS n FROM dispute_approvals").get()).toEqual({ n: 0 });
+    const failed = harness.sent.filter((m) => m.subject.includes("not submitted"));
+    expect(failed).toHaveLength(1);
+    expect(failed[0]!.html).toContain("Nothing was submitted.");
+  });
 });
