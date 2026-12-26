@@ -122,8 +122,13 @@ export function EvidenceFiles({
 
   return (
     <Panel title="Evidence files">
-      {canChange && capture ? (
-        <CaptureEvidence {...capture} held={[...taken].filter(isEvidenceFileKind)} />
+      {capture ? (
+        <CaptureEvidence
+          key={disputeId}
+          {...capture}
+          held={[...taken].filter(isEvidenceFileKind)}
+          editable={canChange}
+        />
       ) : null}
       {canChange && kindsLeft.length > 0 ? (
         <div className="fh-mb-5-5">

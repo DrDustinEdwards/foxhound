@@ -90,7 +90,13 @@ export function Editor({
 }) {
   const [tool, setTool] = useState<Tool>("crop");
   const [marks, setMarks] = useState<Mark[]>(capture.draft?.marks ?? []);
-  const [drawing, setDrawing] = useState<{ id: number; x: number; y: number } | null>(null);
+  const [drawing, setDrawing] = useState<{
+    id: number;
+    x: number;
+    y: number;
+    /** The marks as they were, put back when a click draws nothing. */
+    before: Mark[];
+  } | null>(null);
   const [kind, setKind] = useState(capture.draft?.kind ?? "");
   const [note, setNote] = useState(capture.draft?.note ?? "");
   const [everyDispute, setEveryDispute] = useState(capture.draft?.everyDispute ?? !inCase);
@@ -164,6 +170,8 @@ export function Editor({
     );
   }
 
+  /** One file of each kind: a page for this dispute cannot join one Foxhound has. A page for every dispute can. */
+  const taken = (value: string) => !everyDispute && held.some((heldKind) => heldKind === value);
   const crop = marks.find((m) => m.tool === "crop");
   const small = (width * (crop?.w ?? 1)) / capture.scale > READABLE_WIDTH;
   const first = EVIDENCE_FILE_KINDS.filter((k) => kinds.includes(k.value));
@@ -175,7 +183,7 @@ export function Editor({
       data-gap="4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!isEvidenceFileKind(kind)) return setMissing(true);
+        if (!isEvidenceFileKind(kind) || taken(kind)) return setMissing(true);
         void bake(capture, marks).then((image) =>
           onSave({ ...capture, kind, note: note.trim(), image, draft: undefined }, everyDispute),
         );
@@ -225,13 +233,13 @@ export function Editor({
           if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           const { x, y } = point(e);
-          setDrawing({ id: add({ x, y, w: 0, h: 0 }), x, y });
+          setDrawing({ id: add({ x, y, w: 0, h: 0 }), x, y, before: marks });
         }}
         onPointerMove={move}
         onPointerUp={() => {
           setDrawing(null);
-          // A click without a drag draws nothing.
-          setMarks((all) => all.filter((m) => m.w > 0.005 && m.h > 0.005));
+          const drawn = marks.find((m) => m.id === drawing?.id);
+          if (drawing && !(drawn && drawn.w > 0.005 && drawn.h > 0.005)) setMarks(drawing.before);
         }}
       >
         <img
@@ -262,7 +270,18 @@ export function Editor({
           Crop to the part that matters. Text this small is hard to read in print.
         </p>
       ) : null}
-      <Field label="What this shows" error={missing && !kind ? "Choose one." : undefined}>
+      <Field
+        label="What this shows"
+        error={
+          !missing
+            ? undefined
+            : !kind
+              ? "Choose one."
+              : taken(kind)
+                ? "Foxhound already has this file. Remove it there first."
+                : undefined
+        }
+      >
         {(p) => (
           <Select
             {...p}
@@ -273,6 +292,7 @@ export function Editor({
               ...[...first, ...rest].map(({ value, label }) => ({
                 value,
                 label: held.includes(value) ? `${label} (in Foxhound)` : label,
+                disabled: taken(value),
               })),
             ]}
           />

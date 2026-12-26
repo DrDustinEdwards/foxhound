@@ -60,7 +60,8 @@ function needsOf(open: Case, captures: Capture[]): EvidenceNeed[] {
   const extra = EVIDENCE_FILE_KINDS.filter(
     ({ value }) =>
       !needs.some((n) => n.kind === value) &&
-      (open.held.includes(value) || captures.some((c) => c.kind === value && c.caseId === open.id)),
+      (open.held.includes(value) ||
+        captures.some((c) => c.kind === value && (c.caseId === open.id || c.caseId === null))),
   );
   return [...needs, ...extra.map(({ value }) => ({ kind: value, hint: "" }))];
 }
@@ -213,6 +214,9 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
     }
   }
 
+  /** Takes back the files the dispute page has not answered for. */
+  const stop = () => update("cases", open.id, (row) => (row ? { ...row, outbox: [] } : undefined));
+
   async function removeCase() {
     for (const c of captures.filter((c) => c.caseId === open.id)) await remove("captures", c.id);
     await remove("cases", open.id);
@@ -271,6 +275,11 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
         >
           {open.url ? "Add to dispute" : "Download PDF"}
         </Button>
+        {waiting.size ? (
+          <Button variant="quiet" onClick={() => void stop()}>
+            Stop adding
+          </Button>
+        ) : null}
         <Button variant="quiet" onClick={() => void removeCase()}>
           Remove dispute
         </Button>
@@ -293,6 +302,7 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
 function App() {
   const kept = useKept();
   const [adding, setAdding] = useState(false);
+  const [forEvery, setForEvery] = useState(false);
   if (!kept) return null;
   const { cases, captures, notice } = kept;
   const open = cases.find((c) => c.id === kept.activeCase);
@@ -314,20 +324,24 @@ function App() {
         </p>
       ) : null}
       {unsaved.length > 1 ? <p role="status">{`New capture 1 of ${unsaved.length}`}</p> : null}
-      {fresh ? (
+      {fresh && (open || forEvery || fresh.draft) ? (
         <Editor
           key={fresh.id}
           capture={fresh}
           kinds={open ? evidenceNeeds(open.reason).map((n) => n.kind) : []}
           held={open?.held ?? []}
           inCase={Boolean(open)}
-          onSave={(saved, everyDispute) =>
+          onSave={(saved, everyDispute) => {
+            setForEvery(false);
             void update("captures", saved.id, () => ({
               ...saved,
               caseId: everyDispute || !open ? null : open.id,
-            }))
-          }
-          onDiscard={() => void remove("captures", fresh.id)}
+            }));
+          }}
+          onDiscard={() => {
+            setForEvery(false);
+            void remove("captures", fresh.id);
+          }}
           onLarger={(draft) =>
             void update("captures", fresh.id, (row) => row && { ...row, draft }).then(() =>
               chrome.tabs.create({ url: "panel.html" }),
@@ -339,8 +353,9 @@ function App() {
       ) : (
         <>
           <p className="fx-quiet">
-            Open the page that shows your evidence, then click the Foxhound icon in the Chrome
-            toolbar.
+            {fresh
+              ? "Which dispute is this page for?"
+              : "Open the page that shows your evidence, then click the Foxhound icon in the Chrome toolbar."}
           </p>
           {cases.length ? (
             <Field label="Dispute">
@@ -358,7 +373,12 @@ function App() {
             </Field>
           ) : null}
           {open ? <OpenCase key={open.id} open={open} captures={captures} /> : null}
-          <div>
+          <div className="cap-cluster" data-gap="3">
+            {fresh ? (
+              <Button size="sm" onClick={() => setForEvery(true)}>
+                Every dispute
+              </Button>
+            ) : null}
             <Button
               size="sm"
               variant={open?.url ? "quiet" : undefined}

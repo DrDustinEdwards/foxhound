@@ -72,7 +72,7 @@ afterAll(async () => {
 });
 
 /** Clicks the toolbar icon on `page` and waits for its picture to reach the panel. */
-async function capture(page: Page, panel: Page) {
+async function capture(page: Page, panel: Page, shows = "What this shows") {
   await page.bringToFront();
   const { targetInfos } = await cdp.send("Target.getTargets", { filter: [{ type: "tab" }] });
   const tab = targetInfos.find((t) => t.url === page.url());
@@ -80,7 +80,7 @@ async function capture(page: Page, panel: Page) {
     "Extensions.triggerAction" as never,
     { id: EXTENSION, targetId: tab!.targetId } as never,
   );
-  await panel.getByLabel("What this shows").waitFor();
+  await panel.getByText(shows, { exact: true }).waitFor();
   await panel.bringToFront();
 }
 
@@ -142,7 +142,9 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
 
 it("opens the dispute again when its page is closed, and shows why a file was refused", async () => {
   const dispute = await context.newPage();
-  await dispute.goto(`${origin}/disputes/d1`);
+  // The merchant came to the dispute from another page of the same tab.
+  await dispute.goto(`${origin}/disputes/dashboard`);
+  await dispute.evaluate(() => history.pushState(null, "", "/disputes/d1"));
   await dispute.getByRole("button").click();
   const panel = await openPanel();
   const policy = await context.newPage();
@@ -184,6 +186,12 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   await panel.getByRole("button", { name: "Discard" }).click();
   await panel.getByText("New capture 1 of 2").waitFor({ state: "detached" });
 
+  // A click that draws nothing leaves the crop as it was.
+  await panel.getByText("Crop", { exact: true }).click();
+  await drag(panel, [0.05, 0.05], [0.9, 0.9]);
+  await drag(panel, [0.5, 0.5], [0.5, 0.5]);
+  expect(await panel.locator('.fx-mark[data-tool="crop"]').count()).toBe(1);
+
   // The larger editor opens with the edits so far.
   await panel.getByText("Cover", { exact: true }).click();
   await drag(panel, [0.1, 0.1], [0.5, 0.5]);
@@ -217,4 +225,25 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
     return (all.result as { url: string }[]).map((c) => c.url);
   });
   expect(kept).toContain(`${origin}/refunds`);
+
+  // It is in a dispute whose reason does not ask for it, too.
+  await panel.getByRole("button", { name: "Add a Stripe dispute" }).click();
+  await panel.getByLabel("Customer or amount").fill("Ada");
+  await panel.getByRole("button", { name: "Add dispute" }).click();
+  await panel.getByRole("heading", { name: "Refund policy" }).waitFor();
+
+  // With no dispute open, a page is for none until the merchant says which.
+  await panel.getByLabel("Dispute").selectOption({ label: "Choose one" });
+  await capture(policy, panel, "Which dispute is this page for?");
+  await panel.getByLabel("Dispute").selectOption({ label: "Ada" });
+  await panel.getByLabel("What this shows").selectOption("customer_communication");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await panel
+    .getByRole("button", { name: /^Remove (?!dispute)/ })
+    .nth(1)
+    .waitFor();
+  await panel.getByLabel("Dispute").selectOption({ label: "Sam" });
+  await expect
+    .poll(() => panel.getByRole("button", { name: /^Remove (?!dispute)/ }).count())
+    .toBe(1);
 }, 30_000);

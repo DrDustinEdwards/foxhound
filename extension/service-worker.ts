@@ -65,12 +65,14 @@ chrome.runtime.onConnectExternal.addListener((port) => {
         await update("cases", caseId, (row) =>
           row || start
             ? {
-                outbox: [],
                 refused: [],
                 ...row,
                 ...dispute,
                 held,
-                url: port.sender?.url?.split(/[?#]/)[0] ?? null,
+                // A file that landed before the page could say so.
+                outbox: (row?.outbox ?? []).filter((f) => !held.includes(f.kind)),
+                // The port's own address is the one the tab first loaded, which may be another page.
+                url: `${port.sender?.origin}/disputes/${encodeURIComponent(dispute.id)}`,
               }
             : undefined,
         );

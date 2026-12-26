@@ -4,7 +4,6 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "~/db";
 import { changedRows, disputeApprovals, disputeEvidence, disputes } from "~/db";
 import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
-import { captureDispute } from "~/lib/disputes/capture-link";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 import {
   EVIDENCE_FILE_FIELD,
@@ -149,21 +148,6 @@ export async function evidenceBytes(
       .map(async (r) => (await bucket?.head(r.fieldValue))?.size ?? 0),
   );
   return sizes.reduce((sum, n) => sum + n, 0);
-}
-
-/** What the dispute page's "Capture evidence" needs, or null while the extension is not in the store. */
-export async function captureOf(
-  env: Pick<Env, "CAPTURE_EXTENSION_ID" | "EVIDENCE">,
-  detail: {
-    dispute: Parameters<typeof captureDispute>[0];
-    evidence: Parameters<typeof evidenceBytes>[1];
-  },
-) {
-  if (!env.CAPTURE_EXTENSION_ID) return null;
-  return {
-    extensionId: env.CAPTURE_EXTENSION_ID,
-    dispute: captureDispute(detail.dispute, await evidenceBytes(env.EVIDENCE, detail.evidence)),
-  };
 }
 
 export interface UploadEvidenceFileInput {

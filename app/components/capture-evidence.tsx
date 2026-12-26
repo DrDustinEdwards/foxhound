@@ -15,27 +15,34 @@ import type { action } from "~/routes/app/disputes/detail";
 
 type Extension = "unknown" | "missing" | "ready";
 
-/** "Capture evidence": hands the dispute to the capture extension (extension/) and uploads the files it sends back. Drawn only in a desktop Chrome, the one place the extension runs. */
+/** "Capture evidence": hands the dispute to the capture extension (extension/) and uploads the files it sends back. Drawn only in a desktop Chrome, the one place the extension runs. A locked dispute draws nothing and still answers, so a file sent to it comes back refused with the reason. */
 export function CaptureEvidence({
   extensionId,
   dispute,
   held,
+  editable,
 }: {
   extensionId: string;
   dispute: CaptureDispute;
   held: EvidenceFileKind[];
+  editable: boolean;
 }) {
   const [extension, setExtension] = useState<Extension>("unknown");
   const [started, setStarted] = useState(false);
   const [queue, setQueue] = useState<CaptureFile[]>([]);
   const port = useRef<chrome.runtime.Port>(null);
   const uploading = useRef<string>(null);
+  /** Said while the port was down. */
+  const unsent = useRef<PageMessage[]>([]);
+  /** What became of each file, for one the extension sends twice. */
+  const answers = useRef(new Map<string, PageMessage>());
   const upload = useFetcher<typeof action>();
   const disputeJson = JSON.stringify({ type: "dispute", dispute, held, start: false });
   const hello = useRef(disputeJson);
 
   function say(message: PageMessage) {
-    port.current?.postMessage(message);
+    if (port.current) port.current.postMessage(message);
+    else unsent.current.push(message);
   }
 
   useEffect(() => {
@@ -50,6 +57,8 @@ export function CaptureEvidence({
       opened.onMessage.addListener((message: { ready: true } | { file: CaptureFile }) => {
         if ("ready" in message) return setExtension("ready");
         const { file } = message;
+        const answer = answers.current.get(file.id);
+        if (answer) return opened.postMessage(answer);
         setQueue((q) => (q.some((f) => f.id === file.id) ? q : [...q, file]));
       });
       opened.onDisconnect.addListener(() => {
@@ -59,12 +68,22 @@ export function CaptureEvidence({
         setTimeout(connect, 500);
       });
       opened.postMessage(JSON.parse(hello.current));
+      for (const message of unsent.current.splice(0)) opened.postMessage(message);
+    }
+    /** Chrome closes the port of a page it keeps for the Back button, and does not say so. */
+    function restored(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      port.current?.disconnect();
+      port.current = null;
+      connect();
     }
     connect();
+    window.addEventListener("pageshow", restored);
     document.addEventListener("visibilitychange", connect);
     return () => {
       closed = true;
       document.removeEventListener("visibilitychange", connect);
+      window.removeEventListener("pageshow", restored);
       port.current?.disconnect();
       port.current = null;
     };
@@ -82,22 +101,27 @@ export function CaptureEvidence({
     if (!current || state !== "idle") return;
     if (uploading.current !== current.id) {
       uploading.current = current.id;
-      void submit(captureUpload(current), { method: "post", encType: "multipart/form-data" });
+      void submit(captureUpload(current), {
+        method: "post",
+        action: `/disputes/${dispute.id}`,
+        encType: "multipart/form-data",
+      });
       return;
     }
-    say(
+    const answer: PageMessage =
       data && "fileOutcome" in data && data.fileOutcome === "uploaded"
         ? { type: "saved", id: current.id }
         : {
             type: "refused",
             id: current.id,
             message: data && "error" in data ? String(data.error) : "Upload failed.",
-          },
-    );
+          };
+    answers.current.set(current.id, answer);
+    say(answer);
     setQueue((q) => q.slice(1));
-  }, [current, state, data, submit]);
+  }, [current, state, data, submit, dispute.id]);
 
-  if (extension === "unknown") return null;
+  if (extension === "unknown" || !editable) return null;
   return (
     <div className="cap-cluster fh-mb-5-5" data-gap="4">
       {extension === "missing" ? (
