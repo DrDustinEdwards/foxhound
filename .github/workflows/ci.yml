@@ -139,13 +139,13 @@ jobs:
         run: npm run check:test-assertions
 
       # test/form-action-browser.test.ts submits each page's native POST form in a real Chromium under that page's
-      # Content-Security-Policy, so a form-action that cancels the redirect to Stripe fails here, not live. Only the
-      # headless shell, which headless runs use (playwright.dev/docs/browsers, --only-shell), and no --with-deps: the
+      # Content-Security-Policy, so a form-action that cancels the redirect to Stripe fails here, not live. It runs in
+      # the headless shell; test/extension-browser.test.ts needs the whole Chromium, since the shell runs no extensions. No --with-deps: the
       # ubuntu-latest image already carries Chrome's libraries, so the step does not wait on the Ubuntu apt mirrors
       # (Carrel's and Capsomer's CI, 2026-11-11).
       - name: Install Chromium
         if: steps.tested.outputs.same != 'true'
-        run: npx playwright install --only-shell chromium
+        run: npx playwright install chromium
 
       - name: Test
         if: steps.tested.outputs.same != 'true'
