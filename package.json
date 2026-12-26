@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "react-router dev",
     "build": "site-runtime-headers --site foxhound --out public/_headers --header \"tdm-reservation: 1\" && react-router build",
+    "build:extension": "node scripts/build-extension.mjs",
     "typecheck": "devkit-bootstrap --types-only && react-router typegen && tsc --noEmit",
     "test": "vitest run",
     "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives-severity=error",
@@ -67,6 +68,7 @@
     "@modelcontextprotocol/conformance": "0.2.0",
     "@react-router/dev": "8.5.5",
     "@types/better-sqlite3": "9.6.0",
+    "@types/chrome": "0.3.10",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

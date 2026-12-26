@@ -1,0 +1,220 @@
+/// <reference types="chrome" />
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { chromium, type BrowserContext, type CDPSession, type Page } from "playwright";
+import { afterAll, beforeAll, expect, it } from "vitest";
+
+import { CAPTURE_PORT, type CaptureFile } from "~/lib/disputes/capture-link";
+
+// The capture extension (extension/) in a real Chromium: its toolbar icon, its panel, and the port it shares with the
+// dispute page. The dispute page here is a stand-in that speaks the page's half (app/components/capture-evidence.tsx).
+
+/** DEV_KEY's id (scripts/build-extension.mjs). */
+const EXTENSION = "cpmgpeaacdgiddkagiegehhnelimjmdi";
+
+const DISPUTE_PAGE = `<title>Dispute</title><button>Capture evidence</button><script>
+  window.files = [];
+  const port = chrome.runtime.connect("${EXTENSION}", { name: "${CAPTURE_PORT}" });
+  const tell = (start) => port.postMessage({ type: "dispute", start, held: [], dispute:
+    { id: "d1", label: "Hannah Cole", amount: "$129.00", reason: "subscription_canceled", deadline: null, used: 0 } });
+  port.onMessage.addListener((m) => {
+    if (!m.file) return;
+    window.files.push(m.file);
+    port.postMessage(location.search === "?refuse"
+      ? { type: "refused", id: m.file.id, message: "Upload failed." }
+      : { type: "saved", id: m.file.id });
+  });
+  tell(false);
+  document.querySelector("button").onclick = () => tell(true);
+</script>`;
+
+const POLICY_PAGE = `<title>Cancellation policy</title><body style="margin:0;background:#fff">Cancel at any time.`;
+
+const out = mkdtempSync(join(tmpdir(), "extension-"));
+let server: Server;
+let origin: string;
+let context: BrowserContext;
+let cdp: CDPSession;
+
+beforeAll(async () => {
+  execFileSync(process.execPath, ["scripts/build-extension.mjs", "--dev", "--out", out]);
+  server = createServer((request, response) => {
+    response.setHeader("content-type", "text/html");
+    response.end(request.url?.startsWith("/disputes/") ? DISPUTE_PAGE : POLICY_PAGE);
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  origin = `http://localhost:${(server.address() as AddressInfo).port}`;
+  context = await chromium.launchPersistentContext("", {
+    // The headless shell runs no extensions.
+    channel: process.env.PW_CHROMIUM ? undefined : "chromium",
+    executablePath: process.env.PW_CHROMIUM,
+    args: [
+      `--disable-extensions-except=${out}`,
+      `--load-extension=${out}`,
+      // Extensions.triggerAction, the toolbar icon's click.
+      "--enable-unsafe-extension-debugging",
+    ],
+  });
+  if (!context.serviceWorkers().length) await context.waitForEvent("serviceworker");
+  context.setDefaultTimeout(5_000);
+  cdp = await context.browser()!.newBrowserCDPSession();
+}, 60_000);
+
+afterAll(async () => {
+  await context?.close();
+  server?.close();
+  rmSync(out, { recursive: true, force: true });
+});
+
+/** Clicks the toolbar icon on `page` and waits for its picture to reach the panel. */
+async function capture(page: Page, panel: Page) {
+  await page.bringToFront();
+  const { targetInfos } = await cdp.send("Target.getTargets", { filter: [{ type: "tab" }] });
+  const tab = targetInfos.find((t) => t.url === page.url());
+  await cdp.send(
+    "Extensions.triggerAction" as never,
+    { id: EXTENSION, targetId: tab!.targetId } as never,
+  );
+  await panel.getByLabel("What this shows").waitFor();
+  await panel.bringToFront();
+}
+
+async function openPanel(): Promise<Page> {
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${EXTENSION}/panel.html`);
+  return panel;
+}
+
+async function drag(panel: Page, from: [number, number], to: [number, number]) {
+  const box = (await panel.locator(".fx-picture").boundingBox())!;
+  await panel.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
+  await panel.mouse.down();
+  await panel.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 3 });
+  await panel.mouse.up();
+}
+
+const received = (page: Page) =>
+  page.evaluate(() => (window as unknown as { files: CaptureFile[] }).files);
+
+const shown = (panel: Page, text: string) => panel.getByText(text).count();
+
+it("captures a page for a Foxhound dispute, keeps no covered detail, and hands over one PDF", async () => {
+  const dispute = await context.newPage();
+  await dispute.goto(`${origin}/disputes/d1`);
+  await dispute.getByRole("button").click();
+  const panel = await openPanel();
+  const policy = await context.newPage();
+  await policy.goto(`${origin}/cancel`);
+  await capture(policy, panel);
+  await panel.getByText("Cover", { exact: true }).click();
+  await drag(panel, [0.1, 0.1], [0.5, 0.5]);
+  await panel.getByLabel("What this shows").selectOption("cancellation_policy");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await panel.getByText("Captured", { exact: true }).waitFor();
+
+  // The kept picture itself is black where the cover was, and white beside it.
+  const pixels = await panel.locator(".fx-capture img").evaluate(async (img: HTMLImageElement) => {
+    const canvas = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
+    const drawing = canvas.getContext("2d")!;
+    drawing.drawImage(img, 0, 0);
+    const at = (x: number, y: number) => [
+      ...drawing.getImageData(x * canvas.width, y * canvas.height, 1, 1).data,
+    ];
+    return { covered: at(0.3, 0.3), beside: at(0.8, 0.8) };
+  });
+  expect(pixels).toEqual({ covered: [0, 0, 0, 255], beside: [255, 255, 255, 255] });
+
+  await panel.getByRole("button", { name: "Add to dispute" }).click();
+  await panel.getByText("In Foxhound").waitFor();
+  const files = await received(dispute);
+  expect(files.map((f) => [f.kind, f.name])).toEqual([
+    ["cancellation_policy", "Cancellation policy.pdf"],
+  ]);
+  expect(atob(files[0]!.base64).slice(0, 8)).toBe("%PDF-1.4");
+  await panel.close();
+  await dispute.close();
+}, 30_000);
+
+it("opens the dispute again when its page is closed, and shows why a file was refused", async () => {
+  const dispute = await context.newPage();
+  await dispute.goto(`${origin}/disputes/d1`);
+  await dispute.getByRole("button").click();
+  const panel = await openPanel();
+  const policy = await context.newPage();
+  await policy.goto(`${origin}/account`);
+  await capture(policy, panel);
+  await panel.getByLabel("What this shows").selectOption("service_documentation");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await dispute.close();
+
+  const reopened = context.waitForEvent("page");
+  await panel.getByRole("button", { name: "Add to dispute" }).click();
+  await expect.poll(() => shown(panel, "In Foxhound"), { timeout: 5_000 }).toBe(2);
+  expect((await reopened).url()).toBe(`${origin}/disputes/d1`);
+  await (await reopened).close();
+
+  const refusing = await context.newPage();
+  await refusing.goto(`${origin}/disputes/d1?refuse`);
+  // The page says the dispute holds no files, so both are ready to send again.
+  await expect.poll(() => shown(panel, "In Foxhound"), { timeout: 5_000 }).toBe(0);
+  // Chrome holds back the picture work of a page nobody can see, which a side panel never is.
+  await panel.bringToFront();
+  await panel.getByRole("button", { name: "Add to dispute" }).click();
+  await expect.poll(() => shown(panel, "Upload failed."), { timeout: 5_000 }).toBe(2);
+  await panel.close();
+}, 30_000);
+
+it("makes one PDF for a dispute answered in Stripe, with a page kept for every dispute in it", async () => {
+  const panel = await openPanel();
+  await panel.getByRole("button", { name: "Add a Stripe dispute" }).click();
+  await panel.getByLabel("Dispute reason in Stripe").selectOption("credit_not_processed");
+  await panel.getByLabel("Customer or amount").fill("Sam");
+  await panel.getByRole("button", { name: "Add dispute" }).click();
+  await panel.getByRole("button", { name: "Download PDF" }).waitFor();
+  const policy = await context.newPage();
+  await policy.goto(`${origin}/refunds?token=secret`);
+  await capture(policy, panel);
+  await capture(policy, panel);
+  await panel.getByText("New capture 1 of 2").waitFor();
+  await panel.getByRole("button", { name: "Discard" }).click();
+  await panel.getByText("New capture 1 of 2").waitFor({ state: "detached" });
+
+  // The larger editor opens with the edits so far.
+  await panel.getByText("Cover", { exact: true }).click();
+  await drag(panel, [0.1, 0.1], [0.5, 0.5]);
+  await panel.getByLabel("Note (optional)").fill("Shown at checkout.");
+  await panel.setViewportSize({ width: 400, height: 800 });
+  const opening = context.waitForEvent("page");
+  await panel.getByRole("button", { name: "Open larger" }).click();
+  const larger = await opening;
+  expect(await larger.getByLabel("Note (optional)").inputValue()).toBe("Shown at checkout.");
+  await larger.locator('.fx-mark[data-tool="cover"]').waitFor();
+  await larger.getByLabel("What this shows").selectOption("refund_policy");
+  await larger.getByLabel("Keep for every dispute").check();
+  await larger.getByRole("button", { name: "Save" }).click();
+  await larger.getByRole("heading", { name: "Kept for every dispute" }).waitFor();
+  await larger.close();
+  await panel.bringToFront();
+  await panel.getByRole("heading", { name: "Kept for every dispute" }).waitFor();
+  await panel.getByRole("heading", { name: "Kept for every dispute" }).waitFor();
+
+  // It is removed from its own list, not from inside one dispute.
+  expect(await panel.getByRole("button", { name: /^Remove (?!dispute)/ }).count()).toBe(1);
+
+  const download = panel.waitForEvent("download");
+  await panel.getByRole("button", { name: "Download PDF" }).click();
+  expect((await download).suggestedFilename()).toBe("Dispute evidence Sam.pdf");
+  const kept = await panel.evaluate(async () => {
+    const open = indexedDB.open("foxhound-evidence");
+    await new Promise((done) => (open.onsuccess = done));
+    const all = open.result.transaction("captures").objectStore("captures").getAll();
+    await new Promise((done) => (all.onsuccess = done));
+    return (all.result as { url: string }[]).map((c) => c.url);
+  });
+  expect(kept).toContain(`${origin}/refunds`);
+}, 30_000);
