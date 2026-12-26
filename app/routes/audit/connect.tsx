@@ -127,7 +127,7 @@ export default function AuditConnect({ loaderData }: Route.ComponentProps) {
       <h1 className="fh-mb-3 fh-title fh-semibold fh-text">Connect your Stripe account</h1>
       <p className="fh-auditconnect-text fh-body fh-relaxed fh-soft">
         {AUDIT_ACCESS_ASK} The audit only reads. It covers the last {loaderData.lookbackDays} days.
-        Access ends after {AUDIT_GRANT_MINUTES} minutes.
+        Access ends after {AUDIT_GRANT_MINUTES} minutes unless you connect a Foxhound account.
       </p>
 
       {message ? (

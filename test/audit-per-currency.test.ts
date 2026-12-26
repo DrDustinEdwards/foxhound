@@ -208,6 +208,8 @@ describe("audit money figures, one line per currency", () => {
       renderRun(toAuditRunView(oneTimeRun(), null)),
       renderRun(await loadRun(id)),
     ]) {
+      // A decline category with no money has no row.
+      expect(html).not.toContain("Network errors");
       const block = oneTimeBlock(html);
       expect(block).toContain(">3 payments<");
       expect(block).toContain(">€90<");
