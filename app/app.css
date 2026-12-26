@@ -293,6 +293,10 @@ body {
     padding-top: var(--space-9);
     padding-bottom: var(--space-7-5);
   }
+  /* No last line of one word in a page lead. */
+  .fh-mkhead-wrap p {
+    text-wrap: pretty;
+  }
   .fh-mkhead-row {
     display: flex;
     flex-direction: column;
