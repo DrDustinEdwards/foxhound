@@ -23,7 +23,15 @@ describe("expiring cards chart", () => {
   });
 
   it("counts in whole cards", () => {
-    const svg = drawExpiringCardsTimeline([{ label: "Jan 2027", count: 1 }], 400);
-    expect(svg).not.toContain(">0.5<");
+    const svg = drawExpiringCardsTimeline(
+      [
+        { label: "Jan 2027", count: 1 },
+        { label: "Feb 2027", count: 2 },
+      ],
+      400,
+    );
+    const ticks = [...svg.matchAll(/>(\d+(?:\.\d+)?)</g)].map((m) => m[1]);
+    expect(ticks).toContain("1");
+    expect(ticks.every((t) => Number.isInteger(Number(t)))).toBe(true);
   });
 });

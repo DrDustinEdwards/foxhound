@@ -223,6 +223,18 @@ describe("audit money figures, one line per currency", () => {
     }
   });
 
+  it("the Card Updater line shows only when it has something to report", () => {
+    const view = toAuditRunView(withOneTime(ok([])), null);
+    const quiet = { eventsInWindow: 0, expiredCardDeclinesInWindow: 0, advisory: null };
+    const withUpdater = (cardUpdater: unknown) =>
+      renderRun({ ...view, cardUpdater } as AuditRunView);
+    expect(withUpdater(quiet)).not.toContain("Card Updater:");
+    expect(withUpdater({ ...quiet, eventsInWindow: 2 })).toContain(
+      "Card Updater: 2 cards auto-updated",
+    );
+    expect(withUpdater(null)).toContain("Card Updater: data unavailable");
+  });
+
   it("an unread one-time read says so and leaves the estimate to the invoices, named as such", () => {
     const html = renderRun(toAuditRunView(withOneTime({ ok: false, reason: "x" }), null));
     expect(oneTimeBlock(html)).toContain("Could not be read on this run.");
