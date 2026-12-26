@@ -2,9 +2,13 @@
 // without one. It only fills evidence fields that are empty, here and at Stripe, so nothing the merchant wrote is ever
 // replaced.
 
-import { getDb } from "~/db";
-import { readOverdueInvoice } from "~/lib/billing/overdue";
-import { saveDisputeDraft } from "~/lib/disputes/queries.server";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import { billingInvoices, disputes, getDb } from "~/db";
+import { invoiceDueAt, readOverdueInvoice } from "~/lib/billing/overdue";
+import { NARRATIVE_FIELD } from "~/lib/disputes/detail";
+import { getDisputeDetail, saveDisputeDraft } from "~/lib/disputes/queries.server";
 import { readDisputeIntake } from "./context.server";
 
 export interface RedraftDispute {
@@ -63,4 +67,45 @@ export async function redraftDisputeEvidence(
   if (fills.length === 0) return "nothing_new";
   const written = await saveDisputeDraft(getDb(env), accountId, dispute.id, existing, fills, now);
   return written ? "drafted" : "changed";
+}
+
+/**
+ * A fee invoice was paid: draft the open disputes that arrived while it was overdue. Never throws; one that fails keeps
+ * its "Draft response" button, and auto-submit drafts it before submitting.
+ */
+export async function draftDisputesHeldFor(
+  env: Env,
+  accountId: string,
+  billingInvoiceId: string,
+  now: Date,
+): Promise<void> {
+  try {
+    const db = getDb(env);
+    const held = await db
+      .select({ id: disputes.id })
+      .from(disputes)
+      .innerJoin(billingInvoices, eq(billingInvoices.id, billingInvoiceId))
+      .where(
+        and(
+          eq(disputes.accountId, accountId),
+          inArray(disputes.status, ["needs_response", "warning_needs_response"]),
+          isNull(disputes.submittedAt),
+          sql`${disputes.createdAt} > ${invoiceDueAt()}`,
+          sql`coalesce(${disputes.evidenceDeadline} > ${now.getTime()}, 1)`,
+        ),
+      );
+    // At once, not in turn: Stripe is waiting on the webhook that calls this.
+    await Promise.all(
+      held.map(async ({ id }) => {
+        const detail = await getDisputeDetail(db, accountId, id);
+        const drafted = detail?.evidence.some(
+          (e) => e.fieldName === NARRATIVE_FIELD && e.fieldValue.trim(),
+        );
+        if (!detail || detail.approval || drafted) return;
+        await redraftDisputeEvidence(env, accountId, detail.dispute, detail.evidence, now);
+      }),
+    );
+  } catch (err) {
+    logEvent("held_dispute_draft_failed", { error: err }, { level: "error" });
+  }
 }

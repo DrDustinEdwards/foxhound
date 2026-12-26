@@ -9,15 +9,32 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => new Set<string>(),
+  ),
+}));
+
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
 
+// What a dispute reads and drafts from Stripe and the model.
+vi.mock("~/lib/disputes/context.server", () => ({
+  readDisputeIntake: async () => ({
+    evidence: [{ fieldName: "uncategorized_text", fieldValue: "Drafted." }],
+  }),
+}));
+
 const { readOverdueInvoice } = await import("~/lib/billing/overdue");
 const { queryDueRecoverySteps, queryRunnableStep } = await import("~/lib/cron/due-steps");
 const { runRecoveryTick } = await import("~/lib/cron/recovery-tick");
-const { redraftDisputeEvidence } = await import("~/lib/disputes/redraft.server");
+const { loadAlsoDue } = await import("~/lib/cron/due-together");
+const { writeAttempt } = await import("~/lib/billing/charge-attempt");
+const { draftDisputesHeldFor, redraftDisputeEvidence } =
+  await import("~/lib/disputes/redraft.server");
 const { submitOwnerApproval } = await import("~/lib/disputes/owner-approval.server");
 const { DISPUTE_BILL_OVERDUE } = await import("~/lib/disputes/approval");
 
@@ -89,6 +106,22 @@ describe("which invoice counts as overdue", () => {
     }
   });
 
+  it("one the monthly retry sent, from the day it was sent", async () => {
+    const attempt = (at: Date) =>
+      writeAttempt(env, { id: "inv", accountId: "a" } as never, {
+        status: "finalized",
+        stripeInvoiceId: "in_fee",
+        hostedInvoiceUrl: null,
+        attemptCount: 1,
+        now: at,
+      });
+    setInvoice("status = 'draft', finalized_at = null");
+    await attempt(new Date(day(-9)));
+    await attempt(NOW);
+    expect(await overdue(new Date(day(-2)))).toBeNull();
+    expect(await overdue()).not.toBeNull();
+  });
+
   it("never one the merchant was not sent, or on an exempt account", async () => {
     setInvoice("status = 'gave_up', stripe_invoice_id = null");
     expect(await overdue()).toBeNull();
@@ -99,6 +132,26 @@ describe("which invoice counts as overdue", () => {
 });
 
 describe("recoveries", () => {
+  it("leaves a held payment out of the email about the customer's earlier one", async () => {
+    failedPayment("before", "a", day(-4));
+    failedPayment("during", "a", day(-1));
+    sqlite.exec(
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, created_at) VALUES ('conn', 'a', 'acct', 1, 1, 1); UPDATE failed_payments SET stripe_connection_id = 'conn'",
+    );
+    const listed = async () =>
+      (
+        await loadAlsoDue(
+          env,
+          { accountId: "a", failedPaymentId: "before", customerEmail: "c@example.com" },
+          { stripeConnectionId: "conn", stripeCustomerId: "cus" },
+          NOW,
+        )
+      ).map((p) => p.failedPaymentId);
+    expect(await listed()).toEqual([]);
+    setInvoice("status = 'paid'");
+    expect(await listed()).toEqual(["during"]);
+  });
+
   it("holds a payment that failed while the bill was overdue; earlier ones and other accounts run", async () => {
     failedPayment("before", "a", day(-4));
     failedPayment("during", "a", day(-1));
@@ -164,5 +217,38 @@ describe("disputes", () => {
     expect(await submit(day(-4))).toMatchObject(noConnection);
     setInvoice("status = 'paid'");
     expect(await submit(day(-1))).toMatchObject(noConnection);
+  });
+
+  it("drafts the ones that arrived meanwhile when the bill is paid, and leaves written ones alone", async () => {
+    const add = (id: string, createdAt: number, narrative?: string) => {
+      sqlite
+        .prepare(
+          "INSERT INTO disputes (id, account_id, stripe_connection_id, stripe_dispute_id, stripe_charge_id, amount_cents, currency, reason, status, state, created_at) VALUES (?, 'a', 'conn', ?, 'ch', 5000, 'usd', 'fraudulent', 'needs_response', 'pending_review', ?)",
+        )
+        .run(id, `dp_${id}`, createdAt);
+      if (narrative)
+        sqlite
+          .prepare(
+            "INSERT INTO dispute_evidence (id, dispute_id, account_id, field_name, field_value, created_at) VALUES (?, ?, 'a', 'uncategorized_text', ?, 1)",
+          )
+          .run(`ev_${id}`, id, narrative);
+    };
+    sqlite.exec(
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, created_at) VALUES ('conn', 'a', 'acct', 1, 1, 1)",
+    );
+    add("before", day(-4));
+    add("during", day(-1));
+    add("written", day(-1), "The merchant's own.");
+    const drafts = () =>
+      sqlite
+        .prepare("SELECT dispute_id AS d, field_value AS v FROM dispute_evidence ORDER BY 1")
+        .all();
+    const written = { d: "written", v: "The merchant's own." };
+
+    await draftDisputesHeldFor(env, "a", "inv", NOW);
+    expect(drafts()).toEqual([written]);
+    setInvoice("status = 'paid'");
+    await draftDisputesHeldFor(env, "a", "inv", NOW);
+    expect(drafts()).toEqual([{ d: "during", v: "Drafted." }, written]);
   });
 });

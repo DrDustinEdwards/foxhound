@@ -21,12 +21,17 @@ import { DAY_MS, DEMO_ACCOUNT_ID_PREFIX, INVOICE_DAYS_UNTIL_DUE } from "~/lib/co
 /** Sent to the merchant and not paid. A draft was never sent; paid and void owe nothing. */
 const UNPAID_STATUSES = ["finalized", "payment_failed", "uncollectible", "gave_up"];
 
+/** When an invoice falls due, in ms. */
+export function invoiceDueAt(): SQL {
+  return sql`${billingInvoices.finalizedAt} + ${INVOICE_DAYS_UNTIL_DUE * DAY_MS}`;
+}
+
 /** The invoice was due before `at`, on an account that is billed at all. */
 function overdueInvoiceCondition(at: SQL): SQL {
   return and(
     inArray(billingInvoices.status, UNPAID_STATUSES),
     isNotNull(billingInvoices.stripeInvoiceId),
-    lt(sql`${billingInvoices.finalizedAt} + ${INVOICE_DAYS_UNTIL_DUE * DAY_MS}`, at),
+    lt(invoiceDueAt(), at),
     eq(accounts.billingExempt, false),
     notLike(accounts.id, `${DEMO_ACCOUNT_ID_PREFIX}%`),
   ) as SQL;

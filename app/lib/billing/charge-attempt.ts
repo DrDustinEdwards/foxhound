@@ -1,4 +1,4 @@
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 
 import type { Db, MoneyWriteBatch } from "~/db";
 import { billingInvoices } from "~/db";
@@ -30,6 +30,10 @@ function buildChargeAttemptUpdate(
         stripeInvoiceUrl: input.hostedInvoiceUrl,
         chargeAttemptCount: input.attemptCount,
         lastChargeAttemptAt: input.now,
+        // The due date counts from here (overdue.ts), and an invoice.finalized arriving after this write is not applied.
+        ...(input.stripeInvoiceId && input.status !== "draft"
+          ? { finalizedAt: sql`coalesce(${billingInvoices.finalizedAt}, ${input.now.getTime()})` }
+          : {}),
       })
       .where(
         and(
