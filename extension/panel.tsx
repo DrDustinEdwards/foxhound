@@ -153,6 +153,7 @@ function NewDispute({ onDone }: { onDone: () => void }) {
       <TextField
         label="Customer or amount"
         required
+        pattern=".*\S.*"
         value={label}
         onChange={(e) => setLabel(e.currentTarget.value)}
       />
@@ -256,7 +257,7 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
               </div>
               {refused ? <p className="fx-refused">{refused.message}</p> : null}
               {!held && !mine.length && hint ? <p className="fx-quiet">{hint}</p> : null}
-              {held ? null : <CaptureList captures={mine} caseId={open.id} />}
+              <CaptureList captures={mine} caseId={open.id} />
             </li>
           );
         })}

@@ -23,7 +23,7 @@ beforeEach(() => {
         new Blob([new Uint8Array(quality * 1_000_000)]);
     },
   );
-  vi.stubGlobal("createImageBitmap", async () => ({ width: 100, height: 100 }));
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 100, height: 100, close() {} }));
 });
 afterEach(() => vi.unstubAllGlobals());
 

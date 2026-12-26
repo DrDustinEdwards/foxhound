@@ -109,6 +109,12 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   await dispute.goto(`${origin}/disputes/d1`);
   await dispute.getByRole("button").click();
   const panel = await openPanel();
+  // The notice about a page Chrome does not allow goes once the merchant moves on.
+  const settings = await context.newPage();
+  await settings.goto("chrome://version");
+  await capture(settings, panel, "Chrome does not allow a picture of this page.");
+  await dispute.getByRole("button").click();
+  await panel.getByRole("alert").waitFor({ state: "detached" });
   const policy = await context.newPage();
   await policy.goto(`${origin}/cancel`);
   await capture(policy, panel);
@@ -132,6 +138,8 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
 
   await panel.getByRole("button", { name: "Add to dispute" }).click();
   await panel.getByText("In Foxhound").waitFor();
+  // The picture is still on this computer, so it can still be removed from it.
+  await panel.getByRole("button", { name: "Remove Cancellation policy" }).waitFor();
   const files = await received(dispute);
   expect(files.map((f) => [f.kind, f.name])).toEqual([
     ["cancellation_policy", "Cancellation policy.pdf"],
@@ -170,6 +178,11 @@ it("opens the dispute again when its page is closed, and shows why a file was re
   await panel.getByRole("button", { name: "Add to dispute" }).click();
   await expect.poll(() => shown(panel, "Upload failed."), { timeout: 5_000 }).toBe(2);
   await refusing.close();
+  // The merchant uploaded one of them by hand.
+  const uploaded = await context.newPage();
+  await uploaded.goto(`${origin}/disputes/d1?held`);
+  await expect.poll(() => shown(panel, "Upload failed.")).toBe(1);
+  await uploaded.close();
 
   // A page that never answers: the merchant can take the files back.
   const silent = await context.newPage();
