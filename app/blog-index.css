@@ -1,16 +1,5 @@
 /* The parts only the blog's lists (index, archive, tag) use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-blog-post-card-link {
-    --card-lift: 0px;
-    --gap: var(--space-5-5);
-    --pad-card: var(--space-5-5);
-  }
-  .fh-blog-post-card-label {
-    width: fit-content;
-  }
-  .fh-blog-post-card-block {
-    line-height: var(--leading-snug-5);
-  }
   .fh-mk-wide {
     margin-inline: auto;
     max-width: 80rem;
@@ -146,53 +135,32 @@
     border-bottom: var(--line-w) solid var(--border-sub);
     background-color: var(--ground);
   }
-  .fh-blog-text-2 {
-    margin-top: var(--space-2);
-    max-width: 42rem;
-  }
   .fh-blog-link-5 {
     line-height: var(--line-box-6);
   }
-  .fh-blog-grid-2,
-  .fh-blog-grid-3 {
+  /* A topic: its name beside its posts from 48rem, over them below. */
+  .fh-blog-topic {
     display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
     gap: var(--space-5);
   }
-  .fh-blog-grid-2 {
-    margin-top: var(--space-6);
-  }
-  @media (width >= 40rem) {
-    .fh-blog-grid-2,
-    .fh-blog-grid-3 {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (width >= 48rem) {
+    .fh-blog-topic {
+      grid-template-columns: 16rem minmax(0, 44rem);
+      gap: var(--space-7);
     }
   }
-  @media (width >= 64rem) {
-    .fh-blog-grid-2,
-    .fh-blog-grid-3 {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  .fh-blog-band-3 {
-    background-color: var(--ground);
-  }
-  .fh-blog-grid-3 {
-    margin-top: var(--space-5);
-  }
-  .fh-tag-grid {
+  /* Posts as plain rows: the title, then its summary. */
+  .fh-post-rows {
     display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
     gap: var(--space-6);
-  }
-  @media (width >= 40rem) {
-    .fh-tag-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (width >= 64rem) {
-    .fh-tag-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    max-width: 44rem;
+    list-style: none;
+    text-wrap: pretty;
+    & > li {
+      display: grid;
+      gap: var(--space-2);
     }
   }
 }

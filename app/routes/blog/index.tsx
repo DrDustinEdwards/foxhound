@@ -7,7 +7,7 @@ import { Link, ButtonLink } from "capsomer/react/link";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { Picture } from "capsomer/react/picture";
 import "capsomer/picture.css";
-import { BlogPostCard } from "~/components/blog/blog-post-card";
+import { BlogPostRows } from "~/components/blog/blog-post-card";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { coverPicture } from "~/lib/blog/markdown.server";
@@ -15,7 +15,6 @@ import {
   getFeaturedPost,
   getPostsBySlug,
   getPublishedTagSet,
-  listLivePosts,
   type BlogPostSummary,
 } from "~/lib/blog/queries.server";
 import { SECTIONS, type BlogSectionConfig } from "~/lib/blog/sections";
@@ -48,9 +47,8 @@ export async function loader({ context }: Route.LoaderArgs) {
   const db = getDb(env);
   const allSectionSlugs = SECTIONS.flatMap((s) => s.slugs);
 
-  const [featured, latest8, sectionPosts, tagSet] = await Promise.all([
+  const [featured, sectionPosts, tagSet] = await Promise.all([
     getFeaturedPost(db),
-    listLivePosts(db, 8),
     getPostsBySlug(db, allSectionSlugs),
     getPublishedTagSet(db),
   ]);
@@ -58,14 +56,14 @@ export async function loader({ context }: Route.LoaderArgs) {
   const bySlug = new Map(sectionPosts.map((p) => [p.slug, p]));
   const publishedTags = new Set(tagSet);
   const sections = SECTIONS.map((section) => {
-    return { section, posts: section.slugs.flatMap((slug) => bySlug.get(slug) ?? []) };
+    // The featured post leads the page, so no topic lists it again.
+    const slugs = section.slugs.filter((slug) => slug !== featured?.slug);
+    return { section, posts: slugs.flatMap((slug) => bySlug.get(slug) ?? []) };
   }).filter((s) => s.posts.length > 0 && publishedTags.has(sectionTag(s.section)));
-
-  const latest = latest8.filter((p) => p.slug !== featured?.slug).slice(0, 4);
 
   const cover = featured ? await coverPicture(db, featured, "featured") : null;
 
-  return { siteUrl: siteUrl(env), featured, cover, sections, latest };
+  return { siteUrl: siteUrl(env), featured, cover, sections };
 }
 
 /** The tag a section's See all opens. */
@@ -74,8 +72,8 @@ function sectionTag(section: BlogSectionConfig): string {
 }
 
 export default function BlogIndexPage({ loaderData }: Route.ComponentProps) {
-  const { featured, cover, sections, latest } = loaderData;
-  const hasAnyContent = Boolean(featured) || sections.length > 0 || latest.length > 0;
+  const { featured, cover, sections } = loaderData;
+  const hasAnyContent = Boolean(featured) || sections.length > 0;
 
   return (
     // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as the site
@@ -95,8 +93,6 @@ export default function BlogIndexPage({ loaderData }: Route.ComponentProps) {
       {sections.map(({ section, posts }) => (
         <BlogSection key={section.id} section={section} posts={posts} />
       ))}
-
-      {latest.length > 0 ? <BlogLatestStrip posts={latest} /> : null}
 
       {!hasAnyContent ? (
         <div className="fh-blog-wrap-2 fh-center">
@@ -197,36 +193,14 @@ function BlogHero({
 function BlogSection({ section, posts }: { section: BlogSectionConfig; posts: BlogPostSummary[] }) {
   return (
     <section className="fh-blog-band-2">
-      <div className="fh-mk-wide">
-        <div className="cap-stack fh-blog-block-2" data-gap="4">
-          <div>
-            <p className="fh-mono fh-copy fh-brand fh-caps-wide">{section.label}</p>
-            <p className="fh-blog-text-2 fh-copy fh-soft">{section.description}</p>
-          </div>
+      <div className="fh-mk-wide fh-blog-topic">
+        <div>
+          <h2 className="fh-section fh-semibold fh-text">{section.label}</h2>
           <Link to={section.tagHref} className="fh-blog-link-5 fh-hover-group fh-nowrap fh-copy">
             See all <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
           </Link>
         </div>
-        <div className="fh-blog-grid-2">
-          {posts.map((post) => (
-            <BlogPostCard key={post.slug} post={post} />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function BlogLatestStrip({ posts }: { posts: BlogPostSummary[] }) {
-  return (
-    <section className="fh-blog-band-3">
-      <div className="fh-mk-wide">
-        <p className="fh-mono fh-copy fh-quiet fh-caps-wide">Latest</p>
-        <div className="fh-blog-grid-3">
-          {posts.map((post) => (
-            <BlogPostCard key={post.slug} post={post} />
-          ))}
-        </div>
+        <BlogPostRows posts={posts} />
       </div>
     </section>
   );

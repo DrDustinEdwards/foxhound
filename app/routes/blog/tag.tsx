@@ -1,6 +1,6 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { plural } from "@drdustinedwards/site-helpers/text";
-import { BlogPostCard } from "~/components/blog/blog-post-card";
+import { BlogPostRows } from "~/components/blog/blog-post-card";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { labelForTag } from "~/lib/blog/tags";
@@ -61,11 +61,7 @@ export default function BlogTagPage({ loaderData }: Route.ComponentProps) {
         {posts.length === 0 ? (
           <p className="fh-body fh-soft">No articles tagged {label} yet.</p>
         ) : (
-          <div className="fh-tag-grid">
-            {posts.map((post) => (
-              <BlogPostCard key={post.id} post={post} level={2} />
-            ))}
-          </div>
+          <BlogPostRows posts={posts} level={2} />
         )}
       </div>
     </div>
