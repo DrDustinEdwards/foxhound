@@ -63,7 +63,7 @@ export const policy = privacyPolicy({
       id: "evidence-extension",
       title: "The Foxhound Dispute Evidence extension",
       blocks: [
-        "The Foxhound Dispute Evidence extension for Chrome takes a picture of the page you are on when you click its icon or press its shortcut. It reads no other page.",
+        "The Foxhound Dispute Evidence extension for Chrome takes a picture of the page you are on when you click its icon or press its shortcut. It reads no other page. The picture shows what is on that page, which can include an email or a chat with a customer.",
         "It keeps the picture until you remove it, and saving replaces it with the version you cropped and covered. It also keeps the page title, the page address without the part after a question mark or a number sign, the time, and your note. For a dispute you open from Foxhound, it keeps the customer name, amount, reason, and deadline. For a dispute you add yourself, it keeps the reason and the name you type.",
         "All of this stays in Chrome on your computer. Foxhound receives a file only when you add it to a dispute. The extension keeps that file until Foxhound has it. From then on it is dispute evidence, and this page says how long Foxhound keeps it.",
         "“Remove” deletes a picture from your computer, even after Foxhound has the file. “Remove dispute” deletes a dispute with its pictures and files from your computer. Neither one removes a file from Foxhound. Removing the extension deletes everything it kept.",
