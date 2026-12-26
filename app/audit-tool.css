@@ -1,19 +1,5 @@
 /* The parts only the free audit's pages (/audit, its connect step and results) use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-audit-covers {
-    display: grid;
-    gap: var(--space-6);
-    margin: 0;
-    padding: 0;
-  }
-  /* A name beside its line from 48rem; the name over it below. */
-  @media (width >= 48rem) {
-    .fh-audit-covers > li {
-      display: grid;
-      grid-template-columns: 16rem minmax(0, 44rem);
-      gap: var(--space-7);
-    }
-  }
   .fh-audit-figures {
     border-top: 0;
     border-bottom: var(--line-w) solid var(--line);

@@ -7,7 +7,7 @@ import { BADGE_PILL } from "~/lib/recovery/labels";
 import { Faq } from "capsomer/react/faq";
 import "capsomer/disclosure.css";
 import "capsomer/faq.css";
-import { CARD, CARD_MD } from "~/components/marketing-card";
+import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { redirect } from "react-router";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -96,18 +96,14 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
           ) : null}
         </section>
 
-        <section className={`fh-mb-7-5 ${CARD_MD}`}>
-          <div className="cap-panel-body">
-            <div>
-              <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound recovers it</h2>
-              <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
-              <p className="fh-body fh-relaxed fh-soft">
-                <Link to="/blog/stripe-failed-payment-recovery">
-                  How Stripe failed payment recovery works
-                </Link>
-              </p>
-            </div>
-          </div>
+        <section className="fh-mb-7-5">
+          <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound recovers it</h2>
+          <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
+          <p className="fh-body fh-relaxed fh-soft">
+            <Link to="/blog/stripe-failed-payment-recovery">
+              How Stripe failed payment recovery works
+            </Link>
+          </p>
         </section>
 
         <section className="fh-mb-7-5">
@@ -139,22 +135,18 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
           </section>
         ) : null}
 
-        <div className={`${CARD} fh-center`}>
-          <div className="cap-panel-body">
-            <div>
-              <p className="fh-code-text fh-body fh-medium fh-text">
-                See what this looks like on your account
-              </p>
-              <p className="fh-mb-5-5 fh-small fh-soft">
-                The free audit shows what failed and why, which cards are expiring and where your
-                disputes stand, no signup required.
-              </p>
-              <ButtonLink to="/audit" variant="primary">
-                Run your free audit
-              </ButtonLink>
-            </div>
-          </div>
-        </div>
+        <section className="fh-code-close">
+          <h2 className="fh-code-title fh-title fh-medium fh-text">
+            See the declines in your Stripe account
+          </h2>
+          <p className="fh-mb-5-5 fh-body fh-relaxed fh-soft">
+            The free audit shows what failed in your last {AUDIT_LOOKBACK_DAYS} days. It needs no
+            Foxhound account.
+          </p>
+          <ButtonLink to="/audit" variant="primary">
+            See my numbers
+          </ButtonLink>
+        </section>
       </div>
     </div>
   );

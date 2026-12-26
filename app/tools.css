@@ -1,5 +1,25 @@
 /* The public tool pages. In the site layer, after the shared marketing parts. */
 @layer site {
+  /* A tool: what you type, then what it makes. Side by side from 64rem, so the result shows as you type. */
+  .fh-tool {
+    display: grid;
+    gap: var(--space-8);
+  }
+  @media (width >= 64rem) {
+    .fh-tool {
+      grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+      gap: var(--space-9);
+      align-items: start;
+    }
+  }
+  .fh-tool-notes {
+    display: grid;
+    gap: var(--space-7);
+    max-width: 44rem;
+    margin-top: var(--space-9);
+    border-top: var(--line-w) solid var(--line);
+    padding-top: var(--space-8);
+  }
   .fh-tool-statement-row {
     display: flex;
     justify-content: space-between;

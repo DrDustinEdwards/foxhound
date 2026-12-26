@@ -67,7 +67,7 @@ export default function AuditPage() {
       <section className="fh-product-band-2">
         <div className="fh-mk-wrap">
           <SectionHeading>What the audit covers</SectionHeading>
-          <ul role="list" className="fh-audit-covers">
+          <ul role="list" className="fh-name-rows">
             {COVERS.map(([title, desc]) => (
               <li key={title}>
                 <div className="fh-mb-2 fh-body fh-medium fh-text">{title}</div>

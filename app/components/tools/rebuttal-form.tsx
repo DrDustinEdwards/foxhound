@@ -71,8 +71,7 @@ export function RebuttalForm() {
   return (
     <form
       data-island="rebuttal-letter"
-      className="cap-stack"
-      data-gap="6"
+      className="fh-tool"
       onInput={(event) => {
         const form = event.currentTarget;
         const next = letterInputFromForm(new FormData(form));
@@ -85,69 +84,72 @@ export function RebuttalForm() {
       }}
       onSubmit={(event) => event.preventDefault()}
     >
-      <SelectField
-        idPrefix="rebuttal"
-        name="reason"
-        label="Dispute reason"
-        defaultValue={EMPTY_LETTER_INPUT.reason}
-        options={REBUTTAL_REASONS.map((id) => ({ value: id, label: REBUTTAL_REASON_LABEL[id] }))}
-      />
-      <div className="fh-mk-grid-2">
-        <TextField
-          name="company"
-          label="Company name"
-          placeholder="Acme"
-          autoComplete="organization"
+      <div className="fh-tool-in cap-stack" data-gap="6">
+        <SelectField
+          idPrefix="rebuttal"
+          name="reason"
+          label="Dispute reason"
+          defaultValue={EMPTY_LETTER_INPUT.reason}
+          options={REBUTTAL_REASONS.map((id) => ({ value: id, label: REBUTTAL_REASON_LABEL[id] }))}
         />
-        <TextField name="product" label="Product" placeholder="Pro plan" />
-        <TextField
-          name="customer"
-          label="Customer name"
-          placeholder="Jane Bird"
-          autoComplete="name"
-        />
-        <TextField name="amount" label="Amount" placeholder="$49.00" />
-        <TextField name="chargeDate" label="Charge date" placeholder="March 15, 2026" />
-        <TextField name="reference" label="Invoice or subscription id" placeholder="in_123" />
-      </div>
-      {extraControls(shown, input.reason)}
-
-      <div className="cap-stack" data-gap="3">
-        <div className="cap-cluster" data-align="center" data-gap="4">
-          <h2 className="fh-subhead fh-medium fh-text">Letter</h2>
-          <CopyButton
-            size="sm"
-            text={result.letter}
-            {...{ command: "--copy", commandfor: LETTER_ID }}
-          >
-            Copy letter
-          </CopyButton>
+        <div className="fh-mk-grid-2">
+          <TextField
+            name="company"
+            label="Company name"
+            placeholder="Acme"
+            autoComplete="organization"
+          />
+          <TextField name="product" label="Product" placeholder="Pro plan" />
+          <TextField
+            name="customer"
+            label="Customer name"
+            placeholder="Jane Bird"
+            autoComplete="name"
+          />
+          <TextField name="amount" label="Amount" placeholder="$49.00" />
+          <TextField name="chargeDate" label="Charge date" placeholder="March 15, 2026" />
+          <TextField name="reference" label="Invoice or subscription id" placeholder="in_123" />
         </div>
-        <pre
-          id={LETTER_ID}
-          data-out="letter"
-          className="fh-tool-output fh-body fh-text"
-          role="status"
-        >
-          {result.letter}
-        </pre>
-        <p className="fh-small fh-soft">
-          This is not legal advice, it does not predict the result, and submitting it in the
-          Dashboard files the response. Stripe sends every evidence field you include. Brackets are
-          blanks: replace them with records you have, or leave them out.
-        </p>
+        {extraControls(shown, input.reason)}
       </div>
+      <div className="fh-tool-out cap-stack" data-gap="6">
+        <div className="cap-stack" data-gap="3">
+          <div className="cap-cluster" data-align="center" data-gap="4">
+            <h2 className="fh-subhead fh-medium fh-text">Letter</h2>
+            <CopyButton
+              size="sm"
+              text={result.letter}
+              {...{ command: "--copy", commandfor: LETTER_ID }}
+            >
+              Copy letter
+            </CopyButton>
+          </div>
+          <pre
+            id={LETTER_ID}
+            data-out="letter"
+            className="fh-tool-output fh-body fh-text"
+            role="status"
+          >
+            {result.letter}
+          </pre>
+          <p className="fh-small fh-soft">
+            This is not legal advice, it does not predict the result, and submitting it in the
+            Dashboard files the response. Stripe sends every evidence field you include. Brackets
+            are blanks: replace them with records you have, or leave them out.
+          </p>
+        </div>
 
-      <div>
-        <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe evidence fields</h2>
-        <ul data-out="evidence" className="fh-contact-list" role="status">
-          {result.evidence.map((item) => (
-            <li key={item.field}>
-              <code className="fh-mono">{item.field}</code>
-              {item.kind === "file" ? " (file)" : ""} {item.hint}
-            </li>
-          ))}
-        </ul>
+        <div>
+          <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe evidence fields</h2>
+          <ul data-out="evidence" className="fh-contact-list" role="status">
+            {result.evidence.map((item) => (
+              <li key={item.field}>
+                <code className="fh-mono">{item.field}</code>
+                {item.kind === "file" ? " (file)" : ""} {item.hint}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </form>
   );

@@ -7,8 +7,6 @@ import "capsomer/panel.css";
 import "capsomer/field.css";
 
 import { BADGE_PILL } from "~/lib/recovery/labels";
-import { CARD_SM } from "~/components/marketing-card";
-import { Arrow } from "~/components/home-parts";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { ToolReading } from "~/components/tools/tool-parts";
 import {
@@ -80,7 +78,7 @@ export default function DeclineCodesIndex() {
     <div>
       <MarketingPageHeader
         title="Stripe decline code library"
-        subtext="Search by the Stripe code or a phrase. Underscores and hyphens both match. Foxhound uses each code's category to decide whether it retries or emails."
+        subtext="Search by the Stripe code or a phrase. Each group shows what Foxhound does with that kind of decline."
       />
 
       {/* Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
@@ -132,27 +130,18 @@ export default function DeclineCodesIndex() {
                   {CATEGORY_STATUS_LABEL[group.category]}
                 </Pill>
               </div>
-              <div className="fh-mk-cards-3">
+              <div className="fh-codes-list">
                 {group.codes.map((code) => (
                   <Link
                     key={code.code}
                     to={declineCodePath(code.code)}
-                    className={CARD_SM}
+                    className="fh-codes-link"
                     data-search={haystack(code)}
                     data-code={code.code}
                     hidden={!declineQueryMatches(haystack(code), query)}
                   >
-                    <div className="cap-panel-body">
-                      <div>
-                        <div className="fh-codes-block fh-mono fh-small fh-medium fh-text">
-                          {code.displayName}
-                        </div>
-                        <div className="fh-mb-4 fh-mono fh-tiny fh-quiet">{code.code}</div>
-                        <div className="fh-small fh-brand">
-                          Read more <Arrow />
-                        </div>
-                      </div>
-                    </div>
+                    <span className="fh-body fh-medium fh-text">{code.displayName}</span>
+                    <span className="fh-mono fh-tiny fh-quiet">{code.code}</span>
                   </Link>
                 ))}
               </div>

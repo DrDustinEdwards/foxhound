@@ -21,7 +21,7 @@ export const PUBLIC_TOOLS: PublicTool[] = [
     nav: "Statement descriptor",
     heading: "Statement descriptor checker",
     description:
-      "Check a statement descriptor, prefix, and suffix against Stripe's rules, and preview the card line.",
+      "Check a statement descriptor against the Stripe rules. See the line a customer reads on a card statement.",
   },
   {
     path: "/tools/chargeback-rebuttal-letter",
@@ -29,23 +29,21 @@ export const PUBLIC_TOOLS: PublicTool[] = [
     nav: "Rebuttal letter",
     heading: "Chargeback rebuttal letter",
     description:
-      "Pick a Stripe dispute reason, fill in a few fields, and copy a letter plus the evidence fields to fill.",
+      "Pick a Stripe dispute reason and fill in a few fields. Copy the letter and the list of evidence to attach.",
   },
   {
     path: "/tools/dunning-email-sequence",
     title: "Dunning Email Sequence Generator",
     nav: "Dunning emails",
     heading: "Dunning email sequence",
-    description:
-      "Draft a short email sequence for a decline category and a tone. The days match Foxhound's schedule.",
+    description: "Draft the emails for one kind of decline. The days match the Foxhound schedule.",
   },
   {
     path: "/decline-codes",
     title: "Stripe Decline Code Library",
     nav: "Decline code search",
     heading: "Decline code search",
-    description:
-      "Search the Stripe decline code library by the API code or a phrase. Underscores and hyphens both match.",
+    description: "Search every Stripe decline code by the code or a phrase.",
   },
 ];
 

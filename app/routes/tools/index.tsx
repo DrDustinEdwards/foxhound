@@ -8,7 +8,6 @@ import { toolsItemListJsonLd } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 
-import "capsomer/panel.css";
 import "~/site-header.css";
 import "~/products.css";
 
@@ -46,26 +45,21 @@ export default function ToolsIndexPage() {
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
         title="Free Stripe tools"
-        subtext="Tools for statement descriptors, dispute letters, dunning emails, and decline codes. They run in the browser."
+        subtext="Each tool runs in your browser. No account is needed."
       />
-      <div className="fh-mk-body">
-        <div className="fh-mk-cards-2">
+      <div className="fh-mk-body fh-mk-body-wide">
+        <ul className="fh-name-rows">
           {PUBLIC_TOOLS.map((tool) => (
-            <Link key={tool.path} to={tool.path} className="fh-mk-card cap-panel fh-hover-group">
-              <div className="cap-panel-body">
-                <div>
-                  <div className="fh-products-block fh-item-title fh-medium fh-text">
-                    {tool.heading}
-                  </div>
-                  <div className="fh-mb-4 fh-small fh-relaxed fh-soft">{tool.description}</div>
-                  <div className="fh-small fh-brand">
-                    Open <Arrow />
-                  </div>
-                </div>
-              </div>
-            </Link>
+            <li key={tool.path}>
+              <h2 className="fh-item-title fh-medium">
+                <Link to={tool.path}>
+                  {tool.heading} <Arrow />
+                </Link>
+              </h2>
+              <p className="fh-body fh-relaxed fh-soft">{tool.description}</p>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </div>
   );
