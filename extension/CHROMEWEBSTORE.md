@@ -4,7 +4,7 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 
 ## Store listing
 
-- **Name:** Foxhound: Dispute Evidence, Chargeback Letters, and Decline Codes. Stripe does not allow its name in the name of another product (stripe.com/legal/marks). The summary and the description may say what the extension works with.
+- **Name:** Foxhound. The summary and the description carry the words people search for. Stripe does not allow its name in the name of another product (stripe.com/legal/marks).
 - **Category:** Tools
 - **Language:** English (United States)
 - **Summary:** Capture pages as evidence for a Stripe dispute, write the cover letter, and look up Stripe decline codes.

@@ -1,7 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Foxhound: Dispute Evidence, Chargeback Letters, and Decline Codes",
-  "short_name": "Foxhound",
+  "name": "Foxhound",
   "version": "1.0.0",
   "description": "Capture pages as evidence for a Stripe dispute, write the cover letter, and look up Stripe decline codes.",
   "minimum_chrome_version": "116",
