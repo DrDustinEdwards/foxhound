@@ -4,6 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "~/db";
 import { changedRows, disputeApprovals, disputeEvidence, disputes } from "~/db";
 import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
+import { captureDispute } from "~/lib/disputes/capture-link";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 import {
   EVIDENCE_FILE_FIELD,
@@ -137,10 +138,32 @@ async function findFileRow(
   return row;
 }
 
-/** The bytes the dispute's files take of Stripe's limit. */
-export async function evidenceBytes(bucket: Pick<EvidenceBucket, "head">, keys: string[]) {
-  const sizes = await Promise.all(keys.map(async (key) => (await bucket.head(key))?.size ?? 0));
+/** The bytes the files among a dispute's evidence rows take of Stripe's limit. */
+export async function evidenceBytes(
+  bucket: Pick<EvidenceBucket, "head"> | undefined,
+  rows: Pick<typeof disputeEvidence.$inferSelect, "fieldName" | "fieldValue">[],
+) {
+  const sizes = await Promise.all(
+    rows
+      .filter((r) => r.fieldName === EVIDENCE_FILE_FIELD)
+      .map(async (r) => (await bucket?.head(r.fieldValue))?.size ?? 0),
+  );
   return sizes.reduce((sum, n) => sum + n, 0);
+}
+
+/** What the dispute page's "Capture evidence" needs, or null while the extension is not in the store. */
+export async function captureOf(
+  env: Pick<Env, "CAPTURE_EXTENSION_ID" | "EVIDENCE">,
+  detail: {
+    dispute: Parameters<typeof captureDispute>[0];
+    evidence: Parameters<typeof evidenceBytes>[1];
+  },
+) {
+  if (!env.CAPTURE_EXTENSION_ID) return null;
+  return {
+    extensionId: env.CAPTURE_EXTENSION_ID,
+    dispute: captureDispute(detail.dispute, await evidenceBytes(env.EVIDENCE, detail.evidence)),
+  };
 }
 
 export interface UploadEvidenceFileInput {
@@ -168,7 +191,7 @@ export async function uploadEvidenceFile(
   if (!isEvidenceFileKind(kind)) return "file_kind_required";
 
   const held = await db
-    .select({ key: disputeEvidence.fieldValue })
+    .select({ fieldName: disputeEvidence.fieldName, fieldValue: disputeEvidence.fieldValue })
     .from(disputeEvidence)
     .where(fileRowsOf(input.accountId, input.disputeId));
   // A file Stripe already holds takes its kind too.
@@ -179,17 +202,14 @@ export async function uploadEvidenceFile(
     eq(disputeEvidence.fieldName, kind),
   );
   if (
-    held.some((r) => evidenceFileKind(r.key) === kind) ||
+    held.some((r) => evidenceFileKind(r.fieldValue) === kind) ||
     (await db.select({ id: disputeEvidence.id }).from(disputeEvidence).where(atStripe)).length > 0
   )
     return "file_kind_taken";
 
   // Two uploads at once can both pass this; the submission checks the total again.
-  const used = await evidenceBytes(
-    bucket,
-    held.map((r) => r.key),
-  );
-  if (used + file.size > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES) return "file_too_large";
+  if ((await evidenceBytes(bucket, held)) + file.size > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)
+    return "file_too_large";
 
   const key = evidenceObjectKey(
     input.accountId,
