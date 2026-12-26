@@ -17,7 +17,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       'Stripe blocked this payment because its fraud checks flagged it. Stripe says "the payment was declined because Stripe suspects that it\'s fraudulent." The block comes from Stripe Radar and not from the issuing bank. The card may be valid and the cardholder may be the real owner. Something about the attempt tripped a rule. A mismatched billing address or a card-testing pattern can do that.',
     whyItHappens:
-      "A SaaS business usually sees `fraudulent` in two places. The first is signup. Someone tests a stolen card number against your checkout page. The second is a renewal on an older account. A compromised card was used at signup and the fraud signal became clear later. Recurring billing without three-D Secure at signup lets fraudsters validate stolen cards cheaply.",
+      "A SaaS business usually sees `fraudulent` in two places. The first is signup. Someone tests a stolen card number against your checkout page. The second is a renewal on an older account. A compromised card was used at signup and the fraud signal became clear later. Recurring billing without 3D Secure at signup lets fraudsters validate stolen cards cheaply.",
     howToFix:
       "No. The block comes from the Stripe risk assessment and not from a temporary problem at the bank. Repeated retries can hurt the standing of your account with Stripe. Do not retry automatically and do not email the customer automatically. A fraudster who created the account would get that email. Check the account age and the billing name. Check for other declined cards and unusual usage. A person can ask an established customer to pay again through a hosted payment page. Lock the account and stop billing when the signals look bad.",
     faqs: [
@@ -273,7 +273,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   do_not_try_again: {
     guide: "stripe-do-not-try-again",
     meaning:
-      'The card network attached an instruction to this decline that says not to try the charge again. Stripe defines the code as "the card was declined for an unknown reason." The network does not disclose the exact reason to you. Treat the decline as permanent.',
+      'The card network attached an instruction to this decline that says not to try the charge again. Stripe defines the code as "the card was declined for an unknown reason." Stripe marks this code as deprecated. The network does not disclose the exact reason to you. Treat the decline as permanent.',
     whyItHappens:
       "The specific cause behind this code is not shown. On recurring billing it typically appears on a renewal. The network has decided that further attempts on this card and transaction should stop. The reasons are internal to its own risk or compliance systems.",
     howToFix:

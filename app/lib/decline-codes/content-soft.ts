@@ -6,9 +6,9 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`insufficient_funds` means the available balance or credit limit was lower than the charge amount when Stripe attempted it. The card is valid and the account is real. The customer generally intends to pay. It is a soft decline and one of the most reliably retryable codes.",
     whyItHappens:
-      "For subscriptions this code is almost always a timing mismatch. Recurring billing fires on a fixed date set at signup. Customer income arrives on its own schedule. Many US employees on biweekly pay are paid on the 1st and 15th or on Fridays. Employees paid monthly usually see a deposit around month end. A renewal that lands a day or two before payday can fail even though the money arrives 48 hours later.",
+      "For subscriptions this code is almost always a timing mismatch. Recurring billing fires on a fixed date set at signup. Customer income arrives on its own schedule. Many US employees are paid on the 1st and 15th or on Fridays. Employees paid monthly usually see a deposit around month end. A renewal that lands a day or two before payday can fail even though the money arrives 48 hours later.",
     howToFix:
-      "Yes. Better timing is often all it takes. A charge that fails on the 3rd often clears on the 5th or after the next payday. A retry on the same day is unlikely to work because the balance has not changed. Retry a few days later near the 1st or the 15th. A Friday also works. Do not email the customer on the first failure. Save outreach for charges that retries cannot recover.",
+      "Yes. Better timing is often all it takes. A charge that fails on the 3rd often clears on the 5th or after the next payday. A retry near the 1st, the 15th, or a Friday has the best chance. Retry before you email the customer.",
     faqs: [
       {
         question: "Does `insufficient_funds` mean the customer cannot afford the subscription?",
@@ -60,7 +60,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
         question:
           "Why do subscription charges hit `do_not_honor` more than a one-time purchase would?",
         answer:
-          "Overnight batch billing runs look different to automated bank fraud screening than a single purchase the customer starts. So do recurring charges stacked across several merchants.",
+          "Overnight batch billing runs look different to automated bank fraud screening than a single purchase the customer starts. Recurring charges stacked across several merchants look different too.",
       },
       {
         question: "Should the retry happen right after the decline?",
@@ -117,7 +117,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`card_declined` means the card was declined and no more specific reason code came back. It is a soft decline. Stripe sometimes returns a Radar risk_level in the raw event data alongside it. That risk_level is separate metadata and not part of the decline code. `generic_decline` is the broader unknown-reason label and includes declines made by Stripe Radar or Adaptive Acceptance. Treat both codes the same way.",
     whyItHappens:
-      "Recurring billing sees this code more often than one-time checkout. Automated bank fraud screening treats scheduled charges differently from charges the customer starts. A charge at an odd hour in a batch billing run is more likely to be flagged. So is a charge that closely follows other charges on the same card. The code cannot tell you whether the cause was fraud screening or a limit.",
+      "Recurring billing sees this code more often than one-time checkout. Automated bank fraud screening treats scheduled charges differently from charges the customer starts. A charge at an odd hour in a batch billing run is more likely to be flagged. A charge that closely follows other charges on the same card is too. The code cannot tell you whether the cause was fraud screening or a limit.",
     howToFix:
       "Yes. The safe assumption is a temporary cause such as a momentary risk flag or a limit. An immediate retry rarely helps because the condition is usually unchanged seconds later. Retry on a delay and watch card network retry caps. Do not build retry logic that assumes a specific cause. Give at least one spaced retry a chance before you email the customer.",
     faqs: [
@@ -144,7 +144,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "How quickly does Foxhound try again after this code?",
         answer:
-          "Retries run automatically in the background on a spaced schedule. The customer hears from the merchant only if that schedule finishes without a successful charge.",
+          "Retries run automatically in the background on a spaced schedule. Emails follow when a retry fails.",
       },
     ],
   },

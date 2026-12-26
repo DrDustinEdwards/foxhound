@@ -44,7 +44,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`card_error` means an error occurred while processing the card. The fault happens while the card is read or validated. The issuing bank did not decide to reject the charge. The transaction failed before it reached that decision.",
     whyItHappens:
-      "The usual cause is a malformed or incomplete response from the card network during the card read. A timing gap in that step can also cause it. So can a short fault at the issuer while it validates the card details. The cause is close to `processing_error` but limited to the card reading and validation step. It says nothing about the customer balance or standing.",
+      "The usual cause is a malformed or incomplete response from the card network during the card read. A timing gap in that step can also cause it. A short fault at the issuer is another cause. The cause is close to `processing_error` but limited to the card reading and validation step. It says nothing about the customer balance or standing.",
     howToFix:
       "Yes. A retry after a short delay resolves most cases without involving the customer. A first retry within a few hours catches most of these faults. Some charges keep failing with this code across several spaced attempts. Stop retrying those and ask the customer to enter the card again. The stored card record may be corrupted.",
     faqs: [
@@ -80,7 +80,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`issuer_not_available` means Stripe could not reach the card issuer. The payment could not be authorized. The bank did not say no. The bank did not respond at all.",
     whyItHappens:
-      "The problem is availability at the issuer. Bank maintenance windows and outages can leave the request unanswered. So can connectivity issues on the authorization network. A healthy card with enough balance can fail a renewal because the bank was unreachable at that moment. The code says nothing about the cardholder balance or intent.",
+      "The problem is availability at the issuer. A bank maintenance window or an outage can leave the request unanswered. A connection problem on the authorization network does the same. A healthy card with enough balance can fail a renewal because the bank was unreachable at that moment. The code says nothing about the cardholder balance or intent.",
     howToFix:
       "Yes. The same charge typically goes through once the issuer is reachable again. Retry first a few hours later to catch short outages. Retry again about 24 hours later to catch longer maintenance windows. Do not contact the customer before the retries have run.",
     faqs: [
@@ -114,7 +114,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   try_again_later: {
     meaning:
-      "`try_again_later` means the card was declined for an unknown reason. The bank gave no specific reason such as insufficient funds or fraud. In practice it works as a temporary block. It is not a final verdict on the card.",
+      "`try_again_later` means the card was declined for an unknown reason. Stripe marks this code as deprecated. The bank gave no specific reason such as insufficient funds or fraud. In practice it works as a temporary block. It is not a final verdict on the card.",
     whyItHappens:
       "The code often appears when the issuer system had a momentary problem authorizing the request. An internal check may have timed out. A risk scoring step may have returned an inconclusive result. A temporary hold may have been in place for reasons unrelated to the cardholder balance. Treat it the same as `processing_error`.",
     howToFix:
@@ -192,7 +192,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "Some prepaid cards are issued only for one-time purchases at the point of sale. Some cards issued outside your primary market carry network restrictions that block subscription charges. Some issuing banks configure a card product to refuse recurring charges. The cause is a limit of the card and not a bank outage. Foxhound does not file it with the technical network declines.",
     howToFix:
-      "Rarely. Stripe guidance for this code is that the customer should use a different card. A retry asks the same card to do something it is not set up to do. Foxhound sends no silent retry for this code and goes straight to customer outreach. Tell the customer that the card does not support recurring charges and ask for a different card.",
+      "Rarely. Stripe says the customer needs to contact the card issuer to make sure the card can be used for this type of purchase. A retry asks the same card to do something it is not set up to do. Foxhound sends no silent retry for this code and goes straight to customer outreach. Tell the customer that the card does not support recurring charges and ask for a different card.",
     faqs: [
       {
         question: "Why would a working credit card get declined with `card_not_supported`?",

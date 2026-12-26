@@ -6,7 +6,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`card_velocity_exceeded` means the customer went over a limit on the card. The limit can be the balance or the credit limit. It can also be the transaction amount limit. Stripe says the customer needs to contact the card issuer for more information. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry and sends a card update email.",
     whyItHappens:
-      "A renewal charges on a fixed date. The card may not have room that day. A customer near the credit limit can get this decline on a valid card. So can a customer with several recurring charges on the same card at once. A large charge such as an annual plan is more likely to exceed a transaction amount limit than a small monthly charge.",
+      "A renewal charges on a fixed date. The card may not have room that day. A customer near the credit limit can get this decline on a valid card. Several recurring charges on the same card at once can also cause it. A large charge such as an annual plan is more likely to exceed a transaction amount limit than a small monthly charge.",
     howToFix:
       "Sometimes. Stripe does not list this code as a hard decline. Smart Retries retries it up to 8 times within 2 weeks on the default setting. A retry can work if the customer pays down the balance. A retry cannot work if the charge is bigger than the card allows. Ask the customer to contact the bank about the limit or to use a different card if the retries do not recover the payment. Link the customer to your payment update page.",
     faqs: [
@@ -43,7 +43,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       '`incorrect_cvc` means the CVC or CVV security code submitted with the charge does not match the code the issuing bank has on file. Stripe defines it as "The CVC number is incorrect." The card is fine. The account is in good standing.',
     whyItHappens:
-      "Stripe passes the card security code to the issuing bank with each charge. The charge fails if the code does not match. Visa and Mastercard typically use three digits on the back. American Express uses four digits on the front. On subscriptions this usually happens after a customer updates the card and mistypes the code.",
+      "The issuing bank checks the security code when the customer enters a card. The charge fails if the code does not match. Visa and Mastercard typically use three digits on the back. American Express uses four digits on the front. On subscriptions this usually happens after a customer updates the card and mistypes the code.",
     howToFix:
       "No. The same wrong CVC produces the same decline every time. The issuing bank will not authorize a charge with a code that does not match its records. Foxhound has no named rule for `incorrect_cvc`. It runs no automatic retry and sends a card update email. Ask the customer to confirm the card details.",
     faqs: [
@@ -78,7 +78,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   invalid_cvc: {
     meaning:
-      '`invalid_cvc` means the security code submitted with the charge failed validation at the issuing bank. Stripe defines it as "The CVC number is incorrect." Stripe applies this code and `incorrect_cvc` in slightly different contexts. For recovery they mean the same thing. The code the customer entered did not check out.',
+      '`invalid_cvc` means the security code on the card did not check out. Stripe defines it as "The CVC number is incorrect." Stripe applies this code and `incorrect_cvc` in slightly different contexts. For recovery they mean the same thing. The code the customer entered did not check out.',
     whyItHappens:
       "This usually happens around a payment details update. The customer re-enters a card after a failed payment or switches to a different card. The security code gets typed wrong. The account and the card standing are not in question.",
     howToFix:
@@ -153,7 +153,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       '`invalid_number` means the card number submitted with the charge failed basic format or checksum validation. Stripe defines it as "The card number is incorrect." In practice it means the same as `incorrect_number`. Stripe may show one or the other depending on where validation rejects the number.',
     whyItHappens:
-      "This decline clusters around manual card entry. That includes signup and a payment method update after a failed charge. One mistyped digit can make the number fail the Stripe format check. So can an extra or missing digit. The number fails before the transaction reaches the issuing bank.",
+      "This decline clusters around manual card entry. That includes signup and a payment method update after a failed charge. A mistyped, extra, or missing digit makes the number fail the Stripe format check. The number fails before the transaction reaches the issuing bank.",
     howToFix:
       "No. The same malformed number fails every time. The customer must submit a correct number. Foxhound has no named rule for `invalid_number`. It runs no automatic retry and sends a card update email. Send the customer to the payment update page to re-enter the card number.",
     faqs: [
@@ -227,7 +227,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "This happens most often when a business changes its billing currency or expands into a new region. It also happens when the card comes from a country with a different currency than the subscription. A reissued card can support fewer currencies than the original card. The card may be valid and funded.",
     howToFix:
-      "No, not in the same currency. The same charge in the same currency on the same card fails every time. Offer a currency the card supports if your billing system supports multiple settlement currencies. Otherwise ask the customer for a different card that supports your billing currency. Flag a cluster of this code to a person on your team. A cluster can mean you bill in the wrong currency for a market.",
+      "No, not in the same currency. The same charge in the same currency on the same card fails every time. Offer a currency the card supports if your billing system can charge in more than one currency. Otherwise ask the customer for a different card that supports your billing currency. Flag a cluster of this code to a person on your team. A cluster can mean you bill in the wrong currency for a market.",
     faqs: [
       {
         question: "Does `currency_not_supported` mean the card is out of money?",
@@ -242,7 +242,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "What is the fix?",
         answer:
-          "Bill the customer in a currency the card supports if your system allows multiple settlement currencies. Otherwise ask for a different card that supports your billing currency.",
+          "Bill the customer in a currency the card supports if your system can charge in more than one currency. Otherwise ask for a different card that supports your billing currency.",
       },
       {
         question: "Does Foxhound retry this code automatically today?",
@@ -296,7 +296,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   duplicate_transaction: {
     meaning:
-      'Stripe declined this payment because it looks like a duplicate. Stripe defines it as "a transaction with identical amount and credit card information was submitted very recently." Card networks and issuing banks use duplicate detection to prevent accidental double charges. The cause is most often in your integration and not the customer card.',
+      'Stripe declined this payment because it looks like a duplicate. Stripe defines it as "a transaction with identical amount and card information was submitted very recently." Card networks and issuing banks use duplicate detection to prevent accidental double charges. The cause is most often in your integration and not the customer card.',
     whyItHappens:
       "For recurring billing `duplicate_transaction` usually points to the billing integration. A webhook can fire more than once for the same invoice and trigger two charge attempts. An automated retry can overlap with a manual retry from a support agent. Two processes can try to collect on the same invoice at the same time. The customer card is very likely fine.",
     howToFix:
