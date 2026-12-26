@@ -23,7 +23,7 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/run";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /audit/results/:id, a saved run. The page: the banner (when the run was taken, what the data reflects, Back to history, Run new audit), then the AI summary, Revenue leaking now, Disputes unmanaged when there is a dispute signal, and Business snapshot, fading in one after another. The sections are the live page's (app/components/audit/sections.tsx).
+// /audit/results/:id, a saved run. The page: the banner (when the run was taken, what the data reflects, Back to history, Run new audit), then the AI summary, Revenue leaking now, Disputes when there is a dispute signal, and Business snapshot, fading in one after another. The sections are the live page's (app/components/audit/sections.tsx).
 // PRIVATE: the run is read through getAuditRun, which pins the account in the predicate, so another account's id is a 404. "Copy link" opens only for members of the same account, so it is for sharing within a team.
 // THE LIVE FIGURES are failed payments in active recovery, the lifetime recovery rate, and the win rate on disputes Foxhound submitted, each read for this account now (app/lib/audit/live-figures.server.ts); every Foxhound account has Recovery and Disputes, so the calls to action are the signed-in ones.
 // EVERY FIGURE IS number OR null, NEVER COALESCED: `?? 0` would render a run whose disputes call failed as a merchant with no open disputes.

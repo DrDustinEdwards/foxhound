@@ -32,12 +32,14 @@ export function drawExpiringCardsTimeline(
   fit: ChartFit = {},
 ): string {
   const max = Math.max(...months.map((m) => m.count));
-  const series = months.some((m) => m.count !== max) ? [PEAK, OTHER] : [PEAK];
+  // Equal months have no peak to mark.
+  const peaked = months.some((m) => m.count !== max);
+  const series = peaked ? [PEAK, OTHER] : [OTHER];
   return barChart({
     title: "Cards expiring by month",
     data: months.map((m) => ({
       month: m.label,
-      kind: m.count === max ? PEAK : OTHER,
+      kind: peaked && m.count === max ? PEAK : OTHER,
       count: m.count,
     })),
     x: "month",
@@ -51,6 +53,7 @@ export function drawExpiringCardsTimeline(
     xLabel: null,
     yLabel: null,
     formatValue: (v) => String(v),
+    wholeNumbers: true,
     filterBy: "x",
     alt: expiringCardsAlt(months),
     hoverTitles: false,

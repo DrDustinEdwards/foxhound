@@ -208,6 +208,8 @@ describe("audit money figures, one line per currency", () => {
       renderRun(toAuditRunView(oneTimeRun(), null)),
       renderRun(await loadRun(id)),
     ]) {
+      // A decline category with no money has no row.
+      expect(html).not.toContain("Network errors");
       const block = oneTimeBlock(html);
       expect(block).toContain(">3 payments<");
       expect(block).toContain(">€90<");
@@ -219,6 +221,18 @@ describe("audit money figures, one line per currency", () => {
       expect(html).toContain("% of failed invoices and failed one-time payments are recovered.");
       expect(html).toMatch(/Recoverable estimate.*>€27<.*>\$480</s);
     }
+  });
+
+  it("the Card Updater line shows only when it has something to report", () => {
+    const view = toAuditRunView(withOneTime(ok([])), null);
+    const quiet = { eventsInWindow: 0, expiredCardDeclinesInWindow: 0, advisory: null };
+    const withUpdater = (cardUpdater: unknown) =>
+      renderRun({ ...view, cardUpdater } as AuditRunView);
+    expect(withUpdater(quiet)).not.toContain("Card Updater:");
+    expect(withUpdater({ ...quiet, eventsInWindow: 2 })).toContain(
+      "Card Updater: 2 cards auto-updated",
+    );
+    expect(withUpdater(null)).toContain("Card Updater: data unavailable");
   });
 
   it("an unread one-time read says so and leaves the estimate to the invoices, named as such", () => {

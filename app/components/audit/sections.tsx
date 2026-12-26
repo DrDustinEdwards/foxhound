@@ -28,7 +28,6 @@ import {
 } from "~/lib/audit/render";
 import type { MoneyTotals } from "~/lib/audit/types";
 import { drawExpiringCardsTimeline, expiringCardsMonths } from "~/lib/audit/timeline";
-import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import {
   AUDIT_RECOVERY_ESTIMATE_PCT,
   CAU_EVENT_RETENTION_DAYS,
@@ -67,7 +66,7 @@ export function AuditTruncationNote({ truncatedReads }: { truncatedReads: string
   );
 }
 
-/** The four breakdown rows, then the two categories Foxhound's classifier adds, each with its own row so the rows sum to the total. Typed on DeclineCategory, so a seventh category cannot be left out. */
+/** Only categories with money show. The four breakdown rows, then the two categories Foxhound's classifier adds, each with its own row so the rows sum to the total. Typed on DeclineCategory, so a seventh category cannot be left out. */
 const BREAKDOWN_ROWS: Record<DeclineCategory, string> = {
   soft: "Soft declines",
   expired: "Expired cards",
@@ -79,6 +78,15 @@ const BREAKDOWN_ROWS: Record<DeclineCategory, string> = {
 const BREAKDOWN_ORDER = Object.keys(BREAKDOWN_ROWS) as DeclineCategory[];
 
 function CardUpdaterRow({ cardUpdater }: { cardUpdater: AuditRunView["cardUpdater"] }) {
+  // Nothing updated and nothing declined is no finding, so the line is left out.
+  if (
+    cardUpdater !== null &&
+    !cardUpdater.advisory &&
+    cardUpdater.eventsInWindow === 0 &&
+    cardUpdater.expiredCardDeclinesInWindow === 0
+  ) {
+    return null;
+  }
   const days = CAU_EVENT_RETENTION_DAYS;
   const summary =
     cardUpdater === null
@@ -140,7 +148,7 @@ function FailedPayments({
       {children}
       {failed !== null && failed.count > 0 ? (
         <div className="fh-auditsec-block-8">
-          {BREAKDOWN_ORDER.map((key) => (
+          {BREAKDOWN_ORDER.filter((key) => anyAbove(failed.byCategory[key] ?? [])).map((key) => (
             <div key={key} className="fh-auditsec-row-2 fh-tiny">
               <span className="fh-quiet">{BREAKDOWN_ROWS[key]}</span>
               <span className="fh-nowrap fh-mono fh-soft">
@@ -152,25 +160,6 @@ function FailedPayments({
       ) : null}
     </>
   );
-}
-
-function RecoveryCta({ state }: { state: CtaState }) {
-  if (state === "unauthenticated") {
-    return (
-      <div className="cap-stack" data-gap="4">
-        <p className="fh-small fh-soft">
-          Recovery is free until we recover something. You pay {RECOVERY_FEE_PERCENT}% of what we
-          recover.
-        </p>
-        <div>
-          <ButtonLink to="/connect" variant="primary">
-            Connect Stripe to start
-          </ButtonLink>
-        </div>
-      </div>
-    );
-  }
-  return <ButtonLink to="/recovery/dashboard">View Recovery dashboard</ButtonLink>;
 }
 
 export function AuditRecoverySection({
@@ -205,7 +194,14 @@ export function AuditRecoverySection({
 
   return (
     <div className="fh-mb-5-5">
-      <Panel title="Revenue leaking now" footer={<RecoveryCta state={ctaState} />}>
+      <Panel
+        title="Revenue leaking now" // A signed-out visitor gets one next step at the foot of the page instead.
+        footer={
+          ctaState === "active" ? (
+            <ButtonLink to="/recovery/dashboard">View Recovery dashboard</ButtonLink>
+          ) : undefined
+        }
+      >
         {!anyData && !anyUnread ? (
           <NoneDetected />
         ) : (
@@ -307,7 +303,7 @@ function RecoverableEstimate({
 }
 
 /** The estimate's totals: the assumed share of each currency's failed payments. */
-function recoverableTotals(failed: MoneyTotals): MoneyTotals {
+export function recoverableTotals(failed: MoneyTotals): MoneyTotals {
   return failed.map((t) => ({
     currency: t.currency,
     cents: Math.round((t.cents * AUDIT_RECOVERY_ESTIMATE_PCT) / 100),

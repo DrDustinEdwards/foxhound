@@ -3,7 +3,6 @@ import { Panel } from "capsomer/react/panel";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { percent } from "capsomer/behavior/meter";
 import { anyAbove, formatTotals, type AuditRunView } from "~/lib/audit/render";
-import { DISPUTE_FEE_PERCENT, DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { Headline, StatRow, Unread, type CtaState } from "~/components/audit/section-parts";
 
 type Disputes = NonNullable<AuditRunView["disputes"]>;
@@ -23,25 +22,6 @@ export function showDisputesSection(run: AuditRunView): boolean {
   return run.disputes === null || hasDisputeSignal(run.disputes);
 }
 
-function DisputesCta({ state }: { state: CtaState }) {
-  if (state === "active") {
-    return <ButtonLink to="/disputes/dashboard">View Disputes dashboard</ButtonLink>;
-  }
-  return (
-    <div className="cap-stack" data-gap="4">
-      <p className="fh-small fh-soft">
-        Disputes is free until we win. You pay {DISPUTE_FEE_PERCENT}% of disputes we win, capped at{" "}
-        {DISPUTE_FEE_CAP_LABEL} per dispute.
-      </p>
-      <div>
-        <ButtonLink to="/connect" variant="primary">
-          Enable Disputes
-        </ButtonLink>
-      </div>
-    </div>
-  );
-}
-
 export function AuditDisputesSection({
   run,
   ctaState,
@@ -57,7 +37,14 @@ export function AuditDisputesSection({
   const data = run.disputes;
   return (
     <div className="fh-mb-5-5">
-      <Panel title="Disputes unmanaged" footer={<DisputesCta state={ctaState} />}>
+      <Panel
+        title="Disputes"
+        footer={
+          ctaState === "active" ? (
+            <ButtonLink to="/disputes/dashboard">View Disputes dashboard</ButtonLink>
+          ) : undefined
+        }
+      >
         {data === null ? (
           <Unread label="Disputes" />
         ) : (
@@ -89,16 +76,16 @@ function DisputeFigures({
         secondary={`${open.count} awaiting response`}
       />
       <StatRow
-        label="Accepted without fighting"
+        label="Lost without a response"
         primary={formatTotals(accepted.totals, cur)}
         secondary={
           accepted.count === 0
-            ? "No disputes forfeited by default"
+            ? "None"
             : `${plural(accepted.count, "dispute")} lost with no evidence submitted`
         }
       />
       <StatRow
-        label="Historical record"
+        label="Past disputes"
         primary={totalHistorical > 0 ? `${historical.won} won, ${historical.lost} lost` : "None"}
         secondary={winRatePct === null ? "No closed disputes yet" : `${winRatePct}% win rate`}
       />

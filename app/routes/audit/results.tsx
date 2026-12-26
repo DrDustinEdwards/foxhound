@@ -1,6 +1,7 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { redirect } from "react-router";
-import { ButtonLink } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
+import "capsomer/link.css";
 import { PageHead } from "capsomer/react/page-head";
 import { Time } from "capsomer/react/time";
 import { Panel } from "capsomer/react/panel";
@@ -13,12 +14,19 @@ import {
   AuditRecoverySection,
   AuditSummary,
   AuditTruncationNote,
+  recoverableTotals,
 } from "~/components/audit/sections";
 import { AuditDisputesSection, showDisputesSection } from "~/components/audit/disputes-section";
-import type { CtaState } from "~/components/audit/section-parts";
+import { Lines, type CtaState } from "~/components/audit/section-parts";
 import { getDb } from "~/db";
 import { saveAuditRun } from "~/lib/audit/persist.server";
-import { toAuditRunView } from "~/lib/audit/render";
+import {
+  anyAbove,
+  failedPaymentTotals,
+  formatTotals,
+  toAuditRunView,
+  type AuditRunView,
+} from "~/lib/audit/render";
 import { runFullAudit } from "~/lib/audit/run.server";
 import { getConnectedStripe } from "~/lib/stripe/client";
 import { getSession, resolveActiveMembership } from "~/lib/auth";
@@ -113,7 +121,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-function WhatsNext({ signedIn, notSaved }: { signedIn: boolean; notSaved: NotSavedReason | null }) {
+function WhatsNext({
+  signedIn,
+  notSaved,
+  heading,
+}: {
+  signedIn: boolean;
+  notSaved: NotSavedReason | null;
+  heading: string;
+}) {
   if (signedIn) {
     return (
       <Panel title="What's next">
@@ -131,25 +147,61 @@ function WhatsNext({ signedIn, notSaved }: { signedIn: boolean; notSaved: NotSav
     );
   }
 
-  // Signed out: the way on is /signup.
+  // Signed out: the way on is /signup, the page's one button.
   return (
-    <Panel title="What's next">
-      <div className="fh-center">
-        {/* The label wraps between its two sentences, never inside one. */}
-        <ButtonLink to="/signup" variant="primary" wrap>
-          <span className="fh-nowrap">Start recovering this revenue.</span>{" "}
-          <span className="fh-nowrap">Free until we do.</span>
+    <div className="cap-stack" data-gap="4">
+      <h2 className="fh-section fh-semibold fh-text">{heading}</h2>
+      <p className="fh-body fh-relaxed fh-soft">
+        Foxhound is free until it recovers a payment. You pay {RECOVERY_FEE_PERCENT}% of what it
+        recovers.
+      </p>
+      <div>
+        <ButtonLink to="/signup" variant="primary">
+          Create an account
         </ButtonLink>
-        <p className="fh-mt-3 fh-small fh-soft">
-          Install the Foxhound Stripe App and it runs automatically. You pay {RECOVERY_FEE_PERCENT}%
-          of what we recover. Nothing until then.
-        </p>
-        <p className="fh-mt-2 fh-tiny fh-quiet">
-          These results are from a {AUDIT_GRANT_MINUTES}-minute session. Create an account to save
-          them.
-        </p>
       </div>
-    </Panel>
+    </div>
+  );
+}
+
+/** The answer first: up to four figures from the run. A scope that was not read is left out, never shown as zero. */
+function TopFigures({ run }: { run: AuditRunView }) {
+  const cur = run.currency;
+  // Both kinds of failed payment were read, or the total would be part of one passed off as whole.
+  const allFailedRead = run.failedInvoices !== null && run.failedOneTimePayments !== null;
+  const failed = failedPaymentTotals(run);
+  const figures: [string, readonly string[]][] = [
+    ...(allFailedRead
+      ? ([
+          ["Failed payments", formatTotals(failed, cur)],
+          ["Estimated recoverable", formatTotals(recoverableTotals(failed), cur)],
+        ] as [string, readonly string[]][])
+      : []),
+    ...(run.disputes
+      ? ([["Open disputes", formatTotals(run.disputes.open.totals, cur)]] as [
+          string,
+          readonly string[],
+        ][])
+      : []),
+    ...(run.expiringCards
+      ? ([["On expiring cards", formatTotals(run.expiringCards.mrrAtRisk, cur)]] as [
+          string,
+          readonly string[],
+        ][])
+      : []),
+  ];
+  if (figures.length === 0) return null;
+  return (
+    <dl className="fh-facts fh-mb-6">
+      {figures.map(([label, lines]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>
+            <Lines lines={lines} />
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -161,19 +213,35 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
   return (
     <div className="fh-results-block fh-cap cap-page" data-cap-site="foxhound" data-family="amber">
       <div className="fh-mb-6">
-        <div className="fh-mb-3 fh-mono fh-tiny fh-quiet fh-caps-wide">
-          Stripe Account Diagnostic &middot; <Time at={run.runAt} tip />
-        </div>
-        <PageHead title={`Analyzed last ${run.lookbackDays} days of payment history`} />
+        <PageHead title={`Your last ${run.lookbackDays} days in Stripe`} />
+        <p className="fh-mt-3 fh-small fh-soft">
+          Run <Time at={run.runAt} tip />.
+          {signedIn ? null : (
+            <>
+              {" "}
+              These results last {AUDIT_GRANT_MINUTES} minutes.{" "}
+              <Link to="/signup">Create an account</Link> to save them.
+            </>
+          )}
+        </p>
       </div>
 
+      <TopFigures run={run} />
       <AuditSummary summary={run.summary} />
       <AuditTruncationNote truncatedReads={run.truncatedReads} />
       <AuditRecoverySection run={run} ctaState={ctaState} />
       {showDisputesSection(run) ? <AuditDisputesSection run={run} ctaState={ctaState} /> : null}
       <AuditHealthSection run={run} />
 
-      <WhatsNext signedIn={signedIn} notSaved={notSaved} />
+      <WhatsNext
+        signedIn={signedIn}
+        notSaved={notSaved}
+        heading={
+          anyAbove(failedPaymentTotals(run))
+            ? "Start recovering these payments"
+            : "Start with Foxhound"
+        }
+      />
     </div>
   );
 }
