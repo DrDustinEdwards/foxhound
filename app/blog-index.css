@@ -184,5 +184,16 @@
       align-content: start;
       gap: var(--space-2);
     }
+    /* Titles read as text; amber is the hover. */
+    & a {
+      color: var(--text);
+      text-decoration-line: none;
+      transition: color var(--dur-quick);
+    }
+  }
+  @media (hover: hover) {
+    .fh-post-rows a:hover {
+      color: var(--accent-text);
+    }
   }
 }

@@ -138,13 +138,22 @@ const SECTIONS: LegalSection[] = [
           Foxhound shares data with these providers. The same list is in the{" "}
           <Link to="/privacy">privacy policy</Link>.
         </p>
-        <ul>
-          {SUBPROCESSORS.map(({ role, name }) => (
-            <li key={name}>
-              {name}: {role}
-            </li>
-          ))}
-        </ul>
+        <table className="fh-plain-table">
+          <thead>
+            <tr>
+              <th scope="col">Provider</th>
+              <th scope="col">What it does</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SUBPROCESSORS.map(({ role, name }) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{role}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         <p>
           Foxhound does not sell data and does not share it with advertising or analytics networks.
         </p>
@@ -157,13 +166,39 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Engagement events are kept for {RETENTION_ENGAGEMENT_DAYS} days and email send records for{" "}
-          {RETENTION_EMAIL_SENDS_DAYS} days. Webhook events are kept for{" "}
-          {RETENTION_WEBHOOK_EVENTS_DAYS} days and AI call logs for {RETENTION_AI_CALLS_DAYS} days.
-          Dispute evidence files are deleted {RETENTION_DISPUTE_FILES_DAYS} days after the dispute
-          closes. Billing records are kept for as long as the law requires. Scheduled jobs delete
-          data past those windows rather than leaving it to accumulate.
+          Scheduled jobs delete data once it is older than these windows. Billing records are kept
+          for as long as the law requires.
         </p>
+        <table className="fh-plain-table">
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">Kept for</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Engagement events</th>
+              <td>{RETENTION_ENGAGEMENT_DAYS} days</td>
+            </tr>
+            <tr>
+              <th scope="row">Email send records</th>
+              <td>{RETENTION_EMAIL_SENDS_DAYS} days</td>
+            </tr>
+            <tr>
+              <th scope="row">Webhook events</th>
+              <td>{RETENTION_WEBHOOK_EVENTS_DAYS} days</td>
+            </tr>
+            <tr>
+              <th scope="row">AI call logs</th>
+              <td>{RETENTION_AI_CALLS_DAYS} days</td>
+            </tr>
+            <tr>
+              <th scope="row">Dispute evidence files</th>
+              <td>{RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes</td>
+            </tr>
+          </tbody>
+        </table>
         <p>
           Disconnecting Stripe stops recovery work on that account immediately. Canceling the
           account removes it. Neither waives fees already earned on recoveries Foxhound attributed.
@@ -217,11 +252,31 @@ export default function SecurityPage() {
         title="Security"
         updated="2026-11-11"
         intro={
-          <p>
-            This page covers what Foxhound can reach in a connected Stripe account and how that
-            access is stored. It lists who else processes the data. It says how to report a
-            vulnerability. This page describes how the system works today.
-          </p>
+          <>
+            <p>
+              This page covers what Foxhound can reach in a connected Stripe account and how that
+              access is stored. It lists who else processes the data. It says how to report a
+              vulnerability. This page describes how the system works today.
+            </p>
+            <dl className="fh-facts">
+              <div>
+                <dt>Stripe access token</dt>
+                <dd>AES-256-GCM</dd>
+              </div>
+              <div>
+                <dt>Card number and CVC</dt>
+                <dd>Stay on Stripe</dd>
+              </div>
+              <div>
+                <dt>Free audit access</dt>
+                <dd>Ends after {AUDIT_GRANT_MINUTES} minutes</dd>
+              </div>
+              <div>
+                <dt>Dispute files</dt>
+                <dd>Deleted after {RETENTION_DISPUTE_FILES_DAYS} days</dd>
+              </div>
+            </dl>
+          </>
         }
         sections={SECTIONS}
       />
