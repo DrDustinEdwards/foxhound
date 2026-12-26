@@ -19,8 +19,7 @@ const scopeCount = AUDIT_SCOPE_COUNT_WORD.toLowerCase();
 export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "audit",
   title: "Audit",
-  description:
-    "Free Stripe diagnostic. See what Stripe already recovered, what is still unpaid, and what Foxhound would add.",
+  description: "The free audit shows what failed in your Stripe account and what is still unpaid.",
   heading: "Audit",
   sections: [
     {
@@ -31,14 +30,14 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
           body: [
             "The audit at ",
             { link: "/audit", to: "/audit" },
-            ` connects to your Stripe account with OAuth and reads the last ${AUDIT_LOOKBACK_DAYS} days, or the lookback you set under Settings and Audit when you are signed in. It reads ${scopeCount} scopes and puts a short written summary at the top.`,
+            ` connects to your Stripe account with OAuth. It reads the last ${AUDIT_LOOKBACK_DAYS} days. When you are signed in it reads the lookback you set under Settings and Audit. It reads ${scopeCount} scopes and puts a short written summary at the top.`,
           ],
         },
-        "Foxhound runs the full audit on demand: connect Stripe from the audit page and the run happens while you wait. The audit only reads. It writes nothing back to Stripe.",
-        "No Foxhound account is required. Share the audit link with colleagues: they can run it against their own Stripe account without signing up.",
+        "Connect Stripe from the audit page. The audit runs while you wait. The audit only reads. It writes nothing back to Stripe.",
+        "No Foxhound account is required. You can share the audit link with colleagues. They can run it on their own Stripe account without signing up.",
         {
           kind: "note",
-          body: `The audit uses a connection of its own, separate from the one a Foxhound account uses. ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} Your billing configuration, your subscriptions and your payment methods are never touched.`,
+          body: `The audit uses its own connection. A Foxhound account uses a separate one. ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} The audit never touches your billing configuration, your subscriptions, or your payment methods.`,
         },
       ],
     },
@@ -47,31 +46,31 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       body: [
         { kind: "widget", name: "audit-scopes" },
         { kind: "h3", text: "Failed invoices" },
-        `Every failed invoice in the lookback window that is still unpaid: how many, their total value, and how the total splits across Foxhound's ${DECLINE_CATEGORY_COUNT_WORD_LOWER} decline categories.`,
-        `The audit does not project a recovery rate from platform-wide statistics. Its recoverable estimate is a flat assumption of ${AUDIT_RECOVERY_ESTIMATE_PCT}%, because there is no Foxhound history to draw a measured rate from.`,
+        `This scope covers every failed invoice in the lookback window that is still unpaid. It shows how many there are and their total value. It splits the total across the ${DECLINE_CATEGORY_COUNT_WORD_LOWER} Foxhound decline categories.`,
+        `The audit does not project a recovery rate from platform-wide statistics. Its recoverable estimate is a flat assumption of ${AUDIT_RECOVERY_ESTIMATE_PCT}%. There is no Foxhound history yet to measure a rate from.`,
         { kind: "h3", text: "Failed one-time payments" },
-        "Every one-time payment created in the lookback window that failed and is still unpaid: a Stripe Checkout, Payment Link or other payment with no invoice behind it. The audit shows how many, their total value, and the same split across decline categories. A payment that belongs to an invoice is counted with the failed invoices and never twice.",
-        "When an account has more payments than one audit checks, the results say the figure is a lower bound and not a complete count.",
+        "This scope covers every one-time payment created in the lookback window that failed and is still unpaid. That means a Stripe Checkout, a Payment Link, or another payment with no invoice behind it. The audit shows how many there are and their total value. It splits the total across the same decline categories. A payment that belongs to an invoice is counted once, with the failed invoices.",
+        "An account can have more payments than one audit checks. The results then say the figure is a lower bound and not a complete count.",
         { kind: "h3", text: "Expiring cards" },
-        "Active subscriptions whose card has expired or expires this month or next, counted once per customer, with the MRR those subscriptions carry if their payments fail.",
+        "This scope covers active subscriptions whose card has expired or expires this month or next. Each customer is counted once. The audit shows the MRR at risk if those payments fail.",
         {
           kind: "p",
           body: [
             { strong: "Card Account Updater signal." },
-            ` If Stripe updated none of your cards in the last ${CAU_EVENT_RETENTION_DAYS} days while ${MIN_EXPIRED_DECLINES_FOR_CAU_ADVISORY} or more expired-card declines hit your account in the same window, the audit says so as an advisory, with the common causes. Stripe's updater prevents many expired-card failures before they happen.`,
+            ` The Stripe card updater prevents many expired-card failures before they happen. The audit checks the last ${CAU_EVENT_RETENTION_DAYS} days. It shows an advisory when Stripe updated none of your cards and ${MIN_EXPIRED_DECLINES_FOR_CAU_ADVISORY} or more expired-card declines hit your account in that window. The advisory lists the common causes.`,
           ],
         },
         { kind: "h3", text: "Open disputes" },
-        "Every open dispute: how many and the amount at stake. Beside them, the disputes you lost without submitting any evidence, and your won and lost record.",
+        "This scope covers every open dispute. It shows how many there are and the amount at stake. It also shows the disputes you lost without submitting any evidence. Your won and lost record sits beside them.",
         { kind: "h3", text: "Business health" },
-        "Your MRR, ARR, active subscription count, and churn rate, split into voluntary (the customer canceled) and involuntary (a payment failed). The involuntary rate is the one Foxhound works on.",
+        "This scope shows your MRR, ARR, active subscription count, and churn rate. Churn is split in two. Voluntary churn means the customer canceled. Involuntary churn means a payment failed. Foxhound works on the involuntary rate.",
       ],
     },
     {
       heading: "Reading your results",
       body: [
-        "The summary at the top is a few plain sentences on what stands out. When the AI model is not available, a fixed sentence takes its place.",
-        `Below it, the results come in three sections: Revenue leaking now (failed invoices by category, the Card Updater line, failed one-time payments by category, expiring cards, past-due subscriptions, and a recoverable estimate that assumes ${AUDIT_RECOVERY_ESTIMATE_PCT}% of the failed invoices and failed one-time payments come back), Disputes unmanaged, and Business snapshot. Where a scope could not be read, it says so rather than showing you a zero, because a zero that means unknown is worse than no number at all. A run saved before the audit read one-time payments says they were not measured on that run.`,
+        "The summary at the top is a few plain sentences on what stands out. A fixed sentence takes its place when the AI model is not available.",
+        `The results below it come in three sections. Revenue leaking now shows failed invoices by category, the Card Updater line, failed one-time payments by category, expiring cards, and past-due subscriptions. It also shows a recoverable estimate that assumes ${AUDIT_RECOVERY_ESTIMATE_PCT}% of the failed invoices and failed one-time payments come back. Disputes unmanaged and Business snapshot follow. A scope that could not be read says so. It does not show a zero that would mean unknown. A run saved before the audit read one-time payments says they were not measured on that run.`,
       ],
     },
     {
@@ -80,29 +79,29 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
         {
           kind: "p",
           body: [
-            "Sign in to Foxhound before you run the audit and the run is saved to ",
+            "Sign in to Foxhound before you run the audit. The run is then saved to ",
             { link: "Audit history", to: "/audit/dashboard" },
-            ", each run on its own page, so you can follow your numbers over time. It is saved only when the Stripe account you audited is the one connected to the Foxhound account you are in: audit somebody else's account and you still see the results, and they are not filed into your history.",
+            ". Each run has its own page. You can follow your numbers over time. A run is saved only when the Stripe account you audited is the one connected to your Foxhound account. An audit of another Stripe account still shows you the results. It is not saved to your history.",
           ],
         },
-        `Without an account nothing is stored. The results page reads your Stripe account for as long as the ${AUDIT_GRANT_MINUTES}-minute audit session lasts. Then Foxhound disconnects itself, unless you have connected a Foxhound account, and you run the audit again to see new numbers.`,
+        `Nothing is stored without an account. The results page reads your Stripe account while the ${AUDIT_GRANT_MINUTES}-minute audit session lasts. Foxhound then disconnects itself unless you have connected a Foxhound account. Run the audit again to see new numbers.`,
       ],
     },
     {
       heading: "Auto-run",
       body: [
-        "With a Foxhound account, turn on the monthly audit digest under Settings and Audit, and on the 1st of each month Foxhound runs the whole audit again and emails you the result at your notification address, with a link to that run and a line saying what Foxhound recovered for you. It is ONE email. It uses the lookback you set on the same page, and nothing is billed for it.",
+        "Auto-run needs a Foxhound account. Turn on the monthly audit digest under Settings and Audit. Foxhound then runs the whole audit on the 1st of each month. It emails the result to your notification address. The email links to that run and says what Foxhound recovered for you. It is one email. It uses the lookback you set on the same page. Nothing is billed for it.",
         {
           kind: "note",
-          body: "The report reads your Stripe account fresh, so it needs a live Stripe connection rather than only Foxhound's own records. A scope Stripe would not answer for says so in the email, as it does on the page. Turn auto-run off and nothing is sent.",
+          body: "The report reads your Stripe account fresh. It needs a live Stripe connection for that. The records Foxhound keeps are not enough. A scope that Stripe would not answer for says so in the email and on the page. Nothing is sent when auto-run is off.",
         },
       ],
     },
     {
       heading: "Using the audit to evaluate Foxhound",
       body: [
-        `The failed invoices and failed one-time payments scopes are the most direct read of what Foxhound would work on: they are the money that failed and is still unpaid. Foxhound's fee is ${RECOVERY_FEE_PERCENT}% of a recovery it can show it caused, and nothing on what Stripe recovers by itself, so there is no cost where there is no recovery.`,
-        "If the failed invoices and failed one-time payments scopes both read zero, Foxhound Recovery has nothing to add right now, and the audit will not tell you otherwise.",
+        `The failed invoices scope and the failed one-time payments scope show what Foxhound would work on. They are the money that failed and is still unpaid. The Foxhound fee is ${RECOVERY_FEE_PERCENT}% of a recovery it can show it caused. Foxhound charges nothing on what Stripe recovers by itself. No recovery means no cost.`,
+        "Both scopes can read zero. Foxhound Recovery then has nothing to add right now. The audit will not tell you otherwise.",
       ],
     },
   ],
