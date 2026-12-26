@@ -65,47 +65,48 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
         title={view.displayName}
         subtext={<CodeText text={content.meaning} />}
       />
-      <div className="fh-mk-body">
-        <div className="cap-cluster fh-mb-7" data-gap="3">
-          <span className="cap-pill fh-mono fh-regular" data-variant="outline" data-tone="muted">
-            {view.code}
-          </span>
-          <Pill {...BADGE_PILL[categoryBadgeTone(view.category)]}>
-            {CATEGORY_STATUS_LABEL[view.category]}
-          </Pill>
-        </div>
+      <div className="fh-mk-body fh-mk-body-wide fh-code-layout">
+        <div>
+          <div className="cap-cluster fh-mb-7" data-gap="3">
+            <span className="cap-pill fh-mono fh-regular" data-variant="outline" data-tone="muted">
+              {view.code}
+            </span>
+            <Pill {...BADGE_PILL[categoryBadgeTone(view.category)]}>
+              {CATEGORY_STATUS_LABEL[view.category]}
+            </Pill>
+          </div>
 
-        <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">Why It Happens</h2>
-          <p className="fh-body fh-relaxed fh-soft">
-            <CodeText text={content.whyItHappens} />
-          </p>
-        </section>
-
-        <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">Can a Retry Fix It?</h2>
-          <p className="fh-body fh-relaxed fh-soft">
-            <CodeText text={content.howToFix} />
-          </p>
-          {content.guide ? (
-            <p className="fh-body fh-relaxed fh-soft">
-              <Link to={`/blog/${content.guide}`}>Read the full guide to {view.code}</Link>
-            </p>
-          ) : null}
-        </section>
-
-        <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound Recovers It</h2>
-          <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
-          <p className="fh-body fh-relaxed fh-soft">
-            <Link to="/blog/stripe-failed-payment-recovery">
-              How Stripe failed payment recovery works
-            </Link>
-          </p>
-        </section>
-
-        {related.length > 0 ? (
           <section className="fh-mb-7-5">
+            <h2 className="fh-code-title fh-title fh-medium fh-text">Why It Happens</h2>
+            <p className="fh-body fh-relaxed fh-soft">
+              <CodeText text={content.whyItHappens} />
+            </p>
+          </section>
+
+          <section className="fh-mb-7-5">
+            <h2 className="fh-code-title fh-title fh-medium fh-text">Can a Retry Fix It?</h2>
+            <p className="fh-body fh-relaxed fh-soft">
+              <CodeText text={content.howToFix} />
+            </p>
+            {content.guide ? (
+              <p className="fh-body fh-relaxed fh-soft">
+                <Link to={`/blog/${content.guide}`}>Read the full guide to {view.code}</Link>
+              </p>
+            ) : null}
+          </section>
+
+          <section className="fh-mb-7-5">
+            <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound Recovers It</h2>
+            <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
+            <p className="fh-body fh-relaxed fh-soft">
+              <Link to="/blog/stripe-failed-payment-recovery">
+                How Stripe failed payment recovery works
+              </Link>
+            </p>
+          </section>
+        </div>
+        {related.length > 0 ? (
+          <section>
             <h2 className="fh-mb-4 fh-title fh-medium fh-text">Related Decline Codes</h2>
             <ul className="fh-small fh-relaxed">
               {related.map((other) => (

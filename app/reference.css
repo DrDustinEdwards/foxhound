@@ -26,6 +26,15 @@
   .fh-code-title {
     margin-bottom: var(--space-4);
   }
+  /* A code's page: the text with the related codes beside it from 64rem, under it below. */
+  @media (width >= 64rem) {
+    .fh-code-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+      gap: var(--space-9);
+      align-items: start;
+    }
+  }
   .fh-codes-band {
     border-bottom: var(--line-w) solid var(--border-sub);
     padding-block: var(--space-7);

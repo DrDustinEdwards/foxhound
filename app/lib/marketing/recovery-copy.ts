@@ -65,7 +65,7 @@ export const RECOVERY_STEPS = [
 
 export const RECOVERY_BLOCKS = {
   categories: {
-    title: "The Sequence for Each Decline Category",
+    title: "Recovery Schedules",
     bodyBefore: "Stripe runs",
     linkText: "Smart Retries",
     linkHref: "https://docs.stripe.com/billing/revenue-recovery/smart-retries",

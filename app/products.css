@@ -166,13 +166,11 @@
     border-bottom: var(--line-w) solid var(--line);
     background-color: var(--surface);
     padding: var(--space-9) var(--space-5-5);
-    /* The price card: the page ground on the surface band, a 48px price in the text color at medium weight, green checks. */
+    /* The price card: the page ground on the surface band, a 48px price at medium weight. */
     --pad-card: var(--space-7);
     --cap-price-size: var(--display-3);
     --cap-price-weight: var(--weight-medium);
-    --cap-price-color: var(--text);
     --cap-price-label-size: var(--fs-body);
-    --cap-price-check: var(--green);
 
     & .cap-price-card {
       background: var(--ground);

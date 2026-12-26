@@ -245,21 +245,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* From the blog: featured first, then the two latest, each a title and its summary. */}
       <HomeBlogStrip blogPosts={blogPosts} />
 
-      <Closing
-        actions={
-          <>
-            <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="primary" size="lg">
-              Install from Stripe
-            </ButtonLink>
-            <Link to="/demos/recovery" rel="nofollow">
-              See the Recovery demo
-            </Link>
-            <Link to="/demos/disputes" rel="nofollow">
-              See the Disputes demo
-            </Link>
-          </>
-        }
-      />
+      <Closing />
     </div>
   );
 }
