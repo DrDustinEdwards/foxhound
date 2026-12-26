@@ -123,7 +123,7 @@ async function uploadEvidenceFilesToStripe(
       // The file name is the merchant's own and can carry a customer's name, so the log carries its position only.
       console.error("dispute evidence file upload to Stripe failed", { index: i }, error);
       throw new Error(
-        `Stripe did not take evidence file ${i + 1} of ${files.length}: ${errorText(error)}`,
+        `Stripe did not take the file marked "${evidenceKindLabel(file.kind)}": ${errorText(error)}`,
       );
     }
   }
