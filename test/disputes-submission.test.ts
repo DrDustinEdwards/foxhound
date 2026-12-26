@@ -183,21 +183,37 @@ describe("submitDisputeEvidenceWithClient", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("counts the files Stripe already holds toward the combined limit", async () => {
-    const create = vi.fn();
-    const update = vi.fn();
+  it.each([
+    [1_000_000, false],
+    [1_000_001, true],
+  ])("adds up its own files and Stripe's (%s bytes in the last)", async (lastSize, over) => {
+    const sizes: Record<string, number> = { file_receipt: 2_000_000, file_policy: lastSize };
+    const create = vi.fn(async () => ({ id: "file_new" }));
+    const update = vi.fn(async () => ({}));
     const stripe = {
-      disputes: { retrieve: async () => ({ evidence: { receipt: "file_theirs" } }), update },
-      files: { create, retrieve: async () => ({ size: 4_499_999 }) },
+      disputes: {
+        retrieve: async () => ({
+          evidence: { receipt: "file_receipt", refund_policy: "file_policy" },
+        }),
+        update,
+      },
+      files: { create, retrieve: async (id: string) => ({ size: sizes[id] }) },
     } as unknown as Stripe;
+    // Two uploads of 750,000 bytes: with 3,000,000 at Stripe, exactly the limit.
+    const own = (["service_documentation", "uncategorized_file"] as const).map((kind) => ({
+      name: kind,
+      bytes: new Uint8Array(750_000),
+      contentType: "application/pdf",
+      kind,
+    }));
     const result = await submitDisputeEvidenceWithClient(stripe, {
       stripeDisputeId: "dp_1",
       evidence: {},
-      files: oneFile,
+      files: own,
     });
-    expect(result).toMatchObject({ ok: false, refused: true });
-    expect(create).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
+    expect(result.ok).toBe(!over);
+    expect(create).toHaveBeenCalledTimes(over ? 0 : 2);
+    expect(update).toHaveBeenCalledTimes(over ? 0 : 1);
   });
 
   it.each([
