@@ -37,6 +37,9 @@ const DISPUTE_PAGE = `<title>Dispute</title><button>Capture evidence</button><sc
 const POLICY_PAGE = `<title>Cancellation policy</title><body style="margin:0;background:#fff">Cancel at any time.`;
 
 const out = mkdtempSync(join(tmpdir(), "extension-"));
+/** Chrome puts off a page's picture work on a busy machine: 7 seconds were measured with eight of these runs at once. */
+const SLOWEST = { timeout: 20_000 };
+
 let server: Server;
 let origin: string;
 let context: BrowserContext;
@@ -62,7 +65,7 @@ beforeAll(async () => {
     ],
   });
   if (!context.serviceWorkers().length) await context.waitForEvent("serviceworker");
-  context.setDefaultTimeout(5_000);
+  context.setDefaultTimeout(SLOWEST.timeout);
   cdp = await context.browser()!.newBrowserCDPSession();
 }, 60_000);
 
@@ -147,7 +150,7 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   expect(atob(files[0]!.base64).slice(0, 8)).toBe("%PDF-1.4");
   await panel.close();
   await dispute.close();
-}, 30_000);
+}, 90_000);
 
 it("opens the dispute again when its page is closed, and shows why a file was refused", async () => {
   const dispute = await context.newPage();
@@ -165,23 +168,23 @@ it("opens the dispute again when its page is closed, and shows why a file was re
 
   const reopened = context.waitForEvent("page");
   await panel.getByRole("button", { name: "Add to dispute" }).click();
-  await expect.poll(() => shown(panel, "In Foxhound"), { timeout: 5_000 }).toBe(2);
+  await expect.poll(() => shown(panel, "In Foxhound"), SLOWEST).toBe(2);
   expect((await reopened).url()).toBe(`${origin}/disputes/d1`);
   await (await reopened).close();
 
   const refusing = await context.newPage();
   await refusing.goto(`${origin}/disputes/d1?refuse`);
   // The page says the dispute holds no files, so both are ready to send again.
-  await expect.poll(() => shown(panel, "In Foxhound"), { timeout: 5_000 }).toBe(0);
+  await expect.poll(() => shown(panel, "In Foxhound"), SLOWEST).toBe(0);
   // Chrome holds back the picture work of a page nobody can see, which a side panel never is.
   await panel.bringToFront();
   await panel.getByRole("button", { name: "Add to dispute" }).click();
-  await expect.poll(() => shown(panel, "Upload failed."), { timeout: 5_000 }).toBe(2);
+  await expect.poll(() => shown(panel, "Upload failed."), SLOWEST).toBe(2);
   await refusing.close();
   // The merchant uploaded one of them by hand.
   const uploaded = await context.newPage();
   await uploaded.goto(`${origin}/disputes/d1?held`);
-  await expect.poll(() => shown(panel, "Upload failed.")).toBe(1);
+  await expect.poll(() => shown(panel, "Upload failed."), SLOWEST).toBe(1);
   await uploaded.close();
 
   // A page that never answers: the merchant can take the files back.
@@ -189,22 +192,22 @@ it("opens the dispute again when its page is closed, and shows why a file was re
   await silent.goto(`${origin}/disputes/d1?silent`);
   await panel.bringToFront();
   await panel.getByRole("button", { name: "Add to dispute" }).click();
-  await expect.poll(async () => (await received(silent)).length).toBe(2);
+  await expect.poll(async () => (await received(silent)).length, SLOWEST).toBe(2);
   await panel.bringToFront();
   await panel.getByRole("button", { name: "Stop adding" }).click();
-  await expect.poll(() => shown(panel, "Captured")).toBe(2);
+  await expect.poll(() => shown(panel, "Captured"), SLOWEST).toBe(2);
 
   // A file that landed before its page could say so is not sent again.
   await panel.getByRole("button", { name: "Add to dispute" }).click();
-  await expect.poll(async () => (await received(silent)).length).toBe(4);
+  await expect.poll(async () => (await received(silent)).length, SLOWEST).toBe(4);
   await silent.close();
   const holding = await context.newPage();
   await holding.goto(`${origin}/disputes/d1?held`);
   await expect
-    .poll(async () => (await received(holding)).map((f) => f.kind))
+    .poll(async () => (await received(holding)).map((f) => f.kind), SLOWEST)
     .toEqual(["service_documentation"]);
   await panel.close();
-}, 30_000);
+}, 90_000);
 
 it("makes one PDF for a dispute answered in Stripe, with a page kept for every dispute in it", async () => {
   const panel = await openPanel();
@@ -279,6 +282,6 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
     .waitFor();
   await panel.getByLabel("Dispute").selectOption({ label: "Sam" });
   await expect
-    .poll(() => panel.getByRole("button", { name: /^Remove (?!dispute)/ }).count())
+    .poll(() => panel.getByRole("button", { name: /^Remove (?!dispute)/ }).count(), SLOWEST)
     .toBe(1);
-}, 30_000);
+}, 90_000);
