@@ -115,7 +115,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   card_declined: {
     meaning:
-      "`card_declined` means the card was declined and no more specific reason code came back. It is a soft decline. Stripe sometimes returns a Radar risk_level in the raw event data alongside it. That risk_level is separate metadata and not part of the decline code. `generic_decline` is the broader unknown-reason label and includes declines made by Stripe Radar or Adaptive Acceptance. Treat both codes the same way.",
+      "`card_declined` is the Stripe error code for a declined card. The reason is in the separate `decline_code` field. A payment that shows `card_declined` alone came back without one. Foxhound treats it as a soft decline. Stripe sometimes returns a Radar risk_level in the raw event data alongside it. That risk_level is separate metadata and not part of the decline code. `generic_decline` is the broader unknown-reason label and includes declines made by Stripe Radar or Adaptive Acceptance. Treat both codes the same way.",
     whyItHappens:
       "Recurring billing sees this code more often than one-time checkout. Automated bank fraud screening treats scheduled charges differently from charges the customer starts. A charge at an odd hour in a batch billing run is more likely to be flagged. A charge that closely follows other charges on the same card is too. The code cannot tell you whether the cause was fraud screening or a limit.",
     howToFix:
@@ -124,7 +124,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "What is the difference between `card_declined` and `generic_decline`?",
         answer:
-          "Both are unspecified soft declines. `generic_decline` is the broader unknown-reason category and includes cases where Stripe risk systems stepped in. `card_declined` is the bare decline outcome with even less detail attached.",
+          "Both are unspecified soft declines. `generic_decline` is the broader unknown-reason category and includes cases where Stripe risk systems stepped in. `card_declined` alone carries even less detail.",
       },
       {
         question: "Does a Radar risk_level attached to this decline change how it is handled?",

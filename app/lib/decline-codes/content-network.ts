@@ -42,16 +42,16 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   card_error: {
     meaning:
-      "`card_error` means an error occurred while processing the card. The fault happens while the card is read or validated. The issuing bank did not decide to reject the charge. The transaction failed before it reached that decision.",
+      "`card_error` is the Stripe error type for a card payment that failed. It is not a decline code. The reason for the failure is in the separate `decline_code` field. A payment that shows `card_error` alone came back without one.",
     whyItHappens:
-      "The usual cause is a malformed or incomplete response from the card network during the card read. A timing gap in that step can also cause it. A short fault at the issuer is another cause. The cause is close to `processing_error` but limited to the card reading and validation step. It says nothing about the customer balance or standing.",
+      "Stripe puts every card failure under this type. A payment with no decline code most often failed during processing. The type alone says nothing about the customer balance or standing.",
     howToFix:
       "Yes. A retry after a short delay resolves most cases without involving the customer. A first retry within a few hours catches most of these faults. Some charges keep failing with this code across several spaced attempts. Stop retrying those and ask the customer to enter the card again. The stored card record may be corrupted.",
     faqs: [
       {
         question: "Is `card_error` different from `processing_error`?",
         answer:
-          "They are closely related technical fault codes. `card_error` covers the card reading and validation step. `processing_error` covers a broader range of technical faults across the transaction.",
+          "Yes. `processing_error` is a decline code for a fault while the card was processed. `card_error` is the error type that every card failure carries.",
       },
       {
         question: "Does this affect only certain card types?",
@@ -151,7 +151,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   service_unavailable: {
     meaning:
-      "`service_unavailable` means the payment network or the processor service was temporarily unavailable when the charge was attempted. It is a systems availability issue. It is not a judgment on the card or the cardholder.",
+      "`service_unavailable` means a payment system was temporarily unavailable when the charge was attempted. Stripe does not list it in the decline code table. It says nothing about the card or the cardholder.",
     whyItHappens:
       "A payment runs through a chain of systems from the payment gateway to the issuing bank. One link in that chain was temporarily down or overloaded. This can cluster around batch renewal runs where many subscriptions bill on the same day or in the same hour. It can also occur during scheduled maintenance. None of this reflects on the customer or the card.",
     howToFix:

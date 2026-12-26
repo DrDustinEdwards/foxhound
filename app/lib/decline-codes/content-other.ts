@@ -92,13 +92,13 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       },
       {
         question: "Can the bank clear an `invalid_cvc` decline on its own over time?",
-        answer: "No. Time does not change this. The code matches the bank records or it does not.",
+        answer: "No. Time does not change this. A wrong code stays wrong.",
       },
       {
         question:
           "Does Foxhound currently send an immediate, purpose-built email for `invalid_cvc`?",
         answer:
-          "Yes, in effect. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry and sends a card update email.",
+          "Yes. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
       {
         question: "What is the fastest fix a merchant can suggest to a customer?",
@@ -211,12 +211,12 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Should I contact the customer right after a `no_action_taken` decline?",
         answer:
-          "In principle a retry is the better first step because the bank likely did not fully process the request. Foxhound does not retry this code yet. The card update email is the first step.",
+          "A retry is the better first step because the bank likely did not fully process the request. Foxhound does not retry this code yet. The card update email is the first step.",
       },
       {
         question: "How does `no_action_taken` differ from a hard decline like a closed account?",
         answer:
-          "A hard decline reflects a definite state of the account or card that a retry cannot change. `no_action_taken` reflects a request the bank did not fully process. It is retryable in principle though Foxhound does not retry it yet.",
+          "A hard decline reflects a definite state of the account or card that a retry cannot change. `no_action_taken` reflects a request the bank did not fully process. A retry can work. Foxhound does not retry it yet.",
       },
     ],
   },

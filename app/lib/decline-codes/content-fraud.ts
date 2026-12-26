@@ -176,7 +176,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Can the restriction be temporary?",
         answer:
-          "It is possible in principle. This code alone cannot tell you whether a restriction is temporary or permanent. Treat it as a hard stop and ask for a new payment method.",
+          "It is possible. This code alone cannot tell you whether a restriction is temporary or permanent. Treat it as a hard stop and ask for a new payment method.",
       },
       {
         question: "Should I check the account before emailing the customer?",
