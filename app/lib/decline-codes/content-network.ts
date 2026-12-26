@@ -29,7 +29,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Is `processing_error` the same thing as a card being declined for fraud?",
         answer:
-          "No. A fraud decline comes from risk systems at the issuing bank. `processing_error` comes from a fault in the technical processing chain.",
+          "No. A fraud decline comes from risk systems at Stripe or the issuing bank. `processing_error` comes from a fault in the technical processing chain.",
       },
       {
         question:

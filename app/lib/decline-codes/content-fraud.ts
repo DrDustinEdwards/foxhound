@@ -29,7 +29,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Can I just retry the charge later?",
         answer:
-          "You can. It is unlikely to succeed. Repeated attempts can affect the risk standing of your account.",
+          "No. A retry is unlikely to succeed. Repeated attempts can affect the risk standing of your account.",
       },
       {
         question: "Should I email the customer to fix their card?",
