@@ -1,7 +1,6 @@
 export interface BlogSectionConfig {
   id: string;
   label: string;
-  description: string;
   tagHref: string;
   slugs: string[];
 }
@@ -10,7 +9,6 @@ export const SECTIONS: BlogSectionConfig[] = [
   {
     id: "payment-recovery",
     label: "Payment Recovery",
-    description: "How failed payments happen, how to recover them, and how to prevent them.",
     tagHref: "/blog/tag/payment-recovery",
     slugs: [
       "dunning-emails-for-each-decline-category",
@@ -23,8 +21,6 @@ export const SECTIONS: BlogSectionConfig[] = [
   {
     id: "disputes",
     label: "Dispute Handling",
-    description:
-      "Chargebacks, evidence, rebuttal letters, and how to prevent disputes before they file.",
     tagHref: "/blog/tag/disputes",
     slugs: [
       "fix-a-confusing-stripe-statement-descriptor",
@@ -38,7 +34,6 @@ export const SECTIONS: BlogSectionConfig[] = [
   {
     id: "subscription-intelligence",
     label: "Subscription Intelligence",
-    description: "The billing signals that predict churn before your customers cancel.",
     tagHref: "/blog/tag/subscription-intelligence",
     slugs: [
       "subscription-intelligence-churn-prediction",
@@ -50,7 +45,6 @@ export const SECTIONS: BlogSectionConfig[] = [
   {
     id: "decline-codes",
     label: "Stripe Decline Codes",
-    description: "Every major Stripe decline code, what it means, and the right recovery response.",
     tagHref: "/blog/tag/decline-codes",
     slugs: [
       "look-up-a-stripe-decline-code",

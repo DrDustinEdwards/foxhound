@@ -140,6 +140,35 @@
       padding-inline: var(--space-7);
     }
   }
+  /* Contact: the address beside what to send from 48rem, over it below. */
+  .fh-contact {
+    display: grid;
+    gap: var(--space-7);
+  }
+  /* The bare copy button lines up with the address above it. */
+  .fh-contact .cap-copy-button {
+    margin-inline-start: calc(var(--space-1-5) - var(--pad-x));
+  }
+  .fh-contact-address {
+    font-size: var(--title-4);
+    overflow-wrap: anywhere;
+  }
+  /* The contents link for the part on screen reads as text (browsers without scroll-target-group keep every link amber). */
+  :is(.cap-legal-contents, .fh-doc-nav) {
+    scroll-target-group: auto;
+    & a:target-current {
+      color: var(--text);
+    }
+  }
+  @media (width >= 48rem) {
+    .fh-contact-address {
+      font-size: var(--title-1-5);
+    }
+    .fh-contact {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-8);
+    }
+  }
   .fh-contact-list {
     list-style-type: disc;
     padding-left: var(--space-5-5);
@@ -199,5 +228,53 @@
     > tr
     > :is(td, th) {
     grid-column: 1 / -1;
+  }
+  /* A strip of short facts: the label over its value, two across on phones and four from 48rem. */
+  .fh-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+    margin-block: var(--space-6) 0;
+    & > div {
+      border-top: var(--line-w) solid var(--border-sub);
+      padding-top: var(--space-3);
+    }
+    & dt {
+      color: var(--muted);
+      font-size: var(--fs-detail);
+    }
+    & dd {
+      margin: var(--space-1) 0 0;
+      color: var(--text);
+      font-weight: 600;
+      text-wrap: balance;
+    }
+  }
+  @media (width >= 48rem) {
+    .fh-facts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* A two-column table with rules between rows and no box. */
+  .fh-plain-table {
+    margin-block-end: var(--space-5);
+    width: 100%;
+    border-collapse: collapse;
+    text-align: start;
+    & :is(th, td) {
+      border-bottom: var(--line-w) solid var(--border-sub);
+      padding: var(--space-3) var(--space-4) var(--space-3) 0;
+      vertical-align: top;
+      text-align: start;
+    }
+    & thead th {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: var(--fs-detail);
+    }
+    & tbody th {
+      color: var(--text);
+      font-weight: 500;
+    }
   }
 }
