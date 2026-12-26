@@ -103,7 +103,7 @@ export function CaptureEvidence({
       uploading.current = current.id;
       void submit(captureUpload(current), {
         method: "post",
-        action: `/disputes/${dispute.id}`,
+        action: `/disputes/${encodeURIComponent(dispute.id)}`,
         encType: "multipart/form-data",
       });
       return;

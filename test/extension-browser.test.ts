@@ -20,11 +20,12 @@ const EXTENSION = "cpmgpeaacdgiddkagiegehhnelimjmdi";
 const DISPUTE_PAGE = `<title>Dispute</title><button>Capture evidence</button><script>
   window.files = [];
   const port = chrome.runtime.connect("${EXTENSION}", { name: "${CAPTURE_PORT}" });
-  const tell = (start) => port.postMessage({ type: "dispute", start, held: [], dispute:
+  const tell = (start) => port.postMessage({ type: "dispute", start, held: location.search === "?held" ? ["cancellation_policy"] : [], dispute:
     { id: "d1", label: "Hannah Cole", amount: "$129.00", reason: "subscription_canceled", deadline: null, used: 0 } });
   port.onMessage.addListener((m) => {
     if (!m.file) return;
     window.files.push(m.file);
+    if (location.search === "?silent") return;
     port.postMessage(location.search === "?refuse"
       ? { type: "refused", id: m.file.id, message: "Upload failed." }
       : { type: "saved", id: m.file.id });
@@ -168,6 +169,27 @@ it("opens the dispute again when its page is closed, and shows why a file was re
   await panel.bringToFront();
   await panel.getByRole("button", { name: "Add to dispute" }).click();
   await expect.poll(() => shown(panel, "Upload failed."), { timeout: 5_000 }).toBe(2);
+  await refusing.close();
+
+  // A page that never answers: the merchant can take the files back.
+  const silent = await context.newPage();
+  await silent.goto(`${origin}/disputes/d1?silent`);
+  await panel.bringToFront();
+  await panel.getByRole("button", { name: "Add to dispute" }).click();
+  await expect.poll(async () => (await received(silent)).length).toBe(2);
+  await panel.bringToFront();
+  await panel.getByRole("button", { name: "Stop adding" }).click();
+  await expect.poll(() => shown(panel, "Captured")).toBe(2);
+
+  // A file that landed before its page could say so is not sent again.
+  await panel.getByRole("button", { name: "Add to dispute" }).click();
+  await expect.poll(async () => (await received(silent)).length).toBe(4);
+  await silent.close();
+  const holding = await context.newPage();
+  await holding.goto(`${origin}/disputes/d1?held`);
+  await expect
+    .poll(async () => (await received(holding)).map((f) => f.kind))
+    .toEqual(["service_documentation"]);
   await panel.close();
 }, 30_000);
 
