@@ -61,7 +61,7 @@ export function healthBandExampleScores(): [number, number, number] {
 
 /** Foxhound's health bands, as the intelligence section's example states them. */
 export function healthBandSentence(): string {
-  return `red below ${HEALTH_SCORE_AT_RISK_THRESHOLD}, orange ${HEALTH_SCORE_AT_RISK_THRESHOLD}-${WATCH_CEILING - 1}, green at or above ${WATCH_CEILING}.`;
+  return `Red is below ${HEALTH_SCORE_AT_RISK_THRESHOLD}. Orange is ${HEALTH_SCORE_AT_RISK_THRESHOLD} to ${WATCH_CEILING - 1}. Green is ${WATCH_CEILING} or above.`;
 }
 
 /** Every feature, for /admin/features. /features shows publicSections. */
@@ -72,7 +72,7 @@ export function featureSections(facts: FeatureFacts): FeatureSection[] {
     intelligenceSection(c),
     emailSection(c),
     visibilitySection(c),
-    controlSection(c),
+    controlSection(),
     integrationSection(facts),
     securitySection(),
     platformSection(),

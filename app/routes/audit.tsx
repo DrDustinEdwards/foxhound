@@ -1,8 +1,7 @@
 import { pageMeta } from "~/lib/seo/meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { ButtonLink } from "capsomer/react/link";
-import { AISummaryPreview } from "~/components/audit-previews";
-import { SamplePicture } from "~/components/home-parts";
+import { AuditSamplePicture } from "~/components/audit-previews";
 import { ProductHero, SectionHeading } from "~/components/product-sections-cap";
 import "capsomer/panel.css";
 import "capsomer/button.css";
@@ -61,13 +60,7 @@ export default function AuditPage() {
         headline="See what failed in your Stripe account"
         sub={`The free audit reads your last ${AUDIT_LOOKBACK_DAYS} days in Stripe. It takes 30 seconds and needs no Foxhound account.`}
         pricing={`Free · ${AUDIT_ACCESS_CHIP}`}
-        picture={
-          <SamplePicture>
-            <div className="cap-panel">
-              <AISummaryPreview />
-            </div>
-          </SamplePicture>
-        }
+        picture={<AuditSamplePicture />}
         primaryCTA={RUN}
         secondaryCTA={{ href: "/docs/audit", label: "Read the guide" }}
       />

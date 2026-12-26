@@ -3,10 +3,9 @@ import { LOOKBACK_OPTIONS } from "~/lib/settings/audit-settings";
 import { SMALL_DISPUTE_MINOR_UNITS } from "~/lib/disputes/triage";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { listText } from "capsomer/behavior/hooks";
-import type { FeatureCadence } from "~/lib/marketing/features-cadence";
 import type { FeatureSection } from "~/lib/marketing/features-content";
 
-export function controlSection({ auditWhen, auditCadence }: FeatureCadence): FeatureSection {
+export function controlSection(): FeatureSection {
   const lookbacks = listText(LOOKBACK_OPTIONS.map(String), "or");
 
   return {
@@ -65,11 +64,6 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
         product: "Audit",
       },
       {
-        name: "Audit auto-run toggle",
-        description: `Turn on the ${auditCadence} audit in Settings. It runs on ${auditWhen} and emails you the results.`,
-        product: "Audit",
-      },
-      {
         name: "Alert thresholds",
         description: `Set an alert on any of ${ALERT_METRICS.length} metrics. Choose the threshold and whether it fires above or below. Alerts go to email or Slack.`,
         product: "Platform",
@@ -86,7 +80,7 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
         // Those two are kept in Dispute settings for evidence and triage; the recovery email context is industry, customer type and MRR.
         description:
           "Recovery emails use your industry, customer type, and MRR. Dispute evidence uses your product description and whether you ship physical goods.",
-        product: "Recovery",
+        product: "Platform",
       },
       {
         name: "Theme toggle",

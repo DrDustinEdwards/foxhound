@@ -39,4 +39,16 @@
   .fh-features-close {
     margin-top: var(--space-10);
   }
+  /* On a phone the sequence sits four stops to a row, and a row's last stop has no rule after it. */
+  @media (width < 40rem) {
+    .fh-features-band .cap-steps[data-variant="inline"] .cap-steps-list {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      grid-auto-flow: row;
+      justify-content: start;
+    }
+    .fh-features-band .cap-steps[data-variant="inline"] .cap-step:nth-child(4n)::after {
+      content: none;
+    }
+  }
 }

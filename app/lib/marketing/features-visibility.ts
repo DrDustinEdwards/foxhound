@@ -109,7 +109,7 @@ export function visibilitySection({ nightly }: FeatureCadence): FeatureSection {
       },
       {
         name: "Audit history",
-        description: "Signed-in accounts see every past audit run at /audit/dashboard.",
+        description: "A signed-in account sees every past audit run on the audit dashboard.",
         product: "Audit",
       },
       {

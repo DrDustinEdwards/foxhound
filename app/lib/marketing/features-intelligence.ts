@@ -8,8 +8,8 @@ import type { FeatureSection } from "~/lib/marketing/features-content";
 export function intelligenceSection({ nightly, Nightly }: FeatureCadence): FeatureSection {
   return {
     id: "intelligence",
-    label: "Intelligence",
-    title: "Intelligence",
+    label: "Classification and scoring",
+    title: "Classification and scoring",
     features: [
       {
         name: "Decline classification",
@@ -38,13 +38,12 @@ export function intelligenceSection({ nightly, Nightly }: FeatureCadence): Featu
       {
         name: "AI recovery email generation",
         description:
-          "Claude writes each email in your brand voice. Your own email is used when you have written one. Foxhound strips dashes and rewrites filler. A template replaces any copy that reveals the schedule.",
+          "Claude writes each email in your brand voice. Your own email is used when you have written one. A template replaces any copy that reveals the schedule.",
         product: "Recovery",
       },
       {
         name: "AI audit summary",
-        description:
-          "Every audit result opens with a summary in plain English. AI writes it when it is available.",
+        description: "Every audit result opens with an AI summary in plain English.",
         product: "Audit",
       },
       {

@@ -1,4 +1,3 @@
-import { STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import type { FeatureSection } from "~/lib/marketing/features-content";
 
@@ -10,7 +9,7 @@ export function securitySection(): FeatureSection {
     features: [
       {
         name: "Narrow Stripe scope",
-        description: `The Foxhound Stripe App asks for read and write permissions. A retry of a failed invoice is a write. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}. The free audit only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+        description: `The Foxhound Stripe App asks for read and write permissions. A retry of a failed invoice is a write. The Security page lists every write. The free audit only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
         product: "Platform",
       },
       {

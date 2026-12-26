@@ -249,7 +249,7 @@ export function OneTimeLine() {
       rows={[
         {
           step: "retry",
-          what: `A sample ${usd(ONE_TIME_CENTS)} Checkout payment fails`,
+          what: `A sample ${usd(ONE_TIME_CENTS)} Checkout fails`,
           result: "Card declined",
         },
         ...ran.map((s, i): LineRow => {

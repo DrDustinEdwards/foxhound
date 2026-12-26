@@ -1,7 +1,7 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import "capsomer/button.css";
 
-import { AISummaryPreview } from "~/components/audit-previews";
+import { AuditSamplePicture } from "~/components/audit-previews";
 import {
   ClosingButtons,
   DisputePanel,
@@ -40,13 +40,7 @@ export const loader = intelligencePreviewLoader;
 export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) {
   // Each product beside a picture of it: the app's panel in Stripe, or the product's own screen.
   const pictures: Record<ProductKey, React.ReactNode> = {
-    audit: (
-      <SamplePicture>
-        <div className="cap-panel">
-          <AISummaryPreview />
-        </div>
-      </SamplePicture>
-    ),
+    audit: <AuditSamplePicture />,
     recovery: <InvoicePanel caption="Sample data" />,
     disputes: <DisputePanel caption="Sample data" />,
     intelligence: (
