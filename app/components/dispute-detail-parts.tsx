@@ -4,6 +4,8 @@
 import { formatDate } from "capsomer/behavior/time";
 import { DISPUTE_EVIDENCE_ALLOWED_TYPES, DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { useFetcher } from "react-router";
+import { CaptureEvidence } from "~/components/capture-evidence";
+import type { CaptureDispute } from "~/lib/disputes/capture-link";
 import { Panel } from "capsomer/react/panel";
 import { FileAttach } from "capsomer/react/file-attach";
 import "capsomer/file-attach.css";
@@ -12,6 +14,7 @@ import {
   EVIDENCE_DELETE_FORM_ID,
   EVIDENCE_FILE_KINDS,
   evidenceFileKind,
+  isEvidenceFileKind,
   evidenceKindLabel,
   EVIDENCE_FILE_REMOVE_CONFIRM,
   EVIDENCE_FILES_UNAVAILABLE_LINE,
@@ -97,6 +100,7 @@ export function EvidenceFiles({
   inStripe,
   editable,
   available,
+  capture,
 }: {
   disputeId: string;
   /** The evidence fields Stripe already holds. */
@@ -104,6 +108,8 @@ export function EvidenceFiles({
   files: { id: string; fieldValue: string; createdAt: Date }[];
   editable: boolean;
   available: boolean;
+  /** What the capture extension needs to know of the dispute; null while the extension is not in the store. */
+  capture: { extensionId: string; dispute: CaptureDispute } | null;
 }) {
   const upload = useFetcher<typeof action>({ key: UPLOAD_FETCHER_KEY });
   const remove = useFetcher<typeof action>({ key: DELETE_FETCHER_KEY });
@@ -117,6 +123,9 @@ export function EvidenceFiles({
 
   return (
     <Panel title="Evidence files">
+      {canChange && capture ? (
+        <CaptureEvidence {...capture} held={[...taken].filter(isEvidenceFileKind)} />
+      ) : null}
       {canChange && kindsLeft.length > 0 ? (
         <div className="fh-mb-5-5">
           <div className="cap-select-wrap">

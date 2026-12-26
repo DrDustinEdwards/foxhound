@@ -35,6 +35,7 @@ import {
   outcomeWord,
   splitEvidence,
 } from "~/lib/disputes/detail";
+import { captureDispute } from "~/lib/disputes/capture-link";
 import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
 import { getDisputeFindings } from "~/lib/disputes/findings.server";
 import {
@@ -78,6 +79,9 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     findings,
     shipsPhysical: settings.shipsPhysical,
     filesAvailable: Boolean(env.EVIDENCE),
+    capture: env.CAPTURE_EXTENSION_ID
+      ? { extensionId: env.CAPTURE_EXTENSION_ID, dispute: captureDispute(detail.dispute) }
+      : null,
     isDemo: auth.isDemo,
     // Approve and accept are the owner's (detail.action.server.ts).
     isOwner: isOwner(auth.membership),
@@ -106,6 +110,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
     findings,
     shipsPhysical,
     filesAvailable,
+    capture,
     isDemo,
     isOwner,
     nowMs,
@@ -380,6 +385,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
             inStripe={inStripe}
             editable={draftEditable}
             available={filesAvailable}
+            capture={capture}
           />
         </div>
 
