@@ -1,7 +1,13 @@
 import type Stripe from "stripe";
 
-import { STRIPE_FILE_SLOTS, type EvidenceFileUpload } from "~/lib/disputes/evidence-files";
-import { STRIPE_EVIDENCE_TEXT_FIELDS, stagedEvidenceOf } from "~/lib/disputes/stripe-dispute";
+import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
+import { evidenceKindLabel, type EvidenceFileUpload } from "~/lib/disputes/evidence-files";
+import {
+  STRIPE_EVIDENCE_FILE_FIELDS,
+  STRIPE_EVIDENCE_TEXT_FIELDS,
+  stagedEvidenceOf,
+  type EvidenceField,
+} from "~/lib/disputes/stripe-dispute";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
 // Dispute evidence submission.
@@ -49,32 +55,50 @@ export function buildStripeEvidencePayload(
   return evidence;
 }
 
-export type DisputeSubmissionResult = { ok: true } | { ok: false; error: string };
+/** `refused` is true when Stripe certainly did not take the submission, so the evidence may change again. */
+export type DisputeSubmissionResult = { ok: true } | { ok: false; error: string; refused: boolean };
 
-/** Each file's Stripe field: its own place in the list while that is free, else the first one no other file has. Throws
- *  when Stripe already holds too many for every file to have one, before anything is sent. */
-function assignFileSlots(files: EvidenceFileUpload[], staged: ReadonlySet<string>): string[] {
-  const free = new Set<string>(STRIPE_FILE_SLOTS.filter((slot) => !staged.has(slot)));
-  if (files.length > free.size) {
+/** A Stripe field holds one file, so two of a kind, or a kind Stripe already holds, stops the submission. */
+function assertOneFilePerKind(files: EvidenceFileUpload[], staged: EvidenceField[]): void {
+  const taken = new Set(staged.map((field) => field.fieldName));
+  for (const { kind } of files) {
+    if (taken.has(kind)) {
+      throw new Error(
+        `Two files are marked "${evidenceKindLabel(kind)}" (counting any already in Stripe), and Stripe takes one. Remove one, or combine them into one PDF.`,
+      );
+    }
+    taken.add(kind);
+  }
+}
+
+/** Stripe's combined size limit covers the files the dispute already holds there as well as these. */
+async function assertFilesFit(
+  stripe: Stripe,
+  files: EvidenceFileUpload[],
+  staged: EvidenceField[],
+): Promise<void> {
+  const fileFields: readonly string[] = STRIPE_EVIDENCE_FILE_FIELDS;
+  const held = await Promise.all(
+    staged
+      .filter((field) => fileFields.includes(field.fieldName))
+      .map(async (field) => (await stripe.files.retrieve(field.fieldValue)).size),
+  );
+  const total = [...held, ...files.map((f) => f.bytes.byteLength)].reduce((a, b) => a + b, 0);
+  if (total > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES) {
     throw new Error(
-      `Stripe has room for ${free.size} more evidence files on this dispute, and ${files.length} are attached. Nothing was submitted. Remove some files and submit again.`,
+      `The evidence files come to ${(total / 1_000_000).toFixed(1)} MB and Stripe takes ${DISPUTE_EVIDENCE_MAX_TOTAL_BYTES / 1_000_000} MB at most, counting any already in Stripe. Remove or shrink a file and submit again.`,
     );
   }
-  const own = files.map((file, i) => {
-    const slot = STRIPE_FILE_SLOTS[file.slot ?? i];
-    return slot && free.delete(slot) ? slot : null;
-  });
-  const rest = [...free];
-  return own.map((slot) => slot ?? rest.shift()!);
 }
 
 async function uploadEvidenceFilesToStripe(
   stripe: Stripe,
   files: EvidenceFileUpload[],
-  staged: ReadonlySet<string>,
+  staged: EvidenceField[],
 ): Promise<Record<string, string>> {
+  assertOneFilePerKind(files, staged);
+  await assertFilesFit(stripe, files, staged);
   const uploaded: Record<string, string> = {};
-  const slots = assignFileSlots(files, staged);
   for (const [i, file] of files.entries()) {
     try {
       const created = await stripe.files.create(
@@ -84,19 +108,32 @@ async function uploadEvidenceFilesToStripe(
         },
         { timeout: 60_000 },
       ); // evidence files are larger than the 30 s client default allows
-      uploaded[slots[i]!] = created.id;
+      uploaded[file.kind] = created.id;
     } catch (error) {
       // The file name is the merchant's own and can carry a customer's name, so the log carries its position only.
       console.error("dispute evidence file upload to Stripe failed", { index: i }, error);
+      throw new Error(
+        `Stripe did not take evidence file ${i + 1} of ${files.length}: ${errorText(error)}`,
+      );
     }
   }
   return uploaded;
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : "Stripe dispute submission failed";
+}
+
+/** A 4xx answer is Stripe saying no. A timeout, a dropped connection or a 5xx leaves it unknown. */
+function isRefusal(error: unknown): boolean {
+  const status = (error as { statusCode?: unknown } | null)?.statusCode;
+  return typeof status === "number" && status >= 400 && status < 500;
+}
+
 /** Whatever the dispute already holds at Stripe stays as it is: it is read again here, because the merchant's own system
  *  may have added to it since the last webhook, and Stripe keeps every field an update does not name.
  *
- *  Submit the merchant-approved evidence to Stripe and request immediate submission to the bank (`submit: true`; never staged-only). Isolated so a fake Stripe client can drive it in tests. */
+ *  Submit the merchant-approved evidence to Stripe and request immediate submission to the bank (`submit: true`; never staged-only). A submission happens once, so every file goes with it or nothing is submitted. Isolated so a fake Stripe client can drive it in tests. */
 export async function submitDisputeEvidenceWithClient(
   stripe: Stripe,
   ctx: {
@@ -105,20 +142,22 @@ export async function submitDisputeEvidenceWithClient(
     files?: EvidenceFileUpload[];
   },
 ): Promise<DisputeSubmissionResult> {
+  let evidence: Stripe.DisputeUpdateParams.Evidence;
   try {
-    const dispute = await stripe.disputes.retrieve(ctx.stripeDisputeId);
-    const staged = new Set(stagedEvidenceOf(dispute).map((field) => field.fieldName));
-    const evidence = {
-      ...Object.fromEntries(Object.entries(ctx.evidence).filter(([name]) => !staged.has(name))),
+    const staged = stagedEvidenceOf(await stripe.disputes.retrieve(ctx.stripeDisputeId));
+    const names = new Set(staged.map((field) => field.fieldName));
+    evidence = {
+      ...Object.fromEntries(Object.entries(ctx.evidence).filter(([name]) => !names.has(name))),
       ...(ctx.files?.length ? await uploadEvidenceFilesToStripe(stripe, ctx.files, staged) : {}),
     } as Stripe.DisputeUpdateParams.Evidence;
+  } catch (error) {
+    return { ok: false, error: errorText(error), refused: true };
+  }
+  try {
     await stripe.disputes.update(ctx.stripeDisputeId, { evidence, submit: true });
     return { ok: true };
   } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : "Stripe dispute submission failed",
-    };
+    return { ok: false, error: errorText(error), refused: isRefusal(error) };
   }
 }
 

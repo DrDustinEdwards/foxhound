@@ -7,6 +7,7 @@ import {
   MONTHLY_AUDIT_FROM_NAME,
 } from "~/lib/audit/monthly-email";
 import {
+  autoSubmitFailedNotice,
   autoSubmittedNotice,
   createdNotice,
   DISPUTE_NOTICE_FROM_NAME,
@@ -161,15 +162,20 @@ export async function prepareMerchantEmail(
           ? reminderNotice({ ...dispute, daysLeft: 3, approved: false, autoSubmit: false })
           : type.type === "dispute_auto_submitted"
             ? autoSubmittedNotice(dispute)
-            : outcomeNotice({
-                ...dispute,
-                won: type.type === "dispute_won",
-                foxhoundSubmitted: true,
-                feeCents: type.type === "dispute_won" ? 980 : null,
-                feeCurrency: SAMPLE_CURRENCY,
-                invoiceDate: nextDisputeBillingRun(now),
-                listUrl,
-              });
+            : type.type === "dispute_auto_submit_failed"
+              ? autoSubmitFailedNotice({
+                  ...dispute,
+                  problem: "Nothing was submitted. A sample problem.",
+                })
+              : outcomeNotice({
+                  ...dispute,
+                  won: type.type === "dispute_won",
+                  foxhoundSubmitted: true,
+                  feeCents: type.type === "dispute_won" ? 980 : null,
+                  feeCurrency: SAMPLE_CURRENCY,
+                  invoiceDate: nextDisputeBillingRun(now),
+                  listUrl,
+                });
     return merchantJob({
       fromName: DISPUTE_NOTICE_FROM_NAME,
       ...notice,

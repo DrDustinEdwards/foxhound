@@ -377,6 +377,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
           <EvidenceFiles
             disputeId={dispute.id}
             files={files}
+            inStripe={inStripe}
             editable={draftEditable}
             available={filesAvailable}
           />

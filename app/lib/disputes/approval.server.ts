@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Db } from "~/db";
@@ -33,25 +33,48 @@ export interface PendingApprovalInput {
  * isUniqueConstraintError).
  */
 export function buildPendingApprovalBatch(db: Db, input: PendingApprovalInput): OperationalBatch {
-  return [
-    db.insert(disputeApprovals).values({
-      id: crypto.randomUUID(),
-      disputeId: input.disputeId,
-      accountId: input.accountId,
-      approvedByUserId: input.approvedByUserId,
-      approvedByEmail: input.approvedByEmail,
-      evidenceVersionHash: input.evidenceVersionHash,
-      approvedAt: input.approvedAt,
-      standingOptInAt: input.standingOptInAt,
-    }),
-  ];
+  return [db.insert(disputeApprovals).values(approvalRow(input))];
+}
+
+function approvalRow(input: PendingApprovalInput) {
+  return {
+    id: crypto.randomUUID(),
+    disputeId: input.disputeId,
+    accountId: input.accountId,
+    approvedByUserId: input.approvedByUserId,
+    approvedByEmail: input.approvedByEmail,
+    evidenceVersionHash: input.evidenceVersionHash,
+    approvedAt: input.approvedAt,
+    standingOptInAt: input.standingOptInAt,
+  };
+}
+
+/** After Stripe refused: the approval goes, unless the dispute was submitted meanwhile. */
+export function buildReleaseApproval(db: Db, input: { disputeId: string; accountId: string }) {
+  return db.delete(disputeApprovals).where(
+    and(
+      eq(disputeApprovals.disputeId, input.disputeId),
+      eq(disputeApprovals.accountId, input.accountId),
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(disputes)
+          .where(
+            and(
+              eq(disputes.id, input.disputeId),
+              eq(disputes.accountId, input.accountId),
+              isNull(disputes.submittedAt),
+            ),
+          ),
+      ),
+    ),
+  );
 }
 
 export interface SubmissionConfirmationInput {
-  disputeId: string;
-  accountId: string;
   submittedBy: string;
   submittedAt: Date;
+  approval: PendingApprovalInput;
 }
 
 /**
@@ -70,6 +93,7 @@ export function buildSubmissionConfirmationBatch(
     SUBMITTED_OR_RESOLVED.map((state) => sql`${state}`),
     sql`, `,
   );
+  const { disputeId, accountId } = input.approval;
   return [
     db
       .update(disputes)
@@ -83,10 +107,12 @@ export function buildSubmissionConfirmationBatch(
       })
       .where(
         and(
-          eq(disputes.id, input.disputeId),
-          eq(disputes.accountId, input.accountId),
+          eq(disputes.id, disputeId),
+          eq(disputes.accountId, accountId),
           isNull(disputes.submittedAt),
         ),
       ),
+    // A second request that Stripe refused may have released the record while this one was in flight.
+    db.insert(disputeApprovals).values(approvalRow(input.approval)).onConflictDoNothing(),
   ];
 }

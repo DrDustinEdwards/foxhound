@@ -1,29 +1,18 @@
-import {
-  and,
-  count,
-  eq,
-  exists,
-  inArray,
-  notExists,
-  notInArray,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { and, eq, exists, inArray, like, notExists, notInArray, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Db } from "~/db";
-import { countRows } from "~/db/scope";
 import { changedRows, disputeApprovals, disputeEvidence, disputes } from "~/db";
-import { DISPUTE_EVIDENCE_MAX_FILES, DISPUTE_EVIDENCE_MAX_SIZE_BYTES } from "~/lib/constants";
+import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 import {
   EVIDENCE_FILE_FIELD,
-  STRIPE_FILE_SLOTS,
   bytesMatchType,
+  evidenceFileKind,
   evidenceObjectKey,
   evidenceObjectName,
   fileNameFromPath,
+  isEvidenceFileKind,
   isEvidenceFileType,
   type EvidenceFileOutcome,
   type EvidenceFileUpload,
@@ -37,7 +26,7 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 // billing keys only off submitted_at and the outcome.
 
 /** The bucket slice this module uses, so tests can pass a fake. */
-export type EvidenceBucket = Pick<R2Bucket, "put" | "get" | "delete">;
+export type EvidenceBucket = Pick<R2Bucket, "put" | "get" | "head" | "delete">;
 
 /**
  * The type an object was stored with, or a download for anything outside the
@@ -108,21 +97,6 @@ function fileRowsOf(accountId: string, disputeId: string) {
   );
 }
 
-/** The rows that take one of the places a file can go: an upload here, or a file Stripe already holds in that place. */
-function filePlacesOf(accountId: string, disputeId: string) {
-  return and(
-    eq(disputeEvidence.disputeId, disputeId),
-    eq(disputeEvidence.accountId, accountId),
-    or(
-      eq(disputeEvidence.fieldName, EVIDENCE_FILE_FIELD),
-      and(
-        eq(disputeEvidence.fromStripe, true),
-        inArray(disputeEvidence.fieldName, [...STRIPE_FILE_SLOTS]),
-      ),
-    ),
-  );
-}
-
 /**
  * An evidence row inserted from the disputes row, so `guard` (the caller's conditions on the dispute,
  * evaluated at write time) decides whether it lands.
@@ -167,6 +141,7 @@ export interface UploadEvidenceFileInput {
   accountId: string;
   disputeId: string;
   file: FormDataEntryValue | null;
+  kind: FormDataEntryValue | null;
   now: Date;
 }
 
@@ -176,23 +151,42 @@ export async function uploadEvidenceFile(
   input: UploadEvidenceFileInput,
 ): Promise<EvidenceFileOutcome> {
   if (!bucket) return "uploads_unavailable";
-  const { file } = input;
+  const { file, kind } = input;
   if (!(file instanceof File) || file.size === 0) return "file_required";
   if (!isEvidenceFileType(file.type)) return "file_type_not_allowed";
-  if (file.size > DISPUTE_EVIDENCE_MAX_SIZE_BYTES) return "file_too_large";
+  if (file.size > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES) return "file_too_large";
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!bytesMatchType(bytes, file.type)) return "file_type_not_allowed";
 
+  if (!isEvidenceFileKind(kind)) return "file_kind_required";
+
+  const held = await db
+    .select({ key: disputeEvidence.fieldValue })
+    .from(disputeEvidence)
+    .where(fileRowsOf(input.accountId, input.disputeId));
+  // A file Stripe already holds takes its kind too.
+  const atStripe = and(
+    eq(disputeEvidence.disputeId, input.disputeId),
+    eq(disputeEvidence.accountId, input.accountId),
+    eq(disputeEvidence.fromStripe, true),
+    eq(disputeEvidence.fieldName, kind),
+  );
   if (
-    (await countRows(db, disputeEvidence, filePlacesOf(input.accountId, input.disputeId))) >=
-    DISPUTE_EVIDENCE_MAX_FILES
+    held.some((r) => evidenceFileKind(r.key) === kind) ||
+    (await db.select({ id: disputeEvidence.id }).from(disputeEvidence).where(atStripe)).length > 0
   )
-    return "max_files_exceeded";
+    return "file_kind_taken";
+
+  // Two uploads at once can both pass this; the submission checks the total again.
+  const sizes = await Promise.all(held.map(async (r) => (await bucket.head(r.key))?.size ?? 0));
+  if (sizes.reduce((sum, n) => sum + n, file.size) > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)
+    return "file_too_large";
 
   const key = evidenceObjectKey(
     input.accountId,
     input.disputeId,
+    kind,
     evidenceObjectName(crypto.randomUUID(), file.name, file.type),
   );
   try {
@@ -202,16 +196,23 @@ export async function uploadEvidenceFile(
     return "upload_failed";
   }
 
-  const underLimit = sql`(${db
-    .select({ n: count() })
-    .from(disputeEvidence)
-    .where(filePlacesOf(input.accountId, input.disputeId))}) < ${DISPUTE_EVIDENCE_MAX_FILES}`;
+  const kindFree = notExists(
+    db
+      .select({ one: sql`1` })
+      .from(disputeEvidence)
+      .where(
+        and(
+          fileRowsOf(input.accountId, input.disputeId),
+          like(disputeEvidence.fieldValue, `%/${kind}/%`),
+        ),
+      ),
+  );
   let written = 0;
   try {
     const result = await buildEvidenceInsert(
       db,
       { fieldName: EVIDENCE_FILE_FIELD, fieldValue: key, now: input.now },
-      and(evidenceOpen(db, input.accountId, eq(disputes.id, input.disputeId)), underLimit),
+      and(evidenceOpen(db, input.accountId, eq(disputes.id, input.disputeId)), kindFree),
     );
     written = changedRows(result);
   } catch (err) {
@@ -221,7 +222,7 @@ export async function uploadEvidenceFile(
   }
   if (written === 0) {
     // The dispute changed between the checks above and the insert (an approval,
-    // a submission, or another upload took the last place). The object goes, so
+    // a submission, or another upload took the kind). The object goes, so
     // nothing is left that no row names.
     await bucket.delete(key).catch(() => {});
     return "not_saved";
@@ -288,6 +289,7 @@ export async function readEvidenceFile(
   };
 }
 
+/** Every file the merchant approved, or a throw: a submission happens once, so it never goes without one. */
 export async function readEvidenceFilesForSubmission(
   bucket: EvidenceBucket | undefined,
   rows: { fieldName: string; fieldValue: string }[],
@@ -295,28 +297,26 @@ export async function readEvidenceFilesForSubmission(
   const keys = rows.filter((r) => r.fieldName === EVIDENCE_FILE_FIELD).map((r) => r.fieldValue);
   if (keys.length === 0) return [];
   if (!bucket) {
-    console.error("dispute evidence files not sent: no EVIDENCE binding", {
-      files: keys.length,
-    });
-    return [];
+    console.error("dispute evidence files unreadable: no EVIDENCE binding", { files: keys.length });
+    throw new Error("Your evidence files cannot be read right now. Try again later.");
   }
-  const files: EvidenceFileUpload[] = [];
-  for (const [slot, key] of keys.slice(0, STRIPE_FILE_SLOTS.length).entries()) {
-    try {
-      const object = await bucket.get(key);
-      if (!object) {
-        console.error("dispute evidence file missing from the bucket", { key });
-        continue;
+  return Promise.all(
+    keys.map(async (key, i) => {
+      try {
+        const object = await bucket.get(key);
+        if (!object) throw new Error("missing from the bucket");
+        return {
+          name: fileNameFromPath(key),
+          contentType: storedContentType(object),
+          bytes: new Uint8Array(await object.arrayBuffer()),
+          kind: evidenceFileKind(key),
+        };
+      } catch (err) {
+        console.error("dispute evidence file read failed", { key }, err);
+        throw new Error(
+          `Evidence file ${i + 1} of ${keys.length} could not be read. Remove it, upload it again, and submit.`,
+        );
       }
-      files.push({
-        name: fileNameFromPath(key),
-        contentType: storedContentType(object),
-        bytes: new Uint8Array(await object.arrayBuffer()),
-        slot,
-      });
-    } catch (err) {
-      console.error("dispute evidence file read failed", { key }, err);
-    }
-  }
-  return files;
+    }),
+  );
 }

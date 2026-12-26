@@ -134,7 +134,7 @@ const CASES: Case[] = [
   {
     name: "dispute upload_file",
     action: routes.disputeDetail.action,
-    form: () => ({ intent: "upload_file", file: pdf() }),
+    form: () => ({ intent: "upload_file", kind: "receipt", file: pdf() }),
     params: (px) => ({ id: `dsp_${px}_1` }),
     refused: NOT_FOUND,
     own: "writes",

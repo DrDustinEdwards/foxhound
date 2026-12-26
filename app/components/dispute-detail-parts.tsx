@@ -2,11 +2,7 @@
 // approve button, field rows and the evidence file forms.
 
 import { formatDate } from "capsomer/behavior/time";
-import {
-  DISPUTE_EVIDENCE_ALLOWED_TYPES,
-  DISPUTE_EVIDENCE_MAX_FILES,
-  DISPUTE_EVIDENCE_MAX_SIZE_BYTES,
-} from "~/lib/constants";
+import { DISPUTE_EVIDENCE_ALLOWED_TYPES, DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { useFetcher } from "react-router";
 import { Panel } from "capsomer/react/panel";
 import { FileAttach } from "capsomer/react/file-attach";
@@ -14,6 +10,9 @@ import "capsomer/file-attach.css";
 import { UNSAVED_APPROVE_LINE } from "~/lib/disputes/detail";
 import {
   EVIDENCE_DELETE_FORM_ID,
+  EVIDENCE_FILE_KINDS,
+  evidenceFileKind,
+  evidenceKindLabel,
   EVIDENCE_FILE_REMOVE_CONFIRM,
   EVIDENCE_FILES_UNAVAILABLE_LINE,
   EVIDENCE_UPLOAD_FORM_ID,
@@ -91,14 +90,17 @@ export function EvidenceFileForms() {
   );
 }
 
-/** The dispute's file uploads on Capsomer's FileAttach: the title with the limits line, an "Upload file" control while fewer than five files are on the dispute, the files by name and date with "Remove file". Choosing a file uploads it at once, after the part's checks; without script its Upload button posts the same form. Read-only once approved or submitted, and in the demo. With no bucket bound, the upload control's place says so. */
+/** The dispute's file uploads on Capsomer's FileAttach: a "What the file is" list of the kinds not yet taken, an "Upload file" control while one is left, the files by name, kind and date with "Remove file". Choosing a file uploads it at once, after the part's checks; without script its Upload button posts the same form. Read-only once approved or submitted, and in the demo. With no bucket bound, the upload control's place says so. */
 export function EvidenceFiles({
   disputeId,
   files,
+  inStripe,
   editable,
   available,
 }: {
   disputeId: string;
+  /** The evidence fields Stripe already holds. */
+  inStripe: ReadonlySet<string>;
   files: { id: string; fieldValue: string; createdAt: Date }[];
   editable: boolean;
   available: boolean;
@@ -110,20 +112,45 @@ export function EvidenceFiles({
   const resultError = (d: unknown) =>
     d && typeof d === "object" && "fileOutcome" in d && "error" in d ? String(d.error) : null;
 
+  const taken = new Set<string>([...inStripe, ...files.map((f) => evidenceFileKind(f.fieldValue))]);
+  const kindsLeft = EVIDENCE_FILE_KINDS.filter((k) => !taken.has(k.value));
+
   return (
     <Panel title="Evidence files">
+      {canChange && kindsLeft.length > 0 ? (
+        <div className="fh-mb-5-5">
+          <div className="cap-select-wrap">
+            <select
+              // Back to the placeholder once that kind has its file.
+              key={kindsLeft.length}
+              className="cap-select"
+              name="kind"
+              form={EVIDENCE_UPLOAD_FORM_ID}
+              aria-label="What the file is"
+              defaultValue=""
+            >
+              <option value="">What is the file?</option>
+              {kindsLeft.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      ) : null}
       <FileAttach
         files={files.map((f) => ({
           id: f.id,
           name: fileNameFromPath(f.fieldValue),
           href: available ? evidenceFileHref(disputeId, f.id) : undefined,
-          meta: formatDate(f.createdAt, { style: "medium" }) ?? "",
+          meta: `${evidenceKindLabel(evidenceFileKind(f.fieldValue))} · ${formatDate(f.createdAt, { style: "medium" }) ?? ""}`,
         }))}
         form={EVIDENCE_UPLOAD_FORM_ID}
         accept={DISPUTE_EVIDENCE_ALLOWED_TYPES.join(",")}
-        maxBytes={DISPUTE_EVIDENCE_MAX_SIZE_BYTES}
+        maxBytes={DISPUTE_EVIDENCE_MAX_TOTAL_BYTES}
         // A locked dispute takes no more files, so the list holds what it has.
-        maxFiles={canChange ? DISPUTE_EVIDENCE_MAX_FILES : files.length}
+        maxFiles={canChange ? files.length + kindsLeft.length : files.length}
         pending={upload.state !== "idle"}
         onFiles={(_chosen, input) => {
           if (input.form)

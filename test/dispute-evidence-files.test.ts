@@ -7,7 +7,7 @@ import type { Db } from "~/db";
 import { accounts, disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { DISPUTE_EVIDENCE_MAX_FILES, DISPUTE_EVIDENCE_MAX_SIZE_BYTES } from "~/lib/constants";
+import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import type { DisputeSubmissionContext } from "~/lib/disputes/submission";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
@@ -75,6 +75,10 @@ function fakeBucket(opts: { failPut?: boolean; onPut?: () => void } = {}) {
         body: new Response(o.bytes as unknown as BodyInit).body,
         arrayBuffer: async () => o.bytes.slice().buffer,
       };
+    },
+    async head(key: string) {
+      const o = objects.get(key);
+      return o ? { key, size: o.bytes.byteLength } : null;
     },
     async delete(key: string) {
       objects.delete(key);
@@ -214,9 +218,10 @@ async function post(
   }
 }
 
-function uploadForm(file: File | null): FormData {
+function uploadForm(file: File | null, kind = "receipt"): FormData {
   const form = new FormData();
   form.set("intent", "upload_file");
+  form.set("kind", kind);
   if (file) form.set("file", file);
   return form;
 }
@@ -269,30 +274,30 @@ describe("upload", () => {
     const rows = fileRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ account_id: A, dispute_id: "dsp_1" });
-    expect(rows[0]!.field_value).toMatch(/^acct_alpha\/dsp_1\/[0-9a-f-]{36}\.png$/);
+    expect(rows[0]!.field_value).toMatch(/^acct_alpha\/dsp_1\/receipt\/[0-9a-f-]{36}\.png$/);
     expect([...bucket.objects.keys()]).toEqual([rows[0]!.field_value]);
     expect(bucket.objects.get(rows[0]!.field_value)!.contentType).toBe("image/png");
   });
 
-  it("refuses a file over 5 MB with file_too_large, storing nothing", async () => {
+  it("refuses a file over 4.5 MB with file_too_large, storing nothing", async () => {
     seedDispute();
     const bucket = fakeBucket();
-    const big = fileOf(PNG, "big.png", "image/png", DISPUTE_EVIDENCE_MAX_SIZE_BYTES + 1);
+    const big = fileOf(PNG, "big.png", "image/png", DISPUTE_EVIDENCE_MAX_TOTAL_BYTES + 1);
     const res = await post(uploadForm(big), { bucket });
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({
       fileOutcome: "file_too_large",
-      error: "Files must be 5 MB or smaller.",
+      error: "A dispute's files can total 4.5 MB at most.",
     });
     expect(fileRows()).toHaveLength(0);
     expect(bucket.objects.size).toBe(0);
   });
 
-  it("takes a file of exactly 5 MB", async () => {
+  it("takes a file of exactly 4.5 MB", async () => {
     seedDispute();
     const bucket = fakeBucket();
     const res = await post(
-      uploadForm(fileOf(PDF, "edge.pdf", "application/pdf", DISPUTE_EVIDENCE_MAX_SIZE_BYTES)),
+      uploadForm(fileOf(PDF, "edge.pdf", "application/pdf", DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)),
       { bucket },
     );
     expect(res.body).toMatchObject({ fileOutcome: "uploaded" });
@@ -341,33 +346,48 @@ describe("upload", () => {
   it("accepts each allowed type", async () => {
     seedDispute();
     const bucket = fakeBucket();
-    for (const f of [
-      fileOf(JPG, "a.jpg", "image/jpeg"),
-      fileOf(PNG, "b.png", "image/png"),
-      fileOf(PDF, "c.pdf", "application/pdf"),
-    ]) {
-      const res = await post(uploadForm(f), { bucket });
+    for (const [f, kind] of [
+      [fileOf(JPG, "a.jpg", "image/jpeg"), "receipt"],
+      [fileOf(PNG, "b.png", "image/png"), "refund_policy"],
+      [fileOf(PDF, "c.pdf", "application/pdf"), "uncategorized_file"],
+    ] as const) {
+      const res = await post(uploadForm(f, kind), { bucket });
       expect(res.body, f.name).toMatchObject({ fileOutcome: "uploaded" });
     }
     expect(fileRows()).toHaveLength(3);
   });
 
-  it("refuses a sixth file", async () => {
+  it("refuses a file that takes the dispute's total over the limit", async () => {
     seedDispute();
     const bucket = fakeBucket();
-    for (let i = 0; i < DISPUTE_EVIDENCE_MAX_FILES; i++) {
-      expect(
-        (await post(uploadForm(fileOf(PNG, `f${i}.png`, "image/png")), { bucket })).body,
-      ).toMatchObject({ fileOutcome: "uploaded" });
+    const half = DISPUTE_EVIDENCE_MAX_TOTAL_BYTES / 2;
+    await post(uploadForm(fileOf(PDF, "a.pdf", "application/pdf", half)), { bucket });
+    const res = await post(
+      uploadForm(fileOf(PDF, "b.pdf", "application/pdf", half + 1), "refund_policy"),
+      {
+        bucket,
+      },
+    );
+    expect(res.body).toMatchObject({ fileOutcome: "file_too_large" });
+    expect(fileRows()).toHaveLength(1);
+    expect(bucket.objects.size).toBe(1);
+  });
+
+  it("takes one file of each kind, counting what Stripe already holds", async () => {
+    seedDispute();
+    seedEvidence("ev_s", "refund_policy", "file_theirs", { fromStripe: true });
+    const bucket = fakeBucket();
+    const png = () => fileOf(PNG, "r.png", "image/png");
+    await post(uploadForm(png()), { bucket });
+    for (const kind of ["receipt", "refund_policy"]) {
+      const res = await post(uploadForm(png(), kind), { bucket });
+      expect(res.body, kind).toMatchObject({ fileOutcome: "file_kind_taken" });
     }
-    const res = await post(uploadForm(fileOf(PNG, "f6.png", "image/png")), { bucket });
-    expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
-      fileOutcome: "max_files_exceeded",
-      error: "Maximum 5 files per dispute.",
+    expect((await post(uploadForm(png(), ""), { bucket })).body).toMatchObject({
+      fileOutcome: "file_kind_required",
     });
-    expect(fileRows()).toHaveLength(5);
-    expect(bucket.objects.size).toBe(5);
+    expect(fileRows()).toHaveLength(1);
+    expect(bucket.objects.size).toBe(1);
   });
 
   it("refuses an upload on a submitted dispute", async () => {
@@ -475,23 +495,21 @@ describe("with no EVIDENCE binding, every path says so truthfully", () => {
     expect(await res.json()).toEqual({ error: "uploads_unavailable" });
   });
 
-  it("submission still goes ahead, without files", async () => {
+  it("submits nothing when it cannot read the files, and leaves the evidence open", async () => {
     seedDispute();
     seedEvidence("ev_t", "product_description", "Growth plan");
     seedEvidence("ev_f", "file_upload", "acct_alpha/dsp_1/x.png");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const d = (await getDisputeDetail(db, A, "dsp_1"))!;
-    const result = await approveAndSubmitDispute(
-      db,
-      envWith(undefined),
-      approveInput(),
-      d.evidence,
-    );
-    expect(result).toEqual({ status: "submitted" });
-    expect(harness.submitted).toHaveLength(1);
-    const ctx = harness.submitted[0] as DisputeSubmissionContext;
-    expect(ctx.evidence).toEqual({ product_description: "Growth plan" });
-    expect(ctx.files ?? []).toEqual([]);
+    for (const env of [envWith(undefined), envWith(fakeBucket())]) {
+      const d = (await getDisputeDetail(db, A, "dsp_1"))!;
+      const result = await approveAndSubmitDispute(db, env, approveInput(), d.evidence);
+      expect(result).toMatchObject({
+        status: "error",
+        message: expect.stringContaining("Nothing was submitted."),
+      });
+      expect((await getDisputeDetail(db, A, "dsp_1"))!.approval).toBeFalsy();
+    }
+    expect(harness.submitted).toHaveLength(0);
   });
 });
 
@@ -545,7 +563,7 @@ describe("files go with the evidence submission", () => {
     const bucket = fakeBucket();
     await post(uploadForm(fileOf(PNG, "r.png", "image/png")), { bucket });
     vi.setSystemTime(NOW + 1000);
-    await post(uploadForm(fileOf(PDF, "c.pdf", "application/pdf")), { bucket });
+    await post(uploadForm(fileOf(PDF, "c.pdf", "application/pdf"), "refund_policy"), { bucket });
     const d = (await getDisputeDetail(db, A, "dsp_1"))!;
     const result = await approveAndSubmitDispute(db, envWith(bucket), approveInput(), d.evidence);
     expect(result).toEqual({ status: "submitted" });
@@ -555,32 +573,22 @@ describe("files go with the evidence submission", () => {
     expect(ctx.evidence).not.toHaveProperty("file_upload");
   });
 
-  it("puts each file in its slot order, and a file outranks a text field in its slot", async () => {
+  it("sends each file as the kind it was uploaded as, whatever the order", async () => {
     const { stripe, created, updates } = recordingStripe();
-    const files = ["a.png", "b.pdf", "c.png", "d.png", "e.jpg"].map((name) => ({
-      name,
-      contentType: name.endsWith(".pdf") ? "application/pdf" : "image/png",
-      bytes: new Uint8Array([1, 2, 3]),
+    const files = (["refund_policy", "receipt"] as const).map((kind) => ({
+      name: `${kind}.pdf`,
+      contentType: "application/pdf",
+      bytes: new Uint8Array([1]),
+      kind,
     }));
     const result = await submitDisputeEvidenceWithClient(stripe, {
       stripeDisputeId: "dp_1",
-      evidence: { product_description: "Widget", customer_communication: "3 emails sent" },
+      evidence: {},
       files,
     });
     expect(result).toEqual({ ok: true });
-    expect(created.map((c) => c.purpose)).toEqual(Array(5).fill("dispute_evidence"));
-    expect(created.map((c) => c.file.name)).toEqual(["a.png", "b.pdf", "c.png", "d.png", "e.jpg"]);
-    expect(updates[0]!.params).toEqual({
-      evidence: {
-        product_description: "Widget",
-        receipt: "file_1",
-        service_documentation: "file_2",
-        shipping_documentation: "file_3",
-        customer_communication: "file_4",
-        uncategorized_file: "file_5",
-      },
-      submit: true,
-    });
+    expect(created.map((c) => c.purpose)).toEqual(["dispute_evidence", "dispute_evidence"]);
+    expect(updates[0]!.params.evidence).toEqual({ refund_policy: "file_1", receipt: "file_2" });
   });
 });
 
@@ -590,6 +598,7 @@ describe("each write carries its own guard", () => {
       accountId: A,
       disputeId: "dsp_1",
       file: fileOf(PNG, "r.png", "image/png"),
+      kind: "receipt",
       now: new Date(NOW),
     });
 
@@ -616,23 +625,5 @@ describe("each write carries its own guard", () => {
     expect(outcome).toBe("not_saved");
     expect(fileRows()).toHaveLength(1);
     expect(bucket.objects.has(key)).toBe(true);
-  });
-});
-
-describe("a file keeps its own Stripe slot when an earlier one is missing", () => {
-  it("submits a file in its own slot, leaving the missing one's slot empty", async () => {
-    const { stripe, updates } = recordingStripe();
-    await submitDisputeEvidenceWithClient(stripe, {
-      stripeDisputeId: "dp_1",
-      evidence: {},
-      files: [
-        { name: "a.png", contentType: "image/png", bytes: new Uint8Array([1]), slot: 0 },
-        { name: "c.pdf", contentType: "application/pdf", bytes: new Uint8Array([2]), slot: 2 },
-      ],
-    });
-    expect(updates[0]!.params.evidence).toEqual({
-      receipt: "file_1",
-      shipping_documentation: "file_2",
-    });
   });
 });
