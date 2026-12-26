@@ -166,7 +166,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "This code appears on recurring billing when a card that worked before has been reported lost or stolen. The bank may also restrict a card over a security concern or a compliance hold. The customer usually still wants the service.",
     howToFix:
-      "No. This is a hard restriction from the issuer and not a temporary hold. The same card will keep failing. Stop retrying at once. Look at the account age and how recently the subscription started. Look for other declined cards and unusual usage. Ask the customer to add a new card in a plain message that does not accuse. Send anything that looks off to manual review before any customer contact.",
+      "No. This is a hard restriction from the issuer and not a temporary hold. The same card will keep failing. Stop retrying at once. Look at the account age and how recently the subscription started. Look for other declined cards and unusual usage. Ask the customer to add a new card in a plain message that does not accuse. Foxhound sends its fraud emails by default. Pause them on an account that looks off until a person has reviewed it.",
     faqs: [
       {
         question: "How is `restricted_card` different from `pickup_card`?",
@@ -265,7 +265,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "What should I do when I see this code?",
         answer:
-          "Stop automated billing on the account and contact the customer directly. Ask whether to continue. Collect a fresh payment method and a new authorization if so.",
+          "Stop automated billing on the account and contact the customer directly. Ask whether the customer wants to continue. Collect a fresh payment method and a new authorization if so.",
       },
     ],
   },
@@ -292,7 +292,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Is there anything a merchant still needs to do manually for this code?",
         answer:
-          "Not for the automated retry risk. Foxhound already blocks it. Direct outreach for a new payment method tends to resolve it faster than the standard dunning sequence.",
+          "Not for the automated retry risk. Foxhound already blocks it. Direct outreach for a new payment method tends to resolve it faster than the email sequence.",
       },
       {
         question: "Is this the same as a card being reported lost or stolen?",
@@ -302,7 +302,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Will repeated automatic retries against this code cause problems?",
         answer:
-          "They can. A retry against a network instruction risks the same scrutiny that repeated attempts on any hard-blocked card can draw.",
+          "They can. A retry after the network says stop can draw the same penalties as a retry on any other hard-blocked card.",
       },
     ],
   },

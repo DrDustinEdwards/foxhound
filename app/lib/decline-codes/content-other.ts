@@ -209,7 +209,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Should I contact the customer right after a `no_action_taken` decline?",
         answer:
-          "A retry is the better first step because the bank likely did not fully process the request. The card update email is the first step.",
+          "A retry is the better first step in general because the bank likely did not fully process the request. Foxhound treats the code as unknown and sends the card update email first.",
       },
       {
         question: "How does `no_action_taken` differ from a hard decline like a closed account?",
@@ -245,7 +245,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Does Foxhound retry this code automatically today?",
         answer:
-          "No. Foxhound has no named rule for `currency_not_supported` and runs no automatic retry. It sends a card update email. That email is a coarse fit for a currency mismatch but it prompts a person to look at the account.",
+          "No. Foxhound has no named rule for `currency_not_supported` and runs no automatic retry. It sends a card update email. That email is a rough fit for a currency mismatch. It still gets someone to look at the account.",
       },
       {
         question: "Should I be concerned if I see a cluster of this code across many customers?",

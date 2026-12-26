@@ -24,7 +24,7 @@ export const EXPIRED_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
         question:
           "Should a merchant keep retrying an `expired_card` decline hoping it eventually clears?",
         answer:
-          "No. The expiration date does not change between retries. Repeated charges repeat the decline and delay the fix.",
+          "No. The expiration date does not change between retries. Each retry gets the same decline and delays the fix.",
       },
       {
         question: "What is the single most effective fix for `expired_card` failures?",
@@ -79,7 +79,7 @@ export const EXPIRED_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       '`invalid_expiry_year` means the expiration year sent with the card is not valid. The year may be in the past or badly formatted. Stripe defines it as "The expiration year is invalid." This points to a data problem and not to a dead card.',
     whyItHappens:
-      'This decline clusters around moments when card details are entered again. A customer may update an expiring card or correct a card after a failed charge. A common cause is a mismatch between two-digit and four-digit years. A form field may expect "28" and receive "2028". A customer may also mistype the year.',
+      'This decline usually shows up right after a customer enters card details again. A customer may update an expiring card or correct a card after a failed charge. A common cause is a mismatch between two-digit and four-digit years. A form field may expect "28" and receive "2028". A customer may also mistype the year.',
     howToFix:
       "No. The same bad year fails on every attempt. Automated retries add delay and no chance of success. The charge can proceed once a correct year is submitted.\n\nConfirm that your integration sends the year to Stripe in the expected format. Client-side validation should reject a year in the past or a year decades in the future. Ask the customer in plain words to re-enter payment details. The customer does not need to know which validation rule failed.",
     faqs: [

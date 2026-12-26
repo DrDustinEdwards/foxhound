@@ -205,7 +205,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Will retrying a `card_not_supported` decline eventually work?",
         answer:
-          "Sometimes. A retry can work if the block was a temporary network restriction. Retries keep failing when the card product does not support recurring billing. In that case the customer needs a different payment method.",
+          "Rarely. A retry can work if the block was a temporary network restriction. Retries keep failing when the card product does not support recurring billing. In that case the customer needs a different payment method.",
       },
       {
         question:
@@ -226,7 +226,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`reenter_transaction` means the issuer could not process the payment for an unknown reason. It carries no specific reason such as insufficient funds or fraud. Something did not go through cleanly at the issuer. Submitting the transaction again is the expected next step.",
     whyItHappens:
-      "Systems at the issuing bank hit a problem handling that authorization request. Nothing is wrong with the card or the account. The cause can be a brief processing fault or a transient state that cleared shortly after. No person is present on a subscription charge to retry it at once. The code waits until your retry logic picks it up.",
+      "Systems at the issuing bank hit a problem handling that authorization request. Nothing is wrong with the card or the account. The cause can be a brief processing fault or a transient state that cleared shortly after. No person is present on a subscription charge to retry it at once. Nothing happens until your retry schedule tries the charge again.",
     howToFix:
       "Yes. The code points to a transient issue and not a final rejection. Retry first a few hours after the failure and again about 24 hours later if needed. Do not ask the customer to update the card until the retries have run.",
     faqs: [

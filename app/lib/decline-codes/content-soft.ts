@@ -15,7 +15,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
         answer: "Not usually. The charge typically landed before the next deposit.",
       },
       {
-        question: "Why does a charge fail on the 3rd but succeed if retried on the 5th?",
+        question: "Why does a charge fail on the 13th but succeed if retried on the 15th?",
         answer:
           "Many customers get paid around the 1st and the 15th. Others get paid on a Friday. A retry a few days after the failure often lands after the balance has replenished.",
       },
@@ -181,7 +181,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Does Foxhound treat this differently from a soft decline?",
         answer:
-          "Yes. Stripe lists `transaction_not_allowed` among the hard declines it does not retry until a new payment method appears. Foxhound does not retry it either and runs no silent retry. The email sequence asks the customer to approve the charge with the bank or use a different card.",
+          "Yes. Stripe lists `transaction_not_allowed` among the hard declines it does not retry until a new payment method appears. Foxhound does not retry it either. Its emails ask the customer to update the payment method.",
       },
     ],
   },
