@@ -249,6 +249,14 @@ describe("dunning sequence templates", () => {
     expect(plain.emails.at(-1)?.subject).not.toBe(direct.emails.at(-1)?.subject);
   });
 
+  it("gives each follow-up its own opening and marks the last email", () => {
+    const { emails } = dunningSequence({ company: "Acme", tone: "plain", category: "soft" });
+    const openings = emails.slice(1).map((email) => email.body.split("\n\n")[1]);
+    expect(new Set(openings).size).toBe(openings.length);
+    expect(emails.at(-1)?.body).toContain("This is the last note about this payment.");
+    expect(emails.at(-1)?.subject).toContain("Last note");
+  });
+
   it("does not import the paid email generator", () => {
     const source = readFileSync(join(__dirname, "../app/lib/tools/dunning-sequence.ts"), "utf8");
     expect(source).not.toMatch(/from ["'][^"']*email-generation/);
