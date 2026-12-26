@@ -16,8 +16,8 @@
         "mcp/src/index.ts",
         // Workers the devkit-conformance CLI boots for check:conformance.
         "mcp/conformance/*.ts",
-        // The Chrome extension's build, and the worker and page it names.
-        "extension/{vite.config,service-worker}.ts",
+        // The Chrome extension's worker, which extension/manifest.json names.
+        "extension/service-worker.ts",
         // The side panel, which extension/panel.html loads.
         "extension/panel.tsx",
       ],
