@@ -2,6 +2,7 @@ import { appOrigin } from "~/lib/app-origin";
 import { and, eq } from "drizzle-orm";
 
 import { accounts, disputeApprovals, disputes, getDb, stripeConnections } from "~/db";
+import { beganWhileOverdue } from "~/lib/billing/overdue";
 import { processEmailJob } from "~/lib/email/dispatch";
 import type { EmailJobResult } from "~/lib/email/dispatch";
 
@@ -62,6 +63,8 @@ interface NoticeRow {
    * conditions: the setting on, a recorded opt-in, Disputes on).
    */
   autoSubmit: boolean;
+  /** Opened while the merchant's bill was overdue, which it still is. */
+  billOverdue: boolean;
   senderName: string | null;
 }
 
@@ -93,6 +96,7 @@ async function loadNoticeRow(
       autoSubmitSetting: accounts.disputeAutoSubmit,
       autoSubmitAt: accounts.disputeAutoSubmitAt,
       disputesEnabled: accounts.disputesEnabled,
+      billOverdue: beganWhileOverdue(disputes.accountId, disputes.createdAt).mapWith(Boolean),
       senderName: stripeConnections.senderName,
     })
     .from(disputes)
@@ -210,6 +214,7 @@ export function sendDisputeCreatedNotice(
         reason: row.reason,
         evidenceDeadline: row.evidenceDeadline,
         autoSubmit: row.autoSubmit,
+        billOverdue: row.billOverdue,
         disputeUrl: appUrl(env, `/disputes/${row.id}`),
         triage: row.triageRecommendation
           ? {
@@ -316,6 +321,7 @@ export function sendDisputeReminderNotice(
       reminderNotice({
         approved: await hasStandingApproval(env, ctx.accountId, row.id),
         autoSubmit: row.autoSubmit,
+        billOverdue: row.billOverdue,
         amountCents: row.amountCents,
         currency: row.currency,
         customerLabel: noticeCustomerLabel(row.customerName, row.customerEmail),

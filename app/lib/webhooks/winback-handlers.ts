@@ -1,6 +1,8 @@
 // Win-back intents of the connected-account webhook: reactivation and sequence
 // start. Dispatched from process.ts.
 
+import { getDb } from "~/db";
+import { readOverdueInvoice } from "~/lib/billing/overdue";
 import { DAY_MS, WINBACK_RECENT_RESOLVED_DAYS } from "~/lib/constants";
 import { recordOutcome } from "~/lib/engine/outcomes";
 import { reactivateWinbackSequence } from "~/lib/recovery/winback-reactivation.server";
@@ -84,6 +86,11 @@ export async function handleWinbackStart(
   const existing = await findWinbackSequence(env, accountId, intent.subscriptionId);
   if (existing) {
     return claimOnly(ctx, "winback_exists");
+  }
+
+  // An unpaid Foxhound bill starts no new work (billing/overdue.ts).
+  if (await readOverdueInvoice(getDb(env), accountId, receivedAt)) {
+    return claimOnly(ctx, "bill_overdue");
   }
 
   // 5. THE EMAIL GATE: a sequence with nobody to mail is three dead rows. The read is

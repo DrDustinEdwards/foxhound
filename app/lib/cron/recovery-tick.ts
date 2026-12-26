@@ -14,6 +14,7 @@ import {
   type DueStepRow,
   queryExhaustedSequences,
   buildExhaustedSequenceFlip,
+  postponeHeldSequences,
   queryDueRecoverySteps,
   chooseStepsPerPayment,
   recoveryOff,
@@ -62,6 +63,8 @@ export interface RecoveryTickDeps {
   flipExhausted: (env: Env, now: Date) => Promise<ClaimedSequence[]>;
   /** Start the waiting one-time payments whose recipient is free. Default: the real sweep (one-time-waiting.ts). */
   startWaiting: (env: Env, now: Date) => Promise<number>;
+  /** Keep sequences waiting on an unpaid Foxhound bill at their start. Default: the real sweep (due-steps.ts). */
+  postponeHeld: (env: Env, now: Date) => Promise<void>;
   /** Record one failed attempt on a retry step with no usable connection; the terminal result once grace runs out, else null. */
   recordMissingToken: (
     env: Env,
@@ -162,6 +165,7 @@ export async function runRecoveryTick(
   const holdEmail = deps.holdEmail ?? holdOneTimeEmail;
   const flipExhausted = deps.flipExhausted ?? flipExhaustedSequences;
   const startWaiting = deps.startWaiting ?? startWaitingOneTimeSequences;
+  const postponeHeld = deps.postponeHeld ?? postponeHeldSequences;
   const recordMissingToken = deps.recordMissingToken ?? recordMissingTokenAttempt;
   const checkGuards = deps.checkGuards ?? checkTickGuards;
   const retryIo = { ...GUARDED_RETRY_IO, ...deps };
@@ -288,6 +292,12 @@ export async function runRecoveryTick(
     } catch (err) {
       sweepNote += ", waiting-start FAILED";
       logEvent("waiting_one_time_start_failed", { error: errorMessage(err) }, { level: "error" });
+    }
+    try {
+      await postponeHeld(env, now);
+    } catch (err) {
+      sweepNote += ", held-postpone FAILED";
+      logEvent("held_postpone_failed", { error: errorMessage(err) }, { level: "error" });
     }
   }
 

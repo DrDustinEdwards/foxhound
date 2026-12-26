@@ -13,6 +13,7 @@ import {
   WINBACK_TOGGLE_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
+  INVOICE_DAYS_UNTIL_DUE,
   RECOVERY_MATURITY_DAYS,
 } from "~/lib/constants";
 import { AUDIT_ACCESS_ASK, AUDIT_ACCESS_PROMISE } from "~/lib/marketing/audit-access";
@@ -341,6 +342,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Billing and subscription" },
         `Each monthly run bills the matured recoveries of the prior month at ${RECOVERY_FEE_PERCENT}%. A recovery matures once it has held for ${RECOVERY_MATURITY_DAYS} days. A payment that Stripe recovers is never billed. A dispute is billed at ${DISPUTE_FEE_PERCENT}% only when you win. That fee is capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and the audit are always free.`,
         "You put a payment method on file once under Billing. Invoices and the full evidence ledger are there at any time.",
+        `With no payment method on file, Stripe emails you each invoice. It is due in ${INVOICE_DAYS_UNTIL_DUE} days. While an invoice is overdue, Foxhound starts no new recoveries, win-back emails, or dispute work. Recoveries already running finish. Failed subscription payments and disputes that arrive meanwhile are kept, and work on them starts when the invoice is paid.`,
         { kind: "h3", text: "Cancellation" },
         "Cancel account is under Danger zone in Settings and My account. Only the owner sees it. It disconnects every Stripe connection on the account. No further sequence runs. Recoveries Foxhound already made are still invoiced. Your billing history and its evidence stay intact.",
         { kind: "h3", text: "Account deletion" },

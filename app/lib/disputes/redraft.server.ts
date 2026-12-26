@@ -3,6 +3,7 @@
 // replaced.
 
 import { getDb } from "~/db";
+import { readOverdueInvoice } from "~/lib/billing/overdue";
 import { saveDisputeDraft } from "~/lib/disputes/queries.server";
 import { readDisputeIntake } from "./context.server";
 
@@ -16,9 +17,15 @@ export interface RedraftDispute {
   amountCents: number;
   currency: string;
   reason: string;
+  createdAt: Date;
 }
 
-export type RedraftResult = "drafted" | "nothing_new" | "no_connection" | "changed";
+export type RedraftResult =
+  | "drafted"
+  | "nothing_new"
+  | "no_connection"
+  | "changed"
+  | "bill_overdue";
 
 /** The drafted fields that would land: each one whose saved value is missing or blank. Pure. */
 export function emptyFieldFills(
@@ -39,6 +46,7 @@ export async function redraftDisputeEvidence(
   now: Date,
 ): Promise<RedraftResult> {
   if (!dispute.stripeConnectionId) return "no_connection";
+  if (await readOverdueInvoice(getDb(env), accountId, dispute.createdAt)) return "bill_overdue";
   const { evidence: drafted } = await readDisputeIntake(env, {
     accountId,
     connectionId: dispute.stripeConnectionId,
@@ -49,6 +57,7 @@ export async function redraftDisputeEvidence(
     amountCents: dispute.amountCents,
     currency: dispute.currency,
     reason: dispute.reason,
+    createdAt: dispute.createdAt,
   });
   const fills = emptyFieldFills(drafted, existing);
   if (fills.length === 0) return "nothing_new";

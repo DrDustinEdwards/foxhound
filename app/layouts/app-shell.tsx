@@ -1,4 +1,5 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
+import { Banner } from "capsomer/react/banner";
 import { ButtonLink } from "capsomer/react/link";
 import {
   Outlet,
@@ -70,6 +71,7 @@ import { IMPERSONATION_STOP_PATH } from "~/lib/admin/impersonation.server";
 import { authContext } from "~/lib/auth/context";
 import { adminPageName as routePageName } from "~/lib/admin/page";
 import { getDb } from "~/db";
+import { readOverdueInvoice } from "~/lib/billing/overdue";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { errorDetails } from "~/lib/errors/boundary-message";
 import { resolveNavContext } from "~/lib/nav/context";
@@ -128,9 +130,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const pathname = pagePathname(new URL(request.url).pathname);
   const nav = resolveNavContext(pathname);
 
-  const [accounts, theme] = await Promise.all([
+  const [accounts, theme, overdueInvoice] = await Promise.all([
     listSwitcherAccounts(db, auth.memberships),
     resolveThemeForRequest(env, request, context),
+    auth.isDemo ? null : readOverdueInvoice(db, auth.activeAccountId, new Date()),
   ]);
 
   return {
@@ -143,6 +146,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     demoSignedIn: auth.demoSignedIn,
     // An admin's read-only "View as merchant": the banner and its Stop.
     viewingAs: auth.viewingAs ? { stopHref: IMPERSONATION_STOP_PATH } : null,
+    // An unpaid Foxhound bill past its due date: new work has stopped, so every page says so.
+    overdueInvoice,
     theme,
     nav,
     userName: auth.userName,
@@ -190,6 +195,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
     isDemo,
     demoSignedIn,
     viewingAs,
+    overdueInvoice,
     theme,
     nav,
     userName,
@@ -390,6 +396,24 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         ) : null}
         {/* Exactly one <main> on every app page: the shell's own (#cap-main, the skip link's target). The splash replaces only the page, so the header, menu and footer stay put. */}
         <div className="fh-app-page">
+          {overdueInvoice ? (
+            <div className="fh-bill-notice">
+              <Banner
+                tone="crit"
+                title="Your Foxhound bill is overdue"
+                body="New recoveries and dispute work have stopped. They restart when the bill is paid."
+                actions={
+                  <ButtonLink
+                    href={overdueInvoice.payUrl ?? "/billing"}
+                    variant="primary"
+                    size="sm"
+                  >
+                    Pay bill
+                  </ButtonLink>
+                }
+              />
+            </div>
+          ) : null}
           {splash ? <RouteSplash mark={{ src: "/icon-512.png", alt: "Foxhound" }} /> : <Outlet />}
         </div>
         <Footer variant="app" />

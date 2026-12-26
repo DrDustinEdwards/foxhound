@@ -2,7 +2,7 @@ import { DISPUTE_FEE_CAP_LABEL, DISPUTE_FEE_PERCENT } from "~/lib/billing/page";
 import { plural, titleCase } from "@drdustinedwards/site-helpers/text";
 import { isoDay } from "@drdustinedwards/site-helpers/xml";
 
-import { DISPUTE_AUTO_SUBMIT_HOURS } from "~/lib/disputes/approval";
+import { DISPUTE_AUTO_SUBMIT_HOURS, DISPUTE_BILL_OVERDUE } from "~/lib/disputes/approval";
 import { disputeFeeCents } from "~/lib/billing/fees";
 import { CRON_SCHEDULE_MONTHLY } from "~/lib/constants";
 import { recoveryFooterNote, type EmailNotice } from "~/lib/email/templates";
@@ -87,6 +87,7 @@ export interface CreatedNoticeInput {
   disputeUrl: string;
   triage?: { recommendation: string; confidence: number | null; reasoning: string | null } | null;
   autoSubmit: boolean;
+  billOverdue: boolean;
 }
 
 function triageLine(triage: CreatedNoticeInput["triage"]): string | null {
@@ -109,9 +110,11 @@ export function createdNotice(input: CreatedNoticeInput): NoticeMail {
         `${input.customerLabel} disputed ${amount} for reason: ${titleCase(input.reason)}.`,
         deadlineLine,
         ...(triage ? [triage] : []),
-        input.autoSubmit
-          ? `Auto-submit is on. We will submit the response ${DISPUTE_AUTO_SUBMIT_HOURS} hours before the deadline unless you change it.`
-          : `Auto-submit is off. We will remind you ${REMINDER_BANDS[0].daysLeft} days before the deadline.`,
+        input.billOverdue
+          ? DISPUTE_BILL_OVERDUE
+          : input.autoSubmit
+            ? `Auto-submit is on. We will submit the response ${DISPUTE_AUTO_SUBMIT_HOURS} hours before the deadline unless you change it.`
+            : `Auto-submit is off. We will remind you ${REMINDER_BANDS[0].daysLeft} days before the deadline.`,
       ],
       action: { label: "Review dispute", url: input.disputeUrl },
     },
@@ -131,6 +134,7 @@ export interface ReminderNoticeInput {
    */
   approved: boolean;
   autoSubmit: boolean;
+  billOverdue: boolean;
 }
 
 const REMINDER_ACTION_LINE =
@@ -152,9 +156,11 @@ export function reminderNotice(input: ReminderNoticeInput): NoticeMail {
         "Current status: needs response.",
         input.approved
           ? REMINDER_APPROVED_LINE
-          : input.autoSubmit
-            ? REMINDER_AUTO_LINE
-            : REMINDER_ACTION_LINE,
+          : input.billOverdue
+            ? DISPUTE_BILL_OVERDUE
+            : input.autoSubmit
+              ? REMINDER_AUTO_LINE
+              : REMINDER_ACTION_LINE,
       ],
       action: { label: "Review dispute", url: input.disputeUrl },
     },

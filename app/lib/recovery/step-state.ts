@@ -89,11 +89,14 @@ export const EMAIL_SKIPPED_BLOCKED = "email_skipped_blocked";
 export const EMAIL_SKIPPED_FRAUD_DECLINE = "email_skipped_fraud_decline";
 export const EMAIL_SKIPPED_RECIPIENT_LIMIT = "email_skipped_recipient_limit";
 export const EMAIL_SKIPPED_ACCOUNT_LIMIT = "email_skipped_account_limit";
+/** The merchant's Foxhound bill was overdue when the payment failed (billing/overdue.ts). */
+export const EMAIL_SKIPPED_BILL_OVERDUE = "email_skipped_bill_overdue";
 export const NOT_STARTED_RESULTS: string[] = [
   EMAIL_SKIPPED_BLOCKED,
   EMAIL_SKIPPED_FRAUD_DECLINE,
   EMAIL_SKIPPED_RECIPIENT_LIMIT,
   EMAIL_SKIPPED_ACCOUNT_LIMIT,
+  EMAIL_SKIPPED_BILL_OVERDUE,
 ];
 
 /** What an executed step's result reads when it did nothing: it was canceled, its send failed, another email covered it, or it was held

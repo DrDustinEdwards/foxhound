@@ -184,7 +184,8 @@ export const CRON_LOCK_LEASE_MS = 16 * MINUTE_MS;
 export const CRON_LOCK_PEEK_TIMEOUT_MS = 2000;
 /** Expiring-card alert lookahead in days; already-expired cards belong to dunning. */
 export const EXPIRING_CARD_DAYS_AHEAD = 30;
-export const INVOICE_DAYS_UNTIL_DUE = 30;
+/** Days a merchant has to pay a fee invoice. Past it, new work stops until it is paid (billing/overdue.ts). */
+export const INVOICE_DAYS_UNTIL_DUE = 7;
 
 /** The Settings > Email master switch (accounts.live_sends_enabled): off, no email reaches a merchant's customer and no card is retried. The docs and the setup checklist name it the same way. */
 export const RECOVERY_SWITCH_LABEL = "Email customers and retry cards";

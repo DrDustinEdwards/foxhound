@@ -9,7 +9,7 @@ import { data, redirect } from "react-router";
 import { isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import { ACCEPT_APPROVED_MESSAGE, acceptDispute } from "~/lib/disputes/accept.server";
-import { canApproveDispute } from "~/lib/disputes/approval";
+import { canApproveDispute, DISPUTE_BILL_OVERDUE } from "~/lib/disputes/approval";
 import {
   BACK_LINK_REAL,
   CUSTOMER_IP_FIELD,
@@ -277,6 +277,7 @@ const DRAFT_MESSAGES: Record<RedraftResult, string> = {
   drafted: "",
   nothing_new: "Nothing new to draft: every field Foxhound can fill already has text.",
   no_connection: "No connected Stripe account for this dispute.",
+  bill_overdue: DISPUTE_BILL_OVERDUE,
   changed: "This dispute changed. Reload to see the current evidence.",
 };
 

@@ -13,8 +13,10 @@ import {
   eq,
   isNotNull,
   isNull,
+  lt,
   lte,
   ne,
+  not,
   notExists,
   notLike,
   or,
@@ -30,6 +32,7 @@ import {
   FAILED_PAYMENT_STATUS_UNRECOVERED,
   RECOVERY_TICK_LIMIT,
 } from "~/lib/constants";
+import { beganWhileOverdue } from "~/lib/billing/overdue";
 import type { EmailStepContext } from "~/lib/engine/execute-step";
 import { accountCurrencyOf } from "~/lib/money/totals";
 import type { RetryStepContext } from "~/lib/engine/retry-step";
@@ -79,10 +82,57 @@ export function stepPendingCondition(): SQL {
   ) as SQL;
 }
 
-/** The payment's own gate on running a step: it is active, or its sequence ran out and the step charges a card the customer saved since. */
+/** The payment failed while the merchant's Foxhound bill was overdue and still is: its sequence waits for the bill. */
+function heldForBillCondition(): SQL {
+  return and(
+    beganWhileOverdue(failedPayments.accountId, failedPayments.detectedAt),
+    isNull(recoverySteps.paymentMethodId),
+  ) as SQL;
+}
+
+/**
+ * Keep the steps held for an unpaid bill from falling due: a held sequence whose first step is late moves to start now,
+ * its days between steps unchanged. So once the bill is paid the sequence runs from its start, not all at once.
+ */
+export async function postponeHeldSequences(env: Env, now: Date): Promise<void> {
+  const db = getDb(env);
+  // Read whole before any row is written, so every step of a sequence moves by the same amount.
+  const held = db
+    .select({
+      failedPaymentId: recoverySteps.failedPaymentId,
+      firstAt: sql<number>`min(${recoverySteps.scheduledAt})`.as("first_at"),
+    })
+    .from(recoverySteps)
+    .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
+    .where(
+      and(
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+        stepPendingCondition(),
+        heldForBillCondition(),
+      ),
+    )
+    .groupBy(recoverySteps.failedPaymentId)
+    .as("held");
+  await db
+    .update(recoverySteps)
+    .set({
+      scheduledAt: sql`${recoverySteps.scheduledAt} + ${now.getTime()} - ${held.firstAt}`,
+    })
+    .from(held)
+    .where(
+      and(
+        eq(recoverySteps.failedPaymentId, held.failedPaymentId),
+        stepPendingCondition(),
+        isNull(recoverySteps.paymentMethodId),
+        lt(held.firstAt, now.getTime()),
+      ),
+    );
+}
+
+/** The payment's own gate on running a step: it is active and not held for an unpaid bill, or its sequence ran out and the step charges a card the customer saved since. */
 function paymentRunnableCondition(): SQL {
   return or(
-    eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+    and(eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE), not(heldForBillCondition())),
     and(
       eq(failedPayments.status, FAILED_PAYMENT_STATUS_UNRECOVERED),
       isNotNull(recoverySteps.paymentMethodId),
