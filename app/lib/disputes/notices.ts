@@ -12,6 +12,7 @@ export const DISPUTE_CREATED_TEMPLATE = "merchant_dispute_created";
 export const DISPUTE_REMINDER_TEMPLATE = "merchant_dispute_reminder";
 export const DISPUTE_OUTCOME_TEMPLATE = "merchant_dispute_outcome";
 export const DISPUTE_AUTO_SUBMITTED_TEMPLATE = "merchant_dispute_auto_submitted";
+export const DISPUTE_AUTO_SUBMIT_FAILED_TEMPLATE = "merchant_dispute_auto_submit_failed";
 
 export const DISPUTE_NOTICE_FROM_NAME = "Foxhound";
 
@@ -180,6 +181,32 @@ export function autoSubmittedNotice(input: AutoSubmittedNoticeInput): NoticeMail
         "The cardholder bank now has 60 to 75 days to decide. No action needed from you.",
       ],
       action: { label: "View submission", url: input.disputeUrl },
+    },
+  };
+}
+
+export interface AutoSubmitFailedNoticeInput {
+  amountCents: number;
+  currency: string;
+  customerLabel: string;
+  reason: string;
+  /** What the submission answered, in the words the dispute page would show. */
+  problem: string;
+  disputeUrl: string;
+}
+
+export function autoSubmitFailedNotice(input: AutoSubmitFailedNoticeInput): NoticeMail {
+  const amount = formatMoney(input.amountCents, input.currency);
+  return {
+    subject: `URGENT: Dispute response not submitted: ${amount}`,
+    notice: {
+      title: "Auto-submit could not send your dispute response.",
+      body: [
+        `${input.customerLabel} disputed ${amount} for reason: ${titleCase(input.reason)}.`,
+        input.problem,
+        "The deadline is less than 24 hours away. Open the dispute, fix the problem, and submit.",
+      ],
+      action: { label: "Review dispute", url: input.disputeUrl },
     },
   };
 }

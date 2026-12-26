@@ -74,6 +74,7 @@ const ALL_TYPES = [
   "dispute_created",
   "dispute_reminder",
   "dispute_auto_submitted",
+  "dispute_auto_submit_failed",
   "dispute_won",
   "dispute_lost",
   "monthly_audit",

@@ -41,14 +41,19 @@ describe("submitDisputeEvidenceWithClient", () => {
         }),
         update,
       },
-      files: { create: async () => ({ id: "file_ours" }) },
+      files: { create: async () => ({ id: "file_ours" }), retrieve: async () => ({ size: 1 }) },
     } as unknown as Stripe;
 
     await submitDisputeEvidenceWithClient(stripe, {
       stripeDisputeId: "dp_1",
       evidence: { uncategorized_text: "Foxhound's", service_date: "2026-07-01" },
       files: [
-        { name: "a.pdf", bytes: new Uint8Array([1]), contentType: "application/pdf", slot: 0 },
+        {
+          name: "a.pdf",
+          bytes: new Uint8Array([1]),
+          contentType: "application/pdf",
+          kind: "service_documentation",
+        },
       ],
     });
 
@@ -66,50 +71,35 @@ describe("submitDisputeEvidenceWithClient", () => {
     }));
     const stripe = {
       disputes: { retrieve: async () => ({ evidence: staged }), update },
-      files: { create },
+      files: { create, retrieve: async () => ({ size: 1 }) },
     } as unknown as Stripe;
     return { stripe, create, update };
   }
-  const file = (slot: number) => ({
-    name: `f${slot}`,
+  const file = (kind: "receipt" | "refund_policy") => ({
+    name: kind,
     bytes: new Uint8Array([1]),
     contentType: "application/pdf",
-    slot,
+    kind,
   });
 
-  it("sends every file when Stripe already holds some, each in its own place while that is free", async () => {
-    const { stripe, update } = disputeHolding({ receipt: "a", shipping_documentation: "b" });
-    const result = await submitDisputeEvidenceWithClient(stripe, {
-      stripeDisputeId: "dp_1",
-      evidence: {},
-      files: [file(0), file(1), file(3)],
-    });
-    expect(result).toEqual({ ok: true });
-    expect(update).toHaveBeenCalledWith("dp_1", {
-      evidence: {
-        service_documentation: "stripe_f1",
-        customer_communication: "stripe_f3",
-        uncategorized_file: "stripe_f0",
-      },
-      submit: true,
-    });
-  });
-
-  it("submits nothing when a file has no place left, and says so", async () => {
-    const { stripe, create, update } = disputeHolding({
-      receipt: "a",
-      service_documentation: "b",
-      shipping_documentation: "c",
-      customer_communication: "d",
-    });
-    const result = await submitDisputeEvidenceWithClient(stripe, {
-      stripeDisputeId: "dp_1",
-      evidence: {},
-      files: [file(0), file(1)],
-    });
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("room for 1") });
-    expect(create).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
+  it("sends nothing when two files claim one kind, counting what Stripe holds", async () => {
+    for (const [staged, files] of [
+      [{ receipt: "a" }, [file("receipt")]],
+      [{}, [file("refund_policy"), file("refund_policy")]],
+    ] as const) {
+      const { stripe, create, update } = disputeHolding(staged);
+      const result = await submitDisputeEvidenceWithClient(stripe, {
+        stripeDisputeId: "dp_1",
+        evidence: {},
+        files: [...files],
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        error: expect.stringContaining("Stripe takes one"),
+      });
+      expect(create).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+    }
   });
 
   it("classifies a thrown Stripe error as a clean failure, never an unhandled throw", async () => {
@@ -150,7 +140,7 @@ describe("submitDisputeEvidenceWithClient", () => {
           name: "jane-doe-receipt.pdf",
           bytes: new Uint8Array([1]),
           contentType: "application/pdf",
-          slot: 0,
+          kind: "receipt",
         },
       ],
     });
@@ -158,5 +148,75 @@ describe("submitDisputeEvidenceWithClient", () => {
     expect(log).toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain("jane-doe-receipt");
     log.mockRestore();
+  });
+
+  const oneFile = [
+    {
+      name: "a.pdf",
+      bytes: new Uint8Array(10),
+      contentType: "application/pdf",
+      kind: "receipt" as const,
+    },
+  ];
+
+  it("submits nothing when a file does not reach Stripe", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const update = vi.fn();
+    const stripe = {
+      disputes: { retrieve: async () => ({}), update },
+      files: {
+        create: async () => {
+          throw new Error("upload refused");
+        },
+      },
+    } as unknown as Stripe;
+    const result = await submitDisputeEvidenceWithClient(stripe, {
+      stripeDisputeId: "dp_1",
+      evidence: { service_date: "2026-07-01" },
+      files: oneFile,
+    });
+    expect(result).toEqual({
+      ok: false,
+      refused: true,
+      error: "Stripe did not take evidence file 1 of 1: upload refused",
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("counts the files Stripe already holds toward the combined limit", async () => {
+    const create = vi.fn();
+    const update = vi.fn();
+    const stripe = {
+      disputes: { retrieve: async () => ({ evidence: { receipt: "file_theirs" } }), update },
+      files: { create, retrieve: async () => ({ size: 4_499_999 }) },
+    } as unknown as Stripe;
+    const result = await submitDisputeEvidenceWithClient(stripe, {
+      stripeDisputeId: "dp_1",
+      evidence: {},
+      files: oneFile,
+    });
+    expect(result).toMatchObject({ ok: false, refused: true });
+    expect(create).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [400, true],
+    [500, false],
+    [undefined, false],
+  ])("after an update failing with status %s, refused is %s", async (statusCode, refused) => {
+    const stripe = {
+      disputes: {
+        retrieve: async () => ({}),
+        update: async () => {
+          throw Object.assign(new Error("no"), { statusCode });
+        },
+      },
+    } as unknown as Stripe;
+    const result = await submitDisputeEvidenceWithClient(stripe, {
+      stripeDisputeId: "dp_1",
+      evidence: {},
+    });
+    expect(result).toEqual({ ok: false, error: "no", refused });
   });
 });

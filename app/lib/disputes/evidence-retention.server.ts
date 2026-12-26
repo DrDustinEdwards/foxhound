@@ -19,7 +19,7 @@ export type EvidenceRetentionBucket = Pick<R2Bucket, "delete" | "list">;
 /** R2's delete takes at most 1,000 keys a call (developers.cloudflare.com/r2/api/workers/workers-api-reference/). */
 const R2_DELETE_MAX_KEYS = 1_000;
 
-/** Pages of 1,000 one account deletion removes at most: far above what five files a dispute gives any real account. */
+/** Pages of 1,000 one account deletion removes at most: far above what nine files a dispute gives any real account. */
 const MAX_ACCOUNT_PAGES = 1_000;
 
 /**

@@ -1,3 +1,4 @@
+import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { and, asc, count, desc, eq, notExists, sql } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -25,6 +26,7 @@ import {
 } from "~/lib/disputes/approval";
 import {
   buildPendingApprovalBatch,
+  buildReleaseApproval,
   buildSubmissionConfirmationBatch,
 } from "~/lib/disputes/approval.server";
 import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
@@ -285,21 +287,20 @@ export async function approveAndSubmitDispute(
 ): Promise<ApproveAndSubmitResult> {
   const evidenceVersionHash = await hashEvidence(evidence);
   const evidencePayload = buildStripeEvidencePayload(evidence);
+  const approval = {
+    disputeId: input.disputeId,
+    accountId: input.accountId,
+    approvedByUserId: input.approvedByUserId,
+    approvedByEmail: input.approvedByEmail,
+    evidenceVersionHash,
+    approvedAt: input.approvedAt,
+    standingOptInAt: input.standingOptInAt,
+  };
 
   return approveAndSubmit({
     writePendingApproval: async () => {
       try {
-        await db.batch(
-          buildPendingApprovalBatch(db, {
-            disputeId: input.disputeId,
-            accountId: input.accountId,
-            approvedByUserId: input.approvedByUserId,
-            approvedByEmail: input.approvedByEmail,
-            evidenceVersionHash,
-            approvedAt: input.approvedAt,
-            standingOptInAt: input.standingOptInAt,
-          }),
-        );
+        await db.batch(buildPendingApprovalBatch(db, approval));
         return "created";
       } catch (err) {
         if (!isUniqueConstraintError(err)) throw err;
@@ -315,18 +316,27 @@ export async function approveAndSubmitDispute(
         connection: input.connection,
       }),
     // Phase B.
-    submit: async () =>
-      submitDisputeEvidence(env, {
+    submit: async () => {
+      let files;
+      try {
+        files = await readEvidenceFilesForSubmission(env.EVIDENCE, evidence);
+      } catch (err) {
+        return { ok: false, error: errorMessage(err), refused: true };
+      }
+      return submitDisputeEvidence(env, {
         stripeDisputeId: input.stripeDisputeId,
         connection: input.connection,
         evidence: evidencePayload,
-        files: await readEvidenceFilesForSubmission(env.EVIDENCE, evidence),
-      }),
+        files,
+      });
+    },
+    releaseApproval: async () => {
+      await buildReleaseApproval(db, approval);
+    },
     confirmSubmission: async () => {
       const [result] = await db.batch(
         buildSubmissionConfirmationBatch(db, {
-          disputeId: input.disputeId,
-          accountId: input.accountId,
+          approval,
           submittedBy: input.standingOptInAt ? SUBMITTED_AUTOMATICALLY : input.approvedByEmail,
           submittedAt: input.approvedAt,
         }),
