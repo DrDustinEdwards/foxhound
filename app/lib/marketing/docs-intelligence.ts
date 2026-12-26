@@ -13,18 +13,19 @@ const signalCount = countWord(Object.keys(HEALTH_SIGNAL_LABELS).length).toLowerC
 export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "intelligence",
   title: "Intelligence",
-  description: "Customer health scores, churn risk and MRR trends, free on every account.",
+  description:
+    "Customer health scores, churn risk, and MRR trends. Intelligence is free on every account.",
   heading: "Intelligence",
   sections: [
     {
       heading: "How Intelligence works",
       body: [
-        "Each night Intelligence scores the customers it has synced from your Stripe account. Every customer gets a health score from 0 to 100, and the score puts them in one of three bands.",
+        "Each night Intelligence scores the customers it has synced from your Stripe account. Every customer gets a health score from 0 to 100. The score puts the customer in one of three bands.",
         { kind: "widget", name: "health-bands" },
-        "The score is a way of sorting. What it is for is finding the customers worth your attention before they leave.",
+        "The score sorts your customers. Use it to find the ones who need your attention before they leave.",
         {
           kind: "note",
-          body: "Intelligence is free and on for every account. There is nothing to subscribe to or turn on.",
+          body: "Intelligence is free and on for every account. There is nothing to subscribe to and nothing to turn on.",
         },
       ],
     },
@@ -32,22 +33,22 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Health scores",
       body: [
         { kind: "h3", text: "The 0-100 score" },
-        `Every customer starts from the same baseline, and ${signalCount} signals move the score from there:`,
+        `Every customer starts from the same baseline. ${signalCount} signals move the score from there.`,
         {
           kind: "list",
           items: [
             [
               { strong: "Payment timing." },
-              " Paying later and later against the due date pulls the score down; paying early lifts it a little.",
+              " Paying later and later against the due date pulls the score down. Paying early lifts it a little.",
             ],
             [
               { strong: "Billing changes." },
-              " Plan, billing interval and seat changes count as volatility and pull it down.",
+              " Changes to the plan, the billing interval, or the seat count pull it down.",
             ],
             [{ strong: "Refunds and disputes." }, " Each one on record pulls it down."],
             [
               { strong: "Recovery engagement." },
-              " A customer who has had failed payments and never engaged with a recovery email, or not for half a year, loses points.",
+              " A customer loses points after failed payments with no engagement with a recovery email. The same applies when the last engagement was more than half a year ago.",
             ],
             [{ strong: "Tenure." }, " Long-standing customers gain points."],
             [
@@ -56,7 +57,7 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
           ],
         },
-        "A customer with none of these on record keeps the baseline score rather than being penalized or left unscored.",
+        "A customer with none of these on record keeps the baseline score.",
         { kind: "widget", name: "customer-columns" },
         { kind: "h3", text: "Score thresholds and colors" },
         {
@@ -72,7 +73,7 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         {
           kind: "note",
-          body: `The bands are strict at the edges: anything below ${HEALTH_SCORE_AT_RISK_THRESHOLD} is at risk, so a ${HEALTH_SCORE_AT_RISK_THRESHOLD - 1} reads as at risk and ${HEALTH_SCORE_AT_RISK_THRESHOLD} as watch. Each badge and band above is drawn from the same constant the engine scores with, so they cannot drift.`,
+          body: `The bands are strict at the edges. Anything below ${HEALTH_SCORE_AT_RISK_THRESHOLD} is at risk. A score of ${HEALTH_SCORE_AT_RISK_THRESHOLD - 1} reads as at risk and ${HEALTH_SCORE_AT_RISK_THRESHOLD} reads as watch. The badges and bands above use the same number the engine scores with.`,
         },
       ],
     },
@@ -80,58 +81,58 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Recommendations",
       body: [
         { kind: "h3", text: "Four action types" },
-        "Intelligence produces one of four recommendations per customer:",
+        "Intelligence gives each customer one of four recommendations.",
         {
           kind: "list",
           items: [
             [
               { strong: "Personal outreach." },
-              " High value customer showing disengagement or failure history, or a customer who used to recover well and has stopped opening emails. Reach out directly.",
+              " This is for a high-value customer who shows disengagement or a history of failures. It is also for a customer who used to recover well and has stopped opening emails. Reach out directly.",
             ],
             [
               { strong: "Continue automated." },
-              " The automated flow is doing its job, no action needed from you.",
+              " The automated flow is doing its job. You need to do nothing.",
             ],
             [
               { strong: "Continue automated (priority)." },
-              " High value, not enough history to call it yet, flag for monitoring.",
+              " This is for a high-value customer without enough history to judge yet. Foxhound flags the customer for you to watch.",
             ],
             [
               { strong: "Continue automated (deprioritize)." },
-              " Not a high value customer, with weak engagement or recovery history. The automated sequence continues on its usual timing.",
+              " This is for a customer who is not high value and has weak engagement or a weak recovery history. The automated sequence continues on its usual timing.",
             ],
           ],
         },
-        "Customers needing action appear on the Recommendations page grouped by action type: personal outreach under Reach out personally, priority under Watch closely, highest MRR first. Customers on continue automated or continue automated (deprioritize) are excluded: they need nothing from you.",
+        "Customers who need action appear on the Recommendations page, grouped by action type. Personal outreach shows under Reach out personally. Priority shows under Watch closely. Each group lists the highest MRR first. Customers on continue automated or continue automated (deprioritize) are left off the page. They need nothing from you.",
       ],
     },
     {
       heading: "Churn risk",
       body: [
-        "The churn page splits your MRR across the three health bands, with how many customers are in each, so the question it answers is how much money is sitting in at-risk customers rather than how many of them there are.",
-        "Below that, the high-risk customers are listed with the highest monthly contribution first, so the most valuable customer at risk is the first one you read.",
+        "The churn page splits your MRR across the three health bands. It shows how many customers are in each band. It tells you how much money sits with at-risk customers.",
+        "The high-risk customers are listed below that. The highest monthly contribution comes first.",
       ],
     },
     {
       heading: "MRR trends",
       body: [
-        "The Intelligence dashboard charts total MRR and MRR by plan, net revenue retention over the last 90 days, where above 100% means expansion outran churn, and the MRR movement behind it by week: new, expansion, reactivation, contraction and churn.",
-        "A week whose total barely moves can still be hiding a lot of both, which is what the movement chart is for. Customer data is synced from Stripe every day, and once right after you connect, so each bar is a week of those days.",
+        "The Intelligence dashboard charts total MRR and MRR by plan. It charts net revenue retention over the last 90 days. A figure above 100% means expansion outran churn. It also charts MRR movement by week as new, expansion, reactivation, contraction, and churn.",
+        "A week can gain and lose a lot of MRR while its total barely moves. The movement chart shows that. Customer data is synced from Stripe every day. It is also synced once right after you connect. Each bar is a week of those days.",
       ],
     },
     {
       heading: "Monthly narrative",
       body: [
-        "Each night, after scoring, Foxhound writes a short narrative for the account: total MRR, how it moved, the MRR at risk, and a line on each of the at-risk customers that matter most. It is written from a template using only the scores and signals Foxhound computed, so it never states anything they do not.",
-        "The current month's narrative is on the Intelligence dashboard and is rewritten each night, and every month keeps its own under Reports.",
-        `You can also generate this month's report from the dashboard yourself, up to ${INTELLIGENCE_REPORT_HOURLY_LIMIT} times an hour.`,
+        "Each night after scoring, Foxhound writes a short narrative for the account. It covers total MRR, how it moved, and the MRR at risk. It has a line on each of the at-risk customers that matter most. It is written from a template. It uses only the scores and signals Foxhound computed.",
+        "The narrative for the current month is on the Intelligence dashboard. It is rewritten each night. Every month keeps its own narrative under Reports.",
+        `You can also generate the report for this month from the dashboard yourself. The limit is ${INTELLIGENCE_REPORT_HOURLY_LIMIT} times an hour.`,
       ],
     },
     {
       heading: "Settings",
       body: [
         { kind: "h3", text: "Health alert" },
-        `The Alerts section of Settings and Notifications lets you set a threshold on the number of high-risk customers, those with a health score of ${CRITICAL_HEALTH_SCORE_MAX} or below, or on the MRR they carry, firing when the metric drops below or rises above your number. Foxhound checks after each recovery run, records each breach under Recent triggers on that page, and sends it by email or to Slack, no more than once a day for each alert. It does not alert on one customer's score.`,
+        `The Alerts section of Settings and Notifications lets you set a threshold. A high-risk customer has a health score of ${CRITICAL_HEALTH_SCORE_MAX} or below. You can set the threshold on the number of high-risk customers or on the MRR they carry. The alert fires when the figure drops below your number or rises above it. Foxhound checks after each recovery run. It records each breach under Recent triggers on that page. It sends the alert by email or to Slack. Each alert is sent no more than once a day. Foxhound does not alert on the score of one customer.`,
       ],
     },
   ],
