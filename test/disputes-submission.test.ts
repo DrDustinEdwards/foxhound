@@ -48,7 +48,12 @@ describe("submitDisputeEvidenceWithClient", () => {
       stripeDisputeId: "dp_1",
       evidence: { uncategorized_text: "Foxhound's", service_date: "2026-07-01" },
       files: [
-        { name: "a.pdf", bytes: new Uint8Array([1]), contentType: "application/pdf", slot: 0 },
+        {
+          name: "a.pdf",
+          bytes: new Uint8Array([1]),
+          contentType: "application/pdf",
+          kind: "service_documentation",
+        },
       ],
     });
 
@@ -70,46 +75,31 @@ describe("submitDisputeEvidenceWithClient", () => {
     } as unknown as Stripe;
     return { stripe, create, update };
   }
-  const file = (slot: number) => ({
-    name: `f${slot}`,
+  const file = (kind: "receipt" | "refund_policy") => ({
+    name: kind,
     bytes: new Uint8Array([1]),
     contentType: "application/pdf",
-    slot,
+    kind,
   });
 
-  it("sends every file when Stripe already holds some, each in its own place while that is free", async () => {
-    const { stripe, update } = disputeHolding({ receipt: "a", shipping_documentation: "b" });
-    const result = await submitDisputeEvidenceWithClient(stripe, {
-      stripeDisputeId: "dp_1",
-      evidence: {},
-      files: [file(0), file(1), file(3)],
-    });
-    expect(result).toEqual({ ok: true });
-    expect(update).toHaveBeenCalledWith("dp_1", {
-      evidence: {
-        service_documentation: "stripe_f1",
-        customer_communication: "stripe_f3",
-        uncategorized_file: "stripe_f0",
-      },
-      submit: true,
-    });
-  });
-
-  it("submits nothing when a file has no place left, and says so", async () => {
-    const { stripe, create, update } = disputeHolding({
-      receipt: "a",
-      service_documentation: "b",
-      shipping_documentation: "c",
-      customer_communication: "d",
-    });
-    const result = await submitDisputeEvidenceWithClient(stripe, {
-      stripeDisputeId: "dp_1",
-      evidence: {},
-      files: [file(0), file(1)],
-    });
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("room for 1") });
-    expect(create).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
+  it("sends nothing when two files claim one kind, counting what Stripe holds", async () => {
+    for (const [staged, files] of [
+      [{ receipt: "a" }, [file("receipt")]],
+      [{}, [file("refund_policy"), file("refund_policy")]],
+    ] as const) {
+      const { stripe, create, update } = disputeHolding(staged);
+      const result = await submitDisputeEvidenceWithClient(stripe, {
+        stripeDisputeId: "dp_1",
+        evidence: {},
+        files: [...files],
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        error: expect.stringContaining("Stripe takes one"),
+      });
+      expect(create).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+    }
   });
 
   it("classifies a thrown Stripe error as a clean failure, never an unhandled throw", async () => {
@@ -150,7 +140,7 @@ describe("submitDisputeEvidenceWithClient", () => {
           name: "jane-doe-receipt.pdf",
           bytes: new Uint8Array([1]),
           contentType: "application/pdf",
-          slot: 0,
+          kind: "receipt",
         },
       ],
     });
@@ -161,7 +151,12 @@ describe("submitDisputeEvidenceWithClient", () => {
   });
 
   const oneFile = [
-    { name: "a.pdf", bytes: new Uint8Array(10), contentType: "application/pdf", slot: 0 },
+    {
+      name: "a.pdf",
+      bytes: new Uint8Array(10),
+      contentType: "application/pdf",
+      kind: "receipt" as const,
+    },
   ];
 
   it("submits nothing when a file does not reach Stripe", async () => {

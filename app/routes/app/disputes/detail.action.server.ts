@@ -184,6 +184,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
             accountId,
             disputeId: detail.dispute.id,
             file: form.get("file"),
+            kind: form.get("kind"),
             now: new Date(),
           })
         : await deleteEvidenceFile(db, env.EVIDENCE, {

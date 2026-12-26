@@ -96,8 +96,6 @@ export type DisputeState =
   | "inquiry_closed";
 
 // Evidence upload limits; the page's limits line is built from these.
-/** Files per dispute. */
-export const DISPUTE_EVIDENCE_MAX_FILES = 5;
 /** Bytes across all of a dispute's files: Stripe's combined limit is 4.5 MB
  *  (docs.stripe.com/disputes/best-practices). */
 export const DISPUTE_EVIDENCE_MAX_TOTAL_BYTES = 4_500_000;

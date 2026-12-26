@@ -100,7 +100,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Evidence already in Stripe" },
         "Your own system or someone in the Dashboard may have saved evidence on the dispute already. Foxhound shows that evidence and marks it as in Stripe. It drafts only the fields that are still empty. It never replaces that evidence. Approving submits both together.",
         { kind: "h3", text: "File uploads" },
-        `You can attach files to a dispute as additional evidence. ${EVIDENCE_FILES_LIMITS_LINE} Common attachments are signed contracts, usage logs, email correspondence, and screenshots. Every file goes with your response or Foxhound submits nothing and tells you why. Foxhound deletes its copy of the files ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes. Stripe keeps the evidence it was sent.`,
+        `You can attach files to a dispute as additional evidence. You say what each file is, and Foxhound sends it to Stripe as that. ${EVIDENCE_FILES_LIMITS_LINE} Common attachments are signed contracts, usage logs, email correspondence, and screenshots. Every file goes with your response or Foxhound submits nothing and tells you why. Foxhound deletes its copy of the files ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes. Stripe keeps the evidence it was sent.`,
       ],
     },
     {
