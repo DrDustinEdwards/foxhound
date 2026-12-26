@@ -56,3 +56,15 @@ it("keeps the dispute page up when a size cannot be read, and reads none for a l
   expect(await used(detail({ id: "a1" }))).toBe(0);
   expect(head).not.toHaveBeenCalled();
 });
+
+it("sends the deadline only while the dispute can still take evidence", async () => {
+  retrieve.mockResolvedValue({ size: 0 });
+  const deadline = async (d: Detail) => (await captureOf(env, {} as Db, d))?.dispute.deadline;
+  const due = new Date("2026-12-30T00:00:00Z");
+  const dated = (approval: unknown) => {
+    const d = detail(approval);
+    return { ...d, dispute: { ...d.dispute, evidenceDeadline: due } };
+  };
+  expect(await deadline(dated(null))).toBe(due.toISOString());
+  expect(await deadline(dated({ id: "ap1" }))).toBeNull();
+});

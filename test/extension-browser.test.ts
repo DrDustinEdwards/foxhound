@@ -271,17 +271,95 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   await panel.getByRole("heading", { name: "Refund policy" }).waitFor();
 
   // With no dispute open, a page is for none until the merchant says which.
-  await panel.getByLabel("Dispute").selectOption({ label: "Choose one" });
+  await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Choose one" });
   await capture(policy, panel, "Which dispute is this page for?");
-  await panel.getByLabel("Dispute").selectOption({ label: "Ada" });
+  await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Ada" });
   await panel.getByLabel("What this shows").selectOption("customer_communication");
   await panel.getByRole("button", { name: "Save" }).click();
   await panel
     .getByRole("button", { name: /^Remove (?!dispute)/ })
     .nth(1)
     .waitFor();
-  await panel.getByLabel("Dispute").selectOption({ label: "Sam" });
+  await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Sam" });
   await expect
     .poll(() => panel.getByRole("button", { name: /^Remove (?!dispute)/ }).count(), SLOWEST)
     .toBe(1);
+}, 90_000);
+
+const badge = () => context.serviceWorkers()[0]!.evaluate(() => chrome.action.getBadgeText({}));
+
+it("counts the days to the first deadline on the icon until the merchant is done", async () => {
+  const panel = await openPanel();
+  for (const [name, days] of [
+    ["Later", 9],
+    ["Sooner", 4],
+  ] as const) {
+    await panel.getByRole("button", { name: "Add a Stripe dispute" }).click();
+    await panel.getByLabel("Customer or amount").fill(name);
+    await panel.getByRole("button", { name: "Add dispute" }).click();
+    await panel.locator("option:checked", { hasText: name }).waitFor({ state: "attached" });
+    const due = new Date();
+    due.setDate(due.getDate() + days);
+    await panel.getByLabel("Respond by").fill(due.toLocaleDateString("sv-SE"));
+    await panel.getByText(`${days} days left`).waitFor();
+  }
+  await expect.poll(badge, SLOWEST).toBe("4d");
+  await panel.getByRole("button", { name: "Mark done" }).click();
+  await expect.poll(badge, SLOWEST).toBe("9d");
+  await panel.getByRole("button", { name: "Not done" }).click();
+  await expect.poll(badge, SLOWEST).toBe("4d");
+  for (const name of ["Sooner", "Later"]) {
+    await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: name });
+    await panel.getByRole("button", { name: "Remove dispute" }).click();
+    await panel.getByRole("button", { name: "Remove", exact: true }).click();
+    await panel.locator("option", { hasText: name }).waitFor({ state: "detached" });
+  }
+  await expect.poll(badge, SLOWEST).toBe("");
+  await panel.close();
+}, 90_000);
+
+it("makes no PDF while the cover letter has blanks", async () => {
+  const panel = await openPanel();
+  await panel.getByRole("button", { name: "Add a Stripe dispute" }).click();
+  await panel.getByLabel("Dispute reason in Stripe").selectOption("credit_not_processed");
+  await panel.getByLabel("Customer or amount").fill("Lee");
+  await panel.getByRole("button", { name: "Add dispute" }).click();
+  await panel.getByRole("button", { name: "Add a cover letter" }).click();
+  await panel.getByRole("button", { name: "Next of 7 blanks" }).click();
+  await panel.keyboard.type("$20.00");
+  const letter = panel.getByLabel("Cover letter");
+  expect(await letter.inputValue()).toContain("a charge of $20.00 on [charge date]");
+  await panel.getByRole("button", { name: "Download PDF" }).click();
+  await panel.getByText("The cover letter still has blanks.").waitFor();
+  await letter.fill("The credit was issued on March 3, 2026.");
+  // A new capture takes the panel while the merchant is still in the letter.
+  const page = await context.newPage();
+  await page.goto(`${origin}/refund-sent`);
+  await capture(page, panel);
+  await panel.getByLabel("What this shows").selectOption("uncategorized_file");
+  await panel.getByRole("button", { name: "Save" }).click();
+  expect(await letter.inputValue()).toBe("The credit was issued on March 3, 2026.");
+  const download = panel.waitForEvent("download");
+  await panel.getByRole("button", { name: "Download PDF" }).click();
+  await download;
+  await panel.close();
+}, 90_000);
+
+it("finds a decline code by either name, and never tells a customer that a card was reported stolen", async () => {
+  const panel = await openPanel();
+  await panel.getByText("Decline codes", { exact: true }).click();
+  await panel.getByText("Showing all 33 codes.").waitFor();
+  const search = panel.getByRole("searchbox");
+  await search.fill("insufficient funds");
+  await panel.getByRole("button", { name: "Copy reply" }).waitFor();
+  await search.fill("stolen_card");
+  await panel.getByText("Do not tell the customer the reason for this decline.").waitFor();
+  const reply = await panel.locator(".fx-reply").innerText();
+  expect(reply).toContain("did not go through");
+  expect(reply).not.toMatch(/stolen|lost|fraud/i);
+  // The bank wants a call, which a new card does not fix.
+  await search.fill("call_issuer");
+  await expect.poll(() => panel.locator(".fx-reply").innerText()).toContain("asked you to call");
+  expect(await panel.locator(".fx-reply").innerText()).not.toContain("update link");
+  await panel.close();
 }, 90_000);

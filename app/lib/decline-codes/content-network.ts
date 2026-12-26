@@ -190,7 +190,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "Some prepaid cards are issued only for one-time purchases at the point of sale. Some cards issued outside your primary market carry network restrictions that block subscription charges. Some issuing banks configure a card product to refuse recurring charges. The cause is a limit of the card and not a bank outage. Foxhound does not file it with the technical network declines.",
     howToFix:
-      "Rarely. Stripe says the customer needs to contact the card issuer to make sure the card can be used for this type of purchase. A retry asks the same card to do something it is not set up to do. Foxhound sends no silent retry for this code and goes straight to customer outreach. Tell the customer that the card does not support recurring charges and ask for a different card.",
+      "Rarely. Stripe says the customer needs to contact the card issuer to make sure the card can be used for this type of purchase. A retry asks the same card to do something it is not set up to do. Tell the customer that the card does not support recurring charges and ask for a different card.",
     faqs: [
       {
         question: "Why would a working credit card get declined with `card_not_supported`?",
