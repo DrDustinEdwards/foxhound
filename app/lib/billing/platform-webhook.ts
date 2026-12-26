@@ -1,9 +1,10 @@
-import { and, eq, isNull, notInArray, or } from "drizzle-orm";
+import { and, eq, isNull, notInArray, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import type { Db, MoneyWriteBatch } from "~/db";
 import { accounts, billingInvoices, getDb } from "~/db";
 import { finalizeBillingSetupSession } from "~/lib/billing/platform-customer";
+import { draftDisputesHeldFor } from "~/lib/disputes/redraft.server";
 import { asId } from "~/lib/stripe/ids";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import {
@@ -123,7 +124,8 @@ async function resolvePlatformBillingTarget(
  *
  * The rank guard is in the UPDATE's own WHERE, so a status that moved on
  * between the resolve read and this commit is left alone, not moved back.
- * finalizedAt is stamped by invoice.finalized only, never by a later event.
+ * finalizedAt is stamped by the first event on an unpaid invoice, and never moved: the due
+ * date counts from it (overdue.ts), and events can arrive out of order.
  */
 function buildPlatformBillingBatch(
   db: Db,
@@ -138,7 +140,9 @@ function buildPlatformBillingBatch(
         status: target.status,
         stripeInvoiceId: target.stripeInvoiceId,
         stripeInvoiceUrl: target.hostedInvoiceUrl,
-        ...(target.status === "finalized" ? { finalizedAt: input.now } : {}),
+        ...(target.status === "paid" || target.status === "void"
+          ? {}
+          : { finalizedAt: sql`coalesce(${billingInvoices.finalizedAt}, ${input.now.getTime()})` }),
       })
       .where(
         and(
@@ -207,7 +211,11 @@ export async function processPlatformWebhook(
       idempotencyKey,
       build: (db) => buildPlatformBillingBatch(db, { claim, target, now: receivedAt }),
     });
-    return applied ? { status: "applied" } : { status: "duplicate" };
+    if (!applied) return { status: "duplicate" };
+    if (target.status === "paid") {
+      await draftDisputesHeldFor(env, target.accountId, target.billingInvoiceId, receivedAt);
+    }
+    return { status: "applied" };
   } catch (err) {
     return {
       status: "error",
