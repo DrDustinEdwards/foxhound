@@ -25,7 +25,7 @@ const TAKEN: Intl.DateTimeFormatOptions = {
   timeZoneName: "short",
 };
 
-async function draw(capture: Capture): Promise<OffscreenCanvas> {
+async function draw(capture: Capture, quality: number) {
   const canvas = new OffscreenCanvas(WIDTH, HEIGHT);
   const context = canvas.getContext("2d")!;
   context.fillStyle = "#fff";
@@ -80,7 +80,9 @@ async function draw(capture: Capture): Promise<OffscreenCanvas> {
   context.strokeStyle = "#999";
   context.lineWidth = 2;
   context.strokeRect(MARGIN, y, image.width * fit, image.height * fit);
-  return canvas;
+  image.close();
+  const jpeg = await canvas.convertToBlob({ type: "image/jpeg", quality });
+  return { jpeg: new Uint8Array(await jpeg.arrayBuffer()), width: WIDTH, height: HEIGHT };
 }
 
 /** One PDF for each group of captures, at the best picture quality that keeps them all within `room`, the bytes Stripe's limit has left. Throws the line to show when they cannot fit. */
@@ -90,24 +92,14 @@ export async function buildPdfs(
 ): Promise<Uint8Array<ArrayBuffer>[]> {
   if (groups.flat().length > MAX_PAGES)
     throw new Error(`Stripe takes ${MAX_PAGES} pages at most. Remove some captures.`);
-  const drawn = await Promise.all(groups.map((group) => Promise.all(group.map(draw))));
   for (const quality of [0.92, 0.8, 0.65, 0.5]) {
-    const pdfs = await Promise.all(
-      drawn.map(async (group) =>
-        pdfOfPages(
-          await Promise.all(
-            group.map(async (canvas) => {
-              const jpeg = await canvas.convertToBlob({ type: "image/jpeg", quality });
-              return {
-                jpeg: new Uint8Array(await jpeg.arrayBuffer()),
-                width: WIDTH,
-                height: HEIGHT,
-              };
-            }),
-          ),
-        ),
-      ),
-    );
+    const pdfs = [];
+    for (const group of groups) {
+      const pages = [];
+      // One at a time: a drawn page takes 15 MB of memory until it is a JPEG.
+      for (const capture of group) pages.push(await draw(capture, quality));
+      pdfs.push(pdfOfPages(pages));
+    }
     if (pdfs.reduce((sum, pdf) => sum + pdf.length, 0) <= room) return pdfs;
   }
   throw new Error("Stripe takes 4.5 MB for one dispute. Remove some captures or crop them closer.");

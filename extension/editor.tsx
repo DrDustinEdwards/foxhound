@@ -37,13 +37,10 @@ async function bake(capture: Capture, marks: Mark[]): Promise<Blob> {
   const context = canvas.getContext("2d")!;
   context.translate(-left, -top);
   context.drawImage(image, 0, 0);
+  const { width, height } = image;
+  image.close();
   for (const m of marks) {
-    const box = [
-      m.x * image.width,
-      m.y * image.height,
-      m.w * image.width,
-      m.h * image.height,
-    ] as const;
+    const box = [m.x * width, m.y * height, m.w * width, m.h * height] as const;
     if (m.tool === "cover") context.fillRect(...box);
     if (m.tool !== "box") continue;
     // Black on white: Stripe's banks may print in black and white.
@@ -240,6 +237,10 @@ export function Editor({
           setDrawing(null);
           const drawn = marks.find((m) => m.id === drawing?.id);
           if (drawing && !(drawn && drawn.w > 0.005 && drawn.h > 0.005)) setMarks(drawing.before);
+        }}
+        onPointerCancel={() => {
+          setDrawing(null);
+          if (drawing) setMarks(drawing.before);
         }}
       >
         <img

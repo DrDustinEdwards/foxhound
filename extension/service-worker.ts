@@ -15,13 +15,15 @@ chrome.action.onClicked.addListener((tab) => {
     web && !onFoxhound ? chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }) : null;
   void chrome.sidePanel.open({ windowId: tab.windowId });
   if (picture) void keep(tab, picture);
-  else if (!web) void setState({ notice: NO_PICTURE });
+  else void setState({ notice: web ? null : NO_PICTURE });
 });
 
 async function keep(tab: chrome.tabs.Tab, picture: Promise<string>) {
   try {
     const image = await (await fetch(await picture)).blob();
-    const { width } = await createImageBitmap(image);
+    const bitmap = await createImageBitmap(image);
+    const { width } = bitmap;
+    bitmap.close();
     const id = crypto.randomUUID();
     await update("captures", id, () => ({
       id,
@@ -65,10 +67,11 @@ chrome.runtime.onConnectExternal.addListener((port) => {
         await update("cases", caseId, (row) =>
           row || start
             ? {
-                refused: [],
                 ...row,
                 ...dispute,
                 held,
+                // The merchant may have uploaded a refused file by hand.
+                refused: (row?.refused ?? []).filter((r) => !held.includes(r.kind)),
                 // A file that landed before the page could say so.
                 outbox: (row?.outbox ?? []).filter((f) => !held.includes(f.kind)),
                 // The port's own address is the one the tab first loaded, which may be another page.
@@ -76,7 +79,7 @@ chrome.runtime.onConnectExternal.addListener((port) => {
               }
             : undefined,
         );
-        if (start) await setState({ activeCase: caseId });
+        if (start) await setState({ activeCase: caseId, notice: null });
         port.postMessage({ ready: true });
         await deliver(caseId);
         return;
