@@ -45,12 +45,12 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "The issuing bank checks the security code when the customer enters a card. The charge fails if the code does not match. Visa and Mastercard typically use three digits on the back. American Express uses four digits on the front. On subscriptions this usually happens after a customer updates the card and mistypes the code.",
     howToFix:
-      "No. The same wrong CVC produces the same decline every time. The issuing bank will not authorize a charge with a code that does not match its records. Foxhound has no named rule for `incorrect_cvc`. It runs no automatic retry and sends a card update email. Ask the customer to confirm the card details.",
+      "No. The same wrong CVC produces the same decline every time. The issuing bank will not authorize a charge with a code that does not match its records. Foxhound sends a card update email and does not retry. Ask the customer to confirm the card details.",
     faqs: [
       {
         question: "Does `incorrect_cvc` mean the card is stolen or blocked?",
         answer:
-          "No. The security code sent with the charge did not match the issuing bank records. The card and the account are otherwise unaffected.",
+          "No. The security code sent with the charge did not match the records at the issuing bank. The card and the account are otherwise unaffected.",
       },
       {
         question:
@@ -82,7 +82,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "This usually happens around a payment details update. The customer re-enters a card after a failed payment or switches to a different card. The security code gets typed wrong. The account and the card standing are not in question.",
     howToFix:
-      "No. The same wrong code fails every time. No waiting period changes that. Only the correct code from the customer changes the result. Foxhound has no named rule for `invalid_cvc`. It runs no automatic retry and sends a card update email. Keep the message plain and ask the customer to confirm the card details.",
+      "No. The same wrong code fails every time. No waiting period changes that. Only the correct code from the customer changes the result. Foxhound sends a card update email and does not retry. Keep the message plain and ask the customer to confirm the card details.",
     faqs: [
       {
         question:
@@ -119,7 +119,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "This decline clusters around manual entry. A new customer types the card number at signup. An existing customer updates the payment method after a failure. A long card number is easy to mistype on a mobile keyboard. The decline says nothing about the actual card or account.",
     howToFix:
-      "No. Every attempt with the same wrong digits produces the same decline. The customer must re-enter the number correctly. Foxhound has no named rule for `incorrect_number`. It runs no automatic retry and sends a card update email. A short plain message that asks the customer to confirm the payment details tends to get faster action than waiting.",
+      "No. Every attempt with the same wrong digits produces the same decline. The customer must re-enter the number correctly. Foxhound sends a card update email and does not retry. A short plain message that asks the customer to confirm the payment details tends to get faster action than waiting.",
     faqs: [
       {
         question: "Does `incorrect_number` mean the bank declined the card for a real reason?",
@@ -155,7 +155,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "This decline clusters around manual card entry. That includes signup and a payment method update after a failed charge. A mistyped, extra, or missing digit makes the number fail the Stripe format check. The number fails before the transaction reaches the issuing bank.",
     howToFix:
-      "No. The same malformed number fails every time. The customer must submit a correct number. Foxhound has no named rule for `invalid_number`. It runs no automatic retry and sends a card update email. Send the customer to the payment update page to re-enter the card number.",
+      "No. The same malformed number fails every time. The customer must submit a correct number. Foxhound sends a card update email and does not retry. Send the customer to the payment update page to re-enter the card number.",
     faqs: [
       {
         question: "Is `invalid_number` the same problem as `incorrect_number`?",
@@ -296,7 +296,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   duplicate_transaction: {
     meaning:
-      'Stripe declined this payment because it looks like a duplicate. Stripe defines it as "a transaction with identical amount and card information was submitted very recently." Card networks and issuing banks use duplicate detection to prevent accidental double charges. The cause is most often in your integration and not the customer card.',
+      'Stripe declined this payment because it looks like a duplicate. Stripe defines it as "a transaction with identical amount and card information was submitted very recently." Card networks and issuing banks use duplicate detection to prevent accidental double charges. The cause is most often in your integration and not the card.',
     whyItHappens:
       "For recurring billing `duplicate_transaction` usually points to the billing integration. A webhook can fire more than once for the same invoice and trigger two charge attempts. An automated retry can overlap with a manual retry from a support agent. Two processes can try to collect on the same invoice at the same time. The customer card is very likely fine.",
     howToFix:
@@ -325,7 +325,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "If I see this code repeatedly, what does that mean?",
         answer:
-          "It is a strong signal to audit your billing integration for overlapping retries or duplicate webhooks. It does not mean something is wrong with the cards of your customers.",
+          "It is a strong signal to audit your billing integration for overlapping retries or duplicate webhooks. It does not mean something is wrong with the cards.",
       },
     ],
   },

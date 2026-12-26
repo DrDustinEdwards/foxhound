@@ -11,9 +11,9 @@ export const EXPIRED_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The expiration date is wrong. It does not change between attempts. The same charge gets the same decline every time.\n\nThe card networks run updater services that send new card details to merchants when a card is reissued. Visa Account Updater and Mastercard Automatic Billing Updater are two of them. Coverage is strongest for major Visa and Mastercard cards issued in the US. It is weaker for American Express cards and cards issued outside the US. It is also weaker for smaller regional issuers. Most `expired_card` failures you see come from that gap.\n\nStop retrying and ask the customer to update the card. A message sent close to the expiration date prevents most of these failures. Send it before the next billing cycle runs.",
     faqs: [
       {
-        question: "Does `expired_card` mean the customer account is in bad standing?",
+        question: "Does `expired_card` mean the account is in bad standing?",
         answer:
-          "No. It only means the card on file is past its expiration date. The customer payment history is not affected.",
+          "No. It only means the card on file is past its expiration date. The payment history is not affected.",
       },
       {
         question: "Will Stripe automatically pick up a new card number?",
@@ -84,7 +84,7 @@ export const EXPIRED_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The same bad year fails on every attempt. Automated retries add delay and no chance of success. The charge can proceed once a correct year is submitted.\n\nConfirm that your integration sends the year to Stripe in the expected format. Client-side validation should reject a year in the past or a year decades in the future. Ask the customer in plain words to re-enter payment details. The customer does not need to know which validation rule failed.",
     faqs: [
       {
-        question: "Does `invalid_expiry_year` mean the customer card has expired?",
+        question: "Does `invalid_expiry_year` mean the card has expired?",
         answer:
           "Not necessarily. It means the year sent with the charge failed validation. A format mismatch or a typo is often the cause.",
       },

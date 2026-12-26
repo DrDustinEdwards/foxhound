@@ -19,7 +19,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "A SaaS business usually sees `fraudulent` in two places. The first is signup. Someone tests a stolen card number against your checkout page. The second is a renewal on an older account. A compromised card was used at signup and the fraud signal became clear later. Recurring billing without 3D Secure at signup lets fraudsters validate stolen cards cheaply.",
     howToFix:
-      "No. The block comes from the Stripe risk assessment and not from a temporary problem at the bank. Repeated retries can hurt the standing of your account with Stripe. Do not retry automatically and do not email the customer automatically. A fraudster who created the account would get that email. Check the account age and the billing name. Check for other declined cards and unusual usage. A person can ask an established customer to pay again through a hosted payment page. Lock the account and stop billing when the signals look bad.",
+      "No. The block comes from a Stripe risk assessment and not from a temporary problem at the bank. Repeated retries can hurt the standing of your account with Stripe. Do not retry automatically and do not email the customer automatically. A fraudster who created the account would get that email. Check the account age and the billing name. Check for other declined cards and unusual usage. A person can ask an established customer to pay again through a hosted payment page. Lock the account and stop billing when the signals look bad.",
     faqs: [
       {
         question: "Does `fraudulent` mean the customer did something wrong?",
@@ -59,7 +59,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The bank closed the card for good and every retry on that card number will fail. Stop retrying at once. The cause is usually a lost wallet and not fraud on the account. Ask the customer for an updated card. Send a plain email that asks for a new payment method. Do not say the card was reported lost.",
     faqs: [
       {
-        question: "Is `lost_card` a sign of fraud on the customer account?",
+        question: "Is `lost_card` a sign of fraud on the account?",
         answer:
           "Usually not. The customer most often lost the physical card and reported it to the bank. That says nothing about the standing of the customer with you.",
       },
@@ -207,7 +207,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Does `security_violation` mean my customer is doing something wrong?",
         answer:
-          "Not necessarily. It usually reflects the bank security systems reacting to something about the card or the transaction. That can happen to a legitimate cardholder.",
+          "Not necessarily. It usually reflects security systems at the bank reacting to something about the card or the transaction. That can happen to a legitimate cardholder.",
       },
       {
         question: "Should I retry the charge automatically?",

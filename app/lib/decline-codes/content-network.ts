@@ -6,12 +6,12 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`processing_error` means an error occurred while processing the card. Something broke between Stripe and the issuing bank during the transaction. The issuer did not reject the card. It is not a fraud flag or an expired card.",
     whyItHappens:
-      "The most common cause is an outage or a maintenance window at the issuing bank. These usually last minutes to a few hours. A second cause is a network timeout between Stripe and the issuing bank. None of these causes involves the customer card or balance.",
+      "The most common cause is an outage or a maintenance window at the issuing bank. These usually last minutes to a few hours. A second cause is a network timeout between Stripe and the issuing bank. None of these causes involves the card or balance.",
     howToFix:
       "Yes. A retry after a short delay resolves most cases. Retry first after 2 to 6 hours and again at about 24 hours. Hold any customer email until the retries are exhausted. The customer did not cause this decline.",
     faqs: [
       {
-        question: "Does `processing_error` mean the customer card was declined?",
+        question: "Does `processing_error` mean the card was declined?",
         answer:
           "Not in the usual sense. The issuer did not reject the card for fraud or funds. A technical fault interrupted the transaction before it could complete.",
       },
@@ -44,7 +44,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`card_error` is the Stripe error type for a card payment that failed. It is not a decline code. The reason for the failure is in the separate `decline_code` field. A payment that shows `card_error` alone came back without one.",
     whyItHappens:
-      "Stripe puts every card failure under this type. A payment with no decline code most often failed during processing. The type alone says nothing about the customer balance or standing.",
+      "Stripe puts every card failure under this type. A payment with no decline code most often failed during processing. The type alone says nothing about the balance or standing.",
     howToFix:
       "Yes. A retry after a short delay resolves most cases without involving the customer. A first retry within a few hours catches most of these faults. Some charges keep failing with this code across several spaced attempts. Stop retrying those and ask the customer to enter the card again. The stored card record may be corrupted.",
     faqs: [
@@ -80,7 +80,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`issuer_not_available` means Stripe could not reach the card issuer. The payment could not be authorized. The bank did not say no. The bank did not respond at all.",
     whyItHappens:
-      "The problem is availability at the issuer. A bank maintenance window or an outage can leave the request unanswered. A connection problem on the authorization network does the same. A healthy card with enough balance can fail a renewal because the bank was unreachable at that moment. The code says nothing about the cardholder balance or intent.",
+      "The problem is availability at the issuer. A bank maintenance window or an outage can leave the request unanswered. A connection problem on the authorization network does the same. A healthy card with enough balance can fail a renewal because the bank was unreachable at that moment. The code says nothing about the balance or intent.",
     howToFix:
       "Yes. The same charge typically goes through once the issuer is reachable again. Retry first a few hours later to catch short outages. Retry again about 24 hours later to catch longer maintenance windows. Do not contact the customer before the retries have run.",
     faqs: [
@@ -90,8 +90,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "No. The request did not reach the bank or the bank did not respond. The issuer did not evaluate the card.",
       },
       {
-        question:
-          "Is `issuer_not_available` connected to the customer account balance or credit standing?",
+        question: "Is `issuer_not_available` connected to the account balance or credit standing?",
         answer: "No. It is a connectivity and availability issue at the issuing bank.",
       },
       {
@@ -116,7 +115,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`try_again_later` means the card was declined for an unknown reason. Stripe marks this code as deprecated. The bank gave no specific reason such as insufficient funds or fraud. In practice it works as a temporary block. It is not a final verdict on the card.",
     whyItHappens:
-      "The code often appears when the issuer system had a momentary problem authorizing the request. An internal check may have timed out. A risk scoring step may have returned an inconclusive result. A temporary hold may have been in place for reasons unrelated to the cardholder balance. Treat it the same as `processing_error`.",
+      "The code often appears when the issuer had a momentary problem authorizing the request. An internal check may have timed out. A risk scoring step may have returned an inconclusive result. A temporary hold may have been in place for reasons unrelated to the balance. Treat it the same as `processing_error`.",
     howToFix:
       "Yes. Waiting a short time and charging again resolves most cases. Retry first after 2 to 6 hours and again at about 24 hours. Hold the customer email until the retries are exhausted. The card is likely not at fault.",
     faqs: [
@@ -158,12 +157,12 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Yes. The unavailable service has typically come back by the time of a retry. Retry first within a few hours and again at about one day. Check whether these declines cluster around your renewal times because that points to volume strain. Hold customer emails until the retries have run.",
     faqs: [
       {
-        question: "Is `service_unavailable` the same as the customer bank being down?",
+        question: "Is `service_unavailable` the same as the bank being down?",
         answer:
           "Not necessarily. Any part of the processing chain may have been temporarily unavailable. The code does not point to the bank specifically.",
       },
       {
-        question: "Does `service_unavailable` mean there is a problem with the customer card?",
+        question: "Does `service_unavailable` mean there is a problem with the card?",
         answer:
           "No. It is a systems availability issue in the payment infrastructure. It says nothing about the card condition or balance.",
       },
@@ -238,7 +237,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "The issuer systems could not process the payment request as submitted. The reason is not specified. The expected fix is to submit the transaction again.",
       },
       {
-        question: "Does `reenter_transaction` indicate a problem with the customer card?",
+        question: "Does `reenter_transaction` indicate a problem with the card?",
         answer:
           "No. The issuer could not process the transaction. The failure is not about the card funds or validity.",
       },
