@@ -88,15 +88,6 @@
     color: var(--text);
   }
   /* Every public page's last section: the words on the left, the buttons on the right. */
-  .fh-close {
-    border-top: var(--line-w) solid var(--border-sub);
-    padding: var(--space-9-5) var(--space-5-5);
-  }
-  @media (width >= 40rem) {
-    .fh-close {
-      padding-inline: var(--space-7);
-    }
-  }
   .fh-close h2 {
     text-wrap: balance;
   }

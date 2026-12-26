@@ -302,7 +302,7 @@ export function Closing({
     </ButtonLink>
   );
   return (
-    <section className="fh-close">
+    <section className="fh-mk-band fh-close">
       <div className="fh-mk-wrap fh-close-row">
         <div>
           <h2 className={`fh-mb-3 ${H2}`}>{title}</h2>

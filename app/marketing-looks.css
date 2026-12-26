@@ -11,6 +11,10 @@
 }
 .fh-legal .cap-legal-title {
   font-size: var(--display-5);
+}
+/* The page title's look, where another part draws the title. */
+.fh-legal .cap-legal-title,
+.fh-product-hero .cap-hero-title {
   font-weight: var(--weight-semibold);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
@@ -176,10 +180,6 @@
 }
 .fh-product-hero .cap-hero-title {
   margin: 0 0 var(--space-5);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  color: var(--text);
 }
 .fh-product-hero .cap-hero-lead {
   margin: 0 0 var(--space-4);
