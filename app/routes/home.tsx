@@ -13,7 +13,7 @@ import "capsomer/hero.css";
 import { EmailSamples } from "~/components/email-samples";
 import { CTA_BUTTON } from "~/components/marketing-card";
 import { HeroPanel } from "~/components/hero-panel";
-import { PaymentLine, ScheduleChart } from "~/components/route-lines";
+import { OneTimeLine, PaymentLine, ScheduleChart } from "~/components/route-lines";
 import { RecoveryCalculator } from "~/components/recovery-calculator";
 import { getDb } from "~/db";
 import { AUDIT_LOOKBACK_DAYS, STRIPE_APP_LISTING_URL } from "~/lib/constants";
@@ -182,6 +182,22 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             Every Stripe decline code fits one of these six schedules.{" "}
             <Link to="/decline-codes">Look up a decline code</Link>.
           </p>
+        </div>
+      </section>
+
+      {/* One-time payments: emails only, followed down one sample to the payment */}
+      <section className="fh-mk-band-short">
+        <div className="fh-mk-wrap">
+          <div className="fh-home-how">
+            <div>
+              <h2 className={`fh-mb-6 ${H2}`}>One-time payments</h2>
+              <p className="fh-copy fh-soft">
+                A failed Checkout or Payment Link payment gets up to three emails. Each has a link
+                to finish paying. Foxhound never retries the card.
+              </p>
+            </div>
+            <OneTimeLine />
+          </div>
         </div>
       </section>
 

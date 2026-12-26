@@ -6,7 +6,7 @@ import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import type { DeclineCategory } from "~/lib/constants";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { showStop } from "~/lib/marketing/route-stop";
-import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
+import { isRetryStep, ONE_TIME_SCHEDULE, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
 import "~/route-lines.css";
 
@@ -229,6 +229,36 @@ export function PaymentLine() {
             what: retry ? "Card retry" : "Email to the customer",
             when: spoken(s.offsetHours),
             result: won ? "Paid" : retry ? "Declined" : "Sent",
+            won,
+          };
+        }),
+      ]}
+    />
+  );
+}
+
+// The sample one-time payment: a Checkout payment paid from its second email. No card retry: a one-time payment gets emails only.
+const ONE_TIME_CENTS = 7_900;
+
+export function OneTimeLine() {
+  const ran = ONE_TIME_SCHEDULE.slice(0, 2);
+  return (
+    <SampleLine
+      cents={ONE_TIME_CENTS}
+      feePercent={RECOVERY_FEE_PERCENT}
+      rows={[
+        {
+          step: "retry",
+          what: `A sample ${usd(ONE_TIME_CENTS)} Checkout payment fails`,
+          result: "Card declined",
+        },
+        ...ran.map((s, i): LineRow => {
+          const won = i === ran.length - 1;
+          return {
+            step: "email",
+            what: "Email to the customer",
+            when: spoken(s.offsetHours),
+            result: won ? "Paid" : "Sent",
             won,
           };
         }),
