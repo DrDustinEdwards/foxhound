@@ -60,7 +60,7 @@ export default function BlogArchivePage({ loaderData }: Route.ComponentProps) {
         subtext={plural(posts.length, "article")}
         trail={[{ label: "Blog", href: "/blog" }, { label: activeLabel }]}
       />
-      <div className="fh-mk-body">
+      <div className="fh-mk-body fh-mk-body-wide">
         <nav
           aria-label="Filter articles by tag"
           className="fh-archive-nav fh-cap"
@@ -105,6 +105,11 @@ export default function BlogArchivePage({ loaderData }: Route.ComponentProps) {
                   <p className="fh-archive-text-3 fh-semibold fh-text">{post.title}</p>
                   <p className="fh-archive-text-4 fh-soft">{post.excerpt}</p>
                 </div>
+                {!activeTag && post.tags[0] ? (
+                  <span className="fh-archive-topic fh-small fh-soft fh-nowrap">
+                    {labelForTag(post.tags[0])}
+                  </span>
+                ) : null}
               </Link>
             ))}
           </div>
