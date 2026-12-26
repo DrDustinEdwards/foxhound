@@ -71,19 +71,29 @@ function assertOneFilePerKind(files: EvidenceFileUpload[], staged: EvidenceField
   }
 }
 
+/** The bytes of the files the dispute already holds at Stripe. Stripe is reached only when there is one. */
+export async function stripeFileBytes(
+  reach: () => Stripe | Promise<Stripe>,
+  staged: Pick<EvidenceField, "fieldName" | "fieldValue">[],
+): Promise<number> {
+  const fileFields: readonly string[] = STRIPE_EVIDENCE_FILE_FIELDS;
+  const files = staged.filter((field) => fileFields.includes(field.fieldName));
+  if (!files.length) return 0;
+  const stripe = await reach();
+  const sizes = await Promise.all(
+    files.map(async (field) => (await stripe.files.retrieve(field.fieldValue)).size),
+  );
+  return sizes.reduce((a, b) => a + b, 0);
+}
+
 /** Stripe's combined size limit covers the files the dispute already holds there as well as these. */
 async function assertFilesFit(
   stripe: Stripe,
   files: EvidenceFileUpload[],
   staged: EvidenceField[],
 ): Promise<void> {
-  const fileFields: readonly string[] = STRIPE_EVIDENCE_FILE_FIELDS;
-  const held = await Promise.all(
-    staged
-      .filter((field) => fileFields.includes(field.fieldName))
-      .map(async (field) => (await stripe.files.retrieve(field.fieldValue)).size),
-  );
-  const total = [...held, ...files.map((f) => f.bytes.byteLength)].reduce((a, b) => a + b, 0);
+  const held = await stripeFileBytes(() => stripe, staged);
+  const total = files.reduce((sum, f) => sum + f.bytes.byteLength, held);
   if (total > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES) {
     throw new Error(
       `The evidence files come to ${(total / 1_000_000).toFixed(1)} MB and Stripe takes ${DISPUTE_EVIDENCE_MAX_TOTAL_BYTES / 1_000_000} MB at most, counting any already in Stripe. Remove or shrink a file and submit again.`,

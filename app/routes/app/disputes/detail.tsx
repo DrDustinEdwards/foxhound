@@ -36,7 +36,7 @@ import {
   splitEvidence,
 } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
-import { captureOf } from "~/lib/disputes/evidence-files.server";
+import { captureOf } from "~/lib/disputes/capture.server";
 import { getDisputeFindings } from "~/lib/disputes/findings.server";
 import {
   daysUntilDeadline,
@@ -79,7 +79,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     findings,
     shipsPhysical: settings.shipsPhysical,
     filesAvailable: Boolean(env.EVIDENCE),
-    capture: await captureOf(env, detail),
+    capture: await captureOf(env, db, detail),
     isDemo: auth.isDemo,
     // Approve and accept are the owner's (detail.action.server.ts).
     isOwner: isOwner(auth.membership),
