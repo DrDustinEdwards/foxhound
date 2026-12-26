@@ -43,13 +43,13 @@ Foxhound is not made by Stripe.
   - **Financial and payment information:** the amount, reason, and deadline of the dispute.
   - **Web history:** the address, title, and time of each page the merchant captures, and of no other page.
   - **Website content:** the pictures the merchant takes, with the notes they add.
+  - **Personal communications:** the emails and chats a merchant chooses to capture.
 - **Where it is kept:** on the computer of the merchant. "Remove" deletes a picture, "Remove dispute" deletes a dispute with its pictures and files, and removing the extension deletes everything.
 - **Who receives it:** no one, until the merchant adds files to a dispute in Foxhound.
 - **Not sold, not used for anything but the dispute, not used for credit decisions.**
-- **Policy URL:** https://foxhoundapp.com/privacy. Add the extension to it before the first submission.
+- **Policy URL:** https://foxhoundapp.com/privacy.
 
 ## Before the first submission
 
-- A developer account for Foxing LLC, with its contact email verified.
+- A developer account for Foxing LLC, with its contact email verified and 2-Step Verification on.
 - At least one 1280 by 800 screenshot, and the 440 by 280 promotional tile.
-- The privacy policy section above.

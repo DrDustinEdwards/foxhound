@@ -21,7 +21,7 @@ export const policy = privacyPolicy({
   site: "Foxhound",
   host: "foxhoundapp.com",
   email: SUPPORT_EMAIL,
-  updated: "2026-12-12",
+  updated: "2026-12-26",
   operator: LEGAL_NAME,
   address: BUSINESS_ADDRESS,
   // cloudflare.config.ts: logs on every request, traces one in ten.
@@ -57,6 +57,17 @@ export const policy = privacyPolicy({
         stripeApp.permissions.map(({ permission, purpose }) => `${purpose} (\`${permission}\`)`),
         "For the app itself Foxhound stores the access and refresh tokens Stripe issues for the install, encrypted; the Stripe account ID, its name, and whether the install is live or test; and, for each person who links the app to a Foxhound account, their Stripe user ID and the Foxhound account it is linked to. Every request the app sends is signed by Stripe and carries your Stripe user ID, the Stripe account ID and the mode. When you open a view it also sends the ID of the payment, invoice or dispute you are looking at.",
         "The app uses no cookies and keeps nothing in your browser. It acts only on the Stripe account that installed it, and never shows one business's information to another. When you uninstall the app or disconnect Stripe in Foxhound, the access ends and Foxhound stops reading the account.",
+      ],
+    },
+    {
+      id: "evidence-extension",
+      title: "The Foxhound Dispute Evidence extension",
+      blocks: [
+        "The Foxhound Dispute Evidence extension for Chrome takes a picture of the page you are on when you click its icon or press its shortcut. It reads no other page.",
+        "It keeps the picture until you remove it, and saving replaces it with the version you cropped and covered. It also keeps the page title, the page address without the part after a question mark or a number sign, the time, and your note. For a dispute you open from Foxhound, it keeps the customer name, amount, reason, and deadline. For a dispute you add yourself, it keeps the reason and the name you type.",
+        "All of this stays in Chrome on your computer. Foxhound receives a file only when you add it to a dispute. The extension keeps that file until Foxhound has it. From then on it is dispute evidence, and this page says how long Foxhound keeps it.",
+        "“Remove” deletes a picture from your computer, even after Foxhound has the file. “Remove dispute” deletes a dispute with its pictures and files from your computer. Neither one removes a file from Foxhound. Removing the extension deletes everything it kept.",
+        "The extension uses no cookies, no analytics, and no AI. Foxhound does not sell what it holds or use it for credit decisions.",
       ],
     },
     {
