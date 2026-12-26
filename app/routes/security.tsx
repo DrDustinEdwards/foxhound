@@ -135,10 +135,16 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Foxhound shares data with these providers:{" "}
-          {SUBPROCESSORS.map(({ role, name }) => `${role}: ${name}`).join("; ")}. The same list is
-          in the <Link to="/privacy">privacy policy</Link>.
+          Foxhound shares data with these providers. The same list is in the{" "}
+          <Link to="/privacy">privacy policy</Link>.
         </p>
+        <ul>
+          {SUBPROCESSORS.map(({ role, name }) => (
+            <li key={name}>
+              {name}: {role}
+            </li>
+          ))}
+        </ul>
         <p>
           Foxhound does not sell data and does not share it with advertising or analytics networks.
         </p>
@@ -171,10 +177,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Email <span className="fh-mono">{SUPPORT_EMAIL}</span> with what you found and how to
-          reproduce it. The same address is published at{" "}
-          <span className="fh-mono">/.well-known/security.txt</span> per RFC 9116, with an expiry
-          date so you can tell the contact is current.
+          Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with what you found and how
+          to reproduce it. The same address is published at{" "}
+          <a href="/.well-known/security.txt">/.well-known/security.txt</a> per RFC 9116, with an
+          expiry date so you can tell the contact is current.
         </p>
         <p>
           Foxhound is a small operation and runs no bug bounty, so there is no payment and no triage

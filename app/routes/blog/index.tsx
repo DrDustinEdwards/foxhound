@@ -1,7 +1,6 @@
 import { pageMeta } from "~/lib/seo/meta";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { Link, ButtonLink } from "capsomer/react/link";
 
 import { MarketingPageHeader } from "~/components/marketing-page-header";
@@ -17,6 +16,7 @@ import {
   getPublishedTagSet,
   type BlogPostSummary,
 } from "~/lib/blog/queries.server";
+import { labelForTag } from "~/lib/blog/tags";
 import { SECTIONS, type BlogSectionConfig } from "~/lib/blog/sections";
 import { BLOG_COVER_FALLBACK_CSS } from "~/lib/http/inline-styles";
 import { siteUrl } from "~/lib/seo/jsonld";
@@ -127,7 +127,7 @@ function BlogHero({
                 className="cap-pill"
                 data-variant="outline"
               >
-                {titleCase(post.tags[0])}
+                {labelForTag(post.tags[0])}
               </Link>
             ) : null}
           </div>
