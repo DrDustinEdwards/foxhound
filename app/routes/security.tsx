@@ -13,7 +13,7 @@ import {
 } from "~/lib/constants";
 import { STRIPE_AUDIT_SCOPE } from "~/lib/stripe/constants";
 import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
-import { STRIPE_WRITES, STRIPE_WRITES_LIMITS, SUBPROCESSORS } from "~/lib/marketing/trust-copy";
+import { STRIPE_WRITE_LIST, STRIPE_WRITES_LIMITS, SUBPROCESSORS } from "~/lib/marketing/trust-copy";
 import { GOVERNING_LAW_JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
@@ -33,6 +33,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
     path: "/security",
   });
 }
+
+/** A list item from a sentence fragment: first letter up, full stop on. */
+const sentence = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}.`;
 
 const SECTIONS: LegalSection[] = [
   {
@@ -57,8 +60,14 @@ const SECTIONS: LegalSection[] = [
         <p>
           <strong className="fh-text">Merchant onboarding installs the Foxhound Stripe App.</strong>{" "}
           The app asks for write permissions because recovery involves writes. Foxhound writes for
-          these things and no others: {STRIPE_WRITES}. It {STRIPE_WRITES_LIMITS}.
+          these things and no others.
         </p>
+        <ul>
+          {STRIPE_WRITE_LIST.map((write) => (
+            <li key={write}>{sentence(write)}</li>
+          ))}
+        </ul>
+        <p>Foxhound {STRIPE_WRITES_LIMITS}.</p>
         <p>
           An audit prospect who becomes a merchant installs the Stripe App at that point. The audit
           connection is never silently upgraded.
@@ -205,7 +214,7 @@ export default function SecurityPage() {
           <p>
             This page covers what Foxhound can reach in a connected Stripe account and how that
             access is stored. It lists who else processes the data. It says how to report a
-            vulnerability. Everything here is what the system does today.
+            vulnerability. This page describes how the system works today.
           </p>
         }
         sections={SECTIONS}

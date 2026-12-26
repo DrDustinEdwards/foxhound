@@ -5,8 +5,19 @@
 // disputes/accept.server (disputes.close), disputes/fraud-warnings.server (refunds.create), card-update/one-time.server
 // (paymentIntents.confirm) and stripe/deauthorize-retry.server (Connect OAuth deauthorize). Add a Stripe write there and it goes here.
 
-export const STRIPE_WRITES =
-  'retrying payment on an invoice that has already failed, setting the default payment method on a customer and their subscription after that customer updates their card, opening a Stripe checkout when a customer updates their card or a former customer chooses to resubscribe, submitting dispute evidence once someone on the team has approved it or auto-submit is on, closing a dispute at Stripe when the owner chooses to accept it, refunding a charge when the owner presses "Refund this charge" on an early fraud warning, completing a failed one-time payment when the customer pays it on the Foxhound payment page, and, for an account linked before the Foxhound Stripe App existed, revoking that older Stripe link when you disconnect';
+// Each write Foxhound makes, rendered as a list by /security and as one sentence elsewhere.
+export const STRIPE_WRITE_LIST = [
+  "retrying payment on an invoice that has already failed",
+  "setting the default payment method on a customer and their subscription after that customer updates their card",
+  "opening a Stripe checkout when a customer updates their card or a former customer chooses to resubscribe",
+  "submitting dispute evidence once someone on the team has approved it or auto-submit is on",
+  "closing a dispute at Stripe when the owner chooses to accept it",
+  'refunding a charge when the owner presses "Refund this charge" on an early fraud warning',
+  "completing a failed one-time payment when the customer pays it on the Foxhound payment page",
+  "for an account linked before the Foxhound Stripe App existed, revoking that older Stripe link when you disconnect",
+];
+
+export const STRIPE_WRITES = `${STRIPE_WRITE_LIST.slice(0, -1).join(", ")}, and, ${STRIPE_WRITE_LIST.at(-1)}`;
 
 export const STRIPE_WRITES_LIMITS =
   "never changes prices, products or subscription plans, never charges a customer except by retrying a failed invoice or through a checkout or payment form the customer completes, and never reaches payouts or bank accounts";

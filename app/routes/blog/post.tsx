@@ -258,9 +258,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
                 </div>
               </div>
             </Link>
-          ) : (
-            <span />
-          )}
+          ) : null}
           {next ? (
             <Link to={`/blog/${next.slug}`} className={`fh-post-link ${CARD_MD} fh-hover-group`}>
               <div className="cap-panel-body">
@@ -275,9 +273,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
                 </div>
               </div>
             </Link>
-          ) : (
-            <span />
-          )}
+          ) : null}
         </nav>
       ) : null}
 

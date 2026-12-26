@@ -163,6 +163,14 @@
     }
   }
   /* Posts as plain rows: the title, then its summary. */
+  /* A topic page has the whole width, so its rows run two across from 64rem. */
+  @media (width >= 64rem) {
+    .fh-post-rows[data-cols="2"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-8);
+      max-width: none;
+    }
+  }
   .fh-post-rows {
     display: grid;
     gap: var(--space-6);

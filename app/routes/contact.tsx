@@ -38,7 +38,7 @@ export default function ContactPage() {
           <div>
             <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">What to include</h2>
             <ul className="fh-contact-list">
-              <li>Write from the address you sign in to Foxhound with.</li>
+              <li>Write from the email address on your Foxhound account.</li>
               <li>
                 For a payment, its Stripe invoice ID (<code className="fh-mono">in_</code>) or
                 payment ID (<code className="fh-mono">pi_</code>).

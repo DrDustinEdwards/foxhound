@@ -196,6 +196,10 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+  /* One neighbor only: its card takes the whole row. */
+  .fh-post-grid-2 > :only-child {
+    grid-column: 1 / -1;
+  }
   .fh-post-row-4 {
     margin-bottom: var(--space-2);
     display: inline-flex;

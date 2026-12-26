@@ -7,7 +7,7 @@ import type { BlogPostSummary } from "~/lib/blog/queries.server";
 export function BlogPostRows({ posts, level = 3 }: { posts: BlogPostSummary[]; level?: 2 | 3 }) {
   const Title = level === 2 ? "h2" : "h3";
   return (
-    <ul className="fh-post-rows">
+    <ul className="fh-post-rows" data-cols={level === 2 ? "2" : undefined}>
       {posts.map((post) => (
         <li key={post.slug}>
           <Title className="fh-item-title fh-medium">
