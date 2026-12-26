@@ -7,7 +7,7 @@ import type { getDisputeDetail } from "~/lib/disputes/queries.server";
 import { stripeFileBytes } from "~/lib/disputes/submission";
 import { getConnectionCredential } from "~/lib/disputes/queries.server";
 import { reachConnection } from "~/lib/stripe/connection-client";
-import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof getDisputeDetail>>>;
 
@@ -31,7 +31,11 @@ export async function captureOf(env: Env, db: Db, detail: Detail) {
   const used = open
     ? await bytesUsed(env, db, detail).catch((err: unknown) => {
         // The upload and the submission check the size again, so a failed read never takes the page down.
-        console.error("dispute evidence size read failed", scrubText(errorMessage(err)));
+        logEvent(
+          "dispute_evidence_size_failed",
+          { dispute_id: detail.dispute.id, error: err },
+          { level: "error" },
+        );
         return 0;
       })
     : 0;
