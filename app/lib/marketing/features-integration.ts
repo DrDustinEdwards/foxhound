@@ -7,18 +7,16 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
     id: "integration",
     label: "Integration",
     title: "Integration",
-    intro:
-      "How Foxhound connects to your existing stack. The free audit only reads. Never changes your prices, products, or plans.",
     features: [
       {
         name: "Stripe App install",
-        description: `Install the Foxhound Stripe App from the Stripe App Marketplace, or connect at /connect. It asks for the read and write permissions Stripe lists on its install page. The free audit uses a short read and write grant of its own. It only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+        description: `Install the Foxhound Stripe App from the Stripe App Marketplace or connect at /connect. The app asks for the read and write permissions that Stripe lists on the install page. The free audit uses a short grant of its own. It only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
         product: "Platform",
       },
       {
         name: "Multi-account support",
         description:
-          "One person can belong to several accounts, each with its own Stripe connection. Switch between accounts from the header.",
+          "One person can belong to several accounts. Each account has its own Stripe connection. Switch between accounts from the header.",
         product: "Platform",
       },
       {
@@ -36,13 +34,13 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
       },
       {
         name: "MCP Merchant connector",
-        description: `An MCP endpoint at /mcp with ${facts.merchantMcpToolCount} tools across Recovery, Disputes, Intelligence, and Audit, authorized by an API key scoped to one account.`,
+        description: `An MCP endpoint at /mcp has ${facts.merchantMcpToolCount} tools across Recovery, Disputes, Intelligence, and Audit. An API key authorizes it for one account.`,
         product: "Platform",
       },
       {
         name: "API keys",
         description:
-          "SHA-256 hashed API keys, shown once and revocable. Manage from Settings, API keys.",
+          "A key is shown once and stored as a SHA-256 hash. You can revoke it under Settings and API keys.",
         product: "Platform",
       },
       {

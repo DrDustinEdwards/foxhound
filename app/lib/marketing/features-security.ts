@@ -7,11 +7,10 @@ export function securitySection(): FeatureSection {
     id: "security",
     label: "Security and compliance",
     title: "Security and compliance",
-    intro: "What protects you, your customers, and your Stripe data.",
     features: [
       {
         name: "Narrow Stripe scope",
-        description: `The Foxhound Stripe App asks for read and write permissions, because retrying a failed invoice is a write. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}. The free audit only reads, and disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+        description: `The Foxhound Stripe App asks for read and write permissions. A retry of a failed invoice is a write. It writes for these things and no others: ${STRIPE_WRITES}. It ${STRIPE_WRITES_LIMITS}. The free audit only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
         product: "Platform",
       },
       {
@@ -51,13 +50,13 @@ export function securitySection(): FeatureSection {
       {
         name: "CAN-SPAM compliance",
         description:
-          "List-Unsubscribe headers, signed unsubscribe tokens, opt-outs honored per business, and a physical address in all commercial emails. A send without one is refused.",
+          "Every commercial email carries List-Unsubscribe headers, a signed unsubscribe link, and a physical address. Opt-outs are honored per business. A send without an address is refused.",
         product: "Platform",
       },
       {
         name: "Accessibility",
         description:
-          "Foxhound is built to be accessible and is tested with screen-reader and keyboard tools. If something doesn't work for you, tell us and we'll fix it. prefers-reduced-motion, prefers-contrast: more, and forced-colors are all supported.",
+          "Foxhound is built to be accessible and is tested with screen-reader and keyboard tools. Tell us if something does not work for you and we will fix it. Reduced motion, higher contrast, and forced colors are supported.",
         product: "Platform",
       },
       {

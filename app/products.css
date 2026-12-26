@@ -188,13 +188,6 @@
       padding-block-start: 0;
     }
   }
-  .fh-products-close {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    border-top: var(--line-w) solid var(--line);
-    padding-top: var(--space-8);
-  }
   .fh-products-picture {
     display: grid;
     justify-items: center;

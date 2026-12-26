@@ -13,18 +13,16 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
     id: "control",
     label: "Control",
     title: "Control",
-    intro: "What you can configure, override, or stop.",
     features: [
       {
         name: "Stop recovery",
         description:
-          "Stop a payment's recovery permanently from the payment detail page. No further steps will run, and the subscription is never touched.",
+          "Stop recovery on a payment for good from its page. No further steps run. The subscription is never touched.",
         product: "Recovery",
       },
       {
         name: "Run the next step now",
-        description:
-          "Run the next scheduled step for any payment in an active sequence, without waiting for its time.",
+        description: "Run the next scheduled step for any payment in an active sequence.",
         product: "Recovery",
       },
       {
@@ -36,7 +34,7 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
       {
         name: "Manual payment recovery",
         description:
-          "Mark a payment recovered by hand from the payment detail page. Manual recoveries are never billed.",
+          "Mark a payment recovered by hand from its page. A manual recovery is never billed.",
         product: "Recovery",
       },
       {
@@ -47,47 +45,47 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
       {
         name: "Submit dispute evidence",
         description:
-          "Review the drafted evidence, edit any field, attach files, and approve its submission to Stripe. The fee is stated on the button.",
+          "Review the drafted evidence and edit any field. Attach files. Approve it to submit to Stripe. The button states the fee.",
         product: "Disputes",
       },
       {
         name: "Fight or accept advice",
-        description: `Each dispute gets a recommendation to fight or accept, with the reason. It suggests accepting small ones: under ${formatMoney(SMALL_DISPUTE_MINOR_UNITS, "usd")} on a US dollar dispute.`,
+        description: `Each dispute gets a recommendation to fight or accept and the reason. Foxhound suggests accepting a US dollar dispute under ${formatMoney(SMALL_DISPUTE_MINOR_UNITS, "usd")}.`,
         product: "Disputes",
       },
       {
         name: "Accept dispute",
         description:
-          "Close a dispute without submitting evidence. No Foxhound fee on accepted disputes.",
+          "Close a dispute without submitting evidence. An accepted dispute has no Foxhound fee.",
         product: "Disputes",
       },
       {
         name: "Audit lookback days",
-        description: `Choose the lookback window (${lookbacks} days, default ${AUDIT_LOOKBACK_DAYS}) for your Stripe diagnostic.`,
+        description: `Choose how far back the audit reads: ${lookbacks} days. The default is ${AUDIT_LOOKBACK_DAYS}.`,
         product: "Audit",
       },
       {
         name: "Audit auto-run toggle",
-        description: `Enable the ${auditCadence} audit in Settings. It runs on ${auditWhen} and emails you the results.`,
+        description: `Turn on the ${auditCadence} audit in Settings. It runs on ${auditWhen} and emails you the results.`,
         product: "Audit",
       },
       {
         name: "Alert thresholds",
-        description: `Configure metric alerts (${ALERT_METRICS.length} metrics) with custom thresholds, directions, and channels (email or Slack).`,
+        description: `Set an alert on any of ${ALERT_METRICS.length} metrics. Choose the threshold and whether it fires above or below. Alerts go to email or Slack.`,
         product: "Platform",
       },
       {
         name: "Email settings",
         // The notification email is the account's, on the notifications page, not the connection's.
         description:
-          "Sender name, reply-to address and your own card page per Stripe connection, and a test email to your own address.",
+          "Set the sender name, reply-to address, and your own card page for each Stripe connection. Send a test email to your own address.",
         product: "Platform",
       },
       {
         name: "Merchant context",
         // Those two are kept in Dispute settings for evidence and triage; the recovery email context is industry, customer type and MRR.
         description:
-          "Industry, customer type, and MRR, used in recovery email copy. Product description and ships-physical-goods flag, used in dispute evidence.",
+          "Recovery emails use your industry, customer type, and MRR. Dispute evidence uses your product description and whether you ship physical goods.",
         product: "Recovery",
       },
       {
@@ -99,7 +97,7 @@ export function controlSection({ auditWhen, auditCadence }: FeatureCadence): Fea
       },
       {
         name: "Team seats",
-        description: "Invite teammates by email from Settings, Team.",
+        description: "Invite teammates by email from Settings and Team.",
         product: "Platform",
       },
     ],

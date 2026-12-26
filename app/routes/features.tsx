@@ -3,12 +3,12 @@ import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { useMemo, useState } from "react";
 import { AnchorBar } from "capsomer/react/anchor-bar";
 import { FeatureGrid } from "capsomer/react/feature";
-import { ButtonLink } from "capsomer/react/link";
 
 import { HealthScoreBadge } from "~/components/docs/health-score-badge";
 import { SequenceSteps } from "~/components/recovery-previews";
 import { FeatureFilter } from "~/components/feature-filter";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
+import { ClosingButtons, H2 } from "~/components/home-parts";
 import { ProductTag } from "~/components/tone-pills";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { FEATURE_FILTER_CSS } from "~/lib/http/inline-styles";
@@ -121,10 +121,7 @@ export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
             <div className="fh-features-block-4">
               {sections.map((s) => (
                 <section key={s.id} id={s.id} className="fh-features-band">
-                  <div className="fh-mb-6">
-                    <h2 className="fh-mb-2 fh-title fh-medium fh-text">{s.title}</h2>
-                    <p className="fh-copy fh-relaxed fh-soft">{s.intro}</p>
-                  </div>
+                  <h2 className={`fh-mb-6 ${H2}`}>{s.title}</h2>
                   <SectionInlineExample id={s.id} />
                   {/* Capsomer's feature cards; data-product is what
                       FEATURE_FILTER_CSS reads to hide a card. */}
@@ -143,18 +140,7 @@ export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
 
-        <div className="fh-features-block-6 fh-center">
-          <p className="fh-features-wrap-2 fh-subhead fh-soft">
-            See what your Stripe account is leaking. Free diagnostic, no account required.
-          </p>
-          {/* Comfortable density for Capsomer's lg button, as /pricing: 40px
-              tall with a pointer, 44px on a touch screen. */}
-          <div data-density="comfortable">
-            <ButtonLink to="/audit" className="fh-mk-big-button" variant="primary" size="lg">
-              Run your free audit
-            </ButtonLink>
-          </div>
-        </div>
+        <ClosingButtons className="fh-features-close" />
       </div>
     </div>
   );

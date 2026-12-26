@@ -34,7 +34,6 @@ export interface FeatureSection {
   id: string;
   label: string;
   title: string;
-  intro: string;
   features: Feature[];
 }
 

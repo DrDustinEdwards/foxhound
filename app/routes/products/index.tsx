@@ -1,11 +1,16 @@
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { ButtonLink, Link } from "capsomer/react/link";
-import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { Link } from "capsomer/react/link";
 import "capsomer/button.css";
 
 import { AISummaryPreview } from "~/components/audit-previews";
-import { DisputePanel, H2, InvoicePanel, SamplePicture } from "~/components/home-parts";
+import {
+  ClosingButtons,
+  DisputePanel,
+  H2,
+  InvoicePanel,
+  SamplePicture,
+} from "~/components/home-parts";
 import { ChurnBandsPreview } from "~/components/intelligence-previews";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { intelligencePreviewLoader } from "~/lib/marketing/intelligence-preview.server";
@@ -76,14 +81,7 @@ export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) 
             );
           })}
         </ul>
-        <div className="fh-products-close">
-          <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="primary" size="lg">
-            Install from Stripe
-          </ButtonLink>
-          <ButtonLink to="/audit" variant="secondary" size="lg">
-            Free failed-payment audit
-          </ButtonLink>
-        </div>
+        <ClosingButtons />
       </div>
     </div>
   );

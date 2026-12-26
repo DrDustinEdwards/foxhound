@@ -3,7 +3,7 @@ import { titleCase } from "@drdustinedwards/site-helpers/text";
 // and the billing answer.
 
 import { Icon, iconArrowRight } from "capsomer/react/icons";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { HoundMark } from "~/components/hound-mark";
 import { DisputeLine } from "~/components/route-lines";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
@@ -264,5 +264,19 @@ export function HomeDisputes() {
         </div>
       </div>
     </section>
+  );
+}
+
+/** The two buttons /products and /features close on. */
+export function ClosingButtons({ className }: { className?: string }) {
+  return (
+    <div className={className ? `fh-products-close ${className}` : "fh-products-close"}>
+      <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="primary" size="lg">
+        Install from Stripe
+      </ButtonLink>
+      <ButtonLink to="/audit" variant="secondary" size="lg">
+        Free failed-payment audit
+      </ButtonLink>
+    </div>
   );
 }
