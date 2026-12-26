@@ -1,8 +1,16 @@
-import { Icon, iconOverview, iconRefresh, iconShield, iconTrendingUp } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { ButtonLink } from "capsomer/react/link";
+
+import { DashboardPreview as DisputesDashboard } from "~/components/disputes-previews";
+import { PictureRows, SamplePicture } from "~/components/home-parts";
+import { DashboardPreview as IntelligenceDashboard } from "~/components/intelligence-previews";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { siteUrlLoader } from "~/lib/seo/site-url-loader";
+import { DashboardPreview as RecoveryDashboard } from "~/components/recovery-previews";
+import { getDisputesPreview } from "~/lib/marketing/disputes-preview.server";
+import { getIntelligencePreview } from "~/lib/marketing/intelligence-preview.server";
+import { getRecoveryPreview } from "~/lib/marketing/recovery-preview.server";
+import { siteUrl } from "~/lib/seo/jsonld";
 import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/panel.css";
@@ -13,7 +21,7 @@ import "~/site-header.css";
 import type { Route } from "./+types/demos";
 import "~/products.css";
 
-// The demo ENTRY point: each card is a real anchor into the REAL app surface for that product, each its own GET route under /demos/* (app/routes/demos/) that seeds and sets the demo cookie server-side before redirecting to a seeded, read-only demo account (the app-shell middleware injects a demo membership and blocks every write). A real <Link>, so the served HTML carries bookmarkable anchors into the demo (nofollow, and /demos/ is disallowed in robots.txt); no <Form> fallback beside it. One row of four entry links: no product appears twice.
+// The demo ENTRY point: each link is a real anchor into the REAL app surface for that product, each its own GET route under /demos/* (app/routes/demos/) that seeds and sets the demo cookie server-side before redirecting to a seeded, read-only demo account (the app-shell middleware injects a demo membership and blocks every write). Bookmarkable anchors (nofollow, and /demos/ is disallowed in robots.txt). Each row shows that product's dashboard drawn from the demo account's own figures.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
@@ -24,69 +32,60 @@ export function meta({ loaderData }: Route.MetaArgs) {
   });
 }
 
-export const loader = siteUrlLoader;
+export async function loader({ context }: Route.LoaderArgs) {
+  const { env } = context.get(cloudflareContext);
+  const now = Date.now();
+  const [recovery, disputes, intelligence] = await Promise.all([
+    getRecoveryPreview(env, now),
+    getDisputesPreview(env, now),
+    getIntelligencePreview(env, now),
+  ]);
+  return { siteUrl: siteUrl(env), recovery, disputes, intelligence };
+}
 
-const PRODUCT_ENTRIES = [
-  {
-    href: "/demos/dashboard",
-    icon: iconOverview,
-    name: "Console",
-    blurb: "Recovered revenue, recovery rate, and free MRR analytics at a glance.",
-  },
-  {
-    href: "/demos/recovery",
-    icon: iconRefresh,
-    name: "Recovery",
-    blurb: "Custom email sequences and silent retries.",
-  },
-  {
-    href: "/demos/disputes",
-    icon: iconShield,
-    name: "Disputes",
-    blurb: "Evidence drafted for review, across won, lost, and needs-response states.",
-  },
-  {
-    href: "/demos/intelligence",
-    icon: iconTrendingUp,
-    name: "Intelligence",
-    blurb: "Every customer scored, MRR-at-risk exposure, and a monthly narrative.",
-  },
-];
-
-export default function DemosPage() {
+export default function DemosPage({ loaderData }: Route.ComponentProps) {
+  const row = (name: string, text: string, picture: React.ReactNode) => ({
+    name,
+    text,
+    link: { to: `/demos/${name.toLowerCase()}`, label: `Open the ${name} demo`, rel: "nofollow" },
+    picture: <SamplePicture>{picture}</SamplePicture>,
+  });
   return (
-    <>
+    <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
         title="Demos"
         subtext="Each one opens the app on a sample account of 200 customers."
       />
-
-      <div
-        className="fh-mk-body fh-mk-body-wide fh-cap"
-        data-cap-site="foxhound"
-        data-family="amber"
-      >
-        <div className="fh-mk-cards-4" data-density="comfortable">
-          {PRODUCT_ENTRIES.map((entry) => (
-            <div key={entry.href} className="fh-demos-grid">
-              <div className="cap-panel">
-                <div className="cap-panel-body">
-                  <div>
-                    <p className="fh-body fh-medium fh-text">{entry.name}</p>
-                    <p className="fh-demos-text fh-small fh-soft">{entry.blurb}</p>
-                    <ButtonLink to={entry.href} rel="nofollow" variant="primary" block>
-                      <Icon d={entry.icon} data-icon="start" />
-                      View {entry.name} demo
-                    </ButtonLink>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
+      <div className="fh-mk-body fh-mk-body-wide">
+        <PictureRows
+          stacked
+          rows={[
+            row(
+              "Recovery",
+              "Failed payments, their sequences, and what came back.",
+              <RecoveryDashboard preview={loaderData.recovery} />,
+            ),
+            row(
+              "Disputes",
+              "Open chargebacks and the evidence drafted for each.",
+              <DisputesDashboard preview={loaderData.disputes} />,
+            ),
+            row(
+              "Intelligence",
+              "A health score for every customer and the MRR at risk.",
+              <IntelligenceDashboard preview={loaderData.intelligence} />,
+            ),
+          ]}
+        />
+        <div className="fh-products-close" data-density="comfortable">
+          <ButtonLink to="/demos/dashboard" rel="nofollow" variant="primary" size="lg">
+            Open the whole app
+          </ButtonLink>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
-export const headers = () => publicPageHeaders();
+// Five minutes at the edge and nothing stale after it: the pictures are the demo's figures, which move with the daily reseed.
+export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

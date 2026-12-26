@@ -1,14 +1,12 @@
-import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { Link } from "capsomer/react/link";
 import "capsomer/button.css";
 
 import { AISummaryPreview } from "~/components/audit-previews";
 import {
   ClosingButtons,
   DisputePanel,
-  H2,
   InvoicePanel,
+  PictureRows,
   SamplePicture,
 } from "~/components/home-parts";
 import { ChurnBandsPreview } from "~/components/intelligence-previews";
@@ -61,26 +59,15 @@ export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) 
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader title="Products" />
       <div className="fh-mk-body fh-mk-body-wide">
-        <ul role="list" className="fh-products-rows">
-          {PRODUCT_ORDER.map((key) => {
-            const p = PRODUCTS[key];
-            const copy = HUB_COPY[key];
-            return (
-              <li key={key}>
-                <div>
-                  <h2 className={`fh-mb-3 ${H2}`}>{p.name}</h2>
-                  <p className="fh-mb-3 fh-copy fh-relaxed fh-soft">{copy.description}</p>
-                  <p className="fh-mb-5 fh-body fh-medium fh-text">{copy.price}</p>
-                  <Link to={p.href} className="fh-hover-group fh-body fh-brand">
-                    See {p.name}{" "}
-                    <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
-                  </Link>
-                </div>
-                <div className="fh-products-picture">{pictures[key]}</div>
-              </li>
-            );
-          })}
-        </ul>
+        <PictureRows
+          rows={PRODUCT_ORDER.map((key) => ({
+            name: PRODUCTS[key].name,
+            text: HUB_COPY[key].description,
+            note: HUB_COPY[key].price,
+            link: { to: PRODUCTS[key].href, label: `See ${PRODUCTS[key].name}` },
+            picture: pictures[key],
+          }))}
+        />
         <ClosingButtons />
       </div>
     </div>

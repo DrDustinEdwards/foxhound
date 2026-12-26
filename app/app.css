@@ -275,7 +275,6 @@ body {
 
 /* The shared grids, then Foxhound's type and color roles: its type scale, text grays, status colors, faces and icon sizes, read by every page. Each page's own parts sit in its own sheet. */
 @layer site {
-  .fh-mk-cards-4,
   .fh-mk-cards-2,
   .fh-mk-cards-3 {
     display: grid;
@@ -308,8 +307,7 @@ body {
     }
   }
   .fh-auditsec-grid,
-  .fh-recovery-charts,
-  .fh-audit-grid-4 {
+  .fh-recovery-charts {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
     gap: var(--space-5);

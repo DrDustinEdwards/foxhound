@@ -280,3 +280,39 @@ export function ClosingButtons({ className }: { className?: string }) {
     </div>
   );
 }
+
+/** Rows of a name, a line, a link and a picture: /products and /demos. */
+export function PictureRows({
+  rows,
+  stacked,
+}: {
+  /** Each picture under its text at every width, for a picture that needs the full column. */
+  stacked?: boolean;
+  rows: {
+    name: string;
+    text: string;
+    note?: string;
+    link: { to: string; label: string; rel?: string };
+    picture: React.ReactNode;
+  }[];
+}) {
+  return (
+    <ul role="list" className="fh-products-rows" data-stacked={stacked ? "" : undefined}>
+      {rows.map((row) => (
+        <li key={row.name}>
+          <div>
+            <h2 className={`fh-mb-3 ${H2}`}>{row.name}</h2>
+            <p className={`${row.note ? "fh-mb-3" : "fh-mb-5"} fh-copy fh-relaxed fh-soft`}>
+              {row.text}
+            </p>
+            {row.note ? <p className="fh-mb-5 fh-body fh-medium fh-text">{row.note}</p> : null}
+            <Link to={row.link.to} rel={row.link.rel} className="fh-hover-group fh-body fh-brand">
+              {row.link.label} <Arrow />
+            </Link>
+          </div>
+          <div className="fh-products-picture">{row.picture}</div>
+        </li>
+      ))}
+    </ul>
+  );
+}

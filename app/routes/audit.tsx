@@ -1,17 +1,21 @@
 import { pageMeta } from "~/lib/seo/meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { ButtonLink } from "capsomer/react/link";
+import { AISummaryPreview } from "~/components/audit-previews";
+import { SamplePicture } from "~/components/home-parts";
+import { ProductHero, SectionHeading } from "~/components/product-sections-cap";
 import "capsomer/panel.css";
-import "capsomer/status.css";
+import "capsomer/button.css";
 // Capsomer's tokens and the amber family (capbase layer), which the panel, the badge, the field, the select, the alert, the button and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
 import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
-import { AUDIT_ACCESS_CHIP, AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
+import { AUDIT_ACCESS_CHIP } from "~/lib/marketing/audit-access";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 
 import type { Route } from "./+types/audit";
 import "~/audit-tool.css";
+import "~/products.css";
 
 // The audit marketing page. No unsourced statistics: every figure on it is the audit's own.
 
@@ -26,123 +30,68 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export const loader = siteUrlLoader;
 
-// The covers card's five lines. The expiring-cards line includes already-expired cards, as the engine does. Past-due subscriptions and the Card Updater advisory render on the results page, not here.
+// What the audit reads, five entries. The expiring-cards entry includes already-expired cards, as the engine does. Past-due subscriptions and the Card Updater advisory render on the results page, not here.
 const COVERS: ReadonlyArray<readonly [string, string]> = [
   [
     "Failed invoices",
-    `Payments Stripe marked uncollectible in the last ${AUDIT_LOOKBACK_DAYS} days, the decline reason behind each one, and the estimated recoverable amount.`,
+    `Payments that Stripe marked uncollectible in the last ${AUDIT_LOOKBACK_DAYS} days. Each shows its decline reason and an estimate of what is recoverable.`,
   ],
   [
     "Failed one-time payments",
-    `Checkout and other one-time payments that failed in the last ${AUDIT_LOOKBACK_DAYS} days and are still unpaid, with the decline reason behind each one.`,
+    `Checkout and other one-time payments that failed in the last ${AUDIT_LOOKBACK_DAYS} days and are still unpaid. Each shows its decline reason.`,
   ],
   [
     "Expiring cards",
-    "Customers whose card has expired or expires by the end of next month, and the MRR at risk before those payments fail.",
+    "Customers whose card has expired or expires by the end of next month. The audit shows the MRR at risk.",
   ],
   [
     "Open disputes",
-    "Unmanaged chargebacks, your won and lost record, and revenue accepted without evidence submission.",
+    "Open chargebacks, your won and lost record, and the revenue from disputes accepted without evidence.",
   ],
-  ["Business health", "MRR, ARR, active subscriptions, voluntary versus involuntary churn rate."],
+  ["Business health", "MRR, ARR, active subscriptions, and voluntary versus involuntary churn."],
 ];
+
+const RUN = { href: "/audit/connect", label: "See my numbers" };
 
 export default function AuditPage() {
   return (
     // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /demos and /pricing).
-    <div
-      className="fh-audit-wrap fh-cap fh-center"
-      data-cap-site="foxhound"
-      data-family="amber"
-      data-density="comfortable"
-    >
-      <h1 className="fh-audit-title fh-semibold fh-text">
-        See everything leaking from your Stripe account
-      </h1>
-
-      <div className="fh-audit-grid-2">
-        <section className="fh-audit-band cap-panel">
-          <div className="cap-panel-body">
-            <div>
-              <h2 className="fh-audit-title-2 fh-caption fh-medium fh-quiet">
-                What the audit covers
-              </h2>
-              <ul className="fh-mb-7">
-                {COVERS.map(([title, desc]) => (
-                  <li key={title} className="fh-audit-item fh-left">
-                    <span className="fh-audit-label-2" aria-hidden="true" />
-                    <span>
-                      <span className="fh-mb-1 fh-line fh-copy fh-medium fh-text">{title}</span>
-                      <span className="fh-line fh-small fh-quiet">{desc}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <ButtonLink
-                to="/audit/connect"
-                className="fh-audit-link fh-bold"
-                variant="primary"
-                size="lg"
-                block
-              >
-                See my numbers
-              </ButtonLink>
-              <p className="fh-mt-3 fh-small fh-quiet">
-                {AUDIT_ACCESS_CHIP}. 30 seconds. No account required.
-              </p>
+    <div className="fh-cap" data-cap-site="foxhound" data-family="amber" data-density="comfortable">
+      <ProductHero
+        headline="See what failed in your Stripe account"
+        sub={`The free audit reads your last ${AUDIT_LOOKBACK_DAYS} days in Stripe. It takes 30 seconds and needs no Foxhound account.`}
+        pricing={`Free · ${AUDIT_ACCESS_CHIP}`}
+        picture={
+          <SamplePicture>
+            <div className="cap-panel">
+              <AISummaryPreview />
             </div>
-          </div>
-        </section>
-      </div>
-
-      <div className="fh-audit-grid-4">
-        <div className="cap-panel">
-          <div className="cap-panel-body">
-            <div>
-              <p className="fh-mb-2 fh-mono fh-display fh-bold fh-green">
-                {AUDIT_LOOKBACK_DAYS} days
-              </p>
-              <p className="fh-caption fh-quiet">of failed payments the audit reads</p>
-            </div>
+          </SamplePicture>
+        }
+        primaryCTA={RUN}
+        secondaryCTA={{ href: "/docs/audit", label: "Read the guide" }}
+      />
+      <section className="fh-product-band-2">
+        <div className="fh-mk-wrap">
+          <SectionHeading>What the audit covers</SectionHeading>
+          <ul role="list" className="fh-audit-covers">
+            {COVERS.map(([title, desc]) => (
+              <li key={title}>
+                <div className="fh-mb-2 fh-body fh-medium fh-text">{title}</div>
+                <p className="fh-copy fh-soft">{desc}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="fh-products-close fh-audit-close">
+            <ButtonLink to={RUN.href} variant="primary" size="lg">
+              {RUN.label}
+            </ButtonLink>
+            <ButtonLink to="/demos/recovery" rel="nofollow" variant="secondary" size="lg">
+              Open the demo
+            </ButtonLink>
           </div>
         </div>
-        <div className="cap-panel">
-          <div className="cap-panel-body">
-            <div>
-              <p className="fh-audit-text-4 fh-mono fh-display fh-bold">$0</p>
-              <p className="fh-caption fh-quiet">cost to run this audit today</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* A 24px target for a link that stands alone. */}
-      <a href="/demos/recovery" rel="nofollow" className="fh-audit-link-2 fh-copy fh-brand">
-        View live demo &rarr;
-      </a>
-
-      <div className="fh-audit-grid-5">
-        <div className="cap-panel">
-          <div className="cap-panel-body">
-            {/* The CTA is the audit, which needs no account; signup is what the results page offers afterwards. */}
-            <div>
-              <p className="fh-mb-5-5 fh-small fh-relaxed fh-soft">
-                Authorize a short Stripe grant and Foxhound runs the full audit on the spot: what
-                failed and why, what is expiring, where your disputes stand, and your recurring
-                revenue. No account needed. Foxhound only reads, writes nothing back to Stripe, and
-                disconnects itself after {AUDIT_GRANT_MINUTES} minutes.
-              </p>
-              <ButtonLink to="/audit/connect" variant="primary">
-                Run the free audit
-              </ButtonLink>
-              <p className="fh-mt-5 fh-mono fh-tiny fh-quiet">
-                No account required &middot; The audit only reads &middot; Nothing is stored
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }

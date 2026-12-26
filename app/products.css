@@ -60,7 +60,7 @@
   .fh-product-band {
     --cap-feature-scroll-h: none;
   }
-  .fh-product-band .cap-table > tbody > tr:nth-child(n + 6) {
+  :is(.fh-product-band, .fh-products-picture) .cap-table > tbody > tr:nth-child(n + 6) {
     display: none;
   }
   /* A lone last box takes the whole row. */
@@ -86,14 +86,19 @@
     .fh-recprev-block-6 {
       padding-left: 0;
     }
-    .fh-product-band .fh-recprev-list-2 > li:nth-child(n + 5) {
+    :is(.fh-product-band, .fh-products-picture) .fh-recprev-list-2 > li:nth-child(n + 5) {
       display: none;
     }
     /* Four sample rows are enough there, and a stacked figure reads from the left like its neighbors. */
-    .fh-product-band .cap-table > tbody > tr:nth-child(n + 5) {
+    :is(.fh-product-band, .fh-products-picture) .cap-table > tbody > tr:nth-child(n + 5) {
       display: none;
     }
-    .fh-product-band .cap-table-wrap[data-reflow] > .cap-table > tbody > tr > td {
+    :is(.fh-product-band, .fh-products-picture)
+      .cap-table-wrap[data-reflow]
+      > .cap-table
+      > tbody
+      > tr
+      > td {
       text-align: start;
     }
   }
@@ -155,13 +160,6 @@
   .fh-product-wrap-4 {
     max-width: 760px;
   }
-  .fh-demos-grid {
-    display: grid;
-  }
-  .fh-demos-text {
-    margin-top: var(--space-3);
-    margin-bottom: var(--space-6);
-  }
   .fh-mk-card {
     border-radius: var(--radius-m-5);
     --gap: var(--space-5-5);
@@ -196,7 +194,7 @@
     }
   }
   @media (width >= 56rem) {
-    .fh-products-rows > li {
+    .fh-products-rows:not([data-stacked]) > li {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-9);
     }
