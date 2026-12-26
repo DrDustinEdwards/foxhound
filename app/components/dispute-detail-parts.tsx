@@ -1,8 +1,6 @@
 // Parts of the dispute detail page (routes/app/disputes/detail.tsx split): the
 // approve button, field rows and the evidence file forms.
 
-import { Field } from "capsomer/react/field";
-import { Select } from "capsomer/react/select";
 import { formatDate } from "capsomer/behavior/time";
 import { DISPUTE_EVIDENCE_ALLOWED_TYPES, DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { useFetcher } from "react-router";
@@ -121,19 +119,24 @@ export function EvidenceFiles({
     <Panel title="Evidence files">
       {canChange && kindsLeft.length > 0 ? (
         <div className="fh-mb-5-5">
-          <Field label="What the file is">
-            {(p) => (
-              <Select
-                {...p}
-                // Back to the placeholder once that kind has its file.
-                key={kindsLeft.length}
-                name="kind"
-                form={EVIDENCE_UPLOAD_FORM_ID}
-                defaultValue=""
-                options={[{ value: "", label: "Choose one" }, ...kindsLeft]}
-              />
-            )}
-          </Field>
+          <div className="cap-select-wrap">
+            <select
+              // Back to the placeholder once that kind has its file.
+              key={kindsLeft.length}
+              className="cap-select"
+              name="kind"
+              form={EVIDENCE_UPLOAD_FORM_ID}
+              aria-label="What the file is"
+              defaultValue=""
+            >
+              <option value="">What is the file?</option>
+              {kindsLeft.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       ) : null}
       <FileAttach
