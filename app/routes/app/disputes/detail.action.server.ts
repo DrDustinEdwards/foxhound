@@ -2,7 +2,7 @@
 // approve, accept, evidence fields and files, sync and notes, each gated on the
 // signed-in account owning the dispute.
 
-import { DISPUTE_EVIDENCE_MAX_SIZE_BYTES, type DisputeState } from "~/lib/constants";
+import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES, type DisputeState } from "~/lib/constants";
 import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { data, redirect } from "react-router";
@@ -41,8 +41,8 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   const detail = await getDisputeDetail(db, accountId, params.id);
   if (!detail) throw new Response("Not Found", { status: 404 });
 
-  // No post to this page is near one evidence file's size except an upload, so a body far past it is refused before it is held in memory: at once when its declared length says so, else by readForm, which reads to the ceiling as it arrives and throws its 413. Either is the upload field's error.
-  const ceiling = DISPUTE_EVIDENCE_MAX_SIZE_BYTES + UPLOAD_BODY_SLACK_BYTES;
+  // No post to this page is near the evidence files' size limit except an upload, so a body far past it is refused before it is held in memory: at once when its declared length says so, else by readForm, which reads to the ceiling as it arrives and throws its 413. Either is the upload field's error.
+  const ceiling = DISPUTE_EVIDENCE_MAX_TOTAL_BYTES + UPLOAD_BODY_SLACK_BYTES;
   if (Number(request.headers.get("content-length") ?? "0") > ceiling) {
     return fileResult("upload_file", "file_too_large", 413);
   }

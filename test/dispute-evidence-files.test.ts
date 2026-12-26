@@ -7,7 +7,7 @@ import type { Db } from "~/db";
 import { accounts, disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { DISPUTE_EVIDENCE_MAX_FILES, DISPUTE_EVIDENCE_MAX_SIZE_BYTES } from "~/lib/constants";
+import { DISPUTE_EVIDENCE_MAX_FILES, DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import type { DisputeSubmissionContext } from "~/lib/disputes/submission";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
@@ -75,6 +75,10 @@ function fakeBucket(opts: { failPut?: boolean; onPut?: () => void } = {}) {
         body: new Response(o.bytes as unknown as BodyInit).body,
         arrayBuffer: async () => o.bytes.slice().buffer,
       };
+    },
+    async head(key: string) {
+      const o = objects.get(key);
+      return o ? { key, size: o.bytes.byteLength } : null;
     },
     async delete(key: string) {
       objects.delete(key);
@@ -274,25 +278,25 @@ describe("upload", () => {
     expect(bucket.objects.get(rows[0]!.field_value)!.contentType).toBe("image/png");
   });
 
-  it("refuses a file over 5 MB with file_too_large, storing nothing", async () => {
+  it("refuses a file over 4.5 MB with file_too_large, storing nothing", async () => {
     seedDispute();
     const bucket = fakeBucket();
-    const big = fileOf(PNG, "big.png", "image/png", DISPUTE_EVIDENCE_MAX_SIZE_BYTES + 1);
+    const big = fileOf(PNG, "big.png", "image/png", DISPUTE_EVIDENCE_MAX_TOTAL_BYTES + 1);
     const res = await post(uploadForm(big), { bucket });
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({
       fileOutcome: "file_too_large",
-      error: "Files must be 5 MB or smaller.",
+      error: "A dispute's files can total 4.5 MB at most.",
     });
     expect(fileRows()).toHaveLength(0);
     expect(bucket.objects.size).toBe(0);
   });
 
-  it("takes a file of exactly 5 MB", async () => {
+  it("takes a file of exactly 4.5 MB", async () => {
     seedDispute();
     const bucket = fakeBucket();
     const res = await post(
-      uploadForm(fileOf(PDF, "edge.pdf", "application/pdf", DISPUTE_EVIDENCE_MAX_SIZE_BYTES)),
+      uploadForm(fileOf(PDF, "edge.pdf", "application/pdf", DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)),
       { bucket },
     );
     expect(res.body).toMatchObject({ fileOutcome: "uploaded" });
@@ -350,6 +354,19 @@ describe("upload", () => {
       expect(res.body, f.name).toMatchObject({ fileOutcome: "uploaded" });
     }
     expect(fileRows()).toHaveLength(3);
+  });
+
+  it("refuses a file that takes the dispute's total over the limit", async () => {
+    seedDispute();
+    const bucket = fakeBucket();
+    const half = DISPUTE_EVIDENCE_MAX_TOTAL_BYTES / 2;
+    await post(uploadForm(fileOf(PDF, "a.pdf", "application/pdf", half)), { bucket });
+    const res = await post(uploadForm(fileOf(PDF, "b.pdf", "application/pdf", half + 1)), {
+      bucket,
+    });
+    expect(res.body).toMatchObject({ fileOutcome: "file_too_large" });
+    expect(fileRows()).toHaveLength(1);
+    expect(bucket.objects.size).toBe(1);
   });
 
   it("refuses a sixth file", async () => {
@@ -475,23 +492,21 @@ describe("with no EVIDENCE binding, every path says so truthfully", () => {
     expect(await res.json()).toEqual({ error: "uploads_unavailable" });
   });
 
-  it("submission still goes ahead, without files", async () => {
+  it("submits nothing when it cannot read the files, and leaves the evidence open", async () => {
     seedDispute();
     seedEvidence("ev_t", "product_description", "Growth plan");
     seedEvidence("ev_f", "file_upload", "acct_alpha/dsp_1/x.png");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const d = (await getDisputeDetail(db, A, "dsp_1"))!;
-    const result = await approveAndSubmitDispute(
-      db,
-      envWith(undefined),
-      approveInput(),
-      d.evidence,
-    );
-    expect(result).toEqual({ status: "submitted" });
-    expect(harness.submitted).toHaveLength(1);
-    const ctx = harness.submitted[0] as DisputeSubmissionContext;
-    expect(ctx.evidence).toEqual({ product_description: "Growth plan" });
-    expect(ctx.files ?? []).toEqual([]);
+    for (const env of [envWith(undefined), envWith(fakeBucket())]) {
+      const d = (await getDisputeDetail(db, A, "dsp_1"))!;
+      const result = await approveAndSubmitDispute(db, env, approveInput(), d.evidence);
+      expect(result).toMatchObject({
+        status: "error",
+        message: expect.stringContaining("Nothing was submitted."),
+      });
+      expect((await getDisputeDetail(db, A, "dsp_1"))!.approval).toBeFalsy();
+    }
+    expect(harness.submitted).toHaveLength(0);
   });
 });
 

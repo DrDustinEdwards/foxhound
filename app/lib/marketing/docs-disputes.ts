@@ -100,7 +100,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Evidence already in Stripe" },
         "Your own system or someone in the Dashboard may have saved evidence on the dispute already. Foxhound shows that evidence and marks it as in Stripe. It drafts only the fields that are still empty. It never replaces that evidence. Approving submits both together.",
         { kind: "h3", text: "File uploads" },
-        `You can attach files to a dispute as additional evidence. ${EVIDENCE_FILES_LIMITS_LINE} Common attachments are signed contracts, usage logs, email correspondence, and screenshots. Foxhound deletes its copy of the files ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes. Stripe keeps the evidence it was sent.`,
+        `You can attach files to a dispute as additional evidence. ${EVIDENCE_FILES_LIMITS_LINE} Common attachments are signed contracts, usage logs, email correspondence, and screenshots. Every file goes with your response or Foxhound submits nothing and tells you why. Foxhound deletes its copy of the files ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes. Stripe keeps the evidence it was sent.`,
       ],
     },
     {
@@ -108,7 +108,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
       body: [
         "Review the staged evidence on the dispute page. Edit it and save. Then click Approve and submit. The button shows the fee Foxhound would charge if the dispute is won. Foxhound records who approved it. It submits the evidence you saved to Stripe through the API.",
         { kind: "h3", text: "Auto-submit" },
-        "Auto-submit is a switch in Dispute settings. When it is on, Foxhound submits the staged evidence 24 hours before the deadline for any dispute nobody has submitted. You can still review, edit, and submit the evidence yourself before then. Foxhound emails you when it has submitted.",
+        "Auto-submit is a switch in Dispute settings. When it is on, Foxhound submits the staged evidence 24 hours before the deadline for any dispute nobody has submitted. You can still review, edit, and submit the evidence yourself before then. Foxhound emails you when it has submitted, and also if it could not.",
         {
           kind: "note",
           body: "Every submission still carries the approval of a person. Turning auto-submit on is that approval. Foxhound records who turned it on and when. Each automatic submission names that person.",

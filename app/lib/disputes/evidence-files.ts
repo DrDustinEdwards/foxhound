@@ -1,7 +1,7 @@
 import {
   DISPUTE_EVIDENCE_ALLOWED_TYPES,
   DISPUTE_EVIDENCE_MAX_FILES,
-  DISPUTE_EVIDENCE_MAX_SIZE_BYTES,
+  DISPUTE_EVIDENCE_MAX_TOTAL_BYTES,
   type DisputeEvidenceFileType,
 } from "~/lib/constants";
 
@@ -18,7 +18,9 @@ export const EVIDENCE_UPLOAD_FORM_ID = "dispute-evidence-upload";
 /** The same for the Remove file buttons. */
 export const EVIDENCE_DELETE_FORM_ID = "dispute-evidence-delete";
 
-export const EVIDENCE_FILES_LIMITS_LINE = `JPG, PNG, or PDF. ${DISPUTE_EVIDENCE_MAX_SIZE_BYTES / (1024 * 1024)} MB max. ${DISPUTE_EVIDENCE_MAX_FILES} files max per dispute.`;
+const MAX_TOTAL_LABEL = `${DISPUTE_EVIDENCE_MAX_TOTAL_BYTES / 1_000_000} MB`;
+
+export const EVIDENCE_FILES_LIMITS_LINE = `JPG, PNG, or PDF. Up to ${DISPUTE_EVIDENCE_MAX_FILES} files and ${MAX_TOTAL_LABEL} in total per dispute. Stripe also refuses evidence of 50 pages or more.`;
 
 /**
  * In the upload control's place while the EVIDENCE bucket is not bound. Copy
@@ -54,7 +56,7 @@ export const EVIDENCE_FILE_MESSAGES: Record<EvidenceFileOutcome, string> = {
   evidence_locked: "This dispute's evidence is locked: it has been approved or submitted.",
   file_required: "Choose a file to upload.",
   file_type_not_allowed: "Only JPG, PNG, or PDF files are allowed.",
-  file_too_large: `Files must be ${DISPUTE_EVIDENCE_MAX_SIZE_BYTES / (1024 * 1024)} MB or smaller.`,
+  file_too_large: `A dispute's files can total ${MAX_TOTAL_LABEL} at most.`,
   max_files_exceeded: `Maximum ${DISPUTE_EVIDENCE_MAX_FILES} files per dispute.`,
   upload_failed: "Upload failed.",
   delete_failed: "Could not remove the file.",

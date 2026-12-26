@@ -15,7 +15,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "~/db";
 import { countRows } from "~/db/scope";
 import { changedRows, disputeApprovals, disputeEvidence, disputes } from "~/db";
-import { DISPUTE_EVIDENCE_MAX_FILES, DISPUTE_EVIDENCE_MAX_SIZE_BYTES } from "~/lib/constants";
+import { DISPUTE_EVIDENCE_MAX_FILES, DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 import {
   EVIDENCE_FILE_FIELD,
@@ -37,7 +37,7 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 // billing keys only off submitted_at and the outcome.
 
 /** The bucket slice this module uses, so tests can pass a fake. */
-export type EvidenceBucket = Pick<R2Bucket, "put" | "get" | "delete">;
+export type EvidenceBucket = Pick<R2Bucket, "put" | "get" | "head" | "delete">;
 
 /**
  * The type an object was stored with, or a download for anything outside the
@@ -179,7 +179,7 @@ export async function uploadEvidenceFile(
   const { file } = input;
   if (!(file instanceof File) || file.size === 0) return "file_required";
   if (!isEvidenceFileType(file.type)) return "file_type_not_allowed";
-  if (file.size > DISPUTE_EVIDENCE_MAX_SIZE_BYTES) return "file_too_large";
+  if (file.size > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES) return "file_too_large";
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!bytesMatchType(bytes, file.type)) return "file_type_not_allowed";
@@ -189,6 +189,15 @@ export async function uploadEvidenceFile(
     DISPUTE_EVIDENCE_MAX_FILES
   )
     return "max_files_exceeded";
+
+  // Two uploads at once can both pass this; the submission checks the total again.
+  const held = await db
+    .select({ key: disputeEvidence.fieldValue })
+    .from(disputeEvidence)
+    .where(fileRowsOf(input.accountId, input.disputeId));
+  const sizes = await Promise.all(held.map(async (r) => (await bucket.head(r.key))?.size ?? 0));
+  if (sizes.reduce((sum, n) => sum + n, file.size) > DISPUTE_EVIDENCE_MAX_TOTAL_BYTES)
+    return "file_too_large";
 
   const key = evidenceObjectKey(
     input.accountId,
@@ -288,6 +297,7 @@ export async function readEvidenceFile(
   };
 }
 
+/** Every file the merchant approved, or a throw: a submission happens once, so it never goes without one. */
 export async function readEvidenceFilesForSubmission(
   bucket: EvidenceBucket | undefined,
   rows: { fieldName: string; fieldValue: string }[],
@@ -295,28 +305,26 @@ export async function readEvidenceFilesForSubmission(
   const keys = rows.filter((r) => r.fieldName === EVIDENCE_FILE_FIELD).map((r) => r.fieldValue);
   if (keys.length === 0) return [];
   if (!bucket) {
-    console.error("dispute evidence files not sent: no EVIDENCE binding", {
-      files: keys.length,
-    });
-    return [];
+    console.error("dispute evidence files unreadable: no EVIDENCE binding", { files: keys.length });
+    throw new Error("Your evidence files cannot be read right now. Try again later.");
   }
-  const files: EvidenceFileUpload[] = [];
-  for (const [slot, key] of keys.slice(0, STRIPE_FILE_SLOTS.length).entries()) {
-    try {
-      const object = await bucket.get(key);
-      if (!object) {
-        console.error("dispute evidence file missing from the bucket", { key });
-        continue;
+  return Promise.all(
+    keys.map(async (key, slot) => {
+      try {
+        const object = await bucket.get(key);
+        if (!object) throw new Error("missing from the bucket");
+        return {
+          name: fileNameFromPath(key),
+          contentType: storedContentType(object),
+          bytes: new Uint8Array(await object.arrayBuffer()),
+          slot,
+        };
+      } catch (err) {
+        console.error("dispute evidence file read failed", { key }, err);
+        throw new Error(
+          `Evidence file ${slot + 1} of ${keys.length} could not be read. Remove it, upload it again, and submit.`,
+        );
       }
-      files.push({
-        name: fileNameFromPath(key),
-        contentType: storedContentType(object),
-        bytes: new Uint8Array(await object.arrayBuffer()),
-        slot,
-      });
-    } catch (err) {
-      console.error("dispute evidence file read failed", { key }, err);
-    }
-  }
-  return files;
+    }),
+  );
 }

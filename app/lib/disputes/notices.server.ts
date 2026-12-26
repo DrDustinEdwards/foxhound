@@ -6,8 +6,10 @@ import { processEmailJob } from "~/lib/email/dispatch";
 import type { EmailJobResult } from "~/lib/email/dispatch";
 
 import {
+  autoSubmitFailedNotice,
   autoSubmittedNotice,
   createdNotice,
+  DISPUTE_AUTO_SUBMIT_FAILED_TEMPLATE,
   DISPUTE_AUTO_SUBMITTED_TEMPLATE,
   DISPUTE_CREATED_TEMPLATE,
   DISPUTE_NOTICE_FROM_NAME,
@@ -341,5 +343,25 @@ export function sendDisputeAutoSubmittedNotice(
       }),
     template: DISPUTE_AUTO_SUBMITTED_TEMPLATE,
     key: (row) => `dispute-auto-submitted:${row.id}`,
+  });
+}
+
+/** Once per dispute, however many ticks the submission keeps failing. */
+export function sendDisputeAutoSubmitFailedNotice(
+  env: Env,
+  ctx: { accountId: string; disputeId: string; problem: string; cronRunId: string | null },
+): Promise<DisputeNoticeOutcome> {
+  return sendRowNotice(env, ctx, ctx.cronRunId, "auto-submit-failed", {
+    build: (row) =>
+      autoSubmitFailedNotice({
+        amountCents: row.amountCents,
+        currency: row.currency,
+        customerLabel: noticeCustomerLabel(row.customerName, row.customerEmail),
+        reason: row.reason,
+        problem: ctx.problem,
+        disputeUrl: appUrl(env, `/disputes/${row.id}`),
+      }),
+    template: DISPUTE_AUTO_SUBMIT_FAILED_TEMPLATE,
+    key: (row) => `dispute-auto-submit-failed:${row.id}`,
   });
 }

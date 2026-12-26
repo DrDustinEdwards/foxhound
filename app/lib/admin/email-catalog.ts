@@ -35,11 +35,12 @@ export const RECOVERY_STEPS: Record<
   },
 };
 
-/** The five dispute notices, by type. */
+/** The six dispute notices, by type. */
 export const DISPUTE_TYPES = [
   "dispute_created",
   "dispute_reminder",
   "dispute_auto_submitted",
+  "dispute_auto_submit_failed",
   "dispute_won",
   "dispute_lost",
 ] as const;
@@ -123,6 +124,12 @@ export const ADMIN_EMAIL_TYPES: readonly AdminEmailType[] = [
     audience: "merchant",
     description:
       "The notice a merchant with auto-submit on gets when Foxhound submits a dispute's response 24 hours before its deadline.",
+  },
+  {
+    type: "dispute_auto_submit_failed",
+    audience: "merchant",
+    description:
+      "The notice a merchant with auto-submit on gets when Foxhound could not submit a dispute's response.",
   },
   {
     type: "dispute_won",

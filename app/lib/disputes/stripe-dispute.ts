@@ -71,7 +71,7 @@ export const STRIPE_EVIDENCE_TEXT_FIELDS = [
 ] as const;
 
 /** Stripe's evidence fields that hold the id of an uploaded file, and refuse anything else. */
-const STRIPE_EVIDENCE_FILE_FIELDS = [
+export const STRIPE_EVIDENCE_FILE_FIELDS = [
   "cancellation_policy",
   "customer_communication",
   "customer_signature",

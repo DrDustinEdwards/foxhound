@@ -5,7 +5,10 @@ import { accounts, disputeApprovals, disputes, getDb } from "~/db";
 import { HOUR_MS } from "~/lib/constants";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { DISPUTE_AUTO_SUBMIT_HOURS, SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
-import { sendDisputeAutoSubmittedNotice } from "~/lib/disputes/notices.server";
+import {
+  sendDisputeAutoSubmitFailedNotice,
+  sendDisputeAutoSubmittedNotice,
+} from "~/lib/disputes/notices.server";
 import {
   approveAndSubmitDispute,
   getConnectionCredential,
@@ -139,6 +142,12 @@ async function autoSubmitOne(
       { dispute_id: dispute.id, message: submission.message },
       { level: "error" },
     );
+    await sendDisputeAutoSubmitFailedNotice(env, {
+      accountId: dispute.accountId,
+      disputeId: dispute.id,
+      problem: submission.message,
+      cronRunId,
+    });
     return false;
   }
 

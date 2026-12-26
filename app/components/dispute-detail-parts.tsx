@@ -5,7 +5,7 @@ import { formatDate } from "capsomer/behavior/time";
 import {
   DISPUTE_EVIDENCE_ALLOWED_TYPES,
   DISPUTE_EVIDENCE_MAX_FILES,
-  DISPUTE_EVIDENCE_MAX_SIZE_BYTES,
+  DISPUTE_EVIDENCE_MAX_TOTAL_BYTES,
 } from "~/lib/constants";
 import { useFetcher } from "react-router";
 import { Panel } from "capsomer/react/panel";
@@ -121,7 +121,7 @@ export function EvidenceFiles({
         }))}
         form={EVIDENCE_UPLOAD_FORM_ID}
         accept={DISPUTE_EVIDENCE_ALLOWED_TYPES.join(",")}
-        maxBytes={DISPUTE_EVIDENCE_MAX_SIZE_BYTES}
+        maxBytes={DISPUTE_EVIDENCE_MAX_TOTAL_BYTES}
         // A locked dispute takes no more files, so the list holds what it has.
         maxFiles={canChange ? DISPUTE_EVIDENCE_MAX_FILES : files.length}
         pending={upload.state !== "idle"}

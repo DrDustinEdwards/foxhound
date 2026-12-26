@@ -69,12 +69,21 @@ describe("buildPendingApprovalBatch", () => {
 describe("buildSubmissionConfirmationBatch", () => {
   it("sets submitted_at once, keeping a resolved dispute's state", () => {
     const batch = buildSubmissionConfirmationBatch(db, {
-      disputeId: "dsp_1",
-      accountId: "acc_1",
       submittedBy: "owner@example.com",
       submittedAt: now,
+      approval: {
+        disputeId: "dsp_1",
+        accountId: "acc_1",
+        approvedByUserId: "user_1",
+        approvedByEmail: "owner@example.com",
+        evidenceVersionHash: "abc123",
+        approvedAt: now,
+        standingOptInAt: null,
+      },
     });
-    expect(batch.length).toBe(1);
+    // The update, and the approval record again in case a refused twin released it.
+    expect(batch.length).toBe(2);
+    expect(sqlOf(batch[1]).sql).toMatch(/insert into .*dispute_approvals.*on conflict do nothing/i);
     const update = sqlOf(batch[0]);
     expect(update.sql).toMatch(/update .*disputes/i);
     expect(update.sql).toMatch(/submitted_at/i);
@@ -108,6 +117,9 @@ describe("approveAndSubmit", () => {
         calls.push("submit");
         return over.submit ?? { ok: true };
       },
+      releaseApproval: async () => {
+        calls.push("release");
+      },
       confirmSubmission: async () => {
         calls.push("confirm");
         if (over.confirmThrows) throw new Error("D1_ERROR: database is locked");
@@ -116,15 +128,22 @@ describe("approveAndSubmit", () => {
     return { calls, deps };
   }
 
-  it("a failed Stripe submission NEVER writes the submitted marker (confirm is not reached)", async () => {
-    const { calls, deps } = harness({ submit: { ok: false, error: "evidence too long" } });
+  it("a refused submission releases the approval and never writes the submitted marker", async () => {
+    const { calls, deps } = harness({
+      submit: { ok: false, error: "evidence too long", refused: true },
+    });
     const result = await approveAndSubmit(deps);
-    expect(result.status).toBe("error");
-    if (result.status === "error") expect(result.message).toContain("evidence too long");
-    // Pending record exists (written before Stripe), but confirm never ran:
-    // no submitted_at, so billing never counts this dispute. Retriable.
+    expect(result).toEqual({
+      status: "error",
+      message: "Nothing was submitted. evidence too long",
+    });
+    expect(calls).toEqual(["pending", "submit", "release"]);
+  });
+
+  it("an unconfirmed submission keeps the approval, so the next try reads Stripe first", async () => {
+    const { calls, deps } = harness({ submit: { ok: false, error: "timeout", refused: false } });
+    expect((await approveAndSubmit(deps)).status).toBe("error");
     expect(calls).toEqual(["pending", "submit"]);
-    expect(calls).not.toContain("confirm");
   });
 
   it("a resumed approval Stripe already holds goes straight to confirm, never submitting twice", async () => {
