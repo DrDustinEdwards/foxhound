@@ -28,6 +28,7 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   email_skipped_recipient_limit:
     "Not emailed: this customer was already being emailed about other payments",
   email_skipped_account_limit: "Not emailed: too many failed one-time payments in an hour",
+  email_skipped_bill_overdue: "Not emailed: your Foxhound bill was overdue",
   retry_succeeded: "Payment recovered",
   retry_card_declined: "Card declined",
   retry_failed: "Retry failed",

@@ -157,9 +157,16 @@ export async function prepareMerchantEmail(
               reasoning: "Delivery was confirmed by the carrier.",
             },
             autoSubmit: false,
+            billOverdue: false,
           })
         : type.type === "dispute_reminder"
-          ? reminderNotice({ ...dispute, daysLeft: 3, approved: false, autoSubmit: false })
+          ? reminderNotice({
+              ...dispute,
+              daysLeft: 3,
+              approved: false,
+              autoSubmit: false,
+              billOverdue: false,
+            })
           : type.type === "dispute_auto_submitted"
             ? autoSubmittedNotice(dispute)
             : type.type === "dispute_auto_submit_failed"

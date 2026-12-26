@@ -99,6 +99,7 @@ export async function importDisputeFromStripe(
     amountCents: fields.amountCents,
     currency: fields.currency,
     reason: fields.reason,
+    createdAt: fields.createdAt,
   });
 
   const disputeId = crypto.randomUUID();

@@ -177,7 +177,12 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       return data({ error: "Unknown step type" }, { status: 400 });
     case "processing_paused":
       // Executing a step is processing, so a paused or braked account refuses here exactly as the cron would skip it.
-      return data({ error: "Recovery processing is paused for this account." }, { status: 409 });
+      return data(
+        {
+          error: "Recovery is stopped: processing is paused, or your Foxhound bill is overdue.",
+        },
+        { status: 409 },
+      );
     case "customer_unsubscribed":
       return data({ error: "Customer has unsubscribed from emails" }, { status: 409 });
     case "live_sends_disabled":

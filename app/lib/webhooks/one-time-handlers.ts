@@ -4,6 +4,7 @@
 import { eq } from "drizzle-orm";
 
 import { accounts, getDb } from "~/db";
+import { readOverdueInvoice } from "~/lib/billing/overdue";
 import {
   DAY_MS,
   FAILED_PAYMENT_STATUS_ACTIVE,
@@ -12,7 +13,11 @@ import {
 } from "~/lib/constants";
 import { KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
-import { EMAIL_SKIPPED_BLOCKED, EMAIL_SKIPPED_FRAUD_DECLINE } from "~/lib/recovery/step-state";
+import {
+  EMAIL_SKIPPED_BILL_OVERDUE,
+  EMAIL_SKIPPED_BLOCKED,
+  EMAIL_SKIPPED_FRAUD_DECLINE,
+} from "~/lib/recovery/step-state";
 import { stripeDate } from "~/lib/stripe/time";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
@@ -86,7 +91,13 @@ export async function handleOneTimeFailed(
   const failedAt = stripeDate(event.created);
   const stale = receivedAt.getTime() - failedAt.getTime() > ONE_TIME_FRESH_MS;
   const silent = email === "" || stale || !(await oneTimeEmailsEnabled(env, accountId));
-  const notEmailed = silent ? undefined : refusedReason(failure.blocked, decline.declineCategory);
+  const notEmailed = silent
+    ? undefined
+    : (refusedReason(failure.blocked, decline.declineCategory) ??
+      // Not held until the bill is paid, as an invoice is: a purchase is given up on within days.
+      ((await readOverdueInvoice(getDb(env), accountId, failedAt))
+        ? EMAIL_SKIPPED_BILL_OVERDUE
+        : undefined));
   // Paid another way already, read from Stripe because that payment's event may have come first (and matched
   // nothing) or never come. Throws on a Stripe failure, so the event is redelivered.
   const settled =

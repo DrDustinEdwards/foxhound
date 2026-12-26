@@ -182,6 +182,29 @@ describe("auto-submit fires inside 24 hours, only on a standing opt-in, through 
     expect(harness.submitted).toHaveLength(1);
   });
 
+  it("leaves a dispute opened while the merchant's bill was overdue until the bill is paid", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await seedAccount("on", { autoSubmit: true });
+    // Sent 8 days before the dispute was opened, so a day overdue by then.
+    sqlite.exec(
+      "INSERT INTO billing_invoices (id, account_id, currency, period_start, period_end, status, stripe_invoice_id, idempotency_key, created_at, finalized_at) VALUES ('inv', 'on', 'usd', 1, 2, 'finalized', 'in_fee', 'k', 1, 1)",
+    );
+    const opened = 8 * 24 * HOUR;
+    seedDispute("due", "on", 10);
+    seedDispute("tomorrow", "on", 30);
+    sqlite.prepare("UPDATE disputes SET created_at = ?").run(opened);
+
+    await tick();
+    expect(harness.submitted).toEqual([]);
+    const reminder = harness.sent.find((m) => m.subject.startsWith("URGENT"));
+    expect(reminder?.html).toContain("Your Foxhound bill is overdue");
+
+    sqlite.exec("UPDATE billing_invoices SET status = 'paid'");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await tick();
+    expect(harness.submitted).toHaveLength(1);
+  });
+
   it("emails the merchant once when the submission is refused, and tries again", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.spyOn(console, "error").mockImplementation(() => {});

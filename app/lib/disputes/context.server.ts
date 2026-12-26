@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import { getDb, stripeConnections } from "~/db";
+import { readOverdueInvoice } from "~/lib/billing/overdue";
 import { stripeForConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 
@@ -251,6 +252,8 @@ export async function readDisputeIntake(
     amountCents: number;
     currency: string;
     reason: string;
+    /** When the dispute was opened: one opened while the merchant's bill was overdue is recorded with no draft. */
+    createdAt: Date;
   },
 ): Promise<
   Pick<
@@ -293,11 +296,13 @@ export async function readDisputeIntake(
     evidence: mergeEvidence(
       stripeContext.context.stagedEvidence ?? [],
       stripeContext.evidence,
-      await draftDisputeEvidence(env, facts, {
-        source: "dispute_evidence",
-        accountId,
-        relatedId: stripeDisputeId,
-      }),
+      (await readOverdueInvoice(getDb(env), accountId, input.createdAt))
+        ? []
+        : await draftDisputeEvidence(env, facts, {
+            source: "dispute_evidence",
+            accountId,
+            relatedId: stripeDisputeId,
+          }),
     ),
     contextColumns: stripeContext.columns,
   };

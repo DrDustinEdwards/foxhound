@@ -1,10 +1,24 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { and, asc, eq, gt, isNotNull, isNull, lte, notExists, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lte,
+  not,
+  notExists,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 
 import { accounts, disputeApprovals, disputes, getDb } from "~/db";
+import { beganWhileOverdue } from "~/lib/billing/overdue";
 import { HOUR_MS } from "~/lib/constants";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { DISPUTE_AUTO_SUBMIT_HOURS, SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
+import { NARRATIVE_FIELD } from "~/lib/disputes/detail";
 import {
   sendDisputeAutoSubmitFailedNotice,
   sendDisputeAutoSubmittedNotice,
@@ -14,6 +28,7 @@ import {
   getConnectionCredential,
   getDisputeDetail,
 } from "~/lib/disputes/queries.server";
+import { redraftDisputeEvidence } from "~/lib/disputes/redraft.server";
 import { recordOutcome } from "~/lib/engine/outcomes";
 
 // DISPUTE AUTO-SUBMIT, opt-in and off by default. One dispute's failure never
@@ -65,6 +80,7 @@ async function dueForAutoSubmit(env: Env, now: Date) {
         isNotNull(accounts.disputeAutoSubmitByEmail),
         eq(accounts.disputesEnabled, true),
         accountProcessingEligibleCondition(),
+        not(beganWhileOverdue(disputes.accountId, disputes.createdAt)),
         notExists(
           db
             .select({ one: sql`1` })
@@ -113,12 +129,21 @@ async function autoSubmitOne(
   const connection = dispute.stripeConnectionId
     ? await getConnectionCredential(db, dispute.stripeConnectionId)
     : null;
-  const detail = await getDisputeDetail(db, dispute.accountId, dispute.id);
+  let detail = await getDisputeDetail(db, dispute.accountId, dispute.id);
   if (!connection || !detail || !dispute.optInEmail || !dispute.optInAt) {
     console.error(
       `dispute auto-submit skipped dispute ${dispute.id}: no Stripe connection or opt-in`,
     );
     return false;
+  }
+  // Taken in with no draft (the merchant's bill was overdue, or the draft failed): written now, before it is submitted.
+  if (!detail.evidence.some((e) => e.fieldName === NARRATIVE_FIELD && e.fieldValue.trim())) {
+    try {
+      await redraftDisputeEvidence(env, dispute.accountId, detail.dispute, detail.evidence, now);
+      detail = (await getDisputeDetail(db, dispute.accountId, dispute.id)) ?? detail;
+    } catch (err) {
+      logEvent("dispute_redraft_failed", { error: err }, { level: "error" });
+    }
   }
 
   const submission = await approveAndSubmitDispute(

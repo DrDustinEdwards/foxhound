@@ -9,7 +9,7 @@ export const BULK_REASON_LABELS: Record<BulkFailureReason, string> = {
   write_failed: "The change did not save",
   no_pending_step: "No step left to run",
   unknown_step_type: "This step has no action",
-  processing_paused: "Processing is paused for this account",
+  processing_paused: "Recovery is stopped: processing is paused, or your Foxhound bill is overdue",
   customer_unsubscribed: "The customer is unsubscribed, so nothing was sent",
   send_retrying: "The send did not go through, and will be retried",
   step_failed: "The step ran and did not complete",

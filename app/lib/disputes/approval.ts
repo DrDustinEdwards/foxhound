@@ -108,3 +108,7 @@ export async function approveAndSubmit(
  * reports it cannot disagree.
  */
 export const DISPUTE_AUTO_SUBMIT_HOURS = 24;
+
+/** Why Foxhound neither drafts nor submits a dispute opened while the merchant's bill was overdue (billing/overdue.ts). */
+export const DISPUTE_BILL_OVERDUE =
+  "Your Foxhound bill is overdue, so Foxhound is not working on this dispute. Pay the bill to restart, or respond in Stripe before the deadline.";

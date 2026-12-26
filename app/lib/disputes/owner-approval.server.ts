@@ -6,7 +6,8 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import type { Db } from "~/db";
 import type { DisputeState } from "~/lib/constants";
-import { canApproveDispute } from "~/lib/disputes/approval";
+import { readOverdueInvoice } from "~/lib/billing/overdue";
+import { canApproveDispute, DISPUTE_BILL_OVERDUE } from "~/lib/disputes/approval";
 import {
   approveAndSubmitDispute,
   getConnectionCredential,
@@ -26,7 +27,14 @@ export async function submitOwnerApproval(
 ): Promise<OwnerApprovalResult> {
   // Re-checked against a fresh read, never a page's own state: the schema enforces the gate (dispute_approvals is unique per dispute); this check just fails fast with a readable message.
   if (!canApproveDispute(detail.dispute.state as DisputeState)) {
-    return { ok: false, error: "This dispute has already been submitted.", status: 409 };
+    return {
+      ok: false,
+      error: "This dispute has already been submitted.",
+      status: 409,
+    };
+  }
+  if (await readOverdueInvoice(db, accountId, detail.dispute.createdAt)) {
+    return { ok: false, error: DISPUTE_BILL_OVERDUE, status: 409 };
   }
   const connection = detail.dispute.stripeConnectionId
     ? await getConnectionCredential(db, detail.dispute.stripeConnectionId)

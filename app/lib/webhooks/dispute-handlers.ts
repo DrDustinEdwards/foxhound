@@ -81,6 +81,7 @@ export async function handleStampDispute(
     amountCents: intent.amountCents,
     currency: intent.currency,
     reason: intent.reason,
+    createdAt: intent.createdAt,
   });
   const disputeId = crypto.randomUUID();
   const applied = await commitBatch(ctx, (db) =>

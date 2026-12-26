@@ -190,9 +190,11 @@ export const TERMS_USE: LegalSection[] = [
         <p>
           You agree to pay all charges at the prices then in effect. If you have a payment method on
           file, you authorize us to charge it for each invoice at the monthly billing run. If you do
-          not, we email you the invoice and it is due within {INVOICE_DAYS_UNTIL_DUE} days. We
-          reserve the right to correct any errors or mistakes in pricing, even if we have already
-          requested or received payment.
+          not, we email you the invoice and it is due within {INVOICE_DAYS_UNTIL_DUE} days. While an
+          invoice is unpaid {INVOICE_DAYS_UNTIL_DUE} days after we issue it, we do not start new
+          recoveries, win-back emails, or dispute work for your account. They start again when the
+          invoice is paid. We reserve the right to correct any errors or mistakes in pricing, even
+          if we have already requested or received payment.
         </p>
         <p>We reserve the right to refuse any order placed through the Services.</p>
       </>
