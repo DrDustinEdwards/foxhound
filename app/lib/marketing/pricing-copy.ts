@@ -4,15 +4,10 @@ import {
   DISPUTE_FEE_CAP_LABEL,
 } from "~/lib/billing/page";
 import { EMAIL_ENGAGEMENT_WINDOW_DAYS, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
-import {
-  DECLINE_CATEGORY_COUNT,
-  DECLINE_CATEGORY_COUNT_WORD,
-  countWord,
-  DISTINCT_SEQUENCE_COUNT,
-  RECOVERY_SEQUENCE_DAYS,
-} from "~/lib/marketing/decline-categories";
+import { DECLINE_CATEGORY_COUNT, RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 
 import type { ProductKey } from "./products";
+import { HUB_COPY } from "./products-hub";
 
 // /pricing's card, FAQ and meta copy, out of the route so tests can import it. Every number is read from the engine
 // constants, never typed (the Recovery bullet reads DECLINE_CATEGORY_COUNT, as the card description does).
@@ -36,15 +31,14 @@ export const PRICING_CARDS: PricingCard[] = [
     id: "audit",
     name: "Audit",
     price: "Free",
-    description:
-      "Full Stripe diagnostic. Failed invoices, failed one-time payments, expiring cards, open disputes, and business health. No account required.",
+    description: HUB_COPY.audit.description,
     features: [
-      "Failed invoice analysis",
-      "Failed one-time payment analysis",
-      "Expiring cards timeline",
-      "Open dispute summary",
-      "Business health metrics",
-      "No signup required",
+      "Failed invoices",
+      "Failed one-time payments",
+      "Expiring cards",
+      "Open disputes",
+      "Business health",
+      "No account required",
     ],
   },
   {
@@ -52,14 +46,12 @@ export const PRICING_CARDS: PricingCard[] = [
     name: "Recovery",
     price: `${RECOVERY_FEE_PERCENT}%`,
     priceLabel: "of what Foxhound recovers",
-    description: `AI-written emails and silent retries for up to ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories run on ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} schedules.`,
+    description: HUB_COPY.recovery.description,
     features: [
-      "Silent retry before any customer email where the decline allows one",
-      `Up to ${RECOVERY_SEQUENCE_DAYS}-day sequences across ${DECLINE_CATEGORY_COUNT} decline categories`,
-      "Payments that Stripe recovers without Foxhound are free",
-      `No fee until you have held the recovery ${RECOVERY_MATURITY_DAYS} days`,
-      "Card-update link in subscription and invoice emails",
-      "Open and click tracking",
+      "A silent retry before any email where the decline allows one",
+      `Sequences of up to ${RECOVERY_SEQUENCE_DAYS} days for ${DECLINE_CATEGORY_COUNT} decline categories`,
+      "No fee on a payment that Stripe recovers",
+      `No fee until a recovery has held for ${RECOVERY_MATURITY_DAYS} days`,
       "No monthly fee",
     ],
   },
@@ -68,24 +60,24 @@ export const PRICING_CARDS: PricingCard[] = [
     name: "Disputes",
     price: `${DISPUTE_FEE_PERCENT}%`,
     priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL}`,
-    description:
-      "Evidence drafted from your Stripe data and recovery history. You approve each submission before it reaches Stripe.",
+    description: HUB_COPY.disputes.description,
     features: [
-      "Evidence drafted from transaction history",
-      "Recovery email history included",
-      "You approve before anything is submitted",
-      "Auto-submit before the deadline (off until you turn it on)",
-      `${DISPUTE_FEE_PERCENT}% only when Foxhound wins (capped at ${DISPUTE_FEE_CAP_LABEL})`,
+      "Evidence drafted from your Stripe history",
+      "Recovery emails included as evidence",
+      "Nothing is submitted without your approval",
+      "Auto-submit before the deadline is off until you turn it on",
+      "No fee on a dispute you lose",
     ],
   },
   {
     id: "intelligence",
     name: "Intelligence",
     price: "Free",
-    description: `Churn risk scores and MRR trends for your Stripe customers. ${INTELLIGENCE_FREE_SENTENCE}`,
+    description: HUB_COPY.intelligence.description,
     features: [
       "MRR, movements, churn, and cohorts",
-      "Health scores, churn risk, alerts, and a nightly plain-English summary",
+      "Churn risk and alerts",
+      "A nightly summary in plain English",
       // No bullet says health signals feed Recovery or Disputes: retries and emails follow the decline category alone, dispute
       // triage reads no health signal, and the one timing Intelligence changes, win-back step 1, is a delay (winback-copy.ts).
       "Free on every account",

@@ -151,15 +151,22 @@ export const AUDIT_BOTTOM_CTA = {
 
 /** The Plain English preview: an example summary in the prompt's plan. Each figure is a separate part so it can be set in
  *  mono. The example's second sentence is what Foxhound fixes and its third the risk; the summary plan has no estimate. */
+/** The sample account's figures: the summary states them and the picture sets them above it. */
+export const AUDIT_SAMPLE_FIGURES = [
+  { label: "Unrecovered", figure: "$4,820" },
+  { label: "Failed invoices", figure: "6" },
+  { label: "MRR at risk", figure: "$297/mo" },
+];
+
 export const AUDIT_SUMMARY_EXAMPLE: Array<string | { figure: string }> = [
   "Your account has ",
-  { figure: "$4,820" },
+  { figure: AUDIT_SAMPLE_FIGURES[0]!.figure },
   " in unrecovered failed invoices across ",
-  { figure: "6" },
+  { figure: AUDIT_SAMPLE_FIGURES[1]!.figure },
   " invoices in the last ",
   { figure: String(AUDIT_LOOKBACK_DAYS) },
   " days. Foxhound recovers payments like these as they fail and bills only on what it recovers. Three cards expire by the end of next month. That puts ",
-  { figure: "$297/mo" },
+  { figure: AUDIT_SAMPLE_FIGURES[2]!.figure },
   " of MRR at risk.",
 ];
 

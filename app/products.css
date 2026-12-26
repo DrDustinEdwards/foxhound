@@ -60,7 +60,7 @@
   .fh-product-band {
     --cap-feature-scroll-h: none;
   }
-  .fh-product-band .cap-table > tbody > tr:nth-child(n + 6) {
+  :is(.fh-product-band, .fh-products-picture) .cap-table > tbody > tr:nth-child(n + 6) {
     display: none;
   }
   /* A lone last box takes the whole row. */
@@ -86,14 +86,19 @@
     .fh-recprev-block-6 {
       padding-left: 0;
     }
-    .fh-product-band .fh-recprev-list-2 > li:nth-child(n + 5) {
+    :is(.fh-product-band, .fh-products-picture) .fh-recprev-list-2 > li:nth-child(n + 5) {
       display: none;
     }
     /* Four sample rows are enough there, and a stacked figure reads from the left like its neighbors. */
-    .fh-product-band .cap-table > tbody > tr:nth-child(n + 5) {
+    :is(.fh-product-band, .fh-products-picture) .cap-table > tbody > tr:nth-child(n + 5) {
       display: none;
     }
-    .fh-product-band .cap-table-wrap[data-reflow] > .cap-table > tbody > tr > td {
+    :is(.fh-product-band, .fh-products-picture)
+      .cap-table-wrap[data-reflow]
+      > .cap-table
+      > tbody
+      > tr
+      > td {
       text-align: start;
     }
   }
@@ -155,13 +160,6 @@
   .fh-product-wrap-4 {
     max-width: 760px;
   }
-  .fh-demos-grid {
-    display: grid;
-  }
-  .fh-demos-text {
-    margin-top: var(--space-3);
-    margin-bottom: var(--space-6);
-  }
   .fh-mk-card {
     border-radius: var(--radius-m-5);
     --gap: var(--space-5-5);
@@ -188,13 +186,6 @@
       padding-block-start: 0;
     }
   }
-  .fh-products-close {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    border-top: var(--line-w) solid var(--line);
-    padding-top: var(--space-8);
-  }
   .fh-products-picture {
     display: grid;
     justify-items: center;
@@ -203,7 +194,7 @@
     }
   }
   @media (width >= 56rem) {
-    .fh-products-rows > li {
+    .fh-products-rows:not([data-stacked]) > li {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-9);
     }
@@ -211,6 +202,39 @@
   @media (width >= 48rem) {
     .fh-dispprev-tiles-5 {
       --tiles-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+  @media (width < 40rem) {
+    /* On a phone a stacked picture keeps two sample rows, and the three recovery figures sit two to a row. */
+    .fh-products-rows[data-stacked] .cap-table > tbody > tr:nth-child(n + 3) {
+      display: none;
+    }
+    /* Its short values sit two to a row under the name. */
+    .fh-products-rows[data-stacked] .cap-table-wrap[data-reflow] > .cap-table > tbody > tr {
+      padding-inline: var(--space-5);
+      & > td {
+        grid-column: auto;
+      }
+    }
+    .fh-products-rows[data-stacked] .fh-recprev-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      & > :last-child {
+        grid-column: 1 / -1;
+      }
+      & .fh-recprev-text-2 {
+        font-size: var(--fs-h3);
+      }
+    }
+  }
+  /* In a wide stacked picture the chart keeps its drawn width and the narrative sits beside it. */
+  @media (width >= 56rem) {
+    .fh-products-rows[data-stacked] .fh-intelprev-col {
+      display: grid;
+      grid-template-columns: 34rem minmax(0, 1fr);
+      align-items: start;
+      & > :first-child {
+        grid-column: 1 / -1;
+      }
     }
   }
 }

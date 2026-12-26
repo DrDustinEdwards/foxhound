@@ -5,7 +5,6 @@ export function platformSection(): FeatureSection {
     id: "platform-infra",
     label: "Platform",
     title: "Platform",
-    intro: "How the products work together.",
     features: [
       {
         name: "Cross-product integration points",

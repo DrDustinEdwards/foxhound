@@ -83,4 +83,12 @@
     border-radius: var(--radius-s-5);
     color: var(--text);
   }
+  /* The two closing buttons of /products and /features. */
+  .fh-products-close {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    border-top: var(--line-w) solid var(--line);
+    padding-top: var(--space-8);
+  }
 }

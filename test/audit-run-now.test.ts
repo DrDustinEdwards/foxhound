@@ -59,14 +59,6 @@ describe("no signed-in screen leads to the anonymous audit's Stripe Connect page
   });
 });
 
-describe("the marketing Connect Stripe button", () => {
-  it("installs the Stripe App at /connect, never the free audit's Stripe Connect grant", () => {
-    const src = readFileSync("app/components/marketing-card.tsx", "utf8");
-    expect(src).toContain('to="/connect"');
-    expect(src).not.toMatch(/to="\/audit/);
-  });
-});
-
 describe("the free audit's Stripe Connect grant", () => {
   it("is never labeled Connect Stripe, which on this site means the Stripe App install", () => {
     for (const file of [

@@ -22,56 +22,55 @@ export function visibilitySection({ nightly }: FeatureCadence): FeatureSection {
     id: "visibility",
     label: "Visibility",
     title: "Visibility",
-    intro:
-      "Everything you can see: across your payments, sequences, customers, disputes, and platform health.",
     features: [
       {
         name: "Recovery dashboard",
-        description: `Stat cards, ROI widget, charts, and the recovery queue. Range: ${ranges}.`,
+        description: `The dashboard shows your figures, your return, charts, and the recovery queue. Ranges are ${ranges}.`,
         product: "Recovery",
       },
       {
         name: "Recovery rate chart",
-        description: `Daily recovery rate over the chosen range, beside the rate itself colored by band: green above ${cautionMax}%, caution ${redMax + 1}-${cautionMax}%, red at or below ${redMax}%.`,
+        description: `The daily recovery rate over the chosen range. The rate is colored by band: green above ${cautionMax}%, caution ${redMax + 1}-${cautionMax}%, and red at or below ${redMax}%.`,
         product: "Recovery",
       },
       {
         name: "Recovery timing chart",
-        description: "Bar chart of when recoveries happen, by days since the payment failed.",
+        description:
+          "A bar chart of when recoveries happen. It counts days since the payment failed.",
         product: "Recovery",
       },
       {
         name: "Email category chart",
-        description:
-          "Open rate and click rate per decline category. Shows which category your customers respond to most.",
+        description: "Open rate and click rate for each decline category.",
         product: "Recovery",
       },
       {
         name: "Decline breakdown",
-        description: "Category distribution with per-category recovery rate and sparklines.",
+        description:
+          "The share of failures in each category. Each category shows its recovery rate and trend.",
         product: "Recovery",
       },
       {
         name: "Payment detail timeline",
         description:
-          "Every step in a payment's sequence: scheduled, sent, pending. Exact timestamps, results, and email preview.",
+          "Every step in the sequence for a payment. Each step shows its status, time, result, and email preview.",
         product: "Recovery",
       },
       {
         name: "Sequence performance page",
-        description: "Open, click, and recovery rate per sequence step, across all sequences.",
+        description: "Open, click, and recovery rate for each step across all sequences.",
         product: "Recovery",
       },
       {
         name: "Disputes dashboard",
         description:
-          "Disputes needing action, the amount at stake, historical win rate, and fees owed.",
+          "Disputes that need action, the amount at stake, your win rate, and fees owed.",
         product: "Disputes",
       },
       {
         name: "Dispute evidence staging",
         description:
-          "The full evidence draft before submission, grounded in the charge's recovery history and the emails the customer received.",
+          "The full evidence draft before you submit it. It draws on the recovery history of the charge and the emails the customer received.",
         product: "Disputes",
       },
       {
@@ -82,35 +81,35 @@ export function visibilitySection({ nightly }: FeatureCadence): FeatureSection {
       {
         name: "Customer health index",
         description:
-          "All customers sorted by health score ascending, or by MRR. Worst-health customers surface first.",
+          "All customers sorted by health score or by MRR. The lowest scores come first.",
         product: "Intelligence",
       },
       {
         name: "Customer detail page",
-        description:
-          "Health score with its factors, score history sparkline, predictions, and MRR contribution.",
+        description: "The health score and its factors, score history, predictions, and MRR.",
         product: "Intelligence",
       },
       {
         name: "Churn risk page",
         description:
-          "MRR at risk by health band, the churn rate trend chart, and the high-risk customer table sorted by MRR.",
+          "MRR at risk by health band, the churn rate trend, and high-risk customers sorted by MRR.",
         product: "Intelligence",
       },
       {
         name: "MRR movement waterfall",
-        description: "New, expansion, reactivation vs contraction, churn. Week by week.",
+        description:
+          "New, expansion, and reactivation MRR against contraction and churn. It runs week by week.",
         product: "Intelligence",
       },
       {
         name: "Audit results page",
         description:
-          "Failed invoices, failed one-time payments, expiring cards, open disputes, and business health. AI summary at top.",
+          "Failed invoices, failed one-time payments, expiring cards, open disputes, and business health. The AI summary is at the top.",
         product: "Audit",
       },
       {
         name: "Audit history",
-        description: "Signed-in accounts see every past audit run at /audit/dashboard.",
+        description: "A signed-in account sees every past audit run on the audit dashboard.",
         product: "Audit",
       },
       {
