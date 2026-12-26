@@ -40,7 +40,7 @@ Foxhound is not made by Stripe.
 | `sidePanel`                                | Shows the captures and the file list for the dispute beside the page.                                                     |
 | `externally_connectable` (foxhoundapp.com) | Lets a dispute page on foxhoundapp.com send the customer name, amount, reason, and deadline, and take the finished files. |
 
-- **Single purpose:** Help a merchant answer Stripe payment problems: disputes and declined payments.
+- **Single purpose:** Help a merchant respond to Stripe disputes and failed payments from the side panel.
 - **Remote code:** None.
 
 ## Privacy

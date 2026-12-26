@@ -11,11 +11,12 @@ export const blanksIn = (letter: string): number => letter.match(BLANK)?.length 
 
 /** The optional first page of a PDF for Stripe: the site's letter for the reason, filled in by the merchant. */
 export function Letter({ open }: { open: Case }) {
-  const [text, setText] = useState(open.letter);
+  /** What the merchant is typing. Otherwise the saved letter, which another window may have changed. */
+  const [typing, setTyping] = useState<string>();
+  const text = typing ?? open.letter;
   const area = useRef<HTMLTextAreaElement>(null);
 
   function keep(letter: string | undefined) {
-    setText(letter);
     void update("cases", open.id, (row) => row && { ...row, letter });
   }
 
@@ -58,7 +59,11 @@ export function Letter({ open }: { open: Case }) {
             className="cap-input"
             rows={12}
             value={text}
-            onChange={(e) => keep(e.currentTarget.value)}
+            onChange={(e) => {
+              setTyping(e.currentTarget.value);
+              keep(e.currentTarget.value);
+            }}
+            onBlur={() => setTyping(undefined)}
           />
         )}
       </Field>

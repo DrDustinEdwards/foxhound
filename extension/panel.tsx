@@ -170,6 +170,7 @@ function NewDispute({ onDone }: { onDone: () => void }) {
 function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
   const [error, setError] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const usable = captures.filter((c) => c.caseId === open.id || c.caseId === null);
   const needs = needsOf(open, captures);
   const ofKind = (kind: EvidenceFileKind) => usable.filter((c) => c.kind === kind);
@@ -221,16 +222,16 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
   const stop = () => update("cases", open.id, (row) => (row ? { ...row, outbox: [] } : undefined));
 
   async function removeCase() {
+    await setState({ activeCase: null });
     for (const c of captures.filter((c) => c.caseId === open.id)) await remove("captures", c.id);
     await remove("cases", open.id);
-    await setState({ activeCase: null });
   }
 
   const edit = (change: Partial<Case>) =>
     update("cases", open.id, (row) => row && { ...row, ...change });
 
   const days = daysLeft(open);
-  const pages = groups.flat().length + (open.url || !open.letter ? 0 : 1);
+  const pages = groups.flat().length + (open.url || !open.letter?.trim() ? 0 : 1);
   return (
     <>
       <p className="fx-quiet">
@@ -254,12 +255,14 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
           }}
         />
       )}
-      {open.done || days !== null ? (
+      {open.deadline ? (
         <div className="cap-cluster" data-gap="3" data-align="center">
           {open.done ? (
             <Status tone="ok">Done</Status>
           ) : (
-            <Status tone={days! <= DEADLINE_URGENT_DAYS ? "crit" : "info"}>{dueText(days!)}</Status>
+            <Status tone={days === null || days <= DEADLINE_URGENT_DAYS ? "crit" : "info"}>
+              {days === null ? "Deadline passed" : dueText(days)}
+            </Status>
           )}
           <Button size="sm" variant="quiet" onClick={() => void edit({ done: !open.done })}>
             {open.done ? "Not done" : "Mark done"}
@@ -318,10 +321,23 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
             Stop adding
           </Button>
         ) : null}
-        <Button variant="quiet" onClick={() => void removeCase()}>
+        <Button variant="quiet" aria-expanded={removing} onClick={() => setRemoving(!removing)}>
           Remove dispute
         </Button>
       </div>
+      {removing ? (
+        <div role="group" aria-label="Remove dispute" className="cap-stack" data-gap="3">
+          <p>Remove this dispute and its pictures?</p>
+          <div className="cap-cluster" data-gap="3">
+            <Button size="sm" onClick={() => void removeCase()}>
+              Remove
+            </Button>
+            <Button size="sm" variant="quiet" onClick={() => setRemoving(false)}>
+              Keep
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {open.url ? null : (
         <>
           <p className="fx-quiet">Upload the PDF when you counter the dispute in Stripe.</p>

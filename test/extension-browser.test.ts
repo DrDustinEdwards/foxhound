@@ -311,7 +311,8 @@ it("counts the days to the first deadline on the icon until the merchant is done
   for (const name of ["Sooner", "Later"]) {
     await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: name });
     await panel.getByRole("button", { name: "Remove dispute" }).click();
-    await panel.getByRole("button", { name: "Remove dispute" }).waitFor({ state: "detached" });
+    await panel.getByRole("button", { name: "Remove", exact: true }).click();
+    await panel.locator("option", { hasText: name }).waitFor({ state: "detached" });
   }
   await expect.poll(badge, SLOWEST).toBe("");
   await panel.close();
@@ -356,5 +357,9 @@ it("finds a decline code by either name, and never tells a customer that a card 
   const reply = await panel.locator(".fx-reply").innerText();
   expect(reply).toContain("did not go through");
   expect(reply).not.toMatch(/stolen|lost|fraud/i);
+  // The bank wants a call, which a new card does not fix.
+  await search.fill("call_issuer");
+  await expect.poll(() => panel.locator(".fx-reply").innerText()).toContain("asked you to call");
+  expect(await panel.locator(".fx-reply").innerText()).not.toContain("update link");
   await panel.close();
 }, 90_000);

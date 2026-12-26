@@ -15,15 +15,16 @@ import { dunningSequence } from "~/lib/tools/dunning-sequence";
 
 const CODES = listDeclineCodeViews();
 
-/** The email Foxhound would send first. None for a duplicate, which needs no new card. */
+/** An email that asks for a new card, without a guess at the cause. A code that a new card does not fix has its own, or none. */
 function replyFor({ code, category }: DeclineCodeView): string | null {
   if (code === "duplicate_transaction") return null;
-  // A mistyped date is in the expired category too, and that email says the card has expired.
-  const mistyped = category === "expired" && code !== "expired_card";
+  if (code === "call_issuer")
+    return "Hi [customer name],\n\nA payment to [company name] did not go through.\nThe amount is [amount].\n\nYour bank has asked you to call. The number is on the back of your card. Tell us when you have called, and we will try the payment again.\n\n[company name]";
+  const known = code === "expired_card" || category === "revoked";
   const { emails } = dunningSequence({
     company: "",
     tone: "plain",
-    category: mistyped ? "unknown" : category,
+    category: known ? category : "unknown",
   });
   return emails[0]?.body ?? null;
 }
@@ -39,14 +40,17 @@ function DeclineCode({ view, alone }: { view: DeclineCodeView; alone: boolean })
           <CodeText text={meaning} />
         </p>
         <h2 className="fx-subhead">Can a retry fix it?</h2>
-        <p>
+        <p className="fx-lines">
           <CodeText text={howToFix} />
         </p>
         {reply ? (
           <>
             <h2 className="fx-subhead">Reply to the customer</h2>
-            {view.category === "fraud" ? (
+            {view.category === "fraud" && view.code !== "transaction_not_allowed" ? (
               <p className="fx-quiet">Do not tell the customer the reason for this decline.</p>
+            ) : null}
+            {view.retryable ? (
+              <p className="fx-quiet">Send this only after the retries fail.</p>
             ) : null}
             <pre className="fx-reply">{reply}</pre>
             <div>
