@@ -1,5 +1,4 @@
 import { OWN_DOMAIN_SENDING_OPEN } from "~/lib/constants";
-import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import type { FeatureSection, FeatureFacts } from "~/lib/marketing/features-content";
 
 export function integrationSection(facts: FeatureFacts): FeatureSection {
@@ -10,7 +9,7 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
     features: [
       {
         name: "Stripe App install",
-        description: `Install the Foxhound Stripe App from the Stripe App Marketplace or connect at /connect. The app asks for the read and write permissions that Stripe lists on the install page. The free audit uses a short grant of its own. It only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+        description: `Install the Foxhound Stripe App from the Stripe App Marketplace or connect at /connect. The app asks for the read and write permissions that Stripe lists on the install page.`,
         product: "Platform",
       },
       {

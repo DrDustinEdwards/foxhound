@@ -209,6 +209,13 @@
     .fh-products-rows[data-stacked] .cap-table > tbody > tr:nth-child(n + 3) {
       display: none;
     }
+    /* Its short values sit two to a row under the name. */
+    .fh-products-rows[data-stacked] .cap-table-wrap[data-reflow] > .cap-table > tbody > tr {
+      padding-inline: var(--space-5);
+      & > td {
+        grid-column: auto;
+      }
+    }
     .fh-products-rows[data-stacked] .fh-recprev-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       & > :last-child {
@@ -216,6 +223,17 @@
       }
       & .fh-recprev-text-2 {
         font-size: var(--fs-h3);
+      }
+    }
+  }
+  /* In a wide stacked picture the chart keeps its drawn width and the narrative sits beside it. */
+  @media (width >= 56rem) {
+    .fh-products-rows[data-stacked] .fh-intelprev-col {
+      display: grid;
+      grid-template-columns: 34rem minmax(0, 1fr);
+      align-items: start;
+      & > :first-child {
+        grid-column: 1 / -1;
       }
     }
   }
