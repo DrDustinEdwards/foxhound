@@ -310,7 +310,7 @@
     display: grid;
     gap: var(--space-4);
   }
-  /* A chosen decline type takes the color its schedule has (app.css). */
+  /* A chosen decline type takes the color its schedule has (marketing-looks.css). */
   .fh-mail [data-layout="cards"] > label {
     --cap-seg-tone: var(--decline);
     --cap-seg-tone-soft: color-mix(in oklab, var(--decline) 16%, var(--ground));

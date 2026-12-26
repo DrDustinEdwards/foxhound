@@ -1,6 +1,6 @@
 /* The home page's route drawings (components/route-lines.tsx): each decline type's schedule as a line in its color with a stop per step, and one sample payment followed along its line. Both lie on the page itself, with no box or background. In the site layer (app.css). */
 @layer site {
-  /* The colors by decline type are app.css's. */
+  /* The colors by decline type are in marketing-looks.css. */
   :where(.fh-route) {
     --decline: var(--muted);
   }

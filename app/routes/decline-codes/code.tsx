@@ -134,7 +134,7 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
       </section>
       <Closing
         title="See the Declines in Your Stripe Account"
-        text={`The free audit shows what failed in your last ${AUDIT_LOOKBACK_DAYS} days. It needs no Foxhound account.`}
+        text={`The free audit shows what failed in your last ${AUDIT_LOOKBACK_DAYS} days. No Foxhound account needed.`}
         lead="audit"
       />
     </div>

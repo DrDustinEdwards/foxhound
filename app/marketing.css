@@ -1,5 +1,32 @@
 /* The public pages' own parts: bands, columns, cards and their spacing. In the site layer (app.css). Loaded by the marketing layout; the blog post's are in blog-prose.css, the parts the app pages share in app.css. */
 @layer site {
+  .fh-mkhead-wrap {
+    margin-inline: auto;
+    max-width: calc(1100px + 2 * var(--space-7));
+    padding-inline: var(--space-5-5);
+    padding-top: var(--space-9);
+    padding-bottom: var(--space-7-5);
+  }
+  /* No last line of one word in a page lead. */
+  .fh-mkhead-wrap p {
+    text-wrap: pretty;
+  }
+  .fh-mkhead-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+  @media (width >= 40rem) {
+    .fh-mkhead-row {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+  }
+  .fh-page-title {
+    font-size: var(--display-5);
+    line-height: var(--leading-tight);
+  }
   .fh-mk-heading {
     margin-bottom: var(--space-4);
     letter-spacing: var(--tracking-tight);

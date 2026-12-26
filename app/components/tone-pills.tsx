@@ -4,7 +4,7 @@ import { CATEGORY_PILL_WORDS } from "~/lib/marketing/recovery-copy";
 
 import "capsomer/status.css";
 
-// Tinted pills as Capsomer badges with no glyph, each on its own tint with an edge in its color: the decline category (in its schedule's color, app.css), the sequence step (blue for an email, amber for a retry, its timing in mono beneath) and the product tag on a feature card (Recovery amber, Disputes blue, Intelligence green, Audit and Platform gray).
+// Tinted pills as Capsomer badges with no glyph, each on its own tint with an edge in its color: the decline category (in its schedule's color, marketing-looks.css), the sequence step (blue for an email, amber for a retry, its timing in mono beneath) and the product tag on a feature card (Recovery amber, Disputes blue, Intelligence green, Audit and Platform gray).
 
 // Capsomer's tag badge: the word on its tone's tint with an edge in the word's own color
 // (--tag-edge, app.css), or, for the accent, the amber family's tint and text. fh-pill-word keeps

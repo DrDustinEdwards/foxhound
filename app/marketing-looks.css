@@ -203,3 +203,31 @@
 .fh-density {
   display: contents;
 }
+
+/* One color for each decline type, wherever it is drawn: the schedules, the sample email's buttons and the category pills. */
+[data-decline="soft"],
+.fh-mail label:has([value="soft"]) {
+  --decline: var(--blue);
+}
+[data-decline="network"],
+.fh-mail label:has([value="network"]) {
+  --decline: var(--purple);
+}
+[data-decline="expired"],
+.fh-mail label:has([value="expired"]) {
+  --decline: var(--orange);
+}
+[data-decline="fraud"],
+.fh-mail label:has([value="fraud"]) {
+  --decline: var(--red);
+}
+[data-decline="revoked"] {
+  --decline: var(--pink);
+}
+[data-decline="unknown"] {
+  --decline: var(--muted);
+}
+.cap-pill[data-decline] {
+  --accent-soft: color-mix(in oklab, var(--decline) 16%, var(--ground));
+  --accent-text: color-mix(in oklab, var(--decline) 65%, var(--text));
+}

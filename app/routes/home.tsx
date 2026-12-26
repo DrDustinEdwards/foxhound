@@ -137,7 +137,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   <span>
                     The free audit shows what failed in your last {AUDIT_LOOKBACK_DAYS} days.
                   </span>{" "}
-                  <span>It needs no Foxhound account.</span>
+                  <span>No Foxhound account needed.</span>
                 </p>
               </>
             }
