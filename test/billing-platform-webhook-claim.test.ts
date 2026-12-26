@@ -64,6 +64,9 @@ vi.mock("~/lib/stripe/client", () => ({
   }),
 }));
 
+const draftHeld = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("~/lib/disputes/redraft.server", () => ({ draftDisputesHeldFor: draftHeld }));
+
 const { action } = await import("~/routes/webhooks/stripe-platform");
 const { cloudflareContext } = await import("@dustinedwards/site-runtime/context");
 const schema = await import("~/db/schema");
@@ -183,6 +186,21 @@ describe("platform webhook: out-of-order delivery", () => {
     expect(invoice.finalizedAt).toBeNull();
     // Claimed, so a redelivery short-circuits.
     expect(await db.select().from(schema.webhookEvents)).toHaveLength(2);
+  });
+});
+
+describe("platform webhook: disputes held by an overdue bill", () => {
+  it.each([
+    ["invoice.payment_failed", 0],
+    ["invoice.paid", 1],
+    ["invoice.voided", 1],
+  ])("%s starts their drafts %i times", async (type, times) => {
+    await seed();
+    draftHeld.mockClear();
+    harness.event = invoicePaidEvent("evt_held", BILLING_INVOICE_ID, type);
+    await post();
+    await post();
+    expect(draftHeld).toHaveBeenCalledTimes(times);
   });
 });
 
