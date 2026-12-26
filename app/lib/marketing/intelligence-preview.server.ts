@@ -124,7 +124,7 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
   };
 }
 
-const getIntelligencePreview = demoPreview(buildIntelligencePreview);
+export const getIntelligencePreview = demoPreview(buildIntelligencePreview);
 
 /** The loader of a public page that draws the Intelligence preview: `export const loader = intelligencePreviewLoader;`. */
 export async function intelligencePreviewLoader({

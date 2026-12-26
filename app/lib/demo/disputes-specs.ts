@@ -56,9 +56,9 @@ export const TEAMFLOW_DISPUTE_SPECS: DisputeSpec[] = [
   },
   {
     id: "ddisp_2",
-    stripeCustomerId: "ddisp_cus_marcus_vance",
-    customerName: "Marcus Vance",
-    customerEmail: "marcus.v@devtools.demo",
+    stripeCustomerId: "ddisp_cus_marcus_webb",
+    customerName: "Marcus Webb",
+    customerEmail: "marcus.w@devtools.demo",
     amountCents: 14900,
     reason: "subscription_canceled",
     state: "pending_review",

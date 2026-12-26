@@ -1,4 +1,6 @@
+import { SamplePicture } from "~/components/home-parts";
 import {
+  AUDIT_SAMPLE_FIGURES,
   AUDIT_HISTORY_EXAMPLE,
   AUDIT_SCOPES,
   AUDIT_SUMMARY_EXAMPLE,
@@ -35,7 +37,7 @@ export function AuditScopeCard() {
 }
 
 /** AI summary preview: a micro label over the summary, figures in mono. */
-export function AISummaryPreview() {
+function AISummaryPreview() {
   return (
     <div className="fh-p-5-5">
       <div className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps-wide">AI Summary</div>
@@ -71,5 +73,24 @@ export function AuditHistoryPreview() {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** The audit's picture on a public page: the sample account's figures over its AI summary. */
+export function AuditSamplePicture() {
+  return (
+    <SamplePicture>
+      <div className="cap-panel">
+        <dl className="fh-route-totals fh-audit-figures">
+          {AUDIT_SAMPLE_FIGURES.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.figure}</dd>
+            </div>
+          ))}
+        </dl>
+        <AISummaryPreview />
+      </div>
+    </SamplePicture>
   );
 }

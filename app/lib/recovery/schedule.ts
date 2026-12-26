@@ -98,7 +98,7 @@ export const RECOVERY_SCHEDULES: Record<DeclineCategory, ScheduledStep[]> = {
 /** A failed one-time payment: three emails and no retry, whatever the decline. The first waits an hour, because a
  *  customer whose card is declined at a checkout usually tries another card on the spot, and that payment going
  *  through ends the recovery before anything is sent. */
-const ONE_TIME_SCHEDULE: ScheduledStep[] = [EMAIL_DAY1, EMAIL_DAY3, EMAIL_DAY7];
+export const ONE_TIME_SCHEDULE: ScheduledStep[] = [EMAIL_DAY1, EMAIL_DAY3, EMAIL_DAY7];
 /** Hours from a one-time payment's intake to its first email: the first step's scheduled_at, less this, is when its
  *  sequence started. */
 export const ONE_TIME_FIRST_STEP_HOURS = EMAIL_DAY1.offsetHours;

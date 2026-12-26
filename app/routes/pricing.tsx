@@ -1,14 +1,14 @@
 import { pageMeta } from "~/lib/seo/meta";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { CtaBand } from "capsomer/react/cta-band";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
+import { Faq } from "capsomer/react/faq";
 import { Link } from "capsomer/react/link";
 import { PriceCard, PriceGrid } from "capsomer/react/price-card";
-import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 
-import { CARD, ConnectStripeAction } from "~/components/marketing-card";
+import { ClosingButtons } from "~/components/home-parts";
+import { SectionHeading } from "~/components/product-sections-cap";
 import {
   PRICING_CARDS,
   PRICING_FAQS,
@@ -26,6 +26,7 @@ import "~/site-header.css";
 
 import type { Route } from "./+types/pricing";
 import "~/pricing.css";
+import "~/products.css";
 
 // /pricing. Card names and FAQ questions are h2 and h3 (not plain divs), so a screen reader can move between the plans and the questions; the page keeps one h1 and never skips a level. Copy, and every number in it, read from the engine constants, are in lib/marketing/pricing-copy.ts.
 
@@ -69,12 +70,12 @@ export default function PricingPage() {
                 text={card.description}
                 points={card.features}
                 action={
-                  // The destination is products.ts's. The hidden words give each of the four links its own name; the visible "Learn more" leads it, so label-in-name holds.
+                  // The destination is products.ts's.
                   <Link
                     to={PRODUCTS[card.id].href}
                     className="fh-mk-fade-link fh-pricing-link fh-hover-group fh-small fh-brand"
                   >
-                    Learn more<span className="cap-sr-only"> about {card.name}</span>{" "}
+                    See {card.name}{" "}
                     <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />
                   </Link>
                 }
@@ -84,42 +85,17 @@ export default function PricingPage() {
         </div>
       </section>
 
-      <p className="fh-pricing-text-2 fh-center fh-small fh-soft">
-        Multiple Stripe accounts supported at the same per-account rate.
-        <br />
-        There is no contract. You can stop at any time by disconnecting Stripe.
+      <p className="fh-pricing-text-2 fh-small fh-soft">
+        Each Stripe account is billed at the same rate. There is no contract. You can stop at any
+        time by disconnecting Stripe.
       </p>
-
-      <section className="fh-mk-band-short speakable-pricing-faq">
-        <div className="fh-mk-wrap-text">
-          <h2 className="fh-pricing-title-2 fh-center fh-subsection fh-medium fh-text">
-            Questions
-          </h2>
-          {/* Static list, every answer visible; the home page keeps the accordion. Each item is Capsomer's panel, as the cards are. */}
-          <ul className="cap-stack" data-gap="4">
-            {PRICING_FAQS.map((faq) => (
-              <li key={faq.question} className={CARD}>
-                <div className="cap-panel-body">
-                  <div>
-                    <h3 className="fh-mb-3 fh-item-title fh-medium fh-text">{faq.question}</h3>
-                    <p className="fh-pricing-text-3 fh-copy fh-soft">{faq.answer}</p>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+      <section className="fh-pricing-wrap fh-pricing-close speakable-pricing-faq">
+        <SectionHeading>Questions</SectionHeading>
+        <div className="fh-product-wrap-4">
+          <Faq variant="cards" name="pricing" items={PRICING_FAQS} />
         </div>
+        <ClosingButtons className="fh-pricing-buttons" />
       </section>
-
-      <CtaBand
-        quiet
-        className="fh-closing-band fh-closing-pricing"
-        title="Start recovering what your Stripe account is losing"
-        actions={<ConnectStripeAction />}
-      >
-        Install the Foxhound app from Stripe and it starts on your next failed payment or dispute.
-        You pay only on what it recovers or wins.
-      </CtaBand>
     </div>
   );
 }

@@ -43,11 +43,11 @@ function PrimaryLink({ cta }: { cta: CTA }) {
 }
 
 /** A section's name as its heading, as the home page sets one. */
-function SectionHeading({ children }: { children: React.ReactNode }) {
+export function SectionHeading({ children }: { children: React.ReactNode }) {
   return <h2 className={`fh-mb-7 ${H2}`}>{children}</h2>;
 }
 
-function ProductHero({
+export function ProductHero({
   headline,
   sub,
   pricing,

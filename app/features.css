@@ -24,18 +24,31 @@
   }
   .fh-features-band {
     scroll-margin-top: var(--space-9-5);
-    /* Feature cards two to a row. */
-    --pad-card: var(--space-5);
-    --cap-feature-card-min: 22rem;
+    --cap-feature-card-min: 18rem;
+    /* Plain entries, two to a row: a name, its product, and a line. */
+    & .cap-feature-grid {
+      gap: var(--space-7) var(--space-9);
+    }
+    & .cap-feature-card {
+      border: 0;
+      border-radius: 0;
+      background: none;
+      padding: 0;
+    }
   }
-  .fh-features-block-6 {
+  .fh-features-close {
     margin-top: var(--space-10);
-    border-top: var(--line-w) solid var(--line);
-    padding-top: var(--space-8);
   }
-  .fh-features-wrap-2 {
-    margin-inline: auto;
-    margin-bottom: var(--space-6);
-    max-width: 400px;
+  /* On a phone the sequence sits four stops to a row, and a row's last stop has no rule after it. */
+  @media (width < 40rem) {
+    .fh-features-band .cap-steps[data-variant="inline"] .cap-steps-list {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      grid-auto-flow: row;
+      justify-content: start;
+    }
+    .fh-features-band .cap-steps[data-variant="inline"] .cap-step:nth-child(4n)::after {
+      content: none;
+    }
   }
 }

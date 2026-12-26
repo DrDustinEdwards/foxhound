@@ -261,7 +261,7 @@ function PlanCard({ perPlan, currency }: { perPlan: unknown; currency: string })
     [rows, currency],
   );
   if (rows.length === 0) return null;
-  return <ChartPanel title="MRR by plan" gridlines="x" draw={draw} />;
+  return <ChartPanel title="MRR by plan" gridlines="none" draw={draw} />;
 }
 
 /** Customers per band per sampled day over 90 days (intelligence-ai is daily, so the window is true here), in Foxhound's bands (healthScoreBand). */
