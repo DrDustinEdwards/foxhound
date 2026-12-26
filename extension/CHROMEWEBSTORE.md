@@ -7,7 +7,7 @@ Not published. Every upload needs a higher `version` in `manifest.json`. Zip the
 - **Name:** Foxhound. The summary and the description carry the words people search for. Stripe does not allow its name in the name of another product (stripe.com/legal/marks).
 - **Category:** Tools
 - **Language:** English (United States)
-- **Summary:** Capture pages as evidence for a Stripe dispute, write the cover letter, and look up Stripe decline codes.
+- **Summary:** Capture evidence for Stripe disputes and chargebacks, write the cover letter, and look up Stripe decline codes.
 
 **Description**
 
