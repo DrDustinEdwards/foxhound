@@ -1,6 +1,7 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { redirect } from "react-router";
-import { ButtonLink } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
+import "capsomer/link.css";
 import { PageHead } from "capsomer/react/page-head";
 import { Time } from "capsomer/react/time";
 import { Panel } from "capsomer/react/panel";
@@ -20,6 +21,7 @@ import { Lines, type CtaState } from "~/components/audit/section-parts";
 import { getDb } from "~/db";
 import { saveAuditRun } from "~/lib/audit/persist.server";
 import {
+  anyAbove,
   failedPaymentTotals,
   formatTotals,
   toAuditRunView,
@@ -119,7 +121,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-function WhatsNext({ signedIn, notSaved }: { signedIn: boolean; notSaved: NotSavedReason | null }) {
+function WhatsNext({
+  signedIn,
+  notSaved,
+  heading,
+}: {
+  signedIn: boolean;
+  notSaved: NotSavedReason | null;
+  heading: string;
+}) {
   if (signedIn) {
     return (
       <Panel title="What's next">
@@ -140,7 +150,7 @@ function WhatsNext({ signedIn, notSaved }: { signedIn: boolean; notSaved: NotSav
   // Signed out: the way on is /signup, the page's one button.
   return (
     <div className="cap-stack" data-gap="4">
-      <h2 className="fh-section fh-semibold fh-text">Start recovering these payments</h2>
+      <h2 className="fh-section fh-semibold fh-text">{heading}</h2>
       <p className="fh-body fh-relaxed fh-soft">
         Foxhound is free until it recovers a payment. You pay {RECOVERY_FEE_PERCENT}% of what it
         recovers.
@@ -205,9 +215,13 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
         <PageHead title={`Your last ${run.lookbackDays} days in Stripe`} />
         <p className="fh-mt-3 fh-small fh-soft">
           Run <Time at={run.runAt} tip />.
-          {signedIn
-            ? null
-            : ` These results last ${AUDIT_GRANT_MINUTES} minutes. Create an account to save them.`}
+          {signedIn ? null : (
+            <>
+              {" "}
+              These results last {AUDIT_GRANT_MINUTES} minutes.{" "}
+              <Link to="/signup">Create an account</Link> to save them.
+            </>
+          )}
         </p>
       </div>
 
@@ -218,7 +232,15 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
       {showDisputesSection(run) ? <AuditDisputesSection run={run} ctaState={ctaState} /> : null}
       <AuditHealthSection run={run} />
 
-      <WhatsNext signedIn={signedIn} notSaved={notSaved} />
+      <WhatsNext
+        signedIn={signedIn}
+        notSaved={notSaved}
+        heading={
+          anyAbove(failedPaymentTotals(run))
+            ? "Start recovering these payments"
+            : "Start with Foxhound"
+        }
+      />
     </div>
   );
 }

@@ -78,6 +78,15 @@ const BREAKDOWN_ROWS: Record<DeclineCategory, string> = {
 const BREAKDOWN_ORDER = Object.keys(BREAKDOWN_ROWS) as DeclineCategory[];
 
 function CardUpdaterRow({ cardUpdater }: { cardUpdater: AuditRunView["cardUpdater"] }) {
+  // Nothing updated and nothing declined is no finding, so the line is left out.
+  if (
+    cardUpdater !== null &&
+    !cardUpdater.advisory &&
+    cardUpdater.eventsInWindow === 0 &&
+    cardUpdater.expiredCardDeclinesInWindow === 0
+  ) {
+    return null;
+  }
   const days = CAU_EVENT_RETENTION_DAYS;
   const summary =
     cardUpdater === null

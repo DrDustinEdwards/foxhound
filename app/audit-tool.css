@@ -36,5 +36,14 @@
   }
   .fh-results-block .fh-facts {
     margin-block: 0 var(--space-6);
+    & dd {
+      font-size: var(--title-3);
+    }
+  }
+  /* The decline rows hang from their total on a rule. */
+  .fh-results-block .fh-auditsec-block-8 {
+    margin-top: 0;
+    border-inline-start: var(--line-w) solid var(--line);
+    padding-inline-start: var(--space-4);
   }
 }
