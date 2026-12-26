@@ -19,7 +19,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "A SaaS business usually sees `fraudulent` in two places. The first is signup. Someone tests a stolen card number against your checkout page. The second is a renewal on an older account. A compromised card was used at signup and the fraud signal became clear later. Recurring billing without 3D Secure at signup lets fraudsters validate stolen cards cheaply.",
     howToFix:
-      "No. The block comes from a Stripe risk assessment and not from a temporary problem at the bank. Repeated retries can hurt the standing of your account with Stripe. Do not retry automatically and do not email the customer automatically. A fraudster who created the account would get that email. Check the account age and the billing name. Check for other declined cards and unusual usage. A person can ask an established customer to pay again through a hosted payment page. Lock the account and stop billing when the signals look bad.",
+      "No. The block comes from a Stripe risk assessment and not from a temporary problem at the bank. Repeated retries can hurt the standing of your account with Stripe. Do not retry. Foxhound sends its fraud emails by default. Pause them on an account that looks suspicious because a fraudster who created the account would get the email. Check the account age and the billing name. Check for other declined cards and unusual usage. A person can ask an established customer to pay again through a hosted payment page. Lock the account and stop billing when the signals look bad.",
     faqs: [
       {
         question: "Does `fraudulent` mean the customer did something wrong?",
@@ -39,7 +39,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Why does Foxhound not send its normal dunning email for this code?",
         answer:
-          "Foxhound puts `fraudulent` in its fraud bucket. Foxhound never retries a charge in that bucket and sends the fraud email sequence in place of the normal one. That sequence asks the customer to approve the charge with the bank or use a different card.",
+          "Foxhound puts `fraudulent` in its fraud bucket. Foxhound never retries a charge in that bucket and sends the fraud email sequence in place of the normal one. That sequence asks the customer to update the payment method. It does not say why the payment failed.",
       },
       {
         question: "Is this the same as a chargeback?",
@@ -77,7 +77,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
         question:
           "Does Foxhound treat `lost_card` the same as an obvious fraud code like `stolen_card`?",
         answer:
-          "Yes for retries and automation. Both codes sit in the Foxhound fraud bucket with no automated retries and the fraud email sequence in place of the standard dunning sequence. The customer story is usually very different and deserves careful handling.",
+          "Yes for retries and automation. Both codes sit in the Foxhound fraud bucket with no automated retries and the fraud email sequence in place of the standard dunning sequence. The cause is usually harmless and calls for a plain message.",
       },
       {
         question: "Will the subscription cancel automatically?",
@@ -90,11 +90,11 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   stolen_card: {
     guide: "stripe-stolen-card",
     meaning:
-      "The card on file was reported stolen. The issuing bank blocked it for good and no charge against it will succeed. A stolen card carries more risk than a lost card. The card number may be compromised. The subscription may also have been set up with the payment details of someone else.",
+      "The card on file was reported stolen. The issuing bank blocked it for good and no charge against it will succeed. A stolen card carries more risk than a lost card. The card number may be compromised. The subscription may also have been set up using a card that belongs to someone else.",
     whyItHappens:
       "Two different situations produce this code on a recurring charge. In the first a long-time customer had the card stolen and the bank shut it down. In the second someone created the subscription with a stolen card. The two call for opposite responses. Check the account before you contact anyone.",
     howToFix:
-      "No. The issuing bank blocked the card for good. Stop all retries at once. Repeated attempts on a stolen card raise the risk of network penalties against your Stripe account. Check the account for fraud signals before you send any recovery email. Flag a suspicious account for manual review and do not email the address on file. That address may not belong to the real cardholder. Ask an established customer to update the payment method the same way you would for a lost card.",
+      "No. The issuing bank blocked the card for good. Stop all retries at once. Repeated attempts on a stolen card raise the risk of network penalties against your Stripe account. Foxhound sends its fraud emails by default. Check the account for fraud signals. Pause the emails on a suspicious account and flag it for manual review. That address may not belong to the real cardholder. Ask an established customer to update the payment method the same way you would for a lost card.",
     faqs: [
       {
         question: "Should I retry the charge if I think it might just be a mix-up?",
@@ -119,7 +119,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Does Foxhound send its usual payment-failed email for `stolen_card`?",
         answer:
-          "No. `stolen_card` falls in the Foxhound fraud bucket. Foxhound never retries the charge and sends the fraud email sequence. That sequence asks the customer to approve the charge with the bank or use a different card.",
+          "No. `stolen_card` falls in the Foxhound fraud bucket. Foxhound never retries the charge and sends the fraud email sequence. That sequence asks the customer to update the payment method. It does not say why the payment failed.",
       },
     ],
   },
@@ -130,7 +130,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "This code is rare for an online SaaS business. On a recurring charge it usually means the same problem as `lost_card` or `stolen_card`. The card was reported to the network as compromised. Treat it as seriously as those two codes.",
     howToFix:
-      "No. This is a hard block from the card network. Stop retrying the card at once. Repeated attempts can draw unwanted network attention to your merchant account. Check the account age and whether the subscription started shortly before the decline. Check whether other cards on file were declined. Ask a legitimate customer for a new payment method in a plain message. Have a person review a new or suspicious account before any outreach.",
+      "No. This is a hard block from the card network. Stop retrying the card at once. Repeated attempts can draw unwanted network attention to your merchant account. Check the account age and whether the subscription started shortly before the decline. Check whether other cards on file were declined. Ask a legitimate customer for a new payment method in a plain message. Foxhound sends its fraud emails by default. Pause them on a new or suspicious account until a person has reviewed it.",
     faqs: [
       {
         question:
@@ -155,7 +155,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Does the Foxhound dunning sequence run for this code?",
         answer:
-          "Not the standard one. This code is in the fraud bucket. Foxhound never retries the charge and runs the fraud email sequence that asks the customer to approve the charge with the bank or use a different card.",
+          "Not the standard one. This code is in the fraud bucket. Foxhound never retries the charge and runs the fraud email sequence. That sequence asks the customer to update the payment method.",
       },
     ],
   },
@@ -238,7 +238,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       'The cardholder told the bank to stop authorizing recurring charges from your business. Stripe defines the code as "the card was declined for an unknown reason." This is not a card problem or a balance problem. The card may still work everywhere else. It will not work for you.',
     whyItHappens:
-      "This code belongs almost only to subscription billing. Customers use this route when they want the charges to stop. Some could not cancel through your product or did not know how. Others decided the bank was faster. It is a strong signal of intent to stop paying.",
+      "This code shows up almost only in subscription billing. Customers use this route when they want the charges to stop. Some could not cancel through your product or did not know how. Others decided the bank was faster. It is a strong signal of intent to stop paying.",
     howToFix:
       "No. The cardholder told the bank to block recurring charges from your business. More retries or workarounds create real chargeback risk and ignore a direct instruction from the customer. Stop automated retries and contact the customer directly. Find out why the customer revoked authorization. A customer who wants to continue must give you a fresh payment method and a new authorization. Treat the account as churned and stop billing if the customer does not want to continue.",
     faqs: [
@@ -265,7 +265,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "What should I do when I see this code?",
         answer:
-          "Stop automated billing on that customer and contact the customer directly. Ask whether the customer wants to continue. Collect a fresh payment method and a new authorization if so.",
+          "Stop automated billing on the account and contact the customer directly. Ask whether to continue. Collect a fresh payment method and a new authorization if so.",
       },
     ],
   },

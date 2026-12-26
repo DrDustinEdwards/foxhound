@@ -80,7 +80,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       '`invalid_cvc` means the security code on the card did not check out. Stripe defines it as "The CVC number is incorrect." Stripe applies this code and `incorrect_cvc` in slightly different contexts. For recovery they mean the same thing. The code the customer entered did not check out.',
     whyItHappens:
-      "This usually happens around a payment details update. The customer re-enters a card after a failed payment or switches to a different card. The security code gets typed wrong. The account and the card standing are not in question.",
+      "This usually happens around a payment details update. The customer re-enters a card after a failed payment or switches to a different card. The security code gets typed wrong. The account and the card are still in good standing.",
     howToFix:
       "No. The same wrong code fails every time. No waiting period changes that. Only the correct code from the customer changes the result. Foxhound sends a card update email and does not retry. Keep the message plain and ask the customer to confirm the card details.",
     faqs: [
@@ -95,8 +95,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
         answer: "No. Time does not change this. A wrong code stays wrong.",
       },
       {
-        question:
-          "Does Foxhound currently send an immediate, purpose-built email for `invalid_cvc`?",
+        question: "Does Foxhound email the customer about `invalid_cvc`?",
         answer:
           "Yes. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
@@ -167,8 +166,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
         answer: "No. A malformed card number stays malformed on every attempt.",
       },
       {
-        question:
-          "Does Foxhound currently treat `invalid_number` with a dedicated, no-retry email flow?",
+        question: "Does Foxhound email the customer about `invalid_number`?",
         answer:
           "Yes. Foxhound has no named rule for this code today and treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
@@ -189,7 +187,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`no_action_taken` is the Stripe decline code for a card declined for an unknown reason. It typically means the bank did not act on the authorization request. Often the request was incomplete or the bank processing system had an issue at that moment. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry.",
     whyItHappens:
-      "Recurring billing submits authorization requests automatically. A request can be malformed or incomplete. It can also arrive while the bank systems have a processing issue. The bank may then not act on it at all. A healthy funded account can still produce a `no_action_taken` decline on a renewal.",
+      "Recurring billing submits authorization requests automatically. A request can be malformed or incomplete. It can also arrive while systems at the bank have a processing issue. The bank may then not act on it at all. A healthy funded account can still produce a `no_action_taken` decline on a renewal.",
     howToFix:
       "Yes. The bank did not act on the request and a later resend can work. Foxhound does not retry this code yet. It sends the same card update email that expired card declines get. The card is usually fine. Follow up directly on the account if the pattern repeats.",
     faqs: [
@@ -211,12 +209,12 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Should I contact the customer right after a `no_action_taken` decline?",
         answer:
-          "A retry is the better first step because the bank likely did not fully process the request. Foxhound does not retry this code yet. The card update email is the first step.",
+          "A retry is the better first step because the bank likely did not fully process the request. The card update email is the first step.",
       },
       {
         question: "How does `no_action_taken` differ from a hard decline like a closed account?",
         answer:
-          "A hard decline reflects a definite state of the account or card that a retry cannot change. `no_action_taken` reflects a request the bank did not fully process. A retry can work. Foxhound does not retry it yet.",
+          "A hard decline reflects a definite state of the account or card that a retry cannot change. `no_action_taken` reflects a request the bank did not fully process. A retry can work.",
       },
     ],
   },
@@ -262,7 +260,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       'Stripe declined this payment and the cardholder must call the bank before the charge can go through. Stripe defines the code as "the card was declined for an unknown reason." In practice the issuing bank usually wants to speak with the cardholder first. The cause is often a security hold or a verification step. You cannot see what triggered the hold and cannot resolve it yourself.',
     whyItHappens:
-      "On recurring billing `call_issuer` can appear when the bank security system flags the transaction for extra verification. It can appear after a card is reissued and needs a confirmation call. The bank may also hold the account for reasons unrelated to you. Typically only the cardholder can clear it by phone with the bank.",
+      "On recurring billing `call_issuer` can appear when security checks at the bank flag the transaction for extra verification. It can appear after a card is reissued and needs a confirmation call. The bank may also hold the account for reasons unrelated to you. Typically only the cardholder can clear it by phone with the bank.",
     howToFix:
       "Sometimes. A retry can work only after the cardholder contacts the bank. A retry with no change will most likely hit the same hold. Tell the customer clearly that the bank has asked for a call. A message to update the card is the wrong message here because the same bank can place the same hold on a new card. The charge or a retry should go through normally after the call.",
     faqs: [
@@ -274,7 +272,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: 'Will a generic "update your card" email fix this?',
         answer:
-          "Usually not. The same kind of hold can reappear on a new card if the customer does not call the bank. The issue is the bank verification process and not the card number.",
+          "Usually not. The same kind of hold can reappear on a new card if the customer does not call the bank. The issue is a verification hold at the bank and not the card number.",
       },
       {
         question: "Does Foxhound know to send a different message for this code?",

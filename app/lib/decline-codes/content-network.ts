@@ -29,7 +29,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Is `processing_error` the same thing as a card being declined for fraud?",
         answer:
-          "No. A fraud decline comes from the issuer risk systems. `processing_error` comes from a fault in the technical processing chain.",
+          "No. A fraud decline comes from risk systems at the issuing bank. `processing_error` comes from a fault in the technical processing chain.",
       },
       {
         question:
@@ -46,7 +46,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "Stripe puts every card failure under this type. A payment with no decline code most often failed during processing. The type alone says nothing about the balance or standing.",
     howToFix:
-      "Yes. A retry after a short delay resolves most cases without involving the customer. A first retry within a few hours catches most of these faults. Some charges keep failing with this code across several spaced attempts. Stop retrying those and ask the customer to enter the card again. The stored card record may be corrupted.",
+      "Yes. A retry after a short delay resolves most cases without involving the customer. A first retry within a few hours catches most of these faults. Some charges keep failing with this code across several spaced attempts. Stop retrying those and ask the customer to enter the card again.",
     faqs: [
       {
         question: "Is `card_error` different from `processing_error`?",
@@ -55,8 +55,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       },
       {
         question: "Does this affect only certain card types?",
-        answer:
-          "No. No card type is more prone to it. The cause is how the card data was read or validated during that attempt.",
+        answer: "No. No card type is more prone to it. The type covers every card failure.",
       },
       {
         question: "Will the customer notice anything if a retry succeeds quickly?",
@@ -71,7 +70,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Is `card_error` a fraud signal?",
         answer:
-          "No. It is a technical fault in reading or validating the card. It is not a risk decision by the issuer or by Stripe.",
+          "Not by itself. Every card failure carries this type. A fraud decline carries it too. The decline code is what shows a fraud decision.",
       },
     ],
   },
@@ -143,7 +142,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Does Foxhound wait before retrying a `try_again_later` decline?",
         answer:
-          "Foxhound classifies it as a network decline. It can retry network declines sooner than card condition declines because the issue is presumed to be transient.",
+          "Foxhound classifies it as a network decline. It can retry network declines sooner than declines tied to the card or balance because the issue is presumed to be transient.",
       },
     ],
   },
@@ -164,7 +163,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Does `service_unavailable` mean there is a problem with the card?",
         answer:
-          "No. It is a systems availability issue in the payment infrastructure. It says nothing about the card condition or balance.",
+          "No. It is a systems availability issue in the payment infrastructure. It says nothing about the balance or whether the card is valid.",
       },
       {
         question: "Why would `service_unavailable` cluster around certain times of day or month?",
@@ -227,19 +226,19 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     meaning:
       "`reenter_transaction` means the issuer could not process the payment for an unknown reason. It carries no specific reason such as insufficient funds or fraud. Something did not go through cleanly at the issuer. Submitting the transaction again is the expected next step.",
     whyItHappens:
-      "The issuer systems hit a problem handling that authorization request. Nothing is wrong with the card or the account. The cause can be a brief processing fault or a transient state that cleared shortly after. No person is present on a subscription charge to retry it at once. The code waits until your retry logic picks it up.",
+      "Systems at the issuing bank hit a problem handling that authorization request. Nothing is wrong with the card or the account. The cause can be a brief processing fault or a transient state that cleared shortly after. No person is present on a subscription charge to retry it at once. The code waits until your retry logic picks it up.",
     howToFix:
       "Yes. The code points to a transient issue and not a final rejection. Retry first a few hours after the failure and again about 24 hours later if needed. Do not ask the customer to update the card until the retries have run.",
     faqs: [
       {
         question: 'What does "reenter transaction" actually mean in plain terms?',
         answer:
-          "The issuer systems could not process the payment request as submitted. The reason is not specified. The expected fix is to submit the transaction again.",
+          "The issuing bank could not process the payment request as submitted. The reason is not specified. The expected fix is to submit the transaction again.",
       },
       {
         question: "Does `reenter_transaction` indicate a problem with the card?",
         answer:
-          "No. The issuer could not process the transaction. The failure is not about the card funds or validity.",
+          "No. The issuer could not process the transaction. The failure is not about available funds or whether the card is valid.",
       },
       {
         question: "How is `reenter_transaction` different from `try_again_later`?",

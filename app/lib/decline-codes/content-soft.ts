@@ -8,7 +8,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     whyItHappens:
       "For subscriptions this code is almost always a timing mismatch. Recurring billing fires on a fixed date set at signup. Customer income arrives on its own schedule. Many US employees are paid on the 1st and 15th or on Fridays. Employees paid monthly usually see a deposit around month end. A renewal that lands a day or two before payday can fail even though the money arrives 48 hours later.",
     howToFix:
-      "Yes. Better timing is often all it takes. A charge that fails on the 3rd often clears on the 5th or after the next payday. A retry near the 1st, the 15th, or a Friday has the best chance. Retry before you email the customer.",
+      "Yes. Better timing is often all it takes. A charge that fails on the 13th often clears on the 15th or after the next payday. A retry near the 1st, the 15th, or a Friday has the best chance. Retry before you email the customer.",
     faqs: [
       {
         question: "Does `insufficient_funds` mean the customer cannot afford the subscription?",
@@ -54,7 +54,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Does this code mean fraud was suspected on my card?",
         answer:
-          "Sometimes. A fraud hold is one of several possible causes. Spending limits and velocity triggers are others. So are bank system issues.",
+          "Sometimes. A fraud hold is one of several possible causes. Spending limits and velocity triggers are others. Bank system issues can cause it too.",
       },
       {
         question:
@@ -179,7 +179,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "Try a different card. A standard credit card or a full-service debit card is best because some restrictions are tied to the card type.",
       },
       {
-        question: "Does Foxhound treat this differently from other soft declines?",
+        question: "Does Foxhound treat this differently from a soft decline?",
         answer:
           "Yes. Stripe lists `transaction_not_allowed` among the hard declines it does not retry until a new payment method appears. Foxhound does not retry it either and runs no silent retry. The email sequence asks the customer to approve the charge with the bank or use a different card.",
       },
