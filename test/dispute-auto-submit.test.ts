@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DisputeSubmissionContext, DisputeSubmitter } from "~/lib/disputes/submission";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // Inside 24 hours of the deadline, an unsubmitted dispute on an account with auto-submit on is
 // submitted through the approval gate, and nothing else is.
@@ -87,16 +88,13 @@ beforeEach(() => {
 /** An account with a connection, auto-submit set through the settings writer
  *  (the only way it is set), so the opt-in is recorded as a merchant makes it. */
 async function seedAccount(id: string, opts: { autoSubmit: boolean; paused?: boolean }) {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, processing_paused, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?, 1)",
-    )
-    .run(id, `ops@${id}.test`, opts.paused ? 1 : 0);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES (?, ?, ?, 1, 'cipher', 1000, 1000)",
-    )
-    .run(`conn_${id}`, id, `acct_stripe_${id}`);
+  addAccount(sqlite, {
+    id,
+    notificationEmail: `ops@${id}.test`,
+    processingPaused: opts.paused,
+    liveSendsEnabled: true,
+  });
+  addConnection(sqlite, { accountId: id });
   await applyDisputeSettings(
     db,
     id,

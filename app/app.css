@@ -1,43 +1,27 @@
-/* Layers, lowest first. capbase holds Capsomer's tokens on the public site and the merchant app
-   (app/site-header.css): the site header and the dashboard shell read them. base holds the element
-   reset (Capsomer's copy of Tailwind's preflight) and Foxhound's base rules over it. cap holds
-   Capsomer's parts (the admin's and the merchant shell's), with its own sublayers. site holds
-   Foxhound's own classes: the type and color roles and each page's parts, above Capsomer's parts. */
+/* Layers, lowest first: capbase holds Capsomer's tokens (app/site-header.css), base the element
+   reset and Foxhound's base rules, cap Capsomer's parts, site Foxhound's own classes. */
 @layer capbase, base, cap, site;
-/* The element reset (Capsomer's copy of Tailwind's preflight), under Foxhound's own base rules. */
 @import "capsomer/reset.css" layer(base);
 @import "capsomer/site-foxhound.css";
-/* Capsomer's utility classes alone (.cap-sr-only and its siblings), without
-   base.css's reset and body rules. They land in cap.utilities, inside the cap
-   layer declared above, so Foxhound's site layer still wins. */
+/* Capsomer's utilities without base.css's reset. They land in cap.utilities, so the site layer wins. */
 @import "capsomer/utilities.css";
-/* Capsomer's layout classes (.cap-stack, .cap-cluster, .cap-grid and the rest), every page's and the admin's. */
 @import "capsomer/layout.css";
-/* Capsomer's link system, without the rest of base.css, in Foxhound's look from its Capsomer entry
-   (root.tsx puts data-cap-site on <html>): semibold in amber with no line, a line under the
-   pointer in place of the tint, the visited color once followed. In cap.base, so a site part
-   on a link that is a button or a card wins. The public pages add each kind's cue
-   (capsomer/link.css, in layouts/marketing.tsx). */
+/* Capsomer's links without the rest of base.css, in Foxhound's look (data-cap-site, set in
+   root.tsx). In cap.base, so a site part on a link styled as a button or card wins. */
 @import "capsomer/links.css";
-/* Capsomer's scroll reveal (the home page, the page headers and the audit run). */
 @import "capsomer/reveal.css";
-/* Capsomer's site footer (the footer's band, hairline, links row and small print). */
 @import "capsomer/site-footer.css";
-/* Capsomer's icons (Foxhound's entry draws them at Lucide's stroke, 2). Before any page's admin-shell.css, so
-   the shell's menu icon sizes win. */
+/* Before any page's admin-shell.css, so the shell's menu icon sizes win. */
 @import "capsomer/icons.css";
 
-/* Foxhound's faces, DM Sans and DM Mono, are Capsomer's: the same files, font-display: optional,
-   preloaded in app/lib/preloads.ts, and size-matched fallbacks for a cold visit that misses the face.
-   Only these two families' files: fonts.css would carry every family's @font-face rules. */
+/* Only these two families (preloaded in app/lib/preloads.ts): fonts.css would carry every family's. */
 @import "capsomer/fonts-dm-sans.css";
 @import "capsomer/fonts-dm-mono.css";
-/* The focus ring for everything that has none of its own: Capsomer's policy (a 2px --ring outline
-   for the keyboard, none for a pointer press) in cap.base, so a Capsomer part keeps its own ring and
-   Foxhound's site parts still win. The forced-colors ring below stays unlayered, so it wins everywhere. */
+/* In cap.base, so Capsomer parts keep their own ring and site parts win. The forced-colors ring
+   below stays unlayered, so it wins everywhere. */
 @import "capsomer/focus.css";
 
-/* Foxhound's own colors, the ones Capsomer's foxhound site entry does not carry; every other color is a Capsomer token. The chrome (header band, footer, error page bar) is dark in both modes, so its values are set once. --green, --red, --orange and --blue are chart and figure hues; --purple is reserved for Stripe Connect and win-back attribution (DESIGN.md). */
+/* The colors Capsomer's foxhound entry lacks. The chrome is dark in both modes, so set once. --purple is reserved for Stripe Connect and win-back attribution. */
 :root,
 :root[data-theme="dark"] {
   --chrome: #1a1c18;
@@ -70,7 +54,7 @@
   --pink: #b0206a;
 }
 
-/* Reduced motion: each motion is written inside prefers-reduced-motion: no-preference, so a color fade can stay while a slide goes. No global 0.01ms override: it ends some animations in a jump and breaks scroll-driven effects. */
+/* Write each motion inside prefers-reduced-motion: no-preference. No global 0.01ms override: it ends some animations in a jump and breaks scroll-driven effects. */
 
 body {
   background: var(--ground);
@@ -90,7 +74,6 @@ body {
 .fh-cap {
   --fs-page: 1rem;
 }
-/* Section labels: small, medium weight, tertiary text color. */
 .fh-label {
   color: var(--muted);
   font-size: var(--fs-detail);
@@ -110,8 +93,7 @@ body {
   display: contents;
 }
 
-/* The band: Foxhound's chrome, dark in both modes, with amber on it. The same
-   on the public site, the merchant app and the admin. */
+/* The header on Foxhound's chrome: public site, merchant app and admin. */
 .fh-cap .cap-site-header,
 .fh-admin .cap-site-header {
   --header-bg: var(--chrome);
@@ -125,11 +107,8 @@ body {
   --header-avatar-fg: var(--header-brand-fg);
   --ring: var(--header-brand);
   --font-ui: var(--ui);
-  /* Nav links are 13px. */
   --header-fs: var(--fs-detail);
 }
-/* The business tile in the switcher's panel and the phone's sheet: a square
-   with the business's initial, like the one on its button. */
 .fh-account-tile {
   display: grid;
   place-items: center;
@@ -148,10 +127,8 @@ body {
   color: var(--header-brand-fg);
 }
 
-/* The merchant app's page bar: the page's name first, then how fresh its data
-   is (AdminShell's "Updated ..." line), then the demo badge. AdminShell names a
-   page only in its trail below the top level, so the name rides in the bar's
-   status slot and is put first. Each page keeps its own heading. */
+/* AdminShell names a page only in its trail below the top level, so the name
+   rides in the page bar's status slot, put first. */
 .fh-app .cap-admin-bar-status {
   order: -1;
   display: flex;
@@ -173,18 +150,15 @@ body {
   }
 }
 
-/* The phone's sheet pins the account rows under its list so Sign out is
-   always in view. Foxhound's avatar menu holds a business's nine rows, which
-   would leave the list itself a sliver, so the pinned rows are Settings (its
-   hub reaches every settings page), Help, Admin for an admin and Sign out, as
-   the design's phone sheet shows them; the rest stay in the avatar menu. */
+/* The phone's sheet pins the account rows under its list. All nine would leave
+   the list a sliver, so only Settings, Help, Admin and Sign out are pinned. */
 .fh-cap
   .cap-site-header-sheet-account
   li:has(> a[href]:not([href="/settings"], [href="/help"], [href="/admin"])) {
   display: none;
 }
 
-/* Foxhound's own look on Capsomer's shared parts, set by token. Shared code is behavior, never look, so the static stat tile, the tag badge and the blog's lists wear Foxhound's look: mono figures at the display size, small upper-case mono labels with the icon above, tertiary ink for quiet words, mono upper-case badges with no glyph, and bare lists. */
+/* Foxhound's look on Capsomer's shared parts, set by token: shared code is behavior, never look. */
 :root {
   --tile-figure-face: var(--mono);
   --tile-figure-size: var(--title-2-5);
@@ -212,7 +186,7 @@ body {
   --muted: var(--dim);
   --warn: var(--accent-text);
 }
-/* The marketing previews' cards: a panel's padding and corners, a sans label and a bold title-size figure. */
+/* The marketing previews' tiles. */
 .fh-tiles-preview {
   --tile-label-face: inherit;
   --tile-label-weight: var(--weight-medium);
@@ -240,9 +214,7 @@ body {
   --accent-text: var(--purple);
 }
 
-/* The page fills the main column, so on a short page the footer sits at the
-   bottom of the window, not under the last card. AdminShell's main row already
-   stretches to the window (grid row 1fr, min-height 100dvh). */
+/* On a short page the footer sits at the bottom of the window. */
 .fh-app .cap-admin-main {
   display: flex;
   flex-direction: column;
@@ -251,7 +223,7 @@ body {
   flex: 1 0 auto;
 }
 
-/* The audit dashboard's save line (Capsomer's save bar with no button, saving as each control changes): left, close under the controls, in small type; the bar's default ends the row on the right and sits further below. */
+/* The audit dashboard's autosave line: Capsomer's save bar, but left and close under the controls. */
 .fh-audit-autosave {
   justify-content: flex-start;
   margin-block-start: var(--space-3);
@@ -261,7 +233,7 @@ body {
   font-size: var(--fs-tiny-5);
 }
 
-/* A filter bar inside a Capsomer panel (the payments page): the panel is the frame, so the bar's own bottom margin goes, and its count sits at the end of the row beside Clear. */
+/* A filter bar inside a panel: the panel is the frame, so the bar's bottom margin goes. */
 .fh-filter-panel {
   margin: 0;
 }
@@ -273,7 +245,7 @@ body {
   inline-size: 100%;
 }
 
-/* The shared grids, then Foxhound's type and color roles: its type scale, text grays, status colors, faces and icon sizes, read by every page. Each page's own parts sit in its own sheet. */
+/* The shared grids, then the type and color roles every page reads. */
 @layer site {
   .fh-post-grid,
   .fh-features-grid {
@@ -438,7 +410,6 @@ body {
     letter-spacing: var(--tracking-widest);
     text-transform: uppercase;
   }
-  /* Icon sizes and the finer stroke some icons are drawn at. */
   .fh-icon-12 {
     --icon-size: var(--fs-small);
   }

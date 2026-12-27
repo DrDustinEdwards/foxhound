@@ -242,9 +242,6 @@ export async function getConnectionCredential(
   return canReachConnection(connection) ? connection : null;
 }
 
-/**
- * submittedAt for a dispute, scoped to the account, or null if unset/missing.
- */
 async function getDisputeSubmittedAt(
   db: Db,
   accountId: string,
@@ -315,7 +312,6 @@ export async function approveAndSubmitDispute(
         stripeDisputeId: input.stripeDisputeId,
         connection: input.connection,
       }),
-    // Phase B.
     submit: async () => {
       let files;
       try {
@@ -381,9 +377,8 @@ export async function getCustomerHealthScores(
 }
 
 /**
- * Which of the given disputes hold at least one non-blank evidence field in
- * Foxhound's draft. Account-scoped on the evidence rows themselves; the id list
- * is one bound parameter, like the health lookup.
+ * Which of the given disputes hold a non-blank evidence field in Foxhound's draft. Account-scoped on the evidence
+ * rows themselves.
  */
 export async function getDisputesWithEvidence(
   db: Db,

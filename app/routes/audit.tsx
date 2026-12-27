@@ -20,7 +20,7 @@ import {
 } from "~/components/product-sections-cap";
 import "capsomer/panel.css";
 import "capsomer/button.css";
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the badge, the field, the select, the alert, the button and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
@@ -46,7 +46,6 @@ const RUN = { href: "/audit/connect", label: "Run your free audit" };
 
 export default function AuditPage() {
   return (
-    // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /demos and /pricing).
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber" data-density="comfortable">
       <ProductHero
         {...AUDIT_HERO}

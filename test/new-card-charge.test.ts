@@ -3,6 +3,7 @@ import { and, eq, like } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // A card the customer newly saves is charged now, once, wherever they saved it.
 
@@ -90,39 +91,25 @@ const declinedOn = (id: string, card: Card) => ({
 async function seed(
   opts: { on?: boolean; everOn?: boolean; livemode?: boolean; payment?: Payment } = {},
 ) {
-  const { db } = createInMemoryDb();
+  const { sqlite, db } = createInMemoryDb();
   stripe.db = db;
-  await db.insert(schema.accounts).values({
+  addAccount(sqlite, {
     id: ACCOUNT,
-    name: "Acme",
-    createdAt: NOW,
     liveSendsEnabled: opts.on ?? true,
     // On at some time before: a switch never yet on makes its steps wait (recovery-first-start.test.ts).
     recoveryStartedAt: opts.everOn === false ? null : NOW,
   });
-  await db.insert(schema.stripeConnections).values({
-    id: "conn_1",
+  addConnection(sqlite, {
     accountId: ACCOUNT,
+    id: "conn_1",
     stripeUserId: "acct_1",
-    isPrimary: true,
-    stripeAccessToken: "cipher",
     livemode: opts.livemode ?? true,
-    connectedAt: NOW,
-    createdAt: NOW,
   });
-  await db.insert(schema.failedPayments).values({
-    id: "fp_1",
+  addFailedPayment(sqlite, {
     accountId: ACCOUNT,
     stripeConnectionId: "conn_1",
-    stripeEventId: "evt_0",
     stripeInvoiceId: "in_1",
-    stripeCustomerId: CUSTOMER,
     subscriptionId: "sub_1",
-    customerEmail: "payer@example.com",
-    amountCents: 5_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
     detectedAt: NOW,
     ...opts.payment,
   });

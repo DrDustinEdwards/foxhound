@@ -1,4 +1,4 @@
-/* The public pages' own parts: bands, columns, cards and their spacing. In the site layer (app.css). Loaded by the marketing layout; the blog post's are in blog-prose.css, the parts the app pages share in app.css. */
+/* The public pages' own parts: bands, columns, cards and their spacing. In the site layer (app.css). Loaded by the marketing layout; the blog post's are in blog-prose.css, the parts app pages share in app-parts.css. */
 @layer site {
   .fh-mkhead-wrap {
     margin-inline: auto;
@@ -7,7 +7,6 @@
     padding-top: var(--space-9);
     padding-bottom: var(--space-7-5);
   }
-  /* No last line of one word in a page lead. */
   .fh-mkhead-wrap p {
     text-wrap: pretty;
   }
@@ -42,7 +41,6 @@
     min-height: 30px;
     font-size: var(--fs-small);
   }
-  /* A text link that dims under the pointer: the home, pricing and docs cross-links. */
   .fh-mk-fade-link {
     transition-property: opacity;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -70,7 +68,7 @@
       transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
   }
-  /* The body under a MarketingPageHeader: the same 1100px container and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
+  /* The title's container and padding, so the column starts at the title's left edge. -wide lets a grid use the full width. */
   .fh-mk-body {
     margin-inline: auto;
     max-width: calc(1100px + 2 * var(--space-7));
@@ -163,7 +161,6 @@
       padding-inline: var(--space-7);
     }
   }
-  /* Contact: the address beside what to send from 48rem, over it below. */
   .fh-contact {
     display: grid;
     gap: var(--space-7);
@@ -247,7 +244,6 @@
     > :is(td, th) {
     grid-column: 1 / -1;
   }
-  /* A strip of short facts: the label over its value, two across on phones and four from 48rem. */
   .fh-facts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -273,7 +269,6 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  /* A two-column table with rules between rows and no box. */
   .fh-plain-table {
     margin-block-end: var(--space-5);
     width: 100%;

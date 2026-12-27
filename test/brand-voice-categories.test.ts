@@ -5,6 +5,7 @@ import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // Per-category brand voices, observed in the system prompt (where Foxhound puts the resolved voice).
 
@@ -41,28 +42,17 @@ interface Voices {
 
 /** One account, one connection carrying the voices, one due step in `category`. */
 function seed(category: string, v: Voices): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES (?, 'Acme', 1000, 1)",
-    )
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, sender_name, brand_voice, brand_voice_soft, brand_voice_expired, brand_voice_network, brand_voice_fraud, connected_at, created_at) VALUES ('c1', ?, 'acct_s', 1, 'Alex', ?, ?, ?, ?, ?, 1000, 1000)",
-    )
-    .run(
-      ACCOUNT,
-      v.general ?? null,
-      v.soft ?? null,
-      v.expired ?? null,
-      v.network ?? null,
-      v.fraud ?? null,
-    );
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at, stripe_connection_id) VALUES ('fp1', ?, 'evt', 'in_1', 'cus_1', 'c@acme.test', 9900, 'usd', ?, 'active', 1000, 'c1')",
-    )
-    .run(ACCOUNT, category);
+  addAccount(sqlite, { liveSendsEnabled: true });
+  addConnection(sqlite, {
+    id: "c1",
+    senderName: "Alex",
+    brandVoice: v.general,
+    brandVoiceSoft: v.soft,
+    brandVoiceExpired: v.expired,
+    brandVoiceNetwork: v.network,
+    brandVoiceFraud: v.fraud,
+  });
+  addFailedPayment(sqlite, { id: "fp1", stripeConnectionId: "c1", declineCategory: category });
   sqlite
     .prepare(
       "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, attempt_count) VALUES ('s1', ?, 'fp1', 'email', 1, 1000, 0)",

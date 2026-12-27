@@ -1,5 +1,4 @@
-// Shared product metadata. The home page's product cards take key, name and href (copy in home-copy.ts); the /products hub
-// (app/routes/products/index.tsx) takes the same, with its card copy from products-hub.ts. Each href is a /product/<name> page, but the audit's, which is /audit.
+// Shared product metadata. The home page's cards take their copy from home-copy.ts, the /products hub from products-hub.ts.
 
 import {
   DISPUTE_FEE_PERCENT,

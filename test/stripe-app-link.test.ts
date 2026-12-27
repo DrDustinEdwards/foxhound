@@ -3,6 +3,7 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // Linking a Stripe App install: /stripe-app/installed only records a claim, and only the app's signed confirm
 // attaches it. A live install joins the person's active account (owners only); a sandbox install gets its own
@@ -90,7 +91,7 @@ beforeEach(() => {
       "INSERT INTO user (id, name, email) VALUES ('u_owner', 'O', 'owner@example.com'), ('u_member', 'M', 'member@example.com'), ('u_new', 'N', 'new@example.com'), ('u_stranger', 'S', 'stranger@example.com')",
     )
     .run();
-  sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1', 'Mine', 1000)").run();
+  addAccount(sqlite, { id: "a1", name: "Mine" });
   sqlite
     .prepare(
       "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m1', 'a1', 'u_owner', 'owner', 'active', 1000), ('m2', 'a1', 'u_member', 'member', 'active', 1000)",
@@ -128,9 +129,7 @@ describe("the claim", () => {
   });
 
   it("replaces an earlier claim, and lets a claim go stale after 30 minutes", async () => {
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)")
-      .run();
+    addAccount(sqlite, { id: "a2" });
     sqlite
       .prepare(
         "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m3', 'a2', 'u_stranger', 'owner', 'active', 1000)",
@@ -207,14 +206,13 @@ describe("the claim", () => {
   it("reports another account's live attachment as held elsewhere, and keeps the claim to retry", async () => {
     await requestLink(env, "u_owner", "a1", live, SEALED);
     // Another account attaches the Stripe account after the claim was made.
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)")
-      .run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_other', 'a2', 'acct_live', 'app', 1, 1, 1000, 1000)",
-      )
-      .run();
+    addAccount(sqlite, { id: "a2" });
+    addConnection(sqlite, {
+      id: "c_other",
+      accountId: "a2",
+      stripeUserId: "acct_live",
+      kind: "app",
+    });
     expect(await confirmLink(env, live, CONFIRMER)).toEqual({
       ok: false,
       plan: { kind: "held_elsewhere" },
@@ -353,11 +351,13 @@ describe("linking", () => {
 
     // A claim made on a live account is refused at the confirm when the account has become a test one.
     await requestLink(env, "u_owner", "a1", live, SEALED);
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_t', 'a1', 'acct_t', 'app', 0, 1, 1000, 1000)",
-      )
-      .run();
+    addConnection(sqlite, {
+      id: "c_t",
+      accountId: "a1",
+      stripeUserId: "acct_t",
+      kind: "app",
+      livemode: false,
+    });
     expect(await confirmLink(env, live, CONFIRMER)).toEqual({
       ok: false,
       plan: { kind: "test_account" },
@@ -372,11 +372,7 @@ describe("linking", () => {
 
   it("joins a live install to a billing-exempt account whose connections are all live", async () => {
     sqlite.prepare("UPDATE accounts SET billing_exempt = 1 WHERE id = 'a1'").run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_legacy', 'a1', 'acct_legacy', 'oauth', 1, 1, 1000, 1000)",
-      )
-      .run();
+    addConnection(sqlite, { id: "c_legacy", accountId: "a1", stripeUserId: "acct_legacy" });
     // One live Stripe account at a time: the other one is disconnected first.
     expect(await planLink(env, "u_owner", "a1", live)).toEqual({ kind: "has_stripe" });
     sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 2000").run();

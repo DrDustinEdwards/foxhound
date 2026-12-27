@@ -38,7 +38,6 @@ export interface SweepResult {
   reason: string;
 }
 
-/** Whether an account may still be charged, as of right now. */
 interface ChargeGuard {
   billingEligible: boolean;
 }
@@ -55,13 +54,8 @@ async function checkChargeGuard(env: Env, accountId: string): Promise<ChargeGuar
 }
 
 /**
- * A guard READ that failed, as distinct from a charge that failed.
- *
- * The sweep catches per-invoice errors and continues to the next invoice, which
- * is right for a charge: one merchant's Stripe failure must not stop the
- * others. "I cannot tell whether the brake is engaged" is not a per-invoice
- * problem, and continuing past it on a sweep that collects from saved cards is
- * fail-open.
+ * A guard READ that failed, as distinct from a charge that failed. The sweep continues past a failed charge, but
+ * continuing when it cannot tell whether the brake is engaged would be fail-open.
  */
 export class ChargeGuardReadError extends Error {
   constructor(cause: unknown) {
@@ -77,9 +71,7 @@ export interface ChargeRetryDeps {
   create: typeof createPlatformInvoice;
   finalize: typeof finalizePlatformInvoice;
   pay: typeof payPlatformInvoice;
-  /** Re-read the billing gate. Default: the real per-account read. */
   checkGuard: (env: Env, accountId: string) => Promise<ChargeGuard>;
-  /** Make a platform customer for an account with none. Default: the real one. */
   ensureCustomer: (env: Env, accountId: string) => Promise<string>;
 }
 
@@ -98,12 +90,8 @@ async function makePlatformCustomer(env: Env, accountId: string): Promise<string
 }
 
 /**
- * Settle one stranded invoice.
- *
- * Only when Stripe genuinely has no invoice for this billing_invoices id do we
- * make one. After that the live Stripe status drives decideFeeRetryAction, so a
- * row that is locally stale because a webhook was lost is corrected rather than
- * re-charged.
+ * Settle one stranded invoice. One is made only when Stripe has none for this billing_invoices id; after that the
+ * live Stripe status decides, so a row left stale by a lost webhook is corrected rather than re-charged.
  */
 export async function retryInvoiceCharge(
   env: Env,
@@ -119,11 +107,8 @@ export async function retryInvoiceCharge(
   const now = new Date(nowMs);
 
   /**
-   * Fresh gate read placed immediately before a money-moving Stripe call, so
-   * the window between the sweep's loop-level check and the charge itself is
-   * closed rather than merely narrow. Returns a skipped result the caller can
-   * hand straight back: nothing is written, so the invoice survives untouched
-   * to the next sweep.
+   * Fresh gate read immediately before a money-moving Stripe call. When blocked nothing is written, so the
+   * invoice survives to the next sweep.
    */
   const blockedByGuard = async (): Promise<SweepResult | null> => {
     let billingEligible: boolean;
@@ -310,11 +295,7 @@ export async function retryInvoiceCharge(
   }
 }
 
-/**
- * The whole sweep. Runs before the new period is billed. One invoice's failure
- * never aborts the rest, matching runMonthlyBilling's own per-account
- * isolation.
- */
+/** The whole sweep. One invoice's failure never aborts the rest. */
 export async function runChargeRetrySweep(
   env: Env,
   nowMs: number,

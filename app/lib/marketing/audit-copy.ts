@@ -15,15 +15,11 @@ import {
 } from "~/lib/marketing/audit-access";
 import { countWord } from "~/lib/marketing/decline-categories";
 
-// The /audit copy. Every product fact is read from Foxhound's engine, never typed: the lookback from
-// AUDIT_LOOKBACK_DAYS, the scope and anonymous window from audit-access.ts, the auto-run day from CRON_SCHEDULE_MONTHLY_AUDIT,
-// the summary's sentence count from AUDIT_SUMMARY_STRUCTURE. Where a sentence would claim more than the audit does, the reason is
-// beside the string. The recurring ones: the 30% recovery estimate is an assumption (AUDIT_RECOVERY_ESTIMATE_PCT) and no
-// platform rate is shown; no dispute deadlines (narrowDispute keeps status, amount, currency, submissions); the expiring-card
-// window is this month and next, expired included; the audit's lookback is longer than recovery's
-// (RECOVERY_MAX_AGE_DAYS); an anonymous run is not saved (a five-minute cookie, AUDIT_TOKEN_COOKIE, and the OAuth grant is
-// revoked when it ends unless a Foxhound account holds that Stripe account); the scope is read_write because Stripe refuses
-// read_only in production, so the copy says Stripe asks for read and write, Foxhound only reads and disconnects itself.
+// The /audit copy. The engine's numbers are read from its constants, not typed. Do not let it claim more than the audit
+// does: the recovery estimate is an assumption (AUDIT_RECOVERY_ESTIMATE_PCT) and no platform rate is shown; no dispute
+// deadlines are read (narrowDispute); the audit's lookback is longer than recovery's (RECOVERY_MAX_AGE_DAYS); an
+// anonymous run is not saved, and its OAuth grant is revoked unless a Foxhound account holds that Stripe account; the
+// scope is read_write because Stripe refuses read_only in production, though Foxhound only reads.
 
 const AUDIT_AUTO_RUN_DAY = Number(CRON_SCHEDULE_MONTHLY_AUDIT.trim().split(/\s+/)[2]);
 const autoRunDay = ordinal(AUDIT_AUTO_RUN_DAY);
@@ -39,12 +35,10 @@ export const AUDIT_SCOPES = [
     title: "Failed One-Time Payments",
     desc: `Checkout and other one-time payments that failed in the last ${AUDIT_LOOKBACK_DAYS} days and are still unpaid. Each shows its decline reason.`,
   },
-  // Already-expired cards are included, as the engine does.
   {
     title: "Expiring Cards",
     desc: "Customers whose card has expired or expires by the end of next month. The audit shows the MRR at risk.",
   },
-  // The dispute read carries no deadline; it carries the amount.
   {
     title: "Open Disputes",
     desc: "Open chargebacks, your won and lost record, and the revenue from disputes accepted without evidence.",
@@ -55,7 +49,6 @@ export const AUDIT_SCOPES = [
   },
 ];
 
-/** How many scopes the audit reads, as a word ("Five"): counted from the cards above, never typed. */
 export const AUDIT_SCOPE_COUNT_WORD = countWord(AUDIT_SCOPES.length);
 
 export const AUDIT_HERO = {
@@ -71,7 +64,6 @@ export const AUDIT_STEPS = [
   },
   {
     title: "Foxhound Reads Your Account",
-    // The five are listed under the steps, with which of them the lookback bounds.
     body: `It reads ${AUDIT_SCOPE_COUNT_WORD.toLowerCase()} parts of your account. AI writes a plain-English summary of what it finds.`,
   },
   {
@@ -107,7 +99,6 @@ export const AUDIT_FAQS = [
   },
   {
     question: "How Accurate Is the Recovery Estimate?",
-    // The baseline is read from the constant the results page uses; there is no platform rate.
     answer: `It is an assumption. The estimate is ${AUDIT_RECOVERY_ESTIMATE_PCT}% of your unrecovered failed invoices and failed one-time payments. Foxhound has no measured recovery rate of its own yet. Your real result may be higher or lower. The other figures in the audit come straight from your account.`,
   },
 ];
@@ -117,8 +108,6 @@ export const AUDIT_BOTTOM_CTA = {
   sub: "It is free and needs no Foxhound account.",
 };
 
-/** The Plain English preview: an example summary in the prompt's plan. Each figure is a separate part so it can be set in
- *  mono. The example's second sentence is what Foxhound fixes and its third the risk; the summary plan has no estimate. */
 /** The sample account's figures: the summary states them and the picture sets them above it. */
 export const AUDIT_SAMPLE_FIGURES = [
   { label: "Unrecovered", figure: "$4,820" },
@@ -126,6 +115,7 @@ export const AUDIT_SAMPLE_FIGURES = [
   { label: "MRR at risk", figure: "$297/mo" },
 ];
 
+/** An example summary in the prompt's plan, which has no estimate. Each figure is a separate part, set in mono. */
 export const AUDIT_SUMMARY_EXAMPLE: Array<string | { figure: string }> = [
   "Your account has ",
   { figure: AUDIT_SAMPLE_FIGURES[1]!.figure },

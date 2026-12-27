@@ -1,5 +1,4 @@
-// The four public tools: footer, /tools, sitemap, and the page titles. Decline code search lives
-// on the existing /decline-codes index. The other three are their own pages.
+// The public tools: footer, /tools, sitemap, and the page titles.
 
 export interface PublicTool {
   path: string;

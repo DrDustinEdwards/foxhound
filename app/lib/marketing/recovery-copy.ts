@@ -16,10 +16,8 @@ import {
   RECOVERY_SEQUENCE_DAYS,
 } from "./decline-categories";
 
-// The /product/recovery copy. Every product fact is read from the engine, never typed: the category count and names from
-// RECOVERY_SCHEDULES, the sequence length from its longest schedule, the fee from RECOVERY_FEE_PERCENT, the win-back steps and
-// span from WIN_BACK_SCHEDULE, the expiring-card window from EXPIRING_CARD_DAYS_AHEAD. Where a sentence would claim more than
-// Foxhound does, the reason is beside the string.
+// The /product/recovery copy. Category counts, sequence length, fee, win-back span and card window are read from the
+// engine's constants. Where a sentence would claim more than Foxhound does, the reason is beside the string.
 
 const pct = `${RECOVERY_FEE_PERCENT}%`;
 
@@ -39,7 +37,7 @@ export const CATEGORY_PILL_WORDS: Record<DeclineCategory, string> = {
 export const RECOVERY_META_DESCRIPTION = `Foxhound retries failed Stripe payments and emails the customer for up to ${RECOVERY_SEQUENCE_DAYS} days. You pay ${pct} of what it recovers.`;
 
 export const RECOVERY_HERO = {
-  // Foxhound bills only the recoveries it attributes to its own action; Stripe-baseline recoveries are free (PRICING.md; app/lib/billing/billable-predicates.ts).
+  // Only recoveries Foxhound's own action caused are billed; Stripe-baseline recoveries are free (PRICING.md).
   headline: "Recover Failed Stripe Payments",
   sub: `Foxhound retries the card and sends AI-written emails for up to ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories run on ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} sequences. You pay only when Foxhound recovers a payment.`,
   pricing: `${pct} of what Foxhound recovers · No monthly fee · Invoiced monthly`,
@@ -52,13 +50,11 @@ export const RECOVERY_STEPS = [
   },
   {
     title: "Foxhound Starts a Sequence",
-    // Foxhound retries silently before the first email where the decline allows a retry (APPROVED-DIFFERENCES, "Silent retry comes
-    // before the first email"), and its step timings are fixed offsets with no card-network timing behind them (app/lib/constants.ts).
+    // Step timings are fixed offsets (app/lib/constants.ts) with no card-network timing behind them.
     body: `A silent retry runs first where the decline allows one. AI-written emails follow. Each retry charges the card through Stripe. The sequence runs for up to ${RECOVERY_SEQUENCE_DAYS} days.`,
   },
   {
     title: `You Pay ${pct} of What Foxhound Recovers`,
-    // Foxhound invoices only attributed recoveries, and only once each has held for the maturity window (PRICING.md).
     body: `Each month Foxhound invoices ${pct} of the recoveries it made that have held for ${RECOVERY_MATURITY_DAYS} days. A sequence that recovers nothing costs nothing.`,
   },
 ];
@@ -74,7 +70,6 @@ export const RECOVERY_BLOCKS = {
   },
   dashboard: {
     title: "The Recovery Dashboard",
-    // The dashboard's own labels: Recovered (30d), Currently at risk, Recovery rate, Foxhound-attributed revenue.
     body: "The dashboard shows recovered revenue, revenue at risk, the recovery rate, and the fee. Recent failed payments appear with their progress. Each step shows its scheduled time and its result. Every sent email has a preview.",
   },
   payments: {
@@ -96,7 +91,7 @@ export const RECOVERY_PRICING = {
     `Win-back sequences on cancellation (${WINBACK_STEPS} steps over ${WINBACK_DAYS} days)`,
     `Expiring card alerts (daily, ${EXPIRING_CARD_DAYS_AHEAD}-day window)`,
     "Open and click tracking per email step",
-    // A custom email body override per step is left out: the email body editor is not built (APPROVED-DIFFERENCES, "confirmed").
+    // No custom body override per step is listed: the email body editor is not built.
   ],
 };
 
@@ -114,14 +109,13 @@ export const RECOVERY_FAQS = [
   },
   {
     question: "What Happens If a Customer Replies to a Recovery Email?",
-    // The Reply-To is the connection's reply_to_email (Settings, Email; due-steps.ts and send.ts), not the notification email; with
-    // none set a reply goes to the From address.
+    // The Reply-To is the connection's reply_to_email, not the notification email.
     answer:
       "Replies go to the reply-to address in your Foxhound settings. Until you set one, replies go to the address in the From line.",
   },
   {
     question: "Can I Pause or Cancel a Sequence?",
-    // The payment detail page offers Stop recovery, Trigger next step now, Mark as recovered and Resend last email; no pause, resume or step override.
+    // There is no pause, resume or step override.
     answer:
       "You can stop one. The payment page lets you stop recovery on any active sequence. It also lets you run the next step now.",
   },

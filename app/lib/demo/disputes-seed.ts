@@ -199,9 +199,7 @@ function draftedEvidence(spec: DisputeSpec, createdAt: Date): [string, string][]
 
 type EarlyFraudWarningInsert = typeof earlyFraudWarnings.$inferInsert;
 
-/**
- * Four early fraud warnings, three open and one refunded. No stripe connection is referenced, as with disputes.
- */
+/** No stripe connection is referenced, as with disputes. */
 export function buildEarlyFraudWarningsSeed(
   accountId: string,
   now: Date,

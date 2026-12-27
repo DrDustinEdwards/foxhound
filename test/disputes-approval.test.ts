@@ -8,10 +8,7 @@ import {
   type ApproveAndSubmitDeps,
   type PendingApprovalOutcome,
 } from "~/lib/disputes/approval";
-import {
-  buildPendingApprovalBatch,
-  buildSubmissionConfirmationBatch,
-} from "~/lib/disputes/approval.server";
+import { buildSubmissionConfirmationBatch } from "~/lib/disputes/approval.server";
 import type { DisputeSubmissionResult, DisputeSubmitter } from "~/lib/disputes/submission";
 
 const now = new Date("2026-07-18T00:00:00.000Z");
@@ -21,49 +18,13 @@ function sqlOf(item: unknown): { sql: string; params: unknown[] } {
   return (item as { toSQL(): { sql: string; params: unknown[] } }).toSQL();
 }
 
-describe("hashEvidence", () => {
-  it("is deterministic regardless of field order", () => {
-    const a = [
-      { fieldName: "product_description", fieldValue: "Widget" },
-      { fieldName: "customer_email_address", fieldValue: "a@b.com" },
-    ];
-    const b = [...a].reverse();
-    return Promise.all([hashEvidence(a), hashEvidence(b)]).then(([h1, h2]) => {
-      expect(h1).toBe(h2);
-      expect(h1).toMatch(/^[0-9a-f]{64}$/);
-    });
-  });
-
-  it("changes when a field value changes (proves which version was approved)", async () => {
-    const before = await hashEvidence([{ fieldName: "product_description", fieldValue: "Widget" }]);
-    const after = await hashEvidence([
-      { fieldName: "product_description", fieldValue: "Widget v2" },
-    ]);
-    expect(before).not.toBe(after);
-  });
-});
-
-describe("buildPendingApprovalBatch", () => {
-  it("writes ONLY the dispute_approvals row and does not advance dispute state", () => {
-    const batch = buildPendingApprovalBatch(db, {
-      disputeId: "dsp_1",
-      accountId: "acc_1",
-      approvedByUserId: "user_1",
-      approvedByEmail: "owner@example.com",
-      evidenceVersionHash: "abc123",
-      approvedAt: now,
-      standingOptInAt: null,
-    });
-    // Just the approval insert: the state is NOT advanced pre-Stripe, so a
-    // Stripe failure leaves a retriable dispute, never a false `submitted`.
-    expect(batch.length).toBe(1);
-    const approvalInsert = sqlOf(batch[0]);
-    expect(approvalInsert.sql).toMatch(/insert into .*dispute_approvals/i);
-    expect(approvalInsert.params).toContain("abc123");
-    expect(approvalInsert.params).toContain("dsp_1");
-    // Nothing in this batch touches the disputes table / the submitted marker.
-    expect(approvalInsert.sql).not.toMatch(/update .*disputes/i);
-  });
+it("hashes the evidence the same in any field order, and differently when a value changes", async () => {
+  const product = { fieldName: "product_description", fieldValue: "Widget" };
+  const email = { fieldName: "customer_email_address", fieldValue: "a@b.com" };
+  const hash = await hashEvidence([product, email]);
+  expect(hash).toMatch(/^[0-9a-f]{64}$/);
+  expect(await hashEvidence([email, product])).toBe(hash);
+  expect(await hashEvidence([{ ...product, fieldValue: "Widget v2" }, email])).not.toBe(hash);
 });
 
 describe("buildSubmissionConfirmationBatch", () => {

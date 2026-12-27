@@ -21,7 +21,7 @@ import "~/site-header.css";
 import type { Route } from "./+types/page";
 import "~/docs.css";
 
-// The five docs guides on one :slug route: the breadcrumb, the page heading, the Contents list of "Part N." links, in two columns from sm and held beside the guide from 64rem, each Part's h2, then the links onward. Content is app/lib/marketing/docs-content.ts. The page heading is the guide's own ("Platform setup", "Recovery sequences"), which differs from the /docs card's title; the breadcrumb keeps the card's short title. Ids are generated from Foxhound's section headings. The wrapper is a div: the marketing layout already renders the page's one <main>.
+// The docs guides on one :slug route; content is app/lib/marketing/docs-content.ts. The wrapper is a div: the marketing layout renders the page's one <main>.
 
 export function loader({ params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -35,7 +35,7 @@ export function loader({ params, context }: Route.LoaderArgs) {
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Docs - Foxhound" }];
   const { guide } = loaderData;
-  // JSON-LD: one block, an array of two. The headline is the same value the h1 renders, so the two cannot drift.
+  // The headline is the h1's own value, so the two cannot drift.
   return pageMeta(
     loaderData,
     {

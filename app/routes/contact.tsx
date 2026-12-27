@@ -12,8 +12,6 @@ import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/contact";
 
-// SUPPORT_EMAIL is never retyped.
-
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(
     loaderData,

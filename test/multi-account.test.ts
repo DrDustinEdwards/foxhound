@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // Multi-account: the switch action, its membership check, and the switcher.
 
@@ -50,11 +51,7 @@ function seedUser(id: string, email: string): void {
     .run(id, id, email);
 }
 
-function seedAccount(id: string, name: string): void {
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, ?)")
-    .run(id, name, 1_000);
-}
+const seedAccount = (id: string, name: string) => addAccount(sqlite, { id, name });
 
 function seedMembership(opts: {
   id: string;
@@ -191,8 +188,6 @@ describe("the switch action", () => {
 
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "Not a member of this account" });
-    // Refused AND not written: a 403 that had already moved the marker would be
-    // worse than no check at all.
     expect(markerOf("sess_1")).toBeNull();
   });
 
@@ -282,11 +277,7 @@ describe("the membership rule is enforced by the migration", () => {
 
 describe("the switcher", () => {
   const connect = (id: string, accountId: string, stripeUserId: string) =>
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, created_at) VALUES (?, ?, ?, 1, 1000)",
-      )
-      .run(id, accountId, stripeUserId);
+    addConnection(sqlite, { id, accountId, stripeUserId });
 
   it("two memberships yield two rows, each with its own primary stripe_user_id", async () => {
     seedAccount("acct_a", "Acme");

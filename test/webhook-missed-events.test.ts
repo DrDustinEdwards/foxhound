@@ -2,7 +2,8 @@ import type Stripe from "stripe";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The missed-event sweep replays unclaimed recent events through the real processor, once.
 
@@ -17,7 +18,9 @@ vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
-vi.mock("~/lib/money/execute", () => ({ executeMoneyWrite: vi.fn() }));
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db),
+}));
 vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_connected" }));
 vi.mock("~/lib/stripe/client", () => ({
   getConnectedStripe: () => ({
@@ -38,7 +41,6 @@ vi.mock("~/lib/stripe/client", () => ({
   }),
 }));
 
-const { executeMoneyWrite } = await import("~/lib/money/execute");
 const { readHistory, pickForReplay, sweepMissedStripeEvents } =
   await import("~/lib/webhooks/missed-events.server");
 
@@ -73,26 +75,8 @@ beforeEach(() => {
   harness.db = mem.db;
   harness.listArgs = [];
   harness.onList = () => {};
-  vi.mocked(executeMoneyWrite).mockImplementation(async (_env, write) => {
-    const statements = write.build(mem.db);
-    try {
-      sqlite.transaction(() => {
-        for (const stmt of statements) runStatement(sqlite, stmt);
-      })();
-    } catch (err) {
-      if (String(err).includes("UNIQUE")) return { applied: false };
-      throw err;
-    }
-    return { applied: true };
-  });
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, ?)")
-    .run(ACCOUNT_A, "Acme", 1_000);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, connected_at, created_at) VALUES (?, ?, ?, ?, 1, 1000, 1000)",
-    )
-    .run("conn_a", ACCOUNT_A, STRIPE_X, "encrypted");
+  addAccount(sqlite, { id: ACCOUNT_A });
+  addConnection(sqlite, { id: "conn_a", accountId: ACCOUNT_A, stripeUserId: STRIPE_X });
   sqlite
     .prepare(
       "INSERT INTO webhook_events (id, stripe_event_id, event_type, received_at, account_id, processed, payload) VALUES (?, ?, ?, ?, ?, 1, '{}')",

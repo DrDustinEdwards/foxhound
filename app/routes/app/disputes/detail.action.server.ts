@@ -1,6 +1,4 @@
-// The dispute detail page's action:
-// approve, accept, evidence fields and files, sync and notes, each gated on the
-// signed-in account owning the dispute.
+// The dispute detail page's action. Every intent is gated on the signed-in account owning the dispute.
 
 import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES, type DisputeState } from "~/lib/constants";
 import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
@@ -41,7 +39,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   const detail = await getDisputeDetail(db, accountId, params.id);
   if (!detail) throw new Response("Not Found", { status: 404 });
 
-  // No post to this page is near the evidence files' size limit except an upload, so a body far past it is refused before it is held in memory: at once when its declared length says so, else by readForm, which reads to the ceiling as it arrives and throws its 413. Either is the upload field's error.
+  // Only an upload comes near the size limit, so a body past it is refused before it is held in memory, by declared length or by readForm's ceiling, as the upload field's error.
   const ceiling = DISPUTE_EVIDENCE_MAX_TOTAL_BYTES + UPLOAD_BODY_SLACK_BYTES;
   if (Number(request.headers.get("content-length") ?? "0") > ceiling) {
     return fileResult("upload_file", "file_too_large", 413);
@@ -73,7 +71,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
         { status: 409 },
       );
     }
-    // Once a merchant has approved, the evidence that approval attests is never rewritten here, even while the state is still approvable (a submission in flight, rejected by Stripe, or unconfirmed). saveDisputeDraft carries the same guard inside each write, so a race past this read writes nothing.
+    // Approved evidence is never rewritten, even while the state is still approvable (in flight, rejected or unconfirmed). saveDisputeDraft guards each write too, so a race past this read writes nothing.
     if (detail.approval) {
       return data(
         {
@@ -123,7 +121,7 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
       console.error("dispute draft save failed", scrubText(errorMessage(err)));
       return data({ error: "Could not save.", intent: "save" as const }, { status: 500 });
     }
-    // A guarded write that changed nothing (an approval or another session's save got there between this read and the write) is reported, never "Saved.". The result is not ok, so the page keeps the draft unsaved and Approve held.
+    // A guarded write that changed nothing (an approval or another save got there first) is never "Saved.": not ok keeps Approve held.
     if (!written) {
       return data(
         {

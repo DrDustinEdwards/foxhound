@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FEE_INVOICE_MAX_RETRY_ATTEMPTS } from "~/lib/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
-// These tests exercise charging itself, so the platform charges switch (PLATFORM_CHARGES_ENABLED, app/lib/billing/charges-switch.ts) is on here.
+// Charging itself is under test, so the platform charges switch is on.
 vi.mock("~/lib/billing/charges-switch", () => ({
   PLATFORM_CHARGES_ENABLED: true,
   PLATFORM_TAX_ENABLED: false,
@@ -64,47 +65,38 @@ interface SeedOpts {
   stripeInvoiceId?: string | null;
   chargeAttemptCount?: number;
   platformCustomerId?: string | null;
-  totalCents?: number;
-  billingExempt?: boolean;
-  createdAt?: Date;
   withLineItem?: boolean;
 }
 
+let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
+
+/** A recovered payment on the account, with the recovery a fee is charged for. */
+async function addRecovery(n: string, accountId: string, amountCents = 10_000) {
+  addFailedPayment(sqlite, { id: `fp_${n}`, accountId, amountCents, status: "recovered" });
+  await (harness.db as ReturnType<typeof createInMemoryDb>["db"])
+    .insert(schema.recoveredPayments)
+    .values({
+      id: `rec_${n}`,
+      accountId,
+      failedPaymentId: `fp_${n}`,
+      recoveredAt: PERIOD_START,
+      amountCents,
+      currency: "usd",
+      recoveryMethod: "foxhound_retry",
+      attributionKind: "foxhound_retry",
+    });
+}
+
 async function seed(opts: SeedOpts = {}) {
-  const { db } = createInMemoryDb();
+  const made = createInMemoryDb();
+  const { db } = made;
+  sqlite = made.sqlite;
   harness.db = db;
 
-  await db.insert(schema.accounts).values({
-    id: ACCOUNT_ID,
-    name: "Stranded Co",
-    createdAt: PERIOD_START,
-    platformStripeCustomerId:
-      opts.platformCustomerId === undefined ? "cus_platform_1" : opts.platformCustomerId,
-    billingExempt: opts.billingExempt ?? false,
-  });
-  await db.insert(schema.failedPayments).values({
-    id: "fp_1",
-    accountId: ACCOUNT_ID,
-    stripeEventId: "evt_1",
-    stripeInvoiceId: "in_merchant_1",
-    stripeCustomerId: "cus_1",
-    customerEmail: "payer@example.com",
-    amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "recovered",
-    detectedAt: PERIOD_START,
-  });
-  await db.insert(schema.recoveredPayments).values({
-    id: "rec_1",
-    accountId: ACCOUNT_ID,
-    failedPaymentId: "fp_1",
-    recoveredAt: PERIOD_START,
-    amountCents: 10_000,
-    currency: "usd",
-    recoveryMethod: "foxhound_retry",
-    attributionKind: "foxhound_retry",
-  });
+  const platformStripeCustomerId =
+    opts.platformCustomerId === undefined ? "cus_platform_1" : opts.platformCustomerId;
+  addAccount(sqlite, { id: ACCOUNT_ID, platformStripeCustomerId });
+  await addRecovery("1", ACCOUNT_ID);
   await db.insert(schema.billingInvoices).values({
     id: "binv_1",
     accountId: ACCOUNT_ID,
@@ -112,10 +104,10 @@ async function seed(opts: SeedOpts = {}) {
     periodStart: PERIOD_START,
     periodEnd: new Date("2026-08-01T00:00:00.000Z"),
     status: opts.status ?? "draft",
-    totalCents: opts.totalCents ?? 2_000,
+    totalCents: 2_000,
     stripeInvoiceId: opts.stripeInvoiceId ?? null,
     idempotencyKey: "billing:acc_stranded:usd:2026-07",
-    createdAt: opts.createdAt ?? CREATED_AT,
+    createdAt: CREATED_AT,
     chargeAttemptCount: opts.chargeAttemptCount ?? 0,
   });
   if (opts.withLineItem !== false) {
@@ -170,7 +162,6 @@ function stripeDeps(
       },
       pay: async (_env: Env, id: string, attempt: number) => {
         calls.push(`pay:${id}:${attempt}`);
-        // Stripe's real constraint, and the whole point of MEDIUM-1.
         if (state.status === "draft") throw new Error("cannot pay a draft invoice");
         state.status = "paid";
         return { id, status: "paid", hosted_invoice_url: "https://pay/paid" } as never;
@@ -210,7 +201,7 @@ describe("mode 1: the create threw, Stripe has nothing", () => {
   });
 
   it("rebuilds the line keys from the committed line items, not from the billable queries", async () => {
-    // Retries derive lines from the ledger so the per-item idempotency keys match the original attempt's.
+    // So the per-item idempotency keys match the original attempt's.
     await seed();
     let seenLines: { idempotencyKey: string }[] = [];
     const { deps } = stripeDeps(null, {
@@ -261,7 +252,7 @@ describe("a fee whose recovery was given back before Stripe had the invoice", ()
 
 describe("mode 2: Stripe charged, our ref write failed", () => {
   it("adopts the existing paid invoice instead of creating a second one", async () => {
-    const db = await seed({ status: "draft", stripeInvoiceId: null });
+    const db = await seed();
     const { calls, deps } = stripeDeps({
       id: "in_platform_existing",
       status: "paid",
@@ -282,7 +273,6 @@ describe("mode 2: Stripe charged, our ref write failed", () => {
     expect(row.status).toBe("paid");
     expect(row.stripeInvoiceId).toBe("in_platform_existing");
     expect(row.stripeInvoiceUrl).toBe("https://pay/existing");
-    // No charge was made, so the attempt count must not move.
     expect(row.chargeAttemptCount).toBe(0);
   });
 
@@ -319,7 +309,6 @@ describe("a Stripe invoice stuck in draft", () => {
     const [row] = await db.select().from(schema.billingInvoices);
     expect(row.status).toBe("paid");
     expect(row.chargeAttemptCount).toBe(1);
-    // And it leaves the sweep's set for good.
     expect(await queryStrandedInvoices({} as Env, 100)).toEqual([]);
   });
 
@@ -388,10 +377,7 @@ describe("a Stripe invoice stuck in draft", () => {
     const [invoice] = await queryStrandedInvoices({} as Env, 100);
 
     await retryInvoiceCharge({} as Env, invoice, NOW_MS, deps);
-    // Finalized once, with the same params as the first attempt (auto_advance
-    // on), which is what makes Stripe email it.
     expect(seen).toHaveLength(1);
-    // The merchant pays an emailed invoice from Stripe's page; the sweep never charges it.
     expect(calls.some((c) => c.startsWith("pay:"))).toBe(false);
     const [row] = await db.select().from(schema.billingInvoices);
     expect(row.status).toBe("finalized");
@@ -479,8 +465,7 @@ describe("guards", () => {
   });
 
   it("never sweeps an invoice with no line Stripe would be sent", async () => {
-    // Covers a missing ledger and an admin adjustment alike: neither has a
-    // chargeable line, so retrying could only fail it month after month.
+    // A missing ledger or an admin adjustment alone: no chargeable line.
     await seed({ withLineItem: false });
     expect(await queryStrandedInvoices({} as Env, 100)).toEqual([]);
   });
@@ -519,38 +504,11 @@ describe("stranded-invoice-recovers-on-next-run", () => {
 describe("the brake stops the sweep already in flight", () => {
   /** Three stranded invoices on three accounts, so the loop has somewhere to go. */
   async function seedThree() {
-    const db = await seed({ status: "draft", stripeInvoiceId: null, withLineItem: true });
-    for (const n of [2, 3]) {
-      await db.insert(schema.accounts).values({
-        id: `acc_${n}`,
-        name: `Co ${n}`,
-        createdAt: PERIOD_START,
-        platformStripeCustomerId: `cus_platform_${n}`,
-        billingExempt: false,
-      });
-      await db.insert(schema.failedPayments).values({
-        id: `fp_${n}`,
-        accountId: `acc_${n}`,
-        stripeEventId: `evt_${n}`,
-        stripeInvoiceId: `in_merchant_${n}`,
-        stripeCustomerId: `cus_${n}`,
-        customerEmail: "payer@example.com",
-        amountCents: 10_000,
-        currency: "usd",
-        declineCategory: "soft",
-        status: "recovered",
-        detectedAt: PERIOD_START,
-      });
-      await db.insert(schema.recoveredPayments).values({
-        id: `rec_${n}`,
-        accountId: `acc_${n}`,
-        failedPaymentId: `fp_${n}`,
-        recoveredAt: PERIOD_START,
-        amountCents: 10_000,
-        currency: "usd",
-        recoveryMethod: "foxhound_retry",
-        attributionKind: "foxhound_retry",
-      });
+    await seed();
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    for (const n of ["2", "3"]) {
+      addAccount(sqlite, { id: `acc_${n}`, platformStripeCustomerId: `cus_platform_${n}` });
+      await addRecovery(n, `acc_${n}`);
       await db.insert(schema.billingInvoices).values({
         id: `inv_${n}`,
         accountId: `acc_${n}`,
@@ -574,7 +532,6 @@ describe("the brake stops the sweep already in flight", () => {
         createdAt: CREATED_AT,
       });
     }
-    return db;
   }
 
   it("stops charging within one invoice when the brake engages mid-sweep", async () => {
@@ -598,7 +555,6 @@ describe("the brake stops the sweep already in flight", () => {
     });
 
     expect(created).toHaveLength(1);
-    // Skipped, never failed: nothing went wrong, an operator stopped it.
     const skipped = results.filter((r) => r.outcome === "skipped");
     expect(skipped).toHaveLength(2);
     expect(results.filter((r) => r.outcome === "failed")).toHaveLength(0);
@@ -631,9 +587,7 @@ describe("the brake stops the sweep already in flight", () => {
   });
 
   it("guards the pay path too, not only the create path", async () => {
-    // The retry branch: Stripe already holds an open invoice and the sweep would
-    // collect on it. payPlatformInvoice moves money exactly like create does.
-    await seed({ status: "payment_failed", stripeInvoiceId: "in_existing", withLineItem: true });
+    await seed({ status: "payment_failed", stripeInvoiceId: "in_existing" });
     const { calls, deps } = stripeDeps(
       { id: "in_existing", status: "open" },
       { checkGuard: async () => ({ billingEligible: false }) },
@@ -652,42 +606,11 @@ describe("the brake stops the sweep already in flight", () => {
 });
 
 describe("an aborted sweep is visible, and stops exactly where it should", () => {
-  // The sweep aborts when it cannot read the billing gate, but that must not stop the new-period billing after it.
-
   /** The stranded invoice plus a second account with an unbilled matured recovery. */
   async function seedStrandedPlusBillable() {
-    const db = await seed();
-    await db.insert(schema.accounts).values({
-      id: "acc_newperiod",
-      name: "New Period Co",
-      createdAt: PERIOD_START,
-      platformStripeCustomerId: null,
-      billingExempt: false,
-    });
-    await db.insert(schema.failedPayments).values({
-      id: "fp_np",
-      accountId: "acc_newperiod",
-      stripeEventId: "evt_np",
-      stripeInvoiceId: "in_merchant_np",
-      stripeCustomerId: "cus_np",
-      customerEmail: "np@example.com",
-      amountCents: 5_000,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "recovered",
-      detectedAt: PERIOD_START,
-    });
-    await db.insert(schema.recoveredPayments).values({
-      id: "rec_np",
-      accountId: "acc_newperiod",
-      failedPaymentId: "fp_np",
-      recoveredAt: PERIOD_START,
-      amountCents: 5_000,
-      currency: "usd",
-      recoveryMethod: "foxhound_retry",
-      attributionKind: "foxhound_retry",
-    });
-    return db;
+    await seed();
+    addAccount(sqlite, { id: "acc_newperiod" });
+    await addRecovery("np", "acc_newperiod", 5_000);
   }
 
   /** Eligible at the loop level, unreadable at the pre-charge read. */
@@ -722,7 +645,6 @@ describe("an aborted sweep is visible, and stops exactly where it should", () =>
     expect(sweep.status).toBe("aborted");
     expect(sweep.abortReason).toMatch(/billing guard unreadable/);
     expect(sweep.abortReason).toMatch(/d1 unavailable/);
-    // It got as far as the pre-charge read and no further.
     expect(guard.calls()).toBe(2);
     expect(created).toEqual([]);
   });
