@@ -149,7 +149,7 @@ async function stepsIfStarted(db: Db, payments: HeldPayment[], now: Date) {
     plan.push({
       id: step.id,
       stepType: step.stepType,
-      at: new Date((first < now.getTime() ? start : first) + offset),
+      at: new Date(Math.max(first, start) + offset),
     });
     plans.set(step.failedPaymentId, plan);
   }

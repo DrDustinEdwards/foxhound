@@ -86,8 +86,8 @@ export async function approveAndSubmit(
     return { status: "error", message: "This dispute has already been submitted." };
   }
   const submitter = pending === "resume" ? await deps.submitterAtStripe() : null;
+  // The approval stays until Stripe's webhook says so too, so every try until then reads Stripe first.
   if (submitter === "elsewhere") {
-    await deps.releaseApproval();
     return { status: "error", message: "A response was already submitted in Stripe." };
   }
   if (!submitter) {

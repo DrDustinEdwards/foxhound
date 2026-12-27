@@ -20,6 +20,7 @@ const stripe = vi.hoisted(() => ({
   charges: [] as { payment_method: string; payment_method_details: unknown }[],
   paid: [] as { invoiceId: string; params: unknown; key: string }[],
   payError: null as unknown,
+  whilePaying: null as (() => Promise<void>) | null,
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -62,6 +63,7 @@ vi.mock("~/lib/stripe/client", () => ({
       retrieve: async (id: string) => ({ id, ...stripe.invoice }),
       pay: async (invoiceId: string, params: unknown, opts: { idempotencyKey: string }) => {
         stripe.paid.push({ invoiceId, params, key: opts.idempotencyKey });
+        await stripe.whilePaying?.();
         if (stripe.payError) throw stripe.payError;
         return { status: "paid" };
       },
@@ -243,6 +245,21 @@ describe("exactly once", () => {
       send(defaultCardChanged("evt_2")),
     ]);
     await chargeNewCard({} as Env, ACCOUNT, change, "fp_1");
+    expect(stripe.paid).toHaveLength(1);
+  });
+
+  it("a card replaced while its charge is at Stripe still has that charge recorded", async () => {
+    const db = await seed();
+    stripe.whilePaying = async () => {
+      stripe.whilePaying = null;
+      stripe.cards.pm_newer = { ...NEW, fingerprint: "newer" };
+      const change = { customerId: CUSTOMER, paymentMethodId: "pm_newer", subscriptionId: null };
+      stripe.invoice.status = "paid";
+      await chargeNewCard({} as Env, ACCOUNT, change, "fp_1");
+    };
+    await send(defaultCardChanged());
+    const steps = await db.select().from(schema.recoverySteps);
+    expect(steps.find((s) => s.paymentMethodId === "pm_new")!.result).toBe("retry_succeeded");
     expect(stripe.paid).toHaveLength(1);
   });
 
@@ -438,9 +455,15 @@ describe("the recovery switch covers charges", () => {
     const again = defaultCardChanged("evt_2");
     Object.assign(again.data.object, { invoice_settings: { default_payment_method: "pm_newer" } });
     await send(again);
-    expect((await db.select().from(schema.recoverySteps))[0].paymentMethodId).toBe("pm_newer");
-    expect(await db.$count(schema.recoverySteps)).toBe(1);
-    expect(await result(db)).toBeNull();
+    const waiting = async () =>
+      (await db.select().from(schema.recoverySteps))
+        .filter((s) => s.result === null)
+        .map((s) => s.paymentMethodId);
+    expect(await waiting()).toEqual(["pm_newer"]);
+    // The first card once more.
+    stripe.customerDefault = "pm_new";
+    await send(defaultCardChanged("evt_3"));
+    expect(await waiting()).toEqual(["pm_new"]);
     expect(stripe.paid).toEqual([]);
   });
 

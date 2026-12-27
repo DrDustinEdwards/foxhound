@@ -12,6 +12,7 @@ import {
 import { invoiceChargeMethodId } from "~/lib/engine/card-change";
 import { KIND_INVOICE } from "~/lib/recovery/payment-kind";
 import { RETRY_NEW_CARD } from "~/lib/recovery/schedule";
+import { STEP_CANCELLED } from "~/lib/recovery/step-state";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
@@ -115,9 +116,11 @@ export async function chargeNewCard(
         if (!method) continue;
         const stepId = await newCardStepId(payment.id, method);
         const [, made] = await db.batch([
-          // The customer replaced a card still waiting to be charged: only the newest is.
+          // The customer replaced a card still waiting to be charged: only the newest is. The row stays, because its
+          // charge may be at Stripe now and its result is written over this one.
           db
-            .delete(recoverySteps)
+            .update(recoverySteps)
+            .set({ result: STEP_CANCELLED })
             .where(
               and(
                 eq(recoverySteps.failedPaymentId, payment.id),
@@ -136,7 +139,15 @@ export async function chargeNewCard(
               scheduledAt: now,
               paymentMethodId: method.id,
             })
-            .onConflictDoNothing()
+            // A card saved again after another replaced it.
+            .onConflictDoUpdate({
+              target: recoverySteps.id,
+              set: { result: null, scheduledAt: now },
+              setWhere: and(
+                isNull(recoverySteps.executedAt),
+                eq(recoverySteps.result, STEP_CANCELLED),
+              ),
+            })
             .returning({ id: recoverySteps.id }),
         ]);
         // Another run made this step and owns its charge.

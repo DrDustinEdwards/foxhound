@@ -155,7 +155,7 @@ describe("approveAndSubmit", () => {
   it("a resumed approval the merchant submitted in Stripe meanwhile is never marked as Foxhound's", async () => {
     const { calls, deps } = harness({ pending: "resume", submitter: "elsewhere" });
     expect((await approveAndSubmit(deps)).status).toBe("error");
-    expect(calls).toEqual(["pending", "stripe_read", "release"]);
+    expect(calls).toEqual(["pending", "stripe_read"]);
   });
 
   it("a resumed approval Stripe does not hold yet is submitted again", async () => {

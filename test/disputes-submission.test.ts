@@ -1,8 +1,14 @@
 import type Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 
+const reached = vi.hoisted(() => ({ dispute: {} as object }));
+vi.mock("~/lib/stripe/connection-client", () => ({
+  reachConnection: async () => ({ disputes: { retrieve: async () => reached.dispute } }),
+}));
+
 import {
   buildStripeEvidencePayload,
+  disputeSubmitterAtStripe,
   submitDisputeEvidenceWithClient,
 } from "~/lib/disputes/submission";
 
@@ -29,6 +35,16 @@ describe("buildStripeEvidencePayload", () => {
         "Summary.\n\nEmails sent to the customer about this payment:\nEmail (day 1) sent 2026-07-01\n\nSubscription:\nSubscription sub_1 status active.",
     });
   });
+});
+
+it("knows a response Foxhound submitted from one the merchant made in Stripe", async () => {
+  const submitter = (submission_count: number, metadata: object) => {
+    reached.dispute = { evidence_details: { submission_count }, metadata };
+    return disputeSubmitterAtStripe({} as Env, { stripeDisputeId: "dp", connection: {} as never });
+  };
+  expect(await submitter(1, { submitted_by: "foxhound" })).toBe("foxhound");
+  expect(await submitter(1, { order: "7" })).toBe("elsewhere");
+  expect(await submitter(0, {})).toBeNull();
 });
 
 describe("submitDisputeEvidenceWithClient", () => {

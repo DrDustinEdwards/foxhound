@@ -180,12 +180,18 @@ describe("turning recovery on for the first time", () => {
         "INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, scheduled_at, payment_method_id) VALUES ('card', 'old', 'a', 'retry_new_card', ?, 'pm')",
       )
       .run(day(-1));
+    stripeStatus.in_old = "open";
+    sqlite.exec(
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, livemode, connected_at, created_at) VALUES ('c', 'a', 'acct', 'enc', 1, 1, 1, 1); UPDATE failed_payments SET stripe_connection_id = 'c'",
+    );
+    const { firstEmailAt } = await readStartCheck(env, db, "a", NOW);
     await turn(true);
     // The plan follows four hours later, so a declined card is not charged again at once.
     expect(await due()).toEqual(["card"]);
     const start = NOW.getTime() + 4 * HOUR_MS;
     const plan = steps("old").filter((s) => s.type !== "retry_new_card");
     expect([plan[0].at, plan[1].at]).toEqual([start, start + before[1].at - before[0].at]);
+    expect(firstEmailAt!.getTime()).toBe(plan.find((s) => s.type.startsWith("email"))!.at);
   });
 
   it("happens once: off and on again moves nothing, and steps due while off are not held", async () => {

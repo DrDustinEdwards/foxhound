@@ -12,6 +12,7 @@ import {
   MANUAL_ATTRIBUTION_KIND,
 } from "~/lib/constants";
 import { buildRecoveryBatch } from "./record-recovery";
+import { STEP_CANCELLED } from "./step-state";
 
 export interface SaveNoteInput {
   accountId: string;
@@ -116,7 +117,7 @@ export function buildMarkRecoveredBatch(db: Db, input: MarkRecoveredInput): Mone
     }),
     db
       .update(recoverySteps)
-      .set({ result: "cancelled" })
+      .set({ result: STEP_CANCELLED })
       .where(
         and(
           eq(recoverySteps.failedPaymentId, input.failedPaymentId),

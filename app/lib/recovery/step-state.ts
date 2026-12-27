@@ -93,6 +93,8 @@ export const EMAIL_SKIPPED_ACCOUNT_LIMIT = "email_skipped_account_limit";
 export const EMAIL_SKIPPED_BILL_OVERDUE = "email_skipped_bill_overdue";
 /** The payment was already too old to chase when recovery was first turned on (settings/start-recovery.server.ts). */
 export const SKIPPED_TOO_OLD = "skipped_too_old";
+/** The recovery was canceled, or a newer card replaced the one this step charges. */
+export const STEP_CANCELLED = "cancelled";
 export const NOT_STARTED_RESULTS: string[] = [
   EMAIL_SKIPPED_BLOCKED,
   EMAIL_SKIPPED_FRAUD_DECLINE,
@@ -106,7 +108,7 @@ export const NOT_STARTED_RESULTS: string[] = [
  *  because the account's customer emails are off (every test account's are) or because of a one-time payment guard.
  *  No count of emails sent includes one. */
 export const NO_EFFECT_RESULTS: string[] = [
-  "cancelled",
+  STEP_CANCELLED,
   "email_failed",
   EMAIL_COVERED,
   EMAIL_SKIPPED_SENDS_OFF,

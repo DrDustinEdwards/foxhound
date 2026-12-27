@@ -364,6 +364,12 @@ describe("+ Add a business", () => {
     // Back from Stripe, and Connect again: the business just made, not a second one.
     await run("action", { intent: "add-account", name: "Globex" });
     expect(await listMemberships(db, USER)).toHaveLength(2);
+    // Once that one is canceled, a new one is made.
+    const madeAccounts = () => sqlite.prepare("SELECT count(*) FROM accounts").pluck().get();
+    const made = madeAccounts() as number;
+    sqlite.exec("UPDATE accounts SET cancelled_at = 1 WHERE name = 'Globex'");
+    await run("action", { intent: "add-account", name: "Globex" });
+    expect(madeAccounts()).toBe(made + 1);
     const refused = (await run("action", { intent: "add-account", name: " " })) as {
       init: { status: number };
     };

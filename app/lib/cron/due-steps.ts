@@ -146,7 +146,7 @@ export function buildSequenceRestart(db: Db, matches: SQL, now: Date) {
         eq(recoverySteps.failedPaymentId, held.failedPaymentId),
         stepPendingCondition(),
         isNull(card),
-        lt(held.firstAt, now.getTime()),
+        lt(held.firstAt, held.startMs),
       ),
     );
 }
