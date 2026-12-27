@@ -5,6 +5,7 @@ import { Link } from "capsomer/react/link";
 
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { organizationJsonLd } from "~/lib/seo/jsonld";
+import { BUSINESS_PHONE, BUSINESS_PHONE_HREF } from "@dustinedwards/site-runtime/business";
 import { SUPPORT_EMAIL } from "~/lib/constants";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
@@ -51,6 +52,9 @@ export default function ContactPage() {
                 {SUPPORT_EMAIL}
               </data>
             </div>
+            <p className="fh-contact-address fh-text">
+              <a href={BUSINESS_PHONE_HREF}>{BUSINESS_PHONE}</a>
+            </p>
             <p>We answer within 24 hours on business days.</p>
           </div>
           <div className="cap-stack" data-gap="6">
