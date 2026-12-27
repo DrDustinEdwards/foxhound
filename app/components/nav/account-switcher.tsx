@@ -1,6 +1,6 @@
 import type { HeaderSwitcher } from "capsomer/react/site-header";
 
-import { ADD_ACCOUNT_PATH, pageAfterSwitch } from "~/lib/nav/paths";
+import { ADD_ACCOUNT_PATH } from "~/lib/nav/paths";
 
 // Which account you are acting as: a square tile is the business you are in, a circle is you.
 
@@ -46,7 +46,7 @@ export const DEMO_ACCOUNT_SWITCH_URL = "/api/demo/switch-account";
 
 let switching = false;
 
-/** The switch posts the action, then a HARD navigation: every loader on the page resolved through the old marker, so a soft navigation would leave stale account data on screen. `assign()` because the react-hooks/immutability rule rejects assigning location.href. */
+/** The switch posts the action, then a HARD navigation: every loader on the page resolved through the old marker, so a soft navigation would leave stale account data on screen. The answer names the page to land on (safeReturnPath). `assign()` because the react-hooks/immutability rule rejects assigning location.href. */
 async function switchAccount(
   accountId: string,
   switchAccountUrl = ACCOUNT_SWITCH_URL,
@@ -54,6 +54,7 @@ async function switchAccount(
   // One switch at a time: a second click before the reload would race two POSTs for the session marker.
   if (switching) return;
   switching = true;
+  let page: string;
   try {
     const res = await fetch(switchAccountUrl, {
       method: "POST",
@@ -61,12 +62,13 @@ async function switchAccount(
       body: JSON.stringify({ accountId }),
     });
     if (!res.ok) throw new Error(String(res.status));
+    page = await res.text();
   } catch {
     switching = false;
     window.alert("Could not switch account. Reload the page and try again.");
     return;
   }
-  window.location.assign(pageAfterSwitch(window.location));
+  window.location.assign(page);
 }
 
 function Tile({ initial }: { initial: string }) {

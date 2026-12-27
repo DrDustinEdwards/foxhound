@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { findByFile, ROUTES, routePaths } from "./helpers/route-paths";
 import { addAccount, addConnection } from "./helpers/seed";
 
 // Multi-account: the switch action, its membership check, and the switcher.
@@ -106,6 +107,8 @@ const fakeContext = {
   },
 } as unknown as Parameters<typeof action>[0]["context"];
 
+const ORIGIN = "https://foxhoundapp.test";
+
 function request(opts: {
   method?: string;
   accountId?: string;
@@ -128,7 +131,7 @@ function request(opts: {
       body = form;
     }
   }
-  return new Request("https://foxhoundapp.test/api/account/switch", {
+  return new Request(`${ORIGIN}/api/account/switch`, {
     method: opts.method ?? "POST",
     headers,
     body,
@@ -191,17 +194,18 @@ describe("the switch action", () => {
     expect(markerOf("sess_1")).toBeNull();
   });
 
-  it("accepts a JSON body too, and answers a fetch with 204 instead of a redirect", async () => {
+  it("accepts a JSON body too, and answers a fetch with the page to land on instead of a redirect", async () => {
     seedTwoAccounts();
     signIn("sess_1");
-    const res = await run({ accountId: "acct_b", json: true });
-    expect(res.status).toBe(204);
+    const res = await run({ accountId: "acct_b", json: true, referer: `${ORIGIN}/disputes/a1` });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("/disputes/dashboard");
     expect(markerOf("sess_1")).toBe("acct_b");
   });
 });
 
-describe("safeReturnPath refuses an off-origin referer", () => {
-  const SELF = "https://foxhoundapp.test/api/account/switch";
+describe("safeReturnPath", () => {
+  const SELF = `${ORIGIN}/api/account/switch`;
 
   it("keeps a same-origin path with its query and hash, and sends everything else to /", () => {
     expect(safeReturnPath("https://foxhoundapp.test/billing?tab=invoices#x", SELF)).toBe(
@@ -212,6 +216,18 @@ describe("safeReturnPath refuses an off-origin referer", () => {
     expect(safeReturnPath(null, SELF)).toBe("/");
     expect(safeReturnPath("not a url", SELF)).toBe("/");
     expect(safeReturnPath(SELF, SELF)).toBe("/");
+  });
+
+  it("leaves every page about one record for a list, and stays on a list", () => {
+    const pages = [...routePaths([findByFile(ROUTES, "./layouts/app-shell.tsx")!])];
+    const records = pages.filter((p) => p.endsWith("/:id"));
+    const after = (path: string) => safeReturnPath(ORIGIN + path, SELF);
+    expect(records).toHaveLength(5);
+    for (const record of records)
+      expect(pages, record).toContain(after(record.replace(":id", "a1?tab=2")));
+    expect(after("/disputes/a1")).toBe("/disputes/dashboard");
+    expect(after("/disputes/dashboard?page=2")).toBe("/disputes/dashboard?page=2");
+    expect(after("/recovery/payments?status=open")).toBe("/recovery/payments?status=open");
   });
 });
 
