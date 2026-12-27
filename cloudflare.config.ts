@@ -71,8 +71,10 @@ export default defineConfig({
       TURNSTILE_SITE_KEY: bindings.text("0x4AAAAAAFsFHhwjNpVpV-tg"),
       // /health's `sha`. Empty for a local build.
       DEPLOY_SHA: bindings.text(process.env.GITHUB_SHA ?? ""),
-      // Empty until the Chrome Web Store has the extension; the dispute page then has no "Capture evidence".
-      CAPTURE_EXTENSION_ID: bindings.text(process.env.CAPTURE_EXTENSION_ID ?? ""),
+      // The extension in the Chrome Web Store; a local build (extension/README.md) has its own id.
+      CAPTURE_EXTENSION_ID: bindings.text(
+        process.env.CAPTURE_EXTENSION_ID ?? "bhinlaiepojpnpdiloobgilmcmifiikj",
+      ),
       DB: bindings.d1({
         name: "foxhound",
         id: "3ad240ed-de30-4684-a181-1da33ea08b65",
