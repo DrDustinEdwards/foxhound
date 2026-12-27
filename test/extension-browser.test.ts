@@ -84,8 +84,20 @@ afterAll(async () => {
   rmSync(out, { recursive: true, force: true });
 });
 
-/** Clicks the toolbar icon on `page` and waits for its picture to reach the panel. */
-async function capture(page: Page, panel: Page, shows = "What this shows") {
+/** How many pictures the extension holds. */
+const pictures = (panel: Page) =>
+  panel.evaluate(async () => {
+    const open = indexedDB.open("foxhound-evidence");
+    await new Promise((done) => (open.onsuccess = done));
+    const count = open.result.transaction("captures").objectStore("captures").count();
+    await new Promise((done) => (count.onsuccess = done));
+    open.result.close();
+    return count.result;
+  });
+
+/** Clicks the toolbar icon on `page` and waits for what the panel then shows: its picture, or `notice`. */
+async function capture(page: Page, panel: Page, shows = "What this shows", notice = false) {
+  const before = await pictures(panel);
   await page.bringToFront();
   const { targetInfos } = await cdp.send("Target.getTargets", { filter: [{ type: "tab" }] });
   const tab = targetInfos.find((t) => t.url === page.url());
@@ -93,6 +105,8 @@ async function capture(page: Page, panel: Page, shows = "What this shows") {
     "Extensions.triggerAction" as never,
     { id: EXTENSION, targetId: tab!.targetId } as never,
   );
+  // An earlier picture may show the same words, and leaving the page would stop this one.
+  if (!notice) await expect.poll(() => pictures(panel), SLOWEST).toBe(before + 1);
   await panel.getByText(shows, { exact: true }).waitFor();
   await panel.bringToFront();
 }
@@ -102,6 +116,10 @@ async function discard(panel: Page) {
   await panel.getByRole("button", { name: "Discard" }).click();
   await panel.getByLabel("What this shows").waitFor({ state: "detached" });
 }
+
+/** The dispute open in the panel. */
+const chosen = (panel: Page) =>
+  panel.getByLabel("Dispute", { exact: true }).locator("option:checked").textContent();
 
 async function openPanel(): Promise<Page> {
   const panel = await context.newPage();
@@ -127,10 +145,11 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   await dispute.goto(`${origin}/disputes/d1`);
   await dispute.getByRole("button").click();
   const panel = await openPanel();
+  await expect.poll(() => chosen(panel), SLOWEST).toBe("Hannah Cole");
   // The notice about a page Chrome does not allow goes once the merchant moves on.
   const settings = await context.newPage();
   await settings.goto("chrome://version");
-  await capture(settings, panel, "Chrome does not allow a picture of this page.");
+  await capture(settings, panel, "Chrome does not allow a picture of this page.", true);
   await dispute.getByRole("button").click();
   await panel.getByRole("alert").waitFor({ state: "detached" });
   const policy = await context.newPage();
@@ -176,6 +195,7 @@ it("asks for another click on a page that shows nothing yet", async () => {
     loading,
     panel,
     "This page is still loading. Once you can see it, click the Foxhound icon again.",
+    true,
   );
   expect(await shown(panel, "What this shows")).toBe(0);
   await loading.waitForLoadState();
@@ -243,6 +263,7 @@ it("opens the dispute again when its page is closed, and shows why a file was re
   // A page that never answers: the merchant can take the files back.
   const silent = await context.newPage();
   await silent.goto(`${origin}/disputes/d1?silent`);
+  await expect.poll(() => shown(panel, "In Foxhound"), SLOWEST).toBe(0);
   await panel.bringToFront();
   await panel.getByRole("button", { name: "Add to dispute" }).click();
   await expect.poll(async () => (await received(silent)).length, SLOWEST).toBe(2);
@@ -321,10 +342,12 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   await panel.getByRole("button", { name: "Add a Stripe dispute" }).click();
   await panel.getByLabel("Customer or amount").fill("Ada");
   await panel.getByRole("button", { name: "Add dispute" }).click();
+  await expect.poll(() => chosen(panel), SLOWEST).toBe("Ada");
   await panel.getByRole("heading", { name: "Refund policy" }).waitFor();
 
   // With no dispute open, a page is for none until the merchant says which.
   await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Choose one" });
+  await expect.poll(() => chosen(panel), SLOWEST).toBe("Choose one");
   await capture(policy, panel, "Which dispute is this page for?");
   await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Ada" });
   await panel.getByLabel("What this shows").selectOption("customer_communication");
