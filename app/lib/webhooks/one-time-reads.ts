@@ -134,7 +134,7 @@ export async function readOneTimeFailure(
 interface OneTimePayment {
   /** The payment pays an invoice, so it is not a one-time payment at all. */
   paysInvoice: boolean;
-  /** When true it is not a one-time payment at all. */
+  /** The payer's email from the paying charge's billing details, null when it has none. */
   email: string | null;
   chargeFee: RecoveredChargeFee | null;
 }
