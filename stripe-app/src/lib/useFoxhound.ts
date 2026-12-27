@@ -24,11 +24,13 @@ export const WAIT_POLL_LIMIT_MS = 15 * 60_000;
 
 /** The account's link status, with the check a person asks for and the way to confirm: approveUrl opens
  *  foxhoundapp.com for the person who asked to approve, and when the Dashboard brings them back with the answer
- *  (oauthContext) the link is confirmed by itself. A refused confirm leaves the last status and reports why in
+ *  (oauthContext) the link is confirmed by itself. On a linked account the same round trip says which Stripe user an
+ *  owner is, so they can approve disputes here. A refused confirm leaves the last status and reports why in
  *  confirmError. */
 export function useFoxhound(context: ExtensionContextValue) {
   const [state, setState] = useState<FoxhoundState>({ kind: "loading" });
   const [confirming, setConfirming] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [confirmError, setConfirmError] = useState<FoxhoundError | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkedEmpty, setCheckedEmpty] = useState(false);
@@ -90,6 +92,7 @@ export function useFoxhound(context: ExtensionContextValue) {
       setConfirmError(null);
       try {
         setState({ kind: "ready", status: await confirmLink(latest.current, proof) });
+        setConfirmed(true);
       } catch (err) {
         setConfirmError(asError(err));
         await refresh();
@@ -124,6 +127,7 @@ export function useFoxhound(context: ExtensionContextValue) {
     checkedEmpty,
     approveUrl,
     confirming,
+    confirmed,
     confirmError: confirmError ?? canceled,
   };
 }

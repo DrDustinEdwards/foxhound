@@ -22,10 +22,9 @@ const Onboarding = (context: ExtensionContextValue) => {
       error={state.kind === "failed" ? refusalMessage(state.error) : undefined}
       tasks={[
         {
-          title: "Sign in on foxhoundapp.com and approve the install",
+          title: "Sign in on foxhoundapp.com and approve Foxhound on Stripe",
           status: linked ? "complete" : "in-progress",
         },
-        { title: "Confirm the link here", status: linked ? "complete" : "not-started" },
       ]}
     >
       {null}

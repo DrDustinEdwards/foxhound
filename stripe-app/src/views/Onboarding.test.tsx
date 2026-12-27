@@ -36,13 +36,12 @@ describe("the onboarding view", () => {
     const loading = wrapper.find(OnboardingView)!;
     expect(loading.props.pending).toBe(true);
     expect(steps(loading)).toEqual([
-      ["Sign in on foxhoundapp.com and approve the install", "in-progress"],
-      ["Confirm the link here", "not-started"],
+      ["Sign in on foxhoundapp.com and approve Foxhound on Stripe", "in-progress"],
     ]);
     await settle(update);
     const done = wrapper.find(OnboardingView)!;
     expect(done.props.completed).toBe(true);
-    expect(steps(done).map(([, s]) => s)).toEqual(["complete", "complete"]);
+    expect(steps(done).map(([, s]) => s)).toEqual(["complete"]);
 
     mockBackend({ status: [{ body: unlinked("d@example.com") }], confirm: [{ body: linked }] });
     const back = render(<Onboarding {...backFromApproving({ code: "co_1", verifier: "ve_1" })} />);

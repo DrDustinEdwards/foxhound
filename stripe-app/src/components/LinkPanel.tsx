@@ -1,6 +1,6 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
 import { Banner, Box, Link, SignInView, Spinner } from "@stripe/ui-extension-sdk/ui";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 
 import type { PanelStatus } from "../../../app/lib/stripe-app/panel-types";
 import { BRAND_COLOR, FOXHOUND_ORIGIN, type FoxhoundError } from "../lib/foxhound";
@@ -10,8 +10,11 @@ import { useFoxhound } from "../lib/useFoxhound";
 type Unlinked = Extract<PanelStatus, { linked: false }>;
 type Linked = Extract<PanelStatus, { linked: true }>;
 
-export const OWNER_ONLY =
-  "Only the account's owner can approve, signed in to Stripe as the user who linked Foxhound.";
+const OWNER_ONLY = "Only an owner of the Foxhound account can approve.";
+
+/** Where a linked panel's Confirm sends an owner to say which Stripe user they are, or null until Stripe has made the
+ *  link's PKCE pair. LinkGate provides it, for a dispute's review deep inside a panel. */
+export const ApproveUrl = createContext<string | null>(null);
 
 /** What a refusal means to the person, in plain words. A request that is gone is made again from foxhoundapp.com's
  *  Connect page, never by signing in alone. */
@@ -22,7 +25,7 @@ export function refusalMessage(error: FoxhoundError): string {
     case "no_pending_link":
       return "That request has expired or was already used. Connect again on foxhoundapp.com to make a new one.";
     case "access_denied":
-      return "The link was canceled on foxhoundapp.com. Press Confirm to try again.";
+      return "That was canceled on foxhoundapp.com. Press Confirm to try again.";
     case "wrong_code":
       return "Foxhound couldn't check that approval. Press Confirm to approve again.";
     case "code_locked":
@@ -65,8 +68,8 @@ interface Props {
 }
 
 /** Linking, in the app, on Stripe's sign-in view (docs.stripe.com/stripe-apps/patterns/sign-in): sign in to Foxhound
- *  or sign up, which lands on Connect for this place, approve the app on Stripe there, which records a request, then
- *  confirm it here after seeing whose sign-in asked. Confirm opens foxhoundapp.com, where that sign-in approves, and
+ *  or sign up, which lands on Connect for this place, and approve the app on Stripe there, which links it. An install
+ *  that did not start on Connect only records a request, confirmed here after seeing whose sign-in asked. Confirm opens foxhoundapp.com, where that sign-in approves, and
  *  the Dashboard brings the answer back: it is what makes the person confirming the person who asked. */
 export function LinkSignIn({ context, status, link }: Props) {
   const { check, checking, checkedEmpty, approveUrl, confirming, confirmError } = link;
@@ -106,7 +109,7 @@ export function LinkSignIn({ context, status, link }: Props) {
   return (
     <SignInView
       {...brand}
-      description={`Link this Stripe account to Foxhound: sign in to Foxhound or create an account, press ${PLACES[place]} and approve Foxhound on Stripe, then come back here and press Confirm.${testData}`}
+      description={`Link this Stripe account to Foxhound: sign in to Foxhound or create an account, press ${PLACES[place]}, and approve Foxhound on Stripe.${testData}`}
       primaryAction={{
         label: "Sign in",
         href: `${FOXHOUND_ORIGIN}/login?next=${next}`,
@@ -126,8 +129,8 @@ export function LinkSignIn({ context, status, link }: Props) {
             {checking
               ? "Checking..."
               : checkedEmpty
-                ? `Foxhound hasn't received an approved install from this Stripe account yet. On foxhoundapp.com, press ${PLACES[place]} and approve it on Stripe; Confirm then appears here.`
-                : "Confirm appears here by itself once you've approved Foxhound on Stripe."}
+                ? `Foxhound hasn't received an approved install from this Stripe account yet. On foxhoundapp.com, press ${PLACES[place]} and approve it on Stripe.`
+                : "This updates by itself once you've approved Foxhound on Stripe."}
           </Box>
         </Box>
       }
@@ -150,7 +153,25 @@ export function LinkGate({
   if (state.kind === "loading") return frame(<Spinner />, null);
   if (state.kind === "failed")
     return frame(<Banner type="critical" title={refusalMessage(state.error)} />, null);
-  if (state.status.linked) return frame(linked(state.status), state.status);
+  if (state.status.linked) {
+    return frame(
+      <ApproveUrl.Provider value={link.approveUrl}>
+        {link.confirmError ? (
+          <Banner type="critical" title={refusalMessage(link.confirmError)} />
+        ) : link.confirming ? (
+          <Spinner />
+        ) : link.confirmed ? (
+          <Banner
+            type="default"
+            title="Confirmed"
+            description="An owner can now approve disputes here."
+          />
+        ) : null}
+        {linked(state.status)}
+      </ApproveUrl.Provider>,
+      state.status,
+    );
+  }
   // Stripe's sign-in view stands in for the view's own frame while the account is not linked.
   return <LinkSignIn context={context} status={state.status} link={link} />;
 }

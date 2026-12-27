@@ -12,7 +12,7 @@ import { getDb, stripeAppHeldInstalls } from "~/db";
 import { generateSecret } from "~/lib/auth/mcp-tokens";
 import { setHostCookie } from "~/lib/http/cookies";
 
-import { CLAIM_MAX_AGE_MS, type AppInstall } from "./link.server";
+import { CLAIM_MAX_AGE_MS, type AppInstall } from "./claims.server";
 
 const HELD_INSTALL_COOKIE = "__Host-fh_held_install";
 

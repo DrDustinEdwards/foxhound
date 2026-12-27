@@ -1,6 +1,6 @@
 import { createOAuthState } from "@stripe/ui-extension-sdk/oauth";
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
-import { Banner, ContextView } from "@stripe/ui-extension-sdk/ui";
+import { Banner, ContextView, Spinner } from "@stripe/ui-extension-sdk/ui";
 
 import {
   bannerWords,
@@ -9,6 +9,7 @@ import {
   linked,
   mockBackend,
   settle,
+  slot,
   summary,
   APPROVE_URL,
   backFromApproving,
@@ -55,7 +56,7 @@ describe("the home view", () => {
     const view = signInView(wrapper);
     // The mock Dashboard is in test mode, not a sandbox.
     expect(view.props.description).toBe(
-      "Link this Stripe account to Foxhound: sign in to Foxhound or create an account, press Connect Stripe test mode and approve Foxhound on Stripe, then come back here and press Confirm.",
+      "Link this Stripe account to Foxhound: sign in to Foxhound or create an account, press Connect Stripe test mode, and approve Foxhound on Stripe.",
     );
     expect(view.props.primaryAction).toEqual({
       label: "Sign in",
@@ -68,9 +69,7 @@ describe("the home view", () => {
       href: `https://foxhoundapp.com/signup?next=${encodeURIComponent("/connect?place=test")}`,
       target: "_blank",
     });
-    expect(foot.text).toContain(
-      "Confirm appears here by itself once you've approved Foxhound on Stripe.",
-    );
+    expect(foot.text).toContain("This updates by itself once you've approved Foxhound on Stripe.");
   });
 
   it("names the button for the place the Dashboard is in: live mode, test mode or a sandbox", async () => {
@@ -88,11 +87,11 @@ describe("the home view", () => {
       return signInView(wrapper).props;
     };
     const live = await place("live", false);
-    expect(live.description).toContain("press Connect Stripe and approve");
+    expect(live.description).toContain("press Connect Stripe, and approve");
     expect(live.description).not.toContain("test data");
     expect(live.primaryAction!.href).toContain(encodeURIComponent("/connect?place=live"));
     const sandbox = await place("test", true);
-    expect(sandbox.description).toContain("press Connect a Stripe sandbox and approve");
+    expect(sandbox.description).toContain("press Connect a Stripe sandbox, and approve");
     expect(sandbox.description).toContain("This is test data");
     expect(sandbox.primaryAction!.href).toContain(encodeURIComponent("/connect?place=sandbox"));
   });
@@ -245,6 +244,37 @@ describe("the home view", () => {
     expect(view).toContainText("$99.00");
     expect(view).toContainText("1 payment in recovery");
     expect(view).toContainText("2 due within 48 hours");
+  });
+
+  it("says when recovery is off, with the way to set it up", async () => {
+    const { wrapper } = await shown({
+      status: [{ body: linked }],
+      summary: [{ body: { ...summary, recoveryOff: true } }],
+    });
+    const banner = wrapper.find(Banner)!;
+    expect(bannerWords(banner)).toBe(
+      "Recovery is off No customer is emailed and no card is retried.",
+    );
+    expect(slot(banner.props.actions).find("Link")!.props.href).toBe(
+      "https://foxhoundapp.com/open?account=acc_1&to=%2Fsetup",
+    );
+  });
+
+  it("tells an owner back from confirming on a linked account that they can approve, or why not", async () => {
+    const back = async (confirm: { status?: number; body: unknown }) => {
+      const calls = mockBackend({
+        status: [{ body: linked }, { body: linked }],
+        confirm: [confirm],
+        summary: [{ body: summary }],
+      });
+      const view = render(<Home {...backFromApproving({ code: "co_1", verifier: "ve_1" })} />);
+      expect(view.wrapper.find(Spinner)).not.toBeNull();
+      await settle(view.update);
+      expect(calls.filter((c) => c.path === "confirm")).toHaveLength(1);
+      return bannerWords(view.wrapper.find(Banner));
+    };
+    expect(await back({ body: linked })).toContain("An owner can now approve disputes here.");
+    expect(await back({ status: 409, body: { error: "wrong_code" } })).toContain("approve again");
   });
 
   it("says when there is nothing yet, and when the figures cannot be had", async () => {

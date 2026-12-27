@@ -49,9 +49,10 @@ vi.mock("~/lib/disputes/owner-approval.server", () => ({
 const { stripeAppReply: reply, signedPayload } = await import("~/lib/stripe-app/api.server");
 const stripeAppReply = (request: Request, env: Env, pathname: string) =>
   reply(request, env, pathname, (work) => void work);
-const { issueClaimCode, requestLink } = await import("~/lib/stripe-app/link.server");
+const { issueClaimCode } = await import("~/lib/stripe-app/claims.server");
+const { requestLink, requestOwnerClaim } = await import("~/lib/stripe-app/link.server");
 const schema = await import("~/db/schema");
-const { user } = await import("~/db");
+const { session, user } = await import("~/db");
 
 const SECRET = "absec_test_secret";
 const env = {
@@ -280,6 +281,7 @@ describe("/api/stripe-app/*", () => {
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await res.json()).toEqual({
       livemode: true,
+      recoveryOff: true,
       recoveredThisMonth: [{ currency: "eur", cents: 1_000 }],
       recoveryRatePct: 50,
       atRisk: [{ currency: "usd", cents: 4_200 }],
@@ -288,6 +290,9 @@ describe("/api/stripe-app/*", () => {
       disputesDueSoonCount: 0,
       disputesDueSoonHours: 48,
     });
+
+    await db.update(schema.accounts).set({ liveSendsEnabled: true });
+    expect(await (await ask("summary", {})).json()).toMatchObject({ recoveryOff: false });
 
     const test = { ...caller, livemode: false };
     const unlinked = await stripeAppReply(
@@ -433,6 +438,29 @@ describe("reviewing and approving a dispute in Stripe", () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "not_owner" });
     expect(harness.approvals).toEqual([]);
+  });
+
+  it("lets an owner linked in one trip approve, once they confirm which Stripe user they are", async () => {
+    await seedDispute(null);
+    expect((await ask("approve", { dispute_id: "d_1" })).status).toBe(403);
+    const install = { stripeAccountId: "acct_m", livemode: true };
+    const verifier = "v".repeat(43);
+    const at = new Date();
+    await (harness.db as ReturnType<typeof createInMemoryDb>["db"]).insert(session).values({
+      id: "s_1",
+      userId: "u_1",
+      token: "t_1",
+      expiresAt: new Date(at.getTime() + 3_600_000),
+      createdAt: at,
+      updatedAt: at,
+    });
+    expect(await requestOwnerClaim(env, install, { userId: "u_1", sessionId: "s_1" })).toBe(true);
+    const code = await issueClaimCode(env, install, "u_1", base64url(await sha256(verifier)));
+    const confirmed = await ask("confirm", { code: code!, verifier });
+    expect(await confirmed.json()).toMatchObject({ linked: true, accountId: "acc_1" });
+    // Its history was read when it was linked.
+    expect(harness.backfills).not.toContainEqual({ stripeUserId: "acct_m", livemode: true });
+    expect((await ask("approve", { dispute_id: "d_1" })).status).toBe(200);
   });
 
   it("refuses a malformed id, another account's dispute, and an unlinked account", async () => {

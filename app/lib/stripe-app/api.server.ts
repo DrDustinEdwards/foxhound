@@ -14,15 +14,11 @@ import { DISPUTE_URGENT_HOURS } from "~/lib/dashboard/console";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { readHistory } from "~/lib/webhooks/missed-events.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
+import { readRecoverySwitch } from "~/lib/settings/queries.server";
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 
-import {
-  type ClaimProof,
-  confirmLink,
-  owningCaller,
-  pendingClaim,
-  type AppInstall,
-} from "./link.server";
+import { pendingClaim, type AppInstall, type ClaimProof } from "./claims.server";
+import { confirmLink, owningCaller } from "./link.server";
 import {
   customerPanel,
   disputeReview,
@@ -124,7 +120,7 @@ async function status(env: Env, caller: StripeAppCaller): Promise<Response> {
     return reply({
       linked: false,
       livemode: caller.livemode,
-      pendingEmail: claim?.email ?? null,
+      pendingEmail: claim?.stripeToken ? claim.email : null,
     } satisfies PanelStatus);
   }
   const [account] = await getDb(env)
@@ -165,6 +161,7 @@ function claimProof(body: unknown): ClaimProof {
  *  approving at /stripe-app/authorize. Only this signed call attaches a Stripe account, so a forwarded link alone
  *  never can. */
 async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: Defer) {
+  const before = await resolveConnection(env, caller.stripeAccountId, caller.livemode);
   const result = await confirmLink(env, installOf(caller), {
     stripeUserId: caller.userId,
     accountName: accountName(body),
@@ -173,6 +170,8 @@ async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: 
   if (!result) return refuse("no_pending_link", 409);
   if ("wrongCode" in result) return refuse(result.left > 0 ? "wrong_code" : "code_locked", 409);
   if (!result.ok) return refuse("link_refused", 409, result.plan.kind);
+  // An owner saying which Stripe user they are: the account's history was read when it was linked.
+  if (before) return status(env, caller);
   // The answer waits for the account's last 30 days of history, so the panels are not zeros, for at most
   // BACKFILL_WAIT_MS; a longer read finishes behind it, and the link stands whatever the read did.
   const history = readHistory(env, caller.stripeAccountId, caller.livemode, new Date());
@@ -191,9 +190,15 @@ async function linkedScope(env: Env, caller: StripeAppCaller): Promise<PanelScop
 async function summary(env: Env, caller: StripeAppCaller): Promise<Response> {
   const scope = await linkedScope(env, caller);
   if (scope instanceof Response) return scope;
+  const db = getDb(env);
+  const [figures, recovery] = await Promise.all([
+    summaryFigures(db, scope, Date.now()),
+    readRecoverySwitch(db, scope.accountId),
+  ]);
   return reply({
     livemode: caller.livemode,
-    ...(await summaryFigures(getDb(env), scope, Date.now())),
+    recoveryOff: recovery.off,
+    ...figures,
     disputesDueSoonHours: DISPUTE_URGENT_HOURS,
   } satisfies PanelSummary);
 }

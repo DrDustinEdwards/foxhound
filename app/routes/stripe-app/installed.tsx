@@ -37,7 +37,8 @@ import {
   takeHeldInstall,
 } from "~/lib/stripe-app/held-install.server";
 import { appOnboardingUrl } from "~/lib/stripe-app/install";
-import { linkNow, planLink, requestLink, type AppInstall } from "~/lib/stripe-app/link.server";
+import type { AppInstall } from "~/lib/stripe-app/claims.server";
+import { linkNow, planLink, requestLink } from "~/lib/stripe-app/link.server";
 import { exchangeAppCode, openTokens, sealTokens } from "~/lib/stripe-app/tokens.server";
 import { CONNECT_ACTION, type ConnectState, verifyConnectState } from "~/lib/stripe/connect-state";
 import { clearOAuthStateCookie, readOAuthStateCookie } from "~/lib/stripe/state-cookie";

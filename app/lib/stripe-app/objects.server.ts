@@ -92,7 +92,7 @@ export async function summaryFigures(
   db: Db,
   scope: PanelScope,
   nowMs: number,
-): Promise<Omit<PanelSummary, "livemode" | "disputesDueSoonHours">> {
+): Promise<Omit<PanelSummary, "livemode" | "recoveryOff" | "disputesDueSoonHours">> {
   const { accountId } = scope;
   const [failures, recoveredThisMonth, openDisputeCount, disputesDueSoonCount] = await Promise.all([
     db
