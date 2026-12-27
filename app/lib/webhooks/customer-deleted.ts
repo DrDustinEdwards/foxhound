@@ -41,15 +41,14 @@ import {
   writeOutcome,
 } from "./handler-context";
 
-// customer.deleted: the merchant deleted a customer in Stripe, which is how they erase a person. Everything Foxhound
-// was still going to send that person stops, and what it holds about them goes, in one batch; the stored Stripe events
-// about them follow a page at a time (deleted-customer-events.ts).
-//   - Kept: the payments, steps and recoveries themselves, by Stripe id, with their amounts, dates, results and clicks.
-//     They are the merchant's history and the evidence for Foxhound's fee, and name nobody.
-//   - Kept: an opt-out or bounce, which is what stops the address being written to again.
+// customer.deleted is how a merchant erases a person. Everything still to be sent to them stops and what is held about
+// them goes, in one batch; the stored Stripe events follow a page at a time (deleted-customer-events.ts).
+//   - Kept: payments, steps and recoveries by Stripe id, with amounts, dates, results and clicks. They are the
+//     merchant's history and the evidence for Foxhound's fee, and name nobody.
+//   - Kept: an opt-out or bounce, which stops the address being written to again.
 //   - Not touched: disputes and their evidence, which the merchant may still have to answer with.
 
-/** The merchant deleted this customer, so nothing about them may be written. */
+/** Nothing about a deleted customer may be written. */
 export async function isDeletedCustomer(
   env: Env,
   accountId: string,
@@ -68,7 +67,7 @@ export async function isDeletedCustomer(
   return row !== undefined;
 }
 
-/** The names and addresses Foxhound holds for the customer, which the rows keyed by neither id are found with. */
+/** Used to find the rows keyed by neither id. */
 async function knownIdentity(db: Db, accountId: string, customerId: string) {
   const of = <
     T extends typeof failedPayments | typeof winBackSequences | typeof expiringCardAlerts,
@@ -168,7 +167,6 @@ function buildCustomerErasure(
       .values({ accountId, stripeCustomerId: customerId, deletedAt: now })
       .onConflictDoNothing(),
 
-    // Stop.
     db
       .update(failedPayments)
       .set({ status: FAILED_PAYMENT_STATUS_CANCELLED, resolvedAt: now })
@@ -210,7 +208,6 @@ function buildCustomerErasure(
       })
       .where(and(sequencesOf, ne(winBackSequences.status, WINBACK_STATUS.REACTIVATED))),
 
-    // Erase.
     db.update(failedPayments).set(PAYER_COLUMNS_ERASED).where(paymentsOf),
     db
       .update(recoverySteps)

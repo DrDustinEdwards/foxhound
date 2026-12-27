@@ -217,7 +217,7 @@ const RESUMABLE = and(
 /**
  * Every paused merchant, uncapped: the group links on to /admin/merchants with
  * Capsomer's "All N", which counts the rows given, so they must all be given.
- * Bounded by the merchant count (SCHEMA.md target ~300).
+ * Bounded by the merchant count.
  */
 async function pausedMerchants(db: Db): Promise<PausedMerchant[]> {
   return db

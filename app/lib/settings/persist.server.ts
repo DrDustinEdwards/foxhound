@@ -3,13 +3,11 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "~/db";
 import { accounts, stripeConnections } from "~/db";
 
-// Settings writes are plain updates, not money writes (they gate no billing and claim no webhook), so
-// not through the money-write DO. Builders return the statement unexecuted, for the caller's batch.
+// Settings writes are not money writes, so they skip the money-write DO. Builders return unexecuted statements.
 //
-// SECURITY: a connectionId arrives from a client-POSTed field, so every connection write pins
-// account_id too (ownConnection): tenant isolation is DB-enforced, and a foreign id matches zero rows.
+// SECURITY: connectionId is client-POSTed, so every connection write pins account_id (ownConnection): a foreign
+// id matches zero rows.
 
-/** One connection, only when it is this account's. */
 export function ownConnection(accountId: string, connectionId: string) {
   return and(eq(stripeConnections.id, connectionId), eq(stripeConnections.accountId, accountId));
 }
@@ -52,7 +50,7 @@ export function buildFeatureSettingsUpdate(db: Db, accountId: string, input: Fea
         ? {}
         : {
             liveSendsEnabled: input.liveSendsEnabled,
-            // Stamped once, the first time it is on; turning it off stamps an account that was on before this column.
+            // Stamped once, the first time it is on; turning off stamps an account on since before this column.
             recoveryStartedAt: input.liveSendsEnabled
               ? sql`coalesce(${accounts.recoveryStartedAt}, ${Date.now()})`
               : sql`case when ${accounts.liveSendsEnabled} then coalesce(${accounts.recoveryStartedAt}, ${Date.now()}) else ${accounts.recoveryStartedAt} end`,
@@ -85,7 +83,7 @@ export function buildIntelligenceContextUpdate(
     .where(eq(accounts.id, accountId));
 }
 
-/** The general brand voice, which lives on the connection (one row per connected Stripe account). */
+/** The general voice lives on the connection, one row per connected Stripe account. */
 export function buildBrandVoiceUpdate(
   db: Db,
   accountId: string,
@@ -98,7 +96,6 @@ export function buildBrandVoiceUpdate(
     .where(ownConnection(accountId, connectionId));
 }
 
-/** Writes `brand_voice_samples` (the stored JSON, or NULL) and nothing else. */
 export function buildVoiceSamplesUpdate(
   db: Db,
   accountId: string,
@@ -112,15 +109,13 @@ export function buildVoiceSamplesUpdate(
 }
 
 interface SenderSettingsInput {
-  /** Null is a real state, not a gap: the From header falls back to the account's name and delivers. */
+  /** Null is real: the From header falls back to the account's name. */
   senderName: string | null;
-  /** `reply_to_email`. */
   replyToEmail?: string | null;
-  /** `update_page_url`. */
   updatePageUrl?: string | null;
 }
 
-/** Writes `sender_name`, and `reply_to_email` and `update_page_url` when the input carries them, and NOTHING ELSE. */
+/** Writes these columns and NOTHING ELSE. */
 export function buildSenderSettingsUpdate(
   db: Db,
   accountId: string,
@@ -145,7 +140,7 @@ interface CategoryVoicesInput {
   fraud: string | null;
 }
 
-/** Writes the FOUR per-category voice columns and nothing else; the general `brand_voice` is not touched. */
+/** The general `brand_voice` is not touched. */
 export function buildCategoryVoicesUpdate(
   db: Db,
   accountId: string,

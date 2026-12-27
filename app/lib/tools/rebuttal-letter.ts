@@ -1,6 +1,5 @@
-// Fill-in chargeback rebuttal letters. Every sentence is a template in the browser. This module
-// does not call the dispute drafter (app/lib/disputes/evidence.ts), which writes uncategorized_text
-// only from records Foxhound has already stored, and only after a person approves the submission.
+// Fill-in chargeback rebuttal letters from templates, not the dispute drafter (disputes/evidence.ts), which writes
+// only from stored records and submits only after a person approves.
 
 export const REBUTTAL_REASONS = [
   "fraudulent",
@@ -40,7 +39,7 @@ export const REBUTTAL_REASON_LABEL: Record<RebuttalReason, string> = {
   noncompliant: "Noncompliant",
 };
 
-/** A Stripe dispute evidence field. Files are uploads. Text fields are typed. */
+/** A Stripe dispute evidence field. */
 interface EvidenceHint {
   field: string;
   hint: string;
@@ -369,7 +368,7 @@ export function letterInputFromForm(data: FormData): LetterInput {
   };
 }
 
-/** The letter and the Stripe evidence fields for one dispute reason. Empty inputs stay as bracketed blanks. */
+/** Empty inputs stay as bracketed blanks. */
 export function rebuttalLetter(input: LetterInput): LetterResult {
   const reason = reasonOf(input.reason);
   const letter = [
@@ -384,7 +383,7 @@ export function rebuttalLetter(input: LetterInput): LetterResult {
   return { reason, letter, evidence };
 }
 
-/** Which extra inputs the form shows for a reason. The common fields are always shown. */
+/** The common fields are always shown. */
 export function extraFieldsFor(reason: string): (keyof LetterInput)[] {
   switch (reasonOf(reason)) {
     case "fraudulent":
@@ -425,14 +424,13 @@ const REASON_FIELDS = [
   "detail",
 ] as const satisfies readonly (keyof LetterInput)[];
 
-/** Extra inputs to blank when the dispute reason changes. The free-text field changes meaning, so it is always cleared. Hidden inputs are cleared too, or they would still be submitted. */
+/** The free-text field changes meaning with the reason, so it is always cleared. Hidden inputs are cleared too, or they would still be submitted. */
 export function fieldsClearedOnReasonChange(previous: string, next: string): (keyof LetterInput)[] {
   if (!previous || previous === next) return [];
   const keep = new Set<string>(extraFieldsFor(next));
   return REASON_FIELDS.filter((name) => name === "detail" || !keep.has(name));
 }
 
-/** The label on the free-text field. It changes with the reason, and the value is cleared when the reason changes. */
 export function detailLabel(reason: string): string {
   switch (reasonOf(reason)) {
     case "subscription_canceled":
@@ -450,7 +448,7 @@ export function detailLabel(reason: string): string {
   }
 }
 
-/** What goes beside an evidence field name: its hint, marked when the field takes a file. */
+/** Marked when the field takes a file. */
 export function evidenceHint(item: { kind: "text" | "file"; hint: string }): string {
   return item.kind === "file" ? `A file. ${item.hint}` : item.hint;
 }

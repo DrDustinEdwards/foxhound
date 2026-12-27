@@ -2,7 +2,6 @@
 // and a sandbox (docs.stripe.com/stripe-apps/handling-modes). Each link already carries client_id and redirect_uri
 // (/stripe-app/installed); only the CSRF state is added here.
 
-/** Where a merchant installs the app. */
 export const INSTALL_PLACES = ["live", "test", "sandbox"] as const;
 export type InstallPlace = (typeof INSTALL_PLACES)[number];
 
@@ -21,12 +20,12 @@ function installLink(env: Env, place: InstallPlace): string | undefined {
   return env.STRIPE_APP_SANDBOX_INSTALL_URL;
 }
 
-/** The places this environment has an install link for, in the order the page offers them. */
+/** In the order the page offers them. */
 export function installPlaces(env: Env): InstallPlace[] {
   return INSTALL_PLACES.filter((place) => Boolean(installLink(env, place)));
 }
 
-/** A place's link with this flow's state, or null when that link is not configured. */
+/** Null when that place's link is not configured. */
 export function buildAppInstallUrl(
   env: Env,
   state: string,

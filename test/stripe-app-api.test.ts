@@ -12,6 +12,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
+  shown: null as string | null,
   approvals: [] as { accountId: string; disputeId: string; approver: unknown }[],
   approval: { ok: true } as { ok: true } | { ok: false; error: string; status: 400 | 409 | 500 },
   backfills: [] as { stripeUserId: string; livemode: boolean }[],
@@ -40,7 +41,9 @@ vi.mock("~/lib/disputes/owner-approval.server", () => ({
     accountId: string,
     detail: { dispute: { id: string } },
     approver: unknown,
+    shown: string | null,
   ) => {
+    harness.shown = shown;
     harness.approvals.push({ accountId, disputeId: detail.dispute.id, approver });
     return harness.approval;
   },
@@ -425,6 +428,16 @@ describe("reviewing and approving a dispute in Stripe", () => {
       error: "approve_failed",
       reason: "Stripe did not accept the submission: x",
     });
+  });
+
+  it("passes on which evidence the owner was shown", async () => {
+    await seedDispute("usr_1");
+    const { evidenceHash } = (await (await ask("dispute", { dispute_id: "d_1" })).json()) as {
+      evidenceHash: string;
+    };
+    expect(evidenceHash).toMatch(/^[0-9a-f]{64}$/);
+    await ask("approve", { dispute_id: "d_1", evidence_hash: evidenceHash });
+    expect(harness.shown).toBe(evidenceHash);
   });
 
   it("lets a Stripe user Foxhound does not know as the owner read the dispute but never approve it", async () => {

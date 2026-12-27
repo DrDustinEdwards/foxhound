@@ -3,15 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  accounts,
-  customerContext,
-  disputes,
-  engagementEvents,
-  failedPayments,
-  recoveredPayments,
-  recoverySteps,
-} from "~/db/schema";
+import { disputes, engagementEvents, recoveredPayments, recoverySteps } from "~/db/schema";
 import CustomerPage from "~/routes/app/intelligence/customer";
 import {
   disputeSignalFields,
@@ -24,6 +16,7 @@ import { authContext } from "~/lib/auth/context";
 import { getCustomerActivity } from "~/lib/intelligence/views.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer, addFailedPayment } from "./helpers/seed";
 
 // The route loader runs against an in-memory database.
 const harness = vi.hoisted(() => ({ db: null as unknown }));
@@ -72,37 +65,25 @@ const EMPTY: CustomerActivity = {
 
 describe("getCustomerActivity: one customer's rows, this account only", () => {
   async function seeded() {
-    const { db } = createInMemoryDb();
-    await db.insert(accounts).values([
-      { id: "acct_a", name: "Alpha" },
-      { id: "acct_b", name: "Beta" },
-    ]);
+    const { sqlite, db } = createInMemoryDb();
+    addAccount(sqlite, { id: "acct_a" });
+    addAccount(sqlite, { id: "acct_b" });
     let n = 0;
-    const fp = async (
+    const fp = (
       accountId: string,
       customer: string,
       status: string,
       daysAgo: number,
       deleted = false,
-    ) => {
-      n += 1;
-      const id = `fp_${n}`;
-      await db.insert(failedPayments).values({
-        id,
+    ) =>
+      addFailedPayment(sqlite, {
+        id: `fp_${++n}`,
         accountId,
-        stripeEventId: `evt_${n}`,
-        stripeInvoiceId: `in_${n}`,
         stripeCustomerId: customer,
-        customerEmail: "customer@example.com",
-        amountCents: 5_000,
-        currency: "usd",
-        declineCategory: "soft",
         status,
         detectedAt: new Date(NOW - daysAgo * DAY),
         deletedAt: deleted ? new Date(NOW) : null,
       });
-      return id;
-    };
     const rp = async (
       accountId: string,
       failedPaymentId: string,
@@ -172,10 +153,10 @@ describe("getCustomerActivity: one customer's rows, this account only", () => {
     // Alpha's customer: three live failures (one recovered in USD, one in EUR,
     // one active), one deleted failure, two disputes, engagement inside and
     // outside the 30-day window.
-    const usd = await fp("acct_a", "cus_x", "recovered", 40);
-    const eur = await fp("acct_a", "cus_x", "recovered", 20);
-    const active = await fp("acct_a", "cus_x", "active", 2);
-    const deleted = await fp("acct_a", "cus_x", "recovered", 1, true);
+    const usd = fp("acct_a", "cus_x", "recovered", 40);
+    const eur = fp("acct_a", "cus_x", "recovered", 20);
+    const active = fp("acct_a", "cus_x", "active", 2);
+    const deleted = fp("acct_a", "cus_x", "recovered", 1, true);
     await rp("acct_a", usd, 4_900, "usd", 35);
     await rp("acct_a", eur, 1_500, "eur", 18);
     await rp("acct_a", deleted, 99_900, "usd", 1);
@@ -188,12 +169,12 @@ describe("getCustomerActivity: one customer's rows, this account only", () => {
 
     // The same Stripe customer id on another account, larger and newer, so a
     // leak moves every number.
-    const foreign = await fp("acct_b", "cus_x", "recovered", 0);
+    const foreign = fp("acct_b", "cus_x", "recovered", 0);
     await rp("acct_b", foreign, 77_700, "usd", 0);
     await event("acct_b", foreign, "open", 0);
     await dispute("acct_b", "cus_x", "resolved_lost", 50_000, 0);
     // Another customer on Alpha.
-    const other = await fp("acct_a", "cus_y", "active", 0);
+    const other = fp("acct_a", "cus_y", "active", 0);
     await event("acct_a", other, "click", 0);
     return db;
   }
@@ -227,8 +208,7 @@ describe("getCustomerActivity: one customer's rows, this account only", () => {
       clicks30d: 1,
       lastOpenAt: new Date(NOW - 1 * DAY),
     });
-    // The latest of every dated row above: the open on the active payment, a
-    // day ago. The deleted payment (also a day ago) is not counted.
+    // The open on the active payment; the deleted payment is not counted.
     expect(a.lastActivityAt).toEqual(new Date(NOW - 1 * DAY));
   });
 
@@ -269,14 +249,13 @@ describe("'Last seen' on rows shaped the way the sync writes them", () => {
   const SYNC = new Date(NOW - 3 * 3_600_000); // tonight's run, 03:00 earlier today
 
   async function syncShaped() {
-    const { db } = createInMemoryDb();
-    await db.insert(accounts).values({ id: "acct_live", name: "Live Co" });
+    const { sqlite, db } = createInMemoryDb();
+    addAccount(sqlite, { id: "acct_live" });
     for (const [id, mrr] of [
       ["cus_busy", 0],
       ["cus_quiet", 2_900],
     ] as const) {
-      await db.insert(customerContext).values({
-        id: `ctx_${id}`,
+      addCustomer(sqlite, {
         accountId: "acct_live",
         stripeCustomerId: id,
         customerEmail: `${id}@example.com`,
@@ -294,16 +273,9 @@ describe("'Last seen' on rows shaped the way the sync writes them", () => {
       });
     }
     // Busy Ltd's one real event: a payment that failed nine days ago.
-    await db.insert(failedPayments).values({
-      id: "fp_busy",
+    addFailedPayment(sqlite, {
       accountId: "acct_live",
-      stripeEventId: "evt_busy",
-      stripeInvoiceId: "in_busy",
       stripeCustomerId: "cus_busy",
-      customerEmail: "cus_busy@example.com",
-      amountCents: 2_900,
-      currency: "usd",
-      declineCategory: "soft",
       status: "failed_unrecovered",
       detectedAt: new Date(NOW - 9 * DAY),
     });
@@ -329,7 +301,6 @@ describe("'Last seen' on rows shaped the way the sync writes them", () => {
       params: { id },
       request: new Request("https://x.test/"),
     } as never);
-    // The loader's data goes through the page exactly as React Router hands it over.
     return render(
       JSON.parse(JSON.stringify(data), (_k, v) =>
         typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? new Date(v) : v,

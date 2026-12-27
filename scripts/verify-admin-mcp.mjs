@@ -1,10 +1,5 @@
-// The live gate's verify for the admin MCP Worker (ci.yml, admin-mcp-deploy): run by devkit's worker-deploy.yml after
-// /health reports the commit this run deployed. Exit 0 passes, 1 refuses (devkit rolls the deploy back), 3 could not
-// decide (the job fails, nothing moves). No imports at all: the live gate does not install.
-//
-// 1. The protected-resource metadata names this server's /mcp.
-// 2. /mcp with a foreign Origin is refused 403 before any token check (DNS rebinding).
-// 3. /mcp with no token is a 401 that points at that metadata.
+// The live gate's verify for the admin MCP Worker (ci.yml, admin-mcp-deploy), run by devkit's worker-deploy.yml. Exit 0 passes, 1 refuses (rollback), 3 undecided. No imports: the live gate does not install.
+// Checks the protected-resource metadata, a 403 for a foreign Origin (DNS rebinding) and a 401 with no token.
 
 const ORIGIN = "https://admin-mcp.foxhoundapp.com";
 const RESOURCE = `${ORIGIN}/mcp`;

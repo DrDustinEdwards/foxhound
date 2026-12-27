@@ -5,6 +5,7 @@ import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The two email toggles (NULL is ON) and their crons: the save writes only its two columns, to its own
 // account, and OFF skips each cron.
@@ -31,7 +32,6 @@ vi.mock("~/lib/email/dispatch", () => ({
 const { buildFeatureSettingsUpdate } = await import("~/lib/settings/persist.server");
 const { runWinbackSends } = await import("~/lib/cron/winback");
 const { sendExpiringCardAlerts } = await import("~/lib/cron/expiring-cards");
-// The two switches are on /settings/email since 2026-10-29 (once /settings/features).
 const featuresRoute = await import("~/routes/app/settings/email");
 
 const ACCOUNT = "acct_1";
@@ -60,16 +60,13 @@ beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
   harness.emailJobs = [];
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, processing_paused, live_sends_enabled) VALUES (?, 'Acme', 1000, 0, 1)",
-    )
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, connected_at, created_at) VALUES ('c1', ?, 'acct_s', 1, 'cipher', 'Teamflow', 1000, 1000)",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite, { liveSendsEnabled: true });
+  addConnection(sqlite, {
+    id: "c1",
+    stripeUserId: "acct_s",
+    stripeAccessToken: "cipher",
+    senderName: "Teamflow",
+  });
 });
 
 function toggles() {
@@ -221,11 +218,11 @@ describe("the page loader and action", () => {
 describe("the write is pinned to its own account", () => {
   it("a save on one account leaves another untouched", async () => {
     // With one account an unpinned UPDATE would hit the same row and prove nothing.
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, processing_paused, winback_notifications_enabled, expiring_card_notifications_enabled) VALUES ('acct_2', 'Other', 1000, 0, 1, 1)",
-      )
-      .run();
+    addAccount(sqlite, {
+      id: "acct_2",
+      winbackNotificationsEnabled: true,
+      expiringCardNotificationsEnabled: true,
+    });
 
     await save(false, false);
 

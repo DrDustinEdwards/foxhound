@@ -29,8 +29,7 @@ const DEMO_STRIPE_DISPUTE_FEE_CENTS = 1500;
 
 const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-/** A sample id in Stripe's shape (`ch_1Demo…`), the same for the same key on every reseed. "Demo" keeps it
- *  from ever matching a real object. */
+/** A sample id in Stripe's shape, stable across reseeds. "Demo" keeps it from ever matching a real object. */
 function demoStripeId(kind: string, key: string): string {
   const [prefix] = kind.split("_");
   let tail = "";
@@ -39,10 +38,8 @@ function demoStripeId(kind: string, key: string): string {
 }
 
 /**
- * Build a demo business's dispute set (Teamflow's eight unless `specs` names
- * another). `memberEmail` is the demo account's single member, used as the
- * approver on Foxhound-submitted disputes (the real flow stamps submitted_by
- * with the approver's email, not a brand name).
+ * Build a demo business's dispute set. `memberEmail`, the demo account's single member, is the approver on
+ * Foxhound-submitted disputes (the real flow stamps submitted_by with an email, not a brand name).
  */
 export function buildDisputesSeed(
   accountId: string,
@@ -78,10 +75,7 @@ export function buildDisputesSeed(
       amountCents: spec.amountCents,
       currency: "usd",
       reason: spec.reason,
-      // Real intake (webhooks/batches.ts buildDisputeIntakeBatch) snapshots the
-      // Stripe dispute status at charge.dispute.created and never touches it
-      // again on resolution (only `state` advances), so every seeded row keeps
-      // its intake-time status regardless of outcome.
+      // Real intake snapshots the Stripe status and never updates it on resolution (only `state` advances).
       status: spec.stripeStatus ?? "needs_response",
       outcome:
         spec.state === "resolved_won" ? "won" : spec.state === "resolved_lost" ? "lost" : null,
@@ -90,9 +84,7 @@ export function buildDisputesSeed(
         ? new Date(resolvedAt.getTime() - 7 * DAY_MS)
         : new Date(now.getTime() + 10 * DAY_MS),
       submittedAt: approvedAt,
-      // Real code only ever writes submittedBy from
-      // buildSubmissionConfirmationBatch, gated on a Foxhound submission; a
-      // merchant-fought win never sets it.
+      // Real code writes submittedBy only for a Foxhound submission, never a merchant-fought win.
       submittedBy: spec.foxhoundSubmitted ? memberEmail : null,
       createdAt,
       resolvedAt,
@@ -124,9 +116,8 @@ export function buildDisputesSeed(
       });
     }
 
-    // Stripe withdraws a chargeback's amount and its dispute fee when the
-    // dispute opens, and reinstates the amount on a win. An inquiry moves no
-    // money.
+    // Stripe withdraws amount and fee when a chargeback opens, and reinstates the amount on a win. An inquiry moves
+    // no money.
     if (!spec.stripeStatus?.startsWith("warning_")) {
       const stripeDisputeId = demoStripeId("dp", spec.id);
       fundsRows.push({
@@ -178,9 +169,8 @@ export function buildDisputesSeed(
 }
 
 /**
- * What intake drafts for every dispute (triage.ts contextEvidenceFields, then
- * evidence.ts draftDisputeEvidence), written from the spec's own figures so the
- * detail page's "Evidence staged" always has evidence under it.
+ * What intake drafts for every dispute (contextEvidenceFields, then draftDisputeEvidence), so the detail page's
+ * "Evidence staged" always has evidence under it.
  */
 function draftedEvidence(spec: DisputeSpec, createdAt: Date): [string, string][] {
   const charged = new Date(createdAt.getTime() - 5 * DAY_MS);
@@ -210,8 +200,7 @@ function draftedEvidence(spec: DisputeSpec, createdAt: Date): [string, string][]
 type EarlyFraudWarningInsert = typeof earlyFraudWarnings.$inferInsert;
 
 /**
- * Four early fraud warnings on the business's customers: three still open, one the
- * merchant refunded. No stripe connection is referenced, as with the disputes.
+ * Four early fraud warnings, three open and one refunded. No stripe connection is referenced, as with disputes.
  */
 export function buildEarlyFraudWarningsSeed(
   accountId: string,

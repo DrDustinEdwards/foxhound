@@ -15,8 +15,7 @@ type LinkContext = Pick<
   "stepId" | "accountId" | "failedPaymentId" | "kind" | "updatePageUrl"
 >;
 
-/** The first-party tracking URLs for a recovery send. The link to where the payment is settled is wrapped in a
- *  click-redirect, so a click is the billable email_engaged signal. */
+/** The pay link is a click-redirect, so a click is the billable email_engaged signal. */
 interface EngagementUrls {
   clickTrackedUpdateUrl: string;
   openUrl: string;
@@ -28,7 +27,7 @@ export function cardPageFor(ctx: LinkContext, kind = ctx.kind ?? KIND_INVOICE): 
   return kind === KIND_INVOICE ? (ctx.updatePageUrl ?? null) : null;
 }
 
-/** This email's click link to where one payment is settled. The click is this step's, whichever payment it opens. */
+/** The click is this step's, whichever payment the link opens. */
 export async function clickTrackedPayUrl(
   env: Env,
   ctx: LinkContext,

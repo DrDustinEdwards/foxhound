@@ -47,6 +47,20 @@ export function refusalMessage(error: FoxhoundError): string {
   }
 }
 
+/** The same for a linked account, where Confirm is only in a dispute's response. */
+function linkedRefusal(error: FoxhoundError): string {
+  switch (error.code) {
+    case "access_denied":
+      return "That was canceled on foxhoundapp.com. To try again, open a dispute's response here and press Confirm.";
+    case "no_pending_link":
+    case "wrong_code":
+    case "code_locked":
+      return "Foxhound couldn't check that approval. Open a dispute's response here and press Confirm again.";
+    default:
+      return refusalMessage(error);
+  }
+}
+
 /** Where this Dashboard is, as foxhoundapp.com's Connect page names it, and the button there that installs here. */
 const PLACES = {
   live: "Connect Stripe",
@@ -156,18 +170,20 @@ export function LinkGate({
   if (state.status.linked) {
     return frame(
       <ApproveUrl.Provider value={link.approveUrl}>
-        {link.confirmError ? (
-          <Banner type="critical" title={refusalMessage(link.confirmError)} />
-        ) : link.confirming ? (
-          <Spinner />
-        ) : link.confirmed ? (
-          <Banner
-            type="default"
-            title="Confirmed"
-            description="An owner can now approve disputes here."
-          />
-        ) : null}
-        {linked(state.status)}
+        <Box css={{ stack: "y", rowGap: "medium" }}>
+          {link.confirmError ? (
+            <Banner type="critical" title={linkedRefusal(link.confirmError)} />
+          ) : link.confirming ? (
+            <Spinner />
+          ) : link.confirmed ? (
+            <Banner
+              type="default"
+              title="Confirmed"
+              description="An owner can now approve disputes here."
+            />
+          ) : null}
+          {linked(state.status)}
+        </Box>
       </ApproveUrl.Provider>,
       state.status,
     );

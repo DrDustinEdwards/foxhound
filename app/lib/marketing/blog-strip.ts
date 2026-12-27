@@ -1,5 +1,4 @@
-// The home page's "From the blog" strip: the featured post first, then the two most recent posts that are not it; with nothing
-// featured, the three most recent. Pure, so the order is tested without a database.
+// The home "From the blog" strip: the featured post first, then the most recent others.
 
 const BLOG_STRIP_SIZE = 3;
 

@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // The merchant-context fields set in settings must reach the model: every case
 // changes a column and observes the prompt, through
@@ -29,34 +30,15 @@ beforeEach(() => {
   harness.db = db;
 });
 
-function seedAccount(opts: {
-  industry?: string | null;
-  customerType?: string | null;
-  mrrCents?: number | null;
-  currency?: string | null;
+function seedAccount(context: {
+  merchantIndustry?: string;
+  primaryCustomerType?: string;
+  merchantMrrSelfReported?: number;
+  currency?: string;
 }): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, merchant_industry, primary_customer_type, merchant_mrr_self_reported, currency, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?, ?, ?, 1)",
-    )
-    .run(
-      ACCOUNT,
-      opts.industry ?? null,
-      opts.customerType ?? null,
-      opts.mrrCents ?? null,
-      opts.currency ?? null,
-    );
-
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, sender_name, connected_at, created_at) VALUES ('c1', ?, 'acct_s', 1, 'Alex from Acme', 1000, 1000)",
-    )
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at, stripe_connection_id) VALUES ('fp1', ?, 'evt', 'in_1', 'cus_1', 'c@acme.test', 9900, 'usd', 'soft', 'active', 1000, 'c1')",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT, liveSendsEnabled: true, ...context });
+  addConnection(sqlite, { id: "c1", senderName: "Alex from Acme" });
+  addFailedPayment(sqlite, { id: "fp1", amountCents: 9900, stripeConnectionId: "c1" });
   sqlite
     .prepare(
       "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, attempt_count) VALUES ('s1', ?, 'fp1', 'email', 1, 1000, 0)",
@@ -75,14 +57,18 @@ async function promptForAccount(): Promise<string> {
 
 describe("merchant context in the recovery prompt", () => {
   it("all three fields reach the prompt, in order and joined by a space", async () => {
-    seedAccount({ industry: "SaaS", customerType: "B2B", mrrCents: 500_000 });
+    seedAccount({
+      merchantIndustry: "SaaS",
+      primaryCustomerType: "B2B",
+      merchantMrrSelfReported: 500_000,
+    });
     expect(await promptForAccount()).toContain(
       "Merchant context: SaaS business serving B2B customers with ~$5,000/month MRR",
     );
   });
 
   it("the MRR is in the account's currency, never dollars", async () => {
-    seedAccount({ mrrCents: 500_000, currency: "jpy" });
+    seedAccount({ merchantMrrSelfReported: 500_000, currency: "jpy" });
     expect(await promptForAccount()).toContain("Merchant context: with ~¥500,000/month MRR");
   });
 

@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Db } from "~/db";
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
+import { failedPayments, recoverySteps } from "~/db/schema";
 import { type DueStepRow } from "~/lib/cron/due-steps";
 import { buildEmailStepPatch } from "~/lib/engine/execute-step";
 import {
@@ -23,6 +23,7 @@ import {
 import type { EmailJobResult } from "~/lib/email/dispatch";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // The shared manual-action dispatcher pins ownership, status gate and intent rules once. The commit runs
 // the exact compiled statements against in-memory SQLite with the committed migrations, in one transaction.
@@ -42,33 +43,20 @@ interface StepSeed {
 /** Two accounts. `fp_mine` belongs to acc_1, `fp_theirs` to acc_2. */
 function seed(opts: { status?: string; steps?: StepSeed[]; notes?: string | null } = {}) {
   const { sqlite, db } = createInMemoryDb();
-  for (const [id, name] of [
-    ["acc_1", "Mine"],
-    ["acc_2", "Theirs"],
-  ] as const) {
-    runStatement(sqlite, db.insert(accounts).values({ id, name }));
-  }
   for (const [id, accountId] of [
     ["fp_mine", "acc_1"],
     ["fp_theirs", "acc_2"],
   ] as const) {
-    runStatement(
-      sqlite,
-      db.insert(failedPayments).values({
-        id,
-        accountId,
-        stripeEventId: `evt_${id}`,
-        stripeInvoiceId: `in_${id}`,
-        stripeCustomerId: `cus_${id}`,
-        customerEmail: "customer@example.com",
-        amountCents: 4200,
-        currency: "usd",
-        declineCategory: "soft",
-        status: opts.status ?? "active",
-        detectedAt: now,
-        notes: opts.notes ?? null,
-      }),
-    );
+    addAccount(sqlite, { id: accountId });
+    addFailedPayment(sqlite, {
+      id,
+      accountId,
+      customerEmail: "customer@example.com",
+      amountCents: 4200,
+      status: opts.status ?? "active",
+      detectedAt: now,
+      notes: opts.notes ?? null,
+    });
   }
   for (const s of opts.steps ?? []) {
     runStatement(
@@ -309,6 +297,17 @@ function stepRow(over: Partial<DueStepRow> = {}): DueStepRow {
   } as DueStepRow;
 }
 
+/** What the email executor reports. */
+const emailRun = (sent: boolean, result: "email_sent" | "email_failed") => ({
+  action: "email" as const,
+  sent,
+  result,
+  usedTemplate: false,
+  templateReason: null,
+  suppressed: false,
+  coveredStepIds: [],
+});
+
 describe("trigger", () => {
   function triggerReq(db: Db, sqlite: Database.Database, deps: Partial<TriggerDeps>) {
     return request(db, inMemoryCommit(sqlite, db), {
@@ -399,15 +398,7 @@ describe("trigger", () => {
               .set({ executedAt: now, result: "email_sent", aiSubject: "Your payment failed" })
               .where(eq(recoverySteps.id, "step_pending")),
           );
-          return {
-            action: "email",
-            sent: true,
-            result: "email_sent",
-            usedTemplate: false,
-            templateReason: null,
-            suppressed: false,
-            coveredStepIds: [],
-          };
+          return emailRun(true, "email_sent");
         },
       }),
     );
@@ -433,15 +424,7 @@ describe("trigger", () => {
               .set({ executedAt: now, result: "email_failed" })
               .where(eq(recoverySteps.id, "step_pending")),
           );
-          return {
-            action: "email",
-            sent: false,
-            result: "email_failed",
-            usedTemplate: false,
-            templateReason: null,
-            suppressed: false,
-            coveredStepIds: [],
-          };
+          return emailRun(false, "email_failed");
         },
       }),
     );
@@ -464,8 +447,7 @@ describe("trigger", () => {
 
 describe("trigger: the concurrent-claim race", () => {
   it("a second trigger claims ZERO rows and reports the winner's stored result", async () => {
-    // Racer A already executed the step; this trigger's real patch is refused by the claim guard and the
-    // dispatcher reports the stored (winner's) result.
+    // Racer A executes the step first; this trigger's real patch is refused by the claim guard.
     const { sqlite, db } = seed({ steps: [PENDING] });
     let claimedRows = -1;
     const out = await dispatchManualAction(
@@ -497,15 +479,7 @@ describe("trigger: the concurrent-claim race", () => {
                 { subject: "B's subject", bodyHtml: "<p>B</p>" },
               ),
             );
-            return {
-              action: "email",
-              sent: false,
-              result: "email_failed",
-              usedTemplate: false,
-              templateReason: null,
-              suppressed: false,
-              coveredStepIds: [],
-            };
+            return emailRun(false, "email_failed");
           },
         },
       }),

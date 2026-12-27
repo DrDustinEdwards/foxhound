@@ -48,13 +48,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     getWebhookHealthSummary(db),
     listWebhookEvents(db, filters),
   ]);
-  // The page actually served, so the form and the pager agree with the list.
+  // The page actually served, so form and pager agree with the list.
   return { summary, list, filters: { ...filters, page: list.page } };
 }
 
 const HEADING_ID = "admin-webhooks-heading";
 const COLUMNS = 5;
-// A link in a table cell is given a 24 px target (WCAG 2.2, 2.5.8).
+// A 24 px target (WCAG 2.2, 2.5.8).
 const LINK = "fh-row-link";
 
 export default function AdminWebhooks({ loaderData }: Route.ComponentProps) {
@@ -99,7 +99,7 @@ export default function AdminWebhooks({ loaderData }: Route.ComponentProps) {
         meta={filtered ? "match" : undefined}
         flush
       >
-        {/* Keyed by the filters so the fields show the address after Back. */}
+        {/* Keyed so the fields show the address after Back. */}
         <div className="fh-filter-frame">
           <FilterBar
             key={JSON.stringify(filters)}
@@ -210,9 +210,7 @@ export default function AdminWebhooks({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** One event and, under it, its payload across the whole table (Capsomer's
- *  ExpandRows), opened by the event type's button, so Enter or Space opens it
- *  and a screen reader hears the state. */
+/** The payload opens from the event type's button, so it works by keyboard and screen reader. */
 function EventRows({ event }: { event: WebhookEventRow }) {
   return (
     <ExpandRows

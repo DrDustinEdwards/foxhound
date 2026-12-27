@@ -13,21 +13,16 @@ import { markup } from "capsomer/behavior/trusted-html";
 import "capsomer/table.css";
 import "capsomer/status.css";
 
-// The previews on /product/intelligence: the dashboard (MRR cards, MRR by plan, the narrative), the
-// customer table and the churn bands. Every figure and row is the demo seed read through
-// Foxhound's own Intelligence code (app/lib/marketing/intelligence-preview.server.ts). The page does
-// not hydrate, so the chart is drawn on the server at the frame's width and narrow: the charts
-// island (app/islands/charts.ts) swaps in the narrow drawing in a column under 30rem, so a phone
-// keeps 12px text.
+// Figures and rows are the demo seed read through Foxhound's own Intelligence code. The page does not
+// hydrate, so the chart is drawn on the server wide and narrow; islands/charts.ts swaps in the narrow one
+// under 30rem so a phone keeps 12px text.
 
-/** The churn bands' words for the three bands. */
 const BAND_LABEL: Record<HealthScoreBand, string> = {
   at_risk: "At risk",
   watch: "Watch",
   healthy: "Healthy",
 };
 
-/** A label over a figure: micro, uppercase, tertiary. */
 function CardLabel({ children }: { children: React.ReactNode }) {
   return <p className="fh-mk-kicker fh-tiny fh-medium fh-quiet">{children}</p>;
 }
@@ -48,7 +43,6 @@ function planFrame(draw: (width: number) => string): string {
   });
 }
 
-/** Block 1: the dashboard preview, four cards, MRR by plan, the narrative. */
 export function DashboardPreview({ preview }: { preview: IntelligencePreview }) {
   const { dashboard } = preview;
   const draw = (width: number) =>
@@ -94,7 +88,6 @@ export function DashboardPreview({ preview }: { preview: IntelligencePreview }) 
   );
 }
 
-/** Block 2: the customer table, worst health first. */
 export function CustomerTablePreview({ preview }: { preview: IntelligencePreview }) {
   return (
     <div className="fh-p-5-5">
@@ -114,9 +107,7 @@ export function CustomerTablePreview({ preview }: { preview: IntelligencePreview
                 <span className="fh-small fh-regular fh-text">{row.name}</span>
               </th>
               <td data-label="Plan">
-                {/* Capsomer's pill markup rather than its Pill component,
-                      which adds a status glyph to any toned pill; a plan is
-                      not a status. The same choice as the directory. */}
+                {/* Not Capsomer's Pill, which adds a status glyph to any toned pill; a plan is not a status. */}
                 <span
                   className="cap-pill"
                   data-tone={row.planTone ?? undefined}
@@ -139,7 +130,6 @@ export function CustomerTablePreview({ preview }: { preview: IntelligencePreview
   );
 }
 
-/** Block 3: the churn summary, the three bands, at risk first. */
 export function ChurnBandsPreview({
   preview,
   caption = "Sample data",

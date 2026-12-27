@@ -3,9 +3,8 @@ import { billingInvoices, billingLineItems, getDb } from "~/db";
 import { logAdminAction } from "~/lib/admin/audit.server";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
-// Manual billing adjustment (PRICING.md: a lever, not a system). Its OWN standalone invoice, not appended to a monthly-run one, which may already be finalized or
-// Stripe-charged: one billing_invoices row + one billing_line_items row (type='adjustment', signed amountCents), committed atomically through the per-account
-// money-write DO like every other billing write (run.ts).
+// A manual adjustment is its own invoice: a monthly-run one may already be finalized or charged. Invoice and line
+// commit atomically through the per-account money-write DO.
 
 interface AdjustmentInvoiceInput {
   invoiceId: string;
@@ -28,8 +27,7 @@ function buildAdjustmentInvoiceBatch(db: Db, input: AdjustmentInvoiceInput): Mon
       id: input.invoiceId,
       accountId: input.accountId,
       currency: input.currency,
-      // A point-in-time manual entry, not a monthly period: start and end are
-      // the same instant rather than a real billing-period range.
+      // A point-in-time entry, so the period starts and ends at the same instant.
       periodStart: input.createdAt,
       periodEnd: input.createdAt,
       status: "draft",
@@ -60,12 +58,7 @@ export interface CreateAdjustmentInput {
   amountCents: number;
   description: string;
   actorEmail: string;
-  /**
-   * Stable client-supplied token (a hidden form field minted at form render,
-   * rotated by the post-submit loader revalidation). It is the idempotency
-   * anchor: a double-submitted or retried POST carries the SAME token, so the
-   * derived key collides and the write no-ops instead of double-crediting.
-   */
+  /** The idempotency anchor, minted at form render: a double-submitted POST carries the same token and no-ops. */
   idempotencyToken: string;
   now: Date;
 }
@@ -75,13 +68,13 @@ export interface CreateAdjustmentResult {
   applied: boolean;
 }
 
-/** Injected IO, so tests can drive the DO-routed money-write through the real SerialMoneyCommitter and an in-memory sqlite. */
+/** Injected IO for tests. */
 export interface CreateAdjustmentDeps {
   db: Db;
   execute: typeof executeMoneyWrite;
 }
 
-/** Operator entry point: audit-log first (plain insert), then the invoice and line item as one atomic DO-routed batch. */
+/** Audit log first, then the invoice and line item as one atomic batch. */
 export async function createAdjustment(
   env: Env,
   input: CreateAdjustmentInput,
@@ -93,9 +86,7 @@ export async function createAdjustment(
   const idempotencyKey = `adjustment:${input.accountId}:${input.idempotencyToken}`;
   const invoiceId = crypto.randomUUID();
 
-  // Audit first (the line item FKs it; schema CHECK). A deduped replay still
-  // records the operator's attempt here (append-only), while creating no second
-  // credit below.
+  // Audit first: the line item FKs it (schema CHECK). A deduped replay still records the attempt.
   const auditLogId = await logAdminAction(db, {
     actorEmail: input.actorEmail,
     action: "billing.adjustment.create",

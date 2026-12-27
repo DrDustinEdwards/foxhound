@@ -30,7 +30,6 @@ const REFRESH_MARGIN_MS = 60_000;
 /** Stripe's access tokens last an hour. */
 const ACCESS_LIFETIME_MS = 3_600_000;
 
-/** One of the publishing account's secret keys, or null when it is not configured. */
 function publisherKey(env: Env, kind: InstallPlace): string | null {
   if (kind === "live") return env.STRIPE_APP_LIVE_SECRET_KEY ?? null;
   if (kind === "test") return env.STRIPE_APP_TEST_SECRET_KEY ?? null;
@@ -129,8 +128,7 @@ async function refreshTokens(env: Env, livemode: boolean, held: AppTokens, now: 
   return tokensFrom(token, now, kind, held);
 }
 
-/** What an app connection's client needs: its Stripe account and mode (one live connection each), and the sealed
- *  value it was read with. */
+/** `stripeAccessToken` is the sealed value as read, for the compare-and-set. */
 interface AppCredential {
   stripeUserId: string;
   livemode: boolean;
@@ -167,7 +165,6 @@ async function rotateTokens(
   }
 }
 
-/** The row's own sealed set and publishable key, as another call's refresh left them. */
 async function storedRow(env: Env, c: AppCredential) {
   const [row] = await getDb(env)
     .select({
@@ -180,8 +177,7 @@ async function storedRow(env: Env, c: AppCredential) {
   return row;
 }
 
-/** The access token to act with now. A token past its margin is refreshed (rotateTokens); a call that loses that
- *  race takes the winner's stored set instead. */
+/** A token past its margin is refreshed; a call that loses that race takes the winner's stored set instead. */
 export async function currentAccessToken(
   env: Env,
   c: AppCredential,

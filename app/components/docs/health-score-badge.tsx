@@ -2,8 +2,7 @@ import "capsomer/status.css";
 
 import { healthScoreBand, METER_TONE } from "~/lib/intelligence/health-band";
 
-// A pill rendering the raw 0-100 score in mono, so it lines up inside a table column. The pill is Capsomer's, so each band carries its status shape as well as its color.
-// The bands are Foxhound's engine bands (at_risk below 40, watch 40-69, healthy at or above 70, guarded by test/intelligence-health-band.test.ts), so the tone is driven from healthScoreBand rather than restated.
+// The band comes from the engine's healthScoreBand (checked by test/marketing-features-derivation.test.ts).
 const BAND_WORD: Record<ReturnType<typeof healthScoreBand>, string> = {
   at_risk: "at risk",
   watch: "watch",

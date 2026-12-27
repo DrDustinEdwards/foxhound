@@ -8,7 +8,7 @@
 // Stripe account and not be a test account. A test-mode or sandbox install gets its own billing-exempt account with
 // the recovery switch off, so test data never sits beside a live merchant's.
 
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
 import {
   accountMembers,
@@ -39,6 +39,7 @@ import {
 } from "./claims.server";
 import { openTokens } from "./tokens.server";
 import {
+  activeStripeAccountWhere,
   findActiveConnection,
   isLiveAttachmentConflict,
   isTestAccount,
@@ -189,7 +190,8 @@ async function linkInstall(
                   kind: connection.kind,
                   stripeAccessToken: connection.stripeAccessToken,
                   stripePublishableKey: connection.stripePublishableKey,
-                  name: connection.name,
+                  // The one-trip link does not know the name; the one from last time stands.
+                  ...(stripeName ? { name: stripeName } : {}),
                   connectedAt: now,
                   historyReadAt: null,
                   disconnectedAt: null,
@@ -201,7 +203,9 @@ async function linkInstall(
             : [
                 tx.insert(accounts).values({
                   id: accountId,
-                  name: stripeName ? `${stripeName} (test)` : "Test account",
+                  name: stripeName
+                    ? `${stripeName} (test)`
+                    : `Test account ${install.stripeAccountId.slice(-4)}`,
                   createdAt: now,
                   // Only a test install makes an account (planLink), and a test account bills nothing and mails
                   // no one.
@@ -315,6 +319,18 @@ export async function confirmLink(
       : linked;
   const db = getDb(env);
   if (result.ok) {
+    // A one-trip link learns the business's name here, the first time the app says it.
+    if (confirmer.accountName) {
+      await db
+        .update(stripeConnections)
+        .set({ name: confirmer.accountName })
+        .where(
+          and(
+            activeStripeAccountWhere(install.stripeAccountId, install.livemode),
+            isNull(stripeConnections.name),
+          ),
+        );
+    }
     const caller = {
       accountId: result.accountId,
       stripeUserId: confirmer.stripeUserId,

@@ -1,6 +1,4 @@
 import { titleCase } from "@drdustinedwards/site-helpers/text";
-// Pieces of the home page (routes/home.tsx split): arrows, the how-it-works steps
-// and the billing answer.
 
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -82,7 +80,6 @@ export function HomeBlogStrip({
           <h2 className={H2}>From the Blog</h2>
           <Link to="/blog">All articles</Link>
         </div>
-        {/* One row a post, the whole row its link: topic, title, summary, and an arrow. */}
         <ul className="fh-home-posts">
           {blogPosts.map((post) => (
             <li key={post.slug}>
@@ -151,7 +148,6 @@ function PanelLine({ status, where }: { status: string; where: string }) {
   );
 }
 
-/** The app's panel on an invoice with a failed payment. */
 export function InvoicePanel({ caption = "On an invoice" }) {
   return (
     <StripePanel title="Foxhound Recovery" caption={caption}>
@@ -172,7 +168,6 @@ export function InvoicePanel({ caption = "On an invoice" }) {
   );
 }
 
-/** The app's panel on a disputed payment. */
 export function DisputePanel({ caption = "On a disputed payment" }) {
   return (
     <StripePanel title="Foxhound Disputes" caption={caption}>
@@ -187,7 +182,7 @@ export function DisputePanel({ caption = "On a disputed payment" }) {
   );
 }
 
-/** Where the app shows in Stripe: three of its panels drawn side by side, worded as stripe-app/src words the real ones. Each bar names its panel, so the three read as one set. */
+/** Worded as stripe-app/src words the real panels. */
 export function HomeInsideStripe() {
   return (
     <section className="fh-mk-band-short">
@@ -229,7 +224,6 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
   },
 ];
 
-/** Chargebacks, the mirror of How it works: one sample dispute down its line, beside the three steps it shows. */
 export function HomeDisputes() {
   return (
     <section className="fh-mk-band-short">

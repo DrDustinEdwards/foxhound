@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { accounts, customerContext } from "~/db/schema";
 import { CRITICAL_HEALTH_SCORE_MAX } from "~/lib/constants";
 import { HEALTH_SCORE_BASELINE } from "~/lib/intelligence/risk";
 import { rescoreCustomer } from "~/lib/intelligence/score-inputs.server";
 import { classifyStripeEvent } from "~/lib/webhooks/events";
 import { buildSubscriptionChangeBatch } from "~/lib/webhooks/intelligence-handlers";
 
-import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer } from "./helpers/seed";
 
 // A subscription change is recorded and the customer re-scored at once; undoing a cancellation reverses it.
 
@@ -16,16 +16,8 @@ const periodEnd = Math.floor(Date.UTC(2026, 10, 30) / 1000);
 
 function seed() {
   const { sqlite, db } = createInMemoryDb();
-  runStatement(sqlite, db.insert(accounts).values({ id: "acc_1", name: "Mine" }));
-  runStatement(
-    sqlite,
-    db.insert(customerContext).values({
-      accountId: "acc_1",
-      stripeCustomerId: "cus_1",
-      createdAt: now,
-      updatedAt: now,
-    }),
-  );
+  addAccount(sqlite, { id: "acc_1" });
+  addCustomer(sqlite, { accountId: "acc_1", createdAt: now, updatedAt: now });
   return { sqlite, db };
 }
 

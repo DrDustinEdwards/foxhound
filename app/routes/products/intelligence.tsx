@@ -21,8 +21,8 @@ import { productMeta } from "~/lib/marketing/product-meta";
 import type { Route } from "./+types/intelligence";
 import "~/products.css";
 
-// The Intelligence spoke, in order: the hero, How it works, three feature blocks (the dashboard; the customer table), Pricing, Questions and the closing block (product-sections-cap.tsx); the one chart is Enarratio's. Every product fact is read from the engine (lib/marketing/intelligence-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/intelligence-preview.server.ts).
-// This page does not claim Intelligence changes failed-payment Recovery timing or computes dispute triage. The path is /product/intelligence.
+// The Intelligence product page. Previews draw the demo seed, never a merchant's rows.
+// It does not claim Intelligence changes Recovery timing or computes dispute triage.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Intelligence", INTELLIGENCE_META_DESCRIPTION);
@@ -52,5 +52,5 @@ export default function IntelligenceProductPage({ loaderData }: Route.ComponentP
   );
 }
 
-// Five minutes at the edge and nothing stale after it: the previews are the demo's figures, which move with the clock and with the daily reseed.
+// The previews are the demo's figures, which move with the clock and the daily reseed.
 export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

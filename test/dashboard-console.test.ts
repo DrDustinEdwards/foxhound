@@ -6,7 +6,6 @@ import {
   customerContext,
   disputes,
   expiringCardAlerts,
-  failedPayments,
   recoveredPayments,
   recoverySteps,
   stripeConnections,
@@ -15,6 +14,7 @@ import { mrrMovementAlt, deadlinePhrase, isSequenceExhausted } from "~/lib/dashb
 import { getConsoleView } from "~/lib/dashboard/console.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 const NOW = Date.parse("2026-07-25T12:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
@@ -41,7 +41,6 @@ describe("isSequenceExhausted", () => {
     ...o,
   });
 
-  // The cron sends a due or overdue step on its next tick, so it is still pending.
   it("is not exhausted while a step is overdue and waiting for the tick", () => {
     expect(isSequenceExhausted([step({ scheduledAt: new Date(NOW - DAY) })])).toBe(false);
   });
@@ -70,49 +69,23 @@ async function seedConsole(
     connected?: boolean;
   } = {},
 ) {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   const now = new Date(NOW);
-  await db.insert(accounts).values({
-    id: ACCOUNT_ID,
-    name: "Console Co",
-    createdAt: now,
-    currency: opts.accountCurrency,
-  });
-
-  if (opts.connected !== false) {
-    await db.insert(stripeConnections).values({
-      id: "conn_1",
-      accountId: ACCOUNT_ID,
-      stripeUserId: "acct_x",
-      stripeAccessToken: "tok_test",
-      createdAt: now,
-      isPrimary: true,
-    });
-  }
+  addAccount(sqlite, { id: ACCOUNT_ID, currency: opts.accountCurrency });
+  if (opts.connected !== false) addConnection(sqlite, { accountId: ACCOUNT_ID });
   let n = 0;
-  const fp = async (amountCents: number, status: string) => {
-    n++;
-    const id = `fp_${n}`;
-    await db.insert(failedPayments).values({
-      id,
+  const fp = (amountCents: number, status: string) =>
+    addFailedPayment(sqlite, {
+      id: `fp_${++n}`,
       accountId: ACCOUNT_ID,
-      stripeEventId: `evt_${n}`,
-      stripeInvoiceId: `in_${n}`,
       stripeCustomerId: `cus_${n}`,
-      customerEmail: `c${n}@example.com`,
-      customerName: `Customer ${n}`,
       amountCents,
-      currency: "usd",
-      declineCategory: "soft",
       status,
       detectedAt: new Date(NOW - 5 * DAY),
-      isRenewalNoise: false,
     });
-    return id;
-  };
 
   for (const amount of opts.activeAmounts ?? []) {
-    const id = await fp(amount, "active");
+    const id = fp(amount, "active");
     // One executed step and one still in the future, so it is NOT exhausted.
     await db.insert(recoverySteps).values([
       {
@@ -142,7 +115,7 @@ async function seedConsole(
     await db.insert(recoveredPayments).values({
       id: `rp_m_${r}`,
       accountId: ACCOUNT_ID,
-      failedPaymentId: await fp(amount, "recovered"),
+      failedPaymentId: fp(amount, "recovered"),
       recoveredAt: new Date(Date.UTC(2026, 6, 10)),
       amountCents: amount,
       currency: "usd",
@@ -155,7 +128,7 @@ async function seedConsole(
     await db.insert(recoveredPayments).values({
       id: `rp_e_${r}`,
       accountId: ACCOUNT_ID,
-      failedPaymentId: await fp(amount, "recovered"),
+      failedPaymentId: fp(amount, "recovered"),
       recoveredAt: new Date(Date.UTC(2026, 4, 10)),
       amountCents: amount,
       currency: "usd",
@@ -246,19 +219,22 @@ async function seedConsole(
       createdAt: now,
     });
   }
-  return db;
+  return { db, sqlite };
 }
 
 describe("getConsoleView hero", () => {
   it("counts only this month's recoveries as protected, but all time in the subtext", async () => {
-    const db = await seedConsole({ recoveredThisMonth: [1000, 2000], recoveredEarlier: [9999] });
+    const { db } = await seedConsole({
+      recoveredThisMonth: [1000, 2000],
+      recoveredEarlier: [9999],
+    });
     const view = await getConsoleView(db, ACCOUNT_ID, NOW, 50);
     expect(view.hero.protectedThisMonth).toEqual([{ currency: "usd", cents: 3000 }]);
     expect(view.hero.recoveredAllTimeCount).toBe(3);
   });
 
   it("counts unresolved disputes only", async () => {
-    const db = await seedConsole({ disputeDeadlines: [HOUR, 5 * DAY], resolvedDisputes: 3 });
+    const { db } = await seedConsole({ disputeDeadlines: [HOUR, 5 * DAY], resolvedDisputes: 3 });
     const view = await getConsoleView(db, ACCOUNT_ID, NOW, 10);
     expect(view.hero.openDisputeCount).toBe(2);
   });
@@ -266,12 +242,12 @@ describe("getConsoleView hero", () => {
 
 describe("getConsoleView tiles", () => {
   it("marks Recovery unconnected when there is no Stripe connection", async () => {
-    const db = await seedConsole({ connected: false });
+    const { db } = await seedConsole({ connected: false });
     expect((await getConsoleView(db, ACCOUNT_ID, NOW, null)).tiles.stripeConnected).toBe(false);
   });
 
   it("counts every dispute due soon, past the five the attention feed lists", async () => {
-    const db = await seedConsole({
+    const { db } = await seedConsole({
       disputeDeadlines: [HOUR, 2 * HOUR, 3 * HOUR, 4 * HOUR, 5 * HOUR, 6 * HOUR, 9 * DAY],
     });
     const view = await getConsoleView(db, ACCOUNT_ID, NOW, null);
@@ -280,7 +256,7 @@ describe("getConsoleView tiles", () => {
   });
 
   it("sums audit leakage across both of its components", async () => {
-    const db = await seedConsole({
+    const { db } = await seedConsole({
       audit: { daysAgo: 3, failedCents: 40_000, disputeCents: 2_500 },
     });
     const view = await getConsoleView(db, ACCOUNT_ID, NOW, null);
@@ -291,7 +267,7 @@ describe("getConsoleView tiles", () => {
 
 describe("getConsoleView attention feed", () => {
   it("puts urgent dispute deadlines before warnings and subtle rows", async () => {
-    const db = await seedConsole({
+    const { db } = await seedConsole({
       disputeDeadlines: [HOUR],
       atRisk: [{ score: 20, mrr: 9900 }],
       cardMonthsOut: [0],
@@ -301,12 +277,11 @@ describe("getConsoleView attention feed", () => {
     expect(tones[0]).toBe("urgent");
     expect(tones).toContain("warning");
     expect(tones).toContain("subtle");
-    // Urgent never appears after a subtle row.
     expect(tones.lastIndexOf("urgent")).toBeLessThan(tones.indexOf("subtle"));
   });
 
   it("orders outreach customers by MRR and carries the amount for the row", async () => {
-    const db = await seedConsole({
+    const { db } = await seedConsole({
       atRisk: [
         { score: 30, mrr: 1_000 },
         { score: 10, mrr: 50_000 },
@@ -319,24 +294,16 @@ describe("getConsoleView attention feed", () => {
   });
 
   it("collapses more than three exhausted sequences into a trailing row", async () => {
-    const db = await seedConsole({});
+    const { db, sqlite } = await seedConsole();
     // Five active payments whose only step already ran: all exhausted.
     for (let i = 1; i <= 5; i++) {
       const id = `ex_${i}`;
-      await db.insert(failedPayments).values({
+      addFailedPayment(sqlite, {
         id,
         accountId: ACCOUNT_ID,
-        stripeEventId: `xevt_${i}`,
-        stripeInvoiceId: `xin_${i}`,
         stripeCustomerId: `xcus_${i}`,
-        customerEmail: `x${i}@example.com`,
         customerName: `Stalled ${i}`,
-        amountCents: 1000,
-        currency: "usd",
-        declineCategory: "soft",
-        status: "active",
         detectedAt: new Date(NOW - 40 * DAY),
-        isRenewalNoise: false,
       });
       await db.insert(recoverySteps).values({
         id: `${id}_s1`,
@@ -357,7 +324,7 @@ describe("getConsoleView attention feed", () => {
   });
 
   it("does not treat a payment with a pending future step as exhausted", async () => {
-    const db = await seedConsole({ activeAmounts: [1000] });
+    const { db } = await seedConsole({ activeAmounts: [1000] });
     const view = await getConsoleView(db, ACCOUNT_ID, NOW, null);
     expect(view.attention.filter((r) => r.key.startsWith("exhausted"))).toEqual([]);
   });
@@ -365,7 +332,7 @@ describe("getConsoleView attention feed", () => {
 
 describe("getConsoleView money per currency", () => {
   it("carries an attention row's own currency and the audit run's own currency", async () => {
-    const db = await seedConsole({
+    const { db } = await seedConsole({
       atRisk: [{ score: 10, mrr: 9_000, currency: "eur" }],
       audit: { daysAgo: 1, failedCents: 10_000, disputeCents: 500, currency: "gbp" },
     });
@@ -377,7 +344,7 @@ describe("getConsoleView money per currency", () => {
 
 describe("getConsoleView Intelligence tile", () => {
   it("counts every high-risk customer, not only the three outreach rows the feed shows", async () => {
-    const db = await seedConsole({
+    const { db } = await seedConsole({
       atRisk: Array.from({ length: 5 }, () => ({ score: 10, mrr: 1_000 })),
     });
     const view = await getConsoleView(db, ACCOUNT_ID, NOW, null);
@@ -389,7 +356,7 @@ describe("getConsoleView Intelligence tile", () => {
 
 describe("getConsoleView Intelligence tile currency", () => {
   it("falls back to the account currency when the sync left the customer's null", async () => {
-    const db = await seedConsole({
+    const { db } = await seedConsole({
       accountCurrency: "eur",
       atRisk: [{ score: 10, mrr: 4_000, currency: null }],
     });
@@ -406,7 +373,7 @@ describe("getConsoleView Intelligence tile currency", () => {
 
 describe("getConsoleView mrrSync", () => {
   it("says eligible when connected, paused or canceled for such an account, unconnected without a connection", async () => {
-    const db = await seedConsole();
+    const { db } = await seedConsole();
     expect((await getConsoleView(db, ACCOUNT_ID, NOW, null)).mrrSync).toBe("eligible");
     await db.update(accounts).set({ processingPaused: true });
     expect((await getConsoleView(db, ACCOUNT_ID, NOW, null)).mrrSync).toBe("paused");

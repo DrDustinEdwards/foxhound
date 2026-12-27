@@ -30,7 +30,9 @@ import {
   DEMO_ACCOUNT_ID_PREFIX,
   FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
+  HOUR_MS,
   RECOVERY_TICK_LIMIT,
+  STEP_TIMING_RETRY_EARLY_HOURS,
 } from "~/lib/constants";
 import { beganWhileOverdue } from "~/lib/billing/overdue";
 import type { EmailStepContext } from "~/lib/engine/execute-step";
@@ -112,14 +114,21 @@ export async function postponeHeldSequences(env: Env, now: Date): Promise<void> 
   await buildSequenceRestart(getDb(env), heldForBillCondition(), now);
 }
 
-/** Moves each active sequence that matches and whose first pending step is late so that step falls due now, its days
+/** A saved card still to be charged goes first. If it is declined the plan follows as it would any decline. */
+export const AFTER_SAVED_CARD_MS = STEP_TIMING_RETRY_EARLY_HOURS * HOUR_MS;
+
+/** Moves each active sequence that matches and whose first planned step is late so that step falls due now, its days
  *  between steps unchanged. */
 export function buildSequenceRestart(db: Db, matches: SQL, now: Date) {
+  const { paymentMethodId: card, scheduledAt } = recoverySteps;
   // Read whole before any row is written, so every step of a sequence moves by the same amount.
   const held = db
     .select({
       failedPaymentId: recoverySteps.failedPaymentId,
-      firstAt: sql<number>`min(${recoverySteps.scheduledAt})`.as("first_at"),
+      firstAt: sql<number>`min(case when ${card} is null then ${scheduledAt} end)`.as("first_at"),
+      startMs: sql`${now.getTime()} + ${AFTER_SAVED_CARD_MS} * max(${card} is not null)`.as(
+        "start",
+      ),
     })
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
@@ -130,16 +139,14 @@ export function buildSequenceRestart(db: Db, matches: SQL, now: Date) {
     .as("held");
   return db
     .update(recoverySteps)
-    .set({
-      scheduledAt: sql`${recoverySteps.scheduledAt} + ${now.getTime()} - ${held.firstAt}`,
-    })
+    .set({ scheduledAt: sql`${scheduledAt} + ${held.startMs} - ${held.firstAt}` })
     .from(held)
     .where(
       and(
         eq(recoverySteps.failedPaymentId, held.failedPaymentId),
         stepPendingCondition(),
-        isNull(recoverySteps.paymentMethodId),
-        lt(held.firstAt, now.getTime()),
+        isNull(card),
+        lt(held.firstAt, held.startMs),
       ),
     );
 }
@@ -368,11 +375,12 @@ export function chooseStepsPerPayment(rows: DueStepRow[]): DueStepRow[] {
   return [...best.values()];
 }
 
-/** The joined row queryDueRecoverySteps builds, for ONE step run before its time: one a merchant chose, or a new card's charge. The caller knows it is unexecuted. */
+/** The joined row queryDueRecoverySteps builds, for ONE step run before its time: one a merchant chose, or a new card's charge. The caller knows it is unexecuted, and may narrow it. */
 export async function queryRunnableStep(
   db: Db,
   accountId: string,
   stepId: string,
+  when?: SQL,
 ): Promise<DueStepRow | null> {
   const rows = await selectStepRows(db)
     .where(
@@ -381,6 +389,7 @@ export async function queryRunnableStep(
         eq(recoverySteps.accountId, accountId),
         paymentRunnableCondition(),
         accountProcessingEligibleCondition(),
+        when,
       ),
     )
     .limit(1);

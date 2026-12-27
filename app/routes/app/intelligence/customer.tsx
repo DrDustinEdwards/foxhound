@@ -10,7 +10,7 @@ import { Panel } from "capsomer/react/panel";
 import "capsomer/breadcrumb.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
-// Capsomer's tokens and the amber family, which the components above read. The shell loads the same file through its header; importing it here keeps the page whole under any layout.
+// Capsomer's tokens, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import "~/components/charts.css";
@@ -35,15 +35,11 @@ import type { Route } from "./+types/customer";
 import { noindexMeta } from "~/lib/seo/noindex";
 import "capsomer/table.css";
 
-// /intelligence/customers/:id, in a 1080px column: the breadcrumb, the back link and the recovery payments link, the header card, the three signal cards, the health score with its chart (Enarratio), the assessment when there is one, and the footer. The signal cards are counted from Foxhound's own tables (getCustomerActivity), the score and its color are Foxhound's bands, and LTV, which nothing in Foxhound computes, says so. The recommendation banner is worked out when the page loads (recommendOneCustomer). No raw data toggle: it would print raw database values. The factors list and the predictions table are Foxhound's own, held for Dustin, after the other sections; the docs guide's Recommendations section names the factors list (docs-content.ts).
+// /intelligence/customers/:id. Nothing in Foxhound computes LTV, so the page says so. No raw data toggle: it would print raw database values. The factors list and predictions table are Foxhound's own, held for Dustin, after the other sections.
 
 export const meta = noindexMeta("Customer Health - Foxhound");
 
-// Account-scoped by construction: getCustomerHealthDetail's query carries
-// BOTH accountId and the requested stripeCustomerId in one predicate, so a
-// customer belonging to another account resolves to null (404), never a
-// cross-tenant read.
-// getCustomerActivity carries the same pair on every query.
+// Every query here pins BOTH accountId and stripeCustomerId, so another account's customer is a 404, never a cross-tenant read.
 export async function loader({ context, params }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
 
@@ -83,7 +79,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
       predictions: detail.predictions,
     },
     activity,
-    // A read failure leaves the recommendation banner out rather than failing the page.
+    // A read failure leaves the banner out rather than failing the page.
     prediction: await recommendOneCustomer(db, accountId, detail.stripeCustomerId, nowMs).catch(
       () => null,
     ),
@@ -97,7 +93,7 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
   const recoveryCount = activity.recovery.failedPaymentCount;
   const hasDisputeHistory = activity.disputes.count > 0;
 
-  // The shell owns the page's one <main>, so this is a plain wrapper.
+  // The shell owns the page's one <main>.
   return (
     <div className="fh-customer">
       <div className="fh-mb-5">
@@ -154,7 +150,7 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
 
         <HealthScoreCard score={customer.healthScore} history={customer.history} />
 
-        {/* Foxhound writes an assessment for the at-risk customers it names in the month's narrative (writeNarrativeReport). */}
+        {/* Written only for the at-risk customers named in the month's narrative. */}
         {customer.aiAssessment ? (
           <Panel title="Why This Customer Needs Attention">
             <p className="fh-body fh-relaxed fh-text">{customer.aiAssessment}</p>
@@ -198,7 +194,6 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
   );
 }
 
-/** The header card: the name as the page's h1, email and Stripe id beneath, the plan pill and MRR on the right, then Tenure, LTV, Last seen and Customer since, two across on a phone and four from md. A body-only Capsomer panel, since the card has no title of its own. */
 function HeaderCard({
   customer,
   lastSeenAt,
@@ -213,8 +208,7 @@ function HeaderCard({
     { label: "Tenure", value: tenureFromSince(customer.customerSince, nowMs) },
     {
       label: "LTV",
-      // Nothing in Foxhound computes lifetime value (signals.ts), so this says
-      // so rather than showing a dash that reads as zero.
+      // Nothing computes lifetime value, so say so rather than a dash that reads as zero.
       value:
         customer.ltvCents != null
           ? formatMoney(customer.ltvCents, customer.currency)
@@ -222,9 +216,7 @@ function HeaderCard({
     },
     {
       label: "Last seen",
-      // The latest event Foxhound has for this customer (getCustomerActivity),
-      // never customer_context.last_seen_at, which the nightly sync sets to its
-      // own run time. With no event, Foxhound has not seen them, and says so.
+      // The latest event Foxhound has, never customer_context.last_seen_at, which the nightly sync sets to its own run time.
       value: lastSeenAt ? (formatDate(lastSeenAt, { style: "medium" }) ?? "") : "Not tracked",
     },
     {
@@ -245,20 +237,19 @@ function HeaderCard({
           </p>
         </div>
         <div className="fh-customer-score-row">
-          {/* Capsomer's pill markup rather than its Pill component, which adds a status glyph to any toned pill; a plan is not a status. The plan's name, else the tier's word. */}
+          {/* Pill markup, not Capsomer's Pill, which adds a status glyph; a plan is not a status. */}
           <span className="cap-pill" data-tone={pill.tone} data-variant="outline">
             {customer.currentPlanName ?? pill.label}
           </span>
           <span className="fh-mono fh-body fh-text">
-            {/* Any value, zero included, as "$X/mo"; "-" only when there is none. */}
+            {/* Zero shows as "$0/mo"; "-" only when there is no value. */}
             {customer.mrrContributionCents != null
               ? `${formatMoney(customer.mrrContributionCents, customer.currency)}/mo`
               : "-"}
           </span>
         </div>
       </div>
-      {/* A planned change or cancellation from the customer's Stripe
-          subscription schedule or cancel_at, beside what they pay now. */}
+      {/* From the Stripe subscription schedule or cancel_at. */}
       {customer.scheduled ? (
         <p className="fh-mt-4 fh-right fh-small fh-soft">{customer.scheduled}</p>
       ) : null}
@@ -274,7 +265,6 @@ function HeaderCard({
   );
 }
 
-/** One signal card: its title, then each field's label and value on a line, or an empty sentence. */
 function SignalCard({
   title,
   fields,
@@ -302,7 +292,7 @@ function SignalCard({
   );
 }
 
-/** The health score card: the score out of 100 in its band's color and, with two readings or more, the chart of the last 30, oldest first. */
+/** The last 30 readings, oldest first, charted when there are two or more. */
 function HealthScoreCard({ score, history }: { score: number | null; history: HealthReading[] }) {
   const readings = useMemo(() => [...history].reverse(), [history]);
   const draw = useCallback(
@@ -326,7 +316,7 @@ function HealthScoreCard({ score, history }: { score: number | null; history: He
   );
 }
 
-/** Foxhound's own factors list and predictions table, held for Dustin (see the note at the top of this file). */
+/** Held for Dustin (see the note at the top of this file). */
 function HeldSections({ customer }: { customer: Loaded["customer"] }) {
   const factors = customer.healthFactors;
   return (

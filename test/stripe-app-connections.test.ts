@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // A connection with no token cannot be reached, and a Stripe App install's events route by mode.
 
@@ -11,7 +12,6 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 const { stripeForConnection } = await import("~/lib/stripe/connection-client");
 const { resolveConnection } = await import("~/lib/webhooks/lookups");
-const schema = await import("~/db/schema");
 
 const env = {
   STRIPE_SECRET_KEY: "sk_live_platform",
@@ -20,6 +20,23 @@ const env = {
 } as unknown as Env;
 const app = (livemode: boolean) =>
   ({ kind: "app", stripeUserId: "acct_m", stripeAccessToken: null, livemode }) as const;
+
+/** A live connection (acct_m) for one account, and a sandbox install (acct_s) for another. */
+function seed() {
+  const { sqlite, db } = createInMemoryDb();
+  harness.db = db;
+  addAccount(sqlite, { id: "acc_live", liveSendsEnabled: true });
+  addAccount(sqlite, { id: "acc_sandbox", liveSendsEnabled: true, billingExempt: true });
+  addConnection(sqlite, { id: "conn_live", accountId: "acc_live", stripeUserId: "acct_m" });
+  addConnection(sqlite, {
+    id: "conn_sandbox",
+    accountId: "acc_sandbox",
+    stripeUserId: "acct_s",
+    kind: "app",
+    livemode: false,
+  });
+  return sqlite;
+}
 
 describe("stripeForConnection", () => {
   it("has no client for a connection whose token was cleared, whichever way it was attached", async () => {
@@ -31,24 +48,7 @@ describe("stripeForConnection", () => {
 
 describe("resolveConnection routes by the event's mode", () => {
   it("sends a test-mode event to the sandbox install and a live one to the live connection", async () => {
-    const { db } = createInMemoryDb();
-    harness.db = db;
-    const at = new Date("2026-11-30T00:00:00.000Z");
-    await db.insert(schema.accounts).values([
-      { id: "acc_live", name: "Live", createdAt: at },
-      { id: "acc_sandbox", name: "Sandbox", createdAt: at, billingExempt: true },
-    ]);
-    await db.insert(schema.stripeConnections).values([
-      { id: "conn_live", accountId: "acc_live", stripeUserId: "acct_m", createdAt: at },
-      {
-        id: "conn_sandbox",
-        accountId: "acc_sandbox",
-        stripeUserId: "acct_s",
-        kind: "app",
-        livemode: false,
-        createdAt: at,
-      },
-    ]);
+    seed();
 
     expect(await resolveConnection(env, "acct_m", true)).toEqual({
       accountId: "acc_live",
@@ -66,34 +66,17 @@ describe("resolveConnection routes by the event's mode", () => {
 describe("a sandbox install never mails anyone, whatever the account's switch says", () => {
   it("SendGates refuses live sends for a sandbox-only account, but not for one that also has a live connection", async () => {
     const { SendGates } = await import("~/lib/email/dispatch");
-    const { db } = createInMemoryDb();
-    harness.db = db;
-    const at = new Date("2026-11-30T00:00:00.000Z");
-    await db.insert(schema.accounts).values([
-      { id: "acc_live", name: "Live", createdAt: at, liveSendsEnabled: true },
-      { id: "acc_sandbox", name: "Sandbox", createdAt: at, liveSendsEnabled: true },
-      { id: "acc_both", name: "Both", createdAt: at, liveSendsEnabled: true },
-    ]);
-    await db.insert(schema.stripeConnections).values([
-      { id: "conn_live", accountId: "acc_live", stripeUserId: "acct_m", createdAt: at },
-      {
-        id: "conn_sandbox",
-        accountId: "acc_sandbox",
-        stripeUserId: "acct_s",
-        kind: "app",
-        livemode: false,
-        createdAt: at,
-      },
-      { id: "conn_both_live", accountId: "acc_both", stripeUserId: "acct_b", createdAt: at },
-      {
-        id: "conn_both_sandbox",
-        accountId: "acc_both",
-        stripeUserId: "acct_b_sandbox",
-        kind: "app",
-        livemode: false,
-        createdAt: at,
-      },
-    ]);
+    const sqlite = seed();
+    addAccount(sqlite, { id: "acc_both", liveSendsEnabled: true });
+    addConnection(sqlite, { id: "conn_both", accountId: "acc_both", stripeUserId: "acct_b" });
+    addConnection(sqlite, {
+      id: "conn_both_sandbox",
+      accountId: "acc_both",
+      stripeUserId: "acct_b_sandbox",
+      kind: "app",
+      livemode: false,
+      isPrimary: false,
+    });
     const both = { to: "c@example.com", accountId: "acc_both" };
     const live = { to: "a@example.com", accountId: "acc_live" };
     const sandbox = { to: "b@example.com", accountId: "acc_sandbox" };

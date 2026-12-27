@@ -1,8 +1,3 @@
-// Dispute #5 (Sara Lin) is won but was submitted by the merchant directly /
-// resolved by Stripe without Foxhound's evidence, so it carries NO approval row
-// and NO resolved fee, even though its state is resolved_won, exactly mirroring
-// the real non-billable case the billable.ts predicate exists to exclude.
-
 export interface DisputeSpec {
   id: string;
   stripeCustomerId: string;
@@ -24,10 +19,7 @@ export interface DisputeSpec {
   smartDisputesStatus: string;
   createdDaysAgo: number;
   resolvedDaysAgo: number | null;
-  /**
-   * Stripe's status, when it is not intake's needs_response: an inquiry carries
-   * warning_needs_response.
-   */
+  /** Stripe's status when not needs_response: an inquiry carries warning_needs_response. */
   stripeStatus?: string;
 }
 
@@ -111,8 +103,7 @@ export const TEAMFLOW_DISPUTE_SPECS: DisputeSpec[] = [
     triageRecommendation: "fight",
     triageConfidence: 74,
     triageReasoning: "Subscription dispute with prior payment history.",
-    // The demo's inquiry: the issuer is asking before any chargeback, so Stripe
-    // has moved no money for it.
+    // The demo's inquiry: no chargeback yet, so Stripe has moved no money.
     stripeStatus: "warning_needs_response",
     priorChargesCount: 2,
     priorChargesTotal: 17800,

@@ -4,15 +4,12 @@ import { OnboardingView } from "@stripe/ui-extension-sdk/ui";
 import { refusalMessage, LinkSignIn } from "../components/LinkPanel";
 import { useFoxhound } from "../lib/useFoxhound";
 
-/** onboarding: shown right after install. While the account is not linked, its step is Stripe's sign-in view
- *  (docs.stripe.com/stripe-apps/patterns/onboarding-experience: "use the SignInView component as a step during
- *  onboarding"); Stripe closes the view once linked. */
+/** onboarding: shown right after install. Stripe takes only an OnboardingView at this view's root
+ *  (docs.stripe.com/stripe-apps/component-hierarchy-constraints), so while the account is not linked the sign-in view
+ *  is the step inside it. Stripe closes the view once linked. */
 const Onboarding = (context: ExtensionContextValue) => {
   const { state, ...link } = useFoxhound(context);
-  if (state.kind === "ready" && !state.status.linked) {
-    return <LinkSignIn context={context} status={state.status} link={link} />;
-  }
-  const linked = state.kind === "ready";
+  const linked = state.kind === "ready" && state.status.linked;
   return (
     <OnboardingView
       title="Link Foxhound"
@@ -27,7 +24,9 @@ const Onboarding = (context: ExtensionContextValue) => {
         },
       ]}
     >
-      {null}
+      {state.kind === "ready" && !state.status.linked ? (
+        <LinkSignIn context={context} status={state.status} link={link} />
+      ) : null}
     </OnboardingView>
   );
 };

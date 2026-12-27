@@ -11,9 +11,7 @@ import {
   type WebhookOutcome,
 } from "./handler-context";
 
-/** The claim plus one subscription_changes row per change. The rows are not
- *  money; they ride the claim's batch, as the expiring-card candidate does, so
- *  a replayed event cannot record twice. */
+/** The rows ride the claim's batch, so a replayed event cannot record twice. */
 export function buildSubscriptionChangeBatch(
   db: Db,
   claim: WebhookClaimInput,
@@ -42,10 +40,7 @@ export function buildSubscriptionChangeBatch(
   ];
 }
 
-/**
- * customer.subscription.updated with a change Intelligence tracks: record it, then re-score the
- * customer so the alerts on the next recovery tick see it (rescoreCustomer).
- */
+/** Re-scores the customer so the next recovery tick's alerts see the change. */
 export async function handleRecordSubscriptionChange(
   ctx: WebhookContext,
   intent: IntentOf<"record_subscription_change">,

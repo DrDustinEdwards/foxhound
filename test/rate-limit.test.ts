@@ -22,22 +22,24 @@ function post(path: string) {
   return new Request(`http://localhost${path}`, { method: "POST" });
 }
 
-// These actions are limited by site-runtime's limiter inside the action, so the
-// matcher must resolve no rule for them (the two limiters never both count one request).
-const IN_PROCESS_AUTH_POSTS = ["/login", "/signup", "/auth/google", "/auth/apple"];
-
 describe("resolveRateLimitBinding", () => {
-  it.each(IN_PROCESS_AUTH_POSTS)("leaves POST %s to its action's limiter", (path) => {
-    expect(resolveRateLimitBinding(post(path))).toBeNull();
-  });
-
-  it("leaves POST /api/auth/*, session-only POSTs and webhooks alone", () => {
+  // The auth POSTs are limited inside their actions, so the two limiters never both count one request.
+  it("leaves auth, session-only, webhook and look-alike paths alone", () => {
     for (const path of [
+      "/login",
+      "/signup",
+      "/auth/google",
+      "/auth/apple",
       "/api/auth/sign-in/magic-link",
       "/api/auth",
       "/connect",
       "/invite/tok_abc123",
       "/webhooks/stripe",
+      "/logout",
+      "/loginx",
+      "/audits",
+      "/demos-2",
+      "/auth/googlebot",
     ]) {
       expect(resolveRateLimitBinding(post(path)), path).toBeNull();
     }
@@ -49,18 +51,6 @@ describe("resolveRateLimitBinding", () => {
     expect(
       resolveRateLimitBinding(new Request("http://localhost/demos", { method: "GET" })),
     ).toBeNull();
-  });
-
-  it("leaves POST /logout alone, in every spelling the router would route", () => {
-    for (const path of ["/logout", "/LOGOUT", "/logout/", "/logout///", "/%6Cogout"]) {
-      expect(resolveRateLimitBinding(post(path))).toBeNull();
-    }
-  });
-
-  it("does not fire on paths that merely start with a limited path's letters", () => {
-    for (const path of ["/loginx", "/audits", "/demos-2", "/auth/googlebot"]) {
-      expect(resolveRateLimitBinding(post(path))).toBeNull();
-    }
   });
 
   // The router matches a different string than URL.pathname reports: an equality

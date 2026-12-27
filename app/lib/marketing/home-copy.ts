@@ -5,9 +5,8 @@ import {
 } from "~/lib/billing/page";
 import { RECOVERY_MATURITY_DAYS, STRIPE_APP_LISTING_URL } from "~/lib/constants";
 
-// The home page's copy, out of the route so tests and the JSON-LD read one source. Every product fact is read from the
-// engine, never typed: the fee, the cap, the price, the maturity window, the sequence length. Where a sentence would claim more than the engine does, the fix is beside the string (read and write
-// scope, review-and-sign disputes, baseline free, 30-day maturity, attribution language).
+// The home page's copy, shared by tests and JSON-LD. Product facts are read from the engine, never typed, and no
+// sentence may claim more than the engine does.
 
 export const RECOVERY_FEE = `${RECOVERY_FEE_PERCENT}%`;
 export const DISPUTE_FEE = `${DISPUTE_FEE_PERCENT}%`;
@@ -20,8 +19,6 @@ export const HOME_META_DESCRIPTION = `Foxhound is a Stripe app that recovers fai
 
 export const DISPUTE_FEE_CAP = DISPUTE_FEE_CAP_LABEL;
 
-/** Where the app appears in the Stripe Dashboard and what each panel shows: the four dashboard views in
- *  stripe-app/stripe-app.json and their components (Summary, RecoveryLine, DisputeReview). */
 export const BILLING_FAQ_QUESTION = "How Does Billing Work?";
 
 export interface HomeFaq {
@@ -29,8 +26,7 @@ export interface HomeFaq {
   answer: string;
 }
 
-/** The FAQs. The billing answer is drawn with the four product links in the route (BILLING_FAQ_QUESTION); this plain text
- *  is the same sentence. */
+/** The billing answer is drawn linked in the route (BILLING_FAQ_PARTS); this plain text is the same sentence. */
 export const FAQS: HomeFaq[] = [
   {
     question: "Does Foxhound Change My Stripe Billing Settings?",
@@ -51,8 +47,7 @@ export const FAQS: HomeFaq[] = [
     question: BILLING_FAQ_QUESTION,
     answer: `Recovery is ${RECOVERY_FEE} of each recovery you have held for ${MATURITY_DAYS} or more days. Foxhound bills once a month. Disputes are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and Audit are always free. You owe nothing for sequences that do not recover.`,
   },
-  // Replies go to the merchant's own address through the reply-to setting (app/lib/email/send.ts); until one is saved a reply
-  // goes to the From line, as /docs/platform says.
+  // Until a reply-to is saved, a reply goes to the From line (email/send.ts), as /docs/platform says.
   {
     question: "What If a Customer Replies to an Email?",
     answer:
@@ -69,7 +64,7 @@ export const FAQS: HomeFaq[] = [
   },
 ];
 
-/** The billing answer in its linked form: text runs and the four product links. Joined, it is that FAQ's answer. */
+/** Joined, this is that FAQ's answer. */
 export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   { to: "/product/recovery", label: "Recovery" },
   ` is ${RECOVERY_FEE} of each recovery you have held for ${MATURITY_DAYS} or more days. Foxhound bills once a month. `,
@@ -81,8 +76,7 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   " are always free. You owe nothing for sequences that do not recover.",
 ];
 
-/** The facts under the hero. Each is stated in full elsewhere: the fee and canceling under Questions, card data,
- *  encryption, and Cloudflare on /security, Texas on /about. */
+/** Each fact is stated in full elsewhere on the site. */
 export const HERO_FACTS: { text: string; to?: string }[] = [
   { text: "On the Stripe App Marketplace", to: STRIPE_APP_LISTING_URL },
   { text: "No monthly fee", to: "/pricing" },

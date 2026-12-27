@@ -34,24 +34,14 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 export const DIGEST_WINDOW_MS = 7 * DAY_MS;
 
-/**
- * THE CLAIM WINDOW: the data window minus a day. Last week's digest row was
- * written a little after last week's trigger, so with the full seven days it
- * would still be inside the window, read as "already sent", and this week's
- * digest would skip itself.
- */
+/** A day short of the data window: last week's row was written just after its trigger and would read as "already sent". */
 const DIGEST_CLAIM_WINDOW_MS = DIGEST_WINDOW_MS - DAY_MS;
 
 const DIGEST_HIGH_RISK_LIMIT = 3;
 
 const DIGEST_HIGH_RISK_MAX_SCORE = 33;
 
-/**
- * What happened to one account's digest, by name. The send's own status from
- * processEmailJob ("sent", "suppressed", "blocked", "failed", "duplicate"),
- * "already_sent" when this week's digest is already out, and "error" when
- * building the digest threw before a send was attempted.
- */
+/** The send's status, "already_sent" for this week, or "error" when building threw before a send. */
 type DigestOutcomeStatus = EmailSendStatus | "already_sent" | "error";
 
 export interface DigestRunResult {
@@ -66,7 +56,6 @@ export interface DigestAccount {
   senderName: string | null;
 }
 
-/** The accounts a digest is owed to. */
 export async function queryDigestAccounts(db: Db): Promise<DigestAccount[]> {
   const candidates = await db
     .select({
@@ -81,7 +70,7 @@ export async function queryDigestAccounts(db: Db): Promise<DigestAccount[]> {
   );
   if (withEmail.length === 0) return [];
 
-  // One batch fetch of the primary connections, then a Map lookup per account, not a round-trip per account.
+  // One batch fetch, not one per account.
   const connections = await db
     .select({
       accountId: stripeConnections.accountId,
@@ -124,7 +113,6 @@ async function hasDigestThisWeek(db: Db, accountId: string, windowStart: Date): 
   return rows.length > 0;
 }
 
-/** Every number on the digest, from the tables that answer it. */
 export async function collectDigestNumbers(
   db: Db,
   accountId: string,
@@ -266,7 +254,7 @@ export async function collectDigestNumbers(
   };
 }
 
-/** Per-currency totals of rows that may lack an amount or currency. */
+/** Rows may lack an amount or currency. */
 function totalsOf(
   rows: { amountCents: number | null; currency: string | null }[],
 ): CurrencyAmount[] {
@@ -317,9 +305,7 @@ export async function runWeeklyDigest(env: Env, now: Date): Promise<DigestRunRes
           accountId: account.accountId,
           list: "digest",
         }),
-        // The claim's carrier is the email_sends row this produces, keyed on
-        // (account, template, window). The key here identifies the WEEK the
-        // digest is for, so a redelivery within one run cannot double-send.
+        // Names the WEEK, so a redelivery within one run cannot double-send.
         idempotencyKey: `weekly-digest:${account.accountId}:${dayKey(windowStart, "UTC")}`,
         audience: "digest",
         physicalAddress: BUSINESS_ADDRESS,

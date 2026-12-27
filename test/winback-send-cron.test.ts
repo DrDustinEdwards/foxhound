@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The win-back send cron: due steps, the NULL-is-ON toggle, the suppression gate, a conditional claim on
 // executed_at, one outcome for the tick that claimed, and the sequence flipped terminal after step 3.
@@ -66,70 +67,25 @@ beforeEach(() => {
   seedAccount(ACCOUNT);
 });
 
-function seedAccount(accountId: string, opts: { toggle?: number | null } = {}): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, live_sends_enabled, winback_notifications_enabled) VALUES (?, 'Acme', 1000, 1, ?)",
-    )
-    .run(accountId, opts.toggle === undefined ? null : opts.toggle);
-  sqlite
-    // One live connection per Stripe account, so the id derives from the account.
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, connected_at, created_at) VALUES (?, ?, ?, 1, 'cipher', 'Teamflow', 1000, 1000)",
-    )
-    .run(`c_${accountId}`, accountId, `acct_s_${accountId}`);
+function seedAccount(accountId: string): void {
+  addAccount(sqlite, { id: accountId, liveSendsEnabled: true });
+  addConnection(sqlite, { accountId, senderName: "Teamflow" });
 }
 
-function seedSequence(
-  opts: {
-    id?: string;
-    accountId?: string;
-    status?: string;
-    planName?: string | null;
-    name?: string | null;
-  } = {},
-): string {
-  const id = opts.id ?? "wb_1";
+function seedSequence(): void {
   sqlite
     .prepare(
-      "INSERT INTO win_back_sequences (id, account_id, stripe_customer_id, stripe_subscription_id, customer_email, customer_name, plan_name, amount_cents, currency, status, created_at, stripe_connection_id) VALUES (?, ?, 'cus_wb', ?, 'buyer@acme.test', ?, ?, 4900, 'usd', ?, 1000, ?)",
+      "INSERT INTO win_back_sequences (id, account_id, stripe_customer_id, stripe_subscription_id, customer_email, customer_name, plan_name, amount_cents, currency, status, created_at, stripe_connection_id) VALUES ('wb_1', ?, 'cus_wb', 'sub_wb_1', 'buyer@acme.test', 'Jane', 'Pro', 4900, 'usd', 'active', 1000, ?)",
     )
-    .run(
-      id,
-      opts.accountId ?? ACCOUNT,
-      `sub_${id}`,
-      opts.name === undefined ? "Jane" : opts.name,
-      opts.planName === undefined ? "Pro" : opts.planName,
-      opts.status ?? "active",
-      `c_${opts.accountId ?? ACCOUNT}`,
-    );
-  return id;
+    .run(ACCOUNT, `conn_${ACCOUNT}`);
 }
 
-function seedStep(
-  opts: {
-    id?: string;
-    sequenceId?: string;
-    accountId?: string;
-    stepNumber?: number;
-    scheduledAt?: Date;
-    executedAt?: Date | null;
-  } = {},
-): string {
-  const id = opts.id ?? "st_1";
+function seedStep(stepNumber = 1): void {
   sqlite
     .prepare(
-      "INSERT INTO win_back_steps (id, win_back_sequence_id, account_id, step_number, scheduled_at, executed_at, attempt_count) VALUES (?, ?, ?, ?, ?, ?, 0)",
+      "INSERT INTO win_back_steps (id, win_back_sequence_id, account_id, step_number, scheduled_at, attempt_count) VALUES ('st_1', 'wb_1', ?, ?, ?, 0)",
     )
-    .run(
-      id,
-      opts.sequenceId ?? "wb_1",
-      opts.accountId ?? ACCOUNT,
-      opts.stepNumber ?? 1,
-      (opts.scheduledAt ?? DUE).getTime(),
-      opts.executedAt ? opts.executedAt.getTime() : null,
-    );
-  return id;
+    .run(ACCOUNT, stepNumber, DUE.getTime());
 }
 
 function stepRows() {
@@ -162,7 +118,7 @@ function outcomeRows() {
 describe("a send claims the step and records one outcome", () => {
   it("sends on the customer audience with a resubscribe token for this step", async () => {
     seedSequence();
-    seedStep({ stepNumber: 2 });
+    seedStep(2);
 
     const result = await runWinbackSends(env, NOW);
 
@@ -289,7 +245,7 @@ describe("step 3 flips the sequence terminal", () => {
     ["step 1 leaves the sequence active", 1, "active", null],
   ])("%s", async (_label, stepNumber, status, resolvedAt) => {
     seedSequence();
-    seedStep({ id: "st_1", stepNumber });
+    seedStep(stepNumber);
 
     await runWinbackSends(env, NOW);
 

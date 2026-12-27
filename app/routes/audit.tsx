@@ -1,4 +1,4 @@
-import { pageMeta } from "~/lib/seo/meta";
+import { productMeta } from "~/lib/marketing/product-meta";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { ButtonLink } from "capsomer/react/link";
 import { AuditHistoryPreview, AuditSamplePicture } from "~/components/audit-previews";
@@ -31,12 +31,12 @@ import "~/products.css";
 // The audit, both a product page and where it starts. It is free, so it has no Pricing section. No unsourced statistics: every figure on it is the audit's own.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return pageMeta(loaderData, {
-    title: "Free Stripe Revenue Leakage Audit",
-    description:
-      "See in 30 seconds what your Stripe account loses to failed payments, with no signup or credit card. Foxhound reads your real numbers.",
-    path: "/audit",
-  });
+  return productMeta(
+    loaderData,
+    "Free Stripe Revenue Leakage Audit",
+    "See in 30 seconds what your Stripe account loses to failed payments, with no signup or credit card. Foxhound reads your real numbers.",
+    "/audit",
+  );
 }
 
 export const loader = siteUrlLoader;

@@ -13,12 +13,12 @@ import { siteUrl } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/sitemap";
 
-// The one /sitemap.xml: STATIC_PAGES, one entry per DOC_GUIDES slug, per published blog post, per tag with a published post, and per DECLINE_CODES slug. A new dynamic source maps its own data into entries here, never hand-listing URLs that already exist as data.
+// A new dynamic source maps its own data into entries here, never hand-listing URLs that already exist as data.
 
-// Prelum's entry, with a path where Prelum takes the absolute loc (the origin comes from env at request time).
+// Prelum's entry with a path in place of the absolute loc (the origin comes from env).
 type SitemapEntry = Omit<PrelumEntry, "loc"> & { path: string };
 
-// Every static public marketing route belongs here: test/sitemap.test.ts walks app/routes.ts and fails on one that is missing. A static entry's lastmod is the day its text last changed, which the daily page-dates job keeps (app/lib/page-dates.server.ts), never this request's time.
+// Every static public route belongs here (test/sitemap.test.ts fails on a missing one). lastmod is the day the text last changed (app/lib/page-dates.server.ts), never this request's time.
 export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: 1.0 },
   { path: "/pricing", changefreq: "monthly", priority: 0.8 },
@@ -38,7 +38,6 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/accessibility", changefreq: "yearly", priority: 0.3 },
   { path: "/blog", changefreq: "weekly", priority: 0.8 },
   { path: "/blog/archive", changefreq: "weekly", priority: 0.7 },
-  // The per-code pages come from DECLINE_CODES below.
   { path: DECLINE_CODES_PATH, changefreq: "monthly", priority: 0.8 },
   { path: "/tools", changefreq: "monthly", priority: 0.8 },
   { path: "/tools/statement-descriptor", changefreq: "monthly", priority: 0.7 },
@@ -54,7 +53,7 @@ const docEntries: SitemapEntry[] = DOC_GUIDES.map((g) => ({
 
 const declineCodeEntriesOf = () => DECLINE_CODES.map((c) => ({ path: declineCodePath(c.code) }));
 
-/** The paths no database row dates: the pages written in code. The daily page-dates job dates them by what they say. */
+/** Pages written in code, which no database row dates; the daily page-dates job dates them. */
 export function codePagePaths(): string[] {
   return [
     ...STATIC_PAGES.map((p) => p.path),
@@ -68,9 +67,9 @@ export async function loader({ context }: Route.LoaderArgs) {
   const url = siteUrl(env);
   const db = getDb(env);
 
-  // A post marked noindex (its search field) is left out.
+  // A post marked noindex is left out.
   const posts = await getAllPublishedPosts(db, { indexedOnly: true });
-  // The day each code-written page last changed (the daily page-dates job); a page it has not dated yet has no lastmod.
+  // A page the daily job has not dated has no lastmod.
   const dates = await loadPageDates(db);
   const dated = <T extends { path: string }>(entry: T): T & { lastmod?: string } => ({
     ...entry,

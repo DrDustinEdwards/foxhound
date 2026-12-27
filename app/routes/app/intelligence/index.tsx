@@ -51,7 +51,7 @@ import { noindexMeta } from "~/lib/seo/noindex";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
-// /intelligence/dashboard: the head, four stat cards, the MRR trend, NRR, MRR movement, MRR by plan, customer health distribution, then the monthly summary with its month pager and Generate/Regenerate button. With no snapshot yet, a syncing card stands in for all of it. Charts are Enarratio's. Snapshots come from intelligence-sync, which runs daily, so the series is ninety days of daily rows (trends.server.ts). The movement chart sums each week (dashboard.ts weeklyMovements). The narrative is a template written from the engine's facts with no model call (narrative.ts), through report-generate.server.ts. The "Most at-risk customers" table is Foxhound's own, held for Dustin, kept after the summary.
+// /intelligence/dashboard. With no snapshot yet, a syncing card stands in for everything. intelligence-sync runs daily, so the series is daily rows. The narrative is a template written from the engine's facts with no model call (narrative.ts). The "Most at-risk customers" table is Foxhound's own, held for Dustin.
 
 export const meta = noindexMeta("Intelligence - Foxhound");
 
@@ -76,7 +76,6 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-/** A refusal, with the status that says what it is. */
 function refused(error: GenerateReportError) {
   return data<GenerateReportResult>(
     { ok: false, error },
@@ -84,14 +83,13 @@ function refused(error: GenerateReportError) {
   );
 }
 
-/** The Generate report button. The account is the session's, never the form's; the demo never reaches here. */
+/** The account is the session's, never the form's. */
 export async function action({ context, request }: Route.ActionArgs) {
   const { env, auth, db, accountId } = accountScope(context);
-  // The demo firewall already refuses every non-GET; this keeps the action
-  // safe on its own.
+  // The demo firewall already refuses every non-GET; this keeps the action safe on its own.
   if (auth.isDemo) return refused("demo_read_only");
 
-  // Everything below, reads and the report write included, is caught: a thrown error would reach the route's error boundary and replace the whole dashboard, where the card shows "Could not generate the report. Try again or contact support."
+  // Everything is caught: a thrown error would reach the route's error boundary and replace the whole dashboard.
   try {
     const form = await readForm(request, BODY_MAX_BYTES);
     if (form.get("intent") !== "generate") return refused("invalid_intent");
@@ -118,7 +116,7 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
   return (
     <ConsolePage title="Dashboard">
       {!latest ? (
-        // The card is a line and two sentences, not a heading, so it is a plain Capsomer panel body rather than Empty (whose title would be a heading).
+        // A plain panel rather than Empty, whose title would be a heading.
         <div className="cap-panel">
           <div className="cap-panel-body fh-center">
             <p className="fh-body fh-medium fh-text">Syncing your MRR data</p>
@@ -188,7 +186,7 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
 type Series = Route.ComponentProps["loaderData"]["mrrSeries"];
 type Latest = Series[number];
 
-/** MRR, Day-over-day, Active customers, New MRR (MTD), two across on a phone and four from md. Day-over-day is the latest snapshot less the one before, green up and red down, "--" when flat or with one snapshot; a fall carries a minus. A figure that leads nowhere is plain text in a panel, not a Capsomer stat tile (which is always a link or a button), as on the churn page's band cards. */
+/** Day-over-day is the latest snapshot less the one before. A figure that leads nowhere is plain text in a panel, not a Capsomer stat tile (always a link or button). */
 function StatCards({ series, latest, nowMs }: { series: Series; latest: Latest; nowMs: number }) {
   const delta = dayOverDayCents(series);
   const deltaClass = !delta ? "fh-quiet" : delta > 0 ? "fh-success" : "fh-error";
@@ -217,7 +215,6 @@ function StatCards({ series, latest, nowMs }: { series: Series; latest: Latest; 
   );
 }
 
-/** Total MRR, every daily snapshot of the 90 days. */
 function MrrTrend({ series, currency }: { series: Series; currency: string }) {
   const draw = useCallback(
     (w: number, fit: ChartFit) => drawMrrTrend(series, currency, w, fit),
@@ -226,7 +223,7 @@ function MrrTrend({ series, currency }: { series: Series; currency: string }) {
   return <ChartPanel title="MRR Trend (90 Days)" draw={draw} />;
 }
 
-/** NRR: every 7th daily snapshot, withheld until some snapshot carries a positive retention figure. Single series, so no legend. */
+/** Withheld until some snapshot carries a positive retention figure. */
 function NrrCard({ series }: { series: Series }) {
   const sampled = useMemo(() => sampleEveryNth(series), [series]);
   const draw = useCallback((w: number, fit: ChartFit) => drawNrr(sampled, w, fit), [sampled]);
@@ -234,7 +231,7 @@ function NrrCard({ series }: { series: Series }) {
   return <ChartPanel title="Net Revenue Retention (90 Days)" draw={draw} />;
 }
 
-/** MRR movement: five series, stacked, gated on any non-zero movement, one bar per week of summed daily movement. */
+/** Gated on any non-zero movement. */
 function MovementCard({ series, currency }: { series: Series; currency: string }) {
   const weeks = useMemo(() => weeklyMovements(series), [series]);
   const draw = useCallback(
@@ -253,7 +250,7 @@ function MovementCard({ series, currency }: { series: Series; currency: string }
   return <ChartPanel title="MRR Movement" draw={draw} />;
 }
 
-/** MRR by plan: the latest snapshot's MRR per plan, largest first, drawn as Enarratio bars. The snapshot keeps MRR per plan and no customer count (buildPlanBreakdown), so no count is shown. */
+/** The snapshot keeps MRR per plan and no customer count (buildPlanBreakdown), so no count is shown. */
 function PlanCard({ perPlan, currency }: { perPlan: unknown; currency: string }) {
   const rows = useMemo(() => planBreakdownRows(perPlan), [perPlan]);
   const draw = useCallback(
@@ -264,17 +261,13 @@ function PlanCard({ perPlan, currency }: { perPlan: unknown; currency: string })
   return <ChartPanel title="MRR by Plan" gridlines="none" draw={draw} />;
 }
 
-/** Customers per band per sampled day over 90 days (intelligence-ai is daily, so the window is true here), in Foxhound's bands (healthScoreBand). */
 function HealthCard({ days }: { days: Route.ComponentProps["loaderData"]["healthDistribution"] }) {
   const draw = useCallback((w: number, fit: ChartFit) => drawHealth(days, w, fit), [days]);
   if (days.length === 0) return null;
   return <ChartPanel title="Customer Health Distribution" draw={draw} />;
 }
 
-/**
- * The monthly narrative: a month pager, a Generate or Regenerate button, and the month's report, or a line saying there is none. Reports come from the loader and the button posts to this route's action. Every failure is said in the card.
- * The button shows for the current month only: the narrative is written from today's facts, so a past month's report cannot be generated honestly, and a control that cannot do its job is left out. In the demo the button answers with the demo's read-only sentence instead of posting.
- */
+/** The button shows for the current month only: the narrative is written from today's facts, so a past month's report cannot be generated honestly. */
 function MonthlySummary({
   reports,
   currentMonth,

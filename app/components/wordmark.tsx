@@ -10,8 +10,6 @@ export function Wordmark({
 }) {
   const textClass = tone === "chrome" ? "fh-chrome-text" : "fh-wordmark-ink";
   const sizeClass = size === "title" ? "fh-title" : "fh-wordmark-size";
-  // The x is the brand accent, amber: the chrome's own amber on the
-  // always-dark chrome, the page's brand text on a theme-switching surface.
   const xClass = tone === "chrome" ? "fh-chrome-brand" : "fh-brand";
   return (
     <span className={`fh-wordmark-label fh-mono ${sizeClass} fh-medium ${textClass}`}>

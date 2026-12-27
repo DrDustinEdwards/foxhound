@@ -1,6 +1,6 @@
 import type { Block } from "capsomer/email";
 
-// The win-back emails' fixed copy, sent when generation cannot be used. Pure: no env, no database, no clock.
+// The win-back emails' fixed copy, used when generation cannot be.
 
 export const WINBACK_TEMPLATE = "winback";
 
@@ -15,7 +15,7 @@ export interface WinbackCopyInput {
   customerName: string | null;
   planName: string | null;
   senderName: string | null;
-  /** The reactivation link: /p/:token in resubscribe mode. */
+  /** /p/:token in resubscribe mode. */
   resubscribeUrl: string;
 }
 
@@ -56,7 +56,7 @@ const WINBACK_TEMPLATES: Record<number, WinbackTemplate> = {
   },
 };
 
-/** "your Pro subscription", or "your subscription" with no name; a product already named "... Subscription" is not doubled. */
+/** A product already named "... Subscription" is not doubled. */
 export function planPhrase(planName: string | null): string {
   const name = planName?.trim();
   if (!name) return "your subscription";
@@ -79,10 +79,7 @@ function applyWinbackTemplate(source: string, vars: Record<string, string>): str
   );
 }
 
-/**
- * The email's blocks, which Capsomer's email component renders and escapes, so a name is never read as markup.
- * The button opens Foxhound's /p/:token resubscribe page, which opens Stripe Checkout.
- */
+/** Capsomer's email component escapes the blocks. The button opens /p/:token, which opens Stripe Checkout. */
 export function buildWinbackEmail(input: WinbackCopyInput): Block[] {
   const template = templateFor(input.stepNumber);
   const vars = {

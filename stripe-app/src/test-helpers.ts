@@ -122,6 +122,7 @@ export const review = {
   narrative: "The customer received the order.",
   fields: [{ label: "Tracking number", value: "1Z999" }],
   files: ["receipt.pdf"],
+  evidenceHash: "h_1",
   approvable: true,
   canApprove: true,
 };

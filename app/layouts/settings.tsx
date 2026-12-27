@@ -12,8 +12,7 @@ import "capsomer/status.css";
 import "capsomer/switch.css";
 import "~/site-header.css";
 
-// The settings layout is the page column alone: the app shell's left menu becomes the settings list on a settings page (app-shell.tsx), so an aside here would be a second menu. Below md the hub renders its own section list. The page column is capped at 800px.
-// NO <main> HERE: the shell owns it (AdminShell's #cap-main, the skip link's target), and a second one would give every settings page two main landmarks, so the page column is a plain div.
+// The page column alone: the app shell's left menu is the settings list here. No <main>: the shell owns it (#cap-main).
 export default function SettingsLayout() {
   return (
     <div className="fh-settings-main">

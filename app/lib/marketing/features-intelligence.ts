@@ -29,7 +29,7 @@ export function intelligenceSection({ nightly, Nightly }: FeatureCadence): Featu
         product: "Intelligence",
       },
       {
-        // The nightly scoring batch writes one per customer (ai-run.server.ts) from rules that produce four actions (recommend.ts).
+        // Written by the nightly batch (ai-run.server.ts) from four-action rules (recommend.ts).
         name: "4 Recommendation Types",
         description:
           "Every customer gets one of four: personal outreach, continue automated, continue automated (priority), or continue automated (deprioritize).",

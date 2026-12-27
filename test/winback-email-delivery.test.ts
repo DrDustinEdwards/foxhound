@@ -3,10 +3,9 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
-// What a win-back email carries when it leaves: sent at its offset to the sequence's customer, the
-// merchant's From name and Reply-To, and the footer with a customer unsubscribe token. Assertions
-// read the message as it reaches env.EMAIL.send, through the real cron, dispatch and send module.
+// What a win-back email carries as it reaches env.EMAIL.send, through the real cron, dispatch and send.
 
 interface SentMessage {
   from: { email: string; name: string };
@@ -80,39 +79,23 @@ beforeEach(() => {
   harness.promptInputs = [];
 });
 
-function seed(opts: {
-  stepNumber: number;
-  offsetHours: number;
-  senderName?: string | null;
-  replyTo?: string | null;
-  customerName?: string | null;
-  planName?: string | null;
-  toggle?: number | null;
-}): void {
+function seed(opts: { stepNumber: number; offsetHours: number; toggle?: boolean }): void {
+  addAccount(sqlite, {
+    id: ACCOUNT,
+    liveSendsEnabled: true,
+    winbackNotificationsEnabled: opts.toggle,
+  });
+  addConnection(sqlite, {
+    id: "c1",
+    accountId: ACCOUNT,
+    senderName: "Teamflow",
+    replyToEmail: REPLY,
+  });
   sqlite
     .prepare(
-      "INSERT INTO accounts (id, name, created_at, live_sends_enabled, winback_notifications_enabled) VALUES (?, 'Acme', 1000, 1, ?)",
+      "INSERT INTO win_back_sequences (id, account_id, stripe_customer_id, stripe_subscription_id, customer_email, customer_name, plan_name, amount_cents, currency, status, created_at, stripe_connection_id) VALUES ('wb_1', ?, 'cus_wb', 'sub_1', 'buyer@acme.test', 'Jane', 'Pro', 4900, 'usd', 'active', ?, 'c1')",
     )
-    .run(ACCOUNT, opts.toggle === undefined ? null : opts.toggle);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, reply_to_email, connected_at, created_at) VALUES ('c1', ?, 'acct_s_1', 1, 'cipher', ?, ?, 1000, 1000)",
-    )
-    .run(
-      ACCOUNT,
-      opts.senderName === undefined ? "Teamflow" : opts.senderName,
-      opts.replyTo === undefined ? REPLY : opts.replyTo,
-    );
-  sqlite
-    .prepare(
-      "INSERT INTO win_back_sequences (id, account_id, stripe_customer_id, stripe_subscription_id, customer_email, customer_name, plan_name, amount_cents, currency, status, created_at, stripe_connection_id) VALUES ('wb_1', ?, 'cus_wb', 'sub_1', 'buyer@acme.test', ?, ?, 4900, 'usd', 'active', ?, 'c1')",
-    )
-    .run(
-      ACCOUNT,
-      opts.customerName === undefined ? "Jane" : opts.customerName,
-      opts.planName === undefined ? "Pro" : opts.planName,
-      CANCELLED.getTime(),
-    );
+    .run(ACCOUNT, CANCELLED.getTime());
   sqlite
     .prepare(
       "INSERT INTO win_back_steps (id, win_back_sequence_id, account_id, step_number, scheduled_at, attempt_count) VALUES ('st_1', 'wb_1', ?, ?, ?, 0)",
@@ -127,7 +110,6 @@ function only(): SentMessage {
   return harness.sent[0];
 }
 
-/** The sentences in order, each appearing after the one before it. */
 function expectInOrder(part: string, sentences: string[]): void {
   let from = 0;
   for (const s of sentences) {
@@ -137,9 +119,7 @@ function expectInOrder(part: string, sentences: string[]): void {
   }
 }
 
-/** The footer sentence, then Unsubscribe, then the postal address. The link carries the recipient's
- *  own address-wide customer token (never a digest token, which suppresses nothing), the same one as
- *  the List-Unsubscribe header. */
+/** The link carries the recipient's own customer token (never a digest token, which suppresses nothing). */
 async function expectFooter(m: SentMessage, senderName: string): Promise<void> {
   const sentence = `You're receiving this from ${senderName} about a payment. © ${YEAR}`;
   expectInOrder(m.text ?? "", [sentence, "Unsubscribe", ADDRESS]);
@@ -170,7 +150,7 @@ describe("a win-back email at its offset", () => {
   });
 
   it("does not send when the merchant turned win-back off", async () => {
-    seed({ stepNumber: 2, offsetHours: OFFSET, toggle: 0 });
+    seed({ stepNumber: 2, offsetHours: OFFSET, toggle: false });
     expect(await runWinbackSends(env, at(OFFSET))).toEqual({ sent: 0, skipped: 1 });
     expect(harness.sent).toHaveLength(0);
   });

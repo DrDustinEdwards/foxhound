@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sample data for looking at /admin locally (screenshots, review): a few merchants (one paused), cron runs including one FAILED run on a registered cron, webhook events, a blog post, audit entries with real targets, and what the Overview's figures and Needs attention read: a new Stripe connection, a dispute a week old with no response, a fee invoice whose charge failed, recoveries this month in two currencies and an MRR snapshot. Times are relative to now. LOCAL ONLY: it runs `cf d1 raw --local` and nothing else; there is no flag that points it at the remote database, which is production (see devkit-db-migrate). Run `npm run db:migrate` first. Re-runnable: every row has a fixed id and is replaced. Usage: node scripts/seed-admin-sample.mjs
+// Sample data for looking at /admin locally. Times are relative to now and every row has a fixed id, so it is re-runnable. LOCAL ONLY: `cf d1 raw --local`, no flag for the remote database, which is production. Run `npm run db:migrate` first. Usage: node scripts/seed-admin-sample.mjs
 
 import { spawnSync } from "node:child_process";
 
@@ -34,8 +34,7 @@ const sql = [
     billing_exempt: 1,
   }),
 
-  // Cron runs on registered crons. weekly-digest failed 5 hours ago: the run
-  // the Overview counts and links to, shown on its cron on /admin/crons.
+  // weekly-digest's failed run is the one the Overview counts.
   row("cron_run_log", {
     id: 900001,
     name: "weekly-digest",
@@ -80,7 +79,6 @@ const sql = [
     payload: "{}",
   }),
 
-  // What the Overview reads besides the crons and the audit log.
   row("stripe_connections", {
     id: "sample_conn_lumen",
     account_id: "sample_acct_lumen",
@@ -115,7 +113,7 @@ const sql = [
     charge_attempt_count: 2,
     last_charge_attempt_at: ago(1 * DAY),
   }),
-  // Recoveries Foxhound made (attributed, so the Overview counts them, as /billing does), placed a quarter, a half and three quarters of the way from the start of this UTC month to now, so they are this month's whenever the seed runs, the 1st included.
+  // Attributed recoveries, placed between the start of this UTC month and now so they are always this month's.
   ...[
     ["sample_fp_1", "sample_acct_northwind", 4900, "usd", 0.75, "foxhound_retry"],
     ["sample_fp_2", "sample_acct_northwind", 12900, "usd", 0.25, "email_engaged"],
@@ -165,7 +163,6 @@ const sql = [
     created_at: ago(1 * DAY),
   }),
 
-  // Audit entries, each with the metadata the real action writes.
   row("admin_audit_log", {
     id: "sample_audit_cron",
     actor_email: "admin@example.com",

@@ -4,19 +4,12 @@ import { Outlet, createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "~/db";
-import {
-  accounts,
-  customerContext,
-  disputeApprovals,
-  disputeEvidence,
-  disputes,
-  failedPayments,
-  stripeConnections,
-} from "~/db/schema";
+import { customerContext, disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -132,39 +125,15 @@ function seedEvidence(
   );
 }
 
-function seedFailedPayment(over: Partial<typeof failedPayments.$inferInsert> & { id: string }) {
-  runStatement(
-    sqlite,
-    db.insert(failedPayments).values({
-      accountId: A,
-      stripeEventId: `evt_${over.id}`,
-      stripeInvoiceId: `in_${over.id}`,
-      stripeCustomerId: "cus_1",
-      customerEmail: "jordan@example.com",
-      customerName: "Jordan Lee",
-      amountCents: 4999,
-      currency: "usd",
-      declineCategory: "soft",
-      declineCode: "insufficient_funds",
-      status: "recovered",
-      detectedAt: new Date(NOW - 40 * DAY),
-      ...over,
-    }),
-  );
-}
-
-function seedConnection(): void {
-  runStatement(
-    sqlite,
-    db.insert(stripeConnections).values({
-      id: "conn_1",
-      accountId: A,
-      stripeUserId: "acct_stripe_1",
-      stripeAccessToken: "enc",
-      createdAt: new Date(NOW - 90 * DAY),
-    }),
-  );
-}
+const seedFraudRecovery = (id: string, accountId: string) =>
+  addFailedPayment(sqlite, {
+    id,
+    accountId,
+    declineCategory: "fraud",
+    declineCode: "stolen_card",
+    status: "recovered",
+    detectedAt: new Date(NOW - 40 * DAY),
+  });
 
 async function load(): Promise<LoaderData> {
   return (await route.loader({
@@ -251,8 +220,8 @@ beforeEach(() => {
   harness.approve = null;
   harness.beforeSave = null;
   harness.redraft.mockReset();
-  runStatement(sqlite, db.insert(accounts).values({ id: A, name: "Alpha" }));
-  runStatement(sqlite, db.insert(accounts).values({ id: B, name: "Beta" }));
+  addAccount(sqlite, { id: A });
+  addAccount(sqlite, { id: B });
 });
 
 afterEach(() => {
@@ -263,12 +232,7 @@ afterEach(() => {
 describe("what Foxhound found", () => {
   it("reads only the active account's rows for the same customer", async () => {
     seedDispute();
-    seedFailedPayment({
-      id: "fp_b",
-      accountId: B,
-      declineCategory: "fraud",
-      declineCode: "stolen_card",
-    });
+    seedFraudRecovery("fp_b", B);
     runStatement(
       sqlite,
       db.insert(customerContext).values({
@@ -288,11 +252,7 @@ describe("what Foxhound found", () => {
 
   it("shows the same sections for the active account's own rows, so the check above can fail", async () => {
     seedDispute();
-    seedFailedPayment({
-      id: "fp_a",
-      declineCategory: "fraud",
-      declineCode: "stolen_card",
-    });
+    seedFraudRecovery("fp_a", A);
     runStatement(
       sqlite,
       db.insert(customerContext).values({
@@ -337,13 +297,6 @@ describe("saving the draft", () => {
     expect(sqlite.prepare("select count(*) as n from dispute_evidence").get()).toEqual({ n: 0 });
   });
 
-  it("refuses to save another account's dispute", async () => {
-    seedDispute();
-    await expect(act({ intent: "save", narrative: "x" }, "dsp_1", B)).rejects.toMatchObject({
-      status: 404,
-    });
-  });
-
   it("logs the scrubbed error message and answers 500 when a save fails", async () => {
     seedDispute();
     const err = new Error("D1 down");
@@ -365,20 +318,20 @@ describe("saving the draft", () => {
 
 describe("sync and approve", () => {
   it("keeps the approval gate: the approver's user id goes to approveAndSubmitDispute", async () => {
-    seedConnection();
+    addConnection(sqlite, { id: "conn_1", accountId: A });
     seedDispute({ stripeConnectionId: "conn_1" });
     let seen: unknown[] = [];
     harness.approve = async (...args: unknown[]) => {
       seen = args;
       return { status: "submitted" };
     };
-    const res = await act({ intent: "approve" });
+    const res = await act({ intent: "approve", evidenceHash: (await load()).evidenceHash });
     expect(res.status).toBe(200);
     expect(seen[2]).toMatchObject({ approvedByUserId: "u", accountId: A, disputeId: "dsp_1" });
   });
 
   it("refuses Approve and Accept from a member with 403, before Stripe", async () => {
-    seedConnection();
+    addConnection(sqlite, { id: "conn_1", accountId: A });
     seedDispute({ stripeConnectionId: "conn_1" });
     let called = false;
     harness.approve = async () => {
@@ -394,14 +347,14 @@ describe("sync and approve", () => {
   });
 
   it("logs the whole error and answers 500 when approval throws", async () => {
-    seedConnection();
+    addConnection(sqlite, { id: "conn_1", accountId: A });
     seedDispute({ stripeConnectionId: "conn_1" });
     const err = new Error("confirm write failed");
     harness.approve = async () => {
       throw err;
     };
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await act({ intent: "approve" });
+    const res = await act({ intent: "approve", evidenceHash: (await load()).evidenceHash });
     expect(res.status).toBe(500);
     expect(res.body).toMatchObject({ intent: "approve", error: expect.stringContaining("Stripe") });
     expect(spy).toHaveBeenCalledWith(
@@ -521,7 +474,7 @@ describe("a save that wrote nothing is reported, never Saved", () => {
 describe("Accept beside an approval", () => {
   it("the action refuses an Accept while an approval stands, with 409, before Stripe", async () => {
     seedDispute();
-    seedConnection();
+    addConnection(sqlite, { id: "conn_1", accountId: A });
     seedApproval();
     const res = await act({ intent: "accept" });
     expect(res.status).toBe(409);

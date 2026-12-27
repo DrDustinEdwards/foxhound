@@ -30,35 +30,26 @@ interface UserRow {
 const list = (db: unknown) =>
   listPlatformUsers(db as never, ENV, NOW) as unknown as Promise<UserRow[]>;
 
+/** A user created `days` ago. */
+const person = (id: string, name: string, email: string, days: number, emailVerified = true) => ({
+  id,
+  name,
+  email,
+  emailVerified,
+  createdAt: at(days * DAY),
+  updatedAt: at(days * DAY),
+});
+
 async function seed() {
   const { db } = createInMemoryDb();
-  await db.insert(user).values([
-    // Invites are matched only to a verified email, so both people with one
-    // are verified.
-    {
-      id: "u_rosa",
-      name: "Rosa Park",
-      email: "rosa@example.com",
-      emailVerified: true,
-      createdAt: at(30 * DAY),
-      updatedAt: at(30 * DAY),
-    },
-    {
-      id: "u_sam",
-      name: "Sam Ortiz",
-      email: "sam@example.com",
-      emailVerified: true,
-      createdAt: at(10 * DAY),
-      updatedAt: at(10 * DAY),
-    },
-    {
-      id: "u_admin",
-      name: "Admin Person",
-      email: "admin@example.com",
-      createdAt: at(60 * DAY),
-      updatedAt: at(60 * DAY),
-    },
-  ]);
+  // Invites are matched only to a verified email.
+  await db
+    .insert(user)
+    .values([
+      person("u_rosa", "Rosa Park", "rosa@example.com", 30),
+      person("u_sam", "Sam Ortiz", "sam@example.com", 10),
+      person("u_admin", "Admin Person", "admin@example.com", 60, false),
+    ]);
   await db.insert(accounts).values([
     { id: "acct_north", name: "Northwind Coffee", createdAt: at(40 * DAY) },
     { id: "acct_lumen", name: "Lumen Studio", createdAt: at(20 * DAY) },
@@ -174,24 +165,12 @@ const invite = (id: string, accountId: string, email: string, expiresAt: Date) =
 describe("listPlatformUsers, invites", () => {
   async function seedInvites() {
     const { db } = createInMemoryDb();
-    await db.insert(user).values([
-      {
-        id: "u_rosa",
-        name: "Rosa Park",
-        email: "rosa@example.com",
-        emailVerified: true,
-        createdAt: at(30 * DAY),
-        updatedAt: at(30 * DAY),
-      },
-      {
-        id: "u_eve",
-        name: "Eve Unverified",
-        email: "eve@example.com",
-        emailVerified: false,
-        createdAt: at(20 * DAY),
-        updatedAt: at(20 * DAY),
-      },
-    ]);
+    await db
+      .insert(user)
+      .values([
+        person("u_rosa", "Rosa Park", "rosa@example.com", 30),
+        person("u_eve", "Eve Unverified", "eve@example.com", 20, false),
+      ]);
     await db.insert(accounts).values([
       { id: "acct_north", name: "Northwind Coffee", createdAt: at(40 * DAY) },
       { id: "acct_harbor", name: "Harbor Yoga", createdAt: at(20 * DAY) },

@@ -9,27 +9,23 @@ import { defineConfig } from "vite";
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
-    // sanitize-html requires postcss only to parse style attributes, which email-preview.server.ts
-    // turns off (parseStyleAttributes: false); the stub keeps postcss and its parser out of the Worker.
+    // email-preview.server.ts turns off sanitize-html's style parsing, so the stub keeps postcss out of the Worker.
     alias: {
       postcss: fileURLToPath(new URL("./app/lib/recovery/postcss-stub.ts", import.meta.url)),
     },
   },
-  // The Worker bundle (cf deploys it unbundled, so no minify of its own
-  // applies): minified, names kept for stack traces and
-  // err.constructor.name, with source maps for cf to upload.
+  // cf deploys the Worker unbundled, so minify here; names kept for stack traces and err.constructor.name.
   environments: {
     ssr: {
       build: { minify: true, sourcemap: true, rolldownOptions: { output: { keepNames: true } } },
     },
   },
   plugins: [
-    // First: v0.56.0 stubs React's unused legacy string renderer in a production build.
+    // First: stubs React's unused legacy string renderer in production.
     nativeBuiltins(),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     reactRouter(),
-    // /site.js and the islands it starts (app/site.ts, app/islands/*.ts): the only script a public
-    // marketing page runs. A page that hydrates (`handle = { hydrate: true }`, root.tsx) gets React instead.
+    // /site.js and its islands, the only script a public marketing page runs.
     siteScript({ toolbar: false }),
   ],
 });

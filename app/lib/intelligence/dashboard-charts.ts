@@ -19,12 +19,8 @@ import {
   type PlanRow,
 } from "./dashboard";
 
-// The Intelligence dashboard's five charts, drawn by Enarratio: MRR trend (area), NRR (line with a dashed 100% rule),
-// MRR movement (five stacked series, contraction and churn below the baseline), plan breakdown (one bar per plan,
-// largest first) and health distribution (three stacked bands). Each returns Enarratio's figure as HTML at a given
-// width; the page redraws it at its panel's width. The MRR line and plan bars are amber and the "Watch" band
-// takes the caution color every other band uses. Enarratio has no tick formatter, so ticks read as plain numbers
-// under an axis label naming the unit.
+// The Intelligence dashboard's five charts, drawn by Enarratio. Each returns figure HTML at a given width; the page
+// redraws it at its panel's width. Enarratio has no tick formatter, so the unit is named on the axis label.
 
 /** Chart heights, including the 64px Enarratio keeps for its axes. */
 const CHART_HEIGHTS = { trend: 220, nrr: 180, movement: 240, health: 240 } as const;
@@ -90,7 +86,6 @@ export function drawNrr(points: readonly NrrPoint[], width: number, fit: ChartFi
   });
 }
 
-/** The five series in legend order. */
 const MOVEMENT_SERIES = ["New", "Expansion", "Reactivation", "Contraction", "Churn"] as const;
 const MOVEMENT_COLORS: Record<(typeof MOVEMENT_SERIES)[number], string> = {
   New: "var(--green)",

@@ -1,6 +1,6 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import type { DisputeState } from "~/lib/constants";
-import type { DisputeSubmissionResult } from "~/lib/disputes/submission";
+import type { DisputeSubmissionResult, DisputeSubmitter } from "~/lib/disputes/submission";
 
 // The dispute approve-and-submit flow: the approval record (Phase A), the Stripe submission (Phase B),
 // then the submitted marker billing keys off (Phase C). A win Foxhound never submitted has no
@@ -54,10 +54,10 @@ export interface ApproveAndSubmitDeps {
    */
   writePendingApproval: () => Promise<PendingApprovalOutcome>;
   /**
-   * Whether Stripe already holds a submission for this dispute. Read only on `resume`: a prior run or a
+   * Who submitted what Stripe already holds for this dispute, or null. Read only on `resume`: a prior run or a
    * concurrent request may have submitted already, and a second `submit: true` is refused by Stripe.
    */
-  submittedAtStripe: () => Promise<boolean>;
+  submitterAtStripe: () => Promise<DisputeSubmitter | null>;
   /** Phase B: submit the merchant-approved evidence to Stripe. */
   submit: () => Promise<DisputeSubmissionResult>;
   /** Drop the pending record after a certain refusal, so the merchant can fix the evidence and approve again. */
@@ -85,7 +85,12 @@ export async function approveAndSubmit(
   if (pending === "already_submitted") {
     return { status: "error", message: "This dispute has already been submitted." };
   }
-  if (pending === "created" || !(await deps.submittedAtStripe())) {
+  const submitter = pending === "resume" ? await deps.submitterAtStripe() : null;
+  // The approval stays until Stripe's webhook says so too, so every try until then reads Stripe first.
+  if (submitter === "elsewhere") {
+    return { status: "error", message: "A response was already submitted in Stripe." };
+  }
+  if (!submitter) {
     const submission = await deps.submit();
     if (!submission.ok) {
       if (submission.refused) await deps.releaseApproval();
@@ -108,6 +113,12 @@ export async function approveAndSubmit(
  * reports it cannot disagree.
  */
 export const DISPUTE_AUTO_SUBMIT_HOURS = 24;
+
+export const NO_DISPUTE_CONNECTION = "No connected Stripe account for this dispute.";
+
+/** The approver read other evidence than is saved now: Stripe takes a response once, so nothing is sent. */
+export const EVIDENCE_CHANGED =
+  "The evidence changed after you opened it, so nothing was submitted. Open the dispute again, read it, and then submit.";
 
 /** Why Foxhound neither drafts nor submits a dispute opened while the merchant's bill was overdue (billing/overdue.ts). */
 export const DISPUTE_BILL_OVERDUE =

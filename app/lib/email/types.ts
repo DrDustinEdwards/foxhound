@@ -1,4 +1,4 @@
-// The email job: everything needed to render, send and log one message. Transport-agnostic; only send.ts touches the binding.
+// Everything needed to render, send and log one message. Only send.ts touches the binding.
 import type { Block } from "capsomer/email";
 
 import type { EmailNotice, EmailTracking } from "./templates";
@@ -58,14 +58,14 @@ export interface EmailJob extends EmailJobFields {
   blocks?: never;
 }
 
-/** A merchant notice on Capsomer's `notice` template: plain strings, no HTML body. */
+/** Plain strings on Capsomer's `notice` template. */
 interface NoticeEmailJob extends EmailJobFields {
   notice: EmailNotice;
   bodyHtml?: never;
   blocks?: never;
 }
 
-/** A mail written directly as Capsomer's blocks (plain strings, no HTML body). */
+/** Capsomer's blocks, plain strings. */
 interface BlocksEmailJob extends EmailJobFields {
   blocks: Block[];
   bodyHtml?: never;

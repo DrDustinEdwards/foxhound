@@ -10,9 +10,8 @@ import { buildDisputeResolutionUpdate } from "~/lib/webhooks/dispute-batches";
 
 import { canApproveDispute } from "./approval";
 
-// Accepting a dispute: one money batch through the per-account Durable Object, keyed on the dispute, so
-// the resolution and its outcome row commit together and a second Accept is a no-op. A Stripe failure
-// writes nothing, and only a 4xx answer (Stripe read the request and refused it) is called a refusal.
+// One money batch through the per-account Durable Object, keyed on the dispute, so resolution and outcome row commit
+// together and a second Accept is a no-op. A Stripe failure writes nothing; only a 4xx counts as a refusal.
 
 export type AcceptDisputeResult = { status: "accepted" } | { status: "error"; message: string };
 
@@ -33,9 +32,8 @@ const ACCEPT_CLOSED_MESSAGE =
   "This dispute is already closed or submitted, so it cannot be accepted.";
 export const ACCEPT_APPROVED_MESSAGE =
   "This dispute's evidence has been approved for submission, so it cannot be accepted here.";
-// Stripe replays its answer: the close carries a stable key (stripeCloseIdempotencyKey), and Stripe
-// returns the stored result of a keyed request for 24 hours, a 500 included (no result is stored for a
-// 409, a 429, a validation failure or a request that never arrived).
+// The close carries a stable idempotency key, and Stripe returns the stored result of a keyed request for 24 hours,
+// a 500 included (nothing is stored for a 409, 429, validation failure or unreceived request).
 const ACCEPT_UNKNOWN_MESSAGE =
   "Something went wrong while accepting. Stripe may or may not have closed this dispute, so check it in Stripe before trying again. If Stripe returned a server error, trying again here within 24 hours gets the same answer.";
 
@@ -92,9 +90,7 @@ function buildDisputeAcceptBatch(
           and(
             eq(disputes.id, input.disputeId),
             eq(disputes.accountId, input.accountId),
-            // Joined to the resolution UPDATE above: only a dispute that statement
-            // just resolved as lost, at this moment, records "accepted". One
-            // already resolved records nothing.
+            // Only a dispute the UPDATE above just resolved as lost records "accepted".
             eq(disputes.state, "resolved_lost"),
             eq(disputes.resolvedAt, input.acceptedAt),
           ),
@@ -141,9 +137,8 @@ async function closeDisputeWithClient(
 }
 
 /**
- * Accept one dispute. Never throws for an expected refusal; a database failure
- * after Stripe closed the dispute is reported in words that say so, because the
- * merchant must not be told it failed when Stripe has already conceded it.
+ * A database failure after Stripe closed the dispute says so: the merchant must not be told it failed when Stripe
+ * has already conceded it.
  */
 export async function acceptDispute(
   env: Env,

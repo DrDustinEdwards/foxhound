@@ -17,11 +17,10 @@ const DEFAULT_ASSUMED_FAILURE_SHARE = 8;
 
 const percent = (value: number) => `${value}%`;
 
-// Pure client math on Capsomer's RangeField sliders: the answer, then a bar splitting the failed payments three ways.
 export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
   const [mrr, setMrr] = useState(25000);
-  // THE RECOVERY SHARE IS THE VISITOR'S ASSUMPTION, NOT FOXHOUND'S CLAIM: Foxhound has no ledger to
-  // draw a rate from and refuses to project one, so the only honest control is one the reader sets.
+  // The recovery share is the visitor's assumption, not Foxhound's claim: there is no ledger to draw a
+  // rate from, and Foxhound refuses to project one.
   const [recoveryShare, setRecoveryShare] = useState(DEFAULT_ASSUMED_RECOVERY_SHARE);
   const [failureShare, setFailureShare] = useState(DEFAULT_ASSUMED_FAILURE_SHARE);
   // While a finger is on a slider, the answer stays in view (home-motion.css).
@@ -142,7 +141,6 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
   );
 }
 
-/** One of the calculator's three sliders, with its end labels. */
 function Slider({
   label,
   minLabel,
@@ -175,7 +173,6 @@ function Slider({
   );
 }
 
-/** One part of the bar, named beside its swatch. */
 function Part({
   part,
   name,

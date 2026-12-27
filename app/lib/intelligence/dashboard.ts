@@ -4,8 +4,7 @@ import { DAY_MS } from "~/lib/constants";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 
-// Pure helpers for the Intelligence dashboard, shared by the page and its tests. No database, no AI, no server
-// import: the page bundles this for the browser.
+// Shared by the dashboard page and its tests; no server import, the page bundles this for the browser.
 
 export function shiftMonth(yyyymm: string, delta: number): string {
   const [y, m] = yyyymm.split("-");
@@ -20,7 +19,7 @@ export function monthLabel(yyyymm: string): string {
 /** The first snapshot is the nightly intelligence run (CRON_SCHEDULE_DAILY). */
 export const FIRST_SNAPSHOT_SENTENCE = "The first snapshot runs tonight. Check back tomorrow.";
 
-/** Every `stride`th item plus the last, keeping the newest day (NRR and churn charts). */
+/** Every `stride`th item plus the last, keeping the newest day. */
 export function sampleEveryNth<T>(items: readonly T[], stride = 7): T[] {
   return items.filter((_, i) => i % stride === 0 || i === items.length - 1);
 }
@@ -31,7 +30,7 @@ interface DailyPoint {
   newMrrCents: number;
 }
 
-/** The latest snapshot's MRR less the one before it; null with fewer than two snapshots. */
+/** Null with fewer than two snapshots. */
 export function dayOverDayCents(points: readonly DailyPoint[]): number | null {
   const last = points[points.length - 1];
   const prior = points[points.length - 2];
@@ -44,7 +43,7 @@ export function newMrrMonthToDateCents(points: readonly DailyPoint[], nowMs: num
   return points.filter((p) => monthKey(p.at) === month).reduce((sum, p) => sum + p.newMrrCents, 0);
 }
 
-/** "+$120" or "-$45": the sign is shown both ways so a fall does not read as a rise. */
+/** The sign is shown both ways so a fall does not read as a rise. */
 export function signedMoney(cents: number, currency: string): string {
   return `${cents < 0 ? "-" : "+"}${formatMoneyShort(Math.abs(cents), currency)}`;
 }
@@ -63,7 +62,7 @@ function weekStart(at: Date): number {
   return day - ((at.getUTCDay() + 6) % 7) * DAY_MS;
 }
 
-/** Each week's MRR movement, summed from its daily snapshots (sampling every 7th day would drop six in seven). */
+/** Summed, not sampled: every 7th day would drop six in seven. */
 export function weeklyMovements(points: readonly MovementWeek[]): MovementWeek[] {
   const weeks = new Map<number, MovementWeek>();
   for (const p of points) {
@@ -93,8 +92,7 @@ export interface PlanRow {
 
 const UNNAMED_PLAN_KEY = "unknown";
 
-/** The snapshot's per_plan_breakdown (written by buildPlanBreakdown) as rows, largest first. Plans with no MRR
- *  are left out, the "unknown" key is shown as words, and anything not an object of numbers reads as no plans. */
+/** From per_plan_breakdown, largest first; anything not an object of numbers reads as no plans. */
 export function planBreakdownRows(raw: unknown): PlanRow[] {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return [];
   return Object.entries(raw as Record<string, unknown>)
@@ -129,7 +127,6 @@ export const GENERATE_REPORT_ERROR_STATUS: Record<GenerateReportError, number> =
   server_error: 500,
 };
 
-/** The sentence the page shows for an error code. */
 export function narrativeErrorMessage(code: string | undefined): string {
   return (
     (code && ERROR_MESSAGES[code as GenerateReportError]) ||

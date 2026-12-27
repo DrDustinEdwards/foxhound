@@ -67,16 +67,13 @@ describe("dashboard arithmetic", () => {
     );
     expect(currencies).toEqual(["USD", "EUR"]);
     expect(rows).toHaveLength(14);
-    // Every other day is a zero row for each currency.
     expect(rows.slice(0, -2).every((r) => r.amount === 0)).toBe(true);
     expect(rows.at(-2)).toEqual({ Day: day(0), currency: "USD", amount: 10 });
     expect(rows.at(-1)).toEqual({ Day: day(0), currency: "EUR", amount: 20 });
-    // With nothing recovered, the one empty series is the account's currency.
     expect(dailyRecoveredRows([], 7, NOW, "jpy").currencies).toEqual(["JPY"]);
   });
 });
 
-// Reads proven against the seeded demo account.
 const now = new Date("2026-07-20T12:00:00.000Z");
 
 async function seededDb() {
@@ -110,7 +107,6 @@ describe("Deliverability: sends from email_sends, bounces and complaints from em
     const db = await seededDb();
     const inside = new Date(now.getTime() - 3 * DAY);
     const outside = new Date(now.getTime() - 40 * DAY);
-    // Clear anything the seed wrote so the counts below are exact.
     await db.delete(emailSends).where(eq(emailSends.accountId, DEMO_ACCOUNT_ID));
     await db.delete(emailSuppressions).where(eq(emailSuppressions.accountId, DEMO_ACCOUNT_ID));
     const send = (

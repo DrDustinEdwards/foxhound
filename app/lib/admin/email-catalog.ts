@@ -35,7 +35,6 @@ export const RECOVERY_STEPS: Record<
   },
 };
 
-/** The six dispute notices, by type. */
 export const DISPUTE_TYPES = [
   "dispute_created",
   "dispute_reminder",

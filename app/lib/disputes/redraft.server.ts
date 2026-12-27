@@ -7,7 +7,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { billingInvoices, disputes, getDb } from "~/db";
 import { invoiceDueAt, readOverdueInvoice } from "~/lib/billing/overdue";
-import { NARRATIVE_FIELD } from "~/lib/disputes/detail";
+import { hasNarrative } from "~/lib/disputes/detail";
 import { getDisputeDetail, saveDisputeDraft } from "~/lib/disputes/queries.server";
 import { readDisputeIntake } from "./context.server";
 
@@ -95,16 +95,14 @@ export async function draftDisputesHeldFor(
         ),
       );
     // At once, not in turn: Stripe is waiting on the webhook that calls this.
-    await Promise.all(
+    const drafts = await Promise.allSettled(
       held.map(async ({ id }) => {
         const detail = await getDisputeDetail(db, accountId, id);
-        const drafted = detail?.evidence.some(
-          (e) => e.fieldName === NARRATIVE_FIELD && e.fieldValue.trim(),
-        );
-        if (!detail || detail.approval || drafted) return;
+        if (!detail || detail.approval || hasNarrative(detail.evidence)) return;
         await redraftDisputeEvidence(env, accountId, detail.dispute, detail.evidence, now);
       }),
     );
+    for (const draft of drafts) if (draft.status === "rejected") throw draft.reason;
   } catch (err) {
     logEvent("held_dispute_draft_failed", { error: err }, { level: "error" });
   }

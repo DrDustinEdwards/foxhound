@@ -14,7 +14,7 @@ const ALERT_ACTIONS = ["create", "enable", "disable", "delete"] as const;
 export const MANAGE_ALERTS_TOOL: McpTool = {
   name: "foxhound_manage_alerts",
   title: "Manage alerts",
-  // Deletion is named because it takes the alert's firing history with it, unrecoverably.
+  // Names deletion: it takes the alert's firing history, unrecoverably.
   description:
     "Create, enable, disable or delete one of this account's metric alerts. action create takes metric, direction and threshold (whole units of the account's currency for amount metrics, a percent for the recovery rate, a plain count otherwise), an optional label and an optional channel (email, the default, or slack); enable, disable and delete take alert_id from foxhound_get_intelligence, which must belong to this account. Deleting also removes that alert's recorded breaches. A breach is recorded in the app and sent to the alert's channel at most once a day. delete is confirmed first: the first call deletes nothing and answers what it would delete and a confirm code; show that to the merchant and call again with the same arguments and confirm only if they say yes.",
   inputSchema: {
@@ -52,7 +52,7 @@ export const MANAGE_ALERTS_TOOL: McpTool = {
     },
     required: ["action"],
   },
-  // Destructive because delete is, so confirmed first (./confirm.server.ts); not idempotent because create makes a new alert each time.
+  // Destructive because delete is (so confirmed first); not idempotent because create makes a new alert.
   outputSchema: result(["action", "updated", "state", ...CONFIRM_RESULT_FIELDS, "note"], []),
   annotations: {
     readOnlyHint: false,

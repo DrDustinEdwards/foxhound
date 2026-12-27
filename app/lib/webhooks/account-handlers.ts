@@ -1,5 +1,4 @@
-// The connected account's own intents of the connected-account webhook: account.updated, the Stripe
-// account's health, and account.application.deauthorized, the grant revoked.
+// account.updated (the account's health) and account.application.deauthorized (the grant revoked).
 
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { getDb, stripeConnections } from "~/db";
@@ -17,10 +16,7 @@ import {
   writeOutcome,
 } from "./handler-context";
 
-/**
- * Store the account's latest health on its connection and, when the event shows a problem the
- * stored state did not have, tell the merchant once.
- */
+/** Tells the merchant only of a problem the stored state did not have. */
 export async function handleAccountHealth(
   ctx: WebhookContext,
   intent: IntentOf<"account_health">,
@@ -73,16 +69,11 @@ export async function handleAccountHealth(
   return { status: "applied" };
 }
 
-/**
- * The merchant revoked Foxhound's grant from their Stripe dashboard. An event for a Stripe account
- * Foxhound does not hold live, an audit grant included, never reaches here: process.ts claims and
- * ignores it as unknown.
- */
+/** An event for a Stripe account not held live never reaches here: process.ts claims and ignores it. */
 export async function handleConnectionDeauthorized(ctx: WebhookContext): Promise<WebhookOutcome> {
   const { env, event, receivedAt, accountId, connectionId, claim } = ctx;
-  // A grant revoked before this connection was made was an earlier connection's: the uninstall before a
-  // reinstall, read back with the new install's history. Stripe dates an event to the second, so the whole of
-  // that second has to fall before the connection.
+  // A grant revoked before this connection was made was an earlier one's (the uninstall before a reinstall, read
+  // back with the history). Stripe dates events to the second, so the whole second must fall before the connection.
   const [connection] = await getDb(env)
     .select({ connectedAt: stripeConnections.connectedAt })
     .from(stripeConnections)
@@ -91,13 +82,12 @@ export async function handleConnectionDeauthorized(ctx: WebhookContext): Promise
   if (connection?.connectedAt && (event.created + 1) * 1000 <= connection.connectedAt.getTime()) {
     return claimOnly(ctx, "revoked_before_this_connection", { keepPayload: false });
   }
-  // A connection already disconnected (Foxhound's own revoke raced this event)
-  // keeps its first stamp; the event is still claimed.
+  // A connection Foxhound already disconnected keeps its first stamp.
   await disconnectConnectionLocal(getDb(env), accountId, connectionId, receivedAt);
   return writeOutcome(await commitBatch(ctx, (db) => [buildWebhookClaim(db, claim)]));
 }
 
-/** The Stripe App uninstalled: disconnect the connection only when the app made it; otherwise just claim. */
+/** Disconnects only a connection the app made. */
 export async function handleAppUninstalled(ctx: WebhookContext): Promise<WebhookOutcome> {
   const [connection] = await getDb(ctx.env)
     .select({ kind: stripeConnections.kind })

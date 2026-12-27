@@ -7,8 +7,7 @@ import {
 
 export function boltScripted(now: Date): DemoCustomer[] {
   return [
-    // Hilltop Metrics - Pro, recovered $99 about 10 days ago. Bolt's "your
-    // save".
+    // Hilltop Metrics: recovered $99 about 10 days ago, Bolt's "your save".
     {
       stripeCustomerId: "cus_bolt_hilltop_metrics",
       customerEmail: "billing@hilltop-metrics.demo",
@@ -38,13 +37,13 @@ export function boltScripted(now: Date): DemoCustomer[] {
         ],
       },
     },
-    // Driftwave Labs - Pro, recent upgrade gone cold. Churn risk.
+    // Driftwave Labs: recent upgrade gone cold, churn risk.
     {
       stripeCustomerId: "cus_bolt_driftwave_labs",
       customerEmail: "founder@driftwave-labs.demo",
       customerName: "Driftwave Labs",
       customerSince: daysAgo(now, 21),
-      // Set to cancel at the end of its billing period.
+      // Cancels at period end.
       scheduledChange: { kind: "cancel", daysFromNow: 9 },
       tier: "pro",
       planBaseCents: TIER_BASE_CENTS.pro,
@@ -58,9 +57,7 @@ export function boltScripted(now: Date): DemoCustomer[] {
       scripted: {
         slug: "driftwave_labs",
         failedPaymentEvents: [
-          // Three soft declines inside the last 30 days. With the override
-          // below forcing zero opens, engagement reads red: a high-value
-          // customer not engaging with email at all.
+          // Three soft declines in 30 days; with zero opens below, engagement reads red.
           { detectedDaysAgo: 24, declineCategory: "soft", outcome: "recovered", daysToRecover: 4 },
           { detectedDaysAgo: 14, declineCategory: "soft", outcome: "recovered", daysToRecover: 5 },
           { detectedDaysAgo: 5, declineCategory: "soft", outcome: "active" },
@@ -79,7 +76,7 @@ export function boltScripted(now: Date): DemoCustomer[] {
         },
       },
     },
-    // Corepath Devs - Pro power user.
+    // Corepath Devs: power user.
     {
       stripeCustomerId: "cus_bolt_corepath_devs",
       customerEmail: "team@corepath-devs.demo",
@@ -97,8 +94,7 @@ export function boltScripted(now: Date): DemoCustomer[] {
       scripted: {
         slug: "corepath_devs",
         failedPaymentEvents: [
-          // Three routine expired-card renewals: card-cycle noise, not customer
-          // behavior, so they are flagged out of the headline aggregations.
+          // Routine expired-card renewals, flagged as noise.
           {
             detectedDaysAgo: 25,
             declineCategory: "expired",
@@ -136,7 +132,7 @@ export function boltScripted(now: Date): DemoCustomer[] {
         },
       },
     },
-    // Stillwater Engineering - Hobby tier, hot expansion lead.
+    // Stillwater Engineering: hot expansion lead.
     {
       stripeCustomerId: "cus_bolt_stillwater_engineering",
       customerEmail: "hello@stillwater-engineering.demo",

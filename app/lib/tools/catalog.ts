@@ -43,7 +43,7 @@ export const PUBLIC_TOOLS: PublicTool[] = [
     title: "Stripe Decline Code Library",
     nav: "Decline code search",
     heading: "Decline Code Search",
-    description: "Search every Stripe decline code by the code or a phrase.",
+    description: "Search Stripe decline codes by the code or a phrase.",
   },
 ];
 

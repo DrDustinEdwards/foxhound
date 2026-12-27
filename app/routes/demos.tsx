@@ -15,13 +15,13 @@ import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/panel.css";
 import "capsomer/button.css";
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the button and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/demos";
 import "~/products.css";
 
-// The demo ENTRY point: each link is a real anchor into the REAL app surface for that product, each its own GET route under /demos/* (app/routes/demos/) that seeds and sets the demo cookie server-side before redirecting to a seeded, read-only demo account (the app-shell middleware injects a demo membership and blocks every write). Bookmarkable anchors (nofollow, and /demos/ is disallowed in robots.txt). Each row shows that product's dashboard drawn from the demo account's own figures.
+// The demo entry point: each link is a GET route under /demos/ that seeds and sets the demo cookie, then redirects to a read-only demo account. /demos/ is disallowed in robots.txt.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
@@ -91,5 +91,5 @@ export default function DemosPage({ loaderData }: Route.ComponentProps) {
   );
 }
 
-// Five minutes at the edge and nothing stale after it: the pictures are the demo's figures, which move with the daily reseed.
+// Nothing stale after five minutes: the pictures are the demo's figures, which move with the daily reseed.
 export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

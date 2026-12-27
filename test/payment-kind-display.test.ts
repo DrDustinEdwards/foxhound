@@ -8,12 +8,10 @@ import {
   recoveryPlanWords,
   stripePaymentUrl,
 } from "~/lib/recovery/payment-kind";
-import { accounts, failedPayments } from "~/db/schema";
 import { buildSlackPayload } from "~/lib/notify/slack.server";
 
+import { addAccount, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
-
-// What each screen says about a failed payment of each kind.
 
 describe("payment kind wording", () => {
   it("names a known kind by its label, a Payment Link's checkout as one, and an unknown kind as itself", () => {
@@ -62,25 +60,16 @@ describe("Stripe Dashboard links", () => {
 
 describe("a guest has no customer id", () => {
   it("is not counted as one customer's repeat failures", async () => {
-    const { db } = createInMemoryDb();
-    await db.insert(accounts).values({ id: "acc_1", name: "Acme" });
-    const row = (id: string, customer: string) => ({
-      id,
-      accountId: "acc_1",
-      stripeEventId: `evt_${id}`,
-      stripeInvoiceId: `pi_${id}`,
-      stripeCustomerId: customer,
-      customerEmail: "",
-      kind: "payment",
-      amountCents: 100,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "active",
-      detectedAt: new Date("2026-11-20T00:00:00.000Z"),
-    });
-    await db.insert(failedPayments).values([row("a", ""), row("b", ""), row("c", "cus_1")]);
-    expect(await countFailuresByCustomer(db, "acc_1", ["", "cus_1"])).toEqual({ cus_1: 1 });
-    expect(await countFailuresByCustomer(db, "acc_1", [""])).toEqual({});
+    const { sqlite, db } = createInMemoryDb();
+    addAccount(sqlite);
+    for (const [id, stripeCustomerId] of [
+      ["a", ""],
+      ["b", ""],
+      ["c", "cus_1"],
+    ])
+      addFailedPayment(sqlite, { id, stripeCustomerId, customerEmail: "", kind: "payment" });
+    expect(await countFailuresByCustomer(db, "acct_1", ["", "cus_1"])).toEqual({ cus_1: 1 });
+    expect(await countFailuresByCustomer(db, "acct_1", [""])).toEqual({});
   });
 });
 

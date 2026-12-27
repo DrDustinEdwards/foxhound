@@ -1,5 +1,4 @@
-// Health-score band thresholds for the Intelligence UI (red at risk, caution watch, green healthy). The at-risk
-// cutoff is HEALTH_SCORE_AT_RISK_THRESHOLD, the one that drives MRR-at-risk and the narrative's top-N selection.
+// The at-risk cutoff is the one that also drives MRR-at-risk and the narrative's top-N.
 
 import type { MeterTone } from "capsomer/behavior/meter";
 

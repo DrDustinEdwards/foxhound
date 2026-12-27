@@ -32,12 +32,11 @@ import type { Route } from "./+types/stripe";
 import { noindexMeta } from "~/lib/seo/noindex";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// /settings/stripe, "Stripe connections": the phone-only back link; the title and its line; ONE card holding either the empty state (the line and Connect Stripe) or a bordered row per connection (its name or Stripe id, the date line, Disconnect Stripe with its two-step confirm and Keep connected) and Add Stripe account under them.
-// Each row's form names its connection (an id-less disconnect would silently pick the account's primary), the action refuses one the ACTIVE account does not hold, and the write is cancelMerchant's plain batch path (disconnectConnection), never an agent tool.
+// Each row's form names its connection (an id-less disconnect would silently pick the primary), the action refuses one the ACTIVE account does not hold, and the write is disconnectConnection, never an agent tool.
 
 export const meta = noindexMeta("Stripe Connections - Foxhound");
 
-// OWNERS ONLY disconnect: it revokes Foxhound's Stripe access for the whole account, as only an owner revokes an API key (/settings/api-keys).
+// Disconnecting revokes Foxhound's Stripe access for the whole account, so only the owner may.
 const OWNER_ONLY = "Only the account owner can do this.";
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -46,7 +45,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     listAccountConnections(db, auth.membership.accountId),
     listConnectionHealth(db, auth.membership.accountId),
   ]);
-  // The Stripe account health warning: the sentences the notice email sends, for every problem the stored account.updated state shows now. Empty when Stripe reported none, or has not reported at all; a deadline with no problem is not one.
+  // The same sentences the notice email sends, for the problems the stored account.updated state shows.
   const warnings = new Map(
     health.map((h) => {
       const problems = currentHealthProblems(h);
@@ -54,7 +53,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     }),
   );
   return {
-    // Live connections drive the list; a disconnected one is history, and no longer counts as the primary.
+    // A disconnected connection is history and no longer counts as the primary.
     connections: connections
       .filter((c) => !c.disconnectedAt)
       .map((c) => ({ ...c, healthWarning: warnings.get(c.id) ?? [] })),
@@ -79,7 +78,6 @@ export async function action({ request, context }: Route.ActionArgs) {
     );
   }
 
-  // The id is required and real.
   const connectionId = String(form.get("connectionId") ?? "").trim();
   if (!connectionId) {
     return data<DisconnectResult>(
@@ -90,7 +88,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   let warning: string | undefined;
   try {
-    // Scoped to the ACTIVE account from the session marker (auth.membership), never the earliest membership. A connection under another account the caller holds is refused exactly like one they do not hold at all.
+    // Scoped to the ACTIVE account: a connection on another account the caller holds is refused like any other.
     const live = await findLiveConnection(db, accountId, connectionId);
     if (!live) {
       return data<DisconnectResult>(
@@ -102,7 +100,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         { status: 403 },
       );
     }
-    // The revoke runs AFTER the batch has committed. The default revoke can THROW (it builds its Stripe client outside its own try), and a throw there must not read as "could not disconnect": the connection IS disconnected. So the revoke handed in turns a throw into the failed revoke it is. Same writer, same batch, same order; only the reporting.
+    // The revoke runs after the batch commits. The default revoke can throw, which must not read as "could not disconnect", so a throw is turned into a failed revoke.
     const result = await disconnectConnection(env, accountId, live, {
       deauthorize: async (e, stripeUserId) => {
         try {
@@ -121,7 +119,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         "Disconnected. Revoking access at Stripe did not complete, so check your Stripe dashboard.";
     }
   } catch (err) {
-    // The whole error, stack included; it carries no form values beyond the id.
+    // Carries no form values beyond the id.
     console.error("stripe disconnect failed:", err);
     return data<DisconnectResult>(
       { action: intent, ok: false, error: "Could not disconnect Stripe." },
@@ -133,17 +131,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   return redirect("/settings");
 }
 
-/** The date line on a connection row: "Connected Aug 21, 2026". Omitted entirely when the timestamp is null. */
+/** Null when there is no timestamp. */
 function connectedLabel(at: Date | null): string | null {
   return at ? `Connected ${formatDate(at, { style: "medium" })}` : null;
 }
 
 type Connection = Pick<SettingsConnection, "id" | "name" | "stripeUserId" | "connectedAt"> & {
-  /** The Stripe account health sentences, empty when there is nothing to say. */
+  /** Stripe account health sentences. */
   healthWarning?: string[];
 };
 
-/** The connection rows on Capsomer's parts. THE CONFIRM: one button per row. The first press only asks (it turns into "Yes, disconnect Stripe" and Keep connected appears beside it); the second press submits that row's form, which names its connection. The button stays the same element throughout, so keyboard focus stays on it. Keep connected withdraws the question and hands focus back to the button. While the disconnect runs, the button says so and Keep is withdrawn. */
+/** Two presses on the same button element, so focus stays on it. Keep connected hands focus back. */
 function StripeSection({
   connections,
   result,
@@ -158,7 +156,7 @@ function StripeSection({
     navigation.state !== "idle" && navigation.formData?.get("_action") === "disconnect-stripe"
       ? String(navigation.formData.get("connectionId") ?? "")
       : null;
-  // The question belongs to the result it was asked under. A new result (a failed or refused disconnect) withdraws it, without setting state from an effect.
+  // A new result withdraws the question, without setting state from an effect.
   const [asked, setAsked] = useState<{
     id: string;
     under: DisconnectResult | undefined;
@@ -168,7 +166,7 @@ function StripeSection({
   const buttonId = (id: string) => `${ids}-disconnect-${id}`;
   const feedback = disconnectFeedback(result);
 
-  // One browser alert with its line. `result` is a new object per submission, so a repeated failure alerts again.
+  // `result` is new per submission, so a repeated failure alerts again.
   const alertMessage = feedback?.kind === "alert" ? feedback.message : null;
   useEffect(() => {
     if (alertMessage) window.alert(alertMessage);
@@ -224,12 +222,9 @@ function StripeSection({
                               variant={isConfirming ? "danger" : "default"}
                               pending={isDisconnecting}
                               onClick={(e) =>
-                                // ALWAYS type="button". React re-renders inside the
-                                // click, before the browser's default action, so a
-                                // type that flipped to "submit" would post on the
-                                // very press that opens the confirm. The handler
-                                // bound to this press decides, and only a press
-                                // made while confirming submits this row's form.
+                                // ALWAYS type="button": React re-renders inside the click,
+                                // before the default action, so a type flipped to "submit"
+                                // would post on the press that opens the confirm.
                                 isConfirming
                                   ? e.currentTarget.form?.requestSubmit()
                                   : setAsked({ id: conn.id, under: result })

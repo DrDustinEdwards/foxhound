@@ -1,7 +1,4 @@
-// Test-only entry for the authorization-server half of `npm run check:conformance`.
-// NEVER DEPLOYED. It mounts the real Worker (mcp/src/index.ts, site-runtime's
-// adminMcpWorker), OAuth provider included. No Access for SaaS secrets are set, which
-// only shuts /authorize; the metadata this half certifies is served anyway.
+// Test-only, NEVER DEPLOYED: the authorization-server half of `npm run check:conformance`, mounting the real Worker. No Access for SaaS secrets, which only shuts /authorize.
 
 import worker from "../src/index";
 

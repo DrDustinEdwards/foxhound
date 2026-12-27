@@ -1,6 +1,5 @@
-// The home page's sample emails, their shapes and the one live request. No server-only imports, so the component, its island and
-// the server generation route can all import it. Each decline type shows a stored example with the visitor's own company name and
-// price in it, labeled as a sample; the button writes a new one with AI. A failed generation or an over-limit visitor sees a
+// The home page's sample emails and the one live request. No server-only imports: the component, island and
+// generation route all import it. A stored example is labeled a sample; a failed or over-limit generation shows a
 // failure line, never a stored example presented as live.
 
 export type MarketingEmailCategory = "soft" | "network" | "expired" | "fraud";
@@ -20,7 +19,7 @@ export interface MarketingEmailCopy {
   body: string;
 }
 
-/** An email as the page draws it: its subject, then its paragraphs in order, with `null` where the update-card button goes. */
+/** `null` in parts is where the update-card button goes. */
 export interface SampleMail {
   company: string;
   subject: string;
@@ -32,7 +31,7 @@ export const SAMPLE_CUSTOMER = "Hannah";
 export const SAMPLE_PRICE = "$29.00";
 export const WRITING_NOTE = "Writing…";
 
-/** A visitor's company as the page may show it: a name's characters only, 40 at most, or the sample. */
+/** A name's characters only, 40 at most, else the sample. */
 export function sampleCompany(input: string): string {
   return (
     input
@@ -42,7 +41,7 @@ export function sampleCompany(input: string): string {
   );
 }
 
-/** A visitor's price the same way: a currency sign and an amount, or the sample. */
+/** A currency sign and an amount, else the sample. */
 export function samplePrice(input: string): string {
   const price = input.trim();
   return /^[$€£]?\d{1,6}([.,]\d{2})?$/.test(price) ? price : SAMPLE_PRICE;
@@ -74,7 +73,7 @@ const EXAMPLES: Record<MarketingEmailCategory, (company: string, price: string) 
   ],
 };
 
-/** The stored example for a decline type, with the visitor's company and price in it (the defaults when either is blank). */
+/** Defaults fill in a blank company or price. */
 export function exampleMail(
   category: MarketingEmailCategory,
   companyInput = "",
@@ -89,14 +88,13 @@ export function exampleMail(
   };
 }
 
-/** The form field Turnstile's own widget uses for its token. */
+/** Turnstile's widget's field name. */
 export const BOT_CHECK_FIELD = "cf-turnstile-response";
 const GENERATE_ACTION = "/marketing/generate-email-sample";
 const UPDATE_URL = "{{update_url}}";
 
-/** Runs the generation route for a decline type. Anything but an email (the route's { error: true }, a network failure, a non-JSON
- *  body) is null, a failed generation. The email's update link becomes the page's button, placed after the paragraph that held it. The route writes {{company}} and {{price}};
- *  the visitor's own, cleaned, are filled in here. */
+/** Anything but an email is null, a failed generation. The route writes {{company}} and {{price}}; the visitor's
+ *  own, cleaned, are filled in here. */
 export async function generateEmailSample(
   category: MarketingEmailCategory,
   company = "",
@@ -114,7 +112,7 @@ export async function generateEmailSample(
     return null;
   }
   if (typeof result.subject !== "string" || typeof result.body !== "string") return null;
-  // The model wrote {{company}} and {{price}}; what the visitor typed goes in here, never into the prompt.
+  // What the visitor typed goes in here, never into the prompt.
   const named = sampleCompany(company);
   const fill = (text: string) =>
     text.replaceAll("{{company}}", named).replaceAll("{{price}}", samplePrice(price));

@@ -9,17 +9,15 @@ import { SUPPORT_EMAIL } from "~/lib/constants";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the accent text and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/index";
 import "~/docs.css";
 import "~/products.css";
 
-// The /docs index: the shared page header, the five guides as plain rows (name beside its line), then the two cross-links. Guide titles and descriptions come from app/lib/marketing/docs-content.ts.
-
 export function meta({ loaderData }: Route.MetaArgs) {
-  // The hub as a LIST, so a crawler reading /docs gets the set rather than five pages it has to discover by link-following. Derived from DOC_GUIDES in render order, so a sixth guide joins it by construction.
+  // Derived from DOC_GUIDES, so a new guide joins the list by construction.
   return pageMeta(
     loaderData,
     {
@@ -62,8 +60,6 @@ export default function DocsIndexPage() {
           </Link>
         </div>
 
-        {/* The support address, so a reader who did not find the answer here
-            has the next step on the same page (parity audit, 2026-11-10). */}
         <p className="fh-mt-6 fh-small fh-soft">
           Not covered here? Email{" "}
           <a href={`mailto:${SUPPORT_EMAIL}`} className={CROSS_LINK}>

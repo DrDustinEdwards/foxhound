@@ -10,6 +10,7 @@ const harness = vi.hoisted(() => ({
   db: null as unknown,
   events: [] as Stripe.Event[],
   listArgs: [] as unknown[],
+  onList: () => {},
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -23,6 +24,7 @@ vi.mock("~/lib/stripe/client", () => ({
     events: {
       list: (args: unknown) => {
         harness.listArgs.push(args);
+        harness.onList();
         // Stripe filters by type, so the events (ignored-type fixtures) come back once, not per chunk.
         const first = (args as { types: string[] }).types.includes("invoice.payment_succeeded");
         const types = (args as { types: string[] }).types;
@@ -70,6 +72,7 @@ beforeEach(() => {
   sqlite = mem.sqlite;
   harness.db = mem.db;
   harness.listArgs = [];
+  harness.onList = () => {};
   vi.mocked(executeMoneyWrite).mockImplementation(async (_env, write) => {
     const statements = write.build(mem.db);
     try {
@@ -253,6 +256,28 @@ describe("missed-event sweep", () => {
     expect(await readHistory({} as Env, STRIPE_X, true, NOW)).toBe("done");
     expect(readAt()).toBe(NOW.getTime());
     expect(claims().filter((c) => c.id.startsWith("evt_f"))).toHaveLength(250);
+  });
+
+  it("reads again what failed to process, and is done even when an event never works", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const readAt = () =>
+      sqlite.prepare("SELECT history_read_at FROM stripe_connections").pluck().get();
+    const breakWrites = (id: string) =>
+      sqlite.exec(
+        `CREATE TRIGGER ${id} BEFORE INSERT ON webhook_events WHEN new.stripe_event_id = '${id}' BEGIN SELECT raise(abort, 'D1 is away'); END`,
+      );
+    harness.events = [event("evt_flaky", 200), event("evt_broken", 150), event("evt_fine", 100)];
+    breakWrites("evt_flaky");
+    breakWrites("evt_broken");
+    // The database is back by the second read, for one of them.
+    let failed = false;
+    harness.onList = () => {
+      if (failed) sqlite.exec("DROP TRIGGER IF EXISTS evt_flaky");
+      failed = claims().some((c) => c.id === "evt_fine");
+    };
+    expect(await readHistory({} as Env, STRIPE_X, true, NOW)).toBe("done");
+    expect(claims().map((c) => c.id)).toEqual(["evt_delivered", "evt_fine", "evt_flaky"]);
+    expect(readAt()).toBe(NOW.getTime());
   });
 
   it("reads nothing twice, and says so when Stripe cannot be read", async () => {

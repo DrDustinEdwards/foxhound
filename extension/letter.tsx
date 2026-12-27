@@ -9,7 +9,7 @@ const BLANK = /\[[^\]]*\]/g;
 
 export const blanksIn = (letter: string): number => letter.match(BLANK)?.length ?? 0;
 
-/** The optional first page of a PDF for Stripe: the site's letter for the reason, filled in by the merchant. */
+/** The optional first page of the PDF. */
 export function Letter({ open }: { open: Case }) {
   /** What the merchant is typing. Otherwise the saved letter, which another window may have changed. */
   const [typing, setTyping] = useState<string>();

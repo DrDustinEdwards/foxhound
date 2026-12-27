@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
+import { recoverySteps } from "~/db/schema";
 import { FAILED_PAYMENT_STATUS_CANCELLED } from "~/lib/constants";
 import {
   findAttributionSignals,
@@ -9,43 +9,26 @@ import {
 } from "~/lib/recovery/attribution";
 import { buildRecoverBatch } from "~/lib/webhooks/batches";
 
-import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { commitBatch, createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // A late invoice.payment_succeeded on a payment the merchant stopped is recorded, the status flips
 // to recovered, and attribution resolves by the normal precedence.
 
 const now = new Date("2026-08-14T00:00:00.000Z");
 
-function seed() {
+/** One account and one failed payment in `status`. */
+function seed(id: string, status: string) {
   const { sqlite, db } = createInMemoryDb();
-  runStatement(sqlite, db.insert(accounts).values({ id: "acc_1", name: "Mine" }));
+  addAccount(sqlite, { id: "acc_1" });
+  addFailedPayment(sqlite, {
+    id,
+    accountId: "acc_1",
+    stripeCustomerId: `cus_${id}`,
+    amountCents: 4999,
+    status,
+  });
   return { sqlite, db };
-}
-
-function seedPayment(
-  sqlite: ReturnType<typeof createInMemoryDb>["sqlite"],
-  db: ReturnType<typeof createInMemoryDb>["db"],
-  id: string,
-  status: string,
-) {
-  runStatement(
-    sqlite,
-    db.insert(failedPayments).values({
-      id,
-      accountId: "acc_1",
-      stripeEventId: `evt_${id}`,
-      stripeInvoiceId: `in_${id}`,
-      stripeCustomerId: `cus_${id}`,
-      customerEmail: "customer@example.com",
-      customerName: "Jordan Lee",
-      amountCents: 4999,
-      currency: "usd",
-      declineCategory: "soft",
-      declineCode: "insufficient_funds",
-      status,
-      detectedAt: now,
-    }),
-  );
 }
 
 function claimFor(eventId: string) {
@@ -77,27 +60,9 @@ function recoverInput(
   };
 }
 
-/** Models the money-write DO: the batch commits atomically, and a UNIQUE violation is an idempotent no-op replay. */
-function commitBatch(
-  sqlite: ReturnType<typeof createInMemoryDb>["sqlite"],
-  batch: unknown[],
-): { applied: boolean } {
-  sqlite.exec("BEGIN");
-  try {
-    for (const stmt of batch) runStatement(sqlite, stmt);
-    sqlite.exec("COMMIT");
-    return { applied: true };
-  } catch (err) {
-    sqlite.exec("ROLLBACK");
-    if (String(err).match(/UNIQUE|constraint/i)) return { applied: false };
-    throw err;
-  }
-}
-
 describe("a payment recovered after a stop", () => {
   it("a pure post-stop payment records stripe_baseline and bills NOTHING", () => {
-    const { sqlite, db } = seed();
-    seedPayment(sqlite, db, "fp_pure", FAILED_PAYMENT_STATUS_CANCELLED);
+    const { sqlite, db } = seed("fp_pure", FAILED_PAYMENT_STATUS_CANCELLED);
     runStatement(
       sqlite,
       db.insert(recoverySteps).values({
@@ -151,8 +116,7 @@ describe("a payment recovered after a stop", () => {
 
 describe("exactly-once recovery", () => {
   it("the DOUBLE delivery collapses: the whole batch rolls back, one fee row", () => {
-    const { sqlite, db } = seed();
-    seedPayment(sqlite, db, "fp_dup", FAILED_PAYMENT_STATUS_CANCELLED);
+    const { sqlite, db } = seed("fp_dup", FAILED_PAYMENT_STATUS_CANCELLED);
     const attribution = resolveAttribution({});
 
     const first = commitBatch(
@@ -182,10 +146,8 @@ describe("exactly-once recovery", () => {
 
 describe("the recovery insert is joined to its status flip", () => {
   it("a payment the flip cannot claim gets no recovered_payments row", () => {
-    const { sqlite, db } = seed();
-    // Already recovered by another path at a different moment, so the
-    // conditional flip in this batch matches zero rows.
-    seedPayment(sqlite, db, "fp_gone", "recovered");
+    const { sqlite, db } = seed("fp_gone", "recovered");
+    // Already recovered by another path, so the conditional flip matches zero rows.
     const result = commitBatch(
       sqlite,
       buildRecoverBatch(db, recoverInput("fp_gone", resolveAttribution({}), "evt_gone")),

@@ -18,20 +18,15 @@ import { GET_BILLING_TOOL } from "./tools-billing.server";
 import { GET_SETTINGS_TOOL, UPDATE_SETTINGS_TOOL } from "./tools-settings.server";
 import { MANAGE_ALERTS_TOOL } from "./tools-alerts.server";
 
-// The merchant tools: whole-job tools named foxhound_{action}_{resource}, each with all four behavior hints set
-// honestly. Read and write are never one tool. Design: capsid/research/design-mcp-servers.md
-// section 5; foxhound_get_settings gives every writer a reader.
-// The account comes from the key and nowhere else: each executor receives the account the bearer token resolved to,
-// and no tool takes an account id as an argument. Every id an agent passes is proved to be this account's (rule 12.1):
-// the helpers pin the account in their own predicate, so another merchant's id reads as "not found";
-// test/mcp-ownership.test.ts plants another merchant's row behind every id-taking argument.
-// No money tool exists here and none will: the HUMAN-FOREVER denylist in ./registry.ts refuses one at construction;
-// nothing imports `executeMoneyWrite`, `recordOutcome`, a billing writer or a dispute writer.
-// Redaction is default-on and not in this file: registering a tool redacts it (./redact.ts). A tool chooses WHICH
-// fields to return, never disguises one.
+// Tools are named foxhound_{action}_{resource}; read and write are never one tool. Design:
+// capsid/research/design-mcp-servers.md section 5.
+// The account comes from the key: no tool takes an account id, and every id an agent passes is proved to be this
+// account's by the helpers' own predicate (test/mcp-ownership.test.ts).
+// No money tool exists and none will (./registry.ts denylist); nothing imports executeMoneyWrite, recordOutcome,
+// or a billing or dispute writer. Registering a tool redacts it (./redact.ts).
 
 const AUDIT_RUN_PAGE_SIZE = 12;
-/** The audit-run history window; the helper takes a limit, not an offset, so pages are cut from this many newest runs. */
+/** The helper takes a limit, not an offset, so pages are cut from this many newest runs. */
 const AUDIT_RUN_HISTORY_LIMIT = 120;
 
 const OVERVIEW_TOOL: McpTool = {
@@ -111,8 +106,7 @@ const READ_TOOLS: McpTool[] = [
 
 const WRITE_TOOLS: McpTool[] = [UPDATE_SETTINGS_TOOL, MANAGE_ALERTS_TOOL];
 
-/** The live registry. `defineToolRegistry` runs the HUMAN-FOREVER denylist and name rule over every name at module load
- *  and wraps every executor in the redactor. */
+/** `defineToolRegistry` runs the denylist and name rule at module load and wraps every executor in the redactor. */
 export const MERCHANT_TOOLS: McpToolRegistry = defineToolRegistry([...READ_TOOLS, ...WRITE_TOOLS]);
 
 export const MERCHANT_TOOL_NAMES = [...READ_TOOLS, ...WRITE_TOOLS].map((t) => t.name);

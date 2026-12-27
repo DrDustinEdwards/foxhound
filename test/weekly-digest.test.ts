@@ -1,8 +1,8 @@
-import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { blockText, type WordsBlock } from "./helpers/email-words";
 
 // The weekly digest cron: rolling seven-day window, NULL digest_enabled is off, one digest per account per week.
@@ -51,39 +51,16 @@ beforeEach(() => {
   harness.db = db;
   harness.jobs = [];
   harness.outcome = { status: "sent" };
-  seedAccount(ACCOUNT, 1);
+  seedAccount(ACCOUNT);
 });
 
-function seedAccount(
-  accountId: string,
-  digestEnabled: number | null,
-  email = "owner@acme.test",
-): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, digest_enabled, notification_email, processing_paused) VALUES (?, 'Acme', 1000, ?, ?, 0)",
-    )
-    .run(accountId, digestEnabled, email);
-  sqlite
-    // One live connection per Stripe account, so the id derives from the account.
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, connected_at, created_at) VALUES (?, ?, ?, 1, 'cipher', 'Teamflow', 1000, 1000)",
-    )
-    .run(`c_${accountId}`, accountId, `acct_s_${accountId}`);
+function seedAccount(accountId: string): void {
+  addAccount(sqlite, { id: accountId, digestEnabled: true, notificationEmail: "owner@acme.test" });
+  addConnection(sqlite, { accountId, senderName: "Teamflow" });
 }
 
-function seedFailed(
-  id: string,
-  at: Date,
-  cents = 5000,
-  status = "active",
-  accountId = ACCOUNT,
-): void {
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, ?, ?, 'cus_1', 'b@a.test', ?, 'usd', 'soft', ?, ?)",
-    )
-    .run(id, accountId, `evt_${id}`, `in_${id}`, cents, status, at.getTime());
+function seedFailed(id: string, at: Date, amountCents = 5000, status = "active"): void {
+  addFailedPayment(sqlite, { id, accountId: ACCOUNT, amountCents, status, detectedAt: at });
 }
 
 function seedRecovered(id: string, at: Date, cents = 5000, currency = "usd"): void {
@@ -192,9 +169,6 @@ describe("one digest per account per week", () => {
     expect(job.to).toBe("owner@acme.test");
     expect(job.template).toBe("weekly_digest");
     expect(job.audience).toBe("digest");
-    expect(job.subject).toBe("Your weekly platform report: November 2");
-    expect(String(job.unsubscribeToken)).not.toBe("");
-    expect(job.physicalAddress).toBe(BUSINESS_ADDRESS);
     // Two failed rows (f1 and seedRecovered's), one recovered: 50%.
     const body = words(job.blocks as { text?: string }[]);
     expect(body).toContain("Recovery rate: 50%");

@@ -26,7 +26,13 @@ vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
         return { id, status: stripeStatus[id] };
       },
     },
+    paymentIntents: { retrieve: async (id: string) => ({ id, status: "requires_payment_method" }) },
   }),
+}));
+// No customer paid a one-time payment another way.
+vi.mock("~/lib/webhooks/one-time-reads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/webhooks/one-time-reads")>()),
+  findSettlingPayment: async () => null,
 }));
 
 const { queryDueRecoverySteps, queryRunnableStep, toEmailContext } =
@@ -166,6 +172,28 @@ describe("turning recovery on for the first time", () => {
     ).toMatch(/too old when you turned recovery on/);
   });
 
+  it("charges a card saved while the payment waited first, and never drops it", async () => {
+    failedPayment("old", { failed: -20 });
+    const before = steps("old");
+    sqlite
+      .prepare(
+        "INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, scheduled_at, payment_method_id) VALUES ('card', 'old', 'a', 'retry_new_card', ?, 'pm')",
+      )
+      .run(day(-1));
+    stripeStatus.in_old = "open";
+    sqlite.exec(
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, livemode, connected_at, created_at) VALUES ('c', 'a', 'acct', 'enc', 1, 1, 1, 1); UPDATE failed_payments SET stripe_connection_id = 'c'",
+    );
+    const { firstEmailAt } = await readStartCheck(env, db, "a", NOW);
+    await turn(true);
+    // The plan follows four hours later, so a declined card is not charged again at once.
+    expect(await due()).toEqual(["card"]);
+    const start = NOW.getTime() + 4 * HOUR_MS;
+    const plan = steps("old").filter((s) => s.type !== "retry_new_card");
+    expect([plan[0].at, plan[1].at]).toEqual([start, start + before[1].at - before[0].at]);
+    expect(firstEmailAt!.getTime()).toBe(plan.find((s) => s.type.startsWith("email"))!.at);
+  });
+
   it("happens once: off and on again moves nothing, and steps due while off are not held", async () => {
     await turn(true);
     await turn(false);
@@ -241,14 +269,25 @@ describe("what /setup says turning it on will start", () => {
     expect(status("ancient")).toBe("failed_unrecovered");
   });
 
-  it("has nothing to start when nothing has failed", async () => {
+  it("starts the next one-time payment when the one ahead of it is too old", async () => {
+    taken("ahead", -9, "open");
+    taken("next", -2, "open", "waiting");
+    taken("last", -1, "open", "waiting");
+    sqlite.exec("UPDATE failed_payments SET kind = 'payment', customer_email = 'c@example.com'");
+    sqlite.exec("UPDATE accounts SET one_time_emails_enabled = 1");
     const check = await readStartCheck(env, db, "a", NOW);
-    expect(check).toMatchObject({
-      starting: { count: 0 },
-      firstRetryAt: null,
-      left: [],
-      emails: [],
-    });
+    expect(check.starting).toMatchObject({ count: 1, emailOnly: 1 });
+    expect(check.firstEmailAt!.getTime()).toBeGreaterThan(NOW.getTime());
+    expect(check.left.map((g) => [g.reason, g.count])).toEqual([
+      ["Waiting behind the same customer's other payment", 1],
+      ["Failed too long ago", 1],
+    ]);
+  });
+
+  it("never calls a payment too old while Stripe is still retrying it", async () => {
+    taken("long", -40, "open", "stripe_retrying");
+    const check = await readStartCheck(env, db, "a", NOW);
+    expect(check.left.map((g) => g.reason.split(".")[0])).toEqual(["Stripe is still retrying"]);
   });
 });
 

@@ -42,7 +42,7 @@ describe("account deletion: the fee survives", () => {
       .from(schema.recoverySteps)
       .where(eq(schema.recoverySteps.accountId, me.accountId));
     expect(steps.map((s) => s.id).sort()).toEqual(["me-step-billable", "me-step-billed"]);
-    // The attributing click survives with its timing, so email_engaged stays provable.
+    // email_engaged stays provable only if the attributing click keeps its timing.
     const clicks = await db
       .select()
       .from(schema.engagementEvents)
@@ -74,8 +74,6 @@ describe("account deletion: the fee survives", () => {
       .from(schema.billingLineItems)
       .where(eq(schema.billingLineItems.accountId, me.accountId));
     expect(lines.map((l) => l.recoveredPaymentId)).toEqual(["me-rp-billed"]);
-    // The account row survives as the key the fee and its invoices hang from,
-    // with the platform customer the invoice is charged to.
     const acct = await db
       .select()
       .from(schema.accounts)
@@ -172,14 +170,12 @@ describe("account deletion: scope", () => {
     expect(
       await db.select().from(schema.accountMembers).where(eq(schema.accountMembers.id, "ot-tess")),
     ).toEqual([]);
-    // The owner's membership and the account itself are untouched.
     expect(
       await db.select().from(schema.accountMembers).where(eq(schema.accountMembers.id, "ot-owner")),
     ).toHaveLength(1);
     expect(
       await db.select().from(schema.accounts).where(eq(schema.accounts.id, other.accountId)),
     ).toEqual(accountBefore);
-    // Their email is gone from the approval they signed, and the approval stays.
     const approval = await db
       .select()
       .from(schema.disputeApprovals)

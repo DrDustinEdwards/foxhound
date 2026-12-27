@@ -20,7 +20,7 @@ import "capsomer/status.css";
 import "capsomer/stat-tile.css";
 import "capsomer/table.css";
 
-// The docs preview widgets, on Capsomer's parts. Static markup, no loader, no DB. Where a widget shows a set Foxhound already defines (the decline categories, the payment statuses, the dispute states, the recovery schedules, the health bands), it derives that set from the constant rather than transcribing it, so a seventh decline category changes the picture the day it lands. Widgets that would print invented customers and money are not drawn: a guide page has no loader to read the demo seed through.
+// A widget showing a set Foxhound defines derives it from the constant, so it cannot drift. None prints invented customers or money.
 
 /** One card per category with the decline codes that land in it. Every code named here is checked against classifyDecline by test/docs.test.ts. */
 const CATEGORY_CODES: Record<DeclineCategory, { codes: string[]; note: string }> = {
@@ -68,7 +68,7 @@ function DeclineCategories() {
   );
 }
 
-/** One SequenceSteps per category, from RECOVERY_SCHEDULES through the same part /product/recovery draws, so the guide and the product page cannot disagree. Silent retry first where the category allows a retry at all. */
+/** Drawn by the part /product/recovery uses, so the guide and the product page cannot disagree. */
 function SequenceTimelines() {
   return (
     <div className="cap-stack fh-my-6" data-gap="4">
@@ -79,7 +79,7 @@ function SequenceTimelines() {
   );
 }
 
-/** One payment's steps with their result, labeled an example, from the soft schedule and worded as the payment page does (formatStepType). */
+/** An example from the soft schedule, worded as the payment page does (formatStepType). */
 function PaymentTimeline() {
   const steps = RECOVERY_SCHEDULES.soft;
   return (
@@ -115,7 +115,6 @@ function PaymentTimeline() {
   );
 }
 
-/** The three health bands at Foxhound's cutoffs, drawn from the constants the scorer uses. */
 function HealthBands() {
   const last = WATCH_CEILING - 1;
   return (
@@ -185,7 +184,6 @@ function CustomerColumns() {
   );
 }
 
-/** The dispute states in order, from `DISPUTE_STATE_LABELS`; they are what Foxhound's approval gate turns on. */
 function DisputeStates() {
   const meaning: Record<string, string> = {
     draft: "Evidence is being assembled. Nothing has been submitted.",

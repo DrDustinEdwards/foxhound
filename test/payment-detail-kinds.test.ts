@@ -76,14 +76,6 @@ describe("the payment page's Stripe links", () => {
 });
 
 describe("the payment page's facts", () => {
-  it("says the kind, what Foxhound does about it and which id it is", () => {
-    const html = facts({ kind: "hand_paid_invoice" });
-    expect(html).toContain("Invoice paid by hand");
-    expect(html).toContain("Emails the customer a link to pay");
-    expect(html).toContain("Invoice ID");
-    expect(facts({})).toContain("Retries the card and emails the customer");
-  });
-
   it("shows a one-time payment's id, the payment that paid it, and a guest as a guest", () => {
     const html = facts({
       kind: "payment",

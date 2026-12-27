@@ -3,10 +3,9 @@ import { and, asc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import { type Db, deletedCustomers, getDb, webhookEvents } from "~/db";
 import type { CronJobResult } from "~/lib/cron/run";
 
-// The stored Stripe events about a customer the merchant deleted lose their payload; the claim rows stay, because they
-// are what stops a redelivery being handled twice. An account can hold more events than one D1 statement may read, so
-// they are scrubbed a page at a time in rowid order, each page committed with how far it got (events_scrub_cursor). The
-// webhook does the first pages (customer-deleted.ts) and the nightly retention job the rest.
+// Stored Stripe events about a deleted customer lose their payload; the claim rows stay, since they stop a redelivery
+// being handled twice. An account can hold more events than one D1 statement may read, so they are scrubbed a page at
+// a time in rowid order, each page committed with its cursor: first by the webhook, the rest by the nightly job.
 
 const PAGE_EVENTS = 500;
 const PAGES_PER_WEBHOOK = 10;
@@ -19,7 +18,7 @@ type Pending = Pick<
   "id" | "accountId" | "stripeCustomerId" | "eventsScrubCursor"
 >;
 
-/** Scrub at most `pages` pages of the account's events. Returns the pages read and whether any are left. */
+/** Returns the pages read and whether all are done. */
 async function scrubPages(
   db: Db,
   customer: Pending,
@@ -67,7 +66,7 @@ const pendingColumns = {
   eventsScrubCursor: deletedCustomers.eventsScrubCursor,
 };
 
-/** The first pages, right after the deletion committed. */
+/** Right after the deletion committed. */
 export async function startEventScrub(
   env: Env,
   accountId: string,
@@ -88,7 +87,7 @@ export async function startEventScrub(
   if (customer) await scrubPages(db, customer, PAGES_PER_WEBHOOK);
 }
 
-/** The nightly rest: every customer still pending, oldest deletion first, within one run's pages. */
+/** Oldest deletion first, within one run's pages. */
 export async function sweepDeletedCustomerEvents(env: Env): Promise<CronJobResult> {
   const db = getDb(env);
   const pending = await db

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { gradeDuePredictions } from "~/lib/intelligence/predictions";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer } from "./helpers/seed";
 
 describe("gradeDuePredictions", () => {
   const ACCOUNT = "acct_grade";
@@ -11,19 +12,14 @@ describe("gradeDuePredictions", () => {
 
   function seed() {
     const { sqlite, db } = createInMemoryDb();
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-      .run(ACCOUNT);
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acct_other', 'Other', 1000)")
-      .run();
-    const customer = sqlite.prepare(
-      "INSERT INTO customer_context (id, account_id, stripe_customer_id, mrr_contribution_cents, created_at, updated_at) VALUES (?, ?, ?, ?, 1000, 1000)",
-    );
-    customer.run("cc_kept", ACCOUNT, "cus_kept", 5000);
-    customer.run("cc_lost", ACCOUNT, "cus_lost", 0);
+    addAccount(sqlite, { id: ACCOUNT });
+    addAccount(sqlite, { id: "acct_other" });
+    const customer = (accountId: string, id: string, stripeCustomerId: string, mrr: number) =>
+      addCustomer(sqlite, { id, accountId, stripeCustomerId, mrrContributionCents: mrr });
+    customer(ACCOUNT, "cc_kept", "cus_kept", 5000);
+    customer(ACCOUNT, "cc_lost", "cus_lost", 0);
     // Same customer id in another account still pays; it must not make cus_lost look retained.
-    customer.run("cc_other", "acct_other", "cus_lost", 9000);
+    customer("acct_other", "cc_other", "cus_lost", 9000);
     const prediction = sqlite.prepare(
       "INSERT INTO predictions (id, account_id, stripe_customer_id, score, horizon_days, predicted_at) VALUES (?, ?, ?, ?, 30, ?)",
     );

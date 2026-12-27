@@ -1,6 +1,3 @@
-// Parts of the dispute detail page (routes/app/disputes/detail.tsx split): the
-// approve button, field rows and the evidence file forms.
-
 import { formatDate } from "capsomer/behavior/time";
 import { DISPUTE_EVIDENCE_ALLOWED_TYPES, DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { useFetcher } from "react-router";
@@ -62,7 +59,6 @@ export function ApproveButton({
   );
 }
 
-/** A row: the label in a 140px column, the value beside it. Multi-line evidence keeps its line breaks. */
 export function FieldRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="fh-dispute-fact">
@@ -72,7 +68,6 @@ export function FieldRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The fetcher keys the evidence file section and its forms share. */
 const UPLOAD_FETCHER_KEY = "dispute-evidence-upload";
 const DELETE_FETCHER_KEY = "dispute-evidence-delete";
 
@@ -92,7 +87,7 @@ export function EvidenceFileForms() {
   );
 }
 
-/** The dispute's file uploads on Capsomer's FileAttach: a "What the file is" list of the kinds not yet taken, an "Upload file" control while one is left, the files by kind and date with "Remove file". Choosing a file uploads it at once, after the part's checks; without script its Upload button posts the same form. Read-only once approved or submitted, and in the demo. With no bucket bound, the upload control's place says so. */
+/** Choosing a file uploads it at once; without script the Upload button posts the same form. Read-only once approved or submitted, and in the demo. */
 export function EvidenceFiles({
   disputeId,
   files,

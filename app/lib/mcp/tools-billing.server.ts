@@ -9,7 +9,7 @@ import {
 import { type McpTool, ToolInputError } from "./registry";
 import { result, READ, stringArg } from "./tool-input";
 
-/** One billing line as an agent sees it: a PICK, because the enriched line carries the whole dispute row and the admin audit entry (an admin's address). */
+/** A PICK, because the enriched line carries the whole dispute row and the admin audit entry (an admin's address). */
 function lineItemForAgent(l: EnrichedLineItem) {
   return {
     id: l.lineItem.id,

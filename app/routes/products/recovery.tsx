@@ -20,11 +20,10 @@ import { productMeta } from "~/lib/marketing/product-meta";
 
 import type { Route } from "./+types/recovery";
 import "~/products.css";
-// The payments preview (recovery-previews.tsx) draws Capsomer's table; /features uses that module too but
-// draws no table, so the stylesheet loads here rather than with the module.
+// recovery-previews.tsx draws Capsomer's table; /features uses that module but no table, so the CSS loads here.
 import "capsomer/table.css";
 
-// The Recovery spoke, in order: the hero, How it works, three feature blocks (the category sequences; the dashboard; the payments table, tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/recovery-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/recovery-preview.server.ts). The path is /product/recovery.
+// The Recovery product page. Facts are read from the engine (lib/marketing/recovery-copy.ts); previews draw the demo seed, never a merchant's rows.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Recovery", RECOVERY_META_DESCRIPTION);
@@ -79,5 +78,5 @@ export default function RecoveryProductPage({ loaderData }: Route.ComponentProps
   );
 }
 
-// Five minutes at the edge and nothing stale after it: the previews are the demo's figures, which move with the clock and with the daily reseed.
+// The previews are the demo's figures, which move with the clock and the daily reseed.
 export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

@@ -21,9 +21,7 @@ import {
   slicePage,
 } from "./tool-input";
 
-/** A recovery step on the wire is a pick, not the row: the row carries the email Foxhound wrote (`aiSubject`,
- *  `aiBodyHtml`, `customBody`, greeting the customer by name) and send error text that can carry their address.
- *  Returns what ran, when, what happened and how the customer engaged, never the letter itself. */
+/** A pick: the row carries the email Foxhound wrote (greeting by name) and error text that can carry an address. */
 function stepForAgent(row: RecoveryStepRow) {
   return {
     id: row.id,
@@ -100,7 +98,7 @@ export const LIST_PAYMENTS_TOOL: McpTool = {
       page,
       pageSize,
     });
-    // The helper clamps a page past the end to the last page, right for a screen and wrong for a cursor: past the end is empty.
+    // The helper clamps a page past the end to the last page; for a cursor, past the end is empty.
     const payments = page > result.totalPages ? [] : result.payments;
     return { payments, total: result.totalCount, ...pageInfo(tool, page, result.totalPages) };
   },

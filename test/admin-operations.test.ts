@@ -5,12 +5,7 @@ import { CRON_LOCK_PEEK_TIMEOUT_MS } from "~/lib/constants";
 import { CRON_JOBS } from "~/lib/cron/registry";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-
-const harness = vi.hoisted(() => ({ db: null as unknown }));
-vi.mock("~/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/db")>()),
-  getDb: () => harness.db,
-}));
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 const NOW = Date.UTC(2026, 9, 15, 18, 0, 0);
 const MIN = 60 * 1000;
@@ -52,7 +47,6 @@ describe("readCronLocks", () => {
   });
 });
 
-// One hung Durable Object must not stall the whole loader.
 describe("readCronLocks with a lock that never answers", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -92,26 +86,17 @@ describe("readCronLocks with a lock that never answers", () => {
 });
 
 function seedQueue(sqlite: Sqlite) {
-  const account = (id: string, paused = 0, cancelled: number | null = null) =>
-    sqlite
-      .prepare(
-        "insert into accounts (id, name, processing_paused, cancelled_at) values (?, ?, ?, ?)",
-      )
-      .run(id, id, paused, cancelled);
-  account("acc_live");
-  account("acc_paused", 1);
-  account("demo_acc", 0);
-  const payment = (id: string, accountId: string, status: string) =>
-    sqlite
-      .prepare(
-        "insert into failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) values (?, ?, ?, ?, 'c', 'x@example.com', 4200, 'usd', 'soft', ?, 0)",
-      )
-      .run(id, accountId, `e_${id}`, `i_${id}`, status);
-  payment("fp_1", "acc_live", "active");
-  payment("fp_2", "acc_live", "active");
-  payment("fp_3", "acc_live", "recovered");
-  payment("fp_4", "acc_paused", "active");
-  payment("fp_demo", "demo_acc", "active");
+  addAccount(sqlite, { id: "acc_live" });
+  addAccount(sqlite, { id: "acc_paused", processingPaused: true });
+  addAccount(sqlite, { id: "demo_acc" });
+  for (const [id, accountId, status] of [
+    ["fp_1", "acc_live", "active"],
+    ["fp_2", "acc_live", "active"],
+    ["fp_3", "acc_live", "recovered"],
+    ["fp_4", "acc_paused", "active"],
+    ["fp_demo", "demo_acc", "active"],
+  ] as const)
+    addFailedPayment(sqlite, { id, accountId, status });
   const step = (
     id: string,
     fp: string,

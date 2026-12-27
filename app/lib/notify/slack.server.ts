@@ -5,7 +5,7 @@ import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { normalizeSlackWebhookUrl } from "~/lib/settings/slack-webhook";
 import { openSlackWebhook } from "~/lib/notify/slack-webhook-secret.server";
 
-// The Slack sender: a null webhook is off, and a failure is returned, never thrown into the caller.
+// A null webhook is off, and a failure is returned, never thrown.
 
 type SlackEventType = "email_sent" | "payment_recovered";
 
@@ -36,7 +36,7 @@ export function buildSlackPayload(event: SlackEvent): { text: string } {
   };
 }
 
-/** The gate, separate from the post, so a caller reads its customer only for an account that will get one. */
+/** Separate from the post, so a caller reads its customer only for an account that will get one. */
 export async function resolveSlackTarget(
   env: Env,
   accountId: string,
@@ -68,9 +68,7 @@ export async function postToSlack(webhookUrl: string, event: SlackEvent): Promis
 }
 
 async function postSlackBody(webhookUrl: string, body: { text: string }): Promise<SlackOutcome> {
-  // The host is checked again at the fetch, whatever the stored value claims,
-  // and a redirect is never followed: a 3xx is a failure like any non-2xx, so
-  // hooks.slack.com is the only host this request can ever reach.
+  // Host checked again at the fetch, and a redirect never followed, so only hooks.slack.com can be reached.
   const checked = normalizeSlackWebhookUrl(webhookUrl);
   if (!checked.ok || !checked.value) return { status: "failed", reason: "host_not_allowed" };
   try {
@@ -88,8 +86,7 @@ async function postSlackBody(webhookUrl: string, body: { text: string }): Promis
     }
     return { status: "posted" };
   } catch (err) {
-    // Never the error object: a thrown fetch can carry the webhook URL, which
-    // is a credential.
+    // Never the error object: it can carry the webhook URL, a credential.
     console.error("slack notification failed:", err instanceof Error ? err.message : "unknown");
     return { status: "failed", reason: "threw" };
   }
@@ -105,7 +102,7 @@ export async function postSlackText(
   return postSlackBody(target.webhookUrl, { text });
 }
 
-/** The customer fields the payload needs, read from the failed payment. Call it only after the gate passes. */
+/** Call only after the gate passes. */
 export async function loadSlackCustomer(
   env: Env,
   accountId: string,

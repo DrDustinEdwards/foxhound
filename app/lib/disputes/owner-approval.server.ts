@@ -7,7 +7,13 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { Db } from "~/db";
 import type { DisputeState } from "~/lib/constants";
 import { readOverdueInvoice } from "~/lib/billing/overdue";
-import { canApproveDispute, DISPUTE_BILL_OVERDUE } from "~/lib/disputes/approval";
+import {
+  canApproveDispute,
+  DISPUTE_BILL_OVERDUE,
+  EVIDENCE_CHANGED,
+  hashEvidence,
+  NO_DISPUTE_CONNECTION,
+} from "~/lib/disputes/approval";
 import {
   approveAndSubmitDispute,
   getConnectionCredential,
@@ -24,6 +30,8 @@ export async function submitOwnerApproval(
   accountId: string,
   detail: DisputeDetail,
   approver: { userId: string; email: string },
+  /** hashEvidence of what the approver was shown. Version 1.2.7 of the Stripe App sends none. */
+  shown: string | null,
 ): Promise<OwnerApprovalResult> {
   // Re-checked against a fresh read, never a page's own state: the schema enforces the gate (dispute_approvals is unique per dispute); this check just fails fast with a readable message.
   if (!canApproveDispute(detail.dispute.state as DisputeState)) {
@@ -36,11 +44,14 @@ export async function submitOwnerApproval(
   if (await readOverdueInvoice(db, accountId, detail.dispute.createdAt)) {
     return { ok: false, error: DISPUTE_BILL_OVERDUE, status: 409 };
   }
+  if (shown !== null && shown !== (await hashEvidence(detail.evidence))) {
+    return { ok: false, error: EVIDENCE_CHANGED, status: 409 };
+  }
   const connection = detail.dispute.stripeConnectionId
     ? await getConnectionCredential(db, detail.dispute.stripeConnectionId)
     : null;
   if (!connection) {
-    return { ok: false, error: "No connected Stripe account for this dispute.", status: 409 };
+    return { ok: false, error: NO_DISPUTE_CONNECTION, status: 409 };
   }
   try {
     // The submitted package is what the merchant approved: the currently saved evidence, not the raw AI draft.

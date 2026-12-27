@@ -5,19 +5,16 @@ import type { Db } from "~/db";
 import { stripeConnections } from "~/db";
 import type { Membership } from "~/lib/auth/account";
 
-// The account switcher's rows, read only where the header renders, so no stripe_connections join lands on every
-// authenticated request for a value only the header reads.
+// Read only where the header renders, so no stripe_connections join lands on every authenticated request.
 
 export interface SwitcherAccount {
   id: string;
   name: string | null;
-  /**
-   * The PRIMARY connection's Stripe account id, or null when the account has no primary connection.
-   */
+  /** The primary connection's, or null. */
   stripeUserId: string | null;
 }
 
-/** One row per membership the caller holds; no memberships reads nothing (the anonymous marketing loader). */
+/** No memberships reads nothing (the anonymous marketing loader). */
 export async function listSwitcherAccounts(
   db: Db,
   memberships: Membership[],

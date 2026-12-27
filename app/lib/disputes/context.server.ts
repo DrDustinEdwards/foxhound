@@ -50,8 +50,7 @@ function combineAvs(
 const PRIOR_CHARGES_CAP = 500;
 const PRIOR_CHARGES_LISTED = 20;
 
-/** What the disputed payment itself was for: its invoice's subscription and lines, or a one-time payment's own
- *  description. Left empty when Stripe cannot say, because another of the customer's subscriptions is no evidence. */
+/** What the disputed payment was for. Left empty when Stripe cannot say: another subscription is no evidence. */
 async function readPurchase(
   stripe: Stripe,
   charge: Stripe.Charge,
@@ -128,7 +127,7 @@ export async function fetchDisputeContextWith(
   const customerId = context.customerId;
   if (!customerId) return context;
 
-  // A charge made through Billing often carries no billing details; the customer record has the name and email.
+  // A Billing charge often lacks billing details; the customer record has them.
   if (!context.customerName || !context.customerEmail) {
     try {
       const customer = await stripe.customers.retrieve(customerId);
@@ -142,9 +141,8 @@ export async function fetchDisputeContextWith(
   }
 
   try {
-    // The customer's whole history up to a cap, not just the latest page: a
-    // long-standing customer is the strongest evidence. The total stays in the
-    // disputed charge's currency; the list keeps the newest entries.
+    // The whole history up to a cap, since long tenure is the strongest evidence. The total stays in the disputed
+    // currency; the list keeps the newest.
     const historic: Stripe.Charge[] = [];
     for await (const c of stripe.charges.list({ customer: customerId, limit: 100 })) {
       if (c.id !== input.chargeId && c.status === "succeeded") historic.push(c);
@@ -167,11 +165,7 @@ export async function fetchDisputeContextWith(
   return context;
 }
 
-/**
- * The context for a dispute that arrived on `connectionId`, read with that
- * connection's token. An absent or undecryptable token yields the empty
- * context.
- */
+/** Read with the connection's token. A missing or undecryptable token yields the empty context. */
 async function fetchDisputeContext(
   env: Env,
   connectionId: string,
@@ -236,9 +230,8 @@ function mergeEvidence(
 }
 
 /**
- * What a dispute takes in when it is imported (webhook or manual) or redrafted: the recovery its charge came from,
- * what Stripe records about the charge and customer, and the grounded evidence draft built from both. `customerId`
- * is the customer to read when no recovery names one.
+ * What a dispute takes in at import or redraft: the recovery its charge came from, Stripe's record of charge and
+ * customer, and a grounded evidence draft. `customerId` is used when no recovery names one.
  */
 export async function readDisputeIntake(
   env: Env,

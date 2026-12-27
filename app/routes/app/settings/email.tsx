@@ -41,14 +41,10 @@ import type { Route } from "./+types/email";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 
-// /settings/email: the phone-only back link, the title and its line, one card holding Sender name, Reply-to email and the Send test email button, and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of `sender_name`; without it every recovery email's From display name fell back to "your subscription".
-// THE SENDING ADDRESS (components/sender-domain.tsx, settings/sender-domain.server.ts): the merchant's own, delivered through Amazon SES once its domain is verified. `reply_to_email` has its reader: send.ts sets Reply-To on merchant-customer email only when a valid address is saved, and none otherwise, so a reply goes to the From. It has a server-side format check and a 254-character bound (app/lib/settings/reply-to.ts).
-// `sender_name` is OPTIONAL and BOUNDED AT 80: an empty box writes null and delivers through the `|| 'Support'` fallback.
-// The route's own action writes (no shared /settings/update handler).
-// THE TEST EMAIL'S OUTCOMES: "Sent! Check your inbox" or "Failed. Try again.", going back to "Send test email" after four seconds. Foxhound's send path also refuses a suppressed address, where "Try again" would not help, so that outcome says why nothing was sent.
-// THE TEST BUTTON SITS IN THE CARD BUT POSTS ITS OWN FORM, through the HTML `form` attribute: a submit button owned by the save form would be the one an Enter key in the sender name presses, and would send mail. Owned by its own ReadOnlyForm it keeps the demo refusal and works without script.
+// /settings/email. The sending address is the merchant's own, delivered through Amazon SES once its domain is verified (settings/sender-domain.server.ts). Reply-To is set on customer email only when a valid address is saved. An empty sender name writes null and delivers as 'Support'.
+// THE TEST BUTTON POSTS ITS OWN FORM through the `form` attribute: inside the save form, an Enter key in the sender name would press it and send mail.
 
-// THE RECOVERY EMAILS CARD: the master switch (accounts.live_sends_enabled, off until the merchant turns it on: no customer is emailed and no card retried before that), win-back sequences and expiring card alerts, the switches that turn emails to customers on or off. It keeps its own form and save bar, and the NULL-is-ON pair: a merchant who never touched it has both on.
+// The recovery switch (accounts.live_sends_enabled) is off until the merchant turns it on: no customer is emailed or card retried before that. For win-back and expiring card alerts NULL is ON.
 
 export const meta = noindexMeta("Email Settings - Foxhound");
 
@@ -56,7 +52,6 @@ const NULL_IS_ON = true;
 
 const RECOVERY_SWITCH_HELP = `While this is off, Foxhound records failed payments but emails no customer and retries no card. The first time you turn it on, recovery starts for unpaid invoices that failed in the last ${RECOVERY_MAX_AGE_DAYS} days and one-time payments that failed in the last ${ONE_TIME_MAX_AGE_DAYS}. If you turn it off after that, emails and retries that come due while it is off are skipped for good.`;
 
-/** What the one-time switch does, and that it works inside the master switch: with that off nothing is sent at all. */
 const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${RECOVERY_SWITCH_LABEL}" is off.`;
 
 const WINBACK_HELP = `Win-back: up to three emails to a customer who chose to cancel, each with a button that starts the same plan again at the same price. Only for plans you still sell. Turn this off if a canceled plan should not be sold again; buttons already sent stop working too. To leave out one plan or subscription, set the metadata ${WINBACK_METADATA_KEY} to off on it in Stripe. Nothing is sent while "${RECOVERY_SWITCH_LABEL}" is off.`;
@@ -65,7 +60,7 @@ const TEST_IDLE = "Send test email";
 const TEST_SENDING = "Sending...";
 const TEST_SENT = "Sent! Check your inbox";
 const TEST_FAILED = "Failed. Try again.";
-/** The suppressed outcome. The send path refuses an address after an unsubscribe from this account (suppression.ts) or a bounce or complaint event (events.ts), and on nothing else. */
+/** The send path refuses an address after an unsubscribe, bounce or complaint and nothing else, so "Try again" would not help. */
 const TEST_SUPPRESSED =
   "Not sent. Your address is blocked after an unsubscribe, bounce or complaint.";
 const TEST_RESULT_MS = 4000;
@@ -110,14 +105,14 @@ type SenderField = "senderName" | "replyToEmail" | "updatePageUrl";
 interface ActionResult {
   action: string;
   ok: boolean;
-  /** A refusal, said beside `field` when it names one, else in the save bar. */
+  /** Said beside `field` when it names one, else in the save bar. */
   error?: string;
   field?: SenderField;
-  /** The test email's named outcome (EmailSendStatus). */
+  /** EmailSendStatus. */
   status?: string;
 }
 
-/** Which field a refusal from applySenderName belongs to. Its sentences name the field they are about; "Connect Stripe..." names none. */
+/** applySenderName's refusals name their field; "Connect Stripe..." names none. */
 function fieldOf(error: string): SenderField | undefined {
   if (/^Sender name\b/.test(error)) return "senderName";
   if (/reply-to/i.test(error)) return "replyToEmail";
@@ -139,18 +134,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
   if (intent === "sender") {
-    // THE SENDER BRANCH'S CORE is in apply.server.ts, shared with the MCP `set_sender_name` tool, so an agent is refused with this form's own sentences. The name stays OPTIONAL: an empty box writes null and delivers through the `|| 'Support'` fallback.
+    // Shared with the MCP `set_sender_name` tool.
     let result: Awaited<ReturnType<typeof applySenderName>>;
     try {
       result = await applySenderName(db, accountId, {
         connectionId: form.get("connectionId"),
         senderName: form.get("senderName"),
-        // Sent only when the form carries the field (`formData.has('reply_to_email')`).
         replyToEmail: form.has("replyToEmail") ? form.get("replyToEmail") : undefined,
         updatePageUrl: form.has("updatePageUrl") ? form.get("updatePageUrl") : undefined,
       });
     } catch (err) {
-      // A failed update answers with the SaveBar sentence, not an error page. The error's message is logged through scrubText, which cuts out the bound parameters a Drizzle failure repeats (the reply-to address, the sender name), so the line carries no form values.
+      // scrubText cuts the bound parameters a Drizzle failure repeats (the reply-to address, the sender name).
       console.error("email settings write failed:", scrubText(errorMessage(err)));
       return data<ActionResult>({ action: intent, ok: false }, { status: 500 });
     }
@@ -164,7 +158,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   if (intent === "features") {
-    // FOUR columns, through the shared apply layer so this form and the MCP `set_feature_settings` tool cannot disagree. A checkbox posts its name only when checked, so an absent key is OFF.
+    // Shared with the MCP `set_feature_settings` tool. An unchecked checkbox posts nothing: absent is OFF.
     try {
       await applyFeatureSettings(db, accountId, {
         winbackNotificationsEnabled: form.get("winbackNotificationsEnabled") === "on",
@@ -197,7 +191,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   if (intent === "test-email") {
-    // The address is the SESSION user's, never the form's, so this cannot be pointed at a third party. It sends with the account's live sending off, because its audience is "preview".
+    // The address is the SESSION user's, never the form's, so this cannot mail a third party. It sends with live sending off (audience "preview").
     try {
       const { result } = await sendTestEmail(env, accountId, auth.email);
       return data<ActionResult>({
@@ -206,7 +200,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         status: result.status,
       });
     } catch (err) {
-      // sendTestEmail returns a named outcome for every refused send; what throws is the read before it.
+      // Refused sends return a named outcome; only the read before them throws.
       console.error("test email failed:", scrubText(errorMessage(err)));
       return data<ActionResult>({ action: intent, ok: false, status: "failed" }, { status: 500 });
     }
@@ -233,7 +227,7 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
     navigation.state === "idle" ? null : String(navigation.formData?.get("_action") ?? "");
   const saveResult = result?.action === "sender" ? result : undefined;
   const featuresResult = result?.action === "features" ? result : undefined;
-  // The test email's last outcome, held four seconds and then dropped, so the button goes back to "Send test email".
+  // Dropped after four seconds, so the button goes back to "Send test email".
   const [testResult] = useShownFor(
     result?.action === "test-email" ? result : undefined,
     TEST_RESULT_MS,
@@ -294,7 +288,7 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
               />
             </div>
 
-            {/* The test button belongs to the test form below. Its words keep the button's own color: a Capsomer status inside a button measured 4.18:1 in dark. The live region repeats the outcome so it is announced. */}
+            {/* Words keep the button's own color: a Capsomer status inside it measured 4.18:1 in dark. */}
             <div>
               <Button type="submit" form={TEST_FORM_ID} pending={pendingAction === "test-email"}>
                 {pendingAction === "test-email" ? TEST_SENDING : (outcome ?? TEST_IDLE)}
@@ -306,7 +300,6 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
           </div>
         </section>
 
-        {/* The result beside the button; the live region is on the page from the start. */}
         <SaveBar
           pending={pendingAction === "sender"}
           saved={saveResult?.ok === true}
@@ -321,7 +314,6 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
         error={result?.action.startsWith("domain-") ? result.error : undefined}
       />
 
-      {/* The recovery emails card. */}
       <DemoForm method="post" className="fh-email-sequence">
         <input type="hidden" name="_action" value="features" />
         <h2 className="fh-mb-4 fh-semibold fh-text">Recovery</h2>
@@ -359,7 +351,6 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
         />
       </DemoForm>
 
-      {/* The test email's own form: nothing typed, only the intent. */}
       <DemoForm method="post" id={TEST_FORM_ID}>
         <input type="hidden" name="_action" value="test-email" />
       </DemoForm>

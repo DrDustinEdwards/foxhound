@@ -104,6 +104,8 @@ export interface PanelDisputeReview {
   fields: { label: string; value: string }[];
   /** The names of the uploaded evidence files. */
   files: string[];
+  /** Which saved evidence this is; approve sends it back, and is refused when it has changed since. */
+  evidenceHash: string;
   /** Whether the dispute can still be approved: not yet approved, submitted or resolved. */
   approvable: boolean;
   /** Whether this Stripe user may approve it: the sign-in they confirmed as owns the account. */

@@ -2,13 +2,13 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // Early fraud warnings end to end: the webhook records and notifies once; Refund asks Stripe first,
 // never refunds a disputed charge, and writes nothing billable.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  sqlite: null as unknown,
   seen: new Set<string>(),
   sent: [] as { to: string; subject: string; html: string }[],
   charge: { refunded: false, disputed: false },
@@ -33,34 +33,22 @@ vi.mock("~/db", async (importOriginal) => ({
   },
 }));
 
-// The money-write DO as the other webhook tests fake it: a seen key is a no-op,
-// a throwing batch (the claim's unique index on a replay) rolls back whole.
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { idempotencyKey: string; build: (db: unknown) => unknown[] },
-  ) => {
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    const sqlite = harness.sqlite as Database.Database;
-    sqlite.exec("BEGIN");
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-        write.build(harness.db),
-      );
-      sqlite.exec("COMMIT");
-    } catch (err) {
-      sqlite.exec("ROLLBACK");
-      if (/UNIQUE constraint failed/.test(String(err))) return { applied: false };
-      throw err;
-    }
-    harness.seen.add(write.idempotencyKey);
-    if (harness.failReadAfterCommit) {
-      harness.failReadAfterCommit = false;
-      harness.failNextRead = true;
-    }
-    return { applied: true };
-  },
-}));
+vi.mock("~/lib/money/execute", async () => {
+  const commit = (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.seen,
+  );
+  return {
+    executeMoneyWrite: async (...args: Parameters<typeof commit>) => {
+      const result = await commit(...args);
+      if (result.applied && harness.failReadAfterCommit) {
+        harness.failReadAfterCommit = false;
+        harness.failNextRead = true;
+      }
+      return result;
+    },
+  };
+});
 
 vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
 // A Stripe App install's token set is sealed and refreshed by tokens.server.ts, which stripe-app-tokens.test.ts covers.
@@ -114,28 +102,26 @@ beforeEach(() => {
   const made = createInMemoryDb();
   sqlite = made.sqlite;
   harness.db = made.db;
-  harness.sqlite = made.sqlite;
   harness.seen = new Set();
   harness.sent = [];
   harness.refunds = [];
   harness.charge = { refunded: false, disputed: false };
   harness.failReadAfterCommit = false;
   harness.failNextRead = false;
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, processing_paused, live_sends_enabled) VALUES (?, 'Acme', 1000, 'ops@acme.test', 0, 1)",
-    )
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES ('c1', ?, 'acct_stripe', 1, 'cipher', 1000, 1000)",
-    )
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES ('fp1', ?, 'evt_f', 'in_9', 'cus_9', 'jane@buyer.test', 12900, 'usd', 'soft', 'recovered', 1000)",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite, {
+    id: ACCOUNT,
+    notificationEmail: "ops@acme.test",
+    liveSendsEnabled: true,
+  });
+  addConnection(sqlite, { id: "c1", accountId: ACCOUNT, stripeUserId: "acct_stripe" });
+  addFailedPayment(sqlite, {
+    id: "fp1",
+    accountId: ACCOUNT,
+    stripeInvoiceId: "in_9",
+    stripeCustomerId: "cus_9",
+    amountCents: 12900,
+    status: "recovered",
+  });
 });
 
 function warningEvent(type: "created" | "updated", id: string, actionable = true) {
@@ -298,16 +284,15 @@ describe("a connected account's test-mode event is claimed and ignored", () => {
 
 describe("a Stripe App sandbox install's test-mode event", () => {
   it("lands only in the sandbox install's own account, never in a live merchant's", async () => {
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, processing_paused, live_sends_enabled, billing_exempt) VALUES ('acct_sb', 'Sandbox', 1000, 0, 0, 1)",
-      )
-      .run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, kind, livemode, connected_at, created_at, stripe_access_token) VALUES ('c_sb', 'acct_sb', 'acct_sandbox', 1, 'app', 0, 1000, 1000, 'sealed')",
-      )
-      .run();
+    addAccount(sqlite, { id: "acct_sb", billingExempt: true });
+    addConnection(sqlite, {
+      id: "c_sb",
+      accountId: "acct_sb",
+      stripeUserId: "acct_sandbox",
+      kind: "app",
+      livemode: false,
+      stripeAccessToken: "sealed",
+    });
     const event = {
       ...(warningEvent("created", "evt_sb") as object),
       account: "acct_sandbox",

@@ -1,21 +1,12 @@
-// Foxhound's Content-Security-Policy source list; the header set, merge, Report-Only stage and nonce come from
-// site-runtime (header-set.ts, pageSecurity, workers/app.ts).
-//  - script-src carries a per-request nonce: React Router's inline module scripts need it. JSON-LD needs none.
-//    A stored edge page gets a fresh nonce per reader (renewNonce), so no two readers share one.
-//  - style-src has no 'unsafe-inline' for elements; style="" attributes are allowed (style-src-attr), and the
-//    two inline <style> elements are trusted by hash (inline-styles.ts).
-//  - form-action is 'self' plus the Stripe origins a native POST redirects to: Checkout, Connect, the Marketplace
-//    install link (/connect before hydration or with no JS), and the Dashboard, where the Stripe App's approve
-//    page (/stripe-app/authorize) and the held-install page (/stripe-app/installed) send the person back. A POST
-//    that redirects is a form navigation, which Chromium checks against form-action and cancels outside it. Pass
-//    the same `formTargets` to site-runtime's checkSecurityHeaders.
-//  - No external origins except Cloudflare's own: Turnstile (script and frame) and the Web Analytics beacon
-//    (reports to this origin's /cdn-cgi/rum, so connect-src stays 'self'). Fonts are self-hosted. The ONE
-//    exception is the customer page /p/:token, which mounts Stripe's Payment Element for a failed one-time
-//    payment: only there, script-src, frame-src and connect-src also name Stripe.js's origins
-//    (docs.stripe.com/security/guide, "Content Security Policy", Stripe.js), see STRIPE_JS_SOURCES below. No other route has
-//    js.stripe.com.
-//  - frame-src is Turnstile (the builder adds 'self').
+// Foxhound's CSP source list; header set, merge, Report-Only stage and nonce come from site-runtime.
+//  - script-src needs a per-request nonce for React Router's inline module scripts. A stored edge page gets a
+//    fresh one per reader (renewNonce).
+//  - style="" attributes are allowed; the two inline <style> elements are trusted by hash (inline-styles.ts).
+//  - form-action names the Stripe origins a native POST redirects to (Checkout, Connect, the Marketplace install
+//    link, and the Dashboard from /stripe-app/authorize and /stripe-app/installed). Chromium cancels a form
+//    navigation that redirects outside it. Pass the same `formTargets` to site-runtime's checkSecurityHeaders.
+//  - No external origins but Cloudflare's (Turnstile and the Web Analytics beacon; fonts are self-hosted), except
+//    that /p/:token alone also names Stripe.js's origins for the Payment Element (docs.stripe.com/security/guide).
 
 import { pageSecurity } from "@dustinedwards/site-runtime/page-headers";
 import { TRUSTED_TYPES_NAMES } from "@dustinedwards/site-runtime/trusted-types";
@@ -74,8 +65,8 @@ function sourcesFor(pathname: string) {
   };
 }
 
-/** The security set on any response, the route's own headers kept, with the policy carrying the page's nonce
- *  and, beside it, the Report-Only policy the registry entry stages. A stored page gets a fresh nonce per reader. */
+/** Route headers are kept. A Report-Only policy is staged beside the enforced one, and a stored page gets a fresh
+ *  nonce per reader. */
 export const { withSecurityHeaders } = pageSecurity({
   set: SECURITY_HEADERS,
   policy: ({ nonce, url }) => ({

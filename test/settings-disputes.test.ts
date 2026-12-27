@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // Dispute settings: the writer (with who opted in to auto-submit) and the disputes switch.
@@ -33,8 +34,8 @@ beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
   harness.moneyWrites = [];
-  sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1', 'Acme', 1000)").run();
-  sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2', 'Other', 1000)").run();
+  addAccount(sqlite, { id: "a1" });
+  addAccount(sqlite, { id: "a2" });
 });
 
 const ACTOR = { userId: "u1", email: "owner@a1.test", now: new Date(5000) };

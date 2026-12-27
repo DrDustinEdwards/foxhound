@@ -5,9 +5,8 @@ import {
   AUDIT_SUMMARY_EXAMPLE,
 } from "~/lib/marketing/audit-copy";
 
-// The previews on /audit: two hand-written examples (the audit is a one-off diagnostic of the merchant's own Stripe account, and the demo seed carries no audit run to draw from). The copy module says where each example differs and why.
+// Hand-written examples: the demo seed carries no audit run to draw from. The copy module says where they differ.
 
-/** AI summary preview: a micro label over the summary, figures in mono. */
 function AISummaryPreview() {
   return (
     <div>
@@ -27,7 +26,6 @@ function AISummaryPreview() {
   );
 }
 
-/** Audit history preview: the auto-run state, then one row per run. The section heading above it names it. */
 export function AuditHistoryPreview() {
   return (
     <div className="fh-auditprev-block-4">
@@ -46,7 +44,6 @@ export function AuditHistoryPreview() {
   );
 }
 
-/** The audit's picture on a public page: the sample account's figures over its AI summary. */
 export function AuditSamplePicture() {
   return (
     <StripePanel title="Foxhound Audit" caption="Sample data">

@@ -13,13 +13,10 @@ import {
 import type { EngagementRecordResult, EngagementSource } from "./agents";
 import type { EngagementTokenPayload } from "./token";
 
-// First-party engagement recording. A verified open/click writes an idempotent engagement_events row
-// (unique idempotency_key `open:<stepId>` / `click:<stepId>`) and stamps the recovery step. The click
-// stamp sets clicked_at, the billable email_engaged signal, so the click is a money write committed
-// through the account's money Durable Object; the open feeds no bill and is a plain db.batch().
-// Both recorders require an `EngagementSource` and write NOTHING when it is automated: required (not
-// defaulting to human) so a new caller fails to compile, and enforced here at the write so no caller
-// can route around ./agents.ts.
+// A verified open or click writes an idempotent engagement_events row and stamps the recovery step. clicked_at
+// is billable, so the click is a money write through the account's money Durable Object; the open is a plain
+// batch. Recorders require an EngagementSource and write nothing when it is automated: required, so a new
+// caller fails to compile, and enforced at the write so none can route around ./agents.ts.
 
 /** The steps an email's open or click is stamped on: its own, and those of the payments it listed
  *  (cron/due-together.ts), so each payment the customer was asked for has its own signal. */
@@ -46,7 +43,7 @@ function buildEngagementInsert(
     .onConflictDoNothing({ target: engagementEvents.idempotencyKey });
 }
 
-/** Wraps a recorder so an automated source returns before it runs: nothing is written, so no attribution can arise. */
+/** An automated source returns before anything is written, so no attribution can arise. */
 function humanOnly(
   record: (env: Env, payload: EngagementTokenPayload) => Promise<EngagementRecordResult>,
 ) {
@@ -59,16 +56,13 @@ function humanOnly(
 }
 
 /**
- * The open stamp, written on every human open (Intelligence only, no attribution): open count + 1 (NULL
- * as 0), last_opened_at now, opened_at and time_to_open_minutes on the first open. One UPDATE, so the
- * counter is read and written by the database and racing opens both count; SQLite evaluates every SET
- * against the old row, so time to open reads the OLD opened_at. Timestamps are epoch ms.
+ * Written on every human open (no attribution). One UPDATE, so racing opens both count; SQLite evaluates
+ * every SET against the old row, so time to open reads the OLD opened_at. Timestamps are epoch ms.
  */
 function buildOpenStamp(db: Db, stepId: string, now: Date) {
   const nowMs = now.getTime();
   const firstOpenMs = sql`coalesce(${recoverySteps.openedAt}, ${nowMs})`;
-  // Whole minutes as a true floor: SQLite's integer division truncates toward zero, so a negative gap that
-  // is not a whole number of minutes (clock skew) takes one more off.
+  // A true floor: SQLite's integer division truncates toward zero, so a negative gap (clock skew) takes one more off.
   const gapMs = sql`(${firstOpenMs} - ${recoverySteps.executedAt})`;
   const floorMinutes = sql`(cast(${gapMs} / 60000 as integer) - (case when ${gapMs} < 0 and ${gapMs} % 60000 != 0 then 1 else 0 end))`;
   return db
@@ -87,15 +81,13 @@ function buildOpenStamp(db: Db, stepId: string, now: Date) {
 }
 
 /**
- * The click stamp, written on every human click: click count + 1, last_clicked_at now, and clicked_at
- * and click_suspect_reason on the first click only (they feed attribution and billing). One UPDATE, so
- * `clicked_at is null` means "first click" for every column at once.
+ * Written on every human click; clicked_at and click_suspect_reason only on the first (they feed billing).
+ * One UPDATE, so `clicked_at is null` means "first click" for every column at once.
  *
- * The too-fast test is decided in this statement, against the row as the money Durable Object commits it.
- * A first click is too_fast under CLICK_SUSPECT_MIN_MS after executed_at, or when executed_at is not
- * written yet: emails send first and claim second, so that is the scanner fetch this test exists for.
- * Reading a missing executed_at as "not too fast" let it bill; reading it as too fast fails safe. A
- * first click that is not too fast never clears an earlier honeypot mark; a repeat never changes it.
+ * Too fast is decided here, against the row as the money Durable Object commits it: under
+ * CLICK_SUSPECT_MIN_MS after executed_at, or executed_at not written yet (emails send first and claim second,
+ * so that is the scanner fetch; reading it as "not too fast" let it bill). A first click that is not too fast
+ * never clears an earlier honeypot mark.
  */
 function buildClickStamp(db: Db, stepId: string, now: Date) {
   const nowMs = now.getTime();
@@ -115,8 +107,7 @@ function buildClickStamp(db: Db, stepId: string, now: Date) {
     .where(stepsOfEmail(stepId));
 }
 
-/** Mark a step's click suspect because the honeypot link was fetched. Unconditional on clicked_at (fetch
- *  order is not ours to control); never clears an existing reason. */
+/** Unconditional on clicked_at (fetch order is not ours to control); never clears an existing reason. */
 function buildHoneypotStamp(db: Db, stepId: string) {
   return db
     .update(recoverySteps)
@@ -135,17 +126,14 @@ export const recordOpen = humanOnly(async (env, payload) => {
 });
 
 /**
- * The billable recorder. The event row and stamp commit as one atomic batch through the account's money
- * Durable Object, serialized with every other money write. The event row keeps its own `click:<stepId>`
- * key; the Durable Object's key is per click, since every click moves the counter and a shared key would
- * make each repeat a no-op.
+ * The billable recorder. The Durable Object's key is per click, since every click moves the counter and a
+ * shared key would make each repeat a no-op; the event row keeps its own `click:<stepId>` key.
  */
 export const recordClick = humanOnly(async (env, payload) => {
   const db = getDb(env);
   const now = new Date();
 
-  // A zero-row stamp is not a recorded click: with no step the stamp matches nothing and the event row's
-  // foreign key refuses, so name the outcome here. The too-fast test is not read here; the stamp decides it at commit.
+  // With no step the stamp matches nothing and the event row's foreign key refuses, so name the outcome here.
   const [step] = await db
     .select({ id: recoverySteps.id })
     .from(recoverySteps)
@@ -170,8 +158,7 @@ export async function recordHoneypot(
   env: Env,
   payload: EngagementTokenPayload,
 ): Promise<EngagementRecordResult> {
-  // No engagement_events row: its event_type CHECK is ('open', 'click') and a honeypot fetch is not a
-  // customer action. The mark on the step, with its reason column, is the record.
+  // No engagement_events row: its event_type CHECK is ('open', 'click'). The mark on the step is the record.
   const db = getDb(env);
   await db.batch([buildHoneypotStamp(db, payload.stepId)]);
   return { recorded: true };

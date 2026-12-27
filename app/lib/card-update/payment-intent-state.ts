@@ -1,7 +1,6 @@
 import type Stripe from "stripe";
 
-// What /p/:token shows for a failed one-time payment (failed_payments.kind "payment"), read off the live
-// PaymentIntent on the merchant's account and never off the URL: a query string only says the customer came back.
+// What /p/:token shows for a failed one-time payment, read off the live PaymentIntent, never the URL.
 
 type PayView =
   /** The customer can pay it now: the Payment Element is mounted on the same PaymentIntent. */
@@ -15,10 +14,7 @@ type PayView =
   /** The merchant canceled it: nothing is owed here. */
   | "canceled";
 
-/**
- * What the page shows for each PaymentIntent status with nothing left for a customer to pay. Every other status
- * (requires_payment_method, requires_confirmation, requires_action) is still payable.
- */
+/** Every other status is still payable. */
 const CLOSED_VIEWS: ReadonlyMap<string, Exclude<PayView, "pay" | "paid">> = new Map([
   ["succeeded", "resolved"],
   ["processing", "processing"],
@@ -26,14 +22,9 @@ const CLOSED_VIEWS: ReadonlyMap<string, Exclude<PayView, "pay" | "paid">> = new 
   ["canceled", "canceled"],
 ]);
 
-/** PaymentIntent statuses with nothing left for a customer to pay. */
 export const CLOSED_STATUSES: ReadonlySet<string> = new Set(CLOSED_VIEWS.keys());
 
-/**
- * The page's view of a PaymentIntent. `returned` is true when the customer is back from paying on this page (the
- * action's redirect, or Stripe's after 3D Secure), so a PaymentIntent that is still payable then means the attempt
- * was declined (the page says so above the form), and one that succeeded was paid on this visit.
- */
+/** `returned`: the customer is back from paying here, so still payable means declined and succeeded means paid now. */
 export function payViewFor(
   status: Stripe.PaymentIntent.Status,
   returned: boolean,

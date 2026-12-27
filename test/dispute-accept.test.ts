@@ -4,40 +4,20 @@ import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
-const harness = vi.hoisted(() => ({
-  db: null as unknown,
-  sqlite: null as unknown,
-  seen: new Set<string>(),
-  writes: 0,
-}));
+const harness = vi.hoisted(() => ({ db: null as unknown, seen: new Set<string>() }));
 
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { idempotencyKey: string; build: (db: unknown) => unknown[] },
-  ) => {
-    harness.writes++;
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    const sqlite = harness.sqlite as Database.Database;
-    sqlite.exec("BEGIN");
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-        write.build(harness.db),
-      );
-      sqlite.exec("COMMIT");
-    } catch (err) {
-      sqlite.exec("ROLLBACK");
-      throw err;
-    }
-    harness.seen.add(write.idempotencyKey);
-    return { applied: true };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.seen,
+  ),
 }));
 
 const { acceptDispute } = await import("~/lib/disputes/accept.server");
@@ -52,12 +32,8 @@ beforeEach(() => {
   const made = createInMemoryDb();
   sqlite = made.sqlite;
   harness.db = made.db;
-  harness.sqlite = made.sqlite;
   harness.seen = new Set();
-  harness.writes = 0;
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-    .run(ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT });
   sqlite
     .prepare(
       "INSERT INTO disputes (id, account_id, stripe_dispute_id, stripe_charge_id, amount_cents, currency, reason, status, state, created_at) VALUES ('d1', ?, 'dp_1', 'ch_1', 5000, 'usd', 'fraudulent', 'needs_response', 'pending_review', 1000)",
@@ -67,9 +43,7 @@ beforeEach(() => {
 
 type StripeBehavior = "ok" | "fail" | "outage" | "network" | "conflict";
 
-/** Errors shaped as the Stripe SDK's: a definite 4xx refusal carries its status
- *  code; a 5xx, a concurrent idempotent request (409) and a dropped connection
- *  leave the result unknown. */
+/** Shaped as the Stripe SDK's errors: only a definite 4xx refusal leaves the result known. */
 function stripeError(behavior: Exclude<StripeBehavior, "ok">): Error {
   const shapes = {
     fail: {
@@ -168,7 +142,6 @@ describe("accept: Stripe first, then the accepted state and its outcome together
     const row = dispute();
     expect(row.state).toBe("resolved_lost");
     expect(row.resolvedAt).toBe(NOW.getTime());
-    // No Foxhound fee on an accepted dispute, ever.
     expect(row.fee).toBeNull();
     expect(row.submittedAt).toBeNull();
     const rows = outcomes();
@@ -190,7 +163,6 @@ describe("accept: Stripe first, then the accepted state and its outcome together
     expect(result.status === "error" && result.message).toContain("This dispute is already closed");
     expect(dispute().state).toBe("pending_review");
     expect(outcomes()).toHaveLength(0);
-    expect(harness.writes).toBe(0);
   });
 
   it("a submitted or resolved dispute is refused before Stripe is called", async () => {
@@ -203,10 +175,14 @@ describe("accept: Stripe first, then the accepted state and its outcome together
     expect(outcomes()).toHaveLength(0);
   });
 
-  it("a second accept of the same dispute records nothing twice", async () => {
-    await acceptDispute(env, input(), { stripe: fakeStripe("ok").stripe });
-    await acceptDispute(env, input(), { stripe: fakeStripe("ok").stripe });
+  it("a second accept records nothing twice, and both closes carry one key from the dispute", async () => {
+    const first = fakeStripe("ok");
+    const second = fakeStripe("ok");
+    await acceptDispute(env, input(), { stripe: first.stripe });
+    await acceptDispute(env, input(), { stripe: second.stripe });
+    expect([...first.keys, ...second.keys]).toEqual(["dispute-accept:d1", "dispute-accept:d1"]);
     expect(outcomes()).toHaveLength(1);
+    expect([...harness.seen]).toEqual([expect.stringContaining("d1")]);
   });
 });
 
@@ -222,22 +198,8 @@ describe("an unknown Stripe result is never reported as a refusal", () => {
       expect(message).not.toContain("Stripe did not accept");
       expect(message).toContain("Stripe may or may not have closed this dispute");
       expect(dispute().state).toBe("pending_review");
-      expect(harness.writes).toBe(0);
     },
   );
-
-  it("the close carries an idempotency key from the dispute, so two tabs make one Stripe call", async () => {
-    const first = fakeStripe("ok");
-    const second = fakeStripe("ok");
-    await acceptDispute(env, input(), { stripe: first.stripe });
-    await acceptDispute(env, input(), { stripe: second.stripe });
-    expect(first.keys).toEqual(["dispute-accept:d1"]);
-    expect(second.keys).toEqual(["dispute-accept:d1"]);
-    // The database write uses a key of the same dispute, so the real money-write guard sees one
-    // write twice; this file's stand-in only records it, it does not prove the guard itself.
-    expect([...harness.seen].some((k) => k.includes("d1"))).toBe(true);
-    expect(harness.seen.size).toBe(1);
-  });
 });
 
 describe("accept is refused while an approval stands", () => {
@@ -248,6 +210,6 @@ describe("accept is refused while an approval stands", () => {
     });
     expect(result.status).toBe("error");
     expect(closed).toEqual([]);
-    expect(harness.writes).toBe(0);
+    expect(dispute().state).toBe("pending_review");
   });
 });

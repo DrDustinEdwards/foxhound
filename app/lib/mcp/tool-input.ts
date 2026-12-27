@@ -4,8 +4,7 @@ import { type McpToolAnnotations, ToolInputError } from "./registry";
 
 export type ToolArgs = Record<string, unknown>;
 
-/** A tool's outputSchema: an object naming its top-level fields, `required` only those always present (a lookup that
- *  may come back empty is not required). Nested shapes are left open; the SDK checks each successful result against it. */
+/** `required` names only fields always present. Nested shapes are left open. */
 export function result(fields: string[], required: string[] = fields) {
   return {
     type: "object" as const,
@@ -32,9 +31,8 @@ export function required(args: ToolArgs, name: string, from: string): string {
   return value;
 }
 
-// One shape everywhere: a list takes an optional `cursor` and answers `has_more` and `next_cursor` (null on the last
-// page). The cursor is opaque, names its tool (a cursor from another list is refused with a sentence), and carries a
-// position only: the account still comes from the key on every page.
+// Every list takes an optional `cursor` and answers `has_more` and `next_cursor`. A cursor is opaque, names its
+// tool and carries only a position: the account still comes from the key.
 
 export const CURSOR_PROPERTY = {
   type: "string",
@@ -52,7 +50,7 @@ export function cursorOffset(tool: string, args: ToolArgs): number {
   return p;
 }
 
-/** How many pages `total` rows fill; at least 1, so an empty list is page 1 of 1. */
+/** At least 1: an empty list is page 1 of 1. */
 export function pageCount(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }
@@ -67,7 +65,7 @@ export function slicePage<T>(tool: string, rows: T[], page: number, pageSize: nu
   return { items, total: rows.length, ...pageInfo(tool, page, pageCount(rows.length, pageSize)) };
 }
 
-/** Turn an apply result into a tool response, or a tool error carrying the form's own refusal string. */
+/** A refused apply becomes a tool error with the form's own words. */
 export function applied<T>(
   result: { ok: true; fields: string[]; state: T } | { ok: false; error: string },
 ): { updated: string[]; state: T } {

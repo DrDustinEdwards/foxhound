@@ -19,9 +19,7 @@ export const RESOLVED_DISPUTE_STATES: readonly DisputeState[] = [
 ];
 
 /**
- * Whether a Stripe dispute status is an inquiry's (warning_needs_response,
- * warning_under_review, warning_closed). An inquiry is the issuer asking about
- * a charge before any chargeback: it moves no money and is never won or lost.
+ * warning_* statuses. An inquiry is the issuer asking before any chargeback: no money moves, never won or lost.
  */
 export function isInquiryStatus(status: string | null | undefined): boolean {
   return typeof status === "string" && status.startsWith("warning_");
@@ -126,8 +124,7 @@ export function daysUntilDeadline(deadline: Date | null, nowMs: number): number 
 export type DeadlineUrgency = "overdue" | "urgent" | "soon" | "normal";
 
 /**
- * The two deadline bands, named so the /product/disputes copy states the
- * numbers the dashboard colors by rather than retyping them.
+ * Exported so the /product/disputes copy states the same numbers the dashboard colors by.
  */
 export const DEADLINE_URGENT_DAYS = 3;
 export const DEADLINE_SOON_DAYS = 7;

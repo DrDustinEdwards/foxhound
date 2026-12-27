@@ -8,10 +8,9 @@ import { DAY_MS, RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
 import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 
-// How long merchants' evidence files stay in R2 (Dustin, 2026-12-03): 90 days after the dispute closes, long enough
-// for the bank's ruling and any pre-arbitration round (docs.stripe.com/disputes/arbitration), then destroyed, since a
-// file can hold an ID or card details (Tex. Bus. & Com. Code 521.052(b)). Stripe keeps its own copy of what was
-// submitted. Deleting an account removes its files at once.
+// Evidence files are destroyed 90 days after the dispute closes (Dustin, 2026-12-03): long enough for pre-arbitration
+// (docs.stripe.com/disputes/arbitration), and a file can hold an ID or card details (Tex. Bus. & Com. Code
+// 521.052(b)). Stripe keeps its own copy of what was submitted. Deleting an account removes its files at once.
 
 /** The slice of the bucket these sweeps use, so tests can pass a fake. */
 export type EvidenceRetentionBucket = Pick<R2Bucket, "delete" | "list">;
@@ -23,9 +22,8 @@ const R2_DELETE_MAX_KEYS = 1_000;
 const MAX_ACCOUNT_PAGES = 1_000;
 
 /**
- * One night's batch: delete up to 1,000 file objects of disputes closed more than the window ago, then their rows.
- * The objects go first, so a failed object delete leaves the row for the next night and nothing is lost track of;
- * a failed row delete after that only leaves a row naming a key that is already gone, which the next night removes.
+ * Objects go first, so a failed object delete leaves the row to retry; a failed row delete leaves only a row naming
+ * a gone key, removed the next night.
  */
 export async function sweepClosedDisputeFiles(
   db: Db,
@@ -64,9 +62,8 @@ export async function sweepClosedDisputeFiles(
 }
 
 /**
- * Every evidence file stored for one Foxhound account, removed by its key prefix (evidenceObjectKey). Each page is
- * listed from the start again after the last one was deleted, rather than by a cursor into a listing that the
- * deletes have changed, until the prefix is empty.
+ * Every evidence file of an account, by key prefix. Each page is listed from the start, not by cursor, because the
+ * deletes change the listing.
  */
 export async function deleteAccountEvidenceFiles(
   bucket: EvidenceRetentionBucket,

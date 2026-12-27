@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SLACK_WEBHOOK_ERROR } from "~/lib/settings/slack-webhook";
 
 import { merchantContext } from "./helpers/merchant-context";
+import { addAccount } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
@@ -58,16 +59,8 @@ beforeEach(() => {
   sqlite = made.sqlite;
   harness.db = made.db;
   harness.customerUpdate = vi.fn(async () => ({}));
-  for (const [id, name] of [
-    [ACCOUNT, "Acme"],
-    [OTHER, "Other"],
-  ]) {
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, digest_email) VALUES (?, ?, 1000, 'digest@acme.test')",
-      )
-      .run(id, name);
-  }
+  addAccount(sqlite, { id: ACCOUNT, digestEmail: "digest@acme.test" });
+  addAccount(sqlite, { id: OTHER, name: "Other", digestEmail: "digest@acme.test" });
 });
 
 afterEach(() => {

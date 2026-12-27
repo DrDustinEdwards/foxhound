@@ -1,6 +1,5 @@
-// The five docs guides behind /docs/:slug. Every sentence is true of Foxhound's engine and its built settings pages. Where
-// Foxhound has not built what a heading describes, the Part says so, and H3s whose whole content was that feature are cut.
-// Figures come from the engine's constants, not retyped: the fee, the cap, the windows, the bands and the schedules.
+// The five docs guides behind /docs/:slug. Every sentence must be true of the engine as built; figures come from
+// its constants, not retyped.
 import type { DocWidgetName } from "~/components/docs/doc-widgets";
 import { PLATFORM_GUIDE } from "~/lib/marketing/docs-platform";
 import { AUDIT_GUIDE } from "~/lib/marketing/docs-audit";
@@ -8,9 +7,7 @@ import { RECOVERY_GUIDE } from "~/lib/marketing/docs-recovery";
 import { DISPUTES_GUIDE } from "~/lib/marketing/docs-disputes";
 import { INTELLIGENCE_GUIDE } from "~/lib/marketing/docs-intelligence";
 
-// The block vocabulary. A plain string is a paragraph; anything richer is a tagged object, so the two forms cannot be confused.
-// Inline: Strong, Code, RelLink, a bare font-mono span, and a HealthScoreBadge in the intelligence thresholds paragraph. Block:
-// H3, Note, Tip, Steps, List and a reference table.
+// The block vocabulary. A plain string is a paragraph; anything richer is a tagged object.
 
 export type DocInline =
   | string
@@ -38,8 +35,7 @@ export interface DocGuide {
   description: string;
   /** The page's h1. */
   heading: string;
-  /** ISO date the guide first shipped, for the TechArticle JSON-LD. There is no
-   *  `dateModified`: the content module tracks no per-guide revision and the Worker has no git at runtime. */
+  /** For TechArticle JSON-LD. No `dateModified`: nothing tracks per-guide revisions. */
   datePublished: string;
   sections: { heading: string; body: DocBlock[] }[];
 }

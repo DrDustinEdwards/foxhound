@@ -20,8 +20,8 @@ import { countWord } from "~/lib/marketing/decline-categories";
 // the summary's sentence count from AUDIT_SUMMARY_STRUCTURE. Where a sentence would claim more than the audit does, the reason is
 // beside the string. The recurring ones: the 30% recovery estimate is an assumption (AUDIT_RECOVERY_ESTIMATE_PCT) and no
 // platform rate is shown; no dispute deadlines (narrowDispute keeps status, amount, currency, submissions); the expiring-card
-// window is this month and next, expired included; no work on past failures (a sequence starts only from a later
-// invoice.payment_failed); an anonymous run is not saved (a five-minute cookie, AUDIT_TOKEN_COOKIE, and the OAuth grant is
+// window is this month and next, expired included; the audit's lookback is longer than recovery's
+// (RECOVERY_MAX_AGE_DAYS); an anonymous run is not saved (a five-minute cookie, AUDIT_TOKEN_COOKIE, and the OAuth grant is
 // revoked when it ends unless a Foxhound account holds that Stripe account); the scope is read_write because Stripe refuses
 // read_only in production, so the copy says Stripe asks for read and write, Foxhound only reads and disconnects itself.
 
@@ -67,7 +67,7 @@ export const AUDIT_HERO = {
 export const AUDIT_STEPS = [
   {
     title: "Authorize the Audit",
-    body: `Stripe asks for ${AUDIT_SCOPE_WORDS} access. It has no read-only option for platforms. Foxhound only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
+    body: `Stripe asks for ${AUDIT_SCOPE_WORDS} access. It has no read-only option for platforms. Foxhound only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes unless you connect a Foxhound account.`,
   },
   {
     title: "Foxhound Reads Your Account",

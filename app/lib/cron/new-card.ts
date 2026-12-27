@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, or } from "drizzle-orm";
+import { and, eq, gte, isNull, ne, not, or } from "drizzle-orm";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
@@ -12,13 +12,14 @@ import {
 import { invoiceChargeMethodId } from "~/lib/engine/card-change";
 import { KIND_INVOICE } from "~/lib/recovery/payment-kind";
 import { RETRY_NEW_CARD } from "~/lib/recovery/schedule";
+import { STEP_CANCELLED } from "~/lib/recovery/step-state";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
 import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 import { asId } from "~/lib/stripe/ids";
 import { invoiceSubscription } from "~/lib/stripe/invoice-charge";
 import type { CardChange } from "~/lib/webhooks/events";
 
-import { queryRunnableStep } from "./due-steps";
+import { neverStartedCondition, queryRunnableStep, stepPendingCondition } from "./due-steps";
 import { runGuardedRetry } from "./recovery-tick";
 import { checkTickGuards } from "./tick-guards";
 
@@ -27,7 +28,8 @@ import { checkTickGuards } from "./tick-guards";
 // retry, so it does not wait for, or need, a scheduled retry.
 //   - Exactly once per payment and card: the step's id is made from both, so the card page and the customer.updated its
 //     own save causes make one step and one Stripe idempotency key between them.
-//   - A step left pending (the tick is off, the account is paused, the worker died) is run by the tick.
+//   - A step left pending (the tick is off, the account is paused, recovery was never on, the worker died) is run by the
+//     tick when it can be.
 //   - Which payments: an active one. One whose sequence ran out within CARD_UPDATE_TOKEN_MAX_AGE_MS too, but only when
 //     the customer gave the card for it on the card page, or while its subscription is past due: a customer who changes
 //     their card for something else has not asked to pay an old invoice. One Stripe is still retrying is left to Stripe,
@@ -113,21 +115,44 @@ export async function chargeNewCard(
             : await changedMethodFor(stripe, payment, change);
         if (!method) continue;
         const stepId = await newCardStepId(payment.id, method);
-        const made = await db
-          .insert(recoverySteps)
-          .values({
-            id: stepId,
-            failedPaymentId: payment.id,
-            accountId,
-            stepType: RETRY_NEW_CARD,
-            scheduledAt: now,
-            paymentMethodId: method.id,
-          })
-          .onConflictDoNothing()
-          .returning({ id: recoverySteps.id });
+        const [, made] = await db.batch([
+          // The customer replaced a card still waiting to be charged: only the newest is. The row stays, because its
+          // charge may be at Stripe now and its result is written over this one.
+          db
+            .update(recoverySteps)
+            .set({ result: STEP_CANCELLED })
+            .where(
+              and(
+                eq(recoverySteps.failedPaymentId, payment.id),
+                eq(recoverySteps.stepType, RETRY_NEW_CARD),
+                ne(recoverySteps.id, stepId),
+                stepPendingCondition(),
+              ),
+            ),
+          db
+            .insert(recoverySteps)
+            .values({
+              id: stepId,
+              failedPaymentId: payment.id,
+              accountId,
+              stepType: RETRY_NEW_CARD,
+              scheduledAt: now,
+              paymentMethodId: method.id,
+            })
+            // A card saved again after another replaced it.
+            .onConflictDoUpdate({
+              target: recoverySteps.id,
+              set: { result: null, scheduledAt: now },
+              setWhere: and(
+                isNull(recoverySteps.executedAt),
+                eq(recoverySteps.result, STEP_CANCELLED),
+              ),
+            })
+            .returning({ id: recoverySteps.id }),
+        ]);
         // Another run made this step and owns its charge.
         if (made.length === 0 || !tickEnabled) continue;
-        const row = await queryRunnableStep(db, accountId, stepId);
+        const row = await queryRunnableStep(db, accountId, stepId, not(neverStartedCondition()));
         if (row && typeof (await runGuardedRetry(env, row, now)) === "object") attempted += 1;
       } catch (err) {
         console.error("new card charge failed:", payment.id, errorMessage(err));

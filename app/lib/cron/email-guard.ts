@@ -22,20 +22,15 @@ import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
 import { type DueStepRow, stepPendingCondition } from "./due-steps";
 
-/** What Stripe says about a failed payment just before an email about it. */
 export type Verdict =
   /** Still owed, and the customer has somewhere to pay it. */
   | { is: "owed" }
-  /** Not known to be owed right now: the account unreachable, a failed read, a payment settling or authorized. */
+  /** The account unreachable, a failed read, or a payment settling or authorized. */
   | { is: "unconfirmed"; why: string }
-  /** Paid, by the PaymentIntent that failed or another way, and no event has recorded it. An invoice has no payment
-   *  here: its own event records who recovered it. */
+  /** Paid with no event recorded yet. An invoice carries no payment here: its own event records who recovered it. */
   | { is: "paid"; payment: PaidPayment | null }
-  /** The merchant gave the payment up, or voided the invoice. */
   | { is: "canceled" }
-  /** The invoice's subscription has ended, so the customer no longer has what it bills for. */
   | { is: "ended" }
-  /** A Checkout payment whose checkout expired, with nothing left to send the customer back to. */
   | { is: "closed" };
 
 type OwedPayment = Pick<
@@ -49,7 +44,7 @@ type OwedPayment = Pick<
   | "detectedAt"
 >;
 
-/** The invoice as a retry reads it before a charge (engine/retry-step.ts payInvoiceWithClient). */
+/** Read as a retry reads it before a charge (engine/retry-step.ts). */
 async function readInvoice(stripe: Stripe, invoiceId: string): Promise<Verdict> {
   const invoice = await stripe.invoices.retrieve(invoiceId);
   if (invoice.status === "paid") return { is: "paid", payment: null };
@@ -57,10 +52,10 @@ async function readInvoice(stripe: Stripe, invoiceId: string): Promise<Verdict> 
   return (await subscriptionHasEnded(stripe, invoice)) ? { is: "ended" } : { is: "owed" };
 }
 
-/** Whether a failed payment is still owed, read from Stripe. /setup counts with it (settings/start-check.server.ts). */
+/** /setup counts with this too (settings/start-check.server.ts). */
 export async function readVerdict(stripe: Stripe, row: OwedPayment, now: Date): Promise<Verdict> {
   if (!isOneTimePayment(row.kind)) return readInvoice(stripe, row.invoiceId);
-  // For a one-time payment the row's id is its PaymentIntent (failed_payments.stripe_invoice_id).
+  // A one-time payment's row id is its PaymentIntent.
   const paymentIntent = await stripe.paymentIntents.retrieve(row.invoiceId, {
     expand: [PAYING_CHARGE],
   });
@@ -68,9 +63,8 @@ export async function readVerdict(stripe: Stripe, row: OwedPayment, now: Date): 
     return { is: "paid", payment: settlementOf(paymentIntent, now) };
   }
   if (paymentIntent.status === "canceled") {
-    // A payment made outside Checkout is canceled only by the merchant. A Checkout Session cancels its
-    // PaymentIntent when it expires, and the customer is still written to while the page the email opens has
-    // somewhere to send them.
+    // Outside Checkout only the merchant cancels. A Checkout Session cancels its PaymentIntent on expiry, and the
+    // customer is still written to while the email's page has somewhere to send them.
     if (row.kind === KIND_PAYMENT) return { is: "canceled" };
     const destination = await resolveCheckoutDestination({
       stripe,
@@ -78,11 +72,10 @@ export async function readVerdict(stripe: Stripe, row: OwedPayment, now: Date): 
       customerEmail: row.customerEmail,
       now: now.getTime(),
     });
-    // "paid" here is a completed session whose authorization the merchant then voided.
+    // A completed session whose authorization the merchant then voided.
     if (destination.kind === "paid") return { is: "canceled" };
     if (destination.kind === "unavailable") return { is: "closed" };
-    // Left: a destination to send the customer to. On purpose this does not return here: the payment is still
-    // owed unless the customer has since paid it another way, which the read below finds.
+    // Deliberately falls through: still owed unless since paid another way.
   } else if (CLOSED_STATUSES.has(paymentIntent.status)) {
     return { is: "unconfirmed", why: `payment ${paymentIntent.status}` };
   }
@@ -102,18 +95,16 @@ export async function readVerdict(stripe: Stripe, row: OwedPayment, now: Date): 
 }
 
 /**
- * Whether this email step is held this tick. A failed payment is read from Stripe before each email, so a customer
- * is never asked for a payment that has gone through or that nobody can take. EVERY TRUE ANSWER WRITES, so the step
- * is never selected unchanged again (due-steps.ts, Termination):
- *   - paid: a one-time payment's recovery is recorded, as its missed event would have recorded it; a paid invoice
- *     waits for its event as an unconfirmed one does;
- *   - canceled or ended: the recovery is stopped, as the event that says so stops it;
- *   - closed: the emails still to come end, and the tick's exhausted sweep settles the payment as not recovered;
- *   - unconfirmed: the step waits out a backoff, and after SEND_MAX_ATTEMPTS of them ends unsent. A late email
- *     costs less than a wrong one, and an email never sent costs less than a queue that never drains.
+ * Whether this email step is held this tick, so nobody is asked for a payment already made or that nobody can take.
+ * EVERY TRUE ANSWER WRITES, so the step is never selected unchanged again (due-steps.ts, Termination):
+ *   - paid: a one-time recovery is recorded as its missed event would have; a paid invoice waits for its event;
+ *   - canceled or ended: the recovery is stopped;
+ *   - closed: the remaining emails end, and the exhausted sweep settles it as not recovered;
+ *   - unconfirmed: backoff, then ends unsent after SEND_MAX_ATTEMPTS. A late email costs less than a wrong one, and
+ *     an unsent one less than a queue that never drains.
  */
 export async function holdUnowedEmail(env: Env, row: DueStepRow, now: Date): Promise<boolean> {
-  // Nothing is emailed with the switch off or on a test connection, so there is nothing to confirm.
+  // Nothing is emailed with the switch off or in test mode.
   if (!row.liveSendsEnabled || row.connection?.livemode === false) return false;
   let verdict: Verdict;
   try {
@@ -133,8 +124,7 @@ export async function holdUnowedEmail(env: Env, row: DueStepRow, now: Date): Pro
   } else if (verdict.is === "canceled" || verdict.is === "ended") {
     await executeMoneyWrite(env, {
       accountId,
-      // Keyed by the step, not the payment: the stop is asked for once per step it holds, so a key kept from an
-      // earlier stop of this payment can never turn this one into a replay that leaves the step pending.
+      // Keyed by the step, not the payment, so an earlier stop's key cannot turn this one into a replay.
       idempotencyKey: `email-guard-stop:${failedPaymentId}:${row.stepId}`,
       build: (b) => buildStopRecoveryBatch(b, { accountId, failedPaymentId, now }),
     });

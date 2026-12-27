@@ -12,19 +12,13 @@ import {
 } from "~/lib/constants";
 import { recoveryFeeCents, unrefundedCents } from "~/lib/billing/fees";
 
-// This module computes NO money of its own. The billable sets come from
-// app/db/billable.ts and the fee amounts from app/lib/billing/fees.ts, the same
-// two modules app/lib/billing/run.ts reads, so the card and the invoice cannot
-// disagree about who is billable or what a fee is.
+// Computes no money of its own: billable sets come from app/db/billable.ts and fees from fees.ts, as in run.ts, so
+// the card and the invoice cannot disagree.
 
 export interface AccountBillingState {
   billingExempt: boolean;
   processingPaused: boolean;
-  /**
-   * Operator cancel/disconnect. A PROCESSING gate only, never a billing gate:
-   * accountBillingEligibleCondition deliberately ignores it, so a canceled
-   * account still owes its already-matured fees.
-   */
+  /** A processing gate only, never a billing one: a canceled account still owes matured fees. */
   cancelledAt: Date | null;
 }
 
@@ -37,11 +31,7 @@ export interface PendingDisputeFee {
 }
 
 export interface BillingPreview {
-  /**
-   * Recovered revenue for the current UTC calendar month, every attribution
-   * kind including the free baseline. What the merchant got back, not what they
-   * will be billed on.
-   */
+  /** This UTC month, every attribution kind including the free baseline: what came back, not what is billed. */
   recoveredThisMonth: CurrencyAmount[];
   attributedThisMonth: CurrencyAmount[];
   nextRunAtMs: number;
@@ -52,13 +42,7 @@ export interface BillingPreview {
   accountBillingState: AccountBillingState;
 }
 
-/**
- * The next instant the monthly billing cron fires, strictly after `nowMs`.
- *
- * Derived from the cron fields rather than written down as a date, so it cannot
- * go stale. Note the strictness: at exactly 04:00 on the 1st, THAT run is the
- * one already going, so the next one is a month out.
- */
+/** The next monthly billing cron strictly after `nowMs`: at the run hour itself, that run is already going. */
 export function nextBillingRunAtMs(nowMs: number): number {
   const now = new Date(nowMs);
   const thisMonth = Date.UTC(
@@ -68,8 +52,7 @@ export function nextBillingRunAtMs(nowMs: number): number {
     BILLING_RUN_HOUR_UTC,
   );
   if (thisMonth > nowMs) return thisMonth;
-  // Date.UTC normalizes a month index of 12 into January of the next year, so
-  // the year boundary needs no special case.
+  // Date.UTC normalizes month 12 into the next January.
   return Date.UTC(
     now.getUTCFullYear(),
     now.getUTCMonth() + 1,
@@ -84,11 +67,8 @@ export function startOfUtcMonthMs(nowMs: number): number {
 }
 
 /**
- * The forward-looking half of /billing for one account.
- *
- * Anchoring at `nowMs` would show the merchant a number smaller than the
- * invoice they are about to receive, which is the one direction an estimate
- * must never be wrong in.
+ * The forward-looking half of /billing. Billables are read as of the next run, not now: an estimate must never be
+ * lower than the invoice that follows.
  */
 export async function getBillingPreview(
   db: Db,
@@ -131,8 +111,7 @@ export async function getBillingPreview(
     currency: r.currency,
     cents: recoveryFeeCents(unrefundedCents(r.amountCents, r.refundedCents)),
   }));
-  // Mirrors runAccountBilling exactly: the stored cap-applied fee, and an
-  // unpriced win (no stored fee) is not pending, because the run skips it.
+  // As runAccountBilling: an unpriced win is not pending, because the run skips it.
   const pendingDisputeFees: PendingDisputeFee[] = billableDisputes.flatMap((d) =>
     d.resolvedFeeCents == null
       ? []

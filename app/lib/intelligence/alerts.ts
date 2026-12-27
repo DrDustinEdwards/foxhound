@@ -1,5 +1,5 @@
-// Alert evaluation: pure evaluation plus the statements that record a firing. Sending is alert-notify.server.ts;
-// evaluateAndRecordAlerts (alert-run.server.ts) sends and then records.
+// Pure evaluation and the statements that record a firing. alert-run.server.ts sends (alert-notify.server.ts),
+// then records.
 
 import type { Db } from "~/db";
 import { alertHistory } from "~/db";
@@ -15,12 +15,10 @@ export interface AlertConfig {
   lastTriggeredAt: Date | null;
 }
 
-/** An alert that has fired does not fire again for 24 hours, however many evaluations see it past its threshold. */
 const ALERT_COOLDOWN_MS = DAY_MS;
 
-/** The evaluation runs on the 5-minute tick, so its start drifts from day to day. Without a margin, a run
- *  starting a second earlier than yesterday's finds the alert still in cooldown and a steady breach is mailed
- *  every other day. */
+/** The tick's start drifts; without a margin a run a second earlier than yesterday's finds the alert still cooling
+ *  and a steady breach is mailed every other day. */
 const ALERT_COOLDOWN_MARGIN_MS = HOUR_MS;
 
 export const ALERT_COOLDOWN_WINDOW_MS = ALERT_COOLDOWN_MS - ALERT_COOLDOWN_MARGIN_MS;
@@ -33,9 +31,7 @@ export function breachesThreshold(
   return direction === "above" ? actualValue > thresholdValue : actualValue < thresholdValue;
 }
 
-/** Whether the alert's own last_triggered_at is inside the cooldown; a missing or unreadable stamp is none. An
- *  alert fires whenever its metric is past the threshold and outside the cooldown (not once per crossing), so a
- *  metric that stays past it is mailed again each day. */
+/** A metric that stays past its threshold is mailed again each day, not once per crossing. */
 function inAlertCooldown(lastTriggeredAt: Date | null, nowMs: number): boolean {
   if (!lastTriggeredAt) return false;
   const lastMs = lastTriggeredAt.getTime();
@@ -53,9 +49,7 @@ export interface AlertFiring {
   channel: string;
 }
 
-/** Evaluate alert configs (the caller queries only enabled rows) against this run's metrics. An alert fires when
- *  its metric is past its threshold and outside its cooldown. A metric with no computed value this run is
- *  skipped (a configuration issue, not a breach). Pure. */
+/** A metric with no computed value this run is skipped (a configuration issue, not a breach). */
 export function evaluateAlerts(
   configs: AlertConfig[],
   metrics: Record<string, number>,
@@ -80,8 +74,7 @@ export function evaluateAlerts(
   return firings;
 }
 
-/** The alert_history insert for one firing, written after the notification was attempted, with whether it went
- *  (required, so no caller can record a firing without saying). */
+/** Written after the notification was attempted. */
 export function buildAlertHistoryInsert(
   db: Db,
   firing: AlertFiring,
@@ -101,15 +94,11 @@ export function buildAlertHistoryInsert(
   });
 }
 
-//
-// Always-on cross-product check: an active recovery sequence, a health score of 33 or less and an open dispute, all
-// at once. No alert row; the firing is recorded in alert_history under this metric with no alert_id, and that row
-// is the 24 hour cooldown.
+// The cross-product check has no alert row: its alert_history row (no alert_id) is the 24 hour cooldown.
 
 export const CRITICAL_CUSTOMERS_METRIC = "cross_product_critical";
 
-/** The alert_history row for one critical customers firing: threshold 0, direction above, the count as the actual
- *  value, and channel "email" when neither channel was available. */
+/** Channel is "email" when neither channel was available. */
 export function buildCriticalAlertHistoryInsert(
   db: Db,
   input: {

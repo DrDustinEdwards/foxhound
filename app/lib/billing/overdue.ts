@@ -14,9 +14,9 @@ import {
 import { accounts, billingInvoices, type Db } from "~/db";
 import { DAY_MS, DEMO_ACCOUNT_ID_PREFIX, INVOICE_DAYS_UNTIL_DUE } from "~/lib/constants";
 
-// NEW WORK STOPS WHILE A FEE INVOICE IS OVERDUE. Read from the invoices themselves, never stored on the account, so the
-// stop lifts the moment Stripe says the invoice is paid. "New" is by date: a payment that failed or a dispute opened
-// before the due date is finished as usual. Not processing_paused, which also stops the billing run and its retries.
+// New work stops while a fee invoice is overdue. Read from the invoices, never stored, so the stop lifts as soon as
+// the invoice is paid. A payment that failed or dispute opened before the due date is finished as usual. Not
+// processing_paused, which also stops the billing run and its retries.
 
 /** Sent to the merchant and not paid. A draft was never sent; paid and void owe nothing. */
 const UNPAID_STATUSES = ["finalized", "payment_failed", "uncollectible", "gave_up"];

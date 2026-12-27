@@ -74,7 +74,6 @@ describe("the email never turns an unread scope into a zero", () => {
     const { body } = emailFor({ result: resultWith() });
     expect(body).toContain("Failed invoices: 2, $42");
     expect(body).toContain("Failed one-time payments: 1, $9");
-    // A scope that did read is unaffected, so this is per scope.
     expect(emailFor({ result: resultWith({ disputes: unread("x") }) }).body).toContain(
       "MRR: $1,000",
     );

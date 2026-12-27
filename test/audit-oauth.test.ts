@@ -13,8 +13,8 @@ import {
 } from "~/lib/stripe/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
-// The free audit's OAuth pair and the results door, through the real loaders against in-memory SQLite.
 // Two accounts and two Stripe accounts in every fixture, so a cross-tenant answer cannot pass vacuously.
 
 const harness = vi.hoisted(() => ({
@@ -33,7 +33,6 @@ vi.mock("~/lib/auth", async (importOriginal) => ({
   getSession: async () => harness.session,
 }));
 
-// The one seam: getConnectedStripe turns the audit cookie into a client.
 vi.mock("~/lib/stripe/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/stripe/client")>()),
   getConnectedStripe: () => harness.stripe,
@@ -110,8 +109,6 @@ const DISPUTE = {
   status: "needs_response",
 } as unknown as Stripe.Dispute;
 
-/** A Stripe client whose five audit reads answer. `over` replaces one list with
- *  a throwing one, which is how a single failed scope is driven end to end. */
 function stripeWith(over: Record<string, unknown> = {}) {
   return {
     invoices: { list: () => fakeList([INVOICE]) },
@@ -140,7 +137,7 @@ beforeEach(() => {
   });
 
   for (const id of [ACCOUNT_A, ACCOUNT_B]) {
-    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, 1000)").run(id, id);
+    addAccount(sqlite, { id });
     sqlite
       .prepare(
         "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES (?, ?, ?, 'owner', 'active', 1000)",
@@ -148,11 +145,7 @@ beforeEach(() => {
       .run(`m_${id}`, id, USER);
   }
   // STRIPE_A is live on ACCOUNT_A. STRIPE_STRANGER is live nowhere.
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, connected_at, created_at) VALUES ('sc_a', ?, ?, 'enc', 1, 1000, 1000)",
-    )
-    .run(ACCOUNT_A, STRIPE_A);
+  addConnection(sqlite, { accountId: ACCOUNT_A, stripeUserId: STRIPE_A });
 });
 
 function signIn(activeAccountId: string) {
@@ -172,8 +165,6 @@ const setCookies = (response: Response): string[] => response.headers.getSetCook
 const runsInDb = () =>
   sqlite.prepare("SELECT * FROM audit_runs").all() as Record<string, unknown>[];
 
-/** Where a loader that must refuse sent the visitor. Fails if it did not throw
- *  a redirect, so a resolved page cannot pass as a refusal. */
 async function refusedTo(pending: Promise<unknown>): Promise<string | null> {
   try {
     await pending;
@@ -188,9 +179,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The token cookie's value exactly as the REAL callback sets it after Stripe
- *  answered with `stripeUserId`, so every results test holds a grant the
- *  product actually minted rather than a hand-typed one. */
+/** The token cookie's value as the real callback sets it for `stripeUserId`. */
 async function mintGrant(stripeUserId: string = STRIPE_A): Promise<string> {
   const previous = exchangeSpy.impl;
   exchangeSpy.impl = async () => ({
@@ -216,6 +205,18 @@ async function mintGrant(stripeUserId: string = STRIPE_A): Promise<string> {
     throw new Error(`the callback set no token cookie (${response.headers.get("Location")})`);
   return cookie.split(";")[0].slice(AUDIT_TOKEN_COOKIE.length + 1);
 }
+
+/** The results page, holding `grant` (by default one the callback just minted for `account`). */
+const loadResults = async (account = STRIPE_A, grant?: string) =>
+  (await resultsRoute.loader({
+    request: new Request(`${ORIGIN}/audit/results?account=${account}`, {
+      headers: {
+        Cookie: cookieHeader({ [AUDIT_TOKEN_COOKIE]: grant ?? (await mintGrant(account)) }),
+      },
+    }),
+    context: routeContext(),
+    params: {},
+  } as never)) as Awaited<ReturnType<typeof resultsRoute.loader>>;
 
 describe("the start", () => {
   const start = async () =>
@@ -268,10 +269,10 @@ describe("the callback refuses before it exchanges, and every exit clears the st
     return new Request(url, { headers: { Cookie: cookieHeader(cookies) } });
   };
 
-  const call = (params: Record<string, string>, cookies: Record<string, string>) =>
+  const call = (params: Record<string, string>, cookies: Record<string, string>, env = ENV) =>
     callbackRoute.loader({
       request: callbackRequest(params, cookies),
-      context: routeContext(),
+      context: routeContext(env),
       params: {},
     } as never) as Promise<Response>;
 
@@ -292,11 +293,7 @@ describe("the callback refuses before it exchanges, and every exit clears the st
 
   const stateAndCall = (params: Record<string, string>, env: Env = ENV) => {
     const state = buildConnectState(AUDIT_ACTION);
-    return callbackRoute.loader({
-      request: callbackRequest({ ...params, state }, { [AUDIT_OAUTH_STATE_COOKIE]: state }),
-      context: routeContext(env),
-      params: {},
-    } as never) as Promise<Response>;
+    return call({ ...params, state }, { [AUDIT_OAUTH_STATE_COOKIE]: state }, env);
   };
 
   it("over the rate limit: refused before anything else, never exchanged", async () => {
@@ -361,31 +358,21 @@ describe("the callback refuses before it exchanges, and every exit clears the st
     ]);
   });
 
-  it("a state that does not match the cookie is refused before anything is exchanged", async () => {
-    let exchanged = false;
-    exchangeSpy.impl = async () => {
-      exchanged = true;
-      throw new Error("must not be reached");
-    };
-    const response = await call(
-      { code: "ac_123", state: buildConnectState(AUDIT_ACTION) },
-      { [AUDIT_OAUTH_STATE_COOKIE]: buildConnectState(AUDIT_ACTION) },
-    );
-    expect(response.headers.get("Location")).toBe("/audit/connect?error=invalid_state");
-    expect(exchanged).toBe(false);
-  });
-
-  it("the audit callback refuses a connect-action state even when its cookie matches, and exchanges nothing", async () => {
-    let exchanged = false;
-    exchangeSpy.impl = async () => {
-      exchanged = true;
-      throw new Error("must not be reached");
-    };
-    const state = buildConnectState(CONNECT_ACTION);
-    const response = await call({ code: "ac_123", state }, { [AUDIT_OAUTH_STATE_COOKIE]: state });
-    expect(response.headers.get("Location")).toBe("/audit/connect?error=invalid_state");
-    expect(exchanged).toBe(false);
-  });
+  it.each([
+    ["does not match the cookie", AUDIT_ACTION, AUDIT_ACTION],
+    ["is a connect-action state, cookie matching", CONNECT_ACTION, null],
+  ] as const)(
+    "a state that %s is refused and nothing is exchanged",
+    async (_why, action, other) => {
+      const state = buildConnectState(action);
+      const cookie = other ? buildConnectState(other) : state;
+      expectRefused(
+        await call({ code: "ac_123", state }, { [AUDIT_OAUTH_STATE_COOKIE]: cookie }),
+        "invalid_state",
+      );
+      expect(exchangeSpy.calls).toBe(0);
+    },
+  );
 
   it("a missing ENCRYPTION_KEY fails closed with one fixed log line and no secret", async () => {
     const logged: unknown[][] = [];
@@ -393,17 +380,7 @@ describe("the callback refuses before it exchanges, and every exit clears the st
       logged.push(args);
     });
     const env = { ...ENV, ENCRYPTION_KEY: undefined } as unknown as Env;
-    const state = buildConnectState(AUDIT_ACTION);
-    const url = new URL(`${ORIGIN}/audit/callback`);
-    url.searchParams.set("code", "ac_1");
-    url.searchParams.set("state", state);
-    const response = (await callbackRoute.loader({
-      request: new Request(url, {
-        headers: { Cookie: cookieHeader({ [AUDIT_OAUTH_STATE_COOKIE]: state }) },
-      }),
-      context: routeContext(env),
-      params: {},
-    } as never)) as Response;
+    const response = await stateAndCall({ code: "ac_1" }, env);
 
     expect(response.headers.get("Location")).toBe("/audit/connect?error=failed");
     expect(setCookies(response).some((c) => c.startsWith(`${AUDIT_TOKEN_COOKIE}=`))).toBe(false);
@@ -413,15 +390,6 @@ describe("the callback refuses before it exchanges, and every exit clears the st
 });
 
 describe("what the anonymous path must never create", () => {
-  const load = async (account = STRIPE_A) =>
-    resultsRoute.loader({
-      request: new Request(`${ORIGIN}/audit/results?account=${account}`, {
-        headers: { Cookie: cookieHeader({ [AUDIT_TOKEN_COOKIE]: await mintGrant(account) }) },
-      }),
-      context: routeContext(),
-      params: {},
-    } as never);
-
   const counts = () => ({
     accounts: (sqlite.prepare("SELECT COUNT(*) AS n FROM accounts").get() as { n: number }).n,
     members: (sqlite.prepare("SELECT COUNT(*) AS n FROM account_members").get() as { n: number }).n,
@@ -436,9 +404,8 @@ describe("what the anonymous path must never create", () => {
   });
 
   it("creates no account, membership, connection, outcome, billing row or run", async () => {
-    // Measured before and after, so a write anywhere in the chain shows up as a delta.
     const before = counts();
-    const data = (await load()) as Awaited<ReturnType<typeof resultsRoute.loader>>;
+    const data = await loadResults();
     expect(data.signedIn).toBe(false);
     expect(data.notSaved).toBe("anonymous");
     expect(counts()).toEqual(before);
@@ -446,18 +413,9 @@ describe("what the anonymous path must never create", () => {
 });
 
 describe("a signed-in merchant running the anonymous flow", () => {
-  const load = async (account: string) =>
-    resultsRoute.loader({
-      request: new Request(`${ORIGIN}/audit/results?account=${account}`, {
-        headers: { Cookie: cookieHeader({ [AUDIT_TOKEN_COOKIE]: await mintGrant(account) }) },
-      }),
-      context: routeContext(),
-      params: {},
-    } as never);
-
   it("files the run when the audited Stripe account is the one they hold", async () => {
     signIn(ACCOUNT_A);
-    const data = (await load(STRIPE_A)) as Awaited<ReturnType<typeof resultsRoute.loader>>;
+    const data = await loadResults();
     expect(data.notSaved).toBeNull();
 
     const rows = runsInDb();
@@ -470,23 +428,16 @@ describe("a signed-in merchant running the anonymous flow", () => {
 
   it("a reload inside the grant files no second run", async () => {
     signIn(ACCOUNT_A);
-    const cookie = cookieHeader({ [AUDIT_TOKEN_COOKIE]: await mintGrant(STRIPE_A) });
-    for (let i = 0; i < 2; i += 1) {
-      await resultsRoute.loader({
-        request: new Request(`${ORIGIN}/audit/results?account=${STRIPE_A}`, {
-          headers: { Cookie: cookie },
-        }),
-        context: routeContext(),
-        params: {},
-      } as never);
-    }
+    const grant = await mintGrant();
+    await loadResults(STRIPE_A, grant);
+    await loadResults(STRIPE_A, grant);
     expect(runsInDb()).toHaveLength(1);
   });
 
   it("the second account is not a loophole: the active account decides", async () => {
     // The user owns both accounts; signed in on B, auditing A's Stripe account must not file into B.
     signIn(ACCOUNT_B);
-    const data = (await load(STRIPE_A)) as Awaited<ReturnType<typeof resultsRoute.loader>>;
+    const data = await loadResults();
     expect(data.notSaved).toBe("not_your_account");
     expect(runsInDb()).toHaveLength(0);
   });
@@ -494,15 +445,6 @@ describe("a signed-in merchant running the anonymous flow", () => {
 
 describe("the audited account is the one Stripe named, never the query's", () => {
   // `?account=` is editable, so the grant, not the query, decides the audited account.
-  const load = (account: string, grant: string) =>
-    resultsRoute.loader({
-      request: new Request(`${ORIGIN}/audit/results?account=${account}`, {
-        headers: { Cookie: cookieHeader({ [AUDIT_TOKEN_COOKIE]: grant }) },
-      }),
-      context: routeContext(),
-      params: {},
-    } as never);
-
   it("a grant for one account with another account's id in the URL runs nothing and saves nothing", async () => {
     signIn(ACCOUNT_A);
     const strangersGrant = await mintGrant(STRIPE_STRANGER);
@@ -518,17 +460,15 @@ describe("the audited account is the one Stripe named, never the query's", () =>
 
     let outcome: unknown;
     try {
-      outcome = await load(STRIPE_A, strangersGrant);
+      outcome = await loadResults(STRIPE_A, strangersGrant);
     } catch (thrown) {
       outcome = thrown;
     }
 
-    // No row under either id, and no Stripe read under the stranger's token.
     expect(
       runsInDb().map((r) => [r.account_id, r.stripe_account_id, r.failed_invoices_cents]),
     ).toEqual([]);
     expect(called).toBe(false);
-    // Refused the way an expired link is, naming nobody.
     expect(outcome).toBeInstanceOf(Response);
     expect((outcome as Response).headers.get("Location")).toBe(
       "/audit/connect?error=invalid_state",
@@ -543,7 +483,7 @@ describe("the audited account is the one Stripe named, never the query's", () =>
       { p: "something-else", t: "sk_live_other", a: STRIPE_A, iat: now },
     ]) {
       const forged = await encryptToken(ENV, JSON.stringify(payload));
-      expect(await refusedTo(load(STRIPE_A, forged)), JSON.stringify(payload)).toBe(
+      expect(await refusedTo(loadResults(STRIPE_A, forged)), JSON.stringify(payload)).toBe(
         "/audit/connect?error=session_expired",
       );
     }
@@ -557,12 +497,13 @@ describe("the audited account is the one Stripe named, never the query's", () =>
 
     const at = vi.spyOn(Date, "now");
     at.mockReturnValue(issued + AUDIT_TOKEN_TTL_SECONDS * 1000 + 1000);
-    expect(await refusedTo(load(STRIPE_A, grant))).toBe("/audit/connect?error=session_expired");
+    expect(await refusedTo(loadResults(STRIPE_A, grant))).toBe(
+      "/audit/connect?error=session_expired",
+    );
     expect(runsInDb()).toHaveLength(0);
 
-    // Inside the window it is still a grant, so the refusal above is the clock.
     at.mockReturnValue(issued + (AUDIT_TOKEN_TTL_SECONDS - 10) * 1000);
-    const data = (await load(STRIPE_A, grant)) as Awaited<ReturnType<typeof resultsRoute.loader>>;
+    const data = await loadResults(STRIPE_A, grant);
     expect(data.notSaved).toBeNull();
   });
 });

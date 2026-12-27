@@ -8,6 +8,7 @@ import {
   SES_EVENTS_HEADER,
 } from "~/lib/email/constants";
 
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // Which way a mail leaves: Amazon SES for a merchant's own verified address, Cloudflare for everything else, read as
@@ -162,15 +163,17 @@ describe("the delivery route", () => {
   });
 
   it("reads the address from the payment's connection only while it is verified", async () => {
-    sqlite.exec(`
-      INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES ('acct_1', 'Acme', 1, 1);
-      INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at, sender_domain, sender_address, sender_dkim_selector, sender_domain_status)
-        VALUES ('c1', 'acct_1', 'acct_s', 1, 'x', 1, 1, 'acme.test', '${OWN}', 'fh1', 'verified');
-      INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at, stripe_connection_id)
-        VALUES ('fp', 'acct_1', 'evt', 'in_1', 'cus_1', 'buyer@example.test', 9900, 'usd', 'soft', 'active', 1, 'c1');
-      INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, attempt_count)
-        VALUES ('st', 'acct_1', 'fp', 'email_day1', 1, 1, 0);
-    `);
+    addAccount(sqlite, { liveSendsEnabled: true });
+    addConnection(sqlite, {
+      senderDomain: "acme.test",
+      senderAddress: OWN,
+      senderDkimSelector: "fh1",
+      senderDomainStatus: "verified",
+    });
+    addFailedPayment(sqlite, { id: "fp", stripeConnectionId: "conn_acct_1" });
+    sqlite.exec(
+      "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, attempt_count) VALUES ('st', 'acct_1', 'fp', 'email_day1', 1, 1, 0)",
+    );
     const sendFrom = async () => {
       const row = await queryRunnableStep(harness.db as never, "acct_1", "st");
       return toEmailContext(row as never).sendFrom;
@@ -225,10 +228,10 @@ describe("/webhooks/ses", () => {
   });
 
   it("suppresses a hard bounce and a complaint for the merchant whose mail it was", async () => {
-    sqlite.exec(`
-      INSERT INTO accounts (id, name, created_at) VALUES ('acct_1', 'Acme', 1);
-      INSERT INTO email_sends (id, account_id, status, provider_message_id, created_at) VALUES ('s1', 'acct_1', 'sent', 'ses_1', 1);
-    `);
+    addAccount(sqlite);
+    sqlite.exec(
+      "INSERT INTO email_sends (id, account_id, status, provider_message_id, created_at) VALUES ('s1', 'acct_1', 'sent', 'ses_1', 1)",
+    );
     expect((await post(bounce("Permanent"))).status).toBe(200);
     await post(complaint("abuse"));
     await post(complaint("abuse"));

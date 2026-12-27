@@ -14,14 +14,11 @@ import type { Route } from "./+types/social-start";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
-// Starts a Google or Apple sign-in (POST /auth/google, /auth/apple): Better Auth builds the provider's
-// authorization URL and sets the state cookie, and the browser goes there carrying it. Inert for a
-// provider Foxhound has no settings for.
+// Starts a Google or Apple sign-in. Inert for a provider Foxhound has no settings for.
 export async function action({ request, context, params }: Route.ActionArgs) {
   const refused = refuseCrossSite(request);
   if (refused) return refused;
   const { env } = context.get(cloudflareContext);
-  // A form post, so a refusal goes back to the page.
   if (await checkAuthLimit(env, request, "credential")) {
     return redirect(`/login?error=${RATE_LIMITED_ERROR}`, { status: 303 });
   }
@@ -31,14 +28,13 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     return redirect("/login");
   }
 
-  // Where to land afterwards, by way of the passkey offer: Better Auth carries callbackURL inside its own one-time OAuth state.
+  // Better Auth carries callbackURL inside its own one-time OAuth state.
   const form = await readForm(request, BODY_MAX_BYTES).catch(() => null);
   const next = safeNextPath(form ? String(form.get("next") ?? "") : null, {
     fallback: DEFAULT_NEXT_PATH,
   });
   const callbackURL = passkeyOfferURL(env, next);
-  // A refused sign-in (account_not_linked and the like) comes back to /login,
-  // which says what happened, instead of Better Auth's own error page.
+  // A refused sign-in comes back to /login, not Better Auth's error page.
   const errorCallbackURL = new URL("/login", env.BETTER_AUTH_URL).toString();
 
   const res = await (

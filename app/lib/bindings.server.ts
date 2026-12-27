@@ -1,6 +1,5 @@
-// cloudflare.config.ts names its Durable Objects by Worker and export name, which cf types as a bare namespace (a typed
-// `cf-worker` entrypoint would make Env depend on workers/app.ts, which depends on Env). These give each its class: the
-// old `wrangler types` output, kept in one place.
+// cf types the Durable Objects in cloudflare.config.ts as bare namespaces (typing the entrypoint would make Env depend
+// on workers/app.ts, which depends on Env). These give each its class.
 import type {
   CronLockDurableObject,
   CronTickerDurableObject,

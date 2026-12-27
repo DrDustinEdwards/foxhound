@@ -1,16 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { accounts, apiKeys, mcpCalls } from "~/db";
 import { maskSecretsInText } from "~/lib/admin/mcps";
 import { listRecentMcpCalls, loadMcpOverview } from "~/lib/admin/mcps.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-
-const harness = vi.hoisted(() => ({ db: null as unknown }));
-vi.mock("~/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/db")>()),
-  getDb: () => harness.db,
-}));
 
 const NOW = Date.now();
 const MIN = 60 * 1000;
@@ -127,30 +121,29 @@ const HOSTILE = [
 
 describe("the error text is masked for display", () => {
   it("masks tokens, Stripe keys, webhook URLs and plain or encoded addresses", () => {
-    const mask = maskSecretsInText;
     for (const hostile of HOSTILE) {
-      const out = mask(hostile);
+      const out = maskSecretsInText(hostile);
       expect(out, hostile).not.toMatch(/SECRET/);
       expect(out, hostile).not.toMatch(/alice|BOB%40|carol@/i);
     }
-    expect(mask("Bad key fox_mcp_AbCdEf0123456789xyzSECRET in header")).toBe(
+    expect(maskSecretsInText("Bad key fox_mcp_AbCdEf0123456789xyzSECRET in header")).toBe(
       "Bad key fox_mcp_[redacted] in header",
     );
-    expect(mask("Stripe said sk_live_51HabcDEF123SECRET")).toBe("Stripe said sk_live_[redacted]");
-    expect(mask("No customer alice%40example.com")).toBe("No customer a***%40example.com");
-    expect(mask("Nothing to hide here: limit must be 1 to 50")).toBe(
+    expect(maskSecretsInText("Stripe said sk_live_51HabcDEF123SECRET")).toBe(
+      "Stripe said sk_live_[redacted]",
+    );
+    expect(maskSecretsInText("No customer alice%40example.com")).toBe(
+      "No customer a***%40example.com",
+    );
+    expect(maskSecretsInText("Nothing to hide here: limit must be 1 to 50")).toBe(
       "Nothing to hide here: limit must be 1 to 50",
     );
   });
 });
 
 describe("the loader", () => {
-  beforeEach(async () => {
-    harness.db = await seed();
-  });
-
-  it("returns the summary, the keys, the calls and the tools", async () => {
-    const data = (await loadMcpOverview(harness.db as never)) as unknown as Record<string, unknown>;
+  it("returns the summary and never a key hash", async () => {
+    const data = (await loadMcpOverview(await seed())) as unknown as Record<string, unknown>;
     expect(data.summary).toEqual({
       keysTotal: 4,
       keysActive: 3,

@@ -5,8 +5,7 @@ import involuntaryVsVoluntary from "./diagrams/involuntary-vs-voluntary.svg?raw"
 import mrrWaterfall from "./diagrams/mrr-waterfall.svg?raw";
 import recoverySequence from "./diagrams/recovery-sequence.svg?raw";
 
-// The six hand-drawn blog diagrams, read into the Worker at build time. The
-// page inlines the SVG. Nothing requests the file.
+// The hand-drawn blog diagrams, inlined into the page from the Worker bundle.
 export const BLOG_DIAGRAMS: Readonly<Record<string, string>> = {
   "decline-code-taxonomy": declineCodeTaxonomy,
   "dispute-lifecycle": disputeLifecycle,

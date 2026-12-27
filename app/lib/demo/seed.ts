@@ -65,19 +65,11 @@ import { buildNarrativeSeed } from "./narratives-seed";
 import { buildRecoverySeed } from "./recovery-seed";
 import { resolveDemoMemberships } from "./session";
 
-// The demo seeder.
-//
-// Two hard invariants:
-//  - Firewall: the account id carries DEMO_ACCOUNT_ID_PREFIX and the row is
-//    billing_exempt + processing_paused, so every Stripe/AI account enumeration
-//    (billable.ts, recovery-tick, intelligence sync/ai) skips it. Every seed
-//    module makes NO Stripe or Anthropic call: the narrative and assessments
-//    come from narrative.ts's template, never a live model call. Every write here is a direct
-//    db.insert/db.batch, never lib/engine/outcomes.ts's recordOutcome() -
-//    demo rows must never reach the Network Intelligence Layer.
-//  - Deterministic + idempotent: a fixed FNV-1a seed + fixed ids mean the same
-//    data every run, and the seed always wipes the demo account's rows first,
-//    so the reset cron can rebuild it repeatedly without drift or duplicate rows.
+// The demo seeder. Two hard invariants:
+//  - Firewall: the account id carries DEMO_ACCOUNT_ID_PREFIX and the row is billing_exempt + processing_paused, so
+//    every Stripe/AI account enumeration skips it. No seed module calls Stripe or Anthropic. Every write is a direct
+//    db.insert/db.batch, never recordOutcome(): demo rows must never reach the Network Intelligence Layer.
+//  - Deterministic + idempotent: fixed seed and ids, and the demo rows are wiped first, so reset cannot drift.
 
 /** Run a list of write statements as batched transactions (<=50 per batch). */
 async function runBatched(db: Db, statements: BatchItem<"sqlite">[]): Promise<void> {
@@ -86,11 +78,7 @@ async function runBatched(db: Db, statements: BatchItem<"sqlite">[]): Promise<vo
   }
 }
 
-/**
- * What makes each demo business its own: its customer base, its disputes,
- * and the plan a net-new disputed customer is on. Everything else is built by
- * the same builders for both.
- */
+/** What differs between the demo businesses; everything else is built by the same builders. */
 interface DemoBusinessData {
   buildBase: (now: Date) => DemoCustomer[];
   disputeSpecs: DisputeSpec[];
@@ -110,13 +98,8 @@ const BUSINESS_DATA: Record<string, DemoBusinessData> = {
   },
 };
 
-/**
- * Every demo row of one business, deleted child-table-first so D1's foreign
- * keys never block a reset. All its rows carry its account id, so a single
- * equality wipes each.
- */
+/** Deleted child-table-first so D1's foreign keys never block a reset. */
 async function wipeDemoAccount(db: Db, acct: string): Promise<void> {
-  // Order matters under real FK enforcement (D1): children before parents.
   await runBatched(db, [
     db.delete(billingLineItems).where(eq(billingLineItems.accountId, acct)),
     db.delete(billingInvoices).where(eq(billingInvoices.accountId, acct)),
@@ -140,18 +123,14 @@ async function wipeDemoAccount(db: Db, acct: string): Promise<void> {
     db.delete(alerts).where(eq(alerts.accountId, acct)),
     db.delete(accountMembers).where(eq(accountMembers.accountId, acct)),
     db.delete(stripeConnections).where(eq(stripeConnections.accountId, acct)),
-    // An admin can set or end the demo account's exemption from the Merchants
-    // list, which records a stretch for it.
+    // An admin can set or end the demo account's exemption, which records a stretch for it.
     db.delete(billingExemptionPeriods).where(eq(billingExemptionPeriods.accountId, acct)),
   ]);
   await db.delete(accounts).where(eq(accounts.id, acct));
 }
 
 /**
- * Seed (or re-seed) every demo business and all its data: the daily
- * demo-reset's one job. Deletes each business's existing rows first, so it is
- * safe to run on every reset. Deterministic: same `now` in, same data out
- * (every seed module is a pure function of `now`).
+ * The daily demo-reset's one job. Deletes first, so it is safe on every reset. Same `now` in, same data out.
  */
 export async function seedDemoAccount(db: Db, now: Date): Promise<void> {
   for (const business of DEMO_BUSINESSES) await seedDemoBusiness(db, business, now);
@@ -184,7 +163,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     idPrefix: business.idPrefix,
   });
 
-  // 1) Account + member, with the firewall flags billing_exempt + processing_paused.
+  // 1) Account + member, with the firewall flags.
   await db.insert(accounts).values({
     id: accountId,
     name: business.name,
@@ -245,7 +224,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
         realizedOutcome: null,
       }),
     );
-  // Graded predictions from 35 days ago, so the churn bands show outcome rates: half of high risk churned, a fifth of medium.
+  // Graded predictions, so the churn bands show outcome rates.
   const churnEvery = { at_risk: 2, watch: 5, healthy: 0 } as const;
   intelligence.customerContext.forEach((c, i) => {
     const every = churnEvery[healthScoreBand(c.healthScore ?? 0)];
@@ -265,8 +244,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
   });
   await runBatched(db, predictionStmts);
 
-  // 3) Recovery: failed payments + steps + recovered payments + win-back +
-  //    expiring-card alerts (the day-walk simulator, app/lib/demo/recovery-seed.ts).
+  // 3) Recovery.
   await runBatched(
     db,
     recovery.failedPayments.map((row) => db.insert(failedPayments).values(row)),
@@ -292,9 +270,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     recovery.expiringCardAlerts.map((row) => db.insert(expiringCardAlerts).values(row)),
   );
 
-  // 4) Recommended actions, by the same rules the nightly run uses, over
-  //     the rows just written: the demo is firewalled out of the nightly run,
-  //     so without this /intelligence/recommendations would have nothing to read.
+  // 4) Recommended actions by the nightly run's rules: the demo is firewalled out of that run.
   const subjects = intelligence.customerContext.map((c) => ({
     stripeCustomerId: c.stripeCustomerId,
     mrrContributionCents: c.mrrContributionCents ?? 0,
@@ -318,8 +294,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     ),
   );
 
-  // 5) Disputes: the business's dispute set, with evidence + approvals for the
-  //    Foxhound-submitted ones (app/lib/demo/disputes-seed.ts).
+  // 5) Disputes.
   await runBatched(
     db,
     disputesSeed.disputes.map((row) => db.insert(disputes).values(row)),
@@ -338,8 +313,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
       db.insert(disputeBalanceTransactions).values(row),
     ),
   );
-  // Early fraud warnings: a few open ones so the dashboard's section shows, and
-  // one refunded. Never billable, so nothing below reads them.
+  // Never billable, so nothing below reads them.
   await runBatched(
     db,
     buildEarlyFraudWarningsSeed(accountId, now).map((row) =>
@@ -347,7 +321,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     ),
   );
 
-  // 6) Intelligence: mrr_snapshots (12 monthly points) + demo alert rules.
+  // 6) Intelligence: mrr_snapshots and alert rules.
   await runBatched(
     db,
     intelligence.mrrSnapshots.map((row) => db.insert(mrrSnapshots).values(row)),
@@ -364,15 +338,8 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
   // 7) Intelligence report narrative (the merchants' template, NEVER an AI call).
   await db.insert(intelligenceReports).values(narrative.report);
 
-  // 8) Billing ledger: one finalized invoice covering the billable subset of
-  //    this run's own recoveries + disputes. isBillableRecoveryRow/
-  //    isBillableDisputeRow (app/lib/billing/billable-predicates.ts) are the
-  //    exact row-level rules app/db/billable.ts's live query encodes, factored
-  //    out so the two cannot diverge; the demo account itself is firewalled out
-  //    of that live query by accountBillingEligibleCondition() (billing_exempt +
-  //    processing_paused + the demo_ id prefix), which is why the ledger is
-  //    seeded directly here instead of calling getBillableRecoveries/
-  //    getBillableDisputes.
+  // 8) Billing ledger. isBillableRecoveryRow/isBillableDisputeRow are the row-level rules of app/db/billable.ts's
+  //    query; that query excludes the demo account, so the ledger is seeded directly.
   const approvedDisputeIds = new Set(disputesSeed.disputeApprovals.map((a) => a.disputeId));
   const billableRecoveries = recovery.recoveredPayments.filter((r) =>
     isBillableRecoveryRow(r, now.getTime()),
@@ -442,10 +409,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
   }
 }
 
-/**
- * Every demo business has its account row (the reset seeds them in order, so
- * the last one landing means the whole set is there).
- */
+/** The reset seeds businesses in order, so all rows present means the whole set is there. */
 async function demoAccountExists(db: Db): Promise<boolean> {
   return (await resolveDemoMemberships(db)).length === DEMO_BUSINESSES.length;
 }
@@ -460,16 +424,14 @@ const ENSURE_SEED_POLL_INTERVAL_MS = 150;
 const ENSURE_SEED_POLL_MAX_ITERATIONS = 20; // ~3s, past one 1-2s reseed
 
 /**
- * Core of ensureDemoSeeded, taking the lock directly so it is testable against
- * the in-memory DB without a Durable Object namespace. See ensureDemoSeeded.
+ * ensureDemoSeeded with the lock injected, testable without a Durable Object namespace.
  */
 export async function ensureDemoSeededWithLock(db: Db, lock: DemoResetLock): Promise<void> {
   if (await demoAccountExists(db)) return; // fast path, no lock
 
   const lockToken = await lock.acquire(CRON_LOCK_LEASE_MS);
   if (lockToken === null) {
-    // The reset cron (or another enter) is mid-seed. Do not seed a second time
-    // and do not fall through to an empty shell: poll for it to land.
+    // Another seeder is mid-run: poll for it, do not seed twice or fall through to an empty shell.
     for (let i = 0; i < ENSURE_SEED_POLL_MAX_ITERATIONS; i++) {
       await new Promise((resolve) => setTimeout(resolve, ENSURE_SEED_POLL_INTERVAL_MS));
       if (await demoAccountExists(db)) return;
@@ -477,8 +439,7 @@ export async function ensureDemoSeededWithLock(db: Db, lock: DemoResetLock): Pro
     return; // budget expired; caller lands on a briefly thin dashboard, never a 500
   }
   try {
-    // Re-check inside the lock: another enter or the reset cron may have seeded
-    // between the fast-path check above and acquiring the lock.
+    // Re-check: someone may have seeded between the fast path and the lock.
     if (!(await demoAccountExists(db))) {
       await seedDemoAccount(db, new Date());
     }
@@ -488,9 +449,7 @@ export async function ensureDemoSeededWithLock(db: Db, lock: DemoResetLock): Pro
 }
 
 /**
- * Ensure the demo account exists before a visitor enters it, serialized against
- * the daily demo-reset cron (and any other concurrent caller) through the same
- * CronLock Durable Object the reset uses.
+ * Serialized against the daily demo-reset cron and concurrent callers through the same CronLock Durable Object.
  */
 export async function ensureDemoSeeded(env: Env): Promise<void> {
   const db = getDb(env);

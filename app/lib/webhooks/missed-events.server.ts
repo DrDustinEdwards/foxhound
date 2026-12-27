@@ -1,5 +1,6 @@
 import { and, eq, isNull, notLike } from "drizzle-orm";
 import { chunked, inList } from "@dustinedwards/site-runtime/d1";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
 
 import { getDb, stripeConnections, webhookEvents } from "~/db";
@@ -314,7 +315,12 @@ export async function readHistory(
     );
     if (!conn) return "failed";
     const since = Math.floor((now.getTime() - BACKFILL_LOOKBACK_DAYS * DAY_MS) / 1000);
-    const { more } = await replayConnectionEvents(env, conn, since, MISSED_EVENT_PROCESS_LIMIT);
+    const read = () => replayConnectionEvents(env, conn, since, MISSED_EVENT_PROCESS_LIMIT);
+    let { more, failed } = await read();
+    // An event that failed is still unclaimed, so a second read tries it again: a write that failed for a moment loses
+    // nothing, and one that never works does not hold up the rest.
+    if (failed > 0) ({ more, failed } = await read());
+    if (failed > 0) logEvent("history_events_failed", { failed }, { level: "error" });
     if (more) return "more";
     await getDb(env)
       .update(stripeConnections)

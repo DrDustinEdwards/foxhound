@@ -1,9 +1,6 @@
-// Blog posts render through Prelum, the family's markdown pipeline
-// (@drdustinedwards/site-helpers/render), as every site's writing does. The
-// no-math build: posts quote prices, so `$` stays text.
+// Blog posts render through Prelum. The no-math build: posts quote prices, so `$` stays text.
 //
-// An <img> cannot read the page's colors; the inlined drawing's classes take
-// their fills from the site's variables, so the same art follows the theme.
+// Diagrams are inlined, because an <img> cannot read the page's colors.
 
 import { ContentError, RENDER_VERSION, render } from "@drdustinedwards/site-helpers/render/nomath";
 import { keyOfAddress, keysAtAddresses } from "@dustinedwards/site-runtime/image";
@@ -21,10 +18,7 @@ export interface TocItem {
   id: string;
 }
 
-// A post's pictures are the media library's (/media/<key>, sized by the
-// library's index in app/lib/carrel/media-adapter.server.ts). A library picture
-// is written with site-runtime ./image's srcset and AVIF and WebP sources, at
-// the post column's width, and links to its original.
+// A post's pictures are the media library's (/media/<key>), written with srcset and AVIF and WebP sources.
 type LibraryPicture = Pick<MediaRow, "key" | "width" | "height" | "focus" | "sha256">;
 
 function mediaOptions(pictures: Map<string, LibraryPicture>) {
@@ -67,10 +61,8 @@ function mediaOptions(pictures: Map<string, LibraryPicture>) {
 }
 
 /**
- * A post's cover: site-runtime ./image's attributes for `use` (with the stored
- * placeholder and color it shows while it loads), and, for a media library
- * file, its versioned original at its real size, for the share card. A cover
- * from elsewhere is its own address, unsized. Null for a post with no cover.
+ * A post's cover: image attributes for `use` and, for a media library file, its versioned original for the share card.
+ * A cover from elsewhere is its own address, unsized. Null for no cover.
  */
 export async function coverPicture(
   db: Db,
@@ -104,20 +96,18 @@ export async function coverPicture(
       type: row?.contentType,
       alt,
     },
-    // The Article's image set: Google's 16:9, 4:3 and 1:1 crops at 1200 wide
-    // around the focal point (site-relative).
+    // Google's 16:9, 4:3 and 1:1 crops at 1200 wide around the focal point (site-relative).
     article: row
       ? images.articleImages({ src, width: row.width, height: row.height, focus: row.focus })
       : [],
   };
 }
 
-// A drawing's light and dark files; the slug is the drawing.
+// A drawing's light and dark files.
 const DIAGRAM_FIGURE =
   /^:::figure\{src="\/diagrams\/([a-z0-9-]+)-light-(\d+)x(\d+)\.svg" dark="\/diagrams\/\1-dark-\2x\3\.svg" alt="[^"]*"\}\r?\n:::$/gm;
 
-// Retired drawings (unsourced figures): an old body that still names
-// the pair renders with the figure gone.
+// Removed drawings (unsourced figures): a body that still names one renders without it.
 const RETIRED_DIAGRAMS = new Set(["nrr-calculation", "recovery-vs-smart-retries"]);
 
 function diagramToken(index: number): string {
@@ -139,9 +129,8 @@ function inlineDiagram(slug: string): string {
   return `<figure class="blog-diagram" role="img" aria-labelledby="${titleId}" aria-describedby="${descId}">${drawing}</figure>`;
 }
 
-// Lift each diagram figure out before Prelum sees it. Prelum would draw the
-// pair as two <img>s, and the sanitizer would drop an SVG written in the
-// source. The tokens are stitched back as the inlined figure afterwards.
+// Lift diagram figures out before Prelum, which would draw them as <img>s, and the sanitizer drops inline SVG. The
+// tokens are stitched back afterwards.
 function takeDiagramFigures(body: string): { body: string; slugs: string[] } {
   const slugs: string[] = [];
   const next = body.replace(DIAGRAM_FIGURE, (_match, slug: string) => {
@@ -193,9 +182,7 @@ export async function renderPostBody(
   });
   const html = stitchDiagramFigures(breakCodeNames(rendered.html), diagrams.slugs);
   const { toc } = rendered;
-  // version goes on the body's wrapper (data-render-version), so prelum-content
-  // can see a page rendered by an older pipeline, such as one the edge cache
-  // still holds after a Prelum update.
+  // Goes on the body wrapper (data-render-version), so a page from an older pipeline, still edge-cached, can be told.
   return {
     html,
     toc: toc.map(({ depth, text, id }) => ({ level: depth === 2 ? 2 : 3, text, id })),

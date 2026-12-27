@@ -60,7 +60,7 @@ function ReviewBody({
     setStep("submitting");
     setError(null);
     try {
-      const done = await approveDispute(context, review.dispute.id);
+      const done = await approveDispute(context, review);
       setReview(done);
       onSubmitted(done.dispute);
     } catch (err) {
@@ -136,7 +136,7 @@ function ReviewBody({
         </Box>
       ) : null}
       <Link href={open} target="_blank" external>
-        Edit in Foxhound
+        {review.approvable ? "Edit in Foxhound" : "Open in Foxhound"}
       </Link>
     </Box>
   );

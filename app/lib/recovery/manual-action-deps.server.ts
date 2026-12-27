@@ -1,6 +1,4 @@
-// Injected IO for the manual Trigger and Resend actions
-// (manual-actions.server.ts), with the real bindings wired by resendDepsFor and
-// triggerDepsFor so tests can drive the dispatcher with fakes.
+// Injected IO for the manual Trigger and Resend actions, so tests drive the dispatcher with fakes.
 
 import { and, eq } from "drizzle-orm";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
@@ -23,10 +21,6 @@ import type { EmailJob } from "~/lib/email/types";
 import { signUnsubscribeToken } from "~/lib/email/unsubscribe-token";
 import { TEMPLATE_LABEL_RESEND } from "./manual-action-batches.server";
 
-/**
- * The IO the trigger intent needs, injected so the dispatcher never touches `Env` directly and both
- * executor branches are drivable in tests.
- */
 export interface TriggerDeps {
   loadStep: (accountId: string, stepId: string) => Promise<DueStepRow | null>;
   runRetry: (ctx: RetryStepContext) => Promise<RetryStepResult>;
@@ -42,16 +36,13 @@ export interface ResendSendInput {
   now: Date;
 }
 
-/** The IO the resend intent needs, injected for the same reason. */
 export interface ResendDeps {
   send: (input: ResendSendInput) => Promise<EmailJobResult>;
 }
 
 /**
- * The merchant's sender for a resend: `sender_name` for the From name and `reply_to_email` for the
- * Reply-To, both raw and nullable, on the connection the step's payment came through, as the
- * engine's send reads them. Scoped to the account, so a step id never reads another merchant's
- * connection.
+ * From-name and Reply-To of the connection the step's payment came through, as the engine reads them. Scoped to
+ * the account, so a step id never reads another merchant's connection.
  */
 async function resendSender(
   env: Env,
@@ -77,10 +68,7 @@ export function resendFooterNote(senderName: string | null | undefined, year: nu
   return `\u00a9 ${year} ${footerSenderName(senderName)}`;
 }
 
-/**
- * Bind the real send path to `env`: processEmailJob, which is suppression gate, live-send flag,
- * send, and email_sends log, in that order.
- */
+/** processEmailJob: suppression gate, live-send flag, send and email_sends log, in that order. */
 export function resendDepsFor(env: Env): ResendDeps {
   return {
     send: async (input) => {
@@ -109,7 +97,6 @@ export function resendDepsFor(env: Env): ResendDeps {
   };
 }
 
-/** Bind the real executors to `env`. The route's only job is to call this. */
 export function triggerDepsFor(env: Env, db: Db): TriggerDeps {
   return {
     loadStep: (accountId, stepId) => queryRunnableStep(db, accountId, stepId),

@@ -33,20 +33,19 @@ import type { Route } from "./+types/api-keys";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { MCP_CALLS_SHOWN, outcomeWords } from "~/lib/admin/mcps";
 
-// /settings/api-keys: the phone-only back link, the title and its line, one card holding the count and Generate new key, the load failure, the empty sentence, the four-column table, then the generate form or the one-time reveal with Copy key and Done.
-// Every key made here is a merchant key (`createAccountApiKey`); an Admin API key is the admin area's, behind Access. A revoke is pinned to the account (`revokeAccountApiKey`); both are pinned in test/settings-api-keys.test.ts. The form opens at ?new=1 and the key comes back once on the action's response, so both work without script. A failure is an inline Capsomer alert. Revoke has no confirm, because a revoked key is recoverable by issuing another.
-// OWNERS ONLY: a key can change the account's settings and brand voice, so only the account's owner creates or revokes one, as only an owner invites (/settings/team).
-// THE SECRET IS SHOWN ONCE. It lives only on the action's response and in the one <pre>; it is never logged, never put in a URL, and never stored (only its hash is, in issueMcpToken).
+// /settings/api-keys. Every key made here is a merchant key; an Admin API key is the admin area's, behind Access. A revoke is pinned to the account (both pinned in test/settings-api-keys.test.ts). Creating works without script. Revoke has no confirm: another key can be issued.
+// OWNERS ONLY: a key can change the account's settings and brand voice.
+// THE SECRET IS SHOWN ONCE. It lives only on the action's response; never logged, put in a URL or stored (only its hash is).
 
 export const meta = noindexMeta("API Keys - Foxhound");
 
-/** The owner's own call log, or why it is not shown: a failed read says so rather than looking like no calls. */
+/** A failed read says so rather than looking like no calls. */
 type CallLog =
   | { state: "owner-only" }
   | { state: "failed" }
   | { state: "ok"; calls: AccountMcpCallRow[]; more: boolean; newer: boolean };
 
-// THE CALL LOG: beside the keys an owner can revoke, what their agents did with them: every call the merchant /mcp logged for this account, newest first, a page at a time. Owners only, as creating and revoking are.
+// Every merchant /mcp call logged for this account. Owners only.
 async function readCallLog(
   db: Db,
   accountId: string,
@@ -55,7 +54,7 @@ async function readCallLog(
 ): Promise<CallLog> {
   if (!owner) return { state: "owner-only" };
   const raw = new URL(request.url).searchParams.get("calls_before");
-  // `<ms>.<id>`, the last row of the page before; anything else is the first page.
+  // `<ms>.<id>` of the previous page's last row.
   const cursor = raw ? /^(\d{1,15})\.([\w-]{1,64})$/.exec(raw) : null;
   const before = cursor ? { at: new Date(Number(cursor[1])), id: cursor[2]! } : undefined;
   try {
@@ -75,7 +74,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     const keys = await listAccountApiKeys(db, accountId);
     return { keys, loadError: false, isOwner: owner, callLog };
   } catch (err) {
-    // The state shown when the read fails, rather than an error page. The message names the failure only, never a key.
+    // The message names the failure only, never a key.
     console.error("api keys read failed:", errorMessage(err));
     return { keys: null, loadError: true, isOwner: owner, callLog };
   }
@@ -87,7 +86,7 @@ interface ActionResult {
   action: string;
   ok: boolean;
   error?: string;
-  /** The plaintext token, returned ONCE and never stored. Only ever present on the response to the request that created it. */
+  /** The plaintext token, returned ONCE and never stored. */
   rawKey?: string;
 }
 
@@ -156,7 +155,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   );
 }
 
-/** Generate new key stays where it is while the form or the key is open, but cannot be pressed. Capsomer's disabled button keeps focus and says why; the reason is read by a screen reader, not shown. */
+/** aria-disabled keeps focus and gives a screen reader the reason. */
 function GenerateDisabled() {
   const reason = useId();
   return (
@@ -183,8 +182,7 @@ function GenerateForm({ error }: { error?: string }) {
     navigation.state !== "idle" && navigation.formData?.get("_action") === "create";
   const name = useId();
 
-  // Opening the form is a navigation to ?new=1, which leaves focus on the page;
-  // it moves to the one field the form needs. Invisible.
+  // ?new=1 is a navigation, which leaves focus on the page; move it to the field.
   useEffect(() => {
     document.getElementById(name)?.focus();
   }, [name]);
@@ -320,7 +318,6 @@ export default function ApiKeySettings({ loaderData, actionData }: Route.Compone
   );
 }
 
-/** What the account's agents did, newest first: the time, the tool, the key and whether it worked. */
 function CallLogPanel({ log }: { log: Exclude<CallLog, { state: "owner-only" }> }) {
   const headingId = useId();
   const last = log.state === "ok" ? log.calls.at(-1) : undefined;

@@ -1,6 +1,5 @@
-/* Parts of the pieces every kind of page can draw (the footer, the error view, the docs and audit widgets shared with the public site, the Carrel preview's post title). The public pages' own parts are in marketing.css. */
+/* Parts any kind of page can draw; the public pages' own are in marketing.css. */
 @layer site {
-  /* Spacing utilities: one class per spacing step, used where a part needs only that one margin or padding. */
   .fh-mb-1 {
     margin-bottom: var(--space-1);
   }
@@ -77,7 +76,6 @@
     padding-block: var(--space-3);
   }
 
-  /* The color and opacity fades, one rule each. */
   .fh-mk-quiet-link,
   .fh-archive-link,
   .fh-archive-text-3,
@@ -219,9 +217,7 @@
     width: 100%;
     padding: var(--space-6);
   }
-  /* The footer is Capsomer's site footer on the chrome, dark in both modes: the chrome's ink for
-     links, its secondary ink for labels and small print, amber for the current page and the pointer.
-     The columns are the one layout Capsomer has no part for. */
+  /* Capsomer's site footer on the dark chrome, in both modes. Capsomer has no part for the columns. */
   .fh-footer {
     --site-footer-bg: var(--chrome);
     --site-footer-pad: 0;

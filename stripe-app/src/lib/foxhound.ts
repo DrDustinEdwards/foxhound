@@ -140,5 +140,8 @@ export const fetchDispute = (context: ExtensionContextValue, disputeId: string) 
   call<PanelDisputeReview>("dispute", context, { dispute_id: disputeId });
 
 /** Approve the dispute's saved evidence and have Foxhound submit it to Stripe; answers the dispute as it now stands. */
-export const approveDispute = (context: ExtensionContextValue, disputeId: string) =>
-  call<PanelDisputeReview>("approve", context, { dispute_id: disputeId });
+export const approveDispute = (context: ExtensionContextValue, review: PanelDisputeReview) =>
+  call<PanelDisputeReview>("approve", context, {
+    dispute_id: review.dispute.id,
+    evidence_hash: review.evidenceHash,
+  });

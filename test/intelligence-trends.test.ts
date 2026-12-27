@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { accounts, customerContext, healthScoreHistory, mrrSnapshots, predictions } from "~/db";
+import { accounts, healthScoreHistory, mrrSnapshots, predictions } from "~/db";
 import { percent } from "capsomer/behavior/meter";
 import { churnRateAlt } from "~/lib/intelligence/churn";
 import { WATCH_CEILING } from "~/lib/intelligence/health-band";
@@ -17,6 +17,7 @@ import { getIntelligenceOverview } from "~/lib/intelligence/views.server";
 import IntelligenceChurn from "~/routes/app/intelligence/churn";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer } from "./helpers/seed";
 
 const ACCOUNT_ID = "acct_churn";
 const NOW = Date.parse("2026-07-25T00:00:00.000Z");
@@ -27,24 +28,18 @@ async function setup(
     snapshots?: { monthsAgo: number; vol: number | null; invol: number | null }[];
   } = {},
 ) {
-  const { db } = createInMemoryDb();
+  const { sqlite, db } = createInMemoryDb();
   const now = new Date(NOW);
-  await db.insert(accounts).values({ id: ACCOUNT_ID, name: "Churn Co", createdAt: now });
+  addAccount(sqlite, { id: ACCOUNT_ID });
 
-  const rows = opts.scored ?? [];
-  if (rows.length > 0) {
-    await db.insert(customerContext).values(
-      rows.map((r, i) => ({
-        id: `cc_${i}`,
-        accountId: ACCOUNT_ID,
-        stripeCustomerId: `cus_${i}`,
-        customerName: r.name ?? `Customer ${i}`,
-        healthScore: r.score,
-        mrrContributionCents: r.mrrCents,
-        createdAt: now,
-        updatedAt: now,
-      })),
-    );
+  for (const [i, r] of (opts.scored ?? []).entries()) {
+    addCustomer(sqlite, {
+      accountId: ACCOUNT_ID,
+      stripeCustomerId: `cus_${i}`,
+      customerName: r.name ?? `Customer ${i}`,
+      healthScore: r.score,
+      mrrContributionCents: r.mrrCents,
+    });
   }
 
   for (const [i, s] of (opts.snapshots ?? []).entries()) {
@@ -266,18 +261,9 @@ describe("getHealthDistribution", () => {
   const NOW = Date.UTC(2026, 7, 29, 12, 0, 0);
 
   async function seed(scores: { score: number; daysAgo: number }[]) {
-    const { db } = createInMemoryDb();
-    const now = new Date(NOW);
-    await db
-      .insert(accounts)
-      .values({ id: "acc_1", name: "Acme", currency: "usd", createdAt: now });
-    await db.insert(customerContext).values({
-      id: "cc_1",
-      accountId: "acc_1",
-      stripeCustomerId: "cus_1",
-      createdAt: now,
-      updatedAt: now,
-    });
+    const { sqlite, db } = createInMemoryDb();
+    addAccount(sqlite, { id: "acc_1" });
+    addCustomer(sqlite, { id: "cc_1", accountId: "acc_1" });
     let n = 0;
     for (const s of scores) {
       await db.insert(healthScoreHistory).values({

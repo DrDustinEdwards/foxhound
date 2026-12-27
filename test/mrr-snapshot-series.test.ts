@@ -1,19 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { accounts, mrrSnapshots } from "~/db";
+import { mrrSnapshots } from "~/db";
 import { getMrrSnapshotSeries } from "~/lib/intelligence/trends.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 describe("getMrrSnapshotSeries", () => {
   const NOW = Date.UTC(2026, 7, 29, 12, 0, 0);
 
   async function seed(rows: { monthsAgo: number; nrrBps: number | null }[]) {
-    const { db } = createInMemoryDb();
+    const { db, sqlite } = createInMemoryDb();
     const now = new Date(NOW);
-    await db
-      .insert(accounts)
-      .values({ id: "acc_1", name: "Acme", currency: "usd", createdAt: now });
+    addAccount(sqlite, { id: "acc_1", currency: "usd" });
     let n = 0;
     for (const r of rows) {
       const snapshotDate = new Date(NOW);

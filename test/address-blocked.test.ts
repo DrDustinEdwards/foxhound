@@ -5,16 +5,14 @@ import { buildSuppressionInsert } from "~/lib/email/events";
 import { addressBlocked } from "~/lib/email/suppression";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 const NOW = new Date("2026-12-01T00:00:00Z");
 
 it("finds an account's blocked address through the indexes, whatever its case in settings", async () => {
   const { sqlite, db } = createInMemoryDb();
-  for (const id of ["bounced", "opted_out", "free"]) {
-    await db
-      .insert(accounts)
-      .values({ id, name: id, createdAt: NOW, notificationEmail: `Owner@${id}.Test` });
-  }
+  for (const id of ["bounced", "opted_out", "free"])
+    addAccount(sqlite, { id, notificationEmail: `Owner@${id}.Test` });
   await buildSuppressionInsert(db, {
     email: "OWNER@bounced.test",
     token: "t",

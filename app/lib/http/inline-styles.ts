@@ -1,9 +1,8 @@
-// The only inline <style> elements on the site, trusted by SHA-256 hash because site-runtime's policy has no
-// 'unsafe-inline' for style elements. A hash, not the nonce: after an action revalidates the root loader, a
-// <style> rendered on a later client navigation would carry a new nonce the document's policy never named
-// and the browser would drop it. test/security-headers.test.ts recomputes each hash and fails on drift.
+// The only inline <style> elements, trusted by SHA-256 hash. Not the nonce: after an action revalidates the root
+// loader, a <style> rendered on a later client navigation would carry a nonce the document's policy never named.
+// test/inline-style-hashes.test.ts recomputes each hash.
 
-// /features: the CSS-only product filter; FeatureFilterShell sets data-feature-filter and these hide cards whose data-product differs.
+// /features: the CSS-only product filter.
 export const FEATURE_FILTER_CSS = `
 [data-feature-filter="Recovery"] [data-product]:not([data-product="Recovery"]) { display: none; }
 [data-feature-filter="Disputes"] [data-product]:not([data-product="Disputes"]) { display: none; }

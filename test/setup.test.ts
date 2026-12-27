@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { merchantContext } from "./helpers/merchant-context";
 
@@ -23,9 +24,8 @@ beforeEach(() => {
   const made = createInMemoryDb();
   sqlite = made.sqlite;
   harness.db = made.db;
-  sqlite.exec(
-    "INSERT INTO accounts (id, name, created_at, live_sends_enabled, winback_notifications_enabled) VALUES ('acct_1', 'Acme', 1, 0, 0); INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, livemode, connected_at, created_at) VALUES ('c', 'acct_1', 'acct_stripe', 'enc', 1, 1, 1000, 1)",
-  );
+  addAccount(sqlite, { winbackNotificationsEnabled: false });
+  addConnection(sqlite, { id: "c" });
 });
 
 const context = () => merchantContext({ accountId: "acct_1" });
@@ -103,9 +103,10 @@ describe("the page", () => {
   });
 
   it("says when the next email and card retry run, once recovery is on", async () => {
+    addFailedPayment(sqlite, { id: "p", amountCents: 4900 });
+    addFailedPayment(sqlite, { id: "q", amountCents: 4900, status: "recovered" });
     sqlite.exec(
       `UPDATE accounts SET live_sends_enabled = 1;
-       INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES ('p', 'acct_1', 'evt', 'in', 'cus', 'c@example.com', 4900, 'usd', 'soft', 'active', 1), ('q', 'acct_1', 'evt2', 'in2', 'cus', 'c@example.com', 4900, 'usd', 'soft', 'recovered', 1);
        INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, step_number, scheduled_at) VALUES ('1', 'p', 'acct_1', 'email_day3', 2, 9000), ('2', 'p', 'acct_1', 'email_day1', 1, 5000), ('3', 'p', 'acct_1', 'retry_early', 1, 7000), ('4', 'q', 'acct_1', 'email_day1', 1, 100)`,
     );
     const page = (await loader({

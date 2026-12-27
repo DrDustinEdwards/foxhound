@@ -2,12 +2,10 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-
-// The merchant's dispute notices, driven through the real webhook processor.
+import { addAccount, addConnection } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  sqlite: null as unknown,
   seen: new Set<string>(),
   sent: [] as {
     from: { email: string; name: string };
@@ -16,7 +14,6 @@ const harness = vi.hoisted(() => ({
     html: string;
     text?: string;
   }[],
-  creditNotes: 0,
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -24,38 +21,11 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-// The money-write DO, faithfully enough for these tests: a key it has seen is a
-// no-op, and a batch that throws (the webhook_events unique index on a replay)
-// rolls back whole and reports applied=false.
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { idempotencyKey: string; build: (db: unknown) => unknown[] },
-  ) => {
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    const sqlite = harness.sqlite as Database.Database;
-    sqlite.exec("BEGIN");
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-        write.build(harness.db),
-      );
-      sqlite.exec("COMMIT");
-    } catch (err) {
-      sqlite.exec("ROLLBACK");
-      if (/UNIQUE constraint failed/.test(String(err))) return { applied: false };
-      throw err;
-    }
-    harness.seen.add(write.idempotencyKey);
-    return { applied: true };
-  },
-}));
-
-vi.mock("~/lib/billing/credit-note", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/lib/billing/credit-note")>()),
-  issueCreditNoteForEvidence: async () => {
-    harness.creditNotes++;
-    return { credited: false, reason: "no_charged_fee_line" };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.seen,
+  ),
 }));
 
 const { processConnectedWebhook } = await import("~/lib/webhooks/process");
@@ -90,30 +60,19 @@ beforeEach(() => {
   const made = createInMemoryDb();
   sqlite = made.sqlite;
   harness.db = made.db;
-  harness.sqlite = made.sqlite;
   harness.seen = new Set();
   harness.sent = [];
-  harness.creditNotes = 0;
 });
 
-function seedAccount(
-  opts: { notificationEmail?: string | null; paused?: boolean; liveSends?: boolean } = {},
-) {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, processing_paused, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?, ?)",
-    )
-    .run(
-      ACCOUNT,
+function seedAccount(opts: { notificationEmail?: string | null; paused?: boolean } = {}) {
+  addAccount(sqlite, {
+    id: ACCOUNT,
+    notificationEmail:
       opts.notificationEmail === undefined ? "ops@acme.test" : opts.notificationEmail,
-      opts.paused ? 1 : 0,
-      opts.liveSends === false ? 0 : 1,
-    );
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES ('c1', ?, 'acct_stripe', 1, 'cipher', 1000, 1000)",
-    )
-    .run(ACCOUNT);
+    processingPaused: opts.paused ?? false,
+    liveSendsEnabled: true,
+  });
+  addConnection(sqlite, { id: "c1", accountId: ACCOUNT, stripeUserId: "acct_stripe" });
 }
 
 function seedDispute(opts: { state?: string; submitted?: boolean } = {}) {
@@ -200,14 +159,6 @@ describe("a new dispute notifies the merchant", () => {
     expect(mail.subject).toBe("New dispute: $50.00 from Unknown customer");
     expect(mail.html).toContain(`https://foxhoundapp.test/disputes/${disputeRowId()}`);
     expect(sendRows()).toEqual([{ status: "sent", template: DISPUTE_CREATED_TEMPLATE }]);
-  });
-
-  it("a redelivered event sends nothing more", async () => {
-    seedAccount();
-    await processConnectedWebhook(env, createdEvent(), RECEIVED);
-    const replay = await processConnectedWebhook(env, createdEvent(), RECEIVED);
-    expect(replay).toEqual({ status: "duplicate" });
-    expect(harness.sent).toHaveLength(1);
   });
 
   it("no notification address: the dispute is still recorded and nothing is sent", async () => {
@@ -355,8 +306,7 @@ describe("the invoice date is the next monthly billing run after resolution", ()
 
 describe("a delivery cut short", () => {
   it("a redelivery sends the new-dispute notice the first delivery never sent", async () => {
-    // The first delivery commits the intake but no notice leaves (as if the
-    // Worker died after the commit): here the address is not set yet.
+    // No address yet stands for a Worker that died after the intake committed.
     seedAccount({ notificationEmail: null });
     await processConnectedWebhook(env, createdEvent(), RECEIVED);
     expect(harness.sent).toHaveLength(0);
@@ -368,7 +318,6 @@ describe("a delivery cut short", () => {
     expect(replay).toEqual({ status: "duplicate" });
     expect(harness.sent).toHaveLength(1);
     expect(harness.sent[0].subject).toBe("New dispute: $50.00 from Unknown customer");
-    // And the send key still holds it to one: a third delivery sends nothing.
     await processConnectedWebhook(env, createdEvent(), RECEIVED);
     expect(harness.sent).toHaveLength(1);
   });

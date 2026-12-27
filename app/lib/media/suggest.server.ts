@@ -1,7 +1,5 @@
-// Tags and alt text a model suggests for one library picture (site-api's mediaSuggester, Claude Haiku 5.5, straight at
-// Anthropic). Nothing here writes a file: a suggestion reaches one only when an editor accepts it in Carrel. Only blog
-// pictures Carrel uploaded are sent; no merchant data is in them or the prompt. Every call is metered in ai_calls (source
-// "media-suggest", no account).
+// Model-suggested tags and alt text for a library picture. A suggestion reaches a file only when an editor accepts
+// it in Carrel. Only blog pictures are sent, no merchant data. Every call is metered in ai_calls.
 
 import { mediaSuggester } from "@dustinedwards/site-api";
 

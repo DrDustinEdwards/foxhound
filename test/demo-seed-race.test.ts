@@ -7,9 +7,7 @@ import { ensureDemoSeededWithLock } from "~/lib/demo/seed";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// Two concurrent seeders must not conflict: the lock-injectable core against the real in-memory schema.
-
-/** A granted acquire returns a fencing token; a denied one returns null. */
+// A granted acquire returns a fencing token; a denied one returns null.
 function stubLock(acquireImpl: () => Promise<string | null> = async () => "tok_demo") {
   return { acquire: vi.fn(acquireImpl), release: vi.fn(async () => undefined) };
 }
@@ -22,7 +20,6 @@ async function accountExists(db: ReturnType<typeof createInMemoryDb>["db"]): Pro
   return rows.length > 0;
 }
 
-/** The reset's finished state: every demo business's account row. */
 const demoAccountRows = DEMO_BUSINESSES.map((b) => ({ id: b.accountId, name: b.name }));
 
 describe("ensureDemoSeededWithLock", () => {

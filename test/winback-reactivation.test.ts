@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // Win-back reactivation: checkout.session.completed or invoice.payment_succeeded flips the sequence once,
 // matched by sequence id (never by customer), and is never billable.
@@ -56,14 +57,8 @@ beforeEach(() => {
   harness.db = db;
   harness.subscriptions = {};
   harness.retrieved = [];
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES ('c1', ?, 'acct_stripe', 1, 'cipher', 1000, 1000)",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT });
+  addConnection(sqlite, { id: "c1", accountId: ACCOUNT, stripeUserId: "acct_stripe" });
 });
 
 function seedSequence(
@@ -159,9 +154,7 @@ describe("checkout.session.completed reactivates", () => {
   });
 
   it("a sequence on another account is not found, and nothing flips", async () => {
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acct_other', 'Other', 1000)")
-      .run();
+    addAccount(sqlite, { id: "acct_other" });
     seedSequence({ accountId: "acct_other" });
 
     const result = await processConnectedWebhook(
@@ -175,37 +168,22 @@ describe("checkout.session.completed reactivates", () => {
     expect(outcomeRows()).toEqual([]);
   });
 
-  it("a redelivery of the same event flips nothing and records nothing", async () => {
+  // A new event id gets past the webhook claim, so only the status condition on the flip refuses it.
+  it.each([
+    ["a redelivery of the same event", "evt_c1", { status: "duplicate" }],
+    ["a new event id", "evt_c2", { status: "ignored", reason: "winback_already_handled" }],
+  ])("%s for a reactivated sequence records nothing", async (_label, id, expected) => {
     seedSequence();
-    await processConnectedWebhook(env, checkoutEvent({ win_back_sequence_id: "wb_1" }), RECEIVED);
+    const metadata = { win_back_sequence_id: "wb_1" };
+    await processConnectedWebhook(env, checkoutEvent(metadata, "evt_c1"), RECEIVED);
 
     const again = await processConnectedWebhook(
       env,
-      checkoutEvent({ win_back_sequence_id: "wb_1" }, "evt_c1"),
-      RECEIVED,
-    );
-
-    expect(again).toEqual({ status: "duplicate" });
-    expect(outcomeRows()).toHaveLength(1);
-  });
-
-  it("a new event id for the same sequence records nothing, reaching the status claim alone", async () => {
-    // The webhook claim cannot refuse this one, so only the status condition
-    // on the flip can.
-    seedSequence();
-    await processConnectedWebhook(
-      env,
-      checkoutEvent({ win_back_sequence_id: "wb_1" }, "evt_c1"),
-      RECEIVED,
-    );
-
-    const again = await processConnectedWebhook(
-      env,
-      checkoutEvent({ win_back_sequence_id: "wb_1" }, "evt_c2"),
+      checkoutEvent(metadata, id),
       new Date(RECEIVED.getTime() + 60_000),
     );
 
-    expect(again).toEqual({ status: "ignored", reason: "winback_already_handled" });
+    expect(again).toEqual(expected);
     expect(outcomeRows()).toHaveLength(1);
     expect(sequenceRows()[0].reactivatedAt).toBe(RECEIVED.getTime());
   });

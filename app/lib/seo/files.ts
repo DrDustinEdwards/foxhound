@@ -4,13 +4,11 @@ import { INDEXNOW_KEY } from "~/lib/seo/indexnow-key";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { SUPPORT_EMAIL } from "~/lib/constants";
 
-// The disallow list covers every authenticated/sensitive Foxhound path (App, Auth, Public-utility,
-// Webhooks, Admin); everything else (marketing, blog, docs, pricing, /audit)
-// is crawlable.
+// Every authenticated or sensitive path; everything else is crawlable.
 export const DISALLOW_PATHS = [
   "/console",
   "/setup",
-  // The audit's NON-MARKETING surfaces only. Foxhound disallows the exact path.
+  // Exact paths only: /audit itself is marketing.
   "/audit/dashboard",
   "/audit/connect",
   "/audit/callback",
@@ -18,8 +16,7 @@ export const DISALLOW_PATHS = [
   "/recovery/",
   "/disputes/",
   "/intelligence/",
-  // The four demo entries (/demos/recovery and the rest) set the demo cookie and redirect into the app; the /demos
-  // page that lists them, with no slash, stays open.
+  // The demo entries set the demo cookie and redirect into the app; /demos itself (no slash) stays open.
   "/demos/",
   "/billing",
   "/settings",
@@ -38,19 +35,14 @@ export const DISALLOW_PATHS = [
   "/admin",
   "/api/",
   "/auth/",
-  // The OAuth consent page, a step inside an agent's connect flow and never a destination.
+  // OAuth consent, never a destination.
   "/oauth/",
-  // The merchant MCP endpoint. An agent connects with a bearer key and a crawler has no business
-  // there: it is POST-only, so a crawl can only ever collect a 405.
+  // POST-only, so a crawl can only collect a 405.
   "/mcp",
 ];
 
-// The bot set is the family's one policy, Prelum's default: the search engines, the AI
-// search and citation agents, and the training crawlers are allowed (the training crawlers so they
-// reach Cloudflare's Pay Per Crawl price, where AI Crawl Control charges or blocks them), and
-// Bytespider is denied. Every named group repeats DISALLOW_PATHS: a crawler that matches a named
-// group uses ONLY that group, so a bare `Allow: /` would have invited Googlebot, GPTBot and the
-// rest into every path the wildcard excludes.
+// Prelum's default bot policy (training crawlers allowed so they reach Cloudflare's Pay Per Crawl price,
+// Bytespider denied). Every named group repeats DISALLOW_PATHS: a crawler matching a named group uses ONLY it.
 export const siteFiles = standardFiles({
   origin: SITE_ORIGIN,
   disallow: DISALLOW_PATHS,

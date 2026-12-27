@@ -8,7 +8,7 @@ import { data } from "react-router";
 
 /** 10 a minute per IP, every credential or mail POST. */
 const AUTH_RULES = [{ limit: 10, windowSeconds: 60 }];
-/** Ruling 24: 5 signups an hour per IP. */
+/** 5 signups an hour per IP. */
 const SIGNUP_RULES = [{ limit: 5, windowSeconds: 60 * 60 }];
 
 export const SIGN_IN_LIMITED = "Too many attempts. Please try again in a minute.";

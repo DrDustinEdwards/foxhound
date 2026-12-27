@@ -9,11 +9,11 @@ import {
 
 import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addCustomer } from "./helpers/seed";
 
 // An unflagged customer's first win-back step is delayed to 4h; a winback_priority one keeps 1h.
 
 const ACCOUNT_ID = "acc_rewire";
-const CONNECTION_ID = "conn_rewire";
 const CONNECTED_ACCOUNT = "acct_connected";
 const CUSTOMER_ID = "cus_rewire";
 const NOW = new Date("2026-08-14T00:00:00.000Z");
@@ -43,9 +43,7 @@ vi.mock("~/lib/stripe/client", () => ({
 }));
 
 const { processConnectedWebhook } = await import("~/lib/webhooks/process");
-const schema = await import("~/db/schema");
 
-/** A cancellation event for the seeded customer.  */
 function deletionEvent(eventId: string): Stripe.Event {
   return {
     id: eventId,
@@ -57,36 +55,24 @@ function deletionEvent(eventId: string): Stripe.Event {
   } as unknown as Stripe.Event;
 }
 
-/** Seed an eligible win-back: an account and a connection. */
 async function seed(opts: {
   recommendedAction?: string;
 }): Promise<ReturnType<typeof createInMemoryDb>> {
   const made = createInMemoryDb();
   harness.db = made.db;
-  const db = made.db;
-
-  await db.insert(schema.accounts).values({ id: ACCOUNT_ID, name: "Mine", createdAt: NOW });
-  await db.insert(schema.stripeConnections).values({
-    id: CONNECTION_ID,
-    accountId: ACCOUNT_ID,
-    stripeUserId: CONNECTED_ACCOUNT,
-    stripeAccessToken: "enc_token",
-    createdAt: NOW,
-  });
+  addAccount(made.sqlite, { id: ACCOUNT_ID });
+  addConnection(made.sqlite, { accountId: ACCOUNT_ID, stripeUserId: CONNECTED_ACCOUNT });
   if (opts.recommendedAction !== undefined) {
-    await db.insert(schema.customerContext).values({
+    addCustomer(made.sqlite, {
       accountId: ACCOUNT_ID,
       stripeCustomerId: CUSTOMER_ID,
       healthFactors: { recommended_action: opts.recommendedAction },
-      createdAt: NOW,
-      updatedAt: NOW,
     });
   }
   return made;
 }
 
-/** The offset in hours from cancellation to the first win-back step, read back
- *  from the row the processor actually wrote. */
+/** Hours from cancellation to the first win-back step the processor wrote. */
 function step1OffsetHours(sqlite: ReturnType<typeof createInMemoryDb>["sqlite"]): number {
   const row = sqlite
     .prepare("select scheduled_at from win_back_steps where step_number = 1")

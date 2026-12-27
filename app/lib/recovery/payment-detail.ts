@@ -1,5 +1,4 @@
-// The payment detail page's client-safe pieces: the route component calls these, so nothing here may import a
-// `.server` module.
+// Client-safe: nothing here may import a `.server` module.
 
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import type { Tone as StatusTone } from "capsomer/react/status";
@@ -7,7 +6,6 @@ import type { Tone as StatusTone } from "capsomer/react/status";
 import type { AttributionKind } from "~/lib/constants";
 import { ATTRIBUTION_KIND_LABELS, type Tone } from "~/lib/recovery/labels";
 
-/** Foxhound's three tones as Capsomer's status tones. */
 export const PILL_TONE: Record<Tone, StatusTone | undefined> = {
   success: "ok",
   failure: "crit",
@@ -34,7 +32,7 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   retry_failed: "Retry failed",
   retry_error: "Retry error",
   retry_no_connection: "Not retried: Stripe is not connected",
-  // An expired card's day 21 retry that did not charge (card-change.ts).
+  // An expired card's day 21 retry that did not charge.
   retry_skipped_card_unchanged: "Skipped: card not updated",
   retry_skipped_unverified: "Skipped: card update not confirmed",
   // A customer who won a dispute against the merchant is not charged again.
@@ -52,7 +50,7 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   cancelled: "Canceled",
 };
 
-/** How a step went. One that has not run is pending while its payment is open, and not needed once it is settled. */
+/** An unrun step is pending while its payment is open, not needed once settled. */
 export function stepResultWords(result: string | null, executed: boolean, settled = false): string {
   if (!result && !executed) return settled ? "Not needed" : "Pending";
   if (!result) return "Executed";
@@ -136,10 +134,9 @@ export function visibleActionResult(input: {
   return null;
 }
 
-/** The hold on a success message before it clears. An error stays until the next action. */
+/** An error stays until the next action. */
 export const ACTION_SUCCESS_CLEAR_MS = 2000;
 
-/** The hold on "Saved" beside Save note. */
 export const NOTE_SAVED_CLEAR_MS = 2000;
 
 /** A result that clears on its own: a success notice (an error stays). */
@@ -147,7 +144,7 @@ export function isNotice(result: object): boolean {
   return "notice" in result;
 }
 
-// The action row. "Stop recovery", not "Cancel recovery".
+// "Stop recovery", not "Cancel recovery".
 export const MANUAL_ACTIONS = [
   { intent: "trigger", label: "Trigger next step now", variant: "primary", needs: "nextStep" },
   { intent: "mark_recovered", label: "Mark as recovered", variant: "default", needs: null },

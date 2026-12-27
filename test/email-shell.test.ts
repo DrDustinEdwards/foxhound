@@ -1,8 +1,8 @@
 import { BUSINESS_ADDRESS as ADDRESS } from "@dustinedwards/site-runtime/business";
-import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // Every email is built on Capsomer's shared email component. Assertions read the message as it
 // reaches env.EMAIL.send: an HTML part in the family frame, a plain-text part made from the same
@@ -52,28 +52,18 @@ const env = {
   },
 } as unknown as Env;
 
-let sqlite: Database.Database;
-
 beforeEach(() => {
-  let db: ReturnType<typeof createInMemoryDb>["db"];
-  ({ sqlite, db } = createInMemoryDb());
+  const { sqlite, db } = createInMemoryDb();
   harness.db = db;
   harness.sent = [];
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, live_sends_enabled) VALUES (?, 'Acme', 1000, 'ops@acme.test', 1)",
-    )
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, customer_name, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, 'evt', 'in_1', 'cus_1', 'buyer@acme.test', 'Jane Buyer', 9900, 'usd', 'soft', 'recovered', 1000)",
-    )
-    .run(FP, ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, attempt_count) VALUES ('step_1', ?, ?, 'email_day1', 1, 1000, 0)",
-    )
-    .run(ACCOUNT, FP);
+  addAccount(sqlite, { notificationEmail: "ops@acme.test", liveSendsEnabled: true });
+  addFailedPayment(sqlite, {
+    id: FP,
+    customerEmail: "buyer@acme.test",
+    customerName: "Jane Buyer",
+    amountCents: 9900,
+    status: "recovered",
+  });
 });
 
 function only(): SentMessage {
@@ -87,7 +77,6 @@ function expectBothParts(m: SentMessage, words: string[]): void {
   expect((m.text ?? "").trim().length).toBeGreaterThan(0);
   expect(m.html.startsWith("<!doctype html>")).toBe(true);
   expect(m.html).toContain(BRAND_TEXT);
-  // The text part carries the wording, not markup.
   expect(m.text).not.toMatch(/<\/?(p|a|strong|br|table|tr|td|span|h\d)\b/i);
   for (const w of words) {
     expect(m.text).toContain(w);
@@ -169,7 +158,6 @@ describe("customer mail carries both parts and the CAN-SPAM footer", () => {
     const m = only();
     expectBothParts(m, ["$49.00", "Thanks,", "Acme"]);
     expectCustomerFooter(m);
-    // The click-tracked card-update URL survives exactly, in both parts.
     expect(m.html).toContain(`href="${CLICK}"`);
     expect(m.text).toContain(CLICK);
     // The open pixel and the trap stay in the HTML, hidden, and never reach

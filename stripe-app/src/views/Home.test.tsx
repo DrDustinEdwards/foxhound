@@ -274,7 +274,17 @@ describe("the home view", () => {
       return bannerWords(view.wrapper.find(Banner));
     };
     expect(await back({ body: linked })).toContain("An owner can now approve disputes here.");
-    expect(await back({ status: 409, body: { error: "wrong_code" } })).toContain("approve again");
+    // Confirm is not on this view, so it says where it is.
+    for (const error of ["no_pending_link", "wrong_code", "code_locked"])
+      expect(await back({ status: 409, body: { error } })).toContain(
+        "Open a dispute's response here and press Confirm again.",
+      );
+    expect(await back({ status: 503, body: { error: "not_configured" } })).toContain("isn't ready");
+
+    mockBackend({ status: [{ body: linked }], summary: [{ body: summary }] });
+    const canceled = render(<Home {...backFromApproving({ error: "access_denied" })} />);
+    await settle(canceled.update);
+    expect(bannerWords(canceled.wrapper.find(Banner))).toContain("open a dispute's response here");
   });
 
   it("says when there is nothing yet, and when the figures cannot be had", async () => {

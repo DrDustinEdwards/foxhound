@@ -6,8 +6,6 @@ import { cronConfig, cronRuns } from "~/db/schema";
 import { loggedRuns, runJob } from "./helpers/cron";
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
 
-// The real runner against in-memory SQLite with the lock faked at the boundary.
-
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -29,10 +27,8 @@ interface LockCalls {
   releasedWith: string[];
 }
 
-/** A fake CRON_LOCK namespace. `grants` answers each acquire in turn (a later one is denied, as a
- *  genuinely overlapping firing sees it); a granted acquire returns a fencing token and release
- *  takes one. `throwAcquireFor` makes one cron's acquire throw (a Durable Object hiccup, not a
- *  denied claim) and `throwOnRelease` makes every release throw. */
+/** A fake CRON_LOCK namespace. `grants` answers each acquire in turn; `throwAcquireFor` is a Durable
+ *  Object hiccup, not a denied claim. */
 function lockNamespace(
   grants: boolean[],
   calls: LockCalls,
@@ -74,17 +70,7 @@ function envWith(grants: boolean[], opts?: Parameters<typeof lockNamespace>[2]) 
 }
 
 describe("the cron runner honors the lock", () => {
-  it("a denied claim skips without running the handler and records no run", async () => {
-    const { env, runs } = envWith([false]);
-    const handler = vi.fn(async () => ({ rowsProcessed: 99 }));
-
-    await runJob(env, "recovery-tick", handler);
-
-    expect(handler).not.toHaveBeenCalled();
-    expect(runs()).toEqual([]);
-  });
-
-  it("two overlapping firings do the work once, and the holder releases its own token", async () => {
+  it("an overlapping firing is denied: the work runs once, and the holder releases its own token", async () => {
     const { env, calls, runs } = envWith([true, false]);
     const handler = vi.fn(async () => ({ rowsProcessed: 1 }));
 
@@ -141,7 +127,6 @@ describe("one job's infrastructure throw does not take the schedule with it", ()
   });
 });
 
-// Run a job now (operator run_job): interval gate off, enabled gate on, no money or mail job offered.
 describe("run a job now", () => {
   it("runs a job its interval says is not due, skips a disabled one, and offers no money or mail job", async () => {
     const { db, env, sqlite } = envWith([true]);

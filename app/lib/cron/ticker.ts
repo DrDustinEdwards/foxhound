@@ -9,23 +9,16 @@ import {
 
 import { runScheduledJobs } from "./run";
 
-// THE FIVE-MINUTE TICKER, the logic half. workers/cron-ticker.ts is the Durable
-// Object shell; it imports "cloudflare:workers" and cannot load under vitest,
-// so what it does lives here.
-//
-// A trigger run and an alarm run in the same window meet the lock (one skips as
-// "locked") or run one after the other, and the per-step and per-send claims
-// stop any double charge or double send.
+// The five-minute ticker's logic; workers/cron-ticker.ts is the Durable Object shell, which vitest cannot load. A
+// trigger run and an alarm run in one window meet the lock or run in turn, and the per-step and per-send claims stop
+// double charges and sends.
 
 /**
- * One tick's jobs: every job on the five-minute schedule, and site-api-maintenance
- * after them, through runScheduledJobs so each lands in cron_runs. The shared
- * CronTicker (workers/cron-ticker.ts) re-arms the alarm BEFORE calling this and
- * swallows and logs this one's closing throw, which a retried alarm would
- * otherwise turn into a second run of the jobs.
+ * Every five-minute job, then site-api-maintenance. The shared CronTicker re-arms the alarm BEFORE calling this and
+ * swallows its closing throw, which a retried alarm would otherwise turn into a second run.
  */
 export async function runTickerJobs(env: Env): Promise<void> {
-  // Dynamic for the reason scheduled() gives: the registry's billing, AI and recovery graph stays out of module init.
+  // Dynamic so the registry's billing, AI and recovery graph stays out of module init.
   const { jobsForSchedule } = await import("./registry");
   await runScheduledJobs(env, [
     ...jobsForSchedule(CRON_SCHEDULE_RECOVERY_TICK),
@@ -34,9 +27,7 @@ export async function runTickerJobs(env: Env): Promise<void> {
 }
 
 /**
- * Ask the ticker to make sure its alarm is set. Called from scheduled() and
- * queue(), never from fetch(). Never throws (the shared ensureTickerArmed
- * logs).
+ * Called from scheduled() and queue(), never fetch(). Never throws.
  */
 export function ensureCronTickerArmed(env: Env): Promise<void> {
   return ensureTickerArmed(cronTickerOf(env), CRON_TICKER_INSTANCE_NAME);

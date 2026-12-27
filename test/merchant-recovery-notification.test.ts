@@ -2,8 +2,9 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
-// Every case observes email_sends or the sent message, so a detached hook goes red at the table.
+// When the merchant's recovery notice is not sent. What it says when it is: merchant-journey and email-shell.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -53,37 +54,14 @@ beforeEach(() => {
   harness.sent = [];
 });
 
-function seed(opts: {
-  notificationEmail?: string | null;
-  enabled?: number | null;
-  liveSends?: number;
-  customerName?: string | null;
-  amountCents?: number;
-  currency?: string;
-  declineCategory?: string;
-}): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, recovery_notifications_enabled, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?, ?)",
-    )
-    .run(
-      ACCOUNT,
-      opts.notificationEmail === undefined ? "ops@acme.test" : opts.notificationEmail,
-      opts.enabled === undefined ? null : opts.enabled,
-      opts.liveSends === undefined ? 1 : opts.liveSends,
-    );
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, customer_name, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, 'evt', 'in_1', 'cus_1', 'buyer@acme.test', ?, ?, ?, ?, 'recovered', 1000)",
-    )
-    .run(
-      FP,
-      ACCOUNT,
-      opts.customerName === undefined ? "Jane Buyer" : opts.customerName,
-      opts.amountCents ?? 9900,
-      opts.currency ?? "usd",
-      opts.declineCategory ?? "soft",
-    );
+function seed(account: Parameters<typeof addAccount>[1] = {}): void {
+  addAccount(sqlite, {
+    id: ACCOUNT,
+    notificationEmail: "ops@acme.test",
+    liveSendsEnabled: true,
+    ...account,
+  });
+  addFailedPayment(sqlite, { id: FP, accountId: ACCOUNT, status: "recovered" });
 }
 
 function sendRows() {
@@ -92,22 +70,10 @@ function sendRows() {
     .all(ACCOUNT) as { status: string; template: string | null; error: string | null }[];
 }
 
-describe("a recovery with the toggle NULL sends one email", () => {
-  it("falls back to the customer EMAIL when there is no name", async () => {
-    seed({ enabled: null, customerName: null });
-    await sendRecoveryNotification(env, { accountId: ACCOUNT, failedPaymentId: FP });
-    expect(harness.sent[0].subject).toBe("Payment recovered: $99.00 from buyer@acme.test");
-  });
-});
-
 describe("the toggle and the recipient gate the send", () => {
   it.each([
-    ["a FALSE toggle", { enabled: 0 }, "disabled"],
-    [
-      "no notification email, with no owner fallback,",
-      { notificationEmail: null, enabled: null },
-      "no_recipient",
-    ],
+    ["a FALSE toggle", { recoveryNotificationsEnabled: false }, "disabled"],
+    ["no notification email, with no owner fallback,", { notificationEmail: null }, "no_recipient"],
   ] as const)("%s sends nothing and logs nothing", async (_label, account, reason) => {
     seed(account);
     const result = await sendRecoveryNotification(env, { accountId: ACCOUNT, failedPaymentId: FP });
@@ -119,7 +85,7 @@ describe("the toggle and the recipient gate the send", () => {
 
 describe("an account without live sends", () => {
   it("an account without live sends is blocked, and the block is logged", async () => {
-    seed({ enabled: null, liveSends: 0 });
+    seed({ liveSendsEnabled: false });
 
     const result = await sendRecoveryNotification(env, { accountId: ACCOUNT, failedPaymentId: FP });
 
@@ -134,12 +100,8 @@ describe("an account without live sends", () => {
 
 describe("scoping and failure", () => {
   it("a payment on ANOTHER account is not found, so the read is account-scoped", async () => {
-    seed({ enabled: null });
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, notification_email) VALUES ('acct_other', 'Other', 1000, 'them@other.test')",
-      )
-      .run();
+    seed();
+    addAccount(sqlite, { id: "acct_other", notificationEmail: "them@other.test" });
 
     const result = await sendRecoveryNotification(env, {
       accountId: "acct_other",

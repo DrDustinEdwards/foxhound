@@ -11,11 +11,10 @@ import {
 import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 import { buildWaitingStartBatch } from "~/lib/webhooks/one-time-caps";
 
-// THE WAITING ONE-TIME PAYMENTS' TURN. A customer is emailed about one one-time payment at a time; another that fails
-// meanwhile waits (webhooks/one-time-caps.ts). Every way a sequence ends leaves its row out of active, so rather than
-// a hook on each of those paths, the recovery tick starts the oldest waiting payment of each recipient now free.
+// A customer is emailed about one one-time payment at a time; others wait (webhooks/one-time-caps.ts). Rather than a
+// hook on every way a sequence ends, the recovery tick starts the oldest waiting payment of each free recipient.
 
-/** Returns how many started. A start the limits refuse (buildWaitingStartBatch) waits for a later run. */
+/** Returns how many started. A start the limits refuse waits for a later run. */
 export async function startWaitingOneTimeSequences(env: Env, now: Date): Promise<number> {
   const db = getDb(env);
   const busy = alias(failedPayments, "busy");
@@ -48,7 +47,7 @@ export async function startWaitingOneTimeSequences(env: Env, now: Date): Promise
     )
     .orderBy(asc(failedPayments.detectedAt), asc(failedPayments.id))
     .limit(RECOVERY_TICK_LIMIT);
-  // One per recipient: the oldest. The next waits for the sequence this one starts to end.
+  // One per recipient: the oldest.
   const seen = new Set<string>();
   const turns = rows.filter((r) => {
     const key = `${r.accountId}\u0000${r.email.trim().toLowerCase()}`;
@@ -58,7 +57,7 @@ export async function startWaitingOneTimeSequences(env: Env, now: Date): Promise
   });
   let started = 0;
   for (const turn of turns) {
-    // The batch's first statement is the conditional flip to active: it changed a row only when the payment started.
+    // The first statement is the conditional flip to active.
     const [flip] = await db.batch(
       buildWaitingStartBatch(db, {
         accountId: turn.accountId,

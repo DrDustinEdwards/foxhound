@@ -4,19 +4,13 @@ import { RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
 import type { DeclineCodeView } from "./codes";
 
-/**
- * How long the fraud sequence runs, in days: its last step's offset, read from
- * the schedule rather than typed.
- */
+/** The fraud sequence's length in days, read from the schedule. */
 const FRAUD_SEQUENCE_DAYS = Math.round(
   Math.max(...RECOVERY_SCHEDULES.fraud.map((s) => s.offsetHours)) / 24,
 );
 
-// Shared, category-driven presentation for the /decline-codes surfaces. None of
-// this is per-code hand-authored: it derives entirely from the
-// classifyDecline()/isRetryable() outputs already carried on a DeclineCodeView
-// (app/lib/decline-codes/codes.ts), so the "how Foxhound recovers it" section
-// can never say something the recovery engine does not actually do.
+// Category-driven presentation, derived only from classifyDecline()/isRetryable(), so the public copy cannot say
+// anything the recovery engine does not do.
 
 export function categoryBadgeTone(category: DeclineCategory): BadgeTone {
   if (category === "fraud") return "failure";
@@ -26,7 +20,6 @@ export function categoryBadgeTone(category: DeclineCategory): BadgeTone {
   return "success"; // soft, network: both silently retryable
 }
 
-// The category's status badge, on the decline-codes hub and on each code's page.
 export const CATEGORY_STATUS_LABEL: Record<DeclineCategory, string> = {
   soft: "Retries automatically",
   network: "Retries automatically",

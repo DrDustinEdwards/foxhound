@@ -15,6 +15,7 @@ import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // An account charging in two currencies shows one line per currency, never a sum, on the live page,
 // a saved run, the history and the monthly email.
@@ -143,9 +144,7 @@ describe("audit money figures, one line per currency", () => {
     const made = createInMemoryDb();
     sqlite = made.sqlite;
     harness.db = made.db;
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, 1000)")
-      .run(ACCOUNT, ACCOUNT);
+    addAccount(sqlite, { id: ACCOUNT });
   });
 
   async function loadRun(id: string): Promise<AuditRunView> {

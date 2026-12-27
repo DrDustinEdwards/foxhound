@@ -16,18 +16,17 @@ import "capsomer/button.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part below reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
-// The /product spoke page built from Capsomer's parts: six sections in the 1100px column, headings set as the home page sets them. The three paid spokes render ProductPage; /audit composes its own from the same parts. Card padding and button heights are set through Capsomer's own variables (--pad-card, --cap-btn-h), not by CSS laid over its parts.
+// The /product spoke pages: the paid spokes render ProductPage; /audit composes its own from the same parts.
+// Card padding and button height come from Capsomer's variables (--pad-card, --cap-btn-h), not CSS over its parts.
 
 interface CTA {
   href: string;
   label: string;
 }
 
-/** The amber button of a hero or a price card, at the size every page's big button is. */
 function PrimaryLink({ cta }: { cta: CTA }) {
   return (
     <span className="fh-density" data-density="comfortable">
-      {/* The Stripe App Marketplace listing is another site. */}
       {cta.href.startsWith("https://") ? (
         <ButtonLink href={cta.href} away variant="primary" size="lg">
           {cta.label}
@@ -41,7 +40,6 @@ function PrimaryLink({ cta }: { cta: CTA }) {
   );
 }
 
-/** A section's name as its heading, as the home page sets one. */
 export function SectionHeading({ children }: { children: React.ReactNode }) {
   return <h2 className={`fh-mb-7 ${H2}`}>{children}</h2>;
 }
@@ -138,7 +136,6 @@ export function FeatureBlocks({ blocks }: { blocks: ProductFeatureBlock[] }) {
   );
 }
 
-/** The price beside what it includes. */
 function ProductPricing({
   price,
   priceLabel,
@@ -179,7 +176,7 @@ function ProductPricing({
   );
 }
 
-/** The per-product FAQ: one question open at a time. Capsomer's disclosure is a native details element, so sections sharing a name open one at a time with no script, and every answer is in the HTML (conventions-web.md 6). */
+/** Capsomer's disclosure is a native details element, so one question opens at a time with no script and every answer is in the HTML. */
 export function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
   return (
     <section className="fh-product-band-2">
@@ -216,7 +213,6 @@ export function ProductPage({
   cta: CTA;
 }) {
   return (
-    // Capsomer's amber family with Foxhound's neutrals, and the family's focus ring inside the page.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <ProductHero
         {...hero}
@@ -237,7 +233,7 @@ export function ProductPage({
   );
 }
 
-/** The free audit, the primary button on every spoke but Disputes. */
+/** The free audit's button. */
 export const AUDIT_CTA: CTA = { href: "/audit", label: "Free failed-payment audit" };
 
 /** The Stripe App Marketplace listing, the primary button on Recovery and Disputes: the app installs from there. */

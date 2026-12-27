@@ -2,8 +2,8 @@ import { inArray } from "drizzle-orm";
 
 import { cronRuns, type Db } from "~/db";
 
-// /help's Platform status panel. `cron_runs` (site-runtime's) keeps one row per cron: `last_ok_at` is the last
-// success, and the newer of `last_ok_at` and `last_failed_at` says whether the last run failed.
+// /help's Platform status panel. `cron_runs` keeps one row per cron; the newer of `last_ok_at` and
+// `last_failed_at` says whether the last run failed.
 
 export type CronDisplayStatus = "ok" | "stale" | "error" | "pending";
 
@@ -14,11 +14,8 @@ export interface CronStatusRow {
   lastSucceededAt: Date | null;
 }
 
-/** The crons that surface to a merchant, in page order, with the minutes of slack before each reads stale: 90 for
- *  the five-minute recovery-tick and winback-send, 1500 (25 hours) for the daily expiring-cards and intelligence.
- *  Operator-only crons (retention sweeps, cron-health, demo-reset, billing) stay hidden. There is no dispute cron
- *  (intake is webhook-driven via the money DO), so `intelligence`, the nightly run behind the Intelligence pages,
- *  takes that slot. */
+/** The crons a merchant sees, in page order, with minutes of slack before each reads stale. Operator-only crons stay
+ *  hidden. Disputes have no cron (webhook-driven), so `intelligence` takes that slot. */
 const VISIBLE_CRONS = {
   "recovery-tick": { label: "Recovery sequences", staleMinutes: 90 },
   "winback-send": { label: "Win-back sequences", staleMinutes: 90 },
@@ -27,8 +24,7 @@ const VISIBLE_CRONS = {
 } as const;
 type VisibleCron = keyof typeof VISIBLE_CRONS;
 
-/** `error` when the last run failed; no success yet is `pending`. A skipped run (disabled, not due, locked)
- *  records nothing, so a paused cron reads stale once it is, not failed. */
+/** A skipped run (disabled, not due, locked) records nothing, so a paused cron reads stale, not failed. */
 export function cronDisplayStatus(
   lastRunStatus: string | null,
   lastSucceededAt: Date | null,
@@ -41,7 +37,6 @@ export function cronDisplayStatus(
   return ageMinutes > VISIBLE_CRONS[cronName].staleMinutes ? "stale" : "ok";
 }
 
-/** One row per visible cron in VISIBLE_CRONS order, whatever the database returns. */
 export async function getVisibleCronStatus(db: Db, nowMs: number): Promise<CronStatusRow[]> {
   const rows = await db
     .select({ name: cronRuns.name, okAt: cronRuns.lastOkAt, failedAt: cronRuns.lastFailedAt })

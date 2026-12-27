@@ -1,4 +1,4 @@
-/* The merchant app's audit dashboard and disputes pages. In the site layer (app.css), after app-console.css. Loaded by the app shell. */
+/* Audit dashboard and disputes pages. In the site layer (app.css), after app-console.css. */
 @layer site {
   .fh-auditd-delta {
     display: inline-flex;

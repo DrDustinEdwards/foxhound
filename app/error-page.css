@@ -1,15 +1,11 @@
-/* The 404, 410 and error page (Capsomer's ErrorPage in app/root.tsx; the bar, footer and words in app/components/error-view.tsx) on the amber family, in Foxhound's neutrals. Capsomer's tokens and the amber family go into the lowest layer, capbase, here alone (the site header reads this copy), so Foxhound's own tokens keep winning elsewhere. The page wraps itself in .fh-cap with data-family="amber" (app.css), so only the accents are amber. This file reaches every page, since root.tsx imports the view; nothing here changes a page that draws no .cap-btn, .cap-empty or .fh-error-page. */
+/* The 404, 410 and error pages. Capsomer's tokens and amber family go into the lowest layer, capbase, so Foxhound's own tokens keep winning. This file reaches every page (root.tsx imports the view), so nothing here may change a page with no .cap-btn, .cap-empty or .fh-error-page. */
 @import "capsomer/tokens.css" layer(capbase);
 @import "capsomer/family-amber.css" layer(capbase);
 @import "capsomer/button.css";
 @import "capsomer/empty.css";
 @import "capsomer/error-page.css";
 
-/* The bar, in the site header's band colors (app.css, .fh-cap
-   .cap-site-header): Foxhound's chrome, its line, and the header's wordmark in
-   chrome text. Its home link is not a Capsomer component, so it keeps
-   the global ring (capsomer/focus.css), in the band's amber, the one the site header's ring uses on
-   the same chrome. */
+/* The bar takes the header's band colors. Its home link is no Capsomer component, so the global ring takes the band's amber here. */
 .fh-error-page .fh-error-bar {
   --ring: var(--header-brand);
   --header-fg: var(--chrome-text);

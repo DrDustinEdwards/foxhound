@@ -28,17 +28,15 @@ import "capsomer/panel.css";
 import "capsomer/chips.css";
 import "capsomer/status.css";
 import "capsomer/button.css";
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the
-// chips, the badges, the button and the focus ring read. The site header loads
-// the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/features";
 import "~/features.css";
 
-// /features. Content is lib/marketing/features-content.ts: each entry a capability Foxhound ships, every number read from the engine. The filter is Capsomer's chips, each card Capsomer's panel, each product tag a Capsomer badge.
+// /features. Content is lib/marketing/features-content.ts: only shipped capabilities, every number read from the engine.
 
-// Inline examples, keyed by section id. The automation timeline reads RECOVERY_SCHEDULES and the badges read healthScoreBand; the sentence states the same bands, from the same constants.
+// Keyed by section id. The sentence and badges read the same band constants.
 function SectionInlineExample({ id }: { id: string }) {
   if (id === "automation") {
     return (
@@ -73,7 +71,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { siteUrl: siteUrl(env), facts: await readFeatureFacts() };
 }
 
-/** How many features each product has, for the filter's screen reader line. */
+/** For the filter's screen reader line. */
 function productCounts(features: { product: string }[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const f of features) counts[f.product] = (counts[f.product] ?? 0) + 1;
@@ -88,7 +86,6 @@ export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
   const shown = filter === "All" ? all.length : all.filter((f) => f.product === filter).length;
 
   return (
-    // Capsomer's amber family with Foxhound's neutrals.
     <div className="fh-cap fh-features" data-cap-site="foxhound" data-family="amber">
       <style>{FEATURE_FILTER_CSS}</style>
       <MarketingPageHeader title="Features" />
@@ -96,7 +93,7 @@ export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
       <div className="fh-mk-body fh-mk-body-wide">
         <div
           data-feature-filter={filter}
-          // On a page that does not hydrate, the feature-filter island (islands/feature-filter.ts) moves it.
+          // For a page that does not hydrate (islands/feature-filter.ts).
           data-island="feature-filter"
           data-props={JSON.stringify({ total: all.length, counts: productCounts(all) })}
         >
@@ -117,14 +114,13 @@ export default function FeaturesPage({ loaderData }: Route.ComponentProps) {
               />
             </aside>
 
-            {/* The layout renders the one main landmark, so this is a plain div. */}
+            {/* The layout renders the one main landmark. */}
             <div className="fh-features-block-4">
               {sections.map((s) => (
                 <section key={s.id} id={s.id} className="fh-features-band">
                   <h2 className={`fh-mb-6 ${H2}`}>{s.title}</h2>
                   <SectionInlineExample id={s.id} />
-                  {/* Capsomer's feature cards; data-product is what
-                      FEATURE_FILTER_CSS reads to hide a card. */}
+                  {/* FEATURE_FILTER_CSS hides cards by data-product. */}
                   <FeatureGrid
                     items={s.features.map((f) => ({
                       id: f.name,

@@ -34,7 +34,7 @@ import type { Route } from "./+types/index";
 import "~/reference.css";
 import "~/site-header.css";
 
-// The decline-code reference library hub. Cards are grouped by classification category in CATEGORY_ORDER, because the category is what decides recovery behavior (app/lib/recovery/decline.ts).
+// Grouped by category because the category decides recovery behavior (app/lib/recovery/decline.ts).
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
@@ -83,8 +83,6 @@ export default function DeclineCodesIndex() {
         subtext="Search by the Stripe code or a phrase. Each group shows what Foxhound does with that kind of decline."
       />
 
-      {/* Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
-          the cards' accent edge and the focus ring read the family. */}
       <div
         className="fh-mk-body fh-mk-body-wide fh-cap"
         data-cap-site="foxhound"

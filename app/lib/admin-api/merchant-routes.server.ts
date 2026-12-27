@@ -77,11 +77,7 @@ export const MERCHANT_ROUTES: ApiRoute[] = [
     handler: async ({ db, params }) => ({ merchant: await merchantForAgent(db, params[0]) }),
   },
   {
-    // View as merchant for an agent: one of the merchant MCP's own read tools, run
-    // for the named account, so an admin sees exactly the answer the merchant's
-    // agent would get (the same picks, masking and pagination). Allowlisted by
-    // the registry's own scope: a write tool cannot be named, and a new read
-    // tool is covered.
+    // View as merchant for an agent: one of the merchant MCP's own read tools run for the named account, so an admin sees what the merchant's agent would. Allowlisted by the registry's scope, so a write tool cannot be named.
     method: "POST",
     pattern: "/merchants/:id/view",
     handler: async ({ db, env, caller, params, body, now }) => {

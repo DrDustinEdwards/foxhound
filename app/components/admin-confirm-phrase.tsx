@@ -1,5 +1,4 @@
-// The admin's type-to-confirm form body (the brake and staged changes): the
-// phrase in a Capsomer Field's label, then the submit button.
+// The admin's type-to-confirm form body, for the brake and staged changes.
 
 import type { ReactNode } from "react";
 import { Field } from "capsomer/react/field";
@@ -11,7 +10,6 @@ export function ConfirmPhraseField({
 }: {
   phrase: string;
   help?: ReactNode;
-  /** The submit button. */
   children: ReactNode;
 }) {
   return (

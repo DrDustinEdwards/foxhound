@@ -3,9 +3,7 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { alertHistory, alerts } from "~/db";
 
-// The alert writers: plain account-state writes, not money writes (an alert gates no billing, claims
-// no webhook and records no outcome). The alert id arrives from a client-POSTed form, so every
-// statement pins account_id too: a foreign id matches zero rows.
+// Account-state writes, not money writes. The alert id is client-POSTed, so every statement pins account_id too.
 
 interface CreateAlertInput {
   id: string;
@@ -16,7 +14,7 @@ interface CreateAlertInput {
   channel: string;
 }
 
-/** The insert, unexecuted. The caller mints the id, to report it back. */
+/** The caller mints the id, to report it back. */
 export function buildAlertInsert(db: Db, accountId: string, input: CreateAlertInput, now: Date) {
   return db.insert(alerts).values({
     id: input.id,
@@ -31,10 +29,7 @@ export function buildAlertInsert(db: Db, accountId: string, input: CreateAlertIn
   });
 }
 
-/**
- * Enable or disable one alert. A disabled alert stays on the list and stops firing;
- * `evaluateAlerts` filters on `enabled`.
- */
+/** A disabled alert stays listed; `evaluateAlerts` filters on `enabled`. */
 export function buildAlertEnabledUpdate(
   db: Db,
   accountId: string,
@@ -47,17 +42,13 @@ export function buildAlertEnabledUpdate(
     .where(and(eq(alerts.id, alertId), eq(alerts.accountId, accountId)));
 }
 
-/**
- * Delete one alert. `alert_history.alert_id` REFERENCES `alerts.id`, so the firing rows must go
- * first or the delete violates the foreign key.
- */
+/** `alert_history.alert_id` REFERENCES `alerts.id`, so history rows are deleted first. */
 export function buildAlertHistoryDelete(db: Db, accountId: string, alertId: string) {
   return db
     .delete(alertHistory)
     .where(and(eq(alertHistory.alertId, alertId), eq(alertHistory.accountId, accountId)));
 }
 
-/** The alert row itself. */
 export function buildAlertDelete(db: Db, accountId: string, alertId: string) {
   return db.delete(alerts).where(and(eq(alerts.id, alertId), eq(alerts.accountId, accountId)));
 }

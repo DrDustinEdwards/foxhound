@@ -8,11 +8,9 @@ import { linkKeys } from "~/lib/http/signed-token";
 
 import type { McpToolContext } from "./registry";
 
-// Confirmation step for a destructive tool call. A call that would overwrite settings or delete an alert does nothing the
-// first time: it answers what it would change and a `confirm` code, and the agent shows that to the merchant and calls
-// again with the same arguments and the code. The code is tied to that exact action (account, key, tool, arguments),
-// signed with the link keys by site-runtime ./confirm-token, good for ten minutes, so a code cannot approve another change
-// and any changed argument needs a new one. Stateless: nothing is stored. It is not proof the merchant read it.
+// A destructive call does nothing the first time: it answers what it would change and a `confirm` code to show the
+// merchant. The code is signed, tied to that exact action (account, key, tool, arguments) and short-lived.
+// Stateless. It is not proof the merchant read it.
 
 export const CONFIRM_ARGUMENT = "confirm";
 
@@ -29,8 +27,7 @@ function bound(ctx: McpToolContext, tool: string, args: Record<string, unknown>)
   return { k: "mcp-confirm", a: ctx.accountId, key: ctx.trace.apiKeyId, tool, args: rest };
 }
 
-/** Null when `args` carries a good code for exactly this call, so the write may run; otherwise the answer to send instead,
- *  with a fresh code. A present but wrong or expired code says so. */
+/** Null when `args` carries a good code for exactly this call; otherwise the answer to send, with a fresh code. */
 export async function confirmationNeeded(
   ctx: McpToolContext,
   tool: string,

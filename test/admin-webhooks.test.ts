@@ -1,15 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { webhookEvents } from "~/db";
 import { listWebhookEvents } from "~/lib/admin/webhooks.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-
-const harness = vi.hoisted(() => ({ db: null as unknown }));
-vi.mock("~/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/db")>()),
-  getDb: () => harness.db,
-}));
 
 const NOW = Date.now();
 const MIN = 60 * 1000;

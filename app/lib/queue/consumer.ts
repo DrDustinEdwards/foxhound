@@ -3,12 +3,7 @@ import { getDb } from "~/db";
 import { recordEmailEvent } from "~/lib/email/events";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// Single queue-consumer entry, dispatched by queue name:
-//   foxhound-email-events -> bounce/complaint events into the suppression list
-//   foxhound-audit        -> one account's monthly audit per message, or one
-//                            anonymous audit's delayed Stripe grant revoke
-// Each queue's own retry ceiling (its consumer in cloudflare.config.ts) handles repeated
-// failures. Wired into the worker entry's `queue` handler.
+// The one queue consumer, dispatched by queue name. Each queue's retry ceiling is in cloudflare.config.ts.
 export async function handleQueueBatch(batch: MessageBatch<unknown>, env: Env): Promise<void> {
   if (batch.queue === EMAIL_EVENTS_QUEUE_NAME) {
     for (const message of batch.messages) {
@@ -27,13 +22,9 @@ export async function handleQueueBatch(batch: MessageBatch<unknown>, env: Env): 
   }
 
   if (batch.queue === AUDIT_QUEUE_NAME) {
-    // Imported here, not at the top: the audit graph (Stripe, the model client, the engine) stays
-    // off the email arms and off fetch(), which imports this module statically. One message per
-    // invocation by consumer config; the loop still treats each message on its own, so one failure
-    // never decides another.
+    // Imported here to keep the audit graph off the email queue and off fetch(), which imports this module.
     const { processMonthlyAuditMessage } = await import("~/lib/audit/monthly.server");
-    // The same queue carries the anonymous audit's delayed grant revoke
-    // (app/lib/audit/grant-revoke.server.ts), told apart by its `kind`.
+    // The same queue carries the anonymous audit's delayed Stripe grant revoke, told apart by its `kind`.
     const { parseAuditGrantRevokeMessage, processAuditGrantRevokeMessage } =
       await import("~/lib/audit/grant-revoke.server");
     for (const message of batch.messages) {
@@ -47,7 +38,7 @@ export async function handleQueueBatch(batch: MessageBatch<unknown>, env: Env): 
     return;
   }
 
-  // Unknown queue: ack so nothing wedges. Specific consumers are added by name.
+  // Unknown queue: ack so nothing wedges.
   for (const message of batch.messages) {
     message.ack();
   }

@@ -1,7 +1,8 @@
 import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createInMemoryDb } from "./helpers/inmemory-db";
+import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // The real route action: a failed dispatch must not claim the event (the claim rides the same atomic money batch as the status update).
 
@@ -11,10 +12,9 @@ const RECEIVED_AT = new Date("2026-08-01T05:00:00.000Z");
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  sqlite: null as unknown,
+  writer: null as unknown,
   event: null as unknown,
   signatureValid: true,
-  failNextCommit: false,
   finalize: vi.fn(
     async (_env: Env, _input: unknown) => ({ ok: true }) as { ok: boolean; error?: string },
   ),
@@ -28,29 +28,6 @@ vi.mock("~/lib/billing/platform-customer", async (importOriginal) => ({
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
-}));
-
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { build: (db: unknown) => unknown[] },
-  ): Promise<{ applied: boolean }> => {
-    const sqlite = harness.sqlite as { exec: (s: string) => void };
-    const batch = write.build(harness.db);
-    // The whole batch commits atomically or not at all, like the money DO.
-    sqlite.exec("BEGIN");
-    try {
-      for (const stmt of batch) await (stmt as Promise<unknown>);
-      if (harness.failNextCommit) throw new Error("d1 batch failed");
-      sqlite.exec("COMMIT");
-      return { applied: true };
-    } catch (err) {
-      sqlite.exec("ROLLBACK");
-      // A UNIQUE violation is the replay case: an idempotent no-op, not an error.
-      if (String(err).includes("UNIQUE")) return { applied: false };
-      throw err;
-    }
-  },
 }));
 
 vi.mock("~/lib/stripe/client", () => ({
@@ -96,7 +73,10 @@ function invoicePaidEvent(
 
 /** Drive the real route action with a POST and a stubbed request context. */
 function post(): Promise<Response> {
-  const env = { STRIPE_PLATFORM_WEBHOOK_SECRET: "whsec_test" } as unknown as Env;
+  const env = {
+    STRIPE_PLATFORM_WEBHOOK_SECRET: "whsec_test",
+    MONEY_WRITER: harness.writer,
+  } as unknown as Env;
   const context = {
     get: (key: unknown) => {
       if (key !== cloudflareContext) throw new Error("unexpected context key");
@@ -114,13 +94,8 @@ function post(): Promise<Response> {
 async function seed(stripeInvoiceId: string | null = null) {
   const { sqlite, db } = createInMemoryDb();
   harness.db = db;
-  harness.sqlite = sqlite;
-  await db.insert(schema.accounts).values({
-    id: ACCOUNT_ID,
-    name: "Platform Co",
-    platformStripeCustomerId: PLATFORM_CUSTOMER,
-    createdAt: RECEIVED_AT,
-  });
+  harness.writer = inMemoryMoneyWriter(() => sqlite).binding;
+  addAccount(sqlite, { id: ACCOUNT_ID, platformStripeCustomerId: PLATFORM_CUSTOMER });
   await db.insert(schema.billingInvoices).values({
     id: BILLING_INVOICE_ID,
     accountId: ACCOUNT_ID,
@@ -133,26 +108,28 @@ async function seed(stripeInvoiceId: string | null = null) {
     idempotencyKey: "billing:acc_platform:usd:2026-07",
     createdAt: RECEIVED_AT,
   });
-  return db;
+  return { db, sqlite };
 }
 
 beforeEach(() => {
   harness.signatureValid = true;
-  harness.failNextCommit = false;
 });
 
 describe("platform webhook: a dispatch failure must not claim the event", () => {
   it("returns 5xx and commits no claim when the batch fails, then the redelivery applies exactly once", async () => {
-    const db = await seed();
+    const { db, sqlite } = await seed();
     harness.event = invoicePaidEvent("evt_lost_paid", BILLING_INVOICE_ID);
 
-    harness.failNextCommit = true;
+    // The batch's invoice update fails, so the whole write rolls back.
+    sqlite.exec(
+      "CREATE TRIGGER fail_write BEFORE UPDATE ON billing_invoices BEGIN SELECT RAISE(ABORT, 'd1 batch failed'); END",
+    );
     expect((await post()).status).toBe(500);
     expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
     expect((await db.select().from(schema.billingInvoices))[0].status).toBe("finalized");
 
     // Stripe redelivers the same event id.
-    harness.failNextCommit = false;
+    sqlite.exec("DROP TRIGGER fail_write");
     const retry = await post();
     expect(retry.status).toBe(200);
     expect(await retry.json()).toEqual({ received: true, outcome: "applied" });
@@ -172,7 +149,7 @@ describe("platform webhook: a dispatch failure must not claim the event", () => 
 
 describe("platform webhook: out-of-order delivery", () => {
   it("a late invoice.finalized never moves a paid invoice back, and paid does not stamp finalizedAt", async () => {
-    const db = await seed();
+    const { db } = await seed();
     harness.event = invoicePaidEvent("evt_paid", BILLING_INVOICE_ID);
     expect(await (await post()).json()).toEqual({ received: true, outcome: "applied" });
 
@@ -206,7 +183,7 @@ describe("platform webhook: disputes held by an overdue bill", () => {
 
 describe("platform webhook: events with nothing to apply", () => {
   it("claims and ignores an event whose billing_invoice_id matches no row", async () => {
-    const db = await seed();
+    const { db } = await seed();
     harness.event = invoicePaidEvent("evt_unknown_row", "binv_does_not_exist");
 
     const res = await post();
@@ -220,7 +197,7 @@ describe("platform webhook: only our own invoice for that row is applied", () =>
   // A merchant can read their billing_invoices id and put it in the metadata
   // of an invoice in their own Stripe account. None of these may mark the fee paid.
   it("ignores a connected account's event and leaves no claim for the connected endpoint to trip on", async () => {
-    const db = await seed();
+    const { db } = await seed();
     harness.event = invoicePaidEvent("evt_connected", BILLING_INVOICE_ID, "invoice.paid", {
       account: "acct_merchant",
     });
@@ -232,7 +209,7 @@ describe("platform webhook: only our own invoice for that row is applied", () =>
   });
 
   it("ignores an invoice billed to a customer other than the account's platform customer", async () => {
-    const db = await seed();
+    const { db } = await seed();
     harness.event = invoicePaidEvent("evt_other_customer", BILLING_INVOICE_ID, "invoice.paid", {
       customer: "cus_someone_else",
     });
@@ -242,7 +219,7 @@ describe("platform webhook: only our own invoice for that row is applied", () =>
   });
 
   it("ignores a different Stripe invoice than the one the row names, and never repoints the row", async () => {
-    const db = await seed("in_platform_1");
+    const { db } = await seed("in_platform_1");
     harness.event = invoicePaidEvent("evt_other_invoice", BILLING_INVOICE_ID, "invoice.paid", {
       invoiceId: "in_forged",
     });
@@ -255,7 +232,7 @@ describe("platform webhook: only our own invoice for that row is applied", () =>
 
 describe("platform webhook: signature", () => {
   it("still rejects a bad signature with a 400, before any claim", async () => {
-    const db = await seed();
+    const { db } = await seed();
     harness.event = invoicePaidEvent("evt_bad_sig", BILLING_INVOICE_ID);
     harness.signatureValid = false;
 
@@ -276,7 +253,7 @@ describe("platform webhook: a completed card setup", () => {
   beforeEach(() => harness.finalize.mockClear());
 
   it("sets the default card from the webhook, so a dropped browser return loses nothing", async () => {
-    const db = await seed();
+    const { db } = await seed();
     harness.event = setupEvent(PLATFORM_CUSTOMER);
 
     const res = await post();
@@ -290,7 +267,7 @@ describe("platform webhook: a completed card setup", () => {
   });
 
   it("answers 500 and claims nothing when the default cannot be set", async () => {
-    const db = await seed();
+    const { db } = await seed();
     harness.event = setupEvent(PLATFORM_CUSTOMER);
     harness.finalize.mockResolvedValueOnce({ ok: false, error: "stripe down" });
 

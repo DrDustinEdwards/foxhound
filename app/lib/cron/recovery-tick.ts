@@ -37,49 +37,43 @@ interface TickTally {
   emails: number;
   recovered: number;
   skipped: number;
-  /** Steps skipped because their account stopped being eligible DURING this run (almost always the brake); apart from `skipped` and `failed`. */
+  /** Account stopped being eligible during this run (almost always the brake). */
   skippedIneligible: number;
-  /** Retry steps held because Stripe has charges off on their connection. */
   heldChargesDisabled: number;
   failed: number;
   exhausted: number;
   backlog: boolean;
-  /** The tick was disabled mid-run and stopped early. */
   halted: boolean;
 }
 
-/** How many failing step ids the run message names before it truncates; the count of the rest is always appended. */
+/** Failing step ids named in the run message before truncating. */
 export const FAILED_STEP_IDS_IN_MESSAGE = 5;
 
-/** Injectable seams for runRecoveryTick. Defaults are the real query and executors. */
+/** Injectable seams; defaults are the real ones. */
 export interface RecoveryTickDeps {
   query: (env: Env, now: Date) => Promise<DueStepRow[]>;
   runRetry: (env: Env, ctx: RetryStepContext) => Promise<{ recovered: boolean }>;
   runEmail: (env: Env, ctx: EmailStepContext) => Promise<{ coveredStepIds?: readonly string[] }>;
-  /** Whether this email step is not sent this tick. Default: the one-time payment check, which writes whenever it
-   *  answers true, so a held step is never selected unchanged again. */
+  /** Default: the pre-email Stripe check, which writes whenever it answers true. */
   holdEmail: (env: Env, row: DueStepRow, now: Date) => Promise<boolean>;
-  /** Find and flip sequences that have run out. Default: the real sweep. */
+  /** Flip sequences that have run out. */
   flipExhausted: (env: Env, now: Date) => Promise<ClaimedSequence[]>;
-  /** Start the waiting one-time payments whose recipient is free. Default: the real sweep (one-time-waiting.ts). */
+  /** Start waiting one-time payments whose recipient is free. */
   startWaiting: (env: Env, now: Date) => Promise<number>;
-  /** Keep sequences waiting on an unpaid Foxhound bill at their start. Default: the real sweep (due-steps.ts). */
+  /** Keep sequences held by an unpaid Foxhound bill at their start. */
   postponeHeld: (env: Env, now: Date) => Promise<void>;
-  /** Record one failed attempt on a retry step with no usable connection; the terminal result once grace runs out, else null. */
+  /** One failed attempt on a retry step with no connection; the terminal result once grace runs out, else null. */
   recordMissingToken: (
     env: Env,
     step: { stepId: string; attemptCount: number },
     now: Date,
   ) => Promise<string | null>;
-  /** Re-read the enabled flag + account eligibility before each step. */
   checkGuards: (env: Env, accountId: string) => Promise<TickGuards>;
-  /** The customer's lost or open dispute with the account, if any. */
   stoppingDispute: (
     env: Env,
     accountId: string,
     stripeCustomerId: string,
   ) => Promise<StoppingDispute | null>;
-  /** Stamp the step terminal and record the suppression. */
   suppressRetry: (
     env: Env,
     row: Pick<DueStepRow, "stepId" | "stepType" | "accountId" | "attemptCount"> & {
@@ -99,8 +93,8 @@ const GUARDED_RETRY_IO: GuardedRetryIo = {
 };
 
 /**
- * One retry step through the per-step guards, used by the tick and by a new card's charge (new-card.ts) so the two
- * cannot drift apart. "no_connection" and "charges_off" leave the step pending for the caller; the rest is terminal.
+ * Shared by the tick and a new card's charge (new-card.ts) so they cannot drift. "no_connection" and "charges_off"
+ * leave the step pending; the rest is terminal.
  */
 export async function runGuardedRetry(
   env: Env,
@@ -109,8 +103,8 @@ export async function runGuardedRetry(
   io: GuardedRetryIo = GUARDED_RETRY_IO,
 ): Promise<"no_connection" | "charges_off" | "disputed" | { recovered: boolean }> {
   const off = recoveryOff(row);
-  // Charges are off on this connection (account.updated): a charge would fail and burn the step. With the switch off
-  // too it is ended instead, or turning the switch on later would charge an old invoice.
+  // Charges are off on this connection: a charge would burn the step. With the switch off too it is ended instead, or
+  // turning it on later would charge an old invoice.
   if (row.chargesEnabled === false && !off) return "charges_off";
   const ctx = toRetryContext(row);
   if (!ctx) return "no_connection";
@@ -129,7 +123,7 @@ export interface ClaimedSequence {
   accountId: string;
 }
 
-/** Flip every exhausted sequence to failed_unrecovered, AFTER the step loop so one whose last step just ran is caught this tick. */
+/** Runs AFTER the step loop, so a sequence whose last step just ran is caught this tick. */
 export async function flipExhaustedSequences(env: Env, now: Date): Promise<ClaimedSequence[]> {
   const ids = await queryExhaustedSequences(env, RECOVERY_TICK_LIMIT);
   if (ids.length === 0) return [];
@@ -139,7 +133,7 @@ export async function flipExhaustedSequences(env: Env, now: Date): Promise<Claim
   return readClaimedSequences(db, ids, now);
 }
 
-/** WHICH ids the flip actually took, not which it considered. */
+/** The ids the flip actually took. */
 function readClaimedSequences(db: Db, ids: string[], now: Date): Promise<ClaimedSequence[]> {
   return db
     .select({ failedPaymentId: failedPayments.id, accountId: failedPayments.accountId })
@@ -153,11 +147,11 @@ function readClaimedSequences(db: Db, ids: string[], now: Date): Promise<Claimed
     );
 }
 
-/** Run one recovery tick: the earliest due step per payment through its executor, per-step failures isolated. */
+/** The earliest due step per payment, failures isolated per step. */
 export async function runRecoveryTick(
   env: Env,
   deps: Partial<RecoveryTickDeps> = {},
-  /** The cron run stamped onto every email_sends row; null for a non-cron caller. */
+  /** Stamped onto email_sends; null for a non-cron caller. */
   cronRunId: string | null = null,
 ): Promise<CronJobResult> {
   const query = deps.query ?? queryDueRecoverySteps;
@@ -190,7 +184,7 @@ export async function runRecoveryTick(
     backlog: due.length >= RECOVERY_TICK_LIMIT,
     halted: false,
   };
-  // Kept so the run's message can NAME the steps that threw.
+  // So the run message can name the steps that threw.
   const failedSteps: {
     stepId: string;
     failedPaymentId: string;
@@ -210,7 +204,7 @@ export async function runRecoveryTick(
     // Per step, so the brake or a disabled tick stops this run.
     const guards = await checkGuards(env, row.accountId);
     if (!guards.tickEnabled) {
-      // The remaining steps stay untouched; the next enabled tick re-selects them.
+      // The next enabled tick re-selects the rest.
       tally.halted = true;
       break;
     }
@@ -228,7 +222,7 @@ export async function runRecoveryTick(
           continue;
         }
         if (result === "no_connection") {
-          // No connected token: bounded grace, not pending forever and not killed outright (a brief reconnect keeps the retry).
+          // Bounded grace, so a brief reconnect keeps the retry.
           await recordMissingToken(
             env,
             { stepId: row.stepId, attemptCount: row.attemptCount },
@@ -255,7 +249,7 @@ export async function runRecoveryTick(
         tally.skipped += 1; // unknown step type (e.g. the card_update signal row)
       }
     } catch (err) {
-      // Isolate: one step's failure never halts the sweep for the others.
+      // One step's failure never halts the others.
       tally.failed += 1;
       failedSteps.push({
         stepId: row.stepId,
@@ -268,16 +262,16 @@ export async function runRecoveryTick(
     }
   }
 
-  // Isolated like a step failure but noted in the run message, not counted in `failed`.
+  // Sweep failures are noted in the message, not counted in `failed`.
   let sweepNote = "";
   if (tally.halted) {
-    // Disabled mid-run means no further writes, so the sweep is skipped and reported.
+    // Disabled mid-run means no further writes.
     sweepNote = ", exhausted-sweep skipped (halted)";
   } else {
     try {
       const claimed = await flipExhausted(env, now);
       tally.exhausted = claimed.length;
-      // After the terminal claim commits, for the sequences this tick claimed. Never throws: a mail failure must not unwind it.
+      // After the claim commits. Never throws: a mail failure must not unwind it.
       for (const sequence of claimed) {
         await sendSequenceCompleteNotification(env, sequence);
       }
@@ -285,7 +279,7 @@ export async function runRecoveryTick(
       sweepNote = ", exhausted-sweep FAILED";
       console.error("exhausted-sequence sweep failed:", errorMessage(err));
     }
-    // After the exhausted sweep, so a sequence that ran out this tick frees its customer for the next payment now.
+    // After the exhausted sweep, which may have just freed a customer.
     try {
       const started = await startWaiting(env, now);
       if (started > 0) sweepNote += `, ${started} waiting started`;

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { addAccount } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 interface SentMessage {
@@ -69,17 +70,8 @@ beforeEach(() => {
       )
       .run(id, email, email);
   }
-  // Live sends are off, the default: an invite must not depend on them.
-  for (const [id, name] of [
-    [ACCOUNT, "Acme"],
-    [OTHER, "Other"],
-  ]) {
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES (?, ?, 1000, 0)",
-      )
-      .run(id, name);
-  }
+  addAccount(sqlite, { id: ACCOUNT });
+  addAccount(sqlite, { id: OTHER, name: "Other" });
   seedMember("m_owner", ACCOUNT, OWNER, "owner", "active");
 });
 

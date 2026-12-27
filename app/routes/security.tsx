@@ -48,7 +48,10 @@ const SECTIONS: LegalSection[] = [
           The free audit and the Foxhound Stripe App each ask Stripe for {STRIPE_AUDIT_SCOPE}{" "}
           access. Stripe offers platforms no read-only access.
         </p>
-        <p>The free audit only reads. It disconnects itself after {AUDIT_GRANT_MINUTES} minutes.</p>
+        <p>
+          The free audit only reads. It disconnects itself after {AUDIT_GRANT_MINUTES} minutes
+          unless you connect a Foxhound account.
+        </p>
         <p>The Stripe App writes for these things and no others.</p>
         <ul>
           {STRIPE_WRITE_LIST.map((write) => (
@@ -213,7 +216,7 @@ export default function SecurityPage() {
     <LegalBody>
       <LegalDoc
         title="Security"
-        updated="2026-11-11"
+        updated="2026-12-27"
         intro={
           <>
             <dl className="fh-facts">
@@ -227,7 +230,9 @@ export default function SecurityPage() {
               </div>
               <div>
                 <dt>Free Audit Access</dt>
-                <dd>Ends after {AUDIT_GRANT_MINUTES} minutes</dd>
+                <dd>
+                  Ends after {AUDIT_GRANT_MINUTES} minutes, unless you connect a Foxhound account
+                </dd>
               </div>
               <div>
                 <dt>Dispute Files</dt>

@@ -5,7 +5,7 @@ import type { Db } from "~/db";
 
 import { readAuditSettings, type LookbackOption } from "./audit-settings";
 
-/** The audit settings for one account, through readAuditSettings so NULL resolves one way. */
+/** Through readAuditSettings, so NULL resolves one way. */
 export async function readAccountAuditSettings(
   db: Db,
   accountId: string,

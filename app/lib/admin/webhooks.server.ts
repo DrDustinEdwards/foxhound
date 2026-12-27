@@ -43,10 +43,8 @@ export async function listWebhookEvents(
 ): Promise<WebhookEventPage> {
   const conditions: SQL[] = [];
   if (filters.type) {
-    // Drizzle's like, never a hand-written clause (CLAUDE.md, "Drizzle only").
-    // SQLite's LIKE ignores ASCII case, which covers Stripe's event types. A
-    // "%" or "_" typed into the field acts as LIKE's wildcard and only widens
-    // the match, which is harmless on a read-only admin list.
+    // SQLite's LIKE ignores ASCII case, which covers Stripe's event types. A "%" or "_" typed into
+    // the field only widens the match, harmless on a read-only admin list.
     conditions.push(like(webhookEvents.eventType, `%${filters.type}%`));
   }
   if (filters.errorsOnly) conditions.push(isNotNull(webhookEvents.errorMessage));

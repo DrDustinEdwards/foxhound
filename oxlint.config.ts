@@ -5,7 +5,7 @@ export default defineConfig({
   extends: [base, react],
   ignorePatterns: [
     ...ignorePatterns,
-    // StrykerJS's sandbox and output (stryker.config.mjs): an interrupted run leaves an instrumented copy of the repo.
+    // StrykerJS's sandbox: an interrupted run leaves an instrumented copy of the repo.
     ".stryker-tmp/",
     "reports/",
   ],

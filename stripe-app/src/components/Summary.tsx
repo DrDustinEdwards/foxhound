@@ -5,7 +5,7 @@ import { accountPage, fetchSummary } from "../lib/foxhound";
 import { Fetched } from "./Fetched";
 import { Figure, formatAmounts, plural } from "./figures";
 
-/** The linked account's headline figures, fetched once per caller: the numbers Foxhound's console shows. */
+/** The numbers Foxhound's console shows. */
 export function Summary({
   context,
   accountId,

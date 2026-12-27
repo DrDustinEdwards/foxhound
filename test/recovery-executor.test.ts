@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 
 import { buildEngagementUrls } from "~/lib/engine/engagement-urls";
+import { SEND_MAX_ATTEMPTS } from "~/lib/constants";
 import { executeEmailStep, type EmailStepContext } from "~/lib/engine/execute-step";
 import {
   executeRetryStep,
@@ -88,11 +89,11 @@ describe("retry executor: live charge seam", () => {
 describe("retry executor: orchestration + exactly-once", () => {
   it("calls the reconciliation seam only when the charge lands", async () => {
     const recorded: RetryReconciliationInput[] = [];
-    let persisted = 0;
+    const patches: unknown[] = [];
     const res = await executeRetryStep({} as Env, retryCtx(), {
       payInvoice: async () => ({ invoiceStatus: "paid" }),
-      persistPatch: async () => {
-        persisted += 1;
+      persistPatch: async (_env, _id, patch) => {
+        patches.push(patch);
         return true;
       },
       reconcileRecovery: async (_env, input) => {
@@ -106,7 +107,7 @@ describe("retry executor: orchestration + exactly-once", () => {
       recovered: true,
       retryResult: "retry_succeeded",
     });
-    expect(persisted).toBe(1);
+    expect(patches).toMatchObject([{ result: "retry_succeeded", executedAt: expect.any(Date) }]);
     expect(recorded).toHaveLength(1);
     expect(recorded[0].stepId).toBe("step_r");
     expect(recorded[0].failedPaymentId).toBe("fp_1");
@@ -132,7 +133,6 @@ describe("email executor: tracking wires a click to attribution", () => {
     const urls = await buildEngagementUrls(env, emailCtx(), "https://foxhound.example");
     expect(urls.clickTrackedUpdateUrl).toContain("/e/c/");
     expect(urls.openUrl).toContain("/e/o/");
-    // The click token carries this step and redirects to the hosted card-update page.
     const clickToken = urls.clickTrackedUpdateUrl.split("/e/c/")[1];
     const payload = await verifyEngagementToken(env, clickToken);
     expect(payload?.kind).toBe("click");
@@ -145,7 +145,7 @@ describe("email executor: tracking wires a click to attribution", () => {
 
 describe("email executor: orchestration + failure isolation", () => {
   it("a cached-content send marks the step sent and persists once", async () => {
-    let persistedResult: string | null = "unset";
+    const patches: unknown[] = [];
     const { clickTrackedUpdateUrl } = await buildEngagementUrls(
       env,
       emailCtx(),
@@ -163,7 +163,7 @@ describe("email executor: orchestration + failure isolation", () => {
           retryable: false,
         }),
         persistPatch: async (_env, _id, patch) => {
-          persistedResult = patch.result;
+          patches.push(patch);
         },
       },
     );
@@ -176,25 +176,26 @@ describe("email executor: orchestration + failure isolation", () => {
       suppressed: false,
       coveredStepIds: [],
     });
-    expect(persistedResult).toBe("email_sent");
+    expect(patches).toMatchObject([
+      { result: "email_sent", executedAt: expect.any(Date), nextRetryAt: null, attemptCount: 1 },
+    ]);
   });
 
-  it("a send failure is isolated as a transient backoff, never thrown", async () => {
-    let patchResult: string | null = "unset";
-    let nextRetry: Date | null | undefined;
-    const res = await executeEmailStep(env, emailCtx(), {
+  it.each([
+    ["backs off on the first attempt", 0, null, expect.any(Date)],
+    ["goes terminal on the last", SEND_MAX_ATTEMPTS - 1, "email_failed", null],
+  ])("a send failure never throws: it %s", async (_label, attemptCount, result, nextRetryAt) => {
+    const patches: unknown[] = [];
+    const res = await executeEmailStep(env, emailCtx({ attemptCount }), {
       send: async () => {
         throw new Error("EMAIL binding is not configured");
       },
       persistPatch: async (_env, _id, patch) => {
-        patchResult = patch.result;
-        nextRetry = patch.nextRetryAt;
+        patches.push(patch);
       },
     });
     expect(res.sent).toBe(false);
-    // attemptCount 0 -> transient failure reschedules (not terminal yet).
-    expect(patchResult).toBeNull();
-    expect(nextRetry).not.toBeNull();
+    expect(patches).toMatchObject([{ result, nextRetryAt }]);
   });
 });
 

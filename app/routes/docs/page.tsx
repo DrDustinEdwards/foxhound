@@ -62,9 +62,7 @@ export default function DocGuidePage({ loaderData }: Route.ComponentProps) {
   const at = DOC_GUIDES.findIndex((g) => g.slug === guide.slug);
   const previous = DOC_GUIDES[at - 1];
   const next = DOC_GUIDES[at + 1];
-  const product = PRODUCT_ORDER.map((key) => PRODUCTS[key]).find(
-    (p) => p.href === `/product/${guide.slug}`,
-  );
+  const product = PRODUCT_ORDER.map((key) => PRODUCTS[key]).find((p) => p.key === guide.slug);
 
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">

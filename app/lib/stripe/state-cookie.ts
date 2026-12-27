@@ -9,9 +9,6 @@ import { cookiePairs, hostCookie, readCookie } from "@dustinedwards/site-runtime
 import { bare, setHostCookie } from "~/lib/http/cookies";
 import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
-// CSRF state cookie for the Stripe Connect OAuth flow, written by setHostCookie: __Host-, HttpOnly,
-// Secure, SameSite=Lax.
-
 export function setOAuthStateCookie(
   state: string,
   name: string = STRIPE_OAUTH_STATE_COOKIE,
@@ -23,8 +20,7 @@ export function clearOAuthStateCookie(name: string = STRIPE_OAUTH_STATE_COOKIE):
   return setHostCookie(name, "", 0);
 }
 
-/** From the __Host- cookie only: a __Secure- one, which readCookie would also accept, could have been set by a sibling
- *  subdomain, and the state is what proves this browser started the flow. */
+/** __Host- only: a sibling subdomain could set a __Secure- one, and this state proves this browser started the flow. */
 export function readOAuthStateCookie(
   request: Request,
   name: string = STRIPE_OAUTH_STATE_COOKIE,
@@ -50,29 +46,22 @@ export function readAuditStateCookie(request: Request): string | null {
   return readOAuthStateCookie(request, AUDIT_OAUTH_STATE_COOKIE);
 }
 
-/**
- * What the audit callback learned from Stripe: the audit's token and the
- * Stripe account that granted it. The two travel together and only together.
- */
+/** The audit's token and the account that granted it travel only together. */
 export interface AuditGrant {
   accessToken: string;
   stripeAccountId: string;
-  /** When the grant was sealed (ms), read back from the seal. */
+  /** Ms, read back from the seal. */
   issuedAt: number;
 }
 
-/** What a sealed value must say it is before it counts as an audit grant. */
 const AUDIT_GRANT_PURPOSE = "audit-grant";
 
-/** How far ahead of this Worker's clock an issue time may sit (clock skew
- *  between machines). Anything further is not a grant this deploy minted. */
+/** Clock skew allowed between machines for an issue time in the future. */
 const AUDIT_GRANT_CLOCK_SKEW_MS = 60_000;
 
 /**
- * THE ACCOUNT ID IS SEALED IN WITH THE TOKEN, and that is the whole point of this cookie's shape.
- * The visitor can edit the query but not the token, so a merchant who authorized somebody else's
- * Stripe account could put their own id in the URL and have the other account's numbers filed into
- * their own history under their own id. The results page takes the account id from here, never from the URL.
+ * THE ACCOUNT ID IS SEALED IN WITH THE TOKEN. Taken from the URL, a visitor who authorized another Stripe account
+ * could put their own id there and file the other account's numbers into their own history.
  */
 export async function setAuditGrantCookie(
   env: Env,
@@ -94,13 +83,8 @@ export async function setAuditGrantCookie(
   });
 }
 
-/**
- * The grant the callback sealed, or null when there is none: no cookie, a cookie that does not open
- * under this environment's keys (edited or forged), a sealed
- * value that is not an audit grant or has the wrong shape, or one older than the cookie's five
- * minutes. The decrypt error is never logged: it carries nothing useful and the value it failed on
- * is a credential.
- */
+/** Null when missing, forged, the wrong shape or expired. The decrypt error is never logged: its value is a
+ *  credential. */
 export async function readAuditGrantCookie(
   env: Env,
   request: Request,
@@ -118,9 +102,7 @@ export async function readAuditGrantCookie(
   const { p, t, a, iat } = opened as { p?: unknown; t?: unknown; a?: unknown; iat?: unknown };
   if (p !== AUDIT_GRANT_PURPOSE) return null;
   if (typeof t !== "string" || !t || typeof a !== "string" || !a) return null;
-  // THE FIVE MINUTES ARE THE SERVER'S TOO. Max-Age is only the browser's
-  // promise; a value copied out of the browser keeps none, so the seal carries
-  // its issue time and anything past the cookie's own life is no grant.
+  // THE FIVE MINUTES ARE THE SERVER'S TOO: a value copied out of the browser ignores Max-Age.
   if (typeof iat !== "number" || !Number.isFinite(iat)) return null;
   const ageMs = nowMs - iat;
   if (ageMs > AUDIT_TOKEN_TTL_SECONDS * 1000 || ageMs < -AUDIT_GRANT_CLOCK_SKEW_MS) return null;

@@ -39,7 +39,6 @@ export const meta = noindexMeta("Operations - Foxhound admin");
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const db = getDb(env);
-  // One clock for the queue's due steps and the locks' leases.
   const now = Date.now();
 
   const [queue, locks, sizeBytes, migrations, growthTables, mcp] = await Promise.all([
@@ -66,11 +65,11 @@ export interface AdminKeyActionResult {
   intent: string;
   ok: boolean;
   error?: string;
-  /** The new Admin API key's plaintext, on the response that issued it only. */
+  /** The new key's plaintext, on the response that issued it only. */
   rawKey?: string;
 }
 
-/** Issue and revoke the Admin API key, the admin area's alone. Each write commits with its audit row. */
+/** Each write commits with its audit row. */
 export async function action({ context, request }: Route.ActionArgs) {
   const {
     auth: { email },

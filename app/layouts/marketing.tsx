@@ -57,8 +57,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     accountLabel: membership?.accountName ?? session.user.email,
     // Gates the avatar menu's Billing row; the membership is already resolved, so it costs nothing extra.
     hasAccount: membership !== null,
-    // Who you are, the first line of the avatar menu: off the session already
-    // in hand, no query.
     userName: session.user.name || null,
     email: session.user.email,
   };

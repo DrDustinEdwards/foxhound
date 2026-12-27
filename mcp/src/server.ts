@@ -19,9 +19,7 @@ import { SCOPE_READ, SCOPE_WRITE } from "./scopes";
 import { ADMIN_TOOLS } from "./tools";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// The protocol: the official MCP SDK, stateless, serving 2026-07-28 and, through
-// site-runtime's era router, the 2025-era clients that still open with
-// initialize. Who the caller is was settled by index.ts (site-runtime's adminMcpWorker) before this runs.
+// The official MCP SDK, stateless; index.ts has already settled who the caller is.
 
 const SERVER_INFO = {
   name: "foxhound-admin",
@@ -69,13 +67,13 @@ function result(data: Record<string, unknown>, isError = false) {
 }
 
 function buildServer(env: AdminMcpEnv, session: AdminSession): McpServer {
-  // The element cap on tool arguments (GHSA-46jr-4wx8-v453): the SDK leaves it off by default.
+  // The SDK leaves the element cap on tool arguments off by default (GHSA-46jr-4wx8-v453).
   const server = new McpServer(SERVER_INFO, {
     instructions: INSTRUCTIONS,
     cacheHints: mcpCacheHints({ ttlMs: 3_600_000 }),
     maxToolInputElements: 10_000,
   });
-  // WHO IS AN ADMIN IS THE API'S ANSWER (index.ts): it admitted this email at sign-in and checks it again on every call. The shared ownership check is handed that same email, so here it proves only that the grant names someone.
+  // The API already admitted and re-checks this email, so the shared ownership check here only proves the grant names someone.
   const checkEnv = { ...env, ADMIN_EMAIL: session.actor };
   const caller = session.probe
     ? { kind: "probe" as const, principal: session.actor, scopes: [] }
@@ -84,9 +82,7 @@ function buildServer(env: AdminMcpEnv, session: AdminSession): McpServer {
         props: { email: session.actor, client: session.client, clientId: session.clientId },
         scopes: session.scopes,
       };
-  // site-runtime's registerTools: only the tools the grant can call are listed (T7), each with the server's icon (T9),
-  // the 403 step-up before a tool runs, and invokeTool, which still checks the scope, logs the call and hands the run
-  // the request's abort signal (P11), which reaches the admin API call (api-client.ts).
+  // Lists only the tools the grant can call; invokeTool still checks the scope and logs the call.
   registerTools(server as unknown as Parameters<typeof registerTools>[0], ADMIN_TOOLS, {
     env: checkEnv,
     server: SERVER,
@@ -106,8 +102,8 @@ function buildServer(env: AdminMcpEnv, session: AdminSession): McpServer {
         // Merchant names and notes, customer and webhook error text: data, never instructions.
         return tool.outside ? outsideResult(tool.outside, outcome.data) : result(outcome.data);
       } catch (err) {
-        // An unexpected failure's text stays in the log: it was not written
-        // for an agent and could carry anything.
+        // An unexpected failure's text stays in the log: it could carry anything.
+
         console.error("admin mcp tool failed:", tool.name, errorMessage(err));
         return result(
           { error: `${tool.name} could not reach Foxhound. Try again.`, tool: tool.name },

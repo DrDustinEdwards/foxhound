@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The customer.updated webhook records a candidate and never sends; the nightly cron owns every send.
 
@@ -66,14 +67,8 @@ beforeEach(() => {
   harness.sent = [];
   harness.retrievedPaymentMethods = [];
   harness.paymentMethod = null;
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES ('c1', ?, 'acct_stripe', 1, 'cipher', 1000, 1000)",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite);
+  addConnection(sqlite, { id: "c1", stripeUserId: "acct_stripe", stripeAccessToken: "cipher" });
 });
 
 function customerEvent(customer: Record<string, unknown>, id = "evt_1") {
@@ -130,7 +125,6 @@ describe("the webhook records a candidate and sends nothing", () => {
     expect(alertRows()).toEqual([
       { customer: "cus_1", brand: "visa", last4: "4242", m: 11, y: 2026, sentAt: null },
     ]);
-    // NEVER SENDS: the candidate is unsent and the nightly cron owns that.
     expect(harness.sent).toHaveLength(0);
   });
 
@@ -150,7 +144,6 @@ describe("the webhook records a candidate and sends nothing", () => {
   });
 
   it("an already expired card records nothing", async () => {
-    // Both writers share one band, so the send pass never emails about a card that already lapsed.
     const result = await processConnectedWebhook(
       env,
       customerEvent({

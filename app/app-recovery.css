@@ -1,4 +1,4 @@
-/* The merchant app's recovery, payments and sequence pages. In the site layer (app.css), after app-intelligence.css. Loaded by the app shell. */
+/* Recovery, payments and sequence pages. In the site layer (app.css), after app-intelligence.css. */
 @layer site {
   .fh-recovery-head-end {
     display: flex;

@@ -40,9 +40,7 @@ import {
 } from "~/lib/recovery/payments-list";
 import { resolvePaymentTimeRangeCutoff } from "~/lib/recovery/time-range";
 
-// Recovery-surface read models: failed payments, their recovery_steps timeline, win-back sequences,
-// and expiring-card alerts. Every query is account-scoped and read-only; nothing here writes to any
-// table.
+// Recovery read models, account-scoped and read-only.
 
 export type FailedPaymentRow = typeof failedPayments.$inferSelect;
 export type RecoveryStepRow = typeof recoverySteps.$inferSelect;
@@ -53,18 +51,15 @@ export type ExpiringCardAlertRow = typeof expiringCardAlerts.$inferSelect;
 export type FailedPaymentSort = "newest" | "oldest" | "amount_desc" | "amount_asc";
 export type FailedPaymentPageSize = 10 | 25 | 50 | 100 | "all";
 
-/** The filter dimensions that narrow WHICH payments match, independent of
- *  status, sort, or pagination. Shared by the paginated list, the status-pill
- *  counts (which respect every filter except status, the dimension the pills
- *  themselves iterate over), and the header stats line. */
+/** Every filter but status, sort and pagination; status pills count over these. */
 export interface FailedPaymentFilterInput {
   search: string | null;
   declineCategory: string | null;
-  /** Only payments detected on/after this cutoff (the "time" dropdown). */
+  /** The "time" dropdown. */
   detectedAfterMs: number | null;
   amountMinCents: number | null;
   amountMaxCents: number | null;
-  /** The currency the amount range is in; the range only matches payments in it. */
+  /** The amount range matches only payments in this currency. */
   amountCurrency?: string | null;
 }
 
@@ -90,7 +85,7 @@ export function baseFailedPaymentConditions(accountId: string): (SQL | undefined
   ];
 }
 
-/** Adds one clause to `conditions` per active filter. Status is not one: the paginated list adds it itself. */
+/** Status is not one: the paginated list adds it itself. */
 function applyFailedPaymentFilters(
   conditions: (SQL | undefined)[],
   filters: FailedPaymentFilterInput,
@@ -121,13 +116,10 @@ function applyFailedPaymentFilters(
     conditions.push(lte(failedPayments.amountCents, filters.amountMaxCents));
 }
 
-/** The most rows the "all" page size returns, so one request cannot load a whole large account. */
+/** Cap on the "all" page size, so one request cannot load a whole large account. */
 const ALL_ROWS_CAP = 5000;
 
-/** The filtered, sorted, paginated /recovery/payments list. Every filter and
- *  the sort run in SQL, never a client-side pass over the full account.
- *  `pageSize: "all"` (the "rows per page" control's all-in-one option)
- *  returns the first ALL_ROWS_CAP matching rows on page 1. */
+/** Every filter and the sort run in SQL. */
 export async function listFilteredFailedPayments(
   db: Db,
   accountId: string,
@@ -173,24 +165,18 @@ export async function listFilteredFailedPayments(
 export interface AmountBounds {
   minCents: number;
   maxCents: number;
-  /** The currency the range is in (minor units of it). An amount filter only
-   *  matches payments in this currency, because 10000 is $100 in USD but ¥10000
-   *  in JPY. */
+  /** An amount filter matches only this currency: 10000 is $100 in USD but ¥10000 in JPY. */
   currency: string;
-  /** The account's most common currency: the range's currency unless the URL names another. */
+  /** The account's most common currency. */
   defaultCurrency: string;
-  /** Every currency the account has failed payments in, most common first. */
+  /** Most common first. */
   currencies: string[];
 }
 
-/** The range's ceiling rounds up to a whole number of these major units (100: $100, ¥100). */
+/** In major units. */
 const AMOUNT_BOUNDS_STEP_MAJOR = 100;
 
-/**
- * The dual-handle amount range's absolute bounds in one currency: 0 up to the account's highest
- * failed-payment amount in it, rounded up to the next 100 major units (a hardcoded ceiling would
- * clip a larger invoice or waste the slider on a small one).
- */
+/** 0 up to the account's highest failed amount in one currency, rounded up to the next 100 major units. */
 async function getAmountBounds(
   db: Db,
   accountId: string,
@@ -220,9 +206,8 @@ async function getAmountBounds(
   };
 }
 
-/** The payments list's filters as its URL states them, shared by the page and its CSV export so the export is always
- *  the rows on screen. `filters` is what listFilteredFailedPayments takes; the amounts as parsed (null when absent)
- *  are the slider's handles. A handle resting on its own end is no filter. */
+/** Shared by the page and its CSV export, so the export is the rows on screen. A handle on its own end is no
+ *  filter. */
 export async function readPaymentFilters(
   db: Db,
   accountId: string,
@@ -266,11 +251,10 @@ export interface PaymentStatusCounts {
   active: number;
   recovered: number;
   failedUnrecovered: number;
-  /** Merchant-stopped ("Stop recovery"), kept apart from failedUnrecovered: the engine did not run out of road. */
+  /** Merchant-stopped, kept apart from failedUnrecovered: the engine did not run out of road. */
   cancelled: number;
 }
 
-/** Tally raw status strings into PaymentStatusCounts, for the account-wide counts and the status pills alike. */
 export function tallyStatusCounts(statuses: string[]): PaymentStatusCounts {
   let active = 0;
   let recovered = 0;
@@ -285,10 +269,7 @@ export function tallyStatusCounts(statuses: string[]): PaymentStatusCounts {
   return { all: statuses.length, active, recovered, failedUnrecovered, cancelled };
 }
 
-/**
- * Status counts for the WHOLE account, ignoring every filter: the five summary cards' "account
- * state at a glance" row, unaffected by search/category/amount/time.
- */
+/** For the whole account, ignoring every filter: the summary cards. */
 export async function getGlobalPaymentStatusCounts(
   db: Db,
   accountId: string,
@@ -304,10 +285,7 @@ export interface PaymentSummaryRow {
   status: string;
 }
 
-/**
- * The status of every payment matching every filter but status, unpaginated, so each status pill counts what
- * picking it would show given the other filters, from the same conditions the list runs.
- */
+/** Every filter but status, unpaginated, so each status pill counts what picking it would show. */
 export async function listPaymentSummaryRows(
   db: Db,
   accountId: string,
@@ -321,7 +299,6 @@ export async function listPaymentSummaryRows(
     .where(and(...conditions));
 }
 
-/** Only the in-progress (status='active') sequences, newest first. */
 export async function listActiveFailedPayments(
   db: Db,
   accountId: string,
@@ -352,15 +329,14 @@ export interface FailedPaymentDetail {
   steps: RecoveryStepRow[];
   recovery: RecoveredPaymentRow | null;
   previousFailures: PreviousFailureRow[];
-  /** Twelve times the customer's average recovered payment; null with fewer than two to go on. */
+  /** 12x the average recovered payment; null with fewer than two. */
   estimatedLtvCents: number | null;
   openDisputes: { id: string }[];
-  /** Whether the payment's Stripe connection is live: a test-mode one links to Stripe's /test/ pages. A payment with no connection on record reads as live. */
+  /** A test-mode connection links to Stripe's /test/ pages; no connection on record reads as live. */
   livemode: boolean;
 }
 
-/** The full timeline for one failed payment, scoped to the account. Null when
- *  the id does not exist or belongs to another account (the route 404s on null). */
+/** Null when the id does not exist or belongs to another account. */
 export async function getFailedPaymentDetail(
   db: Db,
   accountId: string,
@@ -374,8 +350,7 @@ export async function getFailedPaymentDetail(
   const failedPayment = rows[0];
   if (!failedPayment) return null;
 
-  // Every read below needs only the payment row, so they go out together: one round to the database instead of two.
-  // A guest one-time payment has no customer id: "" would match every other guest, so it has no history to show.
+  // A guest has no customer id: "" would match every other guest, so it has no history.
   const customerId = failedPayment.stripeCustomerId;
   const guest = customerId === "";
   const [steps, recoveries, previousFailures, customerRecovered, openDisputes, connection] =
@@ -432,9 +407,7 @@ export async function getFailedPaymentDetail(
                 eq(failedPayments.stripeCustomerId, customerId),
               ),
             ),
-      // Open disputes for THIS customer. "Open" is derived from
-      // RESOLVED_DISPUTE_STATES, the same constant isDisputeResolved reads, so the
-      // SQL and the helper cannot drift: adding a resolved state updates both.
+      // "Open" derives from RESOLVED_DISPUTE_STATES, as isDisputeResolved does, so the two cannot drift.
       guest
         ? []
         : db

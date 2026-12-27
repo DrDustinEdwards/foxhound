@@ -56,12 +56,11 @@ import { accountMoneyCurrency } from "./directory.server";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// Evaluates each account's enabled alerts against the eleven metrics, then the always-on critical customers
-// check. Runs on the five-minute recovery tick (app/lib/cron/registry.ts); the 24 hour cooldown keeps the mail to one a day.
+// Each account's enabled alerts, then the always-on critical customers check. Runs on the five-minute recovery
+// tick (app/lib/cron/registry.ts); the 24 hour cooldown keeps the mail to one a day.
 
-/** The alert metrics on Foxhound's tables. Where Foxhound already has a definition it is used: the recovery rate is
- *  the dashboard's (getRecoveryStats), "open" for a dispute is a state not yet resolved, and the high-risk band
- *  is a health score of 33 or less. Amounts are in the account's currency, the one its money thresholds are in. */
+/** Reuses Foxhound's existing definitions (recovery rate, open dispute, high-risk band). Amounts are in the
+ *  account's currency, the one its money thresholds are in. */
 async function computeAlertMetrics(
   db: Db,
   accountId: string,
@@ -133,8 +132,7 @@ async function computeAlertMetrics(
         .limit(2),
     ]);
 
-  // Counts add across currencies; amounts never do. A money threshold is in the account's currency, so an
-  // amount alert reads that currency's total only.
+  // Counts add across currencies; amounts never do: a money alert reads the account currency's total only.
   const totalCount = (rows: { n: number }[]) => rows.reduce((sum, r) => sum + r.n, 0);
   // A customer_context row with no currency of its own is in the account's (customerCurrency).
   const accountCents = (rows: { cents: number; currency: string | null }[]) =>
@@ -156,11 +154,10 @@ async function computeAlertMetrics(
 }
 
 /**
- * The two audit leak metrics from the newest runs, newest first: failed invoices, failed one-time payments and open
- * disputes, in the account's currency only, the one its money thresholds are in. Read per currency, never from a run's
- * single-number columns, which are in whichever currency that run read first. THE CHANGE COMPARES LIKE WITH LIKE:
- * one-time payments count in it only when both runs measured them, so the first run that reads them does not look
- * like a rise nobody had. 0 without a prior run, so "above 0" cannot fire on the first.
+ * Leak metrics from the two newest audit runs, newest first, in the account's currency. Read per currency, never
+ * from a run's single-number columns (whichever currency it read first). One-time payments count in the change
+ * only when both runs measured them, so the first run to read them is not a false rise. The change is 0 with no
+ * prior run.
  */
 export function auditLeakMetrics(
   rows: AuditRunRow[],
@@ -193,9 +190,8 @@ export function auditLeakMetrics(
   };
 }
 
-/** Evaluate the account's enabled alerts; for each that fires, notify, then record the alert_history row (with
- *  whether it went), then last_triggered_at, which starts the 24 hour cooldown. Returns the number fired. A
- *  notification never throws, so one failed send never stops the run. */
+/** For each alert that fires: notify, record alert_history (with whether it went), then last_triggered_at, which
+ *  starts the cooldown. A notification never throws, so one failed send never stops the run. */
 export async function evaluateAndRecordAlerts(
   env: Env,
   db: Db,
@@ -245,10 +241,8 @@ export type CriticalCustomersOutcome =
     }
   | { kind: "error"; message: string };
 
-/** The critical customers: an active, undeleted failed payment, a health score of 33 or less, and an open
- *  dispute, for the same Stripe customer on the same account, in one query (D1 caps bound parameters). "Open"
- *  is a dispute `state` not yet resolved (Stripe's status is stored at intake and never updated), the same
- *  predicate the digest counts. Matches on stripe_customer_id. */
+/** One query (D1 caps bound parameters). "Open" is a dispute `state` not yet resolved: Stripe's status is stored at
+ *  intake and never updated. */
 async function findCriticalCustomerIds(db: Db, accountId: string): Promise<string[]> {
   const rows = await db
     .selectDistinct({ stripeCustomerId: failedPayments.stripeCustomerId })
@@ -281,9 +275,7 @@ async function findCriticalCustomerIds(db: Db, accountId: string): Promise<strin
   return rows.map((r) => r.stripeCustomerId);
 }
 
-/** The cross-product critical customer check for one account: cooldown on the last cross_product_critical row,
- *  the customers, the notification, then one alert_history row with whether it went. The row is written here,
- *  not in the notification module. Never throws. */
+/** Cooldown on the last cross_product_critical row. Never throws. */
 export async function runCriticalCustomersCheck(
   env: Env,
   db: Db,
@@ -324,8 +316,7 @@ export async function runCriticalCustomersCheck(
   }
 }
 
-/** One account's alerts: metrics are read only when it has an enabled alert, then the critical customers check
- *  (which needs none). Returns how many threshold alerts fired. */
+/** Metrics are read only when the account has an enabled alert; the critical check needs none. */
 async function evaluateAccountAlerts(
   env: Env,
   db: Db,
@@ -345,14 +336,14 @@ async function evaluateAccountAlerts(
   return fired;
 }
 
-/** Every processing-eligible account's alerts; one account's failure never stops the rest. */
+/** One account's failure never stops the rest. */
 export async function runAlertsForAllAccounts(
   env: Env,
   nowMs: number,
 ): Promise<{ accounts: number; fired: number }> {
   const db = getDb(env);
   const now = new Date(nowMs);
-  // Whether each account has an enabled alert comes with the account list: one query, not one per account.
+  // One query for the flag, not one per account.
   const eligible = await db
     .select({
       id: accounts.id,

@@ -1,18 +1,14 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hashEvidence } from "~/lib/disputes/approval";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 import { A, B, NOW, contextFor, evidenceBucket, seedAccount } from "./helpers/two-accounts";
 
-// Every form a merchant can post leaves the other merchant's rows exactly as they were.
-//
-// Each case posts as Alpha. Where the form names a row, it names Beta's row, as a hand-crafted
-// POST could; where it names none, the action acts on the active account and Beta is the
-// bystander. Either way every Beta row in every merchant table must read back byte-identical, and
-// nothing may leave for Stripe or a mailbox carrying a Beta identifier. A form that names a row must
-// answer its stated refusal. Every form is also posted with Alpha's OWN ids and must change Alpha's
-// rows, or stop at the stated answer where an outside service is offline in tests, so the refusal
-// comes from the account scope and not from a broken form. tenant-surface-coverage.test.ts fails on any action module this file does not import.
+// Every form a merchant can post leaves the other merchant's rows exactly as they were. Each case posts as
+// Alpha: naming Beta's row, as a hand-crafted POST could, or naming none. Every form is also posted with
+// Alpha's OWN ids, so a refusal comes from the account scope and not from a broken form.
+// tenant-surface-coverage.test.ts fails on any action module this file does not import.
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -63,6 +59,11 @@ interface Case {
 
 const pdf = () => new File(["%PDF-1.4 evidence"], "receipt.pdf", { type: "application/pdf" });
 
+const ALPHA_EVIDENCE = await hashEvidence([
+  { fieldName: "product_description", fieldValue: "Evidence alph 1" },
+  { fieldName: "file_upload", fieldValue: `evidence/${A}/dsp_alph_1/receipt-alph-1.pdf` },
+]);
+
 const NOT_FOUND: Answer = { status: 404, says: /^Not Found$/ };
 const NO_STRIPE_FOR_DISPUTE: Answer = {
   status: 409,
@@ -76,7 +77,6 @@ const bulkNotFound = (px: string): Answer => ({
 });
 
 const CASES: Case[] = [
-  // Forms that name a row: the row is Beta's.
   ...(
     [
       ["note", "writes"],
@@ -127,6 +127,7 @@ const CASES: Case[] = [
       narrative: "posted narrative",
       customer_ip: "203.0.113.9",
       confirm: "1",
+      evidenceHash: ALPHA_EVIDENCE,
     }),
     params: (px: string) => ({ id: `dsp_${px}_1` }),
     refused: NOT_FOUND,

@@ -178,7 +178,7 @@ export function ProfileForm({
 const THEME_FAILED = "Failed to save theme. Please try again.";
 const THEME_LABEL: Record<Theme, string> = { dark: "Dark", light: "Light" };
 
-/** The two themes, dark first, as Capsomer's segmented control. A choice applies at once, saves to the account through /api/theme, and on a failed save goes back and says so. Once the save lands, Capsomer's applyTheme remembers the choice in this browser and tells the header's theme button, so the two never disagree. */
+/** A choice applies at once and saves through /api/theme; a failed save goes back and says so. applyTheme then keeps the header's theme button in step. */
 export function Appearance({ initial, isDemo }: { initial: Theme; isDemo: boolean }) {
   const [theme, setTheme] = useState<Theme>(initial);
   const [pending, setPending] = useState(false);
@@ -314,7 +314,6 @@ function removeTestAccountConsequence(account: RemovableTestAccount): string {
 
 const SIGN_IN_AGAIN_HREF = `/login?${REAUTH_PARAM}&next=${encodeURIComponent("/settings/account")}`;
 
-/** A change that needs a sign-in from the last 10 minutes was refused as stale: the refusal, with the way back. */
 function SignInAgainAlert({ children }: { children: string }) {
   return (
     <Alert
@@ -330,7 +329,7 @@ function SignInAgainAlert({ children }: { children: string }) {
   );
 }
 
-/** The Danger zone, below a rule in the account card: the label, the controls at the right, and on a press the question with the confirm and "Keep my account" in its place; while it runs, the confirm says so and Keep is withdrawn. TWO CONTROLS: "Cancel account" stops processing and keeps the account and its billing records; "Delete account" deletes the person while keeping the fee evidence. Each is its own InlineConfirm, so focus moves to "Keep my account" when a confirmation opens and back to the control that opened it when it closes. Without script the first step is a link to ?confirm=<action>. */
+/** TWO CONTROLS: "Cancel account" stops processing and keeps the account and its billing records; "Delete account" deletes the person but keeps the fee evidence. Without script the first step is a link to ?confirm=<action>. */
 export function DangerZone({
   cancelledAt,
   isOwner,
@@ -389,8 +388,7 @@ export function DangerZone({
         {cancelRefused ? <Alert tone="crit">{cancelRefused}</Alert> : null}
 
         <div className="fh-account-end">
-          {/* The owner's control only: a member cannot cancel (the action
-              refuses with a 403), so a member is not offered it. */}
+          {/* Owner only: the action refuses a member with a 403. */}
           {cancelledAt || !isOwner ? null : (
             <InlineConfirm
               {...step("cancel-account")}

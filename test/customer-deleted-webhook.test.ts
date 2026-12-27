@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type Database from "better-sqlite3";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // customer.deleted: the merchant erased a person in Stripe, so Foxhound stops writing to them and holds nothing
 // personal about them, while the payments and the fee evidence stay.
@@ -174,17 +175,8 @@ beforeEach(async () => {
   harness.db = db;
   harness.seen = new Set();
   harness.batches = [];
-  await db
-    .insert(schema.accounts)
-    .values({ id: "a1", name: "Acme", createdAt: PAST, liveSendsEnabled: true });
-  await db.insert(schema.stripeConnections).values({
-    id: "c1",
-    accountId: "a1",
-    stripeUserId: "acct_s",
-    isPrimary: true,
-    livemode: true,
-    createdAt: PAST,
-  });
+  addAccount(sqlite, { id: "a1", liveSendsEnabled: true });
+  addConnection(sqlite, { id: "c1", accountId: "a1", stripeUserId: "acct_s", livemode: true });
   await seedCustomer("cus_1", EMAIL, NAME);
   await seedCustomer("cus_2", "bea.other@example.com", "Bea Othername");
   await db.insert(schema.intelligenceReports).values({

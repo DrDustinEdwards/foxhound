@@ -3,9 +3,9 @@ import { visibleSelection } from "capsomer/behavior/bulk-bar";
 import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import type { ManualActionOutcome } from "./manual-actions.server";
 
-// The client-safe half of bulk actions: pure, and importing nothing from a .server module but a type.
+// Client-safe: imports only a type from any .server module.
 
-/** The intents a bulk submission may carry, checked on the server against a hand-made POST. */
+/** Checked on the server against a hand-made POST. */
 export const BULK_ACTION_INTENTS = ["trigger", "mark_recovered", "cancel"] as const;
 export type BulkActionIntent = (typeof BULK_ACTION_INTENTS)[number];
 
@@ -13,7 +13,6 @@ export function isBulkActionIntent(value: unknown): value is BulkActionIntent {
   return (BULK_ACTION_INTENTS as readonly unknown[]).includes(value);
 }
 
-/** Why one payment in a bulk submission did not succeed. */
 export type BulkFailureReason =
   | "not_found"
   | "not_active"
@@ -25,7 +24,7 @@ export type BulkFailureReason =
   | "customer_unsubscribed"
   | "send_retrying"
   | "step_failed"
-  /** The dispatcher answered something this intent is not expected to produce. Its own value, not swallowed: an unexpected outcome is a finding, not a silent success. */
+  /** Its own value: an unexpected outcome is a finding, not a silent success. */
   | "unexpected";
 
 export interface BulkItemResult {
@@ -33,9 +32,7 @@ export interface BulkItemResult {
   ok: boolean;
   reason: BulkFailureReason | null;
   /**
-   * What the dispatcher said beyond the verdict, where it said anything: the STORED step result on
-   * a trigger, the offending step type, the failure's own result string.
-   */
+  /** E.g. the stored step result or the offending step type. */
   detail: string | null;
 }
 
@@ -44,10 +41,9 @@ export interface BulkActionResult {
   results: BulkItemResult[];
 }
 
-/** The submission was refused as a whole, before any payment was touched. */
+/** Refused whole, before any payment was touched. */
 export interface BulkActionRefusal {
   refused: "empty" | "over_ceiling" | "unknown_intent";
-  /** How many ids were submitted, so the surface can name the exact number rather than saying "too many". */
   submitted: number;
   ceiling: number;
 }
@@ -58,7 +54,6 @@ export function isBulkRefusal(
   return "refused" in value;
 }
 
-/** Map one dispatcher outcome onto a per-item result. */
 export function toItemResult(id: string, outcome: ManualActionOutcome): BulkItemResult {
   if (outcome.ok) {
     return {
@@ -92,17 +87,12 @@ export function orderForDisplay(results: readonly BulkItemResult[]): BulkItemRes
   return [...results.filter((r) => !r.ok), ...results.filter((r) => r.ok)];
 }
 
-/** The ids a merchant should still have selected after the response lands:
- *  exactly the ones that failed, so the next click retries precisely those and
- *  nothing else. Successes drop out of the selection. */
+/** Failed ids stay selected, so the next click retries exactly those. */
 export function failedIds(results: readonly BulkItemResult[]): string[] {
   return results.filter((r) => !r.ok).map((r) => r.id);
 }
 
-/**
- * The set a bulk action acts on: selected, on screen (Capsomer's visibleSelection, so a filter can never leave a
- * hidden row counted or sent), and active.
- */
+/** Selected, on screen (so a filter never leaves a hidden row counted or sent), and active. */
 export function actionableSelection(
   selected: ReadonlySet<string>,
   rows: readonly { id: string; status: string }[],

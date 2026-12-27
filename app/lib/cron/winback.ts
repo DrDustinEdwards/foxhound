@@ -35,7 +35,6 @@ import { canReachConnection, reachConnection } from "~/lib/stripe/connection-cli
 import { HOUR_MS, SEND_MAX_ATTEMPTS } from "~/lib/constants";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
-/** One tick's cap, matching the recovery tick's shape. */
 const WINBACK_SEND_LIMIT = 100;
 
 export interface WinbackSendResult {
@@ -53,25 +52,17 @@ export interface DueWinbackStep {
   planName: string | null;
   amountCents: number | null;
   notificationsEnabled: boolean | null;
-  /** The master switch (accounts.live_sends_enabled). */
   liveSendsEnabled: boolean;
   attemptCount: number;
   senderName: string | null;
-  /** The primary connection's `reply_to_email`, for the Reply-To. */
   replyToEmail: string | null;
-  /** The primary connection's own verified sending address. */
   sendFrom: string | null;
   cancelReason: string | null;
-  /** The GENERAL brand voice. */
   brandVoice: string | null;
-  /** The primary connection's `brand_voice_samples`, as stored. */
   brandVoiceSamples: string | null;
   cachedSubject: string | null;
   cachedBodyHtml: string | null;
-  /**
-   * When this step was scheduled, and when its sequence began (the
-   * cancellation): the prompt states the delay between them.
-   */
+  /** The prompt states the delay between these. */
   scheduledAt: Date;
   sequenceCreatedAt: Date;
 }
@@ -142,7 +133,7 @@ async function stampStep(db: Db, stepId: string, result: string, now: Date): Pro
     .where(and(eq(winBackSteps.id, stepId), isNull(winBackSteps.executedAt)));
 }
 
-/** THE SEND CLAIM. Returns whether this call took the claim. */
+/** The send claim: whether this call took it. */
 export async function claimStepSent(
   db: Db,
   stepId: string,
@@ -158,9 +149,7 @@ export async function claimStepSent(
   return rows[0]?.executedAt?.getTime() === now.getTime();
 }
 
-/**
- * THE TERMINAL FLIP. An exhausted sequence stays RESUBSCRIBABLE, because step 3's own button must outlive the flip its own send causes.
- */
+/** An exhausted sequence stays resubscribable: step 3's button must outlive the flip its own send causes. */
 async function claimSequenceExhausted(db: Db, sequenceId: string, now: Date): Promise<void> {
   await db
     .update(winBackSequences)
@@ -170,8 +159,7 @@ async function claimSequenceExhausted(db: Db, sequenceId: string, now: Date): Pr
     );
 }
 
-/** Asks Stripe, before an email that sells the subscription again, whether it still may be. A refusal ends the sequence;
- *  a read that failed is tried again a few times and then given up on. */
+/** Checked before an email that sells the subscription again. A refusal ends the sequence; a failed read is retried a few times. */
 async function mayStillOffer(env: Env, db: Db, step: DueWinbackStep, now: Date): Promise<boolean> {
   try {
     const target = await loadResubscribeTarget(env, step.sequenceId, step.accountId);
@@ -290,21 +278,19 @@ export async function resolveWinbackCopy(
   }
 }
 
-/** One tick: send every due win-back step. */
 export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendResult> {
   const db = getDb(env);
   const result: WinbackSendResult = { sent: 0, skipped: 0 };
   const due = await queryDueWinbackSteps(db, now);
   if (due.length === 0) return result;
-  // Both send gates for every due step in one read, not two reads per step.
+  // One read for all steps' send gates.
   const gates = await SendGates.read(
     env,
     due.map((step) => ({ to: step.customerEmail, accountId: step.accountId })),
   );
 
   for (const step of due) {
-    // Skipped, not held: a switch turned on later never mails the customers who left while it was off. For the
-    // win-back switch NULL is ON.
+    // Skipped, not held: a switch turned on later never mails those who left while it was off. NULL is ON.
     if (step.notificationsEnabled === false || !step.liveSendsEnabled) {
       const off = step.liveSendsEnabled ? "notifications_disabled" : "recovery_off";
       await stampStep(db, step.stepId, `skipped_${off}`, now);
@@ -336,9 +322,7 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
           ...(copy.blocks ? { blocks: copy.blocks } : { bodyHtml: copy.bodyHtml }),
           footerNote: recoveryFooterNote(step.senderName, now.getUTCFullYear()),
           template: WINBACK_TEMPLATE,
-          // CUSTOMER audience: footer, unsubscribe headers and the suppression
-          // gate all apply, because this is commercial mail sent on the
-          // merchant's behalf.
+          // CUSTOMER audience: commercial mail on the merchant's behalf, so footer, unsubscribe and suppression apply.
           unsubscribeToken: await signUnsubscribeToken(env, {
             email: step.customerEmail,
             accountId: step.accountId,
@@ -356,15 +340,14 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
         result.skipped += 1;
         continue;
       }
-      // A duplicate is a claim row an earlier run left (it sent, or may have, and died before the stamp),
-      // so it is stamped like a send; leaving it due would re-select it every tick and block the sequence.
-      // Blocked here is a sandbox account, which never mails: skipped like a switch that is off, not tried every tick.
+      // A duplicate is an earlier run's claim (it may have sent), so stamp it, or it blocks the sequence. Blocked is a
+      // sandbox account, which never mails.
       if (outcome.status === "blocked") {
         await stampStep(db, step.stepId, "skipped_sends_blocked", now);
         result.skipped += 1;
         continue;
       }
-      // Not stamped: a send that failed stays due and is tried again.
+      // A failed send stays due.
       if (outcome.status !== "sent" && outcome.status !== "duplicate") {
         result.skipped += 1;
         continue;

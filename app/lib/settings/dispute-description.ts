@@ -1,3 +1,2 @@
-// The dispute product description's limit, client-safe so the page's textarea and the writer in
-// apply.server.ts read one number.
+// Client-safe, so the textarea and apply.server.ts read one number.
 export const DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH = 20_000;

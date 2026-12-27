@@ -1,10 +1,13 @@
+import type Database from "better-sqlite3";
 import { describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // A fee that came due while an account was exempt is never billed once the exemption ends (real billable queries on migrated SQLite).
 
 const harness = vi.hoisted(() => ({ db: null as unknown, sqlite: null as unknown }));
+const sqlite = () => harness.sqlite as Database.Database;
 
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
@@ -21,32 +24,23 @@ const DAY = 24 * 60 * 60 * 1000;
 const T0 = Date.UTC(2026, 0, 1);
 const day = (n: number) => new Date(T0 + n * DAY);
 const ENV = {
-  MONEY_WRITER: inMemoryMoneyWriter(() => harness.sqlite as never).binding,
+  MONEY_WRITER: inMemoryMoneyWriter(sqlite).binding,
 } as unknown as Env;
 
 async function seed() {
   const made = createInMemoryDb();
   harness.db = made.db;
   harness.sqlite = made.sqlite;
-  await made.db
-    .insert(schema.accounts)
-    .values({ id: ACCOUNT, name: "Exempt Co", createdAt: day(0) });
+  addAccount(made.sqlite, { id: ACCOUNT });
   return made.db;
 }
 
 async function recovery(db: Awaited<ReturnType<typeof seed>>, id: string, recoveredDay: number) {
-  await db.insert(schema.failedPayments).values({
+  addFailedPayment(sqlite(), {
     id: `fp_${id}`,
     accountId: ACCOUNT,
-    stripeEventId: `evt_${id}`,
-    stripeInvoiceId: `in_${id}`,
-    stripeCustomerId: "cus_1",
-    customerEmail: "payer@example.com",
     amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
     status: "recovered",
-    detectedAt: day(recoveredDay),
   });
   await db.insert(schema.recoveredPayments).values({
     id,

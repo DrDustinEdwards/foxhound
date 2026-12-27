@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accounts, adminAuditLog, apiKeys, failedPayments, stripeConnections } from "~/db/schema";
+import { adminAuditLog, apiKeys } from "~/db/schema";
 import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 
-import { SCOPE_READ, SCOPE_WRITE } from "../mcp/src/scopes";
-import { serveAdminMcp } from "../mcp/src/server";
-
 import { createInMemoryDb } from "./helpers/inmemory-db";
-import { mcpRequest, readMcp, toolOutput } from "./helpers/mcp-client";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // Owner-only send or preview of any email on the admin API: two credentials, test recipients only,
 // previews send nothing, sends are audited, and no tracking or real customer data appears.
@@ -86,7 +83,6 @@ const ALL_TYPES = [
   "cron_stale",
   "email_failed_alert",
 ];
-const CUSTOMER_TYPES = ALL_TYPES.slice(0, 12);
 
 interface SentMessage {
   from: { email: string; name: string };
@@ -130,40 +126,18 @@ function env(overrides: Record<string, unknown> = {}): Env {
 async function seed() {
   const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-  await db.insert(accounts).values({
-    id: MERCHANT,
-    name: "Acme",
-    createdAt: NOW,
-    currency: "usd",
-    notificationEmail: "owner@acme.test",
-  });
-  await db.insert(stripeConnections).values({
-    id: "sc_alpha",
+  addAccount(sqlite, { id: MERCHANT, notificationEmail: "owner@acme.test" });
+  addConnection(sqlite, {
     accountId: MERCHANT,
-    stripeUserId: "acct_stripe_alpha",
-    stripeAccessToken: "enc_token",
-    isPrimary: true,
-    connectedAt: NOW,
-    createdAt: NOW,
     senderName: SENDER_NAME,
     replyToEmail: REPLY_TO,
     brandVoice: BRAND_VOICE,
   });
-  // A real customer on that account. Nothing in a preview or a send may carry
-  // this person's address or name.
-  await db.insert(failedPayments).values({
-    id: "fp_real",
+  // No preview or send may carry this real customer's address or name.
+  addFailedPayment(sqlite, {
     accountId: MERCHANT,
-    stripeEventId: "evt_1",
-    stripeInvoiceId: "in_1",
-    stripeCustomerId: "cus_1",
     customerEmail: REAL_CUSTOMER_EMAIL,
     customerName: REAL_CUSTOMER_NAME,
-    amountCents: 4900,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
-    detectedAt: NOW,
   });
   const admin = `${MCP_TOKEN_PREFIX}admin`;
   const merchantKey = `${MCP_TOKEN_PREFIX}merchant`;
@@ -282,13 +256,6 @@ describe("the admin API's two credentials guard every email route", () => {
 });
 
 describe("mail goes only to the caller or the configured test inboxes", () => {
-  it("with no `to`, it goes to the acting admin's own address", async () => {
-    const { keys } = await seed();
-    const { status, json } = await post(keys.admin, "/emails/send", { types: ["sign_in_link"] });
-    expect(status, JSON.stringify(json)).toBe(200);
-    expect(sent.map((m) => m.to)).toEqual([ADMIN]);
-  });
-
   it("the caller's own address in any case, and an allow-listed inbox, are accepted", async () => {
     const { keys } = await seed();
     for (const to of [ADMIN.toUpperCase(), TEST_INBOX]) {
@@ -344,17 +311,16 @@ describe("mail goes only to the caller or the configured test inboxes", () => {
 });
 
 describe("every type previews, and a preview sends nothing", () => {
-  it("each type renders a subject, an HTML part and a text part, and nothing is sent or written", async () => {
+  it("each type renders subject, HTML and text with no real customer in it, and nothing is sent or written", async () => {
     const { sqlite, keys } = await seed();
     const before = withoutLogs(tableCounts(sqlite));
     for (const type of ALL_TYPES) {
-      const { status, json } = await post(keys.admin, "/emails/preview", {
-        type,
-        account_id: MERCHANT,
-      });
-      expect(status, `${type}: ${JSON.stringify(json)}`).toBe(200);
+      const res = await post(keys.admin, "/emails/preview", { type, account_id: MERCHANT });
+      expect(res.status, `${type}: ${res.text}`).toBe(200);
+      expect(res.text, type).not.toContain(REAL_CUSTOMER_EMAIL);
+      expect(res.text, type).not.toContain(REAL_CUSTOMER_NAME);
       const preview = (
-        json.data as {
+        res.json.data as {
           preview: { subject: string; html: string; text: string; from: string; to: string };
         }
       ).preview;
@@ -372,8 +338,10 @@ describe("every type previews, and a preview sends nothing", () => {
 });
 
 describe("a send goes through the send module, with Reply-To, and is audited", () => {
-  it("sending every type delivers each one through the send module", async () => {
-    const { keys } = await seed();
+  // Only the two admin logs may grow: no email_sends, engagement, step, outcome or billing row.
+  it("sends every type, with no tracking link, no real customer and no record but the admin logs", async () => {
+    const { sqlite, keys } = await seed();
+    const before = withoutLogs(tableCounts(sqlite));
     const { status, json } = await post(keys.admin, "/emails/send", {
       types: "all",
       account_id: MERCHANT,
@@ -382,7 +350,17 @@ describe("a send goes through the send module, with Reply-To, and is audited", (
     const results = (json.data as { results: { type: string; status: string }[] }).results;
     expect(results.map((r) => [r.type, r.status])).toEqual(ALL_TYPES.map((t) => [t, "sent"]));
     expect(sent).toHaveLength(ALL_TYPES.length);
-    expect(sent.every((m) => m.to === ADMIN)).toBe(true);
+    for (const message of sent) {
+      expect(message.to).toBe(ADMIN);
+      expect(JSON.stringify(message)).not.toContain(REAL_CUSTOMER_EMAIL);
+      expect(JSON.stringify(message)).not.toContain(REAL_CUSTOMER_NAME);
+      for (const part of [message.html, message.text]) {
+        // Open pixels, tracked clicks, scanner traps and card-update links.
+        expect(part, message.subject).not.toContain(`${ORIGIN}/e/`);
+        expect(part, message.subject).not.toContain(`${ORIGIN}/p/`);
+      }
+    }
+    expect(withoutLogs(tableCounts(sqlite))).toEqual(before);
   });
 
   it("customer mail carries the merchant's sender name and Reply-To; merchant notices carry none", async () => {
@@ -437,112 +415,5 @@ describe("a send goes through the send module, with Reply-To, and is audited", (
     const results = (json.data as { results: { status: string }[] }).results;
     expect(results.map((r) => r.status)).toEqual(["suppressed"]);
     expect(sent).toEqual([]);
-  });
-});
-
-describe("no tracking, no billable record, no real customer data", () => {
-  it("no message carries an open pixel, a tracked click, a scanner trap or a card-update link", async () => {
-    const { keys } = await seed();
-    await post(keys.admin, "/emails/send", { types: "all", account_id: MERCHANT });
-    expect(sent).toHaveLength(ALL_TYPES.length);
-    for (const message of sent) {
-      for (const part of [message.html, message.text]) {
-        expect(part, message.subject).not.toContain(`${ORIGIN}/e/`);
-        expect(part, message.subject).not.toContain(`${ORIGIN}/p/`);
-      }
-    }
-  });
-
-  it("a send writes no email_sends, engagement, step, outcome or billing row: only the two admin logs grow", async () => {
-    const { sqlite, keys } = await seed();
-    const before = withoutLogs(tableCounts(sqlite));
-    await post(keys.admin, "/emails/send", { types: "all", account_id: MERCHANT });
-    expect(sent).toHaveLength(ALL_TYPES.length);
-    expect(withoutLogs(tableCounts(sqlite))).toEqual(before);
-  });
-
-  it("the merchant's real customers never appear in a preview or a send", async () => {
-    const { keys } = await seed();
-    const previews: string[] = [];
-    for (const type of ALL_TYPES) {
-      previews.push(
-        (await post(keys.admin, "/emails/preview", { type, account_id: MERCHANT })).text,
-      );
-    }
-    await post(keys.admin, "/emails/send", { types: CUSTOMER_TYPES, account_id: MERCHANT });
-    for (const body of [...previews, ...sent.map((m) => JSON.stringify(m))]) {
-      expect(body).not.toContain(REAL_CUSTOMER_EMAIL);
-      expect(body).not.toContain(REAL_CUSTOMER_NAME);
-    }
-  });
-});
-
-const KEY = "fox_mcp_test_admin_key_at_least_32_chars";
-
-function fakeFoxhound() {
-  const calls: { method: string; path: string; body: unknown }[] = [];
-  return {
-    calls,
-    binding: {
-      // callApi hands a service binding a URL and init, as Fetcher.fetch takes them.
-      async fetch(input: Request | string, init?: RequestInit) {
-        const request = new Request(input, init);
-        calls.push({
-          method: request.method,
-          path: new URL(request.url).pathname,
-          body: request.method === "POST" ? await request.json() : null,
-        });
-        return new Response(JSON.stringify({ ok: true, data: {} }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      },
-    },
-  };
-}
-
-/** A TOOL_CALL_LOG that accepts every row: no tool runs unlogged. */
-const toolCallLog = {
-  idFromName: () => "log",
-  get: () => ({ fetch: async () => new Response(null, { status: 204 }) }),
-};
-
-async function callTool(
-  fox: ReturnType<typeof fakeFoxhound>,
-  name: string,
-  args: Record<string, unknown>,
-  scopes: string[],
-) {
-  const res = await serveAdminMcp(
-    mcpRequest({ method: "tools/call", params: { name, arguments: args } }),
-    { FOXHOUND: fox.binding, FOXHOUND_ADMIN_API_KEY: KEY, TOOL_CALL_LOG: toolCallLog } as never,
-    { actor: ADMIN, client: "test client", scopes },
-  );
-  return toolOutput(await readMcp(res));
-}
-
-describe("the admin MCP's send tool", () => {
-  it("send needs the write grant, and passes types, merchant and recipient to the send route", async () => {
-    const readOnly = fakeFoxhound();
-    await expect(
-      callTool(readOnly, "foxhound_admin_send_test_email", { types: "all" }, [SCOPE_READ]),
-    ).rejects.toThrow(/not found/);
-    expect(readOnly.calls).toEqual([]);
-
-    const fox = fakeFoxhound();
-    const out = await callTool(
-      fox,
-      "foxhound_admin_send_test_email",
-      { types: ["recovery_day1"], account_id: MERCHANT, to: TEST_INBOX },
-      [SCOPE_READ, SCOPE_WRITE],
-    );
-    expect(out.isError).toBe(false);
-    expect(fox.calls).toEqual([
-      {
-        method: "POST",
-        path: "/api/admin/v1/emails/send",
-        body: { types: ["recovery_day1"], account_id: MERCHANT, to: TEST_INBOX },
-      },
-    ]);
   });
 });

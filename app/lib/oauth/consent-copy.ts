@@ -1,11 +1,8 @@
-// What the consent page says a connected client can do, in terms of Foxhound's merchant MCP tools.
-
 export interface ConsentCapability {
   text: string;
   /** The merchant MCP tools this line stands for. */
   tools: readonly string[];
-  /** A line for tools that need merchant.write, shown beside "Allow changes"
-   *  rather than in the list every grant gets. */
+  /** Needs merchant.write: shown beside "Allow changes". */
   write?: true;
 }
 

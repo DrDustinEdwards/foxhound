@@ -46,8 +46,7 @@ import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/l
 
 import type { Route } from "./+types/setup";
 
-// /setup: what Foxhound found in the merchant's Stripe account, the email their customers will get, and the button that
-// turns recovery on. The page reads Stripe itself on arrival, a part per request (settings/setup-read.server.ts).
+// /setup: what Foxhound found in the merchant's Stripe account, the email their customers will get, and the button that turns recovery on. It reads Stripe on arrival, a part per request (settings/setup-read.server.ts).
 
 export const handle = { page: "Recovery" };
 export const meta = noindexMeta("Set Up Recovery - Foxhound");
@@ -74,8 +73,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     next: recovery.off ? null : { ...(await nextRuns(db, accountId)), from: new Date() },
     state: !connection.livemode ? "test" : !recovery.off ? "on" : recovery.neverOn ? "new" : "off",
     historyRead: connection.historyReadAt !== null,
-    // Just connected (routes/stripe-app/installed.tsx). Someone who came from the app in the Dashboard can go back to
-    // it: it shows the account linked by now.
+    // Someone who came from the app in the Stripe Dashboard can go back to it.
     justConnected: connected !== null,
     stripeUrl:
       connected === "stripe"
@@ -118,7 +116,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!result.ok) {
     return data<ActionResult>({ error: result.error, field: result.field }, { status: 400 });
   }
-  // The passkey is offered now, once, and comes back here (routes/auth/passkey-offer.tsx).
+  // The passkey is offered once, then comes back here.
   throw redirect(`/passkey?next=${SETUP_PATH}`);
 }
 

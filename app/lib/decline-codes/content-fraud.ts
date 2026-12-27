@@ -1,14 +1,4 @@
 // Per-code marketing copy for the /decline-codes library.
-//
-// Two codes needed correction against the source doc rather than a verbatim
-// copy: revocation_of_authorization and do_not_try_again were researched and
-// written while decline.ts's classifier still defaulted an unrecognized code to
-// a silent soft retry (an open, since-fixed safety gap, see
-// foxhound-decline-classifier-gap.md). decline.ts now fails closed (an
-// unrecognized code resolves to "unknown", never auto-retried) and both codes
-// are explicitly classified as fraud (never retried, same bucket as a reported
-// lost or stolen card), so their copy here reflects that current, safer reality
-// rather than the doc's original gap-disclosure framing.
 import type { DeclineCodeContent } from "./content";
 
 export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {

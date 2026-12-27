@@ -2,7 +2,7 @@ import type { HeaderSwitcher } from "capsomer/react/site-header";
 
 import { ADD_ACCOUNT_PATH } from "~/lib/nav/paths";
 
-// The business switcher: which account you are acting as. A square tile with the business's initial on the left of Capsomer's site header, before the product switcher ("Acme Supply Co. / Recovery"): a square is the business you are in, a circle is you. Its panel is Capsomer's (a disclosure button over a list, Esc and light dismiss included): every account, then + Add a business.
+// Which account you are acting as: a square tile is the business you are in, a circle is you.
 
 export interface SwitcherAccount {
   id: string;
@@ -15,7 +15,6 @@ function accountLabel(a: SwitcherAccount): string {
   return a.name || a.stripeUserId || a.id.slice(0, 8);
 }
 
-/** The label's first character uppercased. */
 function accountInitial(a: SwitcherAccount): string {
   return accountLabel(a).charAt(0).toUpperCase();
 }
@@ -78,7 +77,7 @@ function Tile({ initial }: { initial: string }) {
   );
 }
 
-/** The header's business switcher, or null when there is nothing to switch. It is shown from one account (listing it and the + Add a business row) and hidden only when the visitor has no account. Callers gate on `accounts.length > 0`; this returns null for an empty list too, so the anonymous header can never draw one. The tile's letter is the active account's, so it changes on a switch. */
+/** Shown from one account; null when there is none, so the anonymous header never draws it. */
 export function businessSwitcher(
   accounts: SwitcherAccount[],
   activeAccountId: string | null,

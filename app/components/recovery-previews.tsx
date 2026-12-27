@@ -13,9 +13,8 @@ import type { PreviewPaymentRow, RecoveryPreview } from "~/lib/marketing/recover
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
-// The three previews on /product/recovery: the category sequences (SequenceSteps, also on /features
-// and the guide), the dashboard figures and ROI widget, and the payments table. The sequences are
-// RECOVERY_SCHEDULES and every figure the demo seed (app/lib/marketing/recovery-preview.server.ts).
+// /product/recovery's previews (SequenceSteps is also on /features and the guide). The sequences are
+// RECOVERY_SCHEDULES and the figures the demo seed.
 
 /** Step timing words: "4 hr" under a day, "Day N" from a day on. */
 export function timingLabel(offsetHours: number): string {
@@ -175,7 +174,6 @@ export function DashboardPreview({ preview }: { preview: RecoveryPreview }) {
   );
 }
 
-/** A payment's status as Capsomer's status badge: the tab word, its glyph and tone. */
 function StatusPill({ row }: { row: PreviewPaymentRow }) {
   if (row.status === "recovered") return <Pill tone="ok">{row.statusLabel}</Pill>;
   if (row.status === "failed_unrecovered") return <Pill tone="crit">{row.statusLabel}</Pill>;

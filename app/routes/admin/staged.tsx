@@ -27,9 +27,7 @@ import type { Route } from "./+types/staged";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { readAdminPost } from "~/lib/admin/action.server";
 
-// /admin/staged: the changes the Foxhound Admin API was asked for that start or
-// change money, waiting for a person. Confirming one applies it under the
-// signed-in admin (app/lib/admin/staged.server.ts).
+// Money changes the Foxhound Admin API asked for, waiting for a person (lib/admin/staged.server.ts).
 
 export const handle: AdminHandle = { page: "Staged changes" };
 

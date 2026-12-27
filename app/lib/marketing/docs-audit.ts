@@ -45,7 +45,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: `The ${AUDIT_SCOPE_COUNT_WORD} Scopes`,
       body: [
         { kind: "h3", text: "Failed Invoices" },
-        `This scope covers every failed invoice in the lookback window that is still unpaid. It shows how many there are and their total value. It splits the total across the ${DECLINE_CATEGORY_COUNT_WORD_LOWER} Foxhound decline categories.`,
+        `This scope covers invoices that Stripe marked uncollectible in the lookback window, and open invoices past their due date. A subscription payment that Stripe is still collecting is under past-due subscriptions. It shows how many there are and their total value. It splits the total across the ${DECLINE_CATEGORY_COUNT_WORD_LOWER} Foxhound decline categories.`,
         `The audit does not project a recovery rate from platform-wide statistics. Its recoverable estimate is a flat assumption of ${AUDIT_RECOVERY_ESTIMATE_PCT}%. There is no Foxhound history yet to measure a rate from.`,
         { kind: "h3", text: "Failed One-Time Payments" },
         "This scope covers every one-time payment created in the lookback window that failed and is still unpaid. That means a Stripe Checkout, a Payment Link, or another payment with no invoice behind it. The audit shows how many there are and their total value. It splits the total across the same decline categories. A payment that belongs to an invoice is counted once, with the failed invoices.",

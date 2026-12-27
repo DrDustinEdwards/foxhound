@@ -20,10 +20,7 @@ import {
 import { teamflowScripted } from "./customer-teamflow";
 import { boltScripted } from "./customer-bolt";
 
-/**
- * Customer signup date with growth-curve weighting: 40% in last 6 months, 35%
- * in months 6-12, 25% in months 12-18.
- */
+/** Growth-curve weighted. */
 function sampleCustomerSince(seed: string, now: Date): Date {
   const bucket = seededInt(`${seed}:agebucket`, 100);
   let days: number;
@@ -37,15 +34,11 @@ function sampleCustomerSince(seed: string, now: Date): Date {
   return daysAgo(now, days);
 }
 
-/** 80% monthly, 20% annual prepay. */
 function sampleBillingCadence(seed: string): DemoBillingCadence {
   return seededInt(`${seed}:cadence`, 100) < 80 ? "monthly" : "annual";
 }
 
-/**
- * Billing anchor day-of-month, weighted toward 1 and 15: 30% on day 1, 25% on
- * day 15, 45% spread across 1-28.
- */
+/** Weighted toward days 1 and 15. */
 function sampleBillingAnchorDay(seed: string): number {
   const bias = seededInt(`${seed}:anchorbias`, 100);
   if (bias < 30) return 1;
@@ -53,7 +46,6 @@ function sampleBillingAnchorDay(seed: string): number {
   return 1 + seededInt(`${seed}:anchor`, 28);
 }
 
-/** Lifecycle status: 70% active, 15% at_risk, 10% churned, 5% paused. */
 function sampleLifecycleStatus(seed: string): DemoLifecycleStatus {
   const r = seededInt(`${seed}:status`, 100);
   if (r < 70) return "active";
@@ -62,10 +54,7 @@ function sampleLifecycleStatus(seed: string): DemoLifecycleStatus {
   return "paused";
 }
 
-/**
- * churnedAt: 40% in last 14 days (active win-back candidates), 35% in 14-60
- * days, 25% in 60-180 days (long-gone).
- */
+/** Weighted toward the last 14 days, the active win-back candidates. */
 function sampleChurnedAt(seed: string, now: Date): Date {
   const bucket = seededInt(`${seed}:churnedbucket`, 100);
   let days: number;
@@ -75,7 +64,6 @@ function sampleChurnedAt(seed: string, now: Date): Date {
   return daysAgo(now, days);
 }
 
-/** Per-tier seat distribution. */
 function sampleSeats(seed: string, tier: DemoTier): number {
   if (tier === "starter" || tier === "hobby") return 1;
   if (tier === "growth" || tier === "pro") {
@@ -84,7 +72,7 @@ function sampleSeats(seed: string, tier: DemoTier): number {
     if (r < 90) return 2;
     return 3;
   }
-  // Scale: ~30% solo, ~50% 2-5 seats, ~15% 6-10, ~5% 11-20.
+  // Scale.
   const r = seededInt(`${seed}:seats`, 100);
   if (r < 30) return 1;
   if (r < 80) return 2 + seededInt(`${seed}:seatsmid`, 4);
@@ -98,13 +86,11 @@ function perSeatCentsForTier(tier: DemoTier, seats: number): number {
   return 0;
 }
 
-/** One paying customer in ten holds a 20% forever coupon. */
 function sampleCoupon(seed: string, tier: DemoTier): number | null {
   if (tier === "hobby") return null;
   return seededInt(`${seed}:coupon`, 100) < 10 ? 20 : null;
 }
 
-/** Growth: 30% have an addon (15% $25, 15% $50). Else 0. */
 function sampleAddon(seed: string, tier: DemoTier): number {
   if (tier !== "growth") return 0;
   const r = seededInt(`${seed}:addon`, 100);
@@ -163,11 +149,9 @@ function buildAnonymousCustomer(
 
 interface RosterSpec {
   seedPrefix: string;
-  /** Anonymous customer ids are `cus_<idSlug>_001` and on. */
   idSlug: string;
-  /** Anonymous slots per tier, built in this key order. */
+  /** Built in this key order. */
   anonPerTier: Partial<Record<DemoTier, number>>;
-  /** Percent of anonymous customers named as companies rather than people. */
   companyBiasPct: number;
   prefixes: readonly string[];
   suffixes: readonly string[];
@@ -198,11 +182,7 @@ function buildBase(spec: RosterSpec, scripted: DemoCustomer[], now: Date): DemoC
   return [...scripted, ...anonymous];
 }
 
-// Teamflow target: 200 customers total.
-//   Tiers: 100 Starter (50%), 60 Growth (30%), 40 Scale (20%).
-//   Scripted: 1 Starter (Sycamore), 3 Growth (Harborline, Northpoint,
-//             Pinecrest), 3 Scale (Kestrel, Bluewave, Lakeside) = 7 total.
-//   Anonymous slots: 99 Starter + 57 Growth + 37 Scale = 193.
+// 200 customers: the anonymous slots below plus 7 scripted.
 const TEAMFLOW_ROSTER: RosterSpec = {
   seedPrefix: "teamflow:v2",
   idSlug: "teamflow",
@@ -216,11 +196,7 @@ export function buildTeamflowBase(now: Date = new Date()): DemoCustomer[] {
   return buildBase(TEAMFLOW_ROSTER, teamflowScripted(now), now);
 }
 
-// Bolt target: 200 customers total.
-//   Tiers: 120 Pro (60%), 80 Hobby (40%). No Starter/Growth/Scale.
-//   Scripted: 3 Pro (Hilltop, Driftwave, Corepath), 1 Hobby (Stillwater) = 4.
-//   Anonymous slots: 117 Pro + 79 Hobby = 196.
-// Bolt is dev tools, so its names lean 60% toward companies.
+// 200 customers, 4 scripted. Dev tools, so names lean toward companies.
 const BOLT_ROSTER: RosterSpec = {
   seedPrefix: "bolt:v2",
   idSlug: "bolt",

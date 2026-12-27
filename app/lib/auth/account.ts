@@ -1,11 +1,13 @@
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists, sql, type SQL } from "drizzle-orm";
 import {
   type Db,
   accountFirstCreations,
   accountMembers,
   accounts,
   apiKeys,
+  getDb,
   oauthGrants,
+  stripeConnections,
   user,
 } from "~/db";
 import { executeMoneyWrite } from "~/lib/money/execute";
@@ -172,6 +174,22 @@ export async function createAdditionalAccount(
   userId: string,
   name: string,
 ): Promise<string> {
+  const db = getDb(env);
+  // Someone who came Back from Stripe and pressed Connect again gets the business they just made, not a second one.
+  const [made] = await activeMemberships(
+    db,
+    userId,
+    eq(accountMembers.role, MEMBER_ROLE.OWNER),
+    eq(accounts.name, name),
+    isNull(accounts.cancelledAt),
+    notExists(
+      db
+        .select({ id: stripeConnections.id })
+        .from(stripeConnections)
+        .where(eq(stripeConnections.accountId, accounts.id)),
+    ),
+  ).limit(1);
+  if (made) return made.accountId;
   const accountId = crypto.randomUUID();
   const now = new Date();
   await executeMoneyWrite(env, {

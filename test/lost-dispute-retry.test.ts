@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import type { RecoveryTickDeps } from "~/lib/cron/recovery-tick";
 
 // A lost or open dispute stops card retries: never charged, the step goes terminal, the suppression is recorded.
@@ -25,31 +26,14 @@ const { runRecoveryTick } = await import("~/lib/cron/recovery-tick");
 const schema = await import("~/db/schema");
 
 async function seed(disputeState: string) {
-  const { db } = createInMemoryDb();
+  const { sqlite, db } = createInMemoryDb();
   harness.db = db;
-  await db
-    .insert(schema.accounts)
-    .values({ id: "acc_1", name: "Live Co", createdAt: T0, liveSendsEnabled: true });
-  await db.insert(schema.stripeConnections).values({
-    id: "conn_1",
-    accountId: "acc_1",
-    stripeUserId: "acct_1",
-    stripeAccessToken: "iv:cipher",
-    isPrimary: true,
-    createdAt: T0,
-  });
-  await db.insert(schema.failedPayments).values({
-    id: "fp_1",
+  addAccount(sqlite, { id: "acc_1", liveSendsEnabled: true });
+  addConnection(sqlite, { id: "conn_1", accountId: "acc_1" });
+  addFailedPayment(sqlite, {
     accountId: "acc_1",
     stripeConnectionId: "conn_1",
-    stripeEventId: "evt_1",
-    stripeInvoiceId: "in_1",
-    stripeCustomerId: "cus_1",
-    customerEmail: "payer@example.com",
     amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
     detectedAt: T0,
   });
   await db.insert(schema.recoverySteps).values({

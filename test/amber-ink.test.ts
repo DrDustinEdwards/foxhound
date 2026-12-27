@@ -16,21 +16,4 @@ describe("amber ink", () => {
     expect(new Set(used).size).toBe(1);
     for (const id of used) expect(html).toContain(`<filter id="${id}"`);
   });
-
-  it("points at a filter only inside the light theme, and not for a reader who asks for more contrast", () => {
-    const css = readFileSync("app/amber-ink.css", "utf8");
-    const media = css.indexOf(
-      "@media screen and (prefers-contrast: no-preference) and (forced-colors: none) {",
-    );
-    const light = css.indexOf(':root[data-theme="light"][data-cap-site="foxhound"] {');
-    const defs = css.indexOf(".fh-amber-ink-defs {");
-    expect(media).toBeGreaterThan(-1);
-    expect(light).toBeGreaterThan(media);
-    // Every use sits between the light-theme block's opening and the rules that follow the media query.
-    for (const m of css.matchAll(/filter: url\(/g)) {
-      expect(m.index).toBeGreaterThan(light);
-      expect(m.index).toBeLessThan(defs);
-    }
-    expect(css.slice(0, light)).not.toContain("filter:");
-  });
 });

@@ -15,12 +15,12 @@ import {
 
 import type { Route } from "./+types/llms";
 
-// No specific pricing numbers appear below (PRICING.md): an AI citing a stale number as current fact is the risk, and /pricing states them. The blog section does not enumerate articles: /blog and /blog/tag/* stay accurate as posts land.
+// No pricing numbers, so an AI cannot cite a stale one; /pricing states them. No article list: /blog stays accurate as posts land.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const url = siteUrl(env);
 
-  // Only archives that actually carry a published post are advertised, so AI crawlers are never pointed at empty pages.
+  // Only archives with a published post, so crawlers are never pointed at empty pages.
   const tagList = (await getPublishedTagSet(getDb(env)))
     .map((tag) => `${url}/blog/tag/${tag}`)
     .join(", ");

@@ -1,10 +1,4 @@
-// Vitest config for the StrykerJS mutation baseline only (stryker.config.mjs).
-// Never used by `npm test` or CI.
-//
-// These files assert on the raw source text of app files (readFileSync of a
-// .ts file, then toContain). Stryker rewrites every mutated file, so they fail
-// the initial run on unmutated code and Stryker refuses to start. They are left
-// out of the mutation run, so a mutant only they would kill counts as survived.
+// For the StrykerJS baseline only, never `npm test` or CI. These tests assert on app source text, which Stryker rewrites, so they would fail on unmutated code; a mutant only they would kill counts as survived.
 import { configDefaults, defineConfig, mergeConfig } from "vitest/config";
 
 import base from "./vitest.config";

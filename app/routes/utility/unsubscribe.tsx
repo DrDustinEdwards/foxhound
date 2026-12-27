@@ -6,7 +6,7 @@ import { Form, useActionData, useNavigation } from "react-router";
 import "capsomer/button.css";
 import "capsomer/panel.css";
 import "capsomer/status-mark.css";
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the status tones and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import { Header } from "~/components/header";
@@ -28,24 +28,21 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import "~/auth.css";
 
-// Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
+// Hydrates: root.tsx renders <Scripts/> only for a route that says so.
 export const handle = { hydrate: true, privatePage: true };
 
 export function meta() {
   return [{ title: "Unsubscribe - Foxhound" }];
 }
 
-// Per-recipient and token-bearing, so never cacheable by a shared intermediary (robots.txt is only advisory).
+// Token-bearing, so never cacheable by a shared intermediary.
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
-// CAN-SPAM one-click unsubscribe (/u/:token), also the RFC 8058 List-Unsubscribe-Post target (send.ts). The signed
-// token (app/lib/email/unsubscribe-token.ts) is verified before anything runs, so a tampered link renders "invalid",
-// never a stack trace. A valid one writes one email_opt_outs row for the token's account, which every later send
-// from that account is gated on (dispatch.ts); no other merchant's mail is touched, so the page names whose it stops.
-// ONLY A POST WRITES. A GET verifies the token and shows a confirm button: mail security scanners and link previews fetch every link in a message, and a write on GET unsubscribed customers who never clicked. The button posts back to this URL; so does a mail client's RFC 8058 one-click request.
+// CAN-SPAM one-click unsubscribe (/u/:token), also the RFC 8058 List-Unsubscribe-Post target. The signed token is verified before anything runs. It opts out of the token's account only, so the page names whose mail stops.
+// ONLY A POST WRITES: mail scanners and link previews fetch every link, and a write on GET unsubscribed customers who never clicked.
 // No auth: the visitor is a merchant's customer. Account scope comes from the signed token, never a query param.
 
-// Limit: 10 requests per 60 seconds per IP, else a plain-text 429 "Too many requests", checked before the token is looked at. Middleware rather than the loader so the answer is that plain response, not the error page, and so neither the root loader nor the suppression write runs for a throttled request. The RFC 8058 POST is not limited: a mail client's one-click request must not be refused for sharing an IP.
+// Rate limited per IP in middleware, so a throttled request gets a plain 429 and reaches no loader. The RFC 8058 POST is not limited: a mail client's one-click must not be refused for sharing an IP.
 export const middleware: Route.MiddlewareFunction[] = [
   async ({ request, context }, next) => {
     if (request.method === "POST") return next();
@@ -69,7 +66,7 @@ type LoaderState =
   | { state: "done"; sender: string | null }
   | { state: "already"; email: string; sender: string | null };
 
-/** Follow one valid link. A customer token opts the address out of that merchant's email. A digest token switches off that account's weekly digest and writes no opt-out, so the merchant's notices carry on; "changed" when the account no longer mails the digest to that address. */
+/** A digest token switches off the account's weekly digest and writes no opt-out, so the merchant's notices carry on; "changed" when the digest no longer goes to that address. */
 async function follow(env: Env, payload: UnsubscribeTokenPayload): Promise<LoaderState> {
   const outcome =
     payload.list === "digest"
@@ -98,8 +95,7 @@ async function senderOf(env: Env, payload: UnsubscribeTokenPayload): Promise<str
   return row?.name ?? null;
 }
 
-// GET: verify the link and offer the confirm button. Writes nothing, so a
-// scanner or a preview that fetches the link unsubscribes nobody.
+// GET writes nothing, so a scanner or preview unsubscribes nobody.
 export async function loader({ params, context }: Route.LoaderArgs): Promise<LoaderState> {
   const { env } = context.get(cloudflareContext);
   const payload = await verifyUnsubscribeToken(env, params.token);
@@ -108,10 +104,10 @@ export async function loader({ params, context }: Route.LoaderArgs): Promise<Loa
     : { state: "invalid" };
 }
 
-/** The confirm button's field, which tells the page's own POST from a mail client's. */
+/** Tells the page's own POST from a mail client's. */
 const CONFIRM_FIELD = "confirm";
 
-// POST: the page's confirm button, or the RFC 8058 one-click List-Unsubscribe-Post request. Both write the opt-out. The button gets the page's outcome back; a mail client only needs a 200 and no page, whether the token was good or not, so token validity never leaks to it. The first confirm reads "unsubscribed", any later one "already unsubscribed".
+// A mail client's one-click gets a bare 200 whether the token was good or not, so validity never leaks to it.
 export async function action({
   params,
   context,
@@ -128,7 +124,7 @@ export async function action({
 
 function message(data: LoaderState): string {
   switch (data.state) {
-    // A digest link for an address the account no longer uses has expired, and nothing was switched off.
+    // A digest link for an address the account no longer uses has expired.
     case "invalid":
     case "changed":
       return "This unsubscribe link is invalid or has expired.";
@@ -158,7 +154,7 @@ const HEADING: Record<LoaderState["state"], string> = {
 export default function Unsubscribe({ loaderData }: Route.ComponentProps) {
   const posted = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
-  // The confirm's outcome once the button posted, else the link's own state.
+  // The confirm's outcome once posted, else the link's own state.
   const state: LoaderState = posted && !(posted instanceof Response) ? posted : loaderData;
   const confirming = state.state === "confirm";
   const tone = state.state === "done" || state.state === "already" ? "ok" : "crit";
@@ -181,8 +177,7 @@ export default function Unsubscribe({ loaderData }: Route.ComponentProps) {
                   </Button>
                 </Form>
               ) : null}
-              {/* A small text link. Its box is Capsomer's minimum target height
-                  (--target), so the 13px line is still a 24px target (WCAG 2.2, 2.5.8). */}
+              {/* Capsomer's --target keeps the 13px line a 24px target (WCAG 2.2, 2.5.8). */}
               <a href="/" className="fh-target-link fh-small">
                 Return to Foxhound
               </a>
