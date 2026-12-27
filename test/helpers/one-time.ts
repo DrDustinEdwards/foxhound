@@ -165,6 +165,7 @@ export async function seed(account: Partial<typeof schema.accounts.$inferInsert>
   const { db } = createInMemoryDb();
   harness.db = db;
   await db.insert(schema.accounts).values({
+    recoveryStartedAt: NOW,
     id: ACCOUNT_ID,
     name: "One Time Co",
     createdAt: NOW,

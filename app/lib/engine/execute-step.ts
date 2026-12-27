@@ -55,6 +55,8 @@ export interface EmailStepContext {
   attemptCount: number;
   declineCategory: string;
   liveSendsEnabled: boolean;
+  /** The failure's date, when the payment is older than this email's usual words say (schedule.ts unpaidSince). */
+  unpaidSince?: Date | null;
   /** A one-time payment's email on an account whose one-time payment emails are off. */
   oneTimeEmailsOff?: boolean;
   customerEmail: string;
@@ -217,6 +219,7 @@ export function buildGenerateEmailInput(
     declineCategory: ctx.declineCategory,
     amountFormatted: formatMoney(ctx.amountCents, ctx.currency),
     purchase: purchaseForEmail(ctx.purchase),
+    unpaidSince: ctx.unpaidSince,
     updateUrl,
   };
 }
@@ -257,6 +260,7 @@ function templateCopyFor(
       purchase: purchaseForEmail(ctx.purchase),
       updateUrl,
       stepType: ctx.stepType,
+      unpaidSince: ctx.unpaidSince,
       customerName: ctx.customerName ?? null,
       senderName: ctx.senderName,
     }),

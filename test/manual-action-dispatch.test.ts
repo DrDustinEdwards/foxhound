@@ -301,6 +301,7 @@ function stepRow(over: Partial<DueStepRow> = {}): DueStepRow {
     customerEmail: "customer@example.com",
     declineCategory: "soft",
     liveSendsEnabled: true,
+    detectedAt: now,
     connection: oauthConnection("iv:cipher"),
     merchantName: "Acme",
     brandVoice: null,

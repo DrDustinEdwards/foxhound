@@ -115,6 +115,7 @@
     "0114_payer_controls.sql": "13c6fcf603fa2064bdd1419d44f9ee7286fcabd35dbeb3ef785329316e6bfdab",
     "0115_dispute_evidence_from_stripe.sql": "cd7889d495ee94efa4e687553f8a1888ab89dad2a3d42a73e24d5706a32e3aeb",
     "0116_sender_domain.sql": "7f12a37efa49c1f4ae64cfa84ab6f5425638316512bbbe602a705978208a6263",
-    "0117_deleted_customer_scrub.sql": "524e9765ffe326c93961b3516f848379c5bceef889454c92407d2e1d50c51ac3"
+    "0117_deleted_customer_scrub.sql": "524e9765ffe326c93961b3516f848379c5bceef889454c92407d2e1d50c51ac3",
+    "0118_recovery_started.sql": "9afc8569439950a55bb771cad890df44bc8b8ba916754aa5b667c34057653aaa"
   }
 }

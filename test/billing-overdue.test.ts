@@ -49,7 +49,9 @@ let db: ReturnType<typeof createInMemoryDb>["db"];
 beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
-  sqlite.exec("INSERT INTO accounts (id, name, created_at) VALUES ('a', 'Acme', 1), ('b', 'B', 1)");
+  sqlite.exec(
+    "INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES ('a', 'Acme', 1, 1), ('b', 'B', 1, 1)",
+  );
   sqlite
     .prepare(
       "INSERT INTO billing_invoices (id, account_id, currency, period_start, period_end, status, total_cents, stripe_invoice_id, stripe_invoice_url, idempotency_key, created_at, finalized_at) VALUES ('inv', 'a', 'usd', 1, 2, 'finalized', 500, 'in_fee', 'https://pay.test/in_fee', 'k', ?, ?)",

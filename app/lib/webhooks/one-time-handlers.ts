@@ -10,6 +10,7 @@ import {
   FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_WAITING,
   RECOVERABLE_FAILED_PAYMENT_STATUSES,
+  ONE_TIME_MAX_AGE_DAYS,
 } from "~/lib/constants";
 import { KIND_PAYMENT } from "~/lib/recovery/payment-kind";
 import type { RecoveredChargeFee } from "~/lib/recovery/record-recovery";
@@ -43,7 +44,7 @@ import { bestDecline, intakeIdentity, stopRecovery } from "./recovery-handlers";
 import { recordRecovery, recordSettlement } from "./recovery-write";
 
 /** How old a one-time failure can be when Foxhound first sees it and still be emailed about. */
-const ONE_TIME_FRESH_MS = 7 * DAY_MS;
+const ONE_TIME_FRESH_MS = ONE_TIME_MAX_AGE_DAYS * DAY_MS;
 
 /** An event that turned out not to be a one-time payment Foxhound holds is claimed WITHOUT its payload: these events
  *  arrive for every payment on the merchant's account, and a stranger's payment details are not kept for nothing. */

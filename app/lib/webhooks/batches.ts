@@ -182,6 +182,7 @@ export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBat
       accountId: input.accountId,
       declineCategory: input.declineCategory,
       detectedAt: input.takenInAt,
+      failedAt: input.detectedAt,
       kind: input.paymentKind,
       billingPeriod: input.billingPeriod,
     }),

@@ -26,6 +26,8 @@ export const accounts = sqliteTable("accounts", {
   billingExempt: bool("billing_exempt").notNull().default(false),
   /** THE LIVE-SEND FLAG: per-account, DEFAULTING OFF, checked in processEmailJob immediately before sendJobEmail. It is the explicit kill switch for customer mail, and for charging customers' cards (cron/due-steps.ts recoveryOff). */
   liveSendsEnabled: bool("live_sends_enabled").notNull().default(false),
+  /** When recovery was first on. NULL with the switch off: never turned on yet, so due steps wait instead of ending (cron/due-steps.ts), and turning it on starts them (settings/start-recovery.server.ts). */
+  recoveryStartedAt: ts("recovery_started_at"),
   /** The "Email customers about failed one-time payments" switch on /settings/email. While off, a failed one-time
    *  payment is still recorded and shown, and no email is planned for it. */
   oneTimeEmailsEnabled: bool("one_time_emails_enabled").notNull().default(true),
