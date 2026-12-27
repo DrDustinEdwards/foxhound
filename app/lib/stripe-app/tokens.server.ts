@@ -174,13 +174,16 @@ export async function refreshStoredTokens(
     logEvent("stripe_app_token_refresh_refused", { type, code }, { level: "warn" });
     throw new Error("app token refresh failed", { cause });
   });
-  await getDb(env)
+  const written = await getDb(env)
     .update(stripeConnections)
     .set({
       stripeAccessToken: await sealTokens(env, next),
       ...(next.publishableKey ? { stripePublishableKey: next.publishableKey } : {}),
     })
-    .where(and(live(c), eq(stripeConnections.stripeAccessToken, row.token)));
+    .where(and(live(c), eq(stripeConnections.stripeAccessToken, row.token)))
+    .returning({ id: stripeConnections.id });
+  // A reinstall wrote its own grant meanwhile: act with that one, not with a set nobody holds.
+  if (written.length === 0) return refreshStoredTokens(env, c, now, false);
   return { access: next.access, publishableKey: next.publishableKey ?? row.publishableKey };
 }
 

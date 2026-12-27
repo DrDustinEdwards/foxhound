@@ -278,7 +278,7 @@ describe("the access token to act with", () => {
         return granted({ access_token: "at_new", refresh_token: "rt_new" });
       },
     ];
-    expect(await currentAccessToken(env, cred, NOW)).toBe("at_new");
+    expect(await currentAccessToken(env, cred, NOW)).toBe("at_re");
     expect(stored(mem)).toBe(reinstalled);
   });
 
