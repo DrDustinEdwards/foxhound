@@ -18,7 +18,7 @@ export const DISPUTES_HERO = {
 export const DISPUTES_STEPS = [
   {
     title: "Dispute Opens on Stripe",
-    body: "Foxhound hears about the dispute from Stripe within seconds. It drafts evidence from the customer's earlier payments, their subscription, and the recovery emails Foxhound sent.",
+    body: "Foxhound hears about the dispute from Stripe within seconds. It drafts evidence from earlier payments by the customer, the subscription, and the recovery emails Foxhound sent.",
   },
   {
     // Foxhound stages a draft for every dispute.
