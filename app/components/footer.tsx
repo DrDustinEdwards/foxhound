@@ -9,7 +9,7 @@ export const COLUMNS: { heading: string; links: { to: string; label: string }[] 
   {
     heading: "Product",
     links: [
-      { to: "/product/audit", label: "Audit" },
+      { to: "/audit", label: "Audit" },
       { to: "/product/recovery", label: "Recovery" },
       { to: "/product/disputes", label: "Disputes" },
       { to: "/product/intelligence", label: "Intelligence" },

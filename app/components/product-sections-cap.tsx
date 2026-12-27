@@ -16,7 +16,7 @@ import "capsomer/button.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part below reads. The site header loads the same file; importing it here keeps the page whole under any layout.
 import "~/site-header.css";
 
-// The /product spoke page built from Capsomer's parts: six sections in the 1100px column, headings set as the home page sets them. All four spokes render ProductPage. Card padding and button heights are set through Capsomer's own variables (--pad-card, --cap-btn-h), not by CSS laid over its parts.
+// The /product spoke page built from Capsomer's parts: six sections in the 1100px column, headings set as the home page sets them. The three paid spokes render ProductPage; /audit composes its own from the same parts. Card padding and button heights are set through Capsomer's own variables (--pad-card, --cap-btn-h), not by CSS laid over its parts.
 
 interface CTA {
   href: string;
@@ -90,7 +90,7 @@ export function ProductHero({
   );
 }
 
-function HowItWorks({ steps }: { steps: { title: string; body: React.ReactNode }[] }) {
+export function HowItWorks({ steps }: { steps: { title: string; body: React.ReactNode }[] }) {
   return (
     <section className="fh-product-band-2">
       <div className="fh-mk-wrap">
@@ -116,7 +116,7 @@ interface ProductFeatureBlock {
   tallLabel?: string;
 }
 
-function FeatureBlocks({ blocks }: { blocks: ProductFeatureBlock[] }) {
+export function FeatureBlocks({ blocks }: { blocks: ProductFeatureBlock[] }) {
   return (
     <section className="fh-product-band speakable-features">
       <div className="fh-mk-wrap">
@@ -180,7 +180,7 @@ function ProductPricing({
 }
 
 /** The per-product FAQ: one question open at a time. Capsomer's disclosure is a native details element, so sections sharing a name open one at a time with no script, and every answer is in the HTML (conventions-web.md 6). */
-function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
+export function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
   return (
     <section className="fh-product-band-2">
       <div className="fh-mk-wrap">
@@ -190,7 +190,7 @@ function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
   );
 }
 
-type Spoke = "audit" | "recovery" | "disputes" | "intelligence";
+type Spoke = "recovery" | "disputes" | "intelligence";
 
 /** A whole spoke, in order: the hero beside its picture, How it works, the feature blocks, Pricing, Questions and the closing section, led by `cta`. */
 export function ProductPage({

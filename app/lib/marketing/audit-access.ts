@@ -3,7 +3,7 @@ import { AUDIT_TOKEN_TTL_SECONDS, STRIPE_AUDIT_SCOPE } from "~/lib/stripe/consta
 // What the free audit's Stripe access is, in the words every surface uses. Stripe gives read_only only to Extensions, so the audit
 // asks for read_write (STRIPE_AUDIT_SCOPE), Foxhound only reads with it, and revokes it when AUDIT_TOKEN_TTL_SECONDS ends unless the
 // Stripe account is connected to a Foxhound account (app/lib/audit/grant-revoke.server.ts). Both come from the constants. Kept apart
-// from audit-copy.ts so a component can import it without the /product/audit copy.
+// from audit-copy.ts so a component can import it without the /audit copy.
 
 export const AUDIT_GRANT_MINUTES = Math.round(AUDIT_TOKEN_TTL_SECONDS / 60);
 

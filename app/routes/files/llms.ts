@@ -40,7 +40,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         links: [
           {
             title: "Audit",
-            url: `${url}/product/audit`,
+            url: `${url}/audit`,
             description:
               "Free Stripe diagnostic. Identifies failed invoices, failed one-time payments, expiring cards, open disputes, and business health metrics. No account required.",
           },

@@ -6,7 +6,6 @@ export default [
     route("pricing", "./routes/pricing.tsx"),
     route("products", "./routes/products/index.tsx"),
     ...prefix("product", [
-      route("audit", "./routes/products/audit.tsx"),
       route("recovery", "./routes/products/recovery.tsx"),
       route("disputes", "./routes/products/disputes.tsx"),
       route("intelligence", "./routes/products/intelligence.tsx"),
@@ -136,6 +135,7 @@ export default [
   route("admin/access-drift", "./routes/access-drift.ts"),
 
   // A product's bare path goes to its dashboard (routes/product-home.ts).
+  route("product/audit", "./routes/product-home.ts", { id: "audit-old-path" }),
   route("disputes", "./routes/product-home.ts", { id: "disputes-home" }),
   route("recovery", "./routes/product-home.ts", { id: "recovery-home" }),
   route("intelligence", "./routes/product-home.ts", { id: "intelligence-home" }),

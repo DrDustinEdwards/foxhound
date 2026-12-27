@@ -13,8 +13,13 @@ const PRODUCT_HOMES: Readonly<Record<string, string>> = {
   "/intelligence": "/intelligence/dashboard",
 };
 
+/** The audit had two public pages until they became one. The old address is in search results, so it moves for good. */
+const AUDIT_OLD_PATH = "/product/audit";
+
 export function loader({ request }: Route.LoaderArgs) {
-  const home = PRODUCT_HOMES[new URL(request.url).pathname.replace(/\/+$/, "")];
+  const path = new URL(request.url).pathname.replace(/\/+$/, "");
+  if (path === AUDIT_OLD_PATH) return redirect("/audit", 301);
+  const home = PRODUCT_HOMES[path];
   if (!home) throw new Response("Not Found", { status: 404 });
   return redirect(home);
 }

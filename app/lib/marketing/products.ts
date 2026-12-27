@@ -31,7 +31,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
     name: "Audit",
     description: "Free Stripe diagnostic. See what is still unpaid and what Foxhound would add.",
     price: "Free",
-    href: "/product/audit",
+    href: "/audit",
   },
   recovery: {
     key: "recovery",
