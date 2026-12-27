@@ -1,7 +1,7 @@
-/** Bound on the reply-to address, in a client-safe module because the form renders it as `maxLength`. */
+/** Client-safe: the form renders it as `maxLength`. */
 export const REPLY_TO_EMAIL_MAX_LENGTH = 254;
 
-/** One address, no whitespace or control characters, a dot in the domain. */
+/** No whitespace or control characters, a dot in the domain. */
 const SHAPE =
   // oxlint-disable-next-line no-control-regex -- refusing control characters is the point
   /^[^\s\x00-\x1f\x7f-\x9f@<>()",;:\\[\]]+@[^\s\x00-\x1f\x7f-\x9f@<>()",;:\\[\]]+\.[^\s\x00-\x1f\x7f-\x9f@<>()",;:\\[\]]+$/;

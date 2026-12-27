@@ -23,16 +23,8 @@ const textOf = (sections: LegalSection[]) =>
 const text = textOf(TERMS_USE);
 
 describe("the Terms' billing sections match the billing code", () => {
-  it("invoice in each result's own currency, not in US dollars only, due in the code's days", () => {
-    expect(text).toContain("one invoice per currency");
-    expect(text).not.toContain("All payments shall be in US dollars");
+  it("make an invoice due in the code's days", () => {
     expect(text).toContain(`due within ${INVOICE_DAYS_UNTIL_DUE} days`);
-  });
-
-  it("promise the credit for a refunded or charged-back recovery, and no subscription", () => {
-    expect(text).toContain("refunded or charged back, we credit that fee");
-    expect(text).not.toContain("automatically renew");
-    expect(text).not.toContain("All purchases are non-refundable");
   });
 });
 

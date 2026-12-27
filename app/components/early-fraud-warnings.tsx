@@ -18,16 +18,9 @@ import {
 } from "~/lib/disputes/fraud-warnings";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
-// The disputes dashboard's "Early fraud warnings" section: the open warnings,
-// each with Refund this charge and Dismiss. Look is the disputes table's own
-// (Capsomer's panel and table), amber.
-//
-// REFUND IS ONE-WAY, so it confirms first, the way Accept dispute does on the
-// dispute page: with script, Capsomer's confirm dialog; without, the button
-// posts `refund_warning_confirm` and the action answers with the same
-// confirmation as Capsomer's confirm page. Dismiss only hides the warning in
-// Foxhound, so it acts at once. In the demo both show, disabled with their
-// reason (Capsomer's button), and the shell's 405 stays the real boundary.
+// Refund is one-way, so it confirms first: Capsomer's dialog with script, its confirm page without
+// (`refund_warning_confirm`). Dismiss only hides the warning in Foxhound, so it acts at once. In the
+// demo both are disabled, and the shell's 405 is the real boundary.
 
 export interface WarningView {
   id: string;

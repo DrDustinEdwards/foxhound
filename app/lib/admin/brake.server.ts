@@ -41,7 +41,7 @@ const BRAKE_ACTION_RESUME_ACCOUNT = "brake.resume.account";
  * paused, and canceled. Three exclusions, and no others.
  *
  * Already-paused is skipped so the brake never takes ownership of a merchant an
- * operator paused deliberately (see the pause_reason comment in schema.ts).
+ * operator paused deliberately (see accounts.pause_reason in db/schema/tenancy.ts).
  *
  * Exempt means Foxhound does not charge THAT MERCHANT fees; it says nothing
  * about whether their customers should keep being charged.
@@ -87,11 +87,7 @@ const BRAKE_CHUNK_ACCOUNTS = 25;
 /** The Workers subrequest ceiling (paid plan) the brake's and the recovery tick's batching are sized against. */
 export const SUBREQUEST_BUDGET = 1000;
 
-/**
- * How many account ids the umbrella row samples into its metadata. The
- * per-account rows carry every id, so this is a readability cap on one blob,
- * not a loss of audit detail.
- */
+/** How many account ids the umbrella row samples into its metadata; the per-account rows carry every id. */
 const AUDIT_ID_SAMPLE_LIMIT = 100;
 
 function sampleIds(ids: string[]) {
@@ -238,9 +234,7 @@ async function applyBrakeTransition(
  * Engage the brake: pause every eligible account, one audited write each, then
  * one umbrella audit row naming the action, the count and the actor.
  *
- * This is the same shape as the recovery tick's mid-run guard and the fee
- * sweep's pre-charge re-read: re-evaluate the selecting predicate, never a
- * paraphrase of it, so the two can never disagree about what eligible means.
+ * Re-evaluates the selecting predicate, never a paraphrase of it, so selection and write cannot disagree.
  */
 export async function engageBrake(
   db: Db,

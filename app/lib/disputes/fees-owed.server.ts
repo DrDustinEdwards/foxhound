@@ -8,15 +8,9 @@ import { SETTLED_STATUSES } from "~/lib/billing/stranded-invoices";
 import type { CurrencyAmount } from "~/lib/money/totals";
 
 // The disputes list's "Fees owed" card.
-//
-// - Pending: a win the next billing run will bill, exactly the set and the fee
-//   /billing's preview shows (getBillableDisputes, the run's own query, and
-//   the run's fee: the stored snapshot; an unpriced win is not yet pending).
-// - Invoiced: a dispute_fee line on an invoice that is not settled. Settled is
-//   the charge-retry sweep's own list (paid, void, uncollectible, gave_up):
-//   nothing more will be collected on those, so nothing is owed. A failed charge
-//   is still owed, as the sweep still chases it. A credit note against the line
-//   reduces what is owed by its amount.
+// - Pending: exactly the set and fee the next billing run will bill (getBillableDisputes, stored fee snapshot).
+// - Invoiced: a dispute_fee line on an unsettled invoice. Settled means the charge-retry sweep's own list, so a failed
+//   charge is still owed. A credit note reduces what is owed.
 
 /**
  * The dispute fees an account still owes, one part per fee, in its currency.
@@ -69,7 +63,6 @@ export async function getDisputeFeesOwed(
     );
   }
 
-  // The run's own fee: the stored snapshot. An unpriced win is not pending.
   const parts: CurrencyAmount[] = pending.flatMap((d) =>
     d.resolvedFeeCents == null ? [] : [{ currency: d.currency, cents: d.resolvedFeeCents }],
   );

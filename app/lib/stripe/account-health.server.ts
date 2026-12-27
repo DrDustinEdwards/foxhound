@@ -13,11 +13,9 @@ import {
 } from "./account-health";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// THE STRIPE ACCOUNT HEALTH NOTICE: one merchant email and one Slack line when account.updated
-// shows a NEW problem on a connected account (the handler in app/lib/webhooks/account-handlers.ts
-// decides what is new). SLACK: the same gate as the recovery posts (resolveSlackTarget), so NULL is
-// OFF and a demo account never fetches. WRITES NOTHING AND NEVER THROWS. The health is already
-// stored when this runs, and a mail failure must not fail the webhook.
+// One merchant email and one Slack line when account.updated shows a NEW problem. Slack has the same gate as the
+// recovery posts (resolveSlackTarget): NULL is OFF, and a demo account never fetches. WRITES NOTHING AND NEVER
+// THROWS: the health is already stored, and a mail failure must not fail the webhook.
 
 export type AccountHealthNoticeOutcome =
   | { kind: "sent"; email: EmailJobResult | null; slack: SlackOutcome }
@@ -64,12 +62,10 @@ export async function sendAccountHealthNotice(
         notice: content.notice,
         footerNote: `You're receiving this from Foxhound about your connected Stripe account. \u00a9 ${new Date().getUTCFullYear()}`,
         template: "stripe_account_health",
-        // Platform-to-merchant mail. See EmailAudience.
         audience: "merchant",
         unsubscribeToken: "",
         physicalAddress: "",
-        // One notice per event that changed the stored state: the handler
-        // only calls on an applied write, and a redelivery is not applied.
+        // One per applied write: a redelivery is not applied.
         idempotencyKey: `stripe-account-health:${ctx.connectionId}:${ctx.stripeEventId}`,
         cronRunId: null,
       });

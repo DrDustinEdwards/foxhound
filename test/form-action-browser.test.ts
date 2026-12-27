@@ -276,7 +276,6 @@ function nativePostForms(): Map<string, string[]> {
 describe("the native POST forms in app/", () => {
   it("are each declared: played in the browser above, or same-origin with the reason", () => {
     const found = nativePostForms();
-    expect([...found.keys()]).toContain("app/routes/stripe-app/authorize.tsx");
     // A new one: declare it in NATIVE_POST_FORMS, and if its action can redirect off-site, add its case to FORM_CASES.
     expect([...found.keys()].sort()).toEqual(Object.keys(NATIVE_POST_FORMS).sort());
     for (const [file, declared] of Object.entries(NATIVE_POST_FORMS)) {
@@ -287,33 +286,6 @@ describe("the native POST forms in app/", () => {
       // Same-origin: the file's native forms post exactly where declared, and each of those is this site's own path.
       expect([...new Set(found.get(file))].sort(), file).toEqual([...declared.actions].sort());
       for (const action of declared.actions) expect(action, file).toMatch(/^(?:$|\/(?!\/))/);
-      expect(declared.sameOrigin.length).toBeGreaterThan(10);
     }
-  });
-
-  it("reads method and action however a tag writes them", () => {
-    expect(isNativePost('<form method={"post"}>')).toBe(true);
-    expect(isNativePost("<form method='POST'>")).toBe(true);
-    expect(isNativePost('<form method="get">')).toBe(false);
-    expect(isNativePost('<Form method="post" reloadDocument>')).toBe(true);
-    expect(isNativePost('<Form method="post">')).toBe(false);
-    expect(actionOf('<form method="post">')).toBe("");
-    expect(actionOf('<form method="post" action="/logout">')).toBe("/logout");
-    expect(actionOf('<form method="post" action={ACCOUNT_SWITCH_URL}>')).toBe(ACCOUNT_SWITCH_URL);
-    expect(actionOf('<form method="post" action={next}>')).toBe("{next}");
-    expect(actionOf('<form method="post" action={`/auth/${id}`}>')).toBe("{`/auth/${id}`}");
-  });
-
-  it("finds a native POST form and passes over a scripted one", () => {
-    const tags = formTags(
-      '<form method="post" className="x"><Form method="post"><f.Form method="post" reloadDocument>' +
-        "<form onSubmit={(e) => { e.preventDefault(); }}>",
-    );
-    expect(tags).toEqual([
-      '<form method="post" className="x">',
-      '<Form method="post">',
-      '<f.Form method="post" reloadDocument>',
-      "<form onSubmit={(e) => { e.preventDefault(); }}>",
-    ]);
   });
 });

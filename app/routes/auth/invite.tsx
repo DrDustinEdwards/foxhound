@@ -13,17 +13,16 @@ import { bare, setHostCookie } from "~/lib/http/cookies";
 
 import type { Route } from "./+types/invite";
 
-// /invite/:token. The Accept button is offered whoever is looking: signed in as the invited address, the invite is accepted and the session moves to the account; signed in as somebody else, refused; signed out, the token goes into a short HttpOnly cookie and the visitor goes to sign up with next= pointing back here, and the loader accepts the invite when they come back signed in carrying the cookie, so no second click is needed.
+// /invite/:token. Signed out, the token goes into a short HttpOnly cookie through sign-up, and the loader accepts the invite on return with no second click.
 
-// Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
+// Hydrates: root.tsx renders <Scripts/> only for a route that says so.
 export const handle = { hydrate: true, privatePage: true };
 
 export function meta() {
   return [{ title: "Team Invite - Foxhound" }];
 }
 
-/** The invite token, carried across sign-up for one hour. A __Host- cookie
- *  like Foxhound's others, so no sibling host can set one; only /invite reads it. */
+/** A __Host- cookie, so no sibling host can set one. */
 const INVITE_COOKIE = "__Host-invite_token";
 const INVITE_COOKIE_SECONDS = 3600;
 const setInviteCookie = (token: string) =>
@@ -31,16 +30,15 @@ const setInviteCookie = (token: string) =>
 const clearInviteCookie = () => setHostCookie(INVITE_COOKIE, "", 0);
 const readInviteCookie = (request: Request) => readCookie(request, bare(INVITE_COOKIE));
 
-// A signed-in caller under another address gets this same sentence, which does not name the invited address (that would tell anyone holding the link who it was for).
+// Also said to a caller under another address: naming the invited one would tell anyone holding the link who it was for.
 const INVALID = "The link is invalid or has expired. Ask the person who invited you for a new one.";
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
-/** Accept for the signed-in caller and land them in the account, or say why not. */
 async function accept(db: Db, token: string, session: Session, headers?: HeadersInit) {
   const result = await acceptInvite(db, token, session.user.id, session.user.email);
   if (result.ok) {
-    // Point this session at the account they just joined, or at the one they already held, so they land IN it.
+    // Point the session at the joined (or already held) account.
     await setSessionActiveAccount(db, session.session.id, result.accountId);
     return redirect("/console", { headers });
   }
@@ -48,7 +46,7 @@ async function accept(db: Db, token: string, session: Session, headers?: Headers
   return data({ accountName: null, error: INVALID }, { status, headers });
 }
 
-// Drawn for one reader, and its URL holds a token: kept out of caches and Web Analytics (site-runtime PRIVATE_PAGE_HEADERS).
+// The URL holds a token: kept out of caches and Web Analytics.
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
 async function loadInvite(context: Route.LoaderArgs["context"], request: Request, token: string) {
@@ -71,7 +69,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       carried ? { headers: { "Set-Cookie": clearInviteCookie() } } : undefined,
     );
   }
-  // Back from sign-up or sign-in after a signed-out "Accept invite".
+  // Back from sign-up after a signed-out "Accept invite".
   if (session && carried) {
     return accept(db, params.token, session, { "Set-Cookie": clearInviteCookie() });
   }

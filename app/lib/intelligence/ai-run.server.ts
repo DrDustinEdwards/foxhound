@@ -30,9 +30,8 @@ import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { chunked } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// The Intelligence nightly orchestration: grading -> scoring -> predictions -> narrative, for one account, then every
-// processing-eligible account. Consumes the deterministic signals customer_context/mrr_snapshots already carry
-// (signals, mrr, sync.server); never recomputes them. Nothing here calls a model: the narrative is a template.
+// Nightly Intelligence: grading, scoring, predictions, narrative. Consumes the deterministic signals the sync
+// stored; nothing here calls a model (the narrative is a template).
 
 interface ScoredCustomer {
   customerContextId: string;
@@ -90,8 +89,7 @@ async function scoreAccountCustomers(
   });
 }
 
-/** One customer's writes: score and recommended action, history append, and a churn prediction if they pay (only a
- *  payer can churn). None is a money write, and nothing on a money path reads recommended_action. */
+/** A prediction only for a payer (only a payer can churn). No money path reads recommended_action. */
 function buildCustomerScoringWrites(
   db: Db,
   accountId: string,
@@ -132,7 +130,7 @@ function buildCustomerScoringWrites(
   return writes;
 }
 
-/** Customers whose scoring writes (up to three statements each) go into one D1 batch. */
+/** Up to three statements each per D1 batch. */
 const SCORING_CUSTOMERS_PER_BATCH = 25;
 
 export interface AccountAiRunResult {
@@ -156,13 +154,13 @@ export async function runIntelligenceAiForAccount(
     scoreAccountCustomers(db, accountId, nowMs),
   ]);
 
-  // A customer's writes stay in one batch; the account's go in slices, not one call of thousands.
+  // A customer's writes stay in one batch.
   for (const slice of chunked(scored, SCORING_CUSTOMERS_PER_BATCH)) {
     const batch = slice.flatMap((c) => buildCustomerScoringWrites(db, accountId, c, now));
     await db.batch([batch[0], ...batch.slice(1)]);
   }
 
-  // Alerts are not evaluated here; alert-run.server.ts runs them on the recovery tick.
+  // Alerts run on the recovery tick (alert-run.server.ts).
   const mrr = await getMrrAnalytics(db, accountId, nowMs);
 
   const result = writeIntelligenceNarrative(
@@ -177,8 +175,7 @@ export async function runIntelligenceAiForAccount(
   };
 }
 
-/** The one writer of intelligence_reports: this month's report (upserted, so a regenerate replaces it) and each
- *  assessment on its own customer, in one batch. */
+/** The one writer of intelligence_reports: upserts this month's, with each customer's assessment, in one batch. */
 export async function writeNarrativeReport(
   db: Db,
   input: {
@@ -213,7 +210,7 @@ export async function writeNarrativeReport(
   await db.batch([narrativeBatch[0], ...narrativeBatch.slice(1)]);
 }
 
-/** The full nightly run: every processing-eligible account; one account's failure never aborts the rest. */
+/** One account's failure never aborts the rest. */
 export async function runIntelligenceAiForAllAccounts(
   env: Env,
   nowMs: number,

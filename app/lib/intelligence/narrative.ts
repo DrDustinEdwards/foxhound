@@ -2,10 +2,8 @@ import { capitalize, plural } from "@drdustinedwards/site-helpers/text";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, INTELLIGENCE_NARRATIVE_TOP_N } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
-// The Intelligence narrative and per-customer assessments, written from a template: Intelligence is free, so it
-// makes no model call (AI stays on the paths that earn a fee: recovery emails and dispute evidence). Every
-// number and customer is a real value narrativeFactsFor takes from what the engine computed, so the text cannot
-// say anything the facts do not.
+// Written from a template, no model call: Intelligence is free (AI stays on the paths that earn a fee), and the
+// text cannot say anything the computed facts do not.
 
 interface AtRiskCustomerFact {
   stripeCustomerId: string;
@@ -29,7 +27,6 @@ export interface NarrativeFacts {
   topAtRiskCustomers: AtRiskCustomerFact[];
 }
 
-/** True when there is anything real to narrate; a brand-new account has nothing to say, an honest empty state. */
 function hasNarrativeFacts(facts: NarrativeFacts): boolean {
   return facts.totalMrrCents > 0 || facts.topAtRiskCustomers.length > 0;
 }
@@ -52,7 +49,7 @@ function factorSentence(details: string[]): string {
   return `${capitalize(text)}.`;
 }
 
-/** The latest snapshot's movements; snapshots are daily, so they are the change since the day before. */
+/** Snapshots are daily, so movements are since the day before. */
 function movementSentence(facts: NarrativeFacts): string {
   const money = (cents: number) => formatMoney(cents, facts.currency);
   const parts = [
@@ -92,8 +89,7 @@ function assessmentFor(c: AtRiskCustomerFact): string {
   return c.factorDetails.length > 0 ? `${head} ${factorSentence(c.factorDetails)}` : head;
 }
 
-/** A scored customer as the narrative needs it: from tonight's run, or from the scores customer_context holds
- *  when a merchant asks for a report during the day (report-generate.server.ts). */
+/** From tonight's run, or the stored scores for a report asked for during the day (report-generate.server.ts). */
 export interface NarrativeCustomer {
   customerContextId: string;
   stripeCustomerId: string;
@@ -103,8 +99,7 @@ export interface NarrativeCustomer {
   factors: readonly { detail: string }[];
 }
 
-/** The narrative's facts: the latest MRR snapshot's movements and the at-risk customers, lowest score first,
- *  capped at INTELLIGENCE_NARRATIVE_TOP_N. One computation for the nightly run and the dashboard's button. */
+/** One computation for the nightly run and the dashboard's button. */
 export function narrativeFactsFor(input: {
   currency: string;
   mrrLatest: {
@@ -118,8 +113,7 @@ export function narrativeFactsFor(input: {
   scored: readonly NarrativeCustomer[];
 }): NarrativeFacts {
   const { currency, mrrLatest, scored } = input;
-  // At risk means paying today: a canceled customer keeps a low score and has no MRR left to lose, and the
-  // churn view's bands leave it out the same way (trends.server.ts).
+  // At risk means paying today: a canceled customer keeps a low score with no MRR to lose (as in trends.server.ts).
   const atRisk = scored
     .filter((c) => c.score < HEALTH_SCORE_AT_RISK_THRESHOLD && c.mrrContributionCents > 0)
     .sort((a, b) => a.score - b.score);
@@ -147,8 +141,6 @@ export function narrativeFactsFor(input: {
   };
 }
 
-/** The narrative and per-customer assessments, nightly or on the dashboard's button. Pure: with no facts it
- *  returns the not-enough-data message and no assessments. */
 export function writeIntelligenceNarrative(facts: NarrativeFacts): NarrativeResult {
   if (!hasNarrativeFacts(facts)) {
     return { narrative: NOT_ENOUGH_DATA_NARRATIVE, customerAssessments: [] };
@@ -167,17 +159,15 @@ export function writeIntelligenceNarrative(facts: NarrativeFacts): NarrativeResu
   };
 }
 
-/** The names to replace in a narrative, longest first so a name inside a longer one is not half-replaced. A
- *  one-character name is skipped: it identifies nobody and would mangle the sentence. */
+/** Longest first so a name inside a longer one is not half-replaced; one-character names are skipped. */
 export function replaceableNames(names: readonly string[]): string[] {
   return [...new Set(names.map((name) => name.trim()))]
     .filter((name) => name.length > 1)
     .sort((a, b) => b.length - a.length);
 }
 
-/** A stored narrative with every customer's name replaced by their Stripe customer id, for an agent
- *  (agent tools carry no customer name). The field redactor cannot see into text, and an older stored report may
- *  name customers anywhere, so every name the account holds is replaced. */
+/** For agents, which carry no customer name: the field redactor cannot see into text, and an older stored report
+ *  may name anyone, so every name the account holds is replaced. */
 export function narrativeWithCustomerIds(
   narrative: string,
   customers: readonly { stripeCustomerId: string; customerName: string | null }[],

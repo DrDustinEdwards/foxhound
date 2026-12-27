@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts } from "~/db/schema";
 import { defineToolRegistry, ToolInputError, type McpTool } from "~/lib/mcp/registry";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, toolOutput } from "./helpers/mcp-client";
+import { addAccount } from "./helpers/seed";
 
 // A tool's error text is masked like its result: a ToolInputError goes out with emails masked; any
 // other failure's message stays on the server and the agent is told to retry.
@@ -53,9 +53,9 @@ const REGISTRY = defineToolRegistry([
 ]);
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-  await db.insert(accounts).values({ id: MINE, name: MINE, createdAt: NOW, currency: "usd" });
+  addAccount(sqlite, { id: MINE });
   const token = await mintMerchantKey(db, MINE, NOW);
   return token;
 }
@@ -83,5 +83,10 @@ describe("tool errors are masked before they reach the agent", () => {
     // The real message is not lost: it goes to the server log.
     expect(debug.mock.calls.flat().join(" ")).toContain("SQLITE_CONSTRAINT");
     debug.mockRestore();
+  });
+
+  it("a refusal keeps its sentence, with any email address in it masked", async () => {
+    const { data } = toolOutput(await call(await seed(), "foxhound_get_refusal"));
+    expect(data.error).toBe("No customer o***@example.test on this account.");
   });
 });

@@ -1,7 +1,4 @@
-// Blog data layer (D1/Drizzle). Public reads only: posts are written through
-// Carrel's site adapter (admin-queries.server.ts), never from here. blog_posts
-// / blog_post_links are GLOBAL tables (no account_id), so none of these queries
-// take an accountId.
+// Blog public reads; writes go through admin-queries.server.ts. The blog tables are global (no account_id).
 
 import { and, asc, desc, eq, gt, lt, or, sql } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
@@ -37,9 +34,7 @@ export interface BlogPost extends BlogPostSummary {
   showPublishedAt: boolean;
 }
 
-// Columns needed to build a summary. No body, so a list/tag-archive read never pulls the
-// full markdown body just to render a card. Only getBlogPostBySlug (the single-post
-// detail read) selects the full row, body included.
+// No body: only getBlogPostBySlug selects the full row.
 const SUMMARY_COLUMNS = {
   id: blogPosts.id,
   slug: blogPosts.slug,
@@ -74,7 +69,7 @@ function toSummary(r: SummaryRow): BlogPostSummary {
   };
 }
 
-/** Most recent published posts, newest first. */
+/** Newest first. */
 export async function listLivePosts(db: Db, limit?: number): Promise<BlogPostSummary[]> {
   const base = db
     .select(SUMMARY_COLUMNS)
@@ -86,10 +81,8 @@ export async function listLivePosts(db: Db, limit?: number): Promise<BlogPostSum
 }
 
 /**
- * The set of tags carried by at least one published post. The archive renders a
- * filter pill only for these, so a canonical tag with no content never offers a
- * chip that leads to an empty page. CANONICAL_TAGS stays the full list, because
- * the sitemap and llms.txt still enumerate it.
+ * Tags with at least one published post, so no archive filter chip leads to an empty page. The sitemap and llms.txt
+ * still use the full CANONICAL_TAGS.
  */
 export async function getPublishedTagSet(db: Db): Promise<string[]> {
   const rows = await db
@@ -104,10 +97,7 @@ export async function getPublishedTagSet(db: Db): Promise<string[]> {
 }
 
 /**
- * Every published post, newest first. The tag archive uses
- * getPublishedPostsByTag instead, not this. Content volume here is small
- * (dozens of posts, not thousands), so a full scan is the simplest correct
- * query; there is no pagination need yet.
+ * Every published post, newest first.
  */
 export async function getAllPublishedPosts(
   db: Db,
@@ -126,9 +116,7 @@ export async function getAllPublishedPosts(
 }
 
 /**
- * Published posts carrying `tag`, newest first, filtered in SQL (a json_each
- * EXISTS predicate against the JSON-encoded tags column) rather than fetching
- * every published post and filtering in memory.
+ * Newest first, filtered in SQL over the JSON tags column.
  */
 export async function getPublishedPostsByTag(db: Db, tag: string): Promise<BlogPostSummary[]> {
   const rows = await db
@@ -144,7 +132,6 @@ export async function getPublishedPostsByTag(db: Db, tag: string): Promise<BlogP
   return rows.map(toSummary);
 }
 
-/** Most-recently-published featured post, or null. */
 export async function getFeaturedPost(db: Db): Promise<BlogPostSummary | null> {
   const rows = await db
     .select(SUMMARY_COLUMNS)
@@ -156,8 +143,7 @@ export async function getFeaturedPost(db: Db): Promise<BlogPostSummary | null> {
 }
 
 /**
- * Batch-fetch published posts by slug, returned in the order `slugs` specifies
- * (an editorial sort), not DB order. Missing slugs are skipped.
+ * Returned in the order `slugs` gives (an editorial sort). Missing slugs are skipped.
  */
 export async function getPostsBySlug(db: Db, slugs: string[]): Promise<BlogPostSummary[]> {
   if (slugs.length === 0) return [];
@@ -172,7 +158,6 @@ export async function getPostsBySlug(db: Db, slugs: string[]): Promise<BlogPostS
   });
 }
 
-/** A single published post by slug, full body included, or null. */
 export async function getBlogPostBySlug(db: Db, slug: string): Promise<BlogPost | null> {
   const rows = await db
     .select()
@@ -183,8 +168,7 @@ export async function getBlogPostBySlug(db: Db, slug: string): Promise<BlogPost 
 }
 
 /**
- * A post row as the post page reads it, the stored one or Carrel's draft in its
- * place.
+ * The stored row, or Carrel's draft in its place.
  */
 export function toPost(r: typeof blogPosts.$inferSelect): BlogPost {
   return {
@@ -204,8 +188,7 @@ export function toPost(r: typeof blogPosts.$inferSelect): BlogPost {
 }
 
 /**
- * Where a renamed post's old slug now leads (blog_slug_redirects, written by a
- * Carrel rename), or null.
+ * A renamed post's new slug, or null.
  */
 export async function getSlugRedirect(db: Db, slug: string): Promise<string | null> {
   const rows = await db
@@ -216,9 +199,7 @@ export async function getSlugRedirect(db: Db, slug: string): Promise<string | nu
   return rows[0]?.toSlug ?? null;
 }
 
-// Adjacent-post helpers for the prev/next nav on post detail.
-
-/** The published post next to `publishedAt`/`postId` in the chronological order, or null at that end. */
+/** The neighbor in publish order, or null at that end. */
 async function getAdjacentPost(
   db: Db,
   publishedAt: Date,
@@ -245,10 +226,6 @@ async function getAdjacentPost(
   return rows[0] ? toSummary(rows[0]) : null;
 }
 
-/**
- * The published post immediately before `publishedAt`/`postId` in the
- * chronological order, or null if this is the oldest post.
- */
 export function getPreviousPost(
   db: Db,
   publishedAt: Date,
@@ -257,10 +234,6 @@ export function getPreviousPost(
   return getAdjacentPost(db, publishedAt, postId, "before");
 }
 
-/**
- * The published post immediately after `publishedAt`/`postId`, or null if this
- * is the newest post.
- */
 export function getNextPost(
   db: Db,
   publishedAt: Date,
@@ -269,7 +242,7 @@ export function getNextPost(
   return getAdjacentPost(db, publishedAt, postId, "after");
 }
 
-/** Curated "Further reading" links for a post, in editor-set order. */
+/** "Further reading" links, in editor-set order. */
 export async function getPostLinks(db: Db, postId: string): Promise<BlogPostSummary[]> {
   const rows = await db
     .select(SUMMARY_COLUMNS)
@@ -281,9 +254,7 @@ export async function getPostLinks(db: Db, postId: string): Promise<BlogPostSumm
 }
 
 /**
- * Resolve `::postlink[slug]` markdown references to a current title+slug. Only
- * resolves to published posts; unresolved slugs are the renderer's problem
- * (falls back to inline <code>).
+ * For `::postlink[slug]`. Published posts only; the renderer handles an unresolved slug.
  */
 export async function resolvePostLink(
   db: Db,

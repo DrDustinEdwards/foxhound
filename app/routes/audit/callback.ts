@@ -15,31 +15,27 @@ import {
 
 import type { Route } from "./+types/callback";
 
-// WHAT THIS ROUTE WRITES: ONE COOKIE AND ONE DELAYED QUEUE MESSAGE, nothing in D1: the whole anonymous grant lives in a five-minute HttpOnly cookie scoped to /audit, so auditing a Stripe account already connected to some Foxhound account raises no conflict.
-// THE STATE MUST SAY "audit": `verifyConnectState` returns the action, and anything other than AUDIT_ACTION is refused here, as `/stripe-app/installed` trusts only CONNECT_ACTION on its side, so an audit grant and an install can never be spent on each other's branch.
-// THE GRANTED SCOPE IS CHECKED, NOT ASSUMED: the token response carries the scope Stripe actually granted, and anything but STRIPE_AUDIT_SCOPE is refused (read_write, because Stripe's live authorize page refuses read_only outside Extensions; see STRIPE_AUDIT_SCOPE in constants.ts).
-// FOXHOUND REVOKES THE GRANT ITSELF. Right after the exchange, before any check that could bounce, a revoke is queued for when the cookie's window (AUDIT_TOKEN_TTL_SECONDS) ends; at delivery it is skipped if any Foxhound account holds that Stripe account live (app/lib/audit/grant-revoke.server.ts). If the queue send fails the grant is revoked now, with the same live-connection check, and the run is refused, because a grant nobody will revoke is the one outcome this must not allow.
+// Writes one cookie and one delayed queue message, nothing in D1, so auditing a Stripe account already connected to a Foxhound account raises no conflict.
+// The state must say AUDIT_ACTION, so an audit grant and an install can never be spent on each other's branch. The granted scope is checked, not assumed.
+// FOXHOUND REVOKES THE GRANT ITSELF: queued right after the exchange, before any check that could bounce; skipped at delivery if a Foxhound account holds that Stripe account live. If the queue send fails it is revoked now and the run refused: a grant nobody will revoke must not happen.
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const url = new URL(request.url);
 
-  // Every exit clears the state cookie, so a refused flow cannot leave a live
-  // nonce behind for a second attempt to match against.
+  // Every exit clears the state cookie, so a refused flow leaves no live nonce.
   const bounce = (reason: string) =>
     redirect(`/audit/connect?error=${reason}`, {
       headers: { "Set-Cookie": clearAuditStateCookie() },
     });
 
-  // The connect step's limit, on its own key.
   const allowed = await isIpWithinRateLimit(env, request, "audit-callback", RATE_LIMIT_AUDIT);
   if (!allowed) return bounce("rate_limited");
 
   const code = url.searchParams.get("code");
   if (url.searchParams.get("error") || !code) return bounce("cancelled");
 
-  // The whole trust decision before the code is exchanged: byte-identical to the
-  // HttpOnly cookie, parses to a known action, and that action is this flow's.
+  // Byte-identical to the HttpOnly cookie, and the action must be this flow's.
   const action = verifyConnectState(
     url.searchParams.get("state"),
     readAuditStateCookie(request),
@@ -59,13 +55,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     }
 
     if (oauth.scope !== STRIPE_AUDIT_SCOPE) {
-      // Do not log the scope value with the account id; the refusal itself is
-      // the signal worth having, and it is the loud kind on purpose.
+      // Do not log the scope value with the account id.
       console.error("audit OAuth returned a scope other than STRIPE_AUDIT_SCOPE; refusing the run");
       return bounce("scope_refused");
     }
 
-    // The token must not travel in the URL (history, logs, referrer leakage). The account id stays in the query but is NOT what the results page trusts: the id Stripe returned is sealed into the cookie with the token, and the page refuses a query that disagrees with it.
+    // The token must not travel in the URL. The account id stays in the query but the results page refuses one that disagrees with the id sealed in the cookie.
     const target = new URL("/audit/results", url.origin);
     target.searchParams.set("account", oauth.stripeUserId);
 
@@ -76,7 +71,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         stripeAccountId: oauth.stripeUserId,
       });
     } catch {
-      // The only way sealing fails is a missing or malformed ENCRYPTION_KEY, which would end every audit here. One fixed line so it is visible; the error object is never logged, since the plaintext was a live token.
+      // Sealing only fails on a bad ENCRYPTION_KEY. The error object is never logged: the plaintext was a live token.
       console.error("audit grant seal failed: check ENCRYPTION_KEY");
       return bounce("failed");
     }
@@ -88,7 +83,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       ],
     });
   } catch {
-    // Never log the error object: a Stripe request error can carry the exchanged token. `exchangeConnectCode` throws on a partial token response rather than returning one, so there is no separate partial-token case.
+    // Never log the error object: a Stripe request error can carry the exchanged token.
     return bounce("failed");
   }
 }

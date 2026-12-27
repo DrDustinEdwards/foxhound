@@ -3,6 +3,7 @@ import { encryptToken } from "~/lib/stripe/encryption";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // The Slack sender: webhook host validation, the gate before a post, and failures that never throw.
 
@@ -47,25 +48,13 @@ beforeEach(() => {
     });
     return new Response("ok", { status: harness.response.status });
   }) as typeof globalThis.fetch;
-  seedAccount(ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT, notificationEmail: "owner@acme.test" });
+  addConnection(sqlite, { senderName: "Teamflow" });
 });
 
 afterEach(() => {
   globalThis.fetch = realFetch;
 });
-
-function seedAccount(accountId: string): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, processing_paused, notification_email) VALUES (?, 'Acme', 1000, 0, 'owner@acme.test')",
-    )
-    .run(accountId);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, connected_at, created_at) VALUES (?, ?, 'acct_s', 1, 'cipher', 'Teamflow', 1000, 1000)",
-    )
-    .run(`c_${accountId}`, accountId);
-}
 
 async function save(input: Record<string, unknown>): Promise<void> {
   await buildNotificationSettingsUpdate(db, ACCOUNT, {
@@ -210,11 +199,7 @@ describe("a recovery step's Slack post", () => {
       slackNotificationsEnabled: true,
       slackWebhookUrl: "https://hooks.slack.com/services/T/B/x",
     });
-    sqlite
-      .prepare(
-        "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES ('fp1', ?, 'evt', 'in_1', 'cus_1', 'c@acme.test', 4900, 'usd', 'soft', 'active', 1000)",
-      )
-      .run(ACCOUNT);
+    addFailedPayment(sqlite, { id: "fp1", customerEmail: "c@acme.test", amountCents: 4900 });
     const ctx = { accountId: ACCOUNT, failedPaymentId: "fp1", amountCents: 4900, currency: "usd" };
 
     await notifySlack(env, ctx, { type: "email_sent", stepType: "email_day1" });

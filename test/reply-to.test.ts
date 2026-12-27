@@ -2,6 +2,7 @@ import { BUSINESS_ADDRESS as ADDRESS } from "@dustinedwards/site-runtime/busines
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // Customer mail carries the merchant's Reply-To when one is saved; read as it reaches env.EMAIL.send.
@@ -24,18 +25,6 @@ const harness = vi.hoisted(() => ({
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
-}));
-
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
-    const batch = write.build(harness.db);
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
-      return { applied: true };
-    } catch {
-      return { applied: false };
-    }
-  },
 }));
 
 const { buildEmailMessage, sendJobEmail } = await import("~/lib/email/send");
@@ -65,21 +54,14 @@ let sqlite: Database.Database;
 let db: ReturnType<typeof createInMemoryDb>["db"];
 
 function seed(replyTo: string | null): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, live_sends_enabled) VALUES (?, 'Acme', 1000, 'ops@acme.test', 1)",
-    )
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, reply_to_email, connected_at, created_at) VALUES ('c1', ?, 'acct_s_1', 1, 'cipher', 'Acme', ?, 1000, 1000)",
-    )
-    .run(ACCOUNT, replyTo);
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, customer_name, amount_cents, currency, decline_category, status, detected_at, stripe_connection_id) VALUES (?, ?, 'evt', 'in_1', 'cus_1', 'buyer@acme.test', 'Jane Buyer', 9900, 'usd', 'soft', 'active', 1000, 'c1')",
-    )
-    .run(FP, ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT, liveSendsEnabled: true });
+  addConnection(sqlite, {
+    id: "c1",
+    accountId: ACCOUNT,
+    senderName: "Acme",
+    replyToEmail: replyTo,
+  });
+  addFailedPayment(sqlite, { id: FP, accountId: ACCOUNT, stripeConnectionId: "c1" });
   sqlite
     .prepare(
       "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, attempt_count) VALUES ('step_1', ?, ?, 'email_day1', 1, 1000, 0)",

@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // Drives the real composed selection guard against a migrated in-memory schema: a brake-paused account's due steps are not selected.
 
-const ACCOUNT_ID = "acc_live";
+const ACCOUNT_ID = "acct_1";
 const T0 = new Date("2026-07-26T00:00:00.000Z");
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
@@ -22,38 +23,11 @@ const schema = await import("~/db/schema");
 const ACTOR = "admin@foxhoundapp.com";
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-
-  await db.insert(schema.accounts).values({
-    id: ACCOUNT_ID,
-    name: "Live Co",
-    billingExempt: false,
-    processingPaused: false,
-    createdAt: T0,
-  });
-  await db.insert(schema.stripeConnections).values({
-    id: "conn_1",
-    accountId: ACCOUNT_ID,
-    stripeUserId: "acct_1",
-    stripeAccessToken: "iv:cipher",
-    isPrimary: true,
-    createdAt: T0,
-  });
-  await db.insert(schema.failedPayments).values({
-    id: "fp_1",
-    accountId: ACCOUNT_ID,
-    stripeConnectionId: "conn_1",
-    stripeEventId: "evt_1",
-    stripeInvoiceId: "in_1",
-    stripeCustomerId: "cus_1",
-    customerEmail: "payer@example.com",
-    amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
-    detectedAt: T0,
-  });
+  addAccount(sqlite);
+  addConnection(sqlite);
+  addFailedPayment(sqlite, { stripeConnectionId: "conn_acct_1" });
   await db.insert(schema.recoverySteps).values({
     id: "step_1",
     accountId: ACCOUNT_ID,

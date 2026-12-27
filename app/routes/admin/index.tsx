@@ -31,9 +31,7 @@ export const meta = noindexMeta("Overview - Foxhound admin");
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const db = getDb(env);
-  // One clock for the whole read: the month's start, the seven-day windows and
-  // the attention rows' relative times all count from it, and the server and
-  // the browser render the same words from it.
+  // One clock for the whole read, so server and browser render the same words.
   const now = Date.now();
 
   const [overview, d1SizeBytes, recentActions] = await Promise.all([
@@ -150,8 +148,7 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
             {recentActions.map((a) => (
               <Row
                 key={a.id}
-                // The row's one link opens what the action was done to, or the
-                // audit log when the action has no page of its own to open.
+                // What the action was done to, else the audit log.
                 title={a.action}
                 href={a.target?.href ?? AUDIT_LOG_PATH}
                 renderLink={routerRenderLink}

@@ -14,7 +14,6 @@ describe("billing-setup finalize rejects a session it does not own", () => {
     expect(assertSessionBelongsToAccount({ customer: null }, "cus_A").ok).toBe(false);
     const owned = assertSessionBelongsToAccount({ customer: "cus_A" }, "cus_A");
     expect(owned).toEqual({ ok: true, customerId: "cus_A" });
-    // Expanded-object customer is handled too.
     expect(assertSessionBelongsToAccount({ customer: { id: "cus_A" } }, "cus_A").ok).toBe(true);
   });
 
@@ -22,9 +21,9 @@ describe("billing-setup finalize rejects a session it does not own", () => {
     let updateCalls = 0;
     const result = await finalizeBillingSetupSession(
       {} as Env,
-      { sessionId: "cs_B", expectedCustomerId: "cus_A" }, // I am acc_A (cus_A)...
+      { sessionId: "cs_B", expectedCustomerId: "cus_A" },
       {
-        // ...but the retrieved session is merchant B's completed session (cus_B).
+        // Merchant B's completed session.
         retrieveSession: async () =>
           ({
             status: "complete",
@@ -38,7 +37,7 @@ describe("billing-setup finalize rejects a session it does not own", () => {
     );
 
     expect(result.ok).toBe(false);
-    expect(updateCalls).toBe(0); // the mutation gate held: zero writes to B's customer
+    expect(updateCalls).toBe(0);
   });
 
   it("finalize DOES set the default payment method for a session the account owns", async () => {

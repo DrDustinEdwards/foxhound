@@ -10,7 +10,7 @@ import "capsomer/pagination.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
 import "capsomer/table.css";
-// Capsomer's tokens and the amber family, which the components above read. The shell loads the same file through its header; importing it here keeps the page whole under any layout.
+// Capsomer's tokens, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import { EarlyFraudWarnings } from "~/components/early-fraud-warnings";
@@ -52,18 +52,16 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /disputes: the "Dashboard" head, the stat cards (shown on the empty state too), then the empty card or the table, then the sync control, in a 1280px column. The status column uses plain words where one is true (disputeListStatus); the cards include "Submitted by Foxhound" and Win rate; "Fees owed" counts only fees still owed.
-// The loader is read-only, billing records included. The writes are the manual import action and the early fraud warning section's Refund and Dismiss (app/lib/disputes/fraud-warnings.server.ts). That section shows only for an account that has had a warning, below the disputes table.
+// The loader is read-only, billing records included.
 
 export const meta = noindexMeta("Disputes - Foxhound");
 
-/** Rows per page of the disputes table, the payments list's default. */
 const DISPUTES_PAGE_SIZE = 25;
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
 
-  // The cards count every dispute in SQL; the table reads one page, newest first (created_at descending).
+  // The cards count every dispute in SQL; the table reads one page.
   const nowMs = Date.now();
   const [groups, feesOwed, warnings, currency] = await Promise.all([
     disputeStatGroups(db, accountId),
@@ -87,19 +85,18 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     wonCount: parts.wonCount,
     lostCount: parts.lostCount,
     winRatePct: parts.winRatePct,
-    // The account's: a figure with nothing in it reads as zero in it.
+    // An empty figure reads as zero in the account's currency.
     currency,
   };
 
-  // Each customer's Intelligence health score shows beside the name (Intelligence is free).
+  // The customer's Intelligence health score (free).
   const health = await getCustomerHealthScores(
     db,
     accountId,
     disputes.map((d) => d.stripeCustomerId).filter((id): id is string => id !== null),
   );
 
-  // "Evidence ready" is said only of a dispute whose draft holds evidence, so
-  // only the states that label depends on are looked up.
+  // "Evidence ready" only when the draft holds evidence.
   const withEvidence = [
     ...(await getDisputesWithEvidence(
       db,
@@ -110,7 +107,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     )),
   ];
 
-  // Withheld from the demo: importing a real Stripe dispute into the shared demo account is meaningless. The middleware's method gate is still the boundary for a hand-crafted POST.
+  // Withheld from the demo; the middleware's method gate is still the boundary for a hand-crafted POST.
   return {
     disputes,
     pagination: { page, pageCount, total, perPage: DISPUTES_PAGE_SIZE },
@@ -124,7 +121,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 }
 
-// Manual import: this route's own action, not an /api/* endpoint. IT IS DEMO-BLOCKED WITHOUT A LINE OF ITS OWN: this route nests under the app shell, so appShellMiddleware runs first and demoBlocksMethod refuses every non-GET with the read-only 405 before the action is reached; an /api/* endpoint would sit OUTSIDE that firewall. Account scoping is likewise not re-derived: authContext is the one chokepoint that turns a session into an account, and the import acts on that account's own Stripe connection.
+// A route action, not /api/*, so the app shell's demo method gate and account resolution cover it.
 export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
@@ -149,7 +146,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   return syncDisputeAnswer(env, accountId, form.get("stripe_dispute_id"));
 }
 
-/** The status tones on Capsomer's pill: won is ok, lost is critical, every other status has no tone (Capsomer has no blue for in-progress states, and the brand accent is amber). */
+/** Capsomer has no in-progress tone and the accent is amber. */
 const PILL_TONE: Record<Tone, PillTone | undefined> = {
   success: "ok",
   failure: "crit",
@@ -280,7 +277,8 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
         </div>
       ) : null}
 
-      {/* Below the dashboard and outside its empty state: an account with no disputes yet is exactly the one importing a dispute that predates the connection. */}
+      {/* Outside the empty state: an account with no disputes may be importing one that predates the connection. */}
+
       {warnings ? (
         <EarlyFraudWarnings
           warnings={warnings}

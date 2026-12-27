@@ -1,4 +1,4 @@
-// GET /admin/view-as/stop: the Stop in the app's "Viewing as" banner. Ends the open view, clears the cookie, and returns the admin to that merchant's page.
+// The Stop in the app's "Viewing as" banner.
 import { redirect } from "react-router";
 
 import { getDb } from "~/db";

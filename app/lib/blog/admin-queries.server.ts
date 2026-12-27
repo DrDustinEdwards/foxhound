@@ -75,10 +75,8 @@ export interface UpdatePostInput {
 }
 
 /**
- * Applies the update only while the post still has `expectedUpdatedAt`, then
- * saves the PRE-edit state as a version snapshot. The guard sits in the UPDATE
- * itself, so of two saves from the same version the second finds nothing to
- * update and returns false instead of overwriting the first.
+ * Applies only while the post still has `expectedUpdatedAt`, then snapshots the PRE-edit state. The guard is in the
+ * UPDATE itself, so of two saves from one version the second returns false instead of overwriting.
  */
 export async function updatePostWithVersion(
   db: Db,
@@ -91,8 +89,7 @@ export async function updatePostWithVersion(
   const existing = existingRows[0];
   if (!existing) throw new Error("Post not found");
 
-  // Past the checked value even within one millisecond, so the next save's
-  // guard always sees a change.
+  // Past the checked value even within one millisecond, so the next save's guard sees a change.
   const now = new Date(Math.max(Date.now(), expectedUpdatedAt.getTime() + 1));
   const updated = await db
     .update(blogPosts)
@@ -133,10 +130,8 @@ export async function updatePostWithVersion(
 }
 
 /**
- * `firstPublishedAt` is the date a first publication records: now by default,
- * the time it was scheduled for when a schedule publishes it. `publishedAt`,
- * where given, is the date the post is published under whether or not it was
- * live before (Carrel's settable publish date: a backdate or a re-date).
+ * `firstPublishedAt` is stamped on a first publication (a schedule passes its scheduled time). `publishedAt`, where
+ * given, overrides it whether or not the post was live before (Carrel's backdate or re-date).
  */
 export async function setPublished(
   db: Db,
@@ -157,9 +152,7 @@ export async function setPublished(
     .update(blogPosts)
     .set({
       published,
-      // First publish stamps publishedAt; unpublishing never clears it (so a
-      // later republish keeps its original publish date, matching how the
-      // public blog's "showPublishedAt" toggle is meant to work).
+      // Unpublishing never clears publishedAt, so a republish keeps the original date.
       publishedAt:
         publishedAt ??
         (published && !current?.publishedAt ? firstPublishedAt : current?.publishedAt),
@@ -169,8 +162,7 @@ export async function setPublished(
 }
 
 /**
- * Into the trash (`trashedAt` set) or back out of it. Either way the post is a
- * draft: a trashed post is off the blog, and a restore never republishes.
+ * Either way the post is a draft: a restore never republishes.
  */
 export async function setTrashed(db: Db, postId: string, trashed: boolean): Promise<void> {
   const now = new Date();

@@ -22,13 +22,11 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { Route } from "./+types/passkey-offer";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /passkey, where a sign-in by emailed link, typed code, Google or Apple lands (passkeyOfferURL, app/lib/auth/sign-in-link.server.ts): it offers a passkey, so the next sign-in has no email to wait for, and goes on to `next`. A new account is not asked until its recovery has been turned on, which lands here too (routes/app/setup.tsx). Then site-runtime's shouldOfferPasskey decides: someone with a passkey, or who said "Not now" in the last 30 days, goes straight on, and so does a browser with no platform authenticator (canOfferPasskey). "Not now" posts here and is kept for the person, not the browser (dismissPasskeyOffer).
+// /passkey, where a sign-in lands: offers a passkey, then goes on to `next`. A new account is not asked until its recovery has been turned on. "Not now" is kept for the person for 30 days, not for the browser.
 
 export const meta = noindexMeta("Create a passkey - Foxhound");
 
-/** The signed-in person and where they go on to; to /login when nobody is.
- *  `next` is settled here: an account not yet on Stripe goes on to /connect
- *  rather than an empty console, and one with recovery never on to /setup. */
+/** `next` is settled here (signedInLanding). */
 async function signedIn(request: Request, env: Env) {
   const auth = await getBetterAuth(env);
   const session = await auth.api.getSession(sessionLookup(request));
@@ -48,7 +46,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (recovery === "never") throw redirect(next);
   const passkeys = await auth.api.listPasskeys({ headers: request.headers });
   if (!(await shouldOfferPasskey(env.DB, session.user.id, passkeys))) throw redirect(next);
-  // Straight from the button that turned it on, this page is the first to say so.
+  // Straight from the button that turned recovery on, this page is the first to say so.
   return { next, recoveryOn: recovery === "on" && next === SETUP_PATH };
 }
 
@@ -65,7 +63,6 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
   const [error, setError] = useState<string | null>(null);
   const navigation = useNavigation();
 
-  // A device that cannot make a passkey here is not asked.
   useEffect(() => {
     void canOfferPasskey().then((can) => {
       if (!can) window.location.replace(next);
@@ -104,7 +101,6 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
         {error ? <Alert tone="crit">{error}</Alert> : null}
       </div>
       <AuthFootnote>
-        {/* Kept for 30 days for this person, on every device. */}
         <Form method="post">
           <Button type="submit" variant="link" pending={navigation.state !== "idle"}>
             Not now

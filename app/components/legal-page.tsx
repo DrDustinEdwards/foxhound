@@ -3,15 +3,10 @@ import type { ReactNode } from "react";
 import { DISPUTE_AUTO_SUBMIT_HOURS } from "~/lib/disputes/approval";
 import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 
-// Capsomer's tokens and the amber family (capbase layer), which the legal page, the link roles and
-// the focus ring read. The site header loads the same file; importing it here keeps these pages
-// whole under any layout.
+// Capsomer's tokens and amber family, imported so these pages are whole under any layout.
 import "~/site-header.css";
 
-// The legal pages' frame and the one paragraph two of them share. The page itself (title, date,
-// contents, numbered sections) is Capsomer's LegalDoc.
-
-/** The frame the legal pages' Capsomer LegalDoc sits in: a 720px column in Capsomer's amber family with Foxhound's own neutrals (.fh-legal rules in marketing.css set the text sizes; .fh-cap is the pairing the site header uses). One main landmark stays the layout's. */
+/** A 720px column in Capsomer's amber family with Foxhound's neutrals (.fh-legal in marketing.css). The layout owns the one main landmark. */
 export function LegalBody({ children }: { children: ReactNode }) {
   return (
     <div className="fh-mk-body fh-legal fh-cap" data-cap-site="foxhound" data-family="amber">

@@ -9,7 +9,7 @@ import "capsomer/banner.css";
 import "capsomer/button.css";
 import "capsomer/consent.css";
 import "capsomer/panel.css";
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the button, the alert and the focus ring read, as on /connect.
+// Capsomer's tokens and the amber family, which the parts above read.
 import "~/site-header.css";
 
 import { getSession } from "~/lib/auth";
@@ -26,15 +26,13 @@ import { noindexMeta } from "~/lib/seo/noindex";
 import type { Route } from "./+types/connect";
 import "~/audit-tool.css";
 
-// The consent page and its OAuth start, one route (React Router gives a page its own action).
-// THE SCOPE: Stripe refuses read_only outside Extensions, so the request is read_write and the copy says so: Stripe asks for read and write access, Foxhound only reads, and Foxhound disconnects itself when the window ends (audit-access.ts). "What we never do" lists what Foxhound does not do, not what it cannot.
-// The progress ticker keeps only its one true step ("Connecting to Stripe..."), announced through a polite status region; fake later steps would describe work that is not happening, shown to a visitor already on Stripe's consent screen.
-// ERRORS LAND HERE, NOT ON /audit: landing back on the consent screen with the reason keeps the retry one click away, where a redirect to /audit would leave the visitor with no explanation.
+// The consent page and its OAuth start. Stripe refuses read_only outside Extensions, so the request is read_write and the copy says so; "What we never do" lists what Foxhound does not do, not what it cannot.
+// Errors land here, not on /audit, so the retry is one click away with the reason shown.
 
-// Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
+// Hydrates: root.tsx renders <Scripts/> only for a route that says so.
 export const handle = { hydrate: true };
 
-// Not indexable: this is a step inside a flow, and the sitemap omits it too. robots.txt carries the same exclusion.
+// The sitemap and robots.txt exclude it too.
 export const meta = noindexMeta("Connect Your Stripe Account - Foxhound");
 
 const READS = [
@@ -59,9 +57,7 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   session_expired: "That audit session expired. Connect again to see current numbers.",
 };
 
-// SIGNED IN: someone with a Foxhound sign-in runs the audit in the app, on the Stripe App connection, never through this
-// page's Stripe Connect grant (Stripe's review path must connect "through the app installation, not through Connect
-// onboarding", docs.stripe.com/stripe-apps/publish-app). The audit page stays cacheable, so the check lives here.
+// A signed-in merchant runs the audit in the app, on the Stripe App connection, never through this Connect grant (Stripe's review requires the app installation: docs.stripe.com/stripe-apps/publish-app). The check is here so /audit stays cacheable.
 const IN_APP_AUDIT = "/audit/dashboard";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -78,7 +74,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   if (await getSession(env, request)) return redirect(IN_APP_AUDIT);
 
-  // 10 an hour on `audit-connect:{ip}`; fails open.
+  // Fails open.
   const allowed = await isIpWithinRateLimit(env, request, "audit-connect", RATE_LIMIT_AUDIT);
   if (!allowed) return redirect("/audit/connect?error=rate_limited");
 
@@ -86,14 +82,14 @@ export async function action({ request, context }: Route.ActionArgs) {
     return redirect("/audit/connect?error=failed");
   }
 
-  // The audit's own state cookie (`audit_oauth_state`), so a merchant with a half-finished /connect in another tab keeps theirs.
+  // Its own state cookie, so a half-finished /connect in another tab keeps its own.
   const state = buildConnectState(AUDIT_ACTION);
   return redirect(buildAuditAuthorizeUrl(env, state), {
     headers: { "Set-Cookie": setAuditStateCookie(state) },
   });
 }
 
-/** One plain column under the marketing shell, which is not a Capsomer family, so it names the amber family itself. */
+/** The marketing shell is not a Capsomer family, so this names the amber family itself. */
 function AuditConnectFrame({ children }: { children: ReactNode }) {
   return (
     <div
@@ -107,11 +103,11 @@ function AuditConnectFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The one true progress step, shown while the browser leaves for Stripe. */
 const PENDING_LABEL = "Connecting to Stripe...";
 
 export default function AuditConnect({ loaderData }: Route.ComponentProps) {
-  // Pending only while THIS form's POST is in flight. Any navigation sets the router's state, so following "See a demo first" or a header link would otherwise announce "Connecting to Stripe..." while going somewhere else.
+  // Only while THIS form's POST is in flight: any navigation sets the router's state.
+
   const navigation = useNavigation();
   const formAction = useFormAction();
   const busy =

@@ -13,7 +13,7 @@ import { formatStepType } from "~/lib/recovery/labels";
 import { isEmailStep } from "~/lib/recovery/schedule";
 import { sanitizeCopy } from "~/lib/recovery/email-generation";
 
-// AI dispute-evidence drafting. This is the liability core: evidence must be grounded ONLY in real records, never fabricated.
+// AI dispute-evidence drafting, the liability core: evidence is grounded ONLY in real records, never fabricated.
 
 interface CommunicationRecord {
   stepType: string;
@@ -90,13 +90,9 @@ export interface RecoveryStepFacts {
 }
 
 /**
- * Assemble grounding facts from real records only: the failed payment this
- * charge recovered from (if any) and the recovery_steps that were actually
- * executed. Pure. No record, no fact: a dispute on a charge with no matching
- * recovery yields an empty EvidenceFacts. A communication is an email that went
- * out for this payment, never a retry or an email that was skipped, failed or
- * covered by another payment's. A suspect click is no click, as in
- * billing and attribution.
+ * Grounding facts from real records only; no record, no fact. A communication is an email that went out for this
+ * payment, never a retry or one skipped, failed or covered by another. A suspect click is no click, as in billing
+ * and attribution.
  */
 export function buildEvidenceFacts(
   failedPayment: FailedPaymentFacts | null,
@@ -129,10 +125,7 @@ export function hasGroundingFacts(facts: EvidenceFacts): boolean {
   );
 }
 
-/**
- * Deterministic (non-AI) evidence text built directly from real records. This
- * is never phrased by the model, so it cannot be embellished or invented.
- */
+/** Built from records, never phrased by the model, so it cannot be embellished. */
 function formatCommunicationLog(communications: CommunicationRecord[]): string | null {
   if (communications.length === 0) return null;
   const lines = communications.map((c) => {
@@ -199,9 +192,7 @@ function buildUserPrompt(facts: EvidenceFacts): string {
   return lines.join("\n\n");
 }
 
-/**
- * Draft the dispute evidence package, grounded only in real records. With no grounding facts at all this returns [] WITHOUT calling the model (not merely a prompt instruction). The deterministic fields (product_description, service_date, customer_communication) are read straight off the facts, never phrased by the model.
- */
+/** With no grounding facts this returns [] WITHOUT calling the model. Deterministic fields come straight off the facts. */
 export async function draftDisputeEvidence(
   env: Env,
   facts: EvidenceFacts,
@@ -228,8 +219,7 @@ export async function draftDisputeEvidence(
 
   if (!env.ANTHROPIC_API_KEY) return fields;
 
-  // A failed call or rewrite never blocks intake: the deterministic fields
-  // above still land. It is logged by kind (the shared caller logs the call).
+  // A failed call never blocks intake: the deterministic fields still land.
   const call = async (instruction = ""): Promise<string> => {
     const result = await askStructured<{ uncategorizedText: string }>(
       env,

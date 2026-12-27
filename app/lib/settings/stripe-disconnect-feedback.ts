@@ -1,4 +1,4 @@
-// What /settings/stripe says after a disconnect posts: a failure or a warning stays on the page.
+// A failure or a warning stays on the page.
 
 const DISCONNECT_FAILED = "Could not disconnect Stripe. Try again or contact support.";
 

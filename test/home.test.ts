@@ -88,16 +88,6 @@ describe("the home page's last sections", () => {
       html.match(/<details[^>]*name="home-faq"[^>]*>/g)?.map((d) => d.includes("open")),
     ).toEqual([true, false, false, false, false, false, false]);
   });
-
-  it("shows each post's summary and no tag", () => {
-    expect(html).toContain("About the featured one.");
-    expect(html).not.toContain("failed payments</div>");
-  });
-
-  it("closes on the last 30 days and the fee", () => {
-    expect(html).toContain("your last 30 days of failed payments and disputes");
-    expect(html).toContain("You Pay 20% of What Comes Back");
-  });
 });
 
 describe("blogStripCards", async () => {

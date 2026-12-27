@@ -8,19 +8,20 @@ import { verifyEngagementToken } from "~/lib/engagement/token";
 
 import type { Route } from "./+types/engagement-open";
 
-// Engagement open pixel (/e/o/:token). A verified token from a person records the open (feeds Intelligence only, never billing): one idempotent engagement_events row per step, and the step's per-open counters (buildOpenStamp). The 1x1 pixel is ALWAYS returned, even on a bad or missing token, so nothing about validity leaks and the email renders cleanly.
+// Records an open from a person (Intelligence only, never billing), idempotent per step. The pixel is ALWAYS returned, so nothing about validity leaks.
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const payload = await verifyEngagementToken(env, params.token);
   if (payload && payload.kind === "open") {
-    // Best-effort: a tracking write must never fail the pixel response.
+    // A tracking write must never fail the pixel response.
     const source = classifyEngagementRequest(request, "open");
     try {
       const result = await recordOpen(env, payload, source);
       if (!result.recorded) console.debug("engagement open skipped:", result.reason);
     } catch (err) {
-      // Still best-effort for the customer, who gets the same response, but a failed write loses an open from Intelligence, so it must be seen, not swallowed. The step id is enough to trace it; the token stays out.
+      // A lost open must be seen. The step id traces it; the token stays out.
+
       logEvent(
         "engagement_open_failed",
         { stepId: payload.stepId, error: err },

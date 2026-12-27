@@ -6,11 +6,7 @@ import { capitalize } from "@drdustinedwards/site-helpers/text";
 import { SITE_ORIGIN } from "~/lib/seo/jsonld";
 import { planPhrase } from "~/lib/recovery/winback-email";
 
-/**
- * Where the demo's card-update links point. An unknown token renders the hosted
- * page's clean "Link not found" state, so a visitor who clicks one in the demo
- * lands somewhere coherent rather than on an error.
- */
+/** An unknown token renders the hosted page's "Link not found" state, not an error. */
 const DEMO_CARD_UPDATE_URL = `${SITE_ORIGIN}/p/demo`;
 
 export interface DemoEmailContext {
@@ -37,11 +33,8 @@ function updateLink(label: string): string {
 }
 
 /**
- * The message arc per decline category. Each entry is keyed by the step type in
- * that category's schedule (app/lib/recovery/schedule.ts RECOVERY_SCHEDULES),
- * so the copy escalates the way the cadence does: an early note that assumes a
- * bank hiccup, a middle reminder that asks for an action, and a last send that
- * says it is the last. None warns of losing the account, as no real one does.
+ * The message arc per decline category, keyed by step type in RECOVERY_SCHEDULES so the copy escalates with the
+ * cadence. None warns of losing the account, as no real one does.
  */
 type StepCopyBuilder = (ctx: DemoEmailContext) => DemoEmailCopy;
 
@@ -144,9 +137,7 @@ const FRAUD: Record<string, StepCopyBuilder> = {
   })),
 };
 
-// One send, then the sequence stops. The customer told their bank to stop
-// paying us, so the only respectful message offers a clean choice and then goes
-// quiet. No cadence, no chasing.
+// One send, then quiet: the customer told their bank to stop paying us.
 const REVOKED: Record<string, StepCopyBuilder> = {
   email_revoked: mail((c) => ({
     subject: `Your payment authorization was withdrawn`,
@@ -154,9 +145,7 @@ const REVOKED: Record<string, StepCopyBuilder> = {
   })),
 };
 
-// An unrecognized decline code. The engine will not guess a cause, so neither
-// does the copy: it states what happened and asks for the one action that
-// reliably works.
+// The engine will not guess a cause, so neither does the copy.
 const UNKNOWN: Record<string, StepCopyBuilder> = {
   email_day1: mail((c) => ({
     subject: `A payment issue on ${planPhrase(c.planName)}`,
@@ -190,10 +179,8 @@ const BY_CATEGORY: Record<DeclineCategory, Record<string, StepCopyBuilder>> = {
 };
 
 /**
- * Copy for one seeded email step, or null when the step type is not an email
- * step in that category's schedule. Returning null rather than a fallback
- * string is deliberate: a missing entry means the schedule and this file have
- * drifted, and a silent generic body would hide that.
+ * Null, not a generic fallback, when the step type is not in that category's schedule: a missing entry means the
+ * schedule and this file have drifted.
  */
 export function demoEmailCopyFor(
   category: DeclineCategory,
@@ -205,9 +192,7 @@ export function demoEmailCopyFor(
 }
 
 /**
- * The win-back arc, for a customer who has already canceled. Three sends,
- * warmer than dunning: there is no unpaid balance to collect, only an offer to
- * come back.
+ * For a customer who already canceled: no unpaid balance, only an offer to come back.
  */
 const WIN_BACK: Record<number, StepCopyBuilder> = {
   1: mail((c) => ({

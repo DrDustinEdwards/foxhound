@@ -1,14 +1,11 @@
 import type Database from "better-sqlite3";
 import { oauthConnection } from "./helpers/connection";
-import { createElement, type ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
-import { RECOVERY_SWITCH_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
 
 import { merchantContext } from "./helpers/merchant-context";
+import { addAccount, addConnection } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 interface SentMessage {
@@ -26,8 +23,7 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-const emailRoute = await import("~/routes/app/settings/email");
-const { action, loader } = emailRoute;
+const { action, loader } = await import("~/routes/app/settings/email");
 const { buildEmailMessage } = await import("~/lib/email/send");
 const { toEmailContext } = await import("~/lib/cron/due-steps");
 const { buildRecoveryEmailJob } = await import("~/lib/engine/execute-step");
@@ -61,38 +57,22 @@ beforeEach(() => {
   harness.db = made.db;
   harness.sent = [];
   env = makeEnv();
-  // Live sends are off, the default: the preview must not depend on them.
-  for (const [id, name] of [
-    [ACCOUNT, "Acme"],
-    [OTHER, "Someone else"],
-  ]) {
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES (?, ?, 1000, 0)",
-      )
-      .run(id, name);
-  }
+  addAccount(sqlite, { id: ACCOUNT });
+  addAccount(sqlite, { id: OTHER, name: "Someone else" });
 });
 
-function seedConnection(opts: {
+function seedConnection({
+  id,
+  accountId = ACCOUNT,
+  ...values
+}: {
   id: string;
   accountId?: string;
-  senderName?: string | null;
-  replyTo?: string | null;
-  disconnectedAt?: number | null;
+  senderName?: string;
+  replyToEmail?: string;
+  disconnectedAt?: Date;
 }): void {
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, sender_name, reply_to_email, connected_at, disconnected_at, created_at) VALUES (?, ?, ?, 1, ?, ?, 1000, ?, 1000)",
-    )
-    .run(
-      opts.id,
-      opts.accountId ?? ACCOUNT,
-      "acct_stripe_" + opts.id,
-      opts.senderName ?? null,
-      opts.replyTo ?? null,
-      opts.disconnectedAt ?? null,
-    );
+  addConnection(sqlite, { id, accountId, stripeAccessToken: null, ...values });
 }
 
 function connectionRow(id: string) {
@@ -167,7 +147,7 @@ describe("sender settings", () => {
   it("the loader hands the form the primary live connection, never a disconnected one", async () => {
     sqlite.prepare("DELETE FROM stripe_connections").run();
     // Disconnecting leaves is_primary set; the loader must not hand back a severed connection.
-    seedConnection({ id: "c_gone", senderName: "Old", disconnectedAt: 500 });
+    seedConnection({ id: "c_gone", senderName: "Old", disconnectedAt: new Date(500) });
     const loaded = (await loader({
       context: ctx,
       request: new Request(`${BASE}/settings/email`),
@@ -229,7 +209,7 @@ describe("sender settings", () => {
 
 describe("send test email", () => {
   beforeEach(() =>
-    seedConnection({ id: "c1", senderName: "Alex from Acme", replyTo: "help@acme.test" }),
+    seedConnection({ id: "c1", senderName: "Alex from Acme", replyToEmail: "help@acme.test" }),
   );
 
   it("sends one preview to the session user, from the saved sender name, and logs it", async () => {
@@ -301,28 +281,9 @@ describe("the failed one-time payments switch", () => {
     } as never);
   }
 
-  it("is on for a new account, and the page shows it on", async () => {
+  it("is on for a new account", async () => {
     expect(oneTime(ACCOUNT)).toBe(1);
-    const loaderData = await load();
-    expect(loaderData.oneTimeEmailsEnabled).toBe(true);
-
-    const Page = emailRoute.default as unknown as (props: {
-      loaderData: Awaited<ReturnType<typeof loader>>;
-      actionData: undefined;
-    }) => ReactElement;
-    const Stub = createRoutesStub([
-      {
-        path: "/settings/email",
-        Component: () => createElement(Page, { loaderData, actionData: undefined }),
-      },
-    ]);
-    const html = renderToStaticMarkup(createElement(Stub, { initialEntries: ["/settings/email"] }));
-    expect(html).toContain(ONE_TIME_EMAILS_TOGGLE_LABEL);
-    expect(html).toContain(
-      "Turning it off also stops the emails still to come for one-time payments that have already failed.",
-    );
-    expect(html).toContain("Failed one-time payments still show in your dashboard either way.");
-    expect(html).toContain(`Nothing is sent while &quot;${RECOVERY_SWITCH_LABEL}&quot; is off.`);
+    expect((await load()).oneTimeEmailsEnabled).toBe(true);
   });
 
   it("reads an absent field as off, then turns back on, for this account only", async () => {

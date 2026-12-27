@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SES_CONFIGURATION_SET, SES_EVENTS_HEADER, SES_REGION } from "~/lib/email/constants";
 import { parseSenderAddress, SENDER_DOMAIN_UNAVAILABLE } from "~/lib/settings/sender-domain";
 
+import { addAccount, addConnection } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { merchantContext } from "./helpers/merchant-context";
 
@@ -109,16 +110,8 @@ beforeEach(() => {
   mail = [];
   vi.stubGlobal("fetch", fakeSes);
   for (const id of ["a", "b"]) {
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, notification_email, live_sends_enabled) VALUES (?, ?, 1, ?, 1)",
-      )
-      .run(id, id, `owner@${id}.test`);
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, created_at) VALUES (?, ?, ?, 1, 1, 1)",
-      )
-      .run(`c_${id}`, id, `acct_${id}`);
+    addAccount(sqlite, { id, notificationEmail: `owner@${id}.test`, liveSendsEnabled: true });
+    addConnection(sqlite, { id: `c_${id}`, accountId: id, stripeAccessToken: null });
   }
 });
 

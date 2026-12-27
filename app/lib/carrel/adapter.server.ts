@@ -40,14 +40,9 @@ import {
 import { findBacklinks, listPostRevisions, revisionSourceOf } from "./post-reads.server";
 import { renderPreview, type RenderDocument } from "./post-preview.server";
 
-// The Carrel site adapter over Foxhound's blog. Posts live in D1 (blog_posts,
-// blog_post_versions) and are edited in Carrel; the adapter writes through
-// admin-queries, the one write path.
+// The Carrel site adapter over the blog. All writes go through admin-queries.
 
-/**
- * `renderDocument` draws the preview through the post's own route; the cron has
- * none.
- */
+/** Draws the preview through the post's own route; the cron has none. */
 export function carrelAdapter(
   db: Db,
   options: { renderDocument?: RenderDocument } = {},
@@ -59,10 +54,7 @@ export function carrelAdapter(
     return { row, version: await versionOf(row) };
   }
 
-  /**
-   * The post, if `expectedVersion` is its version. With no post at all: `missing`
-   * (a NotFoundError unless the caller says otherwise).
-   */
+  /** The post, if `expectedVersion` is its version; `missing` is thrown when there is no post. */
   async function held(
     id: string,
     expectedVersion: string,
@@ -74,7 +66,7 @@ export function carrelAdapter(
     return post;
   }
 
-  /** `held`, where a post that is gone reads as a version conflict (a write against a stale view). */
+  /** A gone post reads as a version conflict: the write was against a stale view. */
   const mustMatch = (id: string, expectedVersion: string) =>
     held(id, expectedVersion, () => new VersionConflictError(null));
 
@@ -85,7 +77,7 @@ export function carrelAdapter(
     return { id, version: version!, status, changeId };
   }
 
-  /** Create or update from a source. expectedVersion null means create. */
+  /** expectedVersion null means create. */
   async function save(
     id: string,
     source: string,
@@ -93,9 +85,8 @@ export function carrelAdapter(
     changeId: string,
     actor?: Actor,
   ) {
-    // Version checks come BEFORE parsing, so a stale or mismatched write is a
-    // 409 whatever its body holds (the conformance suite sends one with a body
-    // that is not a valid post).
+    // Version checks come BEFORE parsing, so a stale write is a 409 whatever its body holds (the conformance suite
+    // relies on this).
     if (expectedVersion === null) {
       const existing = await load(id);
       if (existing) throw new VersionConflictError(existing.version);
@@ -155,8 +146,7 @@ export function carrelAdapter(
       filters: ["kind", "tag", "author", "published"],
       postFields: ["excerpt"],
       publishedAtSettable: true,
-      // The blog post head renders all of them. With no share image the card is
-      // the cover, else the generated card.
+      // With no share image the card is the cover, else the generated card.
       searchFields: SEARCH_FIELDS,
 
       async list(query) {
@@ -210,8 +200,7 @@ export function carrelAdapter(
         return writeResult(id, input.changeId);
       },
 
-      // The tags field of the post's source, written alone. A live post's page
-      // changes with it.
+      // Writes the tags field alone.
       async setTags(id, input) {
         const { row } = await held(id, input.expectedVersion);
         await writeSource(
@@ -223,7 +212,6 @@ export function carrelAdapter(
         return writeResult(id, input.changeId);
       },
 
-      // A live post leaves the blog as it goes in.
       async trash(id, input) {
         const { row } = await held(id, input.expectedVersion);
         postNotTrashed(row);
@@ -238,8 +226,7 @@ export function carrelAdapter(
         return writeResult(id, input.changeId);
       },
 
-      // For good, and only from the trash, so a live post never loses its
-      // address in one step.
+      // Only from the trash, so a live post never loses its address in one step.
       async delete(id, input) {
         const { row } = await held(id, input.expectedVersion);
         if (!row.trashedAt)
@@ -268,9 +255,7 @@ export function carrelAdapter(
         return { ...(await writeResult(newId, input.changeId)), previousPath };
       },
 
-      // The posts that link to this one, by a further-reading link or by its
-      // address in their text, so a trash or a delete warns first (a delete
-      // drops the further-reading links).
+      // So a trash or a delete warns first.
       async backlinks(id) {
         const post = await load(id);
         if (!post) return [];
@@ -292,9 +277,7 @@ export function carrelAdapter(
 
     renderVersion: RENDER_VERSION,
 
-    // The draft through the post's own route and layout, in-process
-    // (workers/app.ts), so it has the site's header and footer and everything
-    // the page shows.
+    // Through the post's own route, in-process (workers/app.ts), so it shows everything the page does.
     preview: {
       async render({ id, source }) {
         return renderPreview(options.renderDocument, { id, source }, load);

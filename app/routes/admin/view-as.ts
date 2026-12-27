@@ -1,4 +1,4 @@
-// POST /admin/view-as: start a read-only "View as merchant" and land in that merchant's app.
+// Start a read-only "View as merchant".
 import { data, redirect } from "react-router";
 
 import { readAdminPost } from "~/lib/admin/action.server";

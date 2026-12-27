@@ -2,11 +2,9 @@ import type Database from "better-sqlite3";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  accounts,
   adminApiCalls,
   aiCalls,
   aiCallsMonthly,
-  customerContext,
   emailSends,
   engagementEvents,
   healthScoreHistory,
@@ -17,6 +15,7 @@ import type { AiCallRow } from "~/lib/cron/retention";
 import { D1_MAX_BOUND_PARAMS } from "@dustinedwards/site-runtime/d1";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer } from "./helpers/seed";
 
 // Retention sweeps must stay under D1's bound-parameter ceiling. better-sqlite3's limit is far higher, so the assertion is on
 // the SQL production would send, captured off the driver.
@@ -28,6 +27,7 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const retention = await import("~/lib/cron/retention");
+type SweeperName = Extract<keyof typeof retention, `sweep${string}`>;
 
 /** Well above D1's bound-parameter ceiling. */
 const N = 417;
@@ -50,10 +50,6 @@ async function insertMany(
   }
 }
 
-function rowsOf(n: number, build: (i: number, when: Date) => Record<string, unknown>, when: Date) {
-  return Array.from({ length: n }, (_, i) => build(i, when));
-}
-
 /** Capture every SQL string the driver is asked to prepare. Installed after seeding. */
 function captureStatements(sqlite: Database.Database): string[] {
   const captured: string[] = [];
@@ -69,173 +65,101 @@ const placeholders = (sql: string) => (sql.match(/\?/g) ?? []).length;
 const deletesIn = (captured: string[]) => captured.filter((s) => /^\s*delete/i.test(s));
 
 interface SweeperCase {
-  fn: (env: Env) => Promise<{ rowsProcessed: number }>;
-  seed: (db: TestDb, n: number, when: Date) => Promise<void>;
-  /** True where an id list is required, so the delete is batched. */
-  batched?: boolean;
+  table: Parameters<TestDb["insert"]>[0];
+  row: (tag: string, i: number, when: Date) => Record<string, unknown>;
 }
 
 const SWEEPERS: Record<string, SweeperCase> = {
   sweepEngagementEvents: {
-    fn: retention.sweepEngagementEvents,
-    seed: (db, n, when) =>
-      insertMany(
-        db,
-        engagementEvents,
-        rowsOf(
-          n,
-          (i) => ({
-            id: `ee_${when.getTime()}_${i}`,
-            eventType: "click",
-            idempotencyKey: `k_${when.getTime()}_${i}`,
-            occurredAt: when,
-            createdAt: when,
-          }),
-          when,
-        ),
-      ),
+    table: engagementEvents,
+    row: (tag, _i, when) => ({
+      id: tag,
+      eventType: "click",
+      idempotencyKey: tag,
+      occurredAt: when,
+      createdAt: when,
+    }),
   },
   sweepEmailSends: {
-    fn: retention.sweepEmailSends,
-    seed: (db, n, when) =>
-      insertMany(
-        db,
-        emailSends,
-        rowsOf(
-          n,
-          (i) => ({ id: `es_${when.getTime()}_${i}`, status: "sent", createdAt: when }),
-          when,
-        ),
-      ),
+    table: emailSends,
+    row: (tag, _i, when) => ({ id: tag, status: "sent", createdAt: when }),
   },
   sweepWebhookEvents: {
-    fn: retention.sweepWebhookEvents,
-    seed: (db, n, when) =>
-      insertMany(
-        db,
-        webhookEvents,
-        rowsOf(
-          n,
-          (i) => ({
-            id: `we_${when.getTime()}_${i}`,
-            stripeEventId: `evt_${when.getTime()}_${i}`,
-            eventType: "invoice.payment_failed",
-            receivedAt: when,
-            payload: {},
-          }),
-          when,
-        ),
-      ),
+    table: webhookEvents,
+    row: (tag, _i, when) => ({
+      id: tag,
+      stripeEventId: tag,
+      eventType: "invoice.payment_failed",
+      receivedAt: when,
+      payload: {},
+    }),
   },
   sweepHealthScoreHistory: {
-    fn: retention.sweepHealthScoreHistory,
-    // Foreign keys are enforced by the harness, so the account and one customer_context parent
-    // are created first. Idempotent, because the seed runs twice per case.
-    seed: async (db, n, when) => {
-      await db
-        .insert(accounts)
-        .values({ id: "acct_ret", name: "Acme", createdAt: when })
-        .onConflictDoNothing();
-      await db
-        .insert(customerContext)
-        .values({
-          id: "cc_ret",
-          accountId: "acct_ret",
-          stripeCustomerId: "cus_ret",
-          createdAt: when,
-          updatedAt: when,
-        })
-        .onConflictDoNothing();
-      await insertMany(
-        db,
-        healthScoreHistory,
-        rowsOf(
-          n,
-          (i) => ({
-            id: `hsh_${when.getTime()}_${i}`,
-            accountId: "acct_ret",
-            customerContextId: "cc_ret",
-            stripeCustomerId: `cus_${i}`,
-            recordedAt: when,
-            healthScore: 50,
-            healthFactors: {},
-            scoreSource: "deterministic",
-          }),
-          when,
-        ),
-      );
-    },
+    table: healthScoreHistory,
+    row: (tag, i, when) => ({
+      id: tag,
+      accountId: "acct_1",
+      customerContextId: "cc_cus_1",
+      stripeCustomerId: `cus_${i}`,
+      recordedAt: when,
+      healthScore: 50,
+      healthFactors: {},
+      scoreSource: "deterministic",
+    }),
   },
   sweepPredictions: {
-    fn: retention.sweepPredictions,
-    seed: async (db, n, when) => {
-      await db
-        .insert(accounts)
-        .values({ id: "acct_ret", name: "Acme", createdAt: when })
-        .onConflictDoNothing();
-      await insertMany(
-        db,
-        predictions,
-        rowsOf(
-          n,
-          (i) => ({
-            id: `pred_${when.getTime()}_${i}`,
-            accountId: "acct_ret",
-            stripeCustomerId: `cus_${i}`,
-            score: 50,
-            horizonDays: 30,
-            predictedAt: when,
-          }),
-          when,
-        ),
-      );
-    },
+    table: predictions,
+    row: (tag, i, when) => ({
+      id: tag,
+      accountId: "acct_1",
+      stripeCustomerId: `cus_${i}`,
+      score: 50,
+      horizonDays: 30,
+      predictedAt: when,
+    }),
   },
   sweepAdminApiCalls: {
-    fn: retention.sweepAdminApiCalls,
-    seed: (db, n, when) =>
-      insertMany(
-        db,
-        adminApiCalls,
-        rowsOf(
-          n,
-          (i) => ({
-            id: `aac_${when.getTime()}_${i}`,
-            actorEmail: "admin@example.com",
-            apiKeyId: "key_1",
-            method: "POST",
-            path: "/pause",
-            status: 200,
-            createdAt: when,
-          }),
-          when,
-        ),
-      ),
+    table: adminApiCalls,
+    row: (tag, _i, when) => ({
+      id: tag,
+      actorEmail: "admin@example.com",
+      apiKeyId: "key_1",
+      method: "POST",
+      path: "/pause",
+      status: 200,
+      createdAt: when,
+    }),
   },
   sweepAiCalls: {
-    fn: retention.sweepAiCalls,
-    batched: true,
-    seed: (db, n, when) =>
-      insertMany(
-        db,
-        aiCalls,
-        rowsOf(
-          n,
-          (i) => ({
-            id: `ai_${when.getTime()}_${i}`,
-            source: "narrative",
-            model: "claude-haiku-4-5",
-            promptTokens: 10,
-            completionTokens: 5,
-            costCents: 1,
-            currency: "usd",
-            createdAt: when,
-          }),
-          when,
-        ),
-      ),
+    table: aiCalls,
+    row: (tag, _i, when) => ({
+      id: tag,
+      source: "narrative",
+      model: "claude-haiku-4-5",
+      promptTokens: 10,
+      completionTokens: 5,
+      costCents: 1,
+      currency: "usd",
+      createdAt: when,
+    }),
   },
 };
+
+/** A database with the parents the rows point at (foreign keys are enforced). */
+function createSweepDb() {
+  const made = createInMemoryDb();
+  harness.db = made.db;
+  addAccount(made.sqlite);
+  addCustomer(made.sqlite);
+  return made;
+}
+
+const seed = (db: TestDb, { table, row }: SweeperCase, n: number, when: Date) =>
+  insertMany(
+    db,
+    table,
+    Array.from({ length: n }, (_, i) => row(`r_${when.getTime()}_${i}`, i, when)),
+  );
 
 describe("sweepEmailSends and the events that point at a send", () => {
   it("leaves a due send alone while a younger event still references it, and takes it once that is gone", async () => {
@@ -272,13 +196,12 @@ describe("retention sweeps", () => {
 
   for (const [name, sweeper] of Object.entries(SWEEPERS)) {
     it(`${name} sweeps ${N} aged rows within D1's ${D1_MAX_BOUND_PARAMS} bound parameters`, async () => {
-      const { sqlite, db } = createInMemoryDb();
-      harness.db = db;
-      await sweeper.seed(db, N, AGED);
-      await sweeper.seed(db, FRESH_COUNT, FRESH);
+      const { sqlite, db } = createSweepDb();
+      await seed(db, sweeper, N, AGED);
+      await seed(db, sweeper, FRESH_COUNT, FRESH);
 
       const captured = captureStatements(sqlite);
-      const result = await sweeper.fn({} as Env);
+      const result = await retention[name as SweeperName]({} as Env);
 
       // It really did the work, so the ceiling assertion is not passing on a no-op sweep.
       expect(result.rowsProcessed).toBe(N);
@@ -290,9 +213,8 @@ describe("retention sweeps", () => {
   it("sweepAiCalls aggregates into monthly buckets and removes every aged row", async () => {
     // Aggregate and delete are one batch, so a partial delete can never leave rows counted but
     // undeleted.
-    const { db } = createInMemoryDb();
-    harness.db = db;
-    await SWEEPERS.sweepAiCalls.seed(db, N, AGED);
+    const { db } = createSweepDb();
+    await seed(db, SWEEPERS.sweepAiCalls, N, AGED);
 
     await retention.sweepAiCalls({} as Env);
 

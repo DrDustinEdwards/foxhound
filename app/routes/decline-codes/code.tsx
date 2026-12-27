@@ -30,7 +30,7 @@ import type { Route } from "./+types/code";
 import "capsomer/panel.css";
 import "~/reference.css";
 
-// Templated page for a single Stripe decline code. Category and retryability are read from app/lib/decline-codes/codes.ts, which calls the recovery engine's own functions; nothing here assigns a category. Sections: What it means / Why it happens / How to fix / How Foxhound recovers it / FAQ.
+// Category and retryability come from codes.ts, which calls the recovery engine's own functions; nothing here assigns a category.
 export function loader({ params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const view = getDeclineCodeView(params.code);
@@ -49,7 +49,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   const { view } = loaderData;
   const named = `${view.displayName} (${view.code}) Decline Code`;
   return pageMeta(loaderData, {
-    // The longest names do not fit a search result with the code beside them, and the code is what people search for.
+    // The longest names do not fit with the code beside them, and the code is what people search for.
     title: serpWidth(named, SERP_TITLE.font) <= SERP_TITLE.px ? named : `${view.code} Decline Code`,
     description: `What the Stripe decline code ${view.code} means, why it happens, and how to fix the payment.`,
     path: declineCodePath(view.code),
@@ -60,8 +60,6 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
   const { view, content, related } = loaderData;
 
   return (
-    // Capsomer's amber family with Foxhound's own neutrals (.fh-cap, as /blog):
-    // the pills, panels, FAQ, button and focus ring read the family.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
         trail={[{ label: "Decline Codes", href: DECLINE_CODES_PATH }, { label: view.displayName }]}

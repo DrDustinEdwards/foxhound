@@ -4,6 +4,7 @@ import { encryptToken } from "~/lib/stripe/encryption";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // account.updated stores connection health, notifies once, and holds retries while charges are off.
 
@@ -49,16 +50,13 @@ beforeEach(() => {
     harness.slack.push((JSON.parse(init.body) as { text: string }).text);
     return new Response("ok");
   });
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, notification_email, slack_notifications_enabled, slack_webhook_url, created_at) VALUES ('a1', 'Acme', 'ops@acme.test', 1, ?, 1000)",
-    )
-    .run(SEALED_WEBHOOK);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, name, is_primary, connected_at, created_at) VALUES ('c1', 'a1', 'acct_s', 'Acme Inc', 1, 1000, 1000)",
-    )
-    .run();
+  addAccount(sqlite, {
+    id: "a1",
+    notificationEmail: "ops@acme.test",
+    slackNotificationsEnabled: true,
+    slackWebhookUrl: SEALED_WEBHOOK,
+  });
+  addConnection(sqlite, { id: "c1", accountId: "a1", stripeUserId: "acct_s", name: "Acme Inc" });
 });
 
 function accountEvent(id: string, created: number, account: Record<string, unknown>) {

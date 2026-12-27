@@ -20,27 +20,18 @@ import {
 import type { EvidenceField } from "~/lib/disputes/stripe-dispute";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-// Merchant evidence files on R2, the bucket half.
-//
-// None of this is a money write: a file is evidence the merchant attaches, and
-// billing keys only off submitted_at and the outcome.
+// Merchant evidence files on R2, the bucket half. No money write: billing keys only off submitted_at and the outcome.
 
 /** The bucket slice this module uses, so tests can pass a fake. */
 export type EvidenceBucket = Pick<R2Bucket, "put" | "get" | "head" | "delete">;
 
-/**
- * The type an object was stored with, or a download for anything outside the
- * allowed set.
- */
+/** A download for anything outside the allowed set. */
 function storedContentType(object: { httpMetadata?: { contentType?: string } }): string {
   const declared = object.httpMetadata?.contentType ?? "";
   return isEvidenceFileType(declared) ? declared : "application/octet-stream";
 }
 
-/**
- * True while the evidence may still change: no approval row for the dispute,
- * and the dispute is not submitted or resolved. Joined into each write.
- */
+/** No approval row, and not submitted or resolved. Joined into each write. */
 function evidenceOpen(db: Db, accountId: string, dispute: SQL) {
   return and(
     dispute,
@@ -60,11 +51,7 @@ function evidenceOpen(db: Db, accountId: string, dispute: SQL) {
   );
 }
 
-/**
- * Bring the rows read from Stripe in line with what the dispute holds there now. Foxhound's and the merchant's own rows
- * are untouched, so one returns to the page when the field is cleared at Stripe. `dispute` picks the
- * dispute.
- */
+/** Brings the rows read from Stripe in line with what it holds now. Foxhound's and the merchant's own rows are untouched. */
 export function buildStagedEvidenceSync(
   db: Db,
   input: { accountId: string; dispute: SQL; staged: EvidenceField[]; now: Date },
@@ -97,10 +84,7 @@ function fileRowsOf(accountId: string, disputeId: string) {
   );
 }
 
-/**
- * An evidence row inserted from the disputes row, so `guard` (the caller's conditions on the dispute,
- * evaluated at write time) decides whether it lands.
- */
+/** Inserted from the disputes row, so `guard` decides at write time whether it lands. */
 export function buildEvidenceInsert(
   db: Db,
   row: { fieldName: string; fieldValue: string; now: Date; fromStripe?: boolean },
@@ -233,9 +217,7 @@ export async function uploadEvidenceFile(
     return "upload_failed";
   }
   if (written === 0) {
-    // The dispute changed between the checks above and the insert (an approval,
-    // a submission, or another upload took the kind). The object goes, so
-    // nothing is left that no row names.
+    // The dispute changed between the checks and the insert. Delete so no object is left that no row names.
     await bucket.delete(key).catch(() => {});
     return "not_saved";
   }

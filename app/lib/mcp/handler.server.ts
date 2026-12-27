@@ -32,15 +32,10 @@ import {
 import { EMPTY_REGISTRY, type McpToolRegistry } from "./registry";
 import { MCP_SERVER, MCP_SERVER_INFO, serveMerchantMcp } from "./server";
 
-// The merchant MCP endpoint: the door, not the protocol. It decides who may call (origin, bearer key, scope, demo refusal,
-// rate limits) and hands an authenticated request to the SDK in ./server.ts. Stateless Streamable HTTP at /mcp, mounted
-// at the Worker level (JSON-RPC over POST has no loader/action machinery). No session, no user, no Durable Object:
-// `verifyMcpToken` resolves an ACCOUNT from a bearer key, which is what makes the HUMAN-FOREVER five enforceable
-// (`dispute_approvals.approved_by_user_id` cannot be satisfied by a caller with no user). Scope is per tool: the key's
-// scopes go to the SDK as authInfo, and a call the key may not make gets 403 insufficient_scope naming what it needs.
-// The 401 is byte-stable across every failure (missing header, wrong scheme or prefix, unknown or revoked key, admin
-// scope), so a varying body cannot tell an attacker a guess was a real revoked key. Its WWW-Authenticate carries RFC 9728
-// resource_metadata and the least scope (merchant.read) so a client finds /oauth/authorize; that is site-runtime's challenge.
+// The merchant MCP endpoint's door: origin, bearer key, scope, demo refusal and rate limits, then the SDK
+// (./server.ts). Stateless at /mcp, mounted at the Worker level. A key resolves to an ACCOUNT, never a user,
+// which is what makes the HUMAN-FOREVER five enforceable (dispute_approvals.approved_by_user_id cannot be
+// satisfied). The 401 is byte-stable across every failure, so it cannot confirm a guessed key was real and revoked.
 
 const MCP_ERROR = { INVALID_REQUEST: -32600, INTERNAL_ERROR: -32603 } as const;
 
@@ -82,23 +77,21 @@ function unauthorized(origin: string): Response {
   });
 }
 
-/** Resolve the caller, or refuse. The anon rate limit is spent only on failure: spending it on every request would cap a
- *  team behind one NAT for no gain, since a real agent has its own key bucket. Known cost: one indexed
- *  `api_keys.key_hash` lookup precedes the anon check, so a flood of well-formed random keys costs one D1 read each until
- *  the per-IP cap bites; volumetric floods are absorbed at Cloudflare's edge. */
+/** The anon rate limit is spent only on failure (spending it always would cap a team behind one NAT). Known cost:
+ *  a flood of well-formed random keys costs one D1 read each until the per-IP cap bites. */
 async function authenticate(
   request: Request,
   env: Env,
 ): Promise<{ ok: true; auth: McpAuthContext } | { ok: false; response: Response }> {
   const ip = clientIp(request);
   const refuse = async (reason: string) => {
-    // site-runtime's checkRateLimit fails closed: a limiter that cannot answer is a 429, never a free guess.
+    // Fails closed: a limiter that cannot answer is a 429, never a free guess.
     const limit = await checkRateLimit(
       rateLimiterOf(env),
       `mcp-anon:${ip}`,
       RATE_LIMIT_MCP_ANON.max,
     );
-    // The reason is logged, never returned, so the response stays byte-stable. At log level: a refused connect is expected traffic.
+    // Logged, never returned (the response stays byte-stable). Not warn: a refused connect is expected.
     logEvent(OWASP_EVENTS.signInFailure, { ...requestFields(request), door: "mcp", reason });
     if (!limit.allowed) {
       logEvent(
@@ -120,8 +113,7 @@ async function authenticate(
   const verified = await verifyMcpToken(getDb(env), token);
   if (!verified) return { ok: false, response: await refuse("unknown or revoked key") };
 
-  // An admin key is refused here: an `mcp_admin` key verifies fine with `account_id = null`, and accepting it would hand
-  // every account-scoped helper a null account. An admin surface would be a different route with its own tool list.
+  // An `mcp_admin` key verifies with account_id null, which would hand account-scoped helpers a null account.
   if (verified.scope !== MCP_TOKEN_SCOPE.MERCHANT) {
     return { ok: false, response: await refuse("admin scope on the merchant endpoint") };
   }
@@ -129,8 +121,7 @@ async function authenticate(
     return { ok: false, response: await refuse("merchant key with no account") };
   }
 
-  // Demo accounts cannot drive this endpoint. No demo key should exist (every mutating demo request is 405'd), so this is
-  // defense in depth, using the same prefix constant as accountProcessingEligibleCondition.
+  // No demo key should exist; defense in depth.
   if (verified.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) {
     return { ok: false, response: await refuse("demo account key") };
   }
@@ -162,14 +153,12 @@ export async function handleMcpRequest(
     );
   }
 
-  // Origin is validated before anything else (MCP spec: DNS rebinding). Only a browser sends one, so an ABSENT Origin is
-  // normal and only a PRESENT foreign one is refused (site-runtime's check).
+  // Origin first (MCP spec: DNS rebinding). Only a browser sends one, so only a present foreign one is refused.
   const foreign = mcpOriginRefusal(request);
   if (foreign) return foreign;
 
-  // The list-only test key: the secret MCP_PROBE_KEY lets the daily live check connect and list the read tools and nothing
-  // else. It names no account and no D1 lookup happens. site-runtime's probeDoor refuses anything but the handshake, ping
-  // or a list before the SDK runs; the key holds no scope. No key, or no secret set, is null: on to the merchant keys.
+  // MCP_PROBE_KEY lets the daily live check connect and list the read tools and nothing else: no account, no D1,
+  // no scope. Null (no key or no secret) falls through to the merchant keys.
   const probed = await probeDoor(request, env, {
     server: MCP_SERVER,
     limiter: rateLimiterOf(env),
@@ -194,9 +183,7 @@ export async function handleMcpRequest(
   const authenticated = await authenticate(request, env);
   if (!authenticated.ok) return authenticated.response;
 
-  // The authed bucket is keyed on the key id, not the IP (the caller of an agent endpoint is the key), and on the id
-  // rather than the token hash: an opaque row id is safer in a Durable Object name. site-runtime's checkRateLimit at its
-  // default ceiling per key, failing closed; a refusal is a `rate-limited` row in the shared log.
+  // Keyed on the key id (not the IP or token hash, which is less safe in a Durable Object name), failing closed.
   const caller = {
     accountId: authenticated.auth.accountId,
     apiKeyId: authenticated.auth.keyId,
@@ -219,8 +206,7 @@ export async function handleMcpRequest(
     return tooMany(limit.retryAfter);
   }
 
-  // The tool calls in this request, read to a ceiling before the SDK sees the body, so the call log sees every call past
-  // the door. A body that is not JSON holds no call; the SDK answers it with a parse error.
+  // Read before the SDK sees it, so the log holds every call. A non-JSON body holds none; the SDK answers it.
   const text = await readCapped(request, BODY_MAX_BYTES);
   if (text === null)
     return rpcErrorResponse(413, null, MCP_ERROR.INVALID_REQUEST, "Request body too large");
@@ -232,7 +218,7 @@ export async function handleMcpRequest(
   }
   const calls = toolCallsIn(body);
 
-  // Each call's `started` row is written BEFORE anything runs, and a call whose row cannot be written is refused: no tool runs untraced.
+  // `started` rows go BEFORE anything runs: no tool runs untraced.
   let started: StartedCall[] = [];
   try {
     started = await startToolCalls(env, AUDIT_SERVER, caller, calls);
@@ -275,7 +261,7 @@ export async function handleMcpRequest(
   );
   if (calls.length > 0) {
     const answer = await response.clone().text();
-    // A step-up answers the HTTP request, not the call, so the call is logged with the challenge as its error.
+    // A step-up answers the HTTP request, not the call, so the challenge is logged as the call's error.
     const challenge = response.status === 403 ? response.headers.get("www-authenticate") : null;
     await recordToolCalls(
       env,
@@ -294,7 +280,7 @@ export async function handleMcpRequest(
     );
   }
 
-  // Belt and braces with the worker's cache policy: an answer carrying a merchant's data must never be stored by an intermediary.
+  // An answer carrying a merchant's data must never be stored by an intermediary.
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "private, no-store");
   return new Response(response.body, {

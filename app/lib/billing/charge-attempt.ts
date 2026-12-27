@@ -10,7 +10,6 @@ import { billingStatusForSettledStripeStatus } from "./fee-retry";
 import { STRIPE_SETTLED_STATUSES } from "./stripe-invoice";
 import type { StrandedInvoice } from "./stranded-invoices";
 
-/** The money-write recording one charge attempt and whatever it resolved to. */
 function buildChargeAttemptUpdate(
   db: Db,
   input: {
@@ -103,8 +102,7 @@ export async function settleEmailedInvoice(
     }
   }
 
-  // Open at Stripe and waiting on the merchant. Record the Stripe reference if
-  // our row lost it (mode 2), otherwise write nothing.
+  // Open at Stripe. Record the reference if our row lost it, otherwise write nothing.
   if (invoice.stripeInvoiceId !== stripeInvoiceId || invoice.status !== "finalized") {
     await writeAttempt(env, invoice, {
       status: "finalized",

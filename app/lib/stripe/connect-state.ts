@@ -1,15 +1,9 @@
-// The OAuth `state` payload for the Stripe App install (/connect) and the audit's Connect grant, and the one place
-// that decides whether a callback's state is trustworthy. The mint record is the flow's state cookie (state-cookie.ts:
-// __Host-, HttpOnly, Secure, SameSite=Lax, 600s), set server-side at flow start and never readable or writable by a
-// client.
+// The OAuth `state` for the Stripe App install and the audit's Connect grant, and the one place a callback's state is
+// judged. The mint record is the flow's __Host- state cookie (state-cookie.ts), which no client can read or write.
 
 export const CONNECT_ACTION = "connect";
-/**
- * The ANONYMOUS AUDIT flow, minted in the same shape as the install's so both callbacks ask the same
- * question: the audit callback refuses anything that is not "audit", and /stripe-app/installed
- * trusts only "connect" (anything else waits for the person to confirm it there), so an audit state
- * never records an ask to link an install.
- */
+/** The audit callback refuses anything but "audit", and /stripe-app/installed trusts only "connect", so an audit
+ *  state never records an ask to link an install. */
 export const AUDIT_ACTION = "audit";
 
 const CONNECT_ACTIONS = [CONNECT_ACTION, AUDIT_ACTION] as const;
@@ -18,8 +12,7 @@ export type ConnectAction = (typeof CONNECT_ACTIONS)[number];
 export interface ConnectState {
   nonce: string;
   action: ConnectAction;
-  /** The signed-in user who started a merchant flow; null for the anonymous
-   *  audit, which has no user. */
+  /** Null for the anonymous audit, which has no user. */
   userId: string | null;
   /** The Foxhound account an install was started for, so a switch of account in another tab cannot redirect it. */
   accountId: string | null;
@@ -31,10 +24,7 @@ function isConnectAction(value: unknown): value is ConnectAction {
   return typeof value === "string" && (CONNECT_ACTIONS as readonly string[]).includes(value);
 }
 
-/**
- * A fresh state payload for one OAuth flow. The caller puts the returned string in BOTH the `state`
- * query parameter and the state cookie.
- */
+/** The caller puts the result in BOTH the `state` query parameter and the state cookie. */
 export function buildConnectState(
   action: ConnectAction,
   userId: string | null = null,
@@ -50,10 +40,8 @@ export function buildConnectState(
 }
 
 /**
- * Parse a state payload, STRICTLY. Null means refuse. It never falls back to treating the raw
- * string as a nonce, and it never defaults a missing action, because both of those are ways an
- * unmarked state ends up running the add-account or the attach branch by accident rather than by
- * intent.
+ * STRICT: null means refuse. Never treat the raw string as a nonce or default a missing action: either lets an
+ * unmarked state run the add-account or attach branch.
  */
 export function parseConnectState(raw: string): ConnectState | null {
   let parsed: unknown;
@@ -77,12 +65,8 @@ export function parseConnectState(raw: string): ConnectState | null {
   };
 }
 
-/**
- * The callback's whole trust decision, in one function so it cannot be done differently in two
- * places. Returns the state ONLY when: both sides are present, they are byte-identical (so this
- * state was minted by us, in this browser, within the cookie's TTL), and the payload parses to a
- * known action.
- */
+/** The callback's whole trust decision: both sides present and byte-identical (minted by us, in this browser, within
+ *  the cookie's TTL), and parsing to a known action. */
 export function verifyConnectState(
   stateParam: string | null,
   cookieState: string | null,

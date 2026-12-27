@@ -10,10 +10,8 @@ import { isRetryStep, ONE_TIME_SCHEDULE, RECOVERY_SCHEDULES } from "~/lib/recove
 
 import "~/route-lines.css";
 
-// The home page's two route drawings, both read from the engine's own schedules. The schedule chart puts every decline type on
-// one time axis: a line in the type's color, a filled dot for a card retry and an open ring for an email. The payment line follows
-// one sample payment along its type's line to the step that got it paid. Each says its steps in words for a screen reader; the
-// drawings are hidden from it.
+// The home page's route drawings, read from the engine's own schedules. The drawings are hidden from
+// screen readers, and each says its steps in words.
 
 const CATEGORIES = Object.keys(RECOVERY_SCHEDULES) as DeclineCategory[];
 const HOURS = [

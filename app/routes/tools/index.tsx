@@ -13,7 +13,7 @@ import "~/products.css";
 
 import type { Route } from "./+types/index";
 
-// /tools. Four free tools, linked from the footer. No account, no signup.
+// /tools: free, no account.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(

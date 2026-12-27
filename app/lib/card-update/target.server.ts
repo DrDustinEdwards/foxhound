@@ -13,16 +13,14 @@ import { FAILED_PAYMENT_STATUS_CANCELLED } from "~/lib/constants";
 import { listActiveConnections, senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
 
-// What a /p/:token link points at: the failed payment, the expiring-card alert or the win-back sequence, each
-// with the connection its Stripe calls go through (app/routes/utility/card-update.tsx).
+// What a /p/:token link points at, each with the connection its Stripe calls go through.
 
 export interface ConnectionCandidate extends ConnectionCredential {
   id: string;
 }
 
-/** The connection a row's Stripe calls go through. An account can hold several, and a customer id belongs to one, so
- *  this is the connection the row was recorded against; only a row older than that column falls back to the single
- *  active connection, and never guesses among several. */
+/** A customer id belongs to one connection, so use the one the row was recorded against; a row older than that column
+ *  falls back to the single active one, never guessing among several. */
 export function resolveConnectionForFailedPayment(
   candidates: ConnectionCandidate[],
   stripeConnectionId: string | null,
@@ -35,17 +33,13 @@ export function resolveConnectionForFailedPayment(
 
 export interface CardUpdateTarget {
   accountId: string;
-  /** The link's own row: the failed payment, or the alert. A Checkout session
-   *  carries it, so the return leg accepts only a session made for this link. */
+  /** The failed payment or alert id. The Checkout session carries it, so the return leg accepts only this link's. */
   linkRef: string;
-  /** Present in recovery mode only; alert mode records no attribution signal. */
+  /** Recovery mode only. */
   failedPaymentId: string | null;
   stripeCustomerId: string;
-  /** Recovery mode may pin the subscription; an alert has none, and
-   *  finalizeCardUpdateSession already updates the CUSTOMER default either way. */
   subscriptionId: string | null;
-  /** The failed invoice, so a payment recorded before its subscription was
-   *  stored can still find the subscription at finalize time. */
+  /** To find the subscription when it was not stored. */
   invoiceId?: string | null;
   connection: ConnectionCandidate | null;
   /** Whose payment this is, as their emails name them. */
@@ -53,13 +47,13 @@ export interface CardUpdateTarget {
   /** What the failed payment was for (failed_payments.plan_name), when Stripe named it. */
   purchase?: string | null;
   resolved: boolean;
-  /** The failed payment was paid. Absent for an alert, which has no payment. */
+  /** Absent for an alert. */
   recovered?: boolean;
   amountCents?: number;
   currency?: string;
   /** failed_payments.kind: what failed, and so which page the customer pays on. */
   kind?: string;
-  /** The customer's email on the failed payment, which may prefill a Payment Link. Empty for a guest with none. */
+  /** May prefill a Payment Link. Empty for a guest with none. */
   customerEmail?: string;
 }
 
@@ -77,8 +71,7 @@ async function withConnection<T extends { stripeConnectionId: string | null }>(
   };
 }
 
-/** ALERT MODE's target, from the alert row alone. A soft-deleted alert resolves to nothing, so the page says
- *  "invalid" rather than asking for a card against a withdrawn warning. */
+/** A soft-deleted alert resolves to nothing, so no card is asked for against a withdrawn warning. */
 async function loadAlertTarget(
   env: Env,
   alertId: string,
@@ -112,7 +105,6 @@ async function loadAlertTarget(
   };
 }
 
-/** What resubscribe mode resolves to: no failed payment, no amount and no card to collect. */
 interface ResubscribeTarget {
   sequenceId: string;
   stripeCustomerId: string;
@@ -125,7 +117,7 @@ interface ResubscribeTarget {
   connection: ConnectionCandidate | null;
 }
 
-/** RESUBSCRIBE MODE's target. The price is re-read at click time from the canceled subscription the sequence holds. */
+/** The price is re-read at click time. */
 export async function loadResubscribeTarget(
   env: Env,
   sequenceId: string,
@@ -163,8 +155,7 @@ export async function loadResubscribeTarget(
   };
 }
 
-/** The token's target. A token with neither id resolves to null, so no token reaches a Checkout session with no
- *  target. */
+/** A token with neither id resolves to null, so no Checkout session is made without a target. */
 export async function resolveTarget(
   env: Env,
   payload: { failedPaymentId?: string; expiringCardAlertId?: string; accountId: string },
@@ -205,7 +196,7 @@ export async function resolveTarget(
       connection,
       merchantName: failedPayment.merchantName,
       purchase: failedPayment.purchase,
-      // Paid or stopped. A sequence that ran out leaves the payment still owed, and its last link still works.
+      // A sequence that ran out leaves the payment still owed, and its last link still works.
       resolved: ["recovered", FAILED_PAYMENT_STATUS_CANCELLED].includes(failedPayment.status),
       recovered: failedPayment.status === "recovered",
       amountCents: failedPayment.amountCents,
@@ -221,9 +212,8 @@ export async function resolveTarget(
 }
 
 /**
- * Stripe's own page for paying an invoice the customer pays by hand, or null when the invoice is no longer open,
- * has no page, or Stripe cannot be read. The customer pays there with any method the merchant accepts; no card is
- * collected or stored by Foxhound, and invoice.payment_succeeded records the recovery.
+ * Stripe's page for a hand-paid invoice, or null when it is not open, has no page or Stripe cannot be read.
+ * invoice.payment_succeeded records the recovery.
  */
 export async function hostedInvoiceUrl(
   env: Env,

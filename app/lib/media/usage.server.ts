@@ -5,9 +5,8 @@ import { blogPosts, type Db } from "~/db";
 
 import { MEDIA_ADDRESSES } from "./images";
 
-// The media library's reference check: every place a blog post cites a library file (`/media/<key>` in its body or as
-// its cover, published or draft). An image only in an update Carrel holds is not seen until it is sent. One read of the
-// posts per call: cheaper than a reference table every post write would have to keep right.
+// Every place a blog post cites a library file, published or draft. An image only in an update Carrel holds is not
+// seen until it is sent. Scanning the posts is cheaper than keeping a reference table right.
 
 export async function mediaUses(db: Db): Promise<Map<string, MediaUse[]>> {
   const posts = await db

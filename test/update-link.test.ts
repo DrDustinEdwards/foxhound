@@ -26,8 +26,6 @@ describe("hrefsIn and linksTo", () => {
     expect(hrefsIn(html)).toEqual([URL, "b", "c"]);
   });
 
-  // Only an anchor's own href is a link a customer can press. Each of these
-  // carries the URL somewhere that is not one.
   const NOT_LINKS: { name: string; html: string }[] = [
     { name: "a data-href attribute", html: `<a data-href="${URL}">x</a>` },
     { name: "an href inside an HTML comment", html: `<!-- <a href="${URL}">x</a> --><p>Hi</p>` },

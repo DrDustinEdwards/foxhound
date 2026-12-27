@@ -2,11 +2,10 @@
    route's stylesheet to the preview's). Capsomer's prose blocks land in cap.components, inside the cap
    layer app.css declares; the rules below are unlayered, so Foxhound's tokens win. */
 @import "capsomer/prose-blocks.css";
-/* Capsomer's reading progress bar, the post's alone, in Foxhound's amber and under the 56px sticky
-   header. */
+/* The post's reading progress bar. */
 @import "capsomer/reading-progress.css";
 
-/* The post body, <div class="blog-prose" data-context="prose">: Capsomer's prose blocks in Foxhound's face, sizes and ink, so the prose follows light and dark. */
+/* The post body: Capsomer's prose blocks in Foxhound's face, sizes and ink, so the prose follows light and dark. */
 .blog-prose {
   --prose: var(--ui);
   --fs-prose: 0.9375rem;
@@ -36,9 +35,7 @@
   font-size: var(--fs-prose);
   line-height: var(--leading);
 }
-/* The hand-drawn diagrams, inlined: Capsomer's diagram parts (.node-*, .ln, .label-* and the tone
-   classes) in Foxhound's flat hairline drawing, outlines at one 1px stroke, a faint tint at most.
-   Set on the figure itself, where Capsomer sets its defaults. */
+/* Capsomer's diagram parts in Foxhound's flat hairline drawing. Set on the figure itself, where Capsomer sets its defaults. */
 .blog-prose .blog-diagram {
   --diagram-face: var(--ui), sans-serif;
   --mono: var(--mono), ui-monospace, monospace;
@@ -78,7 +75,6 @@
 .blog-prose .heading-anchor {
   margin-inline-start: var(--space-2-5);
 }
-/* An untoned diagram header is a step bolder than its labels. */
 .blog-prose .blog-diagram .header:not(.accent, .success, .warning, .info, .critical) {
   font-weight: var(--weight-medium);
 }
@@ -93,7 +89,6 @@
 .blog-prose .faq dd {
   margin-block-start: var(--space-2);
 }
-/* The rest of Foxhound's post spacing and table look, which Capsomer's prose tokens don't cover. */
 .blog-prose blockquote {
   margin-block: var(--space-6);
   padding-inline-start: var(--space-5);
@@ -146,7 +141,6 @@
   margin-block-end: var(--space-5-5);
 }
 
-/* The post page's own parts (its grid, cover and meta rows). */
 @layer site {
   @media (width >= 64rem) {
     .fh-post-grid {

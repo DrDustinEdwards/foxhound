@@ -4,7 +4,7 @@ import { Box, Link, SettingsView } from "@stripe/ui-extension-sdk/ui";
 import { LinkGate } from "../components/LinkPanel";
 import { accountPage } from "../lib/foxhound";
 
-/** Foxhound's own settings pages, where each of these is changed. The app shows the way there; it changes none. */
+/** The app only links to Foxhound's settings pages; it changes nothing. */
 export const SETTINGS_PAGES = [
   { label: "Recovery emails", path: "/settings/email" },
   { label: "Dispute responses", path: "/settings/disputes" },
@@ -13,8 +13,7 @@ export const SETTINGS_PAGES = [
   { label: "Stripe connections", path: "/settings/stripe" },
 ] as const;
 
-/** settings: which Foxhound account this Stripe account is linked to, the way to link it, and where each setting
- *  lives in Foxhound. */
+/** settings */
 const Settings = (context: ExtensionContextValue) => (
   <LinkGate
     context={context}

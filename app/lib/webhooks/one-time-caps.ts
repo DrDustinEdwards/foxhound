@@ -51,9 +51,8 @@ interface CapInput {
 }
 
 /**
- * The three limits as SQL tests on everything but the payment itself. `busyStatuses` are what counts as the
- * recipient's turn being taken: at intake a payment already waiting its turn counts too, so a newer failure queues
- * behind it; when a waiting payment starts, only one being emailed does.
+ * `busyStatuses` take the recipient's turn: at intake a waiting payment counts too, so a newer failure queues behind
+ * it; when a waiting one starts, only one being emailed does.
  */
 function capTests(db: Db, input: CapInput, busyStatuses: string[]) {
   const { accountId, failedPaymentId, now } = input;
@@ -83,8 +82,8 @@ function capTests(db: Db, input: CapInput, busyStatuses: string[]) {
       tookEffectResult(),
     ),
   );
-  // Started is when Foxhound took the payment in, the first step's anchor (batches.ts takenInAt), not detected_at,
-  // which is when it failed: a history read at link time takes in failures days old, and they count here too.
+  // Counted from the first step's anchor (takenInAt), not detected_at: a history read takes in failures days old, and
+  // they count too.
   const startedThisHour = stepsOfOthers().where(
     and(
       others,
@@ -118,11 +117,9 @@ function rowIs(db: Db, failedPaymentId: string, status: string, negate = false) 
 }
 
 /**
- * The limits on a one-time payment's emails, applied to the row and steps this batch just inserted. They are
- * statements in the money write, not reads before it, so a burst of failures taken in at once cannot all pass.
- * A recipient already being emailed (or waiting) makes this one WAIT, with no steps, until the recovery tick starts it
- * (cron/one-time-waiting.ts). Over the other limits the steps take the reason as their result and the row is not
- * recovered: shown to the merchant, never emailed, still recovered by a later payment.
+ * Statements in the money write, not reads before it, so a burst of failures cannot all pass. A busy recipient makes
+ * this one WAIT, with no steps, until the recovery tick starts it. Over the other limits the steps record the reason
+ * and it is never emailed, though a later payment still recovers it.
  */
 export function buildOneTimeEmailCaps(db: Db, input: CapInput): MoneyWriteBatch {
   const { failedPaymentId, now } = input;
@@ -182,10 +179,7 @@ export function buildOneTimeEmailCaps(db: Db, input: CapInput): MoneyWriteBatch 
   ];
 }
 
-/**
- * A waiting one-time payment's turn: flip it to active and plan its emails from now, only while every limit allows
- * it. Otherwise the inserted steps are taken back in the same write and it waits for a later tick.
- */
+/** Starts only while every limit allows; otherwise the inserted steps are removed in the same write. */
 export function buildWaitingStartBatch(
   db: Db,
   input: CapInput & { declineCategory: DeclineCategory; kind: string },

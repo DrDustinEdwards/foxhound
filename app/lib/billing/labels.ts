@@ -1,8 +1,6 @@
 import type { BillingLineItemType } from "~/lib/constants";
 import type { Tone } from "~/lib/recovery/labels";
 
-// Human-readable labels and status tone for the billing evidence ledger. Pure.
-
 export const BILLING_LINE_ITEM_TYPE_LABELS: Record<BillingLineItemType, string> = {
   recovery_fee: "Recovery fee",
   dispute_fee: "Dispute fee",

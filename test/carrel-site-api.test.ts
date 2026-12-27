@@ -41,15 +41,18 @@ function setup() {
   return { db, sqlite, api, call };
 }
 
-const SOURCE = serializePostSource({
-  title: "Why cards fail",
-  slug: "why-cards-fail",
-  excerpt: "Reasons.",
-  author: "Foxhound",
-  tags: ["billing"],
-  featured: false,
-  body: "Hello **world**.\n",
-});
+const source = (over: Partial<Parameters<typeof serializePostSource>[0]>) =>
+  serializePostSource({
+    title: "Why cards fail",
+    slug: "why-cards-fail",
+    excerpt: "Reasons.",
+    author: "Foxhound",
+    tags: [],
+    featured: false,
+    body: "Hello **world**.\n",
+    ...over,
+  });
+const SOURCE = source({ tags: ["billing"] });
 
 describe("source round trip", () => {
   it("is lossless", () => {
@@ -264,15 +267,7 @@ describe("content round trip against the real schema", () => {
       u.call(`/content/${id}/draft`, {
         method: "PUT",
         body: JSON.stringify({
-          source: serializePostSource({
-            title: id,
-            slug,
-            excerpt: "x",
-            author: "Foxhound",
-            tags: [],
-            featured: false,
-            body,
-          }),
+          source: source({ title: id, slug, body }),
           expectedVersion: null,
           changeId: `c-${id}`,
           actor,
@@ -298,15 +293,7 @@ describe("content round trip against the real schema", () => {
     const saved = await u.call("/content/target/draft", {
       method: "PUT",
       body: JSON.stringify({
-        source: serializePostSource({
-          title: "target",
-          slug: "target",
-          excerpt: "x",
-          author: "Foxhound",
-          tags: [],
-          featured: false,
-          body: "Edited.\n",
-        }),
+        source: source({ title: "target", slug: "target", body: "Edited.\n" }),
         expectedVersion: String(row.updatedAt.getTime()),
         changeId: "c-edit",
         actor: { name: "Julie" },

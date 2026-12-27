@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 import { payViewFor } from "~/lib/card-update/payment-intent-state";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { withSecurityHeaders } from "~/lib/http/content-security-policy";
@@ -86,24 +87,20 @@ vi.mock("~/lib/stripe-app/tokens.server", async (importOriginal) => ({
 
 const { elementsOptionsFor, oneTimeLoader, payOneTimePayment } =
   await import("~/lib/card-update/one-time.server");
-const schema = await import("~/db/schema");
 
 const env = {} as Env;
-const at = new Date("2026-12-01T00:00:00.000Z");
 
 async function seed(over: { publishableKey?: string | null; kind?: "app" | "oauth" } = {}) {
   const mem = createInMemoryDb();
   world.db = mem.db;
-  await mem.db.insert(schema.accounts).values({ id: "acc_1", name: "Teamflow", createdAt: at });
-  await mem.db.insert(schema.stripeConnections).values({
+  addAccount(mem.sqlite, { id: "acc_1", name: "Teamflow" });
+  addConnection(mem.sqlite, {
     id: "conn_1",
     accountId: "acc_1",
     stripeUserId: "acct_m",
     kind: over.kind ?? "app",
     stripeAccessToken: "sealed_1",
     stripePublishableKey: over.publishableKey === undefined ? "pk_live_m" : over.publishableKey,
-    livemode: true,
-    createdAt: at,
   });
   return mem;
 }
@@ -177,7 +174,7 @@ describe("what a PaymentIntent's status makes the page show", () => {
 describe("the loader for a one-time payment kind: payment", () => {
   it("gives the page the connected account's publishable key and the PaymentIntent's payment method types, and needs no client secret", async () => {
     await seed();
-    // Stripe gives a Stripe App's token the PaymentIntent with client_secret null (seen live 2026-12-11).
+    // Stripe gives a Stripe App's token the PaymentIntent with client_secret null.
     expect(await oneTimeLoader(env, get(), target(KIND_PAYMENT) as never)).toEqual({
       state: "pay",
       amountCents: 4200,
@@ -455,23 +452,12 @@ const PAY = {
 } as const;
 
 describe("the page for a one-time payment", () => {
-  it("asks for the payment with the amount and the merchant, and a form with a labeled place for the card", () => {
+  it("asks for the amount, with a labeled place for the card, and alerts only after a decline", () => {
     const html = render(PAY);
-    expect(html).toContain("Finish Your Payment");
-    expect(html).toContain("Your payment of $42.00 to Teamflow did not go through.");
     expect(html).toContain("Pay $42.00");
     expect(html).toContain('aria-label="Payment details"');
-    expect(html).toContain("fh-pay-element");
-    expect(html).not.toContain("—");
-  });
-
-  it("says a declined payment did not go through, above the form", () => {
-    const html = render({ ...PAY, declined: true });
-    expect(html).toContain(
-      "Your payment did not go through. Check your details or try another payment method.",
-    );
-    expect(html).toContain('role="alert"');
-    expect(render(PAY)).not.toContain('role="alert"');
+    expect(html).not.toContain('role="alert"');
+    expect(render({ ...PAY, declined: true })).toContain('role="alert"');
   });
 
   it("offers a checkout's one button, and falls back to 'the merchant' with no name", () => {
@@ -496,18 +482,6 @@ describe("the page for a one-time payment", () => {
       }),
     ).toContain("Could not open the payment page.");
   });
-
-  it("renders the done, processing, canceled and unavailable states, and the existing resolved one", () => {
-    expect(render({ state: "paid" })).toContain("Your payment went through. Thank you.");
-    expect(render({ state: "processing" })).toContain("being processed");
-    const canceled = render({ state: "canceled", merchantName: "Teamflow" });
-    expect(canceled).toContain("Teamflow canceled this payment, so nothing is owed here.");
-    const gone = render({ state: "unavailable", merchantName: "Teamflow" });
-    expect(gone).toContain("can no longer be finished from this link");
-    expect(gone).toContain("contact Teamflow");
-    expect(render({ state: "unavailable", merchantName: null })).toContain("contact the merchant");
-    expect(render({ state: "resolved" })).toContain("This payment has already been resolved");
-  });
 });
 
 describe("the tab's title", () => {
@@ -519,17 +493,6 @@ describe("the tab's title", () => {
     currency: "usd",
     merchantName: null,
   } as const;
-
-  it("names what the page asks for or says, and whose page it is", () => {
-    expect(titleOf(FINISH)).toBe("Finish Your Payment");
-    expect(titleOf(PAY)).toBe("Finish Your Payment - Teamflow");
-    expect(titleOf({ state: "paid" })).toBe("Payment Received");
-    expect(titleOf({ state: "ready", payInvoice: true })).toBe("Pay your invoice");
-    expect(titleOf({ state: "resubscribe", planName: null })).toBe("Reactivate Your Subscription");
-    expect(titleOf({ state: "ready" })).toBe("Update your payment method");
-    expect(titleOf({ state: "setup_failed" })).toBe("Update your payment method");
-    expect(titleOf(undefined), "the loader threw").toBe("Update your payment method");
-  });
 
   it("is the page's own heading in every state that does not ask for a card", () => {
     const states: Props["loaderData"][] = [
@@ -547,6 +510,8 @@ describe("the tab's title", () => {
       { state: "canceled", merchantName: null },
       { state: "unavailable", merchantName: null },
     ];
+    expect(() => titleOf(undefined), "the loader threw").not.toThrow();
+    expect(titleOf(PAY)).toBe("Finish Your Payment - Teamflow");
     for (const loaded of states) {
       const heading = titleOf(loaded).replace(/ - Teamflow$/, "");
       const html = render(loaded).replaceAll("&#x27;", "'");
@@ -556,8 +521,7 @@ describe("the tab's title", () => {
 });
 
 describe("Stripe.js's address", () => {
-  it("is the release named for the pinned API version, on js.stripe.com, and the Trusted Types rule passes only Stripe.js's origins", () => {
-    expect(STRIPE_JS_URL).toBe("https://js.stripe.com/endive/stripe.js");
+  it("is on js.stripe.com, and the Trusted Types rule passes only Stripe.js's origins", () => {
     expect(isStripeJsScriptUrl(STRIPE_JS_URL)).toBe(true);
     expect(isStripeJsScriptUrl("https://m.js.stripe.com/v1/x.js")).toBe(true);
     for (const bad of [

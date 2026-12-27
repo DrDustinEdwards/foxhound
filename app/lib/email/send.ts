@@ -13,10 +13,8 @@ import { SES_REFUSED, sesBinding, sesConfig } from "./ses";
 import type { EmailAudience, OutboundEmailJob } from "./types";
 import { isValidReplyToEmail } from "~/lib/settings/reply-to";
 
-// The one send module: only this file touches the EMAIL binding, and only this file sends through Amazon SES, the
-// delivery route for a merchant's own verified domain. Every message is rendered by templates.ts
-// on Capsomer's email component (HTML and text parts from the same content). A refused URL Foxhound
-// supplies itself throws from the render, before the binding, like the CAN-SPAM guards below.
+// Only this file touches the EMAIL binding or sends through Amazon SES (the route for a merchant's own
+// verified domain). A refused URL Foxhound supplies throws from the render, before the binding.
 
 const DEFAULT_FROM_NAME = "Support";
 
@@ -48,8 +46,8 @@ export function buildEmailMessage(
   }
 
   const fromName = fromDisplayName(job.fromName);
-  // Customer and digest mail: the note, the unsubscribe link, the postal address. Merchant: the note, then
-  // "Manage email settings". Preview: the note only. No note on merchant or preview mail: no footer.
+  // Customer and digest footer: note, unsubscribe link, postal address. Merchant: note, then "Manage email
+  // settings". Preview: the note only. No note on merchant or preview mail means no footer.
   const note = job.footerNote ? [job.footerNote] : [];
   const footer = unsubUrl
     ? [...note, { text: "Unsubscribe", url: unsubUrl }, job.physicalAddress]
@@ -129,8 +127,8 @@ export async function sendJobEmail(
   return { providerMessageId: sent.messageId };
 }
 
-/** Send transactional platform mail (auth, cron alerts) through the same binding seam. Not commercial,
- *  so no unsubscribe or postal footer. Throws if the binding is unconfigured. */
+/** Transactional platform mail (auth, cron alerts): not commercial, so no unsubscribe or postal footer.
+ *  Throws if the binding is unconfigured. */
 export async function sendTransactionalEmail(
   env: Env,
   message: { to: string; subject: string; bodyHtml: string },
@@ -175,7 +173,7 @@ export function buildRenderedTransactionalMessage(message: {
   return authSenderMessage(message.to, message.rendered);
 }
 
-/** The one place transactional mail meets env.EMAIL. Never throws; `secrets` and the recipient are cut out of a refusal's error. */
+/** Never throws; `secrets` and the recipient are cut out of a refusal's error. */
 async function sendThroughAuthSender(
   env: Env,
   message: { to: string; rendered: Rendered; secrets?: string[] },
@@ -188,13 +186,13 @@ async function sendThroughAuthSender(
   return { status: "failed", reason: "provider_error", error: sent.error };
 }
 
-/** What a transactional send that does not throw returns; `reason` says which refusal. */
+/** `reason` says which refusal. */
 export type TransactionalSendOutcome =
   | { status: "sent"; providerMessageId: string | null }
   | { status: "failed"; reason: "email_binding_missing" | "provider_error"; error: string | null };
 
-/** Send already-rendered transactional mail (the password reset) through the same seam. Never throws:
- *  a refusal comes back named, with every `redact` string cut out of the error. */
+/** Already-rendered transactional mail (the password reset). Never throws: a refusal comes back named, with
+ *  every `redact` string cut out of the error. */
 export async function sendRenderedTransactionalEmail(
   env: Env,
   message: { to: string; rendered: Rendered; redact?: string[] },

@@ -6,22 +6,16 @@ import { dayKey } from "@dustinedwards/site-runtime/time";
 export const RECOVERY_RANGES = ["7d", "30d", "90d", "all"] as const;
 export type RecoveryRange = (typeof RECOVERY_RANGES)[number];
 
-/**
- * The per-category sparkline is ALWAYS a trailing 30 days, independent of
- * whatever range the rest of a call is scoped to (see resolveRangeCutoff).
- */
+/** Always trailing 30 days, whatever the range. */
 export const SPARKLINE_TRAILING_DAYS = 30;
 
 export interface RangeResolution {
   /** Epoch ms cutoff (inclusive-from), or null for "all time". */
   cutoffMs: number | null;
-  /** How many days the day-bucketed charts should span for this range. */
   rangeDays: number;
-  /** Display label ("7d", "30d", "90d", "all time"). */
   rangeLabel: string;
 }
 
-/** Resolve a range selector into a query cutoff + chart span + label. */
 export function resolveRangeCutoff(range: RecoveryRange, nowMs: number): RangeResolution {
   if (range === "7d") return { cutoffMs: nowMs - 7 * DAY_MS, rangeDays: 7, rangeLabel: "7d" };
   if (range === "90d") return { cutoffMs: nowMs - 90 * DAY_MS, rangeDays: 90, rangeLabel: "90d" };
@@ -29,7 +23,6 @@ export function resolveRangeCutoff(range: RecoveryRange, nowMs: number): RangeRe
   return { cutoffMs: nowMs - 30 * DAY_MS, rangeDays: 30, rangeLabel: "30d" };
 }
 
-/** Count occurrences per UTC day. Pure. */
 export function countByDay(dates: Date[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const d of dates) {
@@ -39,7 +32,6 @@ export function countByDay(dates: Date[]): Map<string, number> {
   return counts;
 }
 
-/** Count occurrences per UTC day, split by decline category. Pure. */
 export function countByDayAndCategory(
   rows: { detectedAt: Date; declineCategory: DeclineCategory }[],
 ): Record<DeclineCategory, Map<string, number>> {
@@ -62,12 +54,7 @@ export interface DailyRatePoint {
   rate: number | null;
 }
 
-/**
- * Cumulative running recovery rate for each of the last `rangeDays` days
- * (oldest to newest). Cumulative rather than same-day, so a recovery landing on
- * day X against a failure detected on day Y < X still counts toward the right
- * running total instead of only day X's own snapshot.
- */
+/** Cumulative, so a recovery of an earlier day's failure still counts in the running total. Oldest first. */
 export function cumulativeRecoveryRateDaily(
   failedByDay: Map<string, number>,
   recoveredByDay: Map<string, number>,
@@ -92,12 +79,7 @@ export interface CategorySparklinePoint {
   count: number;
 }
 
-/**
- * Per-category daily failure counts over a genuine trailing 30-day window from
- * `nowMs`, independent of any overall range cutoff (see
- * SPARKLINE_TRAILING_DAYS). Only categories present in `failedByCatByDay`
- * appear in the result.
- */
+/** Trailing 30 days whatever the range; only categories present in the input appear. */
 export function categorySparklineWindow(
   failedByCatByDay: Record<DeclineCategory, Map<string, number>>,
   nowMs: number,
@@ -121,10 +103,7 @@ export interface RecoveryTimingBucket {
   percentage: number;
 }
 
-/**
- * Bucket recovery lead times (days from detection to recovery) into Day 1 / Day
- * 3 / Day 7 / Day 8+, with each bucket's share of the total.
- */
+/** Days from detection to recovery, as Day 1 / 3 / 7 / 8+. */
 export function recoveryTimingBuckets(recoveryDays: number[]): RecoveryTimingBucket[] {
   const buckets = { "Day 1": 0, "Day 3": 0, "Day 7": 0, "Day 8+": 0 };
   for (const d of recoveryDays) {
@@ -151,12 +130,7 @@ export interface BestCategory {
   rate: number;
 }
 
-/**
- * The best-performing decline category, preferring categories with enough
- * volume to be meaningful (>=3 failures AND >=2 recoveries); falls back to >=2
- * failures only if nothing qualifies, so an early-stage account still gets a
- * winner surfaced.
- */
+/** Prefers >=3 failures and >=2 recoveries; else >=2 failures, so an early account still gets a winner. */
 export function bestCategory(
   categoryStats: Partial<Record<DeclineCategory, CategoryStat>>,
 ): BestCategory | null {
@@ -186,12 +160,7 @@ export interface WebhookHealth {
 const WEBHOOK_HEALTHY_WITHIN_MS = DAY_MS;
 const WEBHOOK_QUIET_WITHIN_MS = 72 * HOUR_MS;
 
-/**
- * Classify Stripe webhook freshness into a Badge-compatible tone. A webhook
- * received within 24h reads healthy; within 72h reads as a quiet-but-not-
- * alarming neutral; beyond that reads as a failure worth flagging. Never having
- * received one yet (a brand new connection) is neutral, not a failure.
- */
+/** Within 24h healthy, within 72h quiet, beyond a failure. Never received (a new connection) is neutral. */
 export function classifyWebhookHealth(lastWebhookAt: Date | null, nowMs: number): WebhookHealth {
   if (!lastWebhookAt) return { tone: "neutral", label: "Waiting for the first webhook" };
   const ageMs = nowMs - lastWebhookAt.getTime();
@@ -201,7 +170,7 @@ export function classifyWebhookHealth(lastWebhookAt: Date | null, nowMs: number)
   return { tone: "failure", label: "No webhook in over 3 days" };
 }
 
-/** A range's label where it stands in a panel title: "all time" reads "All Time"; "7d", "30d" and "90d" stay. */
+/** "all time" reads "All Time" in a panel title. */
 export function rangeTitle(rangeLabel: string): string {
   return rangeLabel === "all time" ? "All Time" : rangeLabel;
 }

@@ -74,7 +74,7 @@ import {
   sweepWebhookEvents,
 } from "./retention";
 
-// The scheduled-job registry: every cron schedule's handlers, dispatched by scheduled() in workers/app.ts through runScheduledJobs.
+// Every cron schedule's handlers, dispatched by scheduled() in workers/app.ts.
 
 export interface CronJob {
   name: string;
@@ -82,10 +82,7 @@ export interface CronJob {
   handler: CronHandler;
 }
 
-/**
- * Alert on a job's partial failure while its run still records ok: the run did
- * its work, but something in it needs a person.
- */
+/** For partial failures: the run records ok, but something needs a person. */
 async function alertOnFailure(
   env: Env,
   cronName: string,
@@ -97,7 +94,6 @@ async function alertOnFailure(
   await alertCronFailure(env, getDb(env), { cronName, runId: ctx?.runId ?? null, error }, now);
 }
 
-/** The monthly billing run; its message carries the charge-retry sweep's status. */
 const billingMonthly: CronHandler = async (env, ctx) => {
   const nowMs = Date.now();
   const { accounts, sweep } = await runMonthlyBilling(env, nowMs);
@@ -118,10 +114,7 @@ const billingMonthly: CronHandler = async (env, ctx) => {
   };
 };
 
-/**
- * A per-account failure must fail the run: runScheduledJobs records the run failed and alerts
- * (alertCronFailure) only when the handler throws, after the loop gave every account its turn.
- */
+/** runScheduledJobs records a failed run and alerts only when the handler throws, so throw after every account has had its turn. */
 function failOnAccountErrors(results: readonly { accountId: string; error: string | null }[]) {
   const failed = results.filter((r) => r.error !== null);
   if (failed.length === 0) return;
@@ -171,7 +164,7 @@ const siteApiMaintenance: CronHandler = async (env) => {
   };
 };
 
-/** Rebuilds the seeded demo businesses daily; no Stripe or AI call, and the demo accounts are firewalled out of every other cron (DEMO_ACCOUNT_ID_PREFIX). */
+/** No Stripe or AI call; demo accounts are firewalled out of every other cron (DEMO_ACCOUNT_ID_PREFIX). */
 const demoReset: CronHandler = async (env) => {
   await seedDemoAccount(getDb(env), new Date());
   return {
@@ -210,7 +203,6 @@ const expiringCards: CronHandler = async (env) => {
   return { rowsProcessed: result.send.sent, message: describeExpiringCardRun(result) };
 };
 
-/** The nightly D1 dump into R2, then the media and dispute evidence copies beside it. */
 const backup = cronSteps([
   { name: "d1", handler: (env) => runD1Backup(env, new Date()) },
   { name: "media", handler: (env) => runMediaFilesBackup(env) },
@@ -223,15 +215,8 @@ const retentionPage404: CronHandler = async (env) => {
 };
 
 /**
- * The credit-note retry. A fee still owed after the sweep alerts, as
- * billing-monthly's per-account failures do.
- *
- * It also runs the retry-attribution sweep first
- * (upgradeMissedRetryAttributions): a recovery the webhook recorded as
- * stripe_baseline after the retry's short reconcile window had closed is
- * upgraded to foxhound_retry, daily and before the 04:00 billing run on the
- * 1st, so the ledger's attribution is right before anything reads it for
- * billing.
+ * The credit-note retry, after upgradeMissedRetryAttributions: a retry recovery recorded as stripe_baseline is
+ * corrected daily, so billing on the 1st reads the right ledger.
  */
 const creditNoteRetry: CronHandler = async (env, ctx) => {
   const now = new Date();
@@ -250,7 +235,7 @@ const creditNoteRetry: CronHandler = async (env, ctx) => {
   };
 };
 
-/** Prices won disputes whose cap could not be converted at resolution (billing skips them until priced), tells the merchant, and alerts while any stays unpriced. */
+/** Prices won disputes whose cap could not be converted at resolution; billing skips them until priced. */
 const disputeFeePricing: CronHandler = async (env, ctx) => {
   const now = new Date();
   const result = await priceUnpricedDisputeFees(env, now, ctx?.runId ?? null);
@@ -258,7 +243,7 @@ const disputeFeePricing: CronHandler = async (env, ctx) => {
   return { rowsProcessed: result.priced, message: describeDisputeFeePricing(result) };
 };
 
-/** Retries the Stripe grant revokes queued on connection rows when one failed, and alerts while any grant is still in place. */
+/** Retries failed Stripe grant revokes, alerting while any grant remains. */
 const stripeDeauthorizeRetry: CronHandler = async (env, ctx) => {
   const result = await retryFailedDeauthorizations(env, getDb(env));
   await alertOnFailure(
@@ -279,11 +264,7 @@ const stripeMissedEvents: CronHandler = async (env) => {
   return { rowsProcessed: result.replayed, message: describeMissedEventSweep(result) };
 };
 
-/**
- * site-runtime's auth_events: rows with no user go after 30 days, the rest
- * after a year. The package owns the table and its rule, so this is its
- * pruneAuthEvents, not a sweep in retention.ts.
- */
+/** The package owns auth_events and its retention rule, so it prunes here, not in retention.ts. */
 const retentionAuthEvents: CronHandler = async (env) => {
   await pruneAuthEvents(env.DB);
   await pruneExpiredAuth(env.DB);
@@ -294,10 +275,8 @@ const retentionAuthEvents: CronHandler = async (env) => {
 };
 
 /**
- * The merchant MCP's tool-call log (TOOL_CALL_LOG): new rows copied to
- * AUDIT_BUCKET, copied rows older than 90 days pruned. A failed write throws,
- * so the run is recorded failed and alerts; /health's tool-call-log check
- * warns once rows go uncopied for two days.
+ * The merchant MCP's tool-call log: copied to AUDIT_BUCKET, then pruned after 90 days. A failed write throws, so the
+ * run alerts.
  */
 const toolCallLogExport: CronHandler = async (env) => {
   if (!env.AUDIT_BUCKET)
@@ -309,13 +288,12 @@ const toolCallLogExport: CronHandler = async (env) => {
   };
 };
 
-/** Evidence files of disputes closed past the window: the objects, then their rows (evidence-retention.server.ts). */
+/** Objects first, then their rows. */
 const retentionDisputeFiles: CronHandler = async (env) => ({
   rowsProcessed: await sweepClosedDisputeFiles(getDb(env), env.EVIDENCE, new Date()),
 });
 
-/** Stripe App link claims and held installs past their 30 minutes, each holding an install's sealed tokens
- *  (link.server.ts, held-install.server.ts). */
+/** Past 30 minutes, each holding an install's sealed tokens. */
 const retentionStripeAppClaims: CronHandler = async (env) => ({
   rowsProcessed: (await deleteStaleClaims(env)) + (await deleteStaleHeldInstalls(env)),
 });
@@ -336,7 +314,7 @@ const retention = cronSteps([
   { name: "stripe-app-claims", handler: retentionStripeAppClaims },
 ]);
 
-/** Merchants' own sending domains, checked with Amazon SES: a lost one moves its mail to Foxhound's address. */
+/** A lost sending domain moves its mail to Foxhound's address. */
 const senderDomains: CronHandler = async (env) => {
   const { checked, changed, failed } = await checkSenderDomains(env, new Date());
   if (failed.length > 0) {
@@ -345,7 +323,7 @@ const senderDomains: CronHandler = async (env) => {
   return { rowsProcessed: checked, message: `${checked} domains checked, ${changed} changed` };
 };
 
-/** Sync first: the AI run reads the snapshot it writes. */
+/** Sync first: the AI run reads its snapshot. */
 const intelligence = cronSteps([
   { name: "sync", handler: intelligenceSync },
   { name: "ai", handler: intelligenceAi },
@@ -388,29 +366,22 @@ export const CRON_JOBS: CronJob[] = [
   { name: "intelligence", schedule: CRON_SCHEDULE_DAILY, handler: intelligence },
   { name: "monthly-audit", schedule: CRON_SCHEDULE_MONTHLY_AUDIT, handler: monthlyAudit },
   { name: "retention", schedule: CRON_SCHEDULE_DAILY, handler: retention },
-  // The day each code-written sitemap page last changed, for /sitemap.xml's
-  // lastmod.
+  // Sitemap lastmod dates.
   { name: "page-dates", schedule: CRON_SCHEDULE_DAILY, handler: runCodePageDates },
 ];
 
-/** The jobs registered for a given cron schedule string. */
 export function jobsForSchedule(cron: string): CronJob[] {
   return CRON_JOBS.filter((j) => j.schedule === cron);
 }
 
-/**
- * The jobs Capsid Admin may run now (the operator API's run_job,
- * app/lib/operator.server.ts). An allowlist, so a job added later is not
- * runnable now until someone decides it is safe: none of these moves money,
- * submits a dispute, sends a merchant or customer email or spends AI budget.
- */
+/** What Capsid Admin may run now. An allowlist: none moves money, submits a dispute, sends email or spends AI budget. */
 const RUN_NOW: Record<string, { backup?: boolean }> = {
   backup: { backup: true },
   retention: {},
   "cron-health": {},
   "site-api-maintenance": {},
   "page-dates": {},
-  // Stripe reads and its own tables only; no model call (narrative.ts is a template).
+  // No model call (narrative.ts is a template).
   intelligence: {},
 };
 

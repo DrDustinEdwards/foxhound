@@ -3,9 +3,9 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addCustomer, addFailedPayment } from "./helpers/seed";
 
-// What the weekly digest says and carries, read as it reaches env.EMAIL.send wherever it can be, and
-// what its Unsubscribe does. The schedule, the claim and the numbers are weekly-digest.test.ts's.
+// What the weekly digest says and carries, read as it reaches env.EMAIL.send, and what its Unsubscribe does.
 
 interface SentMessage {
   from: { email: string; name: string };
@@ -61,25 +61,21 @@ beforeEach(() => {
   harness.sent = [];
 });
 
-function seedAccount(senderName: string | null = "Teamflow"): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, digest_enabled, notification_email, processing_paused, live_sends_enabled) VALUES (?, 'Acme', 1000, 1, ?, 0, 1)",
-    )
-    .run(ACCOUNT, OWNER);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, reply_to_email, connected_at, created_at) VALUES ('c_1', ?, 'acct_s_1', 1, 'cipher', ?, 'billing@acme.test', 1000, 1000)",
-    )
-    .run(ACCOUNT, senderName);
+function seedDigestAccount(id: string): void {
+  addAccount(sqlite, { id, digestEnabled: true, notificationEmail: OWNER, liveSendsEnabled: true });
 }
 
-function seedFailed(id: string, cents: number, status = "active"): void {
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, ?, ?, 'cus_1', 'b@a.test', ?, 'usd', 'soft', ?, ?)",
-    )
-    .run(id, ACCOUNT, `evt_${id}`, `in_${id}`, cents, status, INSIDE.getTime());
+function seedAccount(): void {
+  seedDigestAccount(ACCOUNT);
+  addConnection(sqlite, {
+    accountId: ACCOUNT,
+    senderName: "Teamflow",
+    replyToEmail: "billing@acme.test",
+  });
+}
+
+function seedFailed(id: string, amountCents: number, status = "active"): void {
+  addFailedPayment(sqlite, { id, accountId: ACCOUNT, amountCents, status, detectedAt: INSIDE });
 }
 
 function seedRecovered(id: string, cents: number): void {
@@ -99,7 +95,6 @@ function suppress(email: string): void {
     .run(email, 1000);
 }
 
-/** Every input at a value that makes every conditional part render. */
 function fullInput(over: Partial<Parameters<typeof digestEmail.digestContent>[0]> = {}) {
   return {
     totalFailed: 4,
@@ -177,11 +172,13 @@ describe("the digest mail", () => {
 
   it("a customer name carrying markup is shown as written, escaped by Capsomer", async () => {
     seedAccount();
-    sqlite
-      .prepare(
-        "INSERT INTO customer_context (id, account_id, stripe_customer_id, customer_name, health_score, mrr_contribution_cents, created_at, updated_at) VALUES ('cc1', ?, 'cus_9', ?, 10, 19900, 1000, 1000)",
-      )
-      .run(ACCOUNT, `<b>"A"&'s</b>`);
+    addCustomer(sqlite, {
+      accountId: ACCOUNT,
+      stripeCustomerId: "cus_9",
+      customerName: `<b>"A"&'s</b>`,
+      healthScore: 10,
+      mrrContributionCents: 19900,
+    });
 
     await runWeeklyDigest(env, NOW);
 
@@ -244,7 +241,6 @@ describe("the unsubscribe is the digest's alone", () => {
   });
 });
 
-// The digest Unsubscribe switches off that account's digest only, never a suppression row.
 describe("a digest Unsubscribe switches off that account's digest and nothing else", () => {
   const routeContext = () => ({ get: () => ({ env, ctx: {} as ExecutionContext }) }) as never;
 
@@ -279,11 +275,8 @@ describe("a digest Unsubscribe switches off that account's digest and nothing el
    *  same address also getting one. */
   async function digestTokenForFirstAccount(): Promise<string> {
     seedAccount();
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, digest_enabled, notification_email, processing_paused, live_sends_enabled) VALUES (?, 'Acme', 1000, 1, ?, 0, 1)",
-      )
-      .run(OTHER, OWNER);
+    seedDigestAccount(OTHER);
+    addConnection(sqlite, { accountId: OTHER });
     await runWeeklyDigest(env, NOW);
     for (const m of harness.sent) {
       const href = /href="https:\/\/foxhoundapp\.test\/u\/([^"]+)"[^>]*>Unsubscribe</.exec(

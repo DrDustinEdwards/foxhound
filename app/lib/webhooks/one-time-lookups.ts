@@ -4,8 +4,6 @@ import { failedPayments, getDb } from "~/db";
 import { DAY_MS, RECOVERABLE_FAILED_PAYMENT_STATUSES } from "~/lib/constants";
 import { ONE_TIME_KINDS } from "~/lib/recovery/payment-kind";
 
-// The database side of one-time payment recovery: which failed_payments row a PaymentIntent belongs to.
-
 const oneTimeOf = (accountId: string, ...where: (SQL | undefined)[]) =>
   and(
     eq(failedPayments.accountId, accountId),
@@ -15,16 +13,14 @@ const oneTimeOf = (accountId: string, ...where: (SQL | undefined)[]) =>
 
 const stillOwed = inArray(failedPayments.status, [...RECOVERABLE_FAILED_PAYMENT_STATUSES]);
 
-/** How long after a one-time payment failed a payment of the same amount by the same customer still counts as that
- *  payment being made: the week the three emails run, and one more for a customer acting on the last. Past it, an
- *  equal amount from the same customer is read as a new purchase, so a regular buyer's next order is never taken
- *  for the failed one being paid. The PaymentIntent that failed still recovers its own row at any time. */
+/** How long after a failure an equal payment by the same customer counts as paying it: the week of emails plus one
+ *  more. Past it, it is a new purchase, so a regular buyer's next order is never taken for the failed one. The
+ *  PaymentIntent that failed recovers its own row at any time. */
 export const SAME_PURCHASE_WINDOW_MS = 14 * DAY_MS;
 
 /**
- * The failed one-time payment a PaymentIntent belongs to, in any status: the PaymentIntent that failed
- * (stripe_invoice_id holds its id) or the one that later paid it (processor_payment_id). An invoice row never
- * matches: its ids are invoice ids.
+ * In any status: matched on the PaymentIntent that failed (stripe_invoice_id holds its id) or the one that paid it
+ * (processor_payment_id). Invoice rows never match.
  */
 export async function findOneTimeByPaymentIntent(
   env: Env,
@@ -54,11 +50,7 @@ interface OneTimeCandidate {
   customerEmail: string;
 }
 
-/**
- * The failed one-time payments a payment of this amount could be the customer paying another way: same amount and
- * currency, still recoverable, failed before the payment and inside the window. Newest first. Whose they are is
- * pickSamePurchase's question.
- */
+/** Newest first. Whose they are is pickSamePurchase's question. */
 export async function findSameAmountOneTimes(
   env: Env,
   accountId: string,
@@ -86,9 +78,8 @@ export async function findSameAmountOneTimes(
 }
 
 /**
- * Which candidate, if any, the payer's payment settles: the newest one for the same Stripe customer, else the
- * newest one with the same email address. A guest with no email on either side matches nothing: an equal amount
- * alone never ties a payment to a person. Pure.
+ * The newest for the same Stripe customer, else for the same email. A guest with neither matches nothing: an equal
+ * amount alone never ties a payment to a person. Pure.
  */
 export function pickSamePurchase(
   candidates: OneTimeCandidate[],
@@ -103,12 +94,11 @@ export function pickSamePurchase(
   return candidates.find((c) => c.customerEmail.trim().toLowerCase() === email)?.id ?? null;
 }
 
-/** An amount in a currency, as one comparable key. */
 export function amountKey(amountCents: number, currency: string): string {
   return `${amountCents}:${currency.toLowerCase()}`;
 }
 
-/** The amounts of the account's failed one-time payments a later payment could still settle, as amountKey keys. */
+/** As amountKey keys. */
 export async function openOneTimeAmounts(env: Env, accountId: string): Promise<Set<string>> {
   const rows = await getDb(env)
     .selectDistinct({ amountCents: failedPayments.amountCents, currency: failedPayments.currency })

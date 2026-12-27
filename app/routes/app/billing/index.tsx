@@ -32,7 +32,7 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// /billing: the page head, then Recovery, Dispute Fees and Payment method, in the narrow console column (sections in app/components/billing-sections.tsx). The evidence ledger follows them, since PRICING.md requires "action -> recovery -> fee for every charge". The loader is read-only: billing preview, invoices and their line items and the card on file. The one write is the billing-setup action below.
+// PRICING.md requires the evidence ledger ("action -> recovery -> fee for every charge"). The loader is read-only.
 
 export const meta = noindexMeta("Billing - Foxhound");
 
@@ -48,10 +48,10 @@ async function loadAccountBillingRow(db: Db, accountId: string) {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env, auth, db, accountId } = accountScope(context);
 
-  // Return leg of the Stripe-hosted setup session: finalize once, then redirect to the clean URL so a refresh never re-processes the same session_id. The session_id is an unauthenticated URL param, so finalize verifies it belongs to THIS account: pass our OWN stored platform customer id as the expected owner; a foreign session never mutates a customer.
+  // Return leg of the Stripe setup session: finalize once, then redirect so a refresh never reprocesses it. session_id is an unauthenticated URL param, so finalize is given our stored customer id: a foreign session mutates nothing.
   const sessionId = new URL(request.url).searchParams.get("session_id");
   if (sessionId) {
-    // The demo never calls Stripe, and an admin viewing as a merchant does not finalize the merchant's card for them: both just land on the clean URL.
+    // Neither the demo nor an admin viewing as a merchant finalizes a card.
     if (auth.isDemo || auth.viewingAs) throw redirect("/billing");
     const accountRow = await loadAccountBillingRow(db, accountId);
     await finalizeBillingSetupSession(env, {
@@ -70,7 +70,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     getBillingPreview(db, accountId, Date.now()),
   ]);
 
-  // The card on file is a Stripe read. The demo never calls Stripe, and an account that never started setup has no customer to read.
+  // A Stripe read: none in the demo or before setup.
   const customerId = accountRow?.platformStripeCustomerId ?? null;
   const card = customerId && !auth.isDemo ? await getDefaultCard(env, customerId) : null;
 
@@ -86,8 +86,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 export async function action({ context, request }: Route.ActionArgs) {
   const { env, auth, db, accountId } = accountScope(context);
 
-  // OWNERS ONLY: the card on file pays every fee the account owes, so only the
-  // owner puts one there, as only an owner disconnects Stripe or mints an API key.
+  // OWNERS ONLY: this card pays every fee the account owes.
   if (!isOwner(auth.membership)) {
     return data({ error: "Only the account owner can set up billing." }, { status: 403 });
   }

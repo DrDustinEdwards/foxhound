@@ -2,8 +2,8 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import type { disputes } from "~/db";
 import type { EvidenceFileKind } from "~/lib/disputes/evidence-files";
 
-// What the dispute page and the capture extension (extension/) say to each other over one port. The page opens it, and
-// uploads each file with its own signed-in session, so the extension never holds a login.
+// The page/extension port protocol. The page uploads each file with its own session, so the extension never holds a
+// login.
 
 type Dispute = typeof disputes.$inferSelect;
 

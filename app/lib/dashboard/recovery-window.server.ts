@@ -46,7 +46,7 @@ export interface RecoveryDashboardWindow {
   /** The account's currency: a money figure with nothing in it reads as zero in it. */
   currency: string;
 
-  // Stat cards, scoped to this call's range.
+  // Scoped to this call's range.
   totalFailedCount: number;
   recoveredCount: number;
   recoveryRatePct: number | null;
@@ -55,7 +55,7 @@ export interface RecoveryDashboardWindow {
   avgDaysToRecovery: number | null;
   recoveryTimingBuckets: RecoveryTimingBucket[];
 
-  // Current-state facts: naturally range-invariant, "right now" not "in range".
+  // Current state, not range-scoped.
   activePaymentsCount: number;
   atRiskRevenue: CurrencyAmount[];
   activeWinbacksCount: number;
@@ -65,8 +65,7 @@ export interface RecoveryDashboardWindow {
   lastRecoveryAgo: string | null;
   upcomingSteps: UpcomingStepRow[];
 
-  // Decline analysis, scoped to this call's range (categorySparkline is the one
-  // exception: always a genuine trailing 30 days, see recovery-window.ts).
+  // Scoped to the range, except categorySparkline: always a trailing 30 days.
   categoryBreakdown: Partial<Record<DeclineCategory, number>>;
   categoryStats: Partial<Record<DeclineCategory, { total: number; recovered: number }>>;
   bestCategory: { cat: DeclineCategory; rate: number } | null;
@@ -79,18 +78,12 @@ export interface RecoveryDashboardWindow {
     clickRatePct: number;
     emailCount: number;
   }[];
-  /**
-   * The same engagement, counted over email steps executed inside this call's
-   * range: the "Emails sent" stat card reads it from the 30-day window, as
-   * every stat card does.
-   */
+  /** Email steps executed inside the range. */
   emailsSentInRange: { sent: number; openRatePct: number; clickRatePct: number };
 
-  // Win-back reactivation, scoped to this call's range.
   reactivatedCount: number;
   reactivatedRevenue: CurrencyAmount[];
 
-  // Recent-activity preview, scoped to this call's range.
   recentPayments: FailedPaymentRow[];
   previousFailureCounts: Record<string, number>;
   recoveredPayments: { recoveredAt: Date; amountCents: number; currency: string }[];
@@ -153,9 +146,7 @@ export async function getRecoveryDashboardWindow(
     categoryStats[row.declineCategory] = stat;
   }
 
-  // Time to recovery reads the windowed recoveries, not the detected-at cohort
-  // above: it is about the recovery events in this window, as recoveredRevenue
-  // is, not about the failures that started in it.
+  // Reads the windowed recoveries, not the detected-at cohort: it is about recovery events in this window.
   const recoveryDays = recovered
     .map((r) => (r.recoveredAt.getTime() - r.detectedAt.getTime()) / DAY_MS)
     .filter((d) => d >= 0);
@@ -164,10 +155,7 @@ export async function getRecoveryDashboardWindow(
       ? Math.round((recoveryDays.reduce((a, b) => a + b, 0) / recoveryDays.length) * 10) / 10
       : null;
 
-  // The daily rate line ends at the headline recovery rate, so it must share
-  // that stat's cohort. Both series come from failuresWithOutcome, so every row
-  // in recoveredByDay is already in failedByDay by that day, and the cumulative
-  // recovered count can never pass the cumulative failed count.
+  // The daily line ends at the headline rate, so both series use its cohort, and recovered never passes failed.
   const failedByDay = countByDay(failuresWithOutcome.map((r) => r.detectedAt));
   const recoveredByDay = countByDay(
     failuresWithOutcome

@@ -17,7 +17,7 @@ import { TERMS_CONTENT } from "~/components/legal/terms-content";
 import { TERMS_CLOSING } from "~/components/legal/terms-closing";
 import type { Route } from "./+types/terms";
 
-// The terms of service. Foxhound differs from the standard wording where it works differently: the operator is Foxhound, in Texas; the product description is the one this site uses (LegalServiceDescription); the API terms and the MCP exception to "no automated access" (agent keys); sign-in is passwordless, and Foxhound has no usernames; billing follows PRICING.md (attribution, the maturity window, the dispute cap and free Intelligence), with every number from the engine's constants; "Erath, Texas" names the county, Erath County. The chrome kit is shared with /privacy in ~/components/legal-page.
+// Where Foxhound works differently from the standard wording, the terms say so: passwordless sign-in, agent keys and the MCP exception to "no automated access", and billing whose numbers all come from the engine's constants. "Erath, Texas" names the county.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {

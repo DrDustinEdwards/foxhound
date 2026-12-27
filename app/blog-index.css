@@ -162,7 +162,6 @@
       gap: var(--space-7);
     }
   }
-  /* Posts as plain rows: the title, then its summary. */
   /* A topic page has the whole width, so its rows run two across from 64rem. */
   @media (width >= 64rem) {
     .fh-post-rows[data-cols="2"] {

@@ -9,7 +9,7 @@ import {
 } from "~/lib/oauth/provider.server";
 import { exchangeToken } from "~/lib/oauth/token.server";
 
-// POST /api/oauth/token: the authorization-code and refresh-token grants. The work is in app/lib/oauth/token.server.ts. RATE LIMIT: 30 a minute per IP, failing open like every other caller. ACTION ONLY: a GET gets 405.
+// Rate limit fails open, like every other caller.
 export const action = oauthPostAction(async (env, request) => {
   if (!(await isIpWithinRateLimit(env, request, "oauth-token", RATE_LIMIT_OAUTH_TOKEN))) {
     return oauthResponse({

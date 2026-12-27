@@ -50,15 +50,9 @@ export type SignInSettings = {
   signalAs: { id: string; email: string } | null;
 };
 
-/**
- * How this person signs in (site-runtime ./sign-in): their passkeys, and
- * Google or Apple joined to the account. Joining happens only here, while
- * signed in, never by a matching email at sign-in. The email link always
- * works, so nothing here can lock anyone out. Each change is Better Auth's
- * own endpoint through the client, then the loader reads the list again.
- * Below them, the devices signed in, each of which can be signed out, and the
- * latest sign-ins and sign-in changes.
- */
+/** Passkeys, Google or Apple, devices and security activity. Joining Google or Apple happens only here, while
+ * signed in, never by a matching email at sign-in. The email link always works, so nothing here can lock
+ * anyone out. */
 export function SignInMethodsPanel({
   initial,
   isDemo,
@@ -73,9 +67,8 @@ export function SignInMethodsPanel({
   const signOutFailed =
     signOut.state === "idle" && signOut.data?.ok === false ? signOut.data.error : null;
 
-  // Each time the list loads, the passkey providers learn which of this
-  // account's passkeys Foxhound still accepts, and its address, so a passkey
-  // removed elsewhere leaves the browser's list (site-runtime's signalPasskeys).
+  // The passkey providers learn which passkeys are still accepted, so one removed elsewhere leaves the
+  // browser's list (site-runtime's signalPasskeys).
   const credentialIds = initial.passkeys.map((p) => p.credentialId).join(" ");
   useEffect(() => {
     if (!initial.signalAs) return;
@@ -321,12 +314,7 @@ export function SignInMethodsPanel({
   );
 }
 
-/**
- * One passkey: its name, then its provider when the name is not already
- * that, when it was added and when it last signed in; Rename opens a field in
- * place, and Remove deletes it. Renaming needs no fresh sign-in; removing does
- * (site-runtime), which `run` answers by asking for one.
- */
+/** Renaming needs no fresh sign-in; removing does (site-runtime), which `run` answers by asking for one. */
 function PasskeyItem({
   passkey,
   busy,

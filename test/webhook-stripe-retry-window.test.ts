@@ -8,12 +8,12 @@ import {
 } from "~/lib/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // A recovery sequence starts only after Stripe's own retries have run and failed; every fixture states
 // next_payment_attempt, since null and absent both mean "gave up".
 
 const ACCOUNT_ID = "acc_intake";
-const CONNECTION_ID = "conn_intake";
 const CUSTOMER = "cus_intake";
 const INVOICE = "in_intake";
 
@@ -22,8 +22,6 @@ const STRIPE_GAVE_UP_AT = new Date("2026-08-25T00:00:00.000Z");
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  /** Every idempotency key the money write was asked to commit, in order. */
-  keys: [] as string[],
   /** The Durable Object's seen-set: it skips a key it has already committed. */
   seen: new Set<string>(),
   /** The invoice's status as Stripe reports it now (invoices.retrieve). */
@@ -37,23 +35,11 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { build: (db: unknown) => unknown[]; idempotencyKey: string },
-  ): Promise<{ applied: boolean }> => {
-    harness.keys.push(write.idempotencyKey);
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    harness.seen.add(write.idempotencyKey);
-    const batch = write.build(harness.db);
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
-      return { applied: true };
-    } catch (err) {
-      if (String(err).includes("UNIQUE")) return { applied: false };
-      throw err;
-    }
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.seen,
+  ),
 }));
 
 vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
@@ -133,22 +119,10 @@ function subscriptionCancelled(eventId: string): Stripe.Event {
 }
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { sqlite, db } = createInMemoryDb();
   harness.db = db;
-  await db.insert(schema.accounts).values({
-    id: ACCOUNT_ID,
-    name: "Intake Co",
-    createdAt: FIRST_FAILURE,
-  });
-  await db.insert(schema.stripeConnections).values({
-    id: CONNECTION_ID,
-    accountId: ACCOUNT_ID,
-    stripeUserId: "acct_connected_1",
-    isPrimary: true,
-    stripeAccessToken: "cipher",
-    connectedAt: FIRST_FAILURE,
-    createdAt: FIRST_FAILURE,
-  });
+  addAccount(sqlite, { id: ACCOUNT_ID });
+  addConnection(sqlite, { accountId: ACCOUNT_ID, stripeUserId: "acct_connected_1" });
   return db;
 }
 
@@ -162,7 +136,6 @@ async function steps(db: Awaited<ReturnType<typeof seed>>) {
 
 beforeEach(() => {
   harness.db = null;
-  harness.keys = [];
   harness.seen = new Set<string>();
   harness.invoiceStatus = "open";
 });

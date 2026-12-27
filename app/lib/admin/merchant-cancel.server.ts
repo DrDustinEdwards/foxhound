@@ -28,10 +28,8 @@ function buildCancelMerchantBatch(
   connections: CancelledConnection[],
   now: Date,
 ) {
-  // Each disconnect is joined to the account stamp it depends on (CLAUDE.md, Money writes):
-  // it fires only where the account row now carries THIS cancel's stamp, so an
-  // unknown account id disconnects nothing even though D1 runs the rest of a
-  // batch after a zero-row UPDATE.
+  // Each disconnect fires only where the account row now carries THIS cancel's stamp, so an unknown
+  // account id disconnects nothing (D1 runs the rest of a batch after a zero-row UPDATE).
   const cancelledNow = exists(
     db
       .select({ id: accounts.id })
@@ -151,13 +149,9 @@ export async function cancelMerchant(
 
 /**
  * The local half of disconnectConnection alone, for a grant Stripe has already
- * revoked (account.application.deauthorized): the merchant cut Foxhound off
- * from their Stripe dashboard, so there is nothing left to revoke and no retry
- * to queue. Cancel's posture: a plain batch, the local commit first. The stamp
- * matches only a live connection of this account and returns the row it
- * changed, so a connection that is unknown, another account's or already
- * disconnected matches nothing and is told apart (CLAUDE.md, Money writes).
- * stripe_connections.disconnected_at keeps one writer.
+ * revoked (account.application.deauthorized): nothing to revoke or retry. The
+ * stamp matches only a live connection of this account, so an unknown, foreign or
+ * already disconnected one matches nothing.
  */
 export async function disconnectConnectionLocal(
   db: Db,

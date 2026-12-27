@@ -3,9 +3,8 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { outcomes } from "~/db";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
-// recordOutcome: the Network Intelligence Layer write. Never throws: outcomes are analytics and must never
-// block the recovery/dispute/billing path that called it. The write rides the per-account money-write Durable Object with a
-// required idempotency key (outcomes_idempotency_uq).
+// The Network Intelligence Layer write. Never throws: analytics must not block the recovery, dispute or billing
+// path. It rides the money-write Durable Object with a required idempotency key.
 
 export interface RecordOutcomeParams {
   accountId: string;
@@ -17,7 +16,7 @@ export interface RecordOutcomeParams {
   idempotencyKey: string;
 }
 
-/** Record an outcome. Never throws. True when newly written, false on an idempotent no-op or a swallowed failure. */
+/** True when newly written, false on an idempotent no-op or a swallowed failure. */
 export async function recordOutcome(env: Env, params: RecordOutcomeParams): Promise<boolean> {
   try {
     const now = new Date();

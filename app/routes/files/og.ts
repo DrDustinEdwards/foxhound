@@ -1,8 +1,7 @@
 import { cardText, shareCardResponse, titleFontSize } from "@dustinedwards/site-runtime/share-card";
 import { drawShareCard } from "@dustinedwards/site-runtime/share-card-draw";
 
-// The renderer takes raw font bytes (it cannot read a CSS @font-face), so the card's static per-weight TTFs are .bin
-// Worker data modules (dm-sans-{400,500,600}.bin from scripts/build-og-fonts.py; dm-mono-500.bin, the wordmark's).
+// The renderer takes raw font bytes, so the static per-weight TTFs are .bin Worker data modules (scripts/build-og-fonts.py).
 import dmMono500 from "~/assets/fonts/dm-mono-500.bin";
 import dmSans400 from "~/assets/fonts/dm-sans-400.bin";
 import dmSans500 from "~/assets/fonts/dm-sans-500.bin";
@@ -13,12 +12,11 @@ import { siteUrl } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/og";
 
-// Open Graph images, drawn by site-runtime's share-card-draw (Takumi, WebAssembly imported statically, which Workers allows).
-// Registered twice: `og/:params` carries the card type ("default" | "blog") in the path, as Foxhound's own meta tags use it; `og` alone takes it as the `type` query parameter, so an older /og URL keeps drawing its card.
-// Colors are hex, not var(--*) tokens: the renderer never sees the app's CSS. They copy the dark theme's tokens (DESIGN.md allows this, as for email HTML); if app.css's dark-theme values change, update these seven constants in the same commit.
+// Open Graph images. `og/:params` carries the card type in the path; `og` alone takes `?type=`, so older /og URLs keep working.
+// Colors are hex because the renderer never sees the app's CSS. They copy the dark theme's tokens: change both in the same commit.
 const COLOR_BG = "#111210";
 const COLOR_WORDMARK = "#f5f5f3";
-// The card text color (#f0ede8), which app.css keeps as --chrome-text, the value for text on the dark band. The blog title uses it; the wordmark keeps --wordmark, which is Foxhound branding.
+// --chrome-text, the value for text on the dark band; the wordmark keeps --wordmark.
 const COLOR_TEXT = "#f0ede8";
 const COLOR_BRAND = "#f0b429";
 const COLOR_TEXT_SECONDARY = "#a8a49e";
@@ -27,7 +25,7 @@ const COLOR_ON_BRAND = "#0d0e0c";
 const FONT = "DM Mono";
 const FONT_SANS = "DM Sans";
 
-// Renderer constraints: no <span>, every element is a <div>, every <div> has an explicit display:flex, no `gap` (use margins instead).
+// Renderer constraints: no <span>, every <div> has an explicit display:flex, no `gap`.
 function wordmarkHtml(): string {
   return `<div style="display:flex;align-items:center;margin-bottom:24px;">
     <div style="display:flex;font-family:'${FONT}';font-size:80px;font-weight:500;color:${COLOR_WORDMARK};">fo</div>
@@ -36,7 +34,6 @@ function wordmarkHtml(): string {
   </div>`;
 }
 
-// The default card: wordmark 80px with 24px below it, tagline 28px at letter-spacing -0.01em with 24px below it, then an 18px amber line at weight 500 with 8px above it, so the amber line sits 32px under the tagline (24 + 8). No max-width or text-align here; the centered container does it.
 function defaultCardHtml(): string {
   return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:1200px;height:630px;background-color:${COLOR_BG};font-family:'${FONT_SANS}';">
     ${wordmarkHtml()}
@@ -45,7 +42,6 @@ function defaultCardHtml(): string {
   </div>`;
 }
 
-// The blog card: an amber 10px dot plus an 18px weight-500 amber eyebrow, the title at 56px (48px past 50 characters) weight 600 with line-height 1.15 and letter-spacing -0.03em, the post EXCERPT beneath it at 22px, and a footer pairing the host with an amber pill. Branding: "Foxhound Blog", "FOXHOUND".
 const BLOG_TITLE_SIZES = [
   { maxChars: 50, fontSize: 56 },
   { maxChars: Infinity, fontSize: 48 },
@@ -79,13 +75,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const requested = params.params ?? url.searchParams.get("type");
   const type = requested === "blog" ? "blog" : "default";
   const title = url.searchParams.get("title") ?? "Foxhound";
-  // `description` is the post excerpt.
   const description = url.searchParams.get("description") ?? "";
   const host = new URL(siteUrl(env)).host;
 
   const html = type === "blog" ? blogCardHtml(title, description, host) : defaultCardHtml();
 
-  // shareCardResponse strips the whitespace between tags (a text child of a flex box would shift the layout), turns a failed render into a 503 rather than an empty image, and sends Cross-Origin-Resource-Policy: cross-origin.
+  // shareCardResponse strips whitespace between tags (it would shift the layout) and answers a failed render with 503.
   return shareCardResponse(drawShareCard, {
     html,
     fonts: () => [

@@ -17,8 +17,8 @@ import type { Route } from "./+types/disputes";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-// /settings/disputes: one panel card of rows with Switch, a cap-input textarea, Button and Status. ONLY SETTINGS WITH A READER: - Auto-submit disputes: the disputes cron submits an unsubmitted dispute 24 hours before its deadline while it is on (app/lib/cron/dispute-auto-submit.ts). Off by default. Turning it on is the merchant's standing approval: who turned it on and when is stored with it (applyDisputeSettings), and each automatic submission's approval row names them, so the approval gate holds. - Product description: dispute intake reads it into every response's product_description evidence (readDisputeProductDescription). - Ships physical goods: the dispute page shows tracking number, carrier and ship date inputs when it is on (disputes/detail.tsx).
-// THE DISPUTES ON/OFF SWITCH lives on accounts.disputes_enabled (default on). It saves at once, apart from the Save button, and leaves the description and ships-physical as stored. Its reader is dispute intake: while it is off, the charge.dispute.created webhook and the manual import create no dispute (readDisputesEnabled). The "active" pill shows only while it is on, and while it is off an "Enable Disputes above to configure ..." line takes the place of the other settings.
+// /settings/disputes. ONLY SETTINGS WITH A READER. Auto-submit (off by default) makes the disputes cron submit 24 hours before the deadline (app/lib/cron/dispute-auto-submit.ts); turning it on is the merchant's standing approval, stored with who and when, and each automatic submission's approval row names them.
+// The disputes on/off switch (accounts.disputes_enabled, default on) saves at once. While off, the charge.dispute.created webhook and the manual import create no dispute.
 
 export const meta = noindexMeta("Dispute Settings - Foxhound");
 
@@ -52,7 +52,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return data<ActionResult>({ ok: true, toggled: true });
   }
   const autoSubmit = form.get("dispute_auto_submit") === "on";
-  // Auto-submit sends responses to Stripe without anyone pressing Approve, so only the account owner turns it on or off. A member may still save the other fields, with auto-submit posted as it stands.
+  // Auto-submit sends responses to Stripe with nobody pressing Approve, so only the owner changes it. A member may still save the other fields.
   if (!isOwner(auth.membership)) {
     const current = await readDisputeSettings(db, accountId);
     if (current.autoSubmit !== autoSubmit) {
@@ -68,11 +68,11 @@ export async function action({ request, context }: Route.ActionArgs) {
       accountId,
       {
         productDescription: form.get("dispute_product_description"),
-        // A checkbox posts its name only when checked, so an absent key is OFF.
+        // An unchecked checkbox posts nothing: absent is OFF.
         shipsPhysical: form.get("dispute_ships_physical") === "on",
         autoSubmit,
       },
-      // The signed-in user: turning auto-submit on is their standing approval.
+      // Turning auto-submit on is this user's standing approval.
       { userId: auth.userId, email: auth.email, now: new Date() },
     );
     if (!result.ok) return data<ActionResult>({ ok: false, error: result.error }, { status: 400 });
@@ -118,10 +118,7 @@ export default function DisputeSettings({ loaderData, actionData }: Route.Compon
 
             {enabled ? (
               <>
-                {/* A member sees the switch but cannot move it: auto-submit sends
-                    responses to Stripe on the account's behalf, so it is the owner's.
-                    The hidden field posts the stored value, so saving the other
-                    fields leaves it as it is. */}
+                {/* For a member, the hidden field posts the stored value, so saving other fields leaves auto-submit as it is. */}
                 {loaderData.isOwner ? null : loaderData.autoSubmit ? (
                   <input type="hidden" name="dispute_auto_submit" value="on" />
                 ) : null}

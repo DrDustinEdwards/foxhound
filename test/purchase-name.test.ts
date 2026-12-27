@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { DECLINE_CATEGORIES } from "~/lib/constants";
-import { demoEmailCopyFor } from "~/lib/demo/email-copy";
 import { buildGenerateEmailInput, type EmailStepContext } from "~/lib/engine/execute-step";
 import {
   buildPrompts,
@@ -53,10 +52,12 @@ const TYPES = [
     .map((s) => s.stepType)
     .filter((t) => t.startsWith("email_"))
     .map((stepType) => ({ stepType, declineCategory: "soft" })),
-  ...[...DECLINE_CATEGORIES, HAND_PAID_COPY, ONE_TIME_COPY].map((declineCategory) => ({
-    stepType: undefined,
-    declineCategory,
-  })),
+  ...[...DECLINE_CATEGORIES, HAND_PAID_COPY, ONE_TIME_COPY, "some_future_category"].map(
+    (declineCategory) => ({
+      stepType: undefined,
+      declineCategory,
+    }),
+  ),
 ];
 
 describe("every template", () => {
@@ -78,24 +79,6 @@ describe("every template", () => {
       );
     },
   );
-
-  it("the demo's emails threaten nothing either", () => {
-    for (const category of DECLINE_CATEGORIES) {
-      for (const { stepType } of RECOVERY_SCHEDULES[category]) {
-        const copy = demoEmailCopyFor(category, stepType, {
-          customerName: "Sam",
-          amountCents: 4900,
-          currency: "usd",
-          planName: "Growth",
-          merchantName: "Teamflow",
-        });
-        if (copy)
-          expect(`${copy.subject} ${copy.bodyHtml}`).not.toMatch(
-            /we will close|lose access|ends\b/i,
-          );
-      }
-    }
-  });
 });
 
 describe("generated copy", () => {

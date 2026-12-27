@@ -1,8 +1,6 @@
 import type { AttributionKind, DeclineCategory } from "~/lib/constants";
 import { EMAIL_LISTED, RETRY_NEW_CARD } from "./schedule";
 
-// Human-readable labels + status-taxonomy tones for the recovery surfaces.
-
 export const DECLINE_CATEGORY_LABELS: Record<DeclineCategory, string> = {
   soft: "Soft decline",
   network: "Network error",
@@ -26,24 +24,20 @@ export const FAILED_PAYMENT_STATUS_LABELS: Record<string, string> = {
   recovered: "Recovered",
   failed_unrecovered: "Failed",
   cancelled: "Canceled",
-  // Phrased as the merchant's question ("who is working this right now") rather than as the column value.
+  // The merchant's question ("who is working this"), not the column value.
   stripe_retrying: "Stripe retrying",
   waiting: "Waiting",
 };
 
-/** The status word of a payment recorded as not recovered that was never emailed about on purpose
- *  (held-reason.server.ts heldReason): a hold, so it reads neutral, never as a failure. */
+/** A deliberate hold (heldReason), so neutral, never a failure. */
 export const NOT_EMAILED_STATUS_LABEL = "Not emailed";
 
 export type Tone = "neutral" | "success" | "failure";
 
-/** A status word's tone, with the one that only a badge wears: "purple"
- *  (win-back attribution only, DESIGN.md). */
+/** "purple" is win-back attribution only. */
 export type BadgeTone = Tone | "purple";
 
-/** Each tone as Capsomer's tag badge, in Foxhound's badge look (app.css):
- *  success and failure are states (ok, crit) whose words say the state, so
- *  they draw no glyph; neutral is the quiet label; purple the purple family. */
+/** success and failure words already say the state, so they draw no glyph. */
 export const BADGE_PILL: Record<
   BadgeTone,
   { variant: "tag"; tone?: "ok" | "crit"; glyph?: false; family?: string }
@@ -65,15 +59,13 @@ const STEP_RESULT_TONE: Record<string, Tone> = {
   email_failed: "failure",
 };
 
-/** A step with no result yet is neutral (pending); an unrecognized result also
- *  reads neutral rather than crashing the timeline on an unexpected value. */
+/** No result or an unrecognized one reads neutral. */
 export function stepResultTone(result: string | null): Tone {
   if (!result) return "neutral";
   return STEP_RESULT_TONE[result] ?? "neutral";
 }
 
-/** "recovered" is success, "failed_unrecovered" is a terminal failure, "active"
- *  (still in progress) is neutral, never the brand accent (it is reserved, DESIGN.md). */
+/** "active" is neutral, never the reserved brand accent. */
 export function failedPaymentStatusTone(status: string): Tone {
   if (status === "recovered") return "success";
   if (status === "failed_unrecovered") return "failure";
@@ -92,13 +84,8 @@ export const RECOVERY_LIFECYCLE_LABELS = {
 } as const;
 export type RecoveryLifecycleStatus = keyof typeof RECOVERY_LIFECYCLE_LABELS;
 
-/**
- * The recovered payment's real lifecycle state, read from refunded_at / disputed_at
- * (app/db/billable.ts spine #3), NEVER from attribution_kind. Attribution is a factual label about
- * which Foxhound action, if any, preceded the payment; it asserts nothing about whether the money
- * stuck or whether the recovery is billable (that is app/db/billable.ts's predicate, rendered on
- * the 5d ledger, not derived here).
- */
+/** Read from refunded_at / disputed_at (app/db/billable.ts), NEVER attribution_kind, which says nothing
+ *  about whether the money stuck or is billable. */
 export function recoveryLifecycleStatus(recovery: RecoveryLifecycleInput): RecoveryLifecycleStatus {
   if (recovery.refundedAt) return "refunded";
   if (recovery.disputedAt) return "disputed";
@@ -109,9 +96,8 @@ export function recoveryLifecycleTone(recovery: RecoveryLifecycleInput): Tone {
   return recoveryLifecycleStatus(recovery) === "recovered" ? "success" : "failure";
 }
 
-/** "retry_early" -> "Retry (early)"; "email_day3" -> "Email (day 3)";
- *  "card_update" -> "Card update" (the customer-initiated /p/:token signal,
- *  not a scheduled step, so it reads as a plain label, not a "(detail)"). */
+/** "retry_early" -> "Retry (early)"; "email_day3" -> "Email (day 3)". card_update is a customer signal, not a
+ *  scheduled step. */
 export function formatStepType(stepType: string): string {
   if (stepType === "card_update") return "Card update";
   if (stepType === RETRY_NEW_CARD) return "Retry (new card)";
@@ -122,9 +108,7 @@ export function formatStepType(stepType: string): string {
   return detail ? `${kindLabel} (${detail})` : kindLabel;
 }
 
-/** Merchant-facing words for why a click was not counted.
- *  Plain description, never a vendor name or an accusation: the merchant needs
- *  to know the click was not billed and why, not to adjudicate it. */
+/** No vendor name and no accusation: the merchant needs to know the click was not billed and why. */
 const CLICK_SUSPECT_LABELS: Record<string, string> = {
   too_fast: "opened by a scanner, too fast to be a person",
   honeypot: "an automated client followed every link",

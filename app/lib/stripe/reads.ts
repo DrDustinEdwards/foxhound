@@ -10,13 +10,8 @@ import type {
   ReadOutcome,
 } from "~/lib/audit/types";
 
-// The Stripe half the pure engine takes as injected input.
-// EVERY ROW IS NARROWED AS IT IS READ: each page is cut down to the fields the engine reads before the next page arrives, and the full object is never kept.
+// EVERY ROW IS NARROWED AS IT IS READ: each page is cut to the fields the engine reads before the next arrives.
 
-/**
- * Walk an auto-paginating Stripe list to the end, keeping only what `narrow` returns for each row.
- * THE ONE IMPLEMENTATION.
- */
 export async function collectPaginated<T, R>(
   list: AsyncIterable<T>,
   narrow: (item: T) => R,
@@ -26,17 +21,11 @@ export async function collectPaginated<T, R>(
   return rows;
 }
 
-/**
- * The most rows one audit list keeps. Every audit list stops here: a merchant with more rows than this
- * gets a result that says the read was cut short (`truncated`), never one that claims every row was seen.
- * 2,000 rows is 20 pages a list, which keeps one audit well inside a Worker's subrequest and memory budget.
- */
+/** A longer list is reported `truncated`, never as complete. 2,000 rows (20 pages) keeps one audit inside a Worker's
+ *  subrequest and memory budget. */
 export const AUDIT_READ_ROW_CAP = 2_000;
 
-/**
- * Like collectPaginated, but stops at AUDIT_READ_ROW_CAP rows. `truncated` is true only when the list had a row
- * past the cap, so a list of exactly that many rows is complete.
- */
+/** `truncated` only when a row exists past the cap, so exactly that many is complete. */
 async function collectCapped<T, R>(
   list: AsyncIterable<T>,
   narrow: (item: T) => R,
@@ -49,14 +38,12 @@ async function collectCapped<T, R>(
   return { rows, truncated: false };
 }
 
-/** The reason string a caller sees when a read throws. Never the raw error
- *  object, which can carry request context, and never a wide dash. */
+/** Never the raw error object, which can carry request context. */
 function reasonFor(what: string, err: unknown): string {
   const detail = errorMessage(err);
   return `Could not read ${what} from Stripe: ${detail}`;
 }
 
-/** One audit read, walked to the row cap, narrowed row by row, its count logged. */
 async function read<T, R>(
   what: string,
   list: () => AsyncIterable<T>,
@@ -78,8 +65,7 @@ type InvoiceWithCharge = Stripe.Invoice & {
   last_payment_error?: { code?: string | null } | null;
 };
 
-/** An invoice as the engine reads it: amount, currency, dates and the three
- *  places a decline code can sit (engine.ts extractDeclineCode). */
+/** Includes the three places a decline code can sit (engine.ts extractDeclineCode). */
 function narrowInvoice(invoice: Stripe.Invoice): AuditInvoice {
   const full = invoice as InvoiceWithCharge;
   const charge =
@@ -100,8 +86,6 @@ function narrowInvoice(invoice: Stripe.Invoice): AuditInvoice {
   };
 }
 
-/** A subscription as the engine reads it: status, currency, customer id, the
- *  card's expiry, the first item's price, and the cancellation. */
 function narrowSubscription(subscription: Stripe.Subscription): AuditSubscription {
   // The subscription's own card, else the customer's default (what Stripe
   // charges when the subscription names none).
@@ -147,7 +131,6 @@ function narrowSubscription(subscription: Stripe.Subscription): AuditSubscriptio
   };
 }
 
-/** A dispute as the engine reads it. */
 function narrowDispute(dispute: Stripe.Dispute): AuditDispute {
   return {
     status: dispute.status,
@@ -159,12 +142,11 @@ function narrowDispute(dispute: Stripe.Dispute): AuditDispute {
   };
 }
 
-/** The engine counts Card Updater events and reads nothing inside one. */
+/** The engine only counts these. */
 function narrowEvent(): AuditEvent {
   return {};
 }
 
-/** Uncollectible invoices created inside the lookback. */
 export function readUncollectibleInvoices(
   stripe: Stripe,
   lookbackStartSeconds: number,
@@ -181,7 +163,7 @@ export function readUncollectibleInvoices(
   );
 }
 
-/** Whether the PaymentIntent pays an invoice. The invoice reads and events own those. */
+/** Invoice reads and events own those. */
 export async function paysAnInvoice(stripe: Stripe, paymentIntentId: string): Promise<boolean> {
   const payments = await stripe.invoicePayments.list({
     payment: { type: "payment_intent", payment_intent: paymentIntentId },
@@ -201,7 +183,7 @@ const INVOICE_LINK_LOOKUP_GROUP = 10;
 
 const ONE_TIME_PAYMENTS = "failed one-time payments";
 
-/** A PaymentIntent as listed: the engine's row, and the status this module filters on. */
+/** `status` is what this module filters on. */
 function narrowPaymentIntent(paymentIntent: Stripe.PaymentIntent): {
   status: Stripe.PaymentIntent.Status;
   payment: AuditOneTimePayment;
@@ -219,11 +201,10 @@ function narrowPaymentIntent(paymentIntent: Stripe.PaymentIntent): {
 }
 
 /**
- * Failed one-time payments created inside the lookback: PaymentIntents that failed and are still unpaid (status
- * requires_payment_method with a last_payment_error, as the webhook reads one) and pay no invoice. A paid, canceled
- * or never-attempted PaymentIntent is not a failure, and an invoice's PaymentIntent is the invoice reads' to count.
- * THE READ FAILS WHOLE when an invoice lookup fails: a payment whose invoice is unknown is neither counted here,
- * which could count one debt twice, nor dropped as if it were not there.
+ * Unpaid failures (requires_payment_method with a last_payment_error, as the webhook reads one) that pay no invoice;
+ * an invoice's PaymentIntent is the invoice reads' to count.
+ * THE READ FAILS WHOLE when an invoice lookup fails: counting that payment could count one debt twice, and dropping
+ * it would hide it.
  */
 export async function readFailedOneTimePayments(
   stripe: Stripe,
@@ -266,8 +247,7 @@ export async function readFailedOneTimePayments(
   }
 }
 
-/** Open invoices. The overdue filter is the ENGINE's, not this module's: a read
- *  returns what Stripe has and the pure half decides what counts. */
+/** The overdue filter is the engine's. */
 export function readOpenInvoices(stripe: Stripe): Promise<ReadOutcome<AuditInvoice>> {
   return read(
     "open invoices",
@@ -276,11 +256,7 @@ export function readOpenInvoices(stripe: Stripe): Promise<ReadOutcome<AuditInvoi
   );
 }
 
-/**
- * Every subscription in any state, with the default payment method expanded. The cron narrows to
- * `status: "active"` because it only alerts on live subscriptions; the audit needs `"all"` because
- * past-due and canceled subscriptions are in its past-due and business health scopes.
- */
+/** `"all"`, not just active: past-due and canceled subscriptions are in the audit's scopes. */
 export function readSubscriptions(stripe: Stripe): Promise<ReadOutcome<AuditSubscription>> {
   return read(
     "subscriptions",
@@ -301,7 +277,6 @@ export function readDisputes(stripe: Stripe): Promise<ReadOutcome<AuditDispute>>
   return read("disputes", () => stripe.disputes.list({ limit: 100 }), narrowDispute);
 }
 
-/** Card Updater events in the CAU window. */
 export function readCardUpdaterEvents(
   stripe: Stripe,
   windowStartSeconds: number,

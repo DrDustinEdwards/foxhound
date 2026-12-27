@@ -1,6 +1,6 @@
 import { FEATURE_FILTERS, type FeatureFilterValue } from "~/lib/marketing/features-content";
 
-// The /features product filter: six pills, All first, exactly one active. The pills are Capsomer's filter chips (capsomer/chips.css): a pressed chip carries a tick, the accent edge and the tint, so the active one is not marked by color alone. One-active behavior means a press moves the choice rather than adding to it; Capsomer's FilterChips React wrapper is multi-select, which is why the chip markup is used here directly. The row is a labeled group of toggle buttons with aria-pressed. A visually hidden live line says what the filter left; no visible count.
+// Capsomer's chip markup, not its FilterChips wrapper, which is multi-select: exactly one is active here.
 export function FeatureFilter({
   active,
   onChange,

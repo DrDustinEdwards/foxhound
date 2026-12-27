@@ -5,6 +5,7 @@ import { getBillableRecoveries } from "~/db/billable";
 import { RECOVERY_MATURITY_MS } from "~/lib/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // A refund stamps recovered_payments so billing never takes a fee on refunded money, whichever of
 // the refund and the recovery arrives first.
@@ -76,31 +77,21 @@ function refundEvent(id: string, fullyRefunded: boolean): Stripe.Event {
   } as unknown as Stripe.Event;
 }
 
-/** The account, its connection and one failed payment, on a fresh in-memory database. */
 async function seedPayment(failed: { status: string; detectedAt: Date; resolvedAt?: Date }) {
   const { sqlite, db } = createInMemoryDb();
   harness.db = db;
 
-  await db.insert(schema.accounts).values({ id: ACCOUNT_ID, name: "Refund Co", createdAt: NOW });
-  await db.insert(schema.stripeConnections).values({
+  addAccount(sqlite, { id: ACCOUNT_ID });
+  addConnection(sqlite, {
     id: CONNECTION_ID,
     accountId: ACCOUNT_ID,
     stripeUserId: "acct_connected_1",
-    stripeAccessToken: "encrypted:token",
-    isPrimary: true,
-    createdAt: NOW,
   });
-  await db.insert(schema.failedPayments).values({
-    id: "fp_1",
+  addFailedPayment(sqlite, {
     accountId: ACCOUNT_ID,
     stripeConnectionId: CONNECTION_ID,
-    stripeEventId: "evt_intake",
     stripeInvoiceId: "in_recovered_1",
-    stripeCustomerId: "cus_1",
-    customerEmail: "payer@example.com",
     amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
     ...failed,
   });
   return { sqlite, db };

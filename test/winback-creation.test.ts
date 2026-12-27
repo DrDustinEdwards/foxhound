@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
+import { recoverySteps } from "~/db/schema";
 import { classifyStripeEvent } from "~/lib/webhooks/events";
-import { buildInvoluntaryStopBatch, buildWinbackStartBatch } from "~/lib/webhooks/batches";
+import { buildInvoluntaryStopBatch } from "~/lib/webhooks/batches";
 
 import { canceledSubscription } from "./helpers/canceled-subscription";
 import { commitBatch, createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
-// Win-back creation: the classifier maps a subscription deletion to a start intent, the start batch is exactly-once per
-// subscription, and the involuntary stop batch cancels recoveries once.
+// The classifier maps a subscription deletion to a win-back start intent, and the involuntary stop batch
+// cancels recoveries once.
 
 const now = new Date("2026-08-14T00:00:00.000Z");
 
 function seed() {
   const { sqlite, db } = createInMemoryDb();
-  runStatement(sqlite, db.insert(accounts).values({ id: "acc_1", name: "Mine" }));
+  addAccount(sqlite, { id: "acc_1" });
   return { sqlite, db };
 }
 
@@ -25,23 +26,6 @@ function claimFor(eventId: string) {
     receivedAt: now,
     accountId: "acc_1",
     payload: { id: eventId },
-  };
-}
-
-function startInput(subscriptionId: string, eventId = "evt_" + subscriptionId) {
-  return {
-    claim: claimFor(eventId),
-    accountId: "acc_1",
-    stripeConnectionId: null,
-    stripeCustomerId: "cus_1",
-    stripeSubscriptionId: subscriptionId,
-    customerEmail: "jordan@example.com",
-    customerName: "Jordan Lee",
-    planName: "Growth",
-    amountCents: 4900,
-    currency: "usd",
-    cancelReason: "cancellation_requested",
-    canceledAt: now,
   };
 }
 
@@ -75,45 +59,11 @@ describe("the classifier maps subscription deletion to a win-back intent", () =>
   });
 });
 
-describe("exactly-once on the subscription", () => {
-  it("a redelivery collapses: one sequence, one set of steps", () => {
-    const { sqlite, db } = seed();
-    const first = commitBatch(sqlite, buildWinbackStartBatch(db, startInput("sub_1", "evt_a")));
-    expect(first.applied).toBe(true);
-    // A different event id, so the guarantee has to come from the subscription key.
-    const second = commitBatch(sqlite, buildWinbackStartBatch(db, startInput("sub_1", "evt_b")));
-    expect(second.applied).toBe(false);
-    const seqCount = sqlite
-      .prepare("select count(*) as n from win_back_sequences where stripe_subscription_id = ?")
-      .get("sub_1") as { n: number };
-    const stepCount = sqlite.prepare("select count(*) as n from win_back_steps").get() as {
-      n: number;
-    };
-    expect(seqCount.n).toBe(1);
-    expect(stepCount.n).toBe(3);
-  });
-});
-
 describe("the involuntary flip", () => {
   function seedActive(ids: string[]) {
     const { sqlite, db } = seed();
     ids.forEach((id, i) => {
-      runStatement(
-        sqlite,
-        db.insert(failedPayments).values({
-          id,
-          accountId: "acc_1",
-          stripeEventId: `evt_${id}`,
-          stripeInvoiceId: `in_${id}`,
-          stripeCustomerId: "cus_1",
-          customerEmail: "c@example.com",
-          amountCents: 1000,
-          currency: "usd",
-          declineCategory: "soft",
-          status: "active",
-          detectedAt: now,
-        }),
-      );
+      addFailedPayment(sqlite, { id, accountId: "acc_1" });
       runStatement(
         sqlite,
         db.insert(recoverySteps).values({

@@ -35,7 +35,7 @@ import {
 } from "./store";
 import "./panel.css";
 
-/** The rows of one table, read again whenever it changes. Null until the first read. */
+/** Null until the first read. */
 function useRows<N extends keyof Tables>(name: N): Tables[N][] | null {
   const [rows, setRows] = useState<Tables[N][] | null>(null);
   useEffect(() => {
@@ -43,7 +43,7 @@ function useRows<N extends keyof Tables>(name: N): Tables[N][] | null {
     async function load() {
       const turn = ++latest;
       const found = await list(name);
-      // Two quick changes can finish reading out of order; the last one started has both.
+      // Reads can finish out of order; the last one started has both changes.
       if (turn === latest) setRows(found);
     }
     void load();
@@ -52,7 +52,7 @@ function useRows<N extends keyof Tables>(name: N): Tables[N][] | null {
   return rows;
 }
 
-/** The dispute's kinds in order, with any other kind the merchant saved a page for. */
+/** The reason's kinds, plus any other the merchant saved a page for. */
 function needsOf(open: Case, captures: Capture[]): EvidenceNeed[] {
   const needs = evidenceNeeds(open.reason);
   const extra = EVIDENCE_FILE_KINDS.filter(
@@ -102,7 +102,7 @@ function Thumbnail({ capture, removable }: { capture: Capture; removable: boolea
   );
 }
 
-/** A page kept for every dispute is removed from its own list, never from inside one dispute. */
+/** A page kept for every dispute is removed only from its own list. */
 function CaptureList({ captures, caseId }: { captures: Capture[]; caseId: string | null }) {
   return captures.length ? (
     <ul className="fx-captures">
@@ -218,7 +218,7 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
     }
   }
 
-  /** Takes back the files the dispute page has not answered for. */
+  /** Files the dispute page has not answered for. */
   const stop = () => update("cases", open.id, (row) => (row ? { ...row, outbox: [] } : undefined));
 
   async function removeCase() {
@@ -378,7 +378,7 @@ function App() {
         </svg>
         <h1>Foxhound</h1>
       </header>
-      {/* A new capture is for a dispute, so it takes the panel. */}
+      {/* A new capture takes the panel. */}
       {fresh ? null : (
         <Segmented
           legend="Show"

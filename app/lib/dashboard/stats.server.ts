@@ -10,7 +10,7 @@ import { DAY_MS } from "~/lib/constants";
 import { rollUpByMonth } from "~/lib/intelligence/mrr";
 import { percent } from "capsomer/behavior/meter";
 
-// Dashboard read models. Every query is account-scoped and read-only. "Fee owed" previews what the next billing run would invoice: it reuses the same billable predicate (app/db/billable.ts) and fee function (app/lib/billing/fees.ts) the billing run uses, never re-derives them.
+// Account-scoped, read-only. "Fee owed" reuses the billing run's billable predicate and fee function, never re-derives them.
 
 export interface RecoveryStats {
   activeFailedCount: number;
@@ -19,13 +19,12 @@ export interface RecoveryStats {
   /** null when there is no failure history yet (a zero state, not a 0%). */
   recoveryRatePct: number | null;
   revenueRecovered: CurrencyAmount[];
-  /** The billable (attributed, matured) subset of revenueRecovered that feeOwed is the recovery fee on. */
+  /** The billable subset that feeOwed is the fee on. */
   billableRevenue: CurrencyAmount[];
   feeOwed: CurrencyAmount[];
 }
 
-/** The recovery funnel's counts and rate over a set of failed payments. Renewal noise (duplicate/renewal-driven
- *  failure records) is not a real recovery-funnel event; excluded from both sides of the rate. */
+/** Renewal noise is excluded from both sides of the rate. */
 export function recoveryFunnel(failures: { status: string; isRenewalNoise: boolean }[]) {
   const countable = failures.filter((f) => !f.isRenewalNoise);
   const totalFailedCount = countable.length;
@@ -43,7 +42,6 @@ export async function getRecoveryStats(
   accountId: string,
   nowMs: number,
 ): Promise<RecoveryStats> {
-  // Three independent reads, run together.
   const [failures, recovered, billable] = await Promise.all([
     db
       .select({ status: failedPayments.status, isRenewalNoise: failedPayments.isRenewalNoise })
@@ -76,22 +74,15 @@ export async function getRecoveryStats(
 type MrrSnapshotRow = typeof mrrSnapshots.$inferSelect;
 
 export interface MrrAnalytics {
-  /**
-   * This month so far: the latest snapshot, with the month's movements and
-   * rates (rollUpByMonth).
-   */
+  /** This month so far (rollUpByMonth). */
   latest: MrrSnapshotRow | null;
-  /** One row per month, chronological (oldest -> newest), for trend charts. */
+  /** One per month, oldest first. */
   trend: MrrSnapshotRow[];
 }
 
 const MRR_TREND_MONTHS = 12;
 
-/**
- * The console's and the narrative's MRR, by month. intelligence-sync writes a
- * row a day, so the rows are rolled up into months here; the window reaches one
- * day further back so the oldest month has its starting MRR.
- */
+/** Daily rows rolled up into months; the window reaches further back so the oldest month has its starting MRR. */
 export async function getMrrAnalytics(
   db: Db,
   accountId: string,

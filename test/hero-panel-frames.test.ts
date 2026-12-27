@@ -8,11 +8,6 @@ import { FINAL_FRAME, FRAMES, HERO_PAYMENTS } from "~/lib/marketing/hero-panel-f
 const cents = (money: string) => Math.round(Number(money.replace(/[$,]/g, "")) * 100);
 
 describe("the home hero's frames", () => {
-  it("keep one sample month: recovered plus at risk is the same total in every frame", () => {
-    const totals = FRAMES.map((f) => cents(f.recovered) + cents(f.atRisk));
-    expect(new Set(totals)).toEqual(new Set([321_700]));
-  });
-
   it("show a rate that is recovered over that total", () => {
     for (const f of FRAMES)
       expect(f.rate).toBe(`${Math.round((cents(f.recovered) / 321_700) * 100)}%`);

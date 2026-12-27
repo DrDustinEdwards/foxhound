@@ -7,6 +7,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({ db: null as unknown, session: null as unknown }));
 
@@ -28,9 +29,7 @@ beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
   harness.session = null;
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'Acme', 1000)")
-    .run();
+  addAccount(sqlite, { id: "acc_1" });
   sqlite
     .prepare(
       "INSERT INTO account_members (id, account_id, user_id, role, status, invited_email, invite_token, invite_expires_at, created_at) VALUES ('m_1', 'acc_1', NULL, 'member', 'pending', 'mate@acme.test', ?, ?, 1000)",
@@ -91,7 +90,6 @@ describe("accepting an invite before signing in", () => {
     expect(cookie).toContain(`__Host-invite_token=${TOKEN}`);
     expect(cookie).toMatch(/HttpOnly/i);
 
-    // Signed in as the invited address, back on the invite page with the cookie.
     signIn("user_mate", "mate@acme.test");
     const back = await run(() =>
       invite.loader({

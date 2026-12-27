@@ -14,12 +14,8 @@ import {
 } from "~/lib/webhooks/batches";
 import type { WebhookOutcome } from "~/lib/webhooks/process";
 
-// Reconciliation for Foxhound's OWN Stripe invoices (the ones we raise against
-// merchants for fees). The platform webhook (/webhooks/stripe-platform)
-// resolves the billing_invoices row an event applies to, then commits the
-// exactly-once CLAIM and the status update as ONE atomic per-account
-// money-write batch, the same folded-claim pattern the connected endpoint uses
-// (app/lib/webhooks/batches.ts).
+// Reconciliation for Foxhound's own fee invoices. The event claim and the status update commit as one per-account
+// money-write batch.
 
 const PLATFORM_STATUS: Record<string, string> = {
   "invoice.finalized": "finalized",
@@ -29,11 +25,9 @@ const PLATFORM_STATUS: Record<string, string> = {
   "invoice.voided": "void",
 };
 
-// Stripe does not deliver events in order, and the missed-event sweep replays
-// old ones, so a status only moves FORWARD. paid and void are final: a late
-// invoice.finalized or invoice.payment_failed must never move a paid fee
-// invoice back to owing. uncollectible (and the charge retry's local gave_up)
-// can still be paid or voided. A status missing from this table is not blocked.
+// Stripe does not deliver events in order, and the missed-event sweep replays old ones, so a status only moves
+// forward. paid and void are final; uncollectible (and the retry's local gave_up) can still be paid or voided. A
+// status missing from this table is not blocked.
 const STATUS_RANK: Record<string, number> = {
   draft: 0,
   finalized: 1,
@@ -44,23 +38,16 @@ const STATUS_RANK: Record<string, number> = {
   void: 4,
 };
 
-/**
- * The known statuses an event moving to `status` must not overwrite: its own
- * rank and above. Pure.
- */
+/** The statuses an event moving to `status` must not overwrite: its own rank and above. */
 function statusesAtOrAbove(status: string): string[] {
   const rank = STATUS_RANK[status] ?? 0;
   return Object.keys(STATUS_RANK).filter((s) => (STATUS_RANK[s] ?? 0) >= rank);
 }
 
-/** The billing_invoices row a platform event applies to, plus what to write. */
 interface PlatformBillingTarget {
   accountId: string;
   billingInvoiceId: string;
-  /**
-   * The row's status when resolved, so a stale event is claimed without
-   * applying.
-   */
+  /** At resolve time, so a stale event is claimed without applying. */
   currentStatus: string;
   status: string;
   stripeInvoiceId: string;
@@ -68,13 +55,11 @@ interface PlatformBillingTarget {
 }
 
 /**
- * Resolve which billing_invoices row an event applies to. Reads only, so it is
- * safe to run before the claim.
+ * Reads only, so safe before the claim.
  *
- * Anyone can write billing_invoice_id on an invoice in their own Stripe
- * account, and a merchant can read their own row id at /billing/invoices/:id,
- * so the invoice must also be OURS for that row: billed to the account's
- * platform customer, and the same Stripe invoice the row already names.
+ * Anyone can write billing_invoice_id on an invoice in their own Stripe account, and a merchant can read their own row
+ * id, so the invoice must also be OURS for that row: billed to the account's platform customer, and the same Stripe
+ * invoice the row already names.
  */
 async function resolvePlatformBillingTarget(
   env: Env,
@@ -117,15 +102,10 @@ async function resolvePlatformBillingTarget(
 }
 
 /**
- * claim + billing_invoices status update, as ONE atomic batch through the
- * per-account money-write DO. The webhook_events unique index on
- * stripe_event_id is the exactly-once key: a replay fails the claim insert and
- * rolls the whole batch back, so the status is never applied twice.
+ * The unique webhook_events.stripe_event_id is the exactly-once key: a replay rolls the whole batch back.
  *
- * The rank guard is in the UPDATE's own WHERE, so a status that moved on
- * between the resolve read and this commit is left alone, not moved back.
- * finalizedAt is stamped by the first event on an unpaid invoice, and never moved: the due
- * date counts from it (overdue.ts), and events can arrive out of order.
+ * The rank guard is in the UPDATE's own WHERE, so a status that moved after the resolve read is not moved back.
+ * finalizedAt is stamped once and never moved: the due date counts from it (overdue.ts).
  */
 function buildPlatformBillingBatch(
   db: Db,
@@ -158,7 +138,6 @@ function buildPlatformBillingBatch(
   ];
 }
 
-/** Process one verified platform event. */
 export async function processPlatformWebhook(
   env: Env,
   event: Stripe.Event,
@@ -176,9 +155,7 @@ export async function processPlatformWebhook(
     const target = await resolvePlatformBillingTarget(env, event);
 
     if (!target) {
-      // Nothing to apply, and no account to key a per-account DO on, so the
-      // claim is a plain insert. There are no side effects to be atomic with,
-      // which is exactly why this case does not need the folded batch.
+      // No account to key a per-account DO on, and no side effects, so a plain claim insert.
       const claimed = await claimEventWithoutPayload(env, event, receivedAt);
       return claimed
         ? { status: "ignored", reason: "no_billing_invoice" }
@@ -194,8 +171,7 @@ export async function processPlatformWebhook(
     };
     const idempotencyKey = `platform-webhook:${event.id}`;
     if (statusesAtOrAbove(target.status).includes(target.currentStatus)) {
-      // Late or out of order: claim it so a replay short-circuits, apply
-      // nothing.
+      // Late or out of order: claim it so a replay short-circuits.
       const { applied } = await executeMoneyWrite(env, {
         accountId: target.accountId,
         idempotencyKey,

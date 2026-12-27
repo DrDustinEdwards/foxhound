@@ -2,7 +2,7 @@ import { classifyDecline, isRetryable } from "~/lib/recovery/decline";
 import type { DeclineCategory } from "~/lib/constants";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 
-// The code list for the /decline-codes library. Each code's category comes from classifyDecline, never from this list.
+// Each code's category comes from classifyDecline, never from this list.
 export interface DeclineCodeMeta {
   code: string;
   displayName: string;
@@ -62,7 +62,6 @@ export function listDeclineCodeViews(): DeclineCodeView[] {
   return DECLINE_CODES.map(toView);
 }
 
-/** The other codes in a code's category, for its page's "Related codes" links. */
 export function relatedDeclineCodes(view: DeclineCodeView, limit = 6): DeclineCodeView[] {
   return listDeclineCodeViews()
     .filter((other) => other.category === view.category && other.code !== view.code)
@@ -71,7 +70,7 @@ export function relatedDeclineCodes(view: DeclineCodeView, limit = 6): DeclineCo
 
 export const DECLINE_CODES_PATH = "/decline-codes";
 
-// A code's page address joins words with hyphens (Google's URL guide); the code keeps its underscores everywhere else.
+// Hyphens in URLs (Google's URL guide); underscores everywhere else.
 const declineCodeSlug = (code: string): string => code.replaceAll("_", "-");
 
 export const declineCodePath = (code: string): string =>
@@ -82,10 +81,10 @@ export function getDeclineCodeView(slug: string): DeclineCodeView | null {
   return meta ? toView(meta) : null;
 }
 
-/** The app's own names, so the public decline pages and the app say the same words. */
+/** The app's own names, so public pages and the app agree. */
 export const CATEGORY_LABEL = DECLINE_CATEGORY_LABELS;
 
-/** The same names in Title Case, for the library's group headings. */
+/** Title Case, for group headings. */
 export const CATEGORY_HEADING: Record<DeclineCategory, string> = {
   soft: "Soft Decline",
   network: "Network Error",

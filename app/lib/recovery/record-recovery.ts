@@ -9,14 +9,10 @@ import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { isBillableAttribution, type ResolvedAttribution } from "./attribution";
 
-// Records a recovered payment with its attribution, through the per-account money-write Durable Object, as one
-// atomic batch: the recovered_payments row (the billing denominator) and its outcomes row. The retry executor
-// (retry-step.ts) never inserts here; it only calls reconcileRetryRecovery, an UPDATE-only correction for the
-// window where the webhook records the recovery before the retry's step lands.
+// One atomic money-write batch: the recovered_payments row (the billing denominator) and its outcomes row. The
+// retry executor never inserts here; it only reconciles with an UPDATE.
 
-/** What Stripe took from a recovered payment, off the paying charge's balance
- *  transaction (webhooks/connected-reads.ts resolveRecoveredChargeFee). `netCurrency`
- *  is the balance transaction's own currency. Display only, never billed on. */
+/** Off the paying charge's balance transaction, in its own currency. Display only, never billed on. */
 export interface RecoveredChargeFee {
   stripeBalanceTransactionId: string;
   stripeFeeCents: number;
@@ -31,28 +27,25 @@ export interface RecordRecoveryInput {
   currency: string;
   recoveredAt: Date;
   attribution: ResolvedAttribution;
-  /** The recovery_steps row credited (e.g. the succeeded retry), if any. */
+  /** E.g. the succeeded retry. */
   recoveredByStepId?: string | null;
-  /** How the money came back: retry | email | card_update | stripe_baseline. */
+  /** retry | email | card_update | stripe_baseline. */
   recoveryMethod: string;
-  /** Stable per recovery event (e.g. the Stripe event id) so replays collapse. */
+  /** Stable per recovery event (e.g. the Stripe event id), so replays collapse. */
   idempotencyKey: string;
-  /** Read before the batch, best effort; null leaves the fee columns null. */
+  /** Best effort. */
   chargeFee?: RecoveredChargeFee | null;
 }
 
-/** The atomic batch for a recovery recording. Extracted so it is unit-testable. */
 export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWriteBatch {
   const attributed = isBillableAttribution(input.attribution.kind);
   const key = `recovery:${input.idempotencyKey}`;
-  // A recovery is born REFUNDED (and with the refunded amount so far) or DISPUTED when charge.refunded or dispute
-  // intake already stamped the failed payment (buildDisputedAtStamp). Read as a correlated subquery inside the INSERT,
-  // so no window opens between deciding and writing.
+  // Born REFUNDED or DISPUTED when intake already stamped the failed payment. A subquery inside the INSERT, so no
+  // window opens between deciding and writing.
   const fromMarker = (column: AnyColumn) =>
     sql`(select ${column} from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId})`;
-  // THE GUARD IS JOINED TO THE WRITE. If the status flip matched nothing (the merchant canceled recovery a moment
-  // earlier), this subquery is NULL, the NOT NULL account_id refuses the insert and the whole batch rolls back, so no
-  // billable row is written against a payment that is not recovered.
+  // THE GUARD IS JOINED TO THE WRITE. If the status flip matched nothing (recovery canceled a moment earlier), this
+  // is NULL, the NOT NULL account_id refuses the insert and the batch rolls back: no billable row.
   const accountIdIfFlipped = sql`(${db
     .select({ accountId: failedPayments.accountId })
     .from(failedPayments)
@@ -64,7 +57,7 @@ export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWri
         eq(failedPayments.resolvedAt, input.recoveredAt),
       ),
     )})`;
-  // The outcomes row goes FIRST: its key is the exactly-once backstop, so a second recorder reads as a replay (applied=false) before the guarded insert can refuse.
+  // Outcomes goes FIRST: its key makes a second recorder read as a replay before the guarded insert can refuse.
   return [
     db.insert(outcomes).values({
       accountId: input.accountId,
@@ -92,7 +85,7 @@ export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWri
       recoveredByStepId: input.recoveredByStepId ?? null,
       attributionKind: input.attribution.kind,
       attributionRef: input.attribution.ref,
-      // Attributed recoveries stamp attributed_at; baseline stays null (free).
+      // Baseline stays null (free).
       attributedAt: attributed ? input.recoveredAt : null,
       refundedAt: fromMarker(failedPayments.refundSignalAt),
       refundedCents: sql`coalesce(${fromMarker(failedPayments.refundSignalCents)}, 0)`,
@@ -108,18 +101,16 @@ export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWri
 export interface RetryReconciliationInput {
   accountId: string;
   failedPaymentId: string;
-  /** The succeeded retry step, the ground-truth cause of the recovery. */
+  /** The cause of the recovery. */
   stepId: string;
   recoveredAt: Date;
-  /** Upgrade only a row at exactly this attribution (the daily sweep passes
-   *  stripe_baseline). Absent: any row not already foxhound_retry. */
+  /** Upgrade only a row at this attribution; absent, any not already foxhound_retry. */
   fromKind?: "stripe_baseline";
 }
 
 /**
- * The UPDATE-only correction for the reverse race: the invoice.payment_succeeded webhook (the sole inserter) recorded
- * the payment before this retry's step patch landed, so it fell back to a lesser attribution (usually
- * stripe_baseline). It never inserts, so it cannot collide with the webhook's insert.
+ * For the reverse race: the webhook (the sole inserter) recorded the payment before the retry's step landed, so it
+ * fell back to a lesser attribution. UPDATE only, so it cannot collide with that insert.
  */
 function buildRetryReconciliationBatch(db: Db, input: RetryReconciliationInput): MoneyWriteBatch {
   const key = `recovery:${input.failedPaymentId}`;
@@ -159,15 +150,15 @@ function buildRetryReconciliationBatch(db: Db, input: RetryReconciliationInput):
   ];
 }
 
-/** True only when the batch's first statement (the recovered_payments UPDATE) changed a row. */
+/** The first statement (the recovered_payments UPDATE) changed a row. */
 function upgradedARow(result: { applied: boolean; changes?: number[] }): boolean {
   return result.applied && (result.changes?.[0] ?? 0) > 0;
 }
 
-// A single reconcile attempt cannot see a webhook write that has not landed in the DB yet.
+// The webhook's write may not have landed yet.
 const RECONCILE_RETRY_DELAYS_MS = [0, 150, 350];
 
-/** Reconcile a landed retry against what the webhook already recorded, through the money-write DO. True only when an attempt upgraded a row; a later webhook is caught by upgradeMissedRetryAttributions. */
+/** True only when an attempt upgraded a row; a later webhook is caught by upgradeMissedRetryAttributions. */
 export async function reconcileRetryRecovery(
   env: Env,
   input: RetryReconciliationInput,
@@ -194,7 +185,7 @@ export interface AttributionSweepResult {
   failed: { failedPaymentId: string; error: string }[];
 }
 
-/** The backstop for reconcileRetryRecovery: a stripe_baseline recovery whose payment has a succeeded retry step is upgraded to foxhound_retry by the same UPDATE-only batch, so a rerun is a no-op. */
+/** Backstop for reconcileRetryRecovery. UPDATE only, so a rerun is a no-op. */
 export async function upgradeMissedRetryAttributions(
   env: Env,
   now: Date,

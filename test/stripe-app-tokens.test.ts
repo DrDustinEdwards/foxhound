@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // A Stripe App install is reached with the tokens its OAuth grant gave: an hour-long access token, refreshed with a
 // refresh token that every refresh rolls. The pair is stored sealed in one column, and a refresh is written only
@@ -33,7 +34,6 @@ vi.mock("~/lib/stripe/client", async (importOriginal) => ({
 const { exchangeAppCode, currentAccessToken, openTokens, refreshPublishableKey, sealTokens } =
   await import("~/lib/stripe-app/tokens.server");
 const { stripeForConnection } = await import("~/lib/stripe/connection-client");
-const schema = await import("~/db/schema");
 
 const env = {
   ENCRYPTION_KEY: "b".repeat(64),
@@ -65,17 +65,14 @@ async function connect(
   const mem = createInMemoryDb();
   harness.db = mem.db;
   const sealed = await sealTokens(env, { access: "at_old", refresh: "rt_old", ...tokens });
-  const at = new Date("2026-12-01T00:00:00.000Z");
-  await mem.db.insert(schema.accounts).values({ id: "acc_1", name: "A", createdAt: at });
-  await mem.db.insert(schema.stripeConnections).values({
-    id: "conn_1",
+  addAccount(mem.sqlite, { id: "acc_1" });
+  addConnection(mem.sqlite, {
     accountId: "acc_1",
     stripeUserId: "acct_m",
     kind: "app",
     stripeAccessToken: sealed,
     stripePublishableKey: column,
     livemode,
-    createdAt: at,
   });
   return { mem, sealed, cred: { stripeUserId: "acct_m", livemode, stripeAccessToken: sealed } };
 }

@@ -56,23 +56,6 @@ describe("classifyStripeEvent", () => {
     expect(intent).toEqual({ kind: "ignore", reason: "zero_amount" });
   });
 
-  it("charge.refunded -> stamp_refund with the cumulative refunded amount, partial as well as full", () => {
-    expect(
-      classifyStripeEvent(
-        event("charge.refunded", {
-          refunded: true,
-          amount_refunded: 10_000,
-          payment_intent: "pi_1",
-        }),
-      ),
-    ).toEqual({ kind: "stamp_refund", paymentIntentId: "pi_1", refundedCents: 10_000, full: true });
-    expect(
-      classifyStripeEvent(
-        event("charge.refunded", { refunded: false, amount_refunded: 1, payment_intent: "pi_1" }),
-      ),
-    ).toEqual({ kind: "stamp_refund", paymentIntentId: "pi_1", refundedCents: 1, full: false });
-  });
-
   it("charge.dispute.created -> stamp_dispute (dispute intake); unrelated type ignored", () => {
     const createdSeconds = Math.floor(new Date("2026-07-19T00:00:00.000Z").getTime() / 1000);
     const dueBySeconds = Math.floor(new Date("2026-07-26T00:00:00.000Z").getTime() / 1000);

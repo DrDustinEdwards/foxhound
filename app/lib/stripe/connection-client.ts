@@ -4,8 +4,6 @@ import { currentAccessToken } from "~/lib/stripe-app/tokens.server";
 import { getConnectedStripe } from "~/lib/stripe/client";
 import { decryptToken } from "~/lib/stripe/encryption";
 
-// The one way to a connected account's Stripe client, whichever way the account is attached.
-
 /** What reaching one stripe_connections row takes: its columns of the same names. */
 export interface ConnectionCredential {
   kind: "oauth" | "app";
@@ -23,9 +21,8 @@ export function canReachConnection(
 }
 
 /**
- * The Stripe client for a connected account, or null when it cannot be reached. Both kinds act with a token the
- * merchant granted: Connect's access token, or a Stripe App install's, which expires hourly and is refreshed here
- * (app/lib/stripe-app/tokens.server.ts). Decrypt and refresh errors propagate. Callers must never log a token.
+ * Null when the account cannot be reached. A Stripe App token expires hourly and is refreshed here. Decrypt and
+ * refresh errors propagate. Never log a token.
  */
 export async function stripeForConnection(
   env: Env,
@@ -36,7 +33,7 @@ export async function stripeForConnection(
   return getConnectedStripe(await currentAccessToken(env, c));
 }
 
-/** stripeForConnection for a caller that already checked the connection: throws when it cannot be reached. */
+/** Throws where stripeForConnection returns null. */
 export async function reachConnection(env: Env, c: ConnectionCredential): Promise<Stripe> {
   const stripe = await stripeForConnection(env, c);
   if (!stripe) throw new Error("connection cannot be reached");

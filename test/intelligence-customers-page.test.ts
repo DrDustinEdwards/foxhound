@@ -68,68 +68,36 @@ const Page = IntelligenceCustomersPage as unknown as (props: {
 
 const NOW = Date.UTC(2026, 9, 15, 12);
 
-interface Row {
-  stripeCustomerId: string;
-  customerName: string | null;
-  customerEmail: string | null;
-  currentPlanTier: string | null;
-  mrrContributionCents: number;
-  currency: string;
-  healthScore: number | null;
-  lastSeenAt: Date | null;
-  hasActiveRecovery: boolean;
-  hasDisputeHistory: boolean;
-}
+const NO_FILTERS = { search: "", tier: "", healthBand: "", sort: "health_asc" };
 
-function row(over: Partial<Row> & { stripeCustomerId: string }): Row {
-  return {
-    customerName: "Sample Bakery",
-    customerEmail: "owner@example.com",
-    currentPlanTier: "growth",
-    mrrContributionCents: 12_345,
-    currency: "usd",
-    healthScore: 55,
-    lastSeenAt: new Date(NOW),
-    hasActiveRecovery: false,
-    hasDisputeHistory: false,
-    ...over,
-  };
-}
+const row = (stripeCustomerId: string, over: Record<string, unknown> = {}) => ({
+  stripeCustomerId,
+  customerName: "Sample Bakery",
+  customerEmail: "owner@example.com",
+  currentPlanTier: "growth",
+  mrrContributionCents: 12_345,
+  currency: "usd",
+  healthScore: 55,
+  lastSeenAt: new Date(NOW),
+  hasActiveRecovery: false,
+  hasDisputeHistory: false,
+  ...over,
+});
 
-interface Filters {
-  search: string;
-  tier: string;
-  healthBand: string;
-  sort: "health_asc" | "mrr_desc";
-}
-
-const NO_FILTERS: Filters = { search: "", tier: "", healthBand: "", sort: "health_asc" };
-
-function render(
-  opts: {
-    customers?: Row[];
-    totalCount?: number;
-    totalMrrCents?: number;
-    page?: number;
-    totalPages?: number;
-    filters?: Filters;
-    accountName?: string | null;
-  } = {},
-): string {
-  const customers = opts.customers ?? [row({ stripeCustomerId: "cus_sample_1" })];
+function render(customers = [row("cus_sample_1")], totalPages = 1, filters = NO_FILTERS): string {
   const loaderData = {
     entitled: true,
     result: {
       customers,
-      totalCount: opts.totalCount ?? customers.length,
-      totalMrrCents: opts.totalMrrCents ?? 123_450,
+      totalCount: totalPages * 30,
+      totalMrrCents: 123_450,
       currency: "usd",
-      page: opts.page ?? 1,
-      totalPages: opts.totalPages ?? 1,
+      page: 1,
+      totalPages,
     },
     tiers: ["growth", "scale"],
-    filters: opts.filters ?? NO_FILTERS,
-    accountName: opts.accountName === undefined ? "Acme" : opts.accountName,
+    filters,
+    accountName: "Acme",
     nowMs: NOW,
   };
   const Stub = createRoutesStub([
@@ -140,21 +108,14 @@ function render(
 
 describe("customers page", () => {
   it("names an unnamed customer as '(unnamed)', never by email", () => {
-    const html = render({
-      customers: [row({ stripeCustomerId: "cus_sample_2", customerName: null })],
-    });
+    const html = render([row("cus_sample_2", { customerName: null })]);
     expect(html).toContain("(unnamed)");
     expect(html).not.toContain("owner@example.com");
     expect(html).toContain('href="/intelligence/customers/cus_sample_2"');
   });
 
   it("keeps the filters when paging", () => {
-    const html = render({
-      page: 1,
-      totalPages: 2,
-      totalCount: 60,
-      filters: { ...NO_FILTERS, tier: "growth", sort: "mrr_desc" },
-    });
+    const html = render(undefined, 2, { ...NO_FILTERS, tier: "growth", sort: "mrr_desc" });
     const nav = html.match(/<nav class="cap-pagination"[\s\S]*?<\/nav>/)?.[0] ?? "";
     expect(nav).toContain(
       'href="/intelligence/customers?tier=growth&amp;sort=mrr_desc&amp;page=2"',

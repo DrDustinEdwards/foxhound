@@ -29,7 +29,7 @@ export function automationSection({
         internal: true,
       },
       {
-        // Foxhound's dispute-reminders job rides the tick and runs auto-submit for accounts that turned it on; there is no clean-up job.
+        // The dispute-reminders job rides the tick and runs auto-submit; there is no clean-up job.
         name: `Dispute Processing Every ${tick} Minutes`,
         description: `Checks dispute deadlines, fires reminders, and auto-submits evidence when you have turned it on, every ${tick} minutes.`,
         product: "Disputes",

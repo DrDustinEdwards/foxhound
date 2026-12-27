@@ -24,13 +24,13 @@ function cronEveryMinutes(expr: string): number {
 
 const CADENCE = { every: "", daily: "nightly", weekly: "weekly", monthly: "monthly" } as const;
 
-/** The cadence word for a schedule: "nightly" for a daily run (daily jobs run at night, UTC), "weekly", "monthly", or "every N minutes". */
+/** "nightly" for a daily run (daily jobs run at night, UTC). */
 function cronCadence(expr: string): string {
   const shape = shapeOf(expr);
   return shape.kind === "every" ? `every ${shape.minutes} minutes` : CADENCE[shape.kind];
 }
 
-/** When in its period a schedule runs: "the 1st of each month", "each Tuesday", "each night". */
+/** "the 1st of each month", "each Tuesday", "each night". */
 function cronWhen(expr: string): string {
   const shape = shapeOf(expr);
   if (shape.kind === "monthly") return `the ${ordinal(shape.day)} of each month`;
@@ -45,7 +45,6 @@ function cronWeekday(expr: string): string {
   return WEEKDAYS[shape.weekday];
 }
 
-/** "daily" for a daily schedule, else its cadence word. */
 function dailyOr(expr: string): string {
   return shapeOf(expr).kind === "daily" ? "daily" : cronCadence(expr);
 }
@@ -59,10 +58,9 @@ export function featureCadence() {
   const billingWhen = cronWhen(CRON_SCHEDULE_MONTHLY);
   const auditWhen = cronWhen(CRON_SCHEDULE_MONTHLY_AUDIT);
   const digestDay = cronWeekday(CRON_SCHEDULE_WEEKLY);
-  // Each cadence word is read from the schedule its job runs on (the cron registry pairs job and schedule).
+  // Each cadence word is read from the schedule its job runs on.
   const nightly = cronCadence(CRON_SCHEDULE_DAILY);
   const Nightly = capitalize(nightly);
-  // Expiring cards run on their own schedule.
   const CardsCadence = capitalize(dailyOr(CRON_SCHEDULE_EXPIRING_CARDS));
   const daily = dailyOr(CRON_SCHEDULE_DAILY);
   const monthly = cronCadence(CRON_SCHEDULE_MONTHLY);

@@ -24,7 +24,7 @@ import {
 import { buildMrrRoster, buildSnapshots } from "./intelligence-mrr";
 import { buildAlerts } from "./intelligence-alerts";
 
-// Intelligence seed: customer_context, health history, mrr_snapshots and demo alert rules, derived from the other seed modules' rows with the real movement math (computeMrrMovements / buildMrrSnapshotFields), never a second narrative. Pure.
+// Derived from the other seed modules' rows with the real movement math, never a second narrative. Pure.
 
 type CustomerContextInsert = typeof customerContext.$inferInsert;
 type HealthScoreHistoryInsert = typeof healthScoreHistory.$inferInsert;
@@ -61,8 +61,7 @@ export interface IntelligenceSeedInputs {
   recoveredPayments: RecoveredPaymentInsert[];
   disputes: DisputeInsert[];
   /**
-   * Starts the ids of the rows not keyed by a customer (snapshots, alerts), so
-   * two demo businesses never share one. Teamflow's "d" by default.
+   * Prefix for rows not keyed by a customer (snapshots, alerts), so two demo businesses never share an id.
    */
   idPrefix?: string;
   disputeOnlyPlan?: (amountCents: number) => DisputeOnlyPlan;

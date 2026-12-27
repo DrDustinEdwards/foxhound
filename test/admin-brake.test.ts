@@ -23,19 +23,16 @@ const ACTOR = "admin@foxhoundapp.com";
 
 async function seedAccounts(db: Awaited<ReturnType<typeof createInMemoryDb>>["db"]) {
   await db.insert(schema.accounts).values([
-    // Eligible: a normal, running merchant.
     { id: "acc_normal", name: "Normal", billingExempt: false, processingPaused: false },
     { id: "acc_normal_2", name: "Normal 2", billingExempt: false, processingPaused: false },
     // Billing-exempt is a billing flag, so the brake still reaches it.
     { id: "acc_exempt", name: "Exempt", billingExempt: true, processingPaused: false },
-    // Not eligible: demo, the firewall every job honors.
     {
       id: `${DEMO_ACCOUNT_ID_PREFIX}teamflow`,
       name: "Demo",
       billingExempt: false,
       processingPaused: false,
     },
-    // Not eligible: already paused by a human.
     { id: "acc_individually_paused", name: "Held", billingExempt: false, processingPaused: true },
   ]);
 }
@@ -85,8 +82,7 @@ describe("engage", () => {
     expect(second.affectedCount).toBe(0);
     expect(second.accountIds).toEqual([]);
     expect(await brakePausedCount(db)).toBe(3);
-    // The umbrella row is still written: hitting the brake twice in an incident
-    // is a fact worth keeping, even when it changed nothing.
+    // A second engage that changed nothing is still recorded.
     const engages = (await db.select().from(schema.adminAuditLog)).filter(
       (r) => r.action === "brake.engage",
     );
@@ -114,27 +110,22 @@ describe("a mid-engage failure is diagnosable and releasable", () => {
       },
     );
 
-    // Reported honestly: intended 30, committed 25.
     expect(result.intendedCount).toBe(30);
     expect(result.affectedCount).toBe(25);
     expect(result.error).toMatch(/simulated D1 chunk failure/);
-    // Chunk one's evidence rows landed with it.
     const perAccount = (await db.select().from(schema.adminAuditLog)).filter(
       (r) => r.action === "brake.pause.account",
     );
     expect(perAccount).toHaveLength(25);
 
-    // The umbrella INTENT row survives, which is the point of writing it first.
     const umbrella = (await db.select().from(schema.adminAuditLog)).filter(
       (r) => r.action === "brake.engage",
     );
     expect(umbrella).toHaveLength(1);
     expect((umbrella[0]!.metadata as { intendedCount: number }).intendedCount).toBe(30);
 
-    // Partial pauses are visible and, critically, MARKED.
     expect(await brakePausedCount(db)).toBe(25);
 
-    // And release cleans up exactly the marked rows, leaving the rest alone.
     const released = await releaseBrake(db, { actorEmail: ACTOR });
     expect(released.affectedCount).toBe(25);
     expect(await brakePausedCount(db)).toBe(0);
@@ -155,9 +146,6 @@ describe("engage cannot steal a merchant paused for cause mid-write", () => {
       { actorEmail: ACTOR },
       {
         runBatch: async (d, statements) => {
-          // Operator B pauses a merchant for suspected fraud through
-          // /admin/merchants/:id while operator A's engage is mid-flight. It
-          // lands after the eligibility read and before the victim's chunk.
           batchCalls += 1;
           if (batchCalls === 1) await setProcessingPaused(d, VICTIM, true);
           return d.batch(statements as never);
@@ -170,13 +158,11 @@ describe("engage cannot steal a merchant paused for cause mid-write", () => {
       pauseReason: PAUSE_REASON_MANUAL,
     });
 
-    // 30 were selected, 29 actually transitioned, and the count says 29.
     expect(result.intendedCount).toBe(30);
     expect(result.affectedCount).toBe(29);
     expect(result.accountIds).not.toContain(VICTIM);
     expect(result.error).toBeUndefined();
 
-    // Release leaves the for-cause merchant paused.
     const released = await releaseBrake(db, { actorEmail: ACTOR });
     expect(released.affectedCount).toBe(29);
     expect(await paused(db, VICTIM)).toEqual({
@@ -231,18 +217,16 @@ describe("a manual pause is positively marked and never claimed by release", () 
 });
 
 describe("a stale per-merchant form cannot strip the brake marker", () => {
-  it("a manual pause on an already-manually-paused account is idempotent", async () => {
+  it("a manual pause on a brake-paused account leaves it the brake's", async () => {
     const { db } = createInMemoryDb();
-    await db
-      .insert(schema.accounts)
-      .values({ id: "acc_1", name: "Acme", billingExempt: false, processingPaused: false });
+    await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme" });
 
-    await setProcessingPaused(db, "acc_1", true);
+    await buildSetProcessingPaused(db, "acc_1", true, PAUSE_REASON_BRAKE);
     await setProcessingPaused(db, "acc_1", true);
 
     expect(await paused(db, "acc_1")).toEqual({
       processingPaused: true,
-      pauseReason: PAUSE_REASON_MANUAL,
+      pauseReason: PAUSE_REASON_BRAKE,
     });
   });
 });

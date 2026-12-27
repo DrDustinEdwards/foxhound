@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // The cron failure and stale alerts; only the EMAIL binding is faked.
 
@@ -45,7 +46,6 @@ const { CRON_JOBS } = await import("~/lib/cron/registry");
 const { runJob, loggedRuns } = await import("./helpers/cron");
 const { cronRunId } = await import("~/lib/admin/crons");
 const constants = await import("~/lib/constants");
-const schema = await import("~/db/schema");
 
 function env(): Env {
   harness.sent = [];
@@ -145,25 +145,21 @@ describe("every cron's catch sends the alert", () => {
 });
 
 describe("the billing run alerts when any account fails to invoice", () => {
-  async function seedAccounts(ids: string[]) {
-    const db = freshDb();
+  function seedAccounts(ids: string[]) {
+    freshDb();
     for (const id of ids) {
-      await db.insert(schema.accounts).values({
+      addAccount(harness.sqlite as Parameters<typeof addAccount>[0], {
         id,
-        name: `Co ${id}`,
-        createdAt: new Date("2026-01-01T00:00:00.000Z"),
         platformStripeCustomerId: `cus_${id}`,
-        billingExempt: false,
       });
     }
-    return db;
   }
   const billingHandler = () => CRON_JOBS.find((j) => j.name === "billing-monthly")!.handler;
 
   it("one alert naming the count, the month and the accounts; the run still succeeds", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-08-01T04:00:00.000Z"));
-    await seedAccounts(["acc_ok", "acc_bad"]);
+    seedAccounts(["acc_ok", "acc_bad"]);
     billable.throwFor = "acc_bad";
     const e = env();
 
@@ -182,7 +178,7 @@ describe("the billing run alerts when any account fails to invoice", () => {
   it("no failed account, no alert", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-08-01T04:00:00.000Z"));
-    await seedAccounts(["acc_ok"]);
+    seedAccounts(["acc_ok"]);
     await billingHandler()(env(), { runId: "run_bill" });
     expect(sent()).toHaveLength(0);
   });

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accounts, stripeConnections } from "~/db";
 import { AUDIT_QUEUE_NAME } from "~/lib/queue/constants";
 import { handleQueueBatch } from "~/lib/queue/consumer";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The audit grant revoke runs through the queue consumer, and never while a Foxhound account holds the Stripe account live.
 
@@ -22,21 +22,20 @@ vi.mock("~/lib/stripe/connect", async (importOriginal) => ({
 }));
 
 const ENV = {} as Env;
-const CREATED = new Date("2026-10-01T00:00:00Z");
 const STRIPE = "acct_1Audited";
 
-let db: ReturnType<typeof createInMemoryDb>["db"];
-beforeEach(async () => {
-  db = createInMemoryDb().db;
-  harness.db = db;
+let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
+beforeEach(() => {
+  const made = createInMemoryDb();
+  sqlite = made.sqlite;
+  harness.db = made.db;
   harness.deauthorized = [];
   harness.ok = true;
-  await db.insert(accounts).values({ id: "acct_a", name: "Sample A", createdAt: CREATED });
+  addAccount(sqlite);
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-/** Deliver one revoke message; returns what the consumer did with it. */
 async function deliver(attempts = 1): Promise<"ack" | "retry"> {
   let verdict: "ack" | "retry" | null = null;
   await handleQueueBatch(
@@ -59,21 +58,13 @@ async function deliver(attempts = 1): Promise<"ack" | "retry"> {
 
 describe("revoking the anonymous audit's Stripe grant", () => {
   it("revokes it when no Foxhound account holds the Stripe account, including a disconnected one", async () => {
-    await db.insert(stripeConnections).values({
-      id: "sc_old",
-      accountId: "acct_a",
-      stripeUserId: STRIPE,
-      createdAt: CREATED,
-      disconnectedAt: CREATED,
-    });
+    addConnection(sqlite, { stripeUserId: STRIPE, disconnectedAt: new Date(2000) });
     expect(await deliver()).toBe("ack");
     expect(harness.deauthorized).toEqual([STRIPE]);
   });
 
   it("skips it when any Foxhound account holds the Stripe account live", async () => {
-    await db
-      .insert(stripeConnections)
-      .values({ id: "sc_live", accountId: "acct_a", stripeUserId: STRIPE, createdAt: CREATED });
+    addConnection(sqlite, { stripeUserId: STRIPE });
     expect(await deliver()).toBe("ack");
     expect(harness.deauthorized).toEqual([]);
   });

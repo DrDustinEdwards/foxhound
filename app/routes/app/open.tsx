@@ -12,12 +12,7 @@ import { noindexMeta } from "~/lib/seo/noindex";
 
 import type { Route } from "./+types/open";
 
-// /open?account=<id>&to=<path>: where a link about one account lands (app/lib/nav/open-path.ts). On that account
-// already, it goes straight to the page. On another of the person's accounts, it names the account and offers the
-// switch, which is a POST (a loader changes nothing), and the switch comes back here and goes on. An account the
-// person does not belong to is a 404 that names who is signed in and how to get there, the same page as for an
-// account that does not exist, so it tells nothing about the account.
-
+// /open?account=<id>&to=<path>: where a link about one account lands. Switching accounts is a POST (a loader changes nothing). A non-member gets the same 404 as a missing account, so it tells nothing about the account.
 export const meta = noindexMeta("Open in Foxhound");
 
 export function loader({ request, context }: Route.LoaderArgs) {

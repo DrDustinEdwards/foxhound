@@ -18,15 +18,14 @@ import { noindexMeta } from "~/lib/seo/noindex";
 
 import type { Route } from "./+types/email-confirm";
 
-// /email/confirm (site-runtime's EMAIL_CONFIRM_PATH), where both email-change links open. Its GET only shows the button, so a mail scanner that opens every link confirms nothing; the button's POST is site-runtime's confirmEmailLink, which runs Better Auth's verify-email with the token and comes back here with done= (the current address approved, so the new one is mailed; or the change made) or error=, which emailLinkResult reads.
+// /email/confirm, where both email-change links open. The GET only shows the button, so a mail scanner confirms nothing; the POST is site-runtime's confirmEmailLink, which comes back here with done= or error=.
 
 export const meta = noindexMeta("Confirm your email change - Foxhound");
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const result = emailLinkResult(request.url);
   if (result.done !== "changed") return { ...result, newEmail: null, userId: null };
-  // The change is made and this browser signed in to it: the new address and
-  // the account's id, for the passkey providers (the Signal API, below).
+  // For the passkey providers (the Signal API, below).
   const session = await getSession(context.get(cloudflareContext).env, request);
   return { ...result, newEmail: session?.user.email ?? null, userId: session?.user.id ?? null };
 }
@@ -34,12 +33,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export async function action({ request, context }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const res = await confirmEmailLink(await getBetterAuth(env), request);
-  // Better Auth's redirect back here, or its per-IP limit.
+  // Pass Better Auth's redirect through; only its per-IP limit is handled here.
   if (res.status !== 429) return res;
   return data({ limited: true }, { status: 429 });
 }
 
-/** What each outcome says. */
 const DONE = {
   approved: {
     title: "Change Approved",
@@ -76,7 +74,6 @@ const PROBLEM: Record<EmailLinkProblem, { title: string; text: string }> = {
 export default function EmailConfirm({ loaderData, actionData }: Route.ComponentProps) {
   const { done, problem, newEmail, userId } = loaderData;
 
-  // The passkey providers show the new address on this account's passkeys.
   useEffect(() => {
     if (newEmail) void signalCurrentUserDetails({ user: userId, name: newEmail });
   }, [newEmail, userId]);

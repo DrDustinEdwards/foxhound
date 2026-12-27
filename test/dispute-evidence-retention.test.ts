@@ -10,8 +10,6 @@ import {
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// Evidence files are kept 90 days after their dispute closes, then the objects and their rows go.
-
 const NOW = new Date("2026-12-03T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 

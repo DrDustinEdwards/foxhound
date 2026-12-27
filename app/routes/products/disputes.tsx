@@ -20,7 +20,7 @@ import { productMeta } from "~/lib/marketing/product-meta";
 import type { Route } from "./+types/disputes";
 import "~/products.css";
 
-// The Disputes spoke, in order: the hero, How it works, two feature blocks (the disputes dashboard and the dispute table, both tall), Pricing, Questions and the closing block (product-sections-cap.tsx). Every product fact is read from the engine (lib/marketing/disputes-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/disputes-preview.server.ts). The path is /product/disputes.
+// The Disputes product page. Facts are read from the engine (lib/marketing/disputes-copy.ts); previews draw the demo seed, never a merchant's rows.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Disputes", DISPUTES_META_DESCRIPTION);
@@ -63,5 +63,5 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
   );
 }
 
-// Five minutes at the edge and nothing stale after it: the previews are the demo's figures, which move with the clock and with the daily reseed.
+// The previews are the demo's figures, which move with the clock and the daily reseed.
 export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

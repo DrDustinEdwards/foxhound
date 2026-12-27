@@ -9,11 +9,8 @@ import { DEMO_READ_ONLY_MESSAGE } from "~/lib/demo/constants";
 import { hasDemoCookie } from "~/lib/demo/session";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
-/**
- * The refusals every action-only /api route starts with: cross-site, a verb
- * other than POST (React Router already answers a GET with 400), and, with
- * `demo`, a demo session before any session or database work.
- */
+/** The refusals every action-only /api route starts with: cross-site, a non-POST verb and, with `demo`, a demo
+ *  session before any session or database work. */
 export function refusePost(request: Request, options: { demo?: boolean } = {}): Response | null {
   const refused = refuseCrossSite(request);
   if (refused) return refused;
@@ -26,7 +23,7 @@ export function refusePost(request: Request, options: { demo?: boolean } = {}): 
   return null;
 }
 
-/** A signed-in merchant's post to an action-only /api route: refusePost's refusals (demo included), then a 401 with no session, or the environment and the session. */
+/** refusePost (demo included), then 401 with no session. */
 export async function signedInPost(
   request: Request,
   context: Readonly<RouterContextProvider>,

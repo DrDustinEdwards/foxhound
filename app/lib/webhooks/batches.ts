@@ -25,7 +25,7 @@ import { type BillingPeriod, planRecoverySteps } from "~/lib/recovery/schedule";
 import { buildStopRecoveryBatch } from "~/lib/recovery/manual-action-batches.server";
 import { planWinbackSteps, WINBACK_STATUS } from "~/lib/recovery/winback";
 
-// The atomic batches for connected-account webhooks: each side effect commits with the webhook_events CLAIM through the per-account money-write DO.
+// Each side effect commits with the webhook_events CLAIM through the per-account money-write DO.
 
 export interface WebhookClaimInput {
   stripeEventId: string;
@@ -35,15 +35,14 @@ export interface WebhookClaimInput {
   payload: unknown;
 }
 
-/** The event as it is stored: without any client_secret, at any depth. A PaymentIntent's or SetupIntent's secret can
- *  still confirm it, and nothing reads a stored event to act on it. */
+/** Stored without any client_secret: a PaymentIntent's or SetupIntent's secret can still confirm it. */
 function withoutClientSecrets(payload: unknown): unknown {
   return JSON.parse(
     JSON.stringify(payload ?? {}, (key, value) => (key === "client_secret" ? undefined : value)),
   );
 }
 
-/** The webhook_events claim insert. `processed: true` because it commits atomically with the side effects. */
+/** `processed: true` because it commits atomically with the side effects. */
 export function buildWebhookClaim(db: Db, claim: WebhookClaimInput) {
   return db.insert(webhookEvents).values({
     stripeEventId: claim.stripeEventId,
@@ -57,9 +56,8 @@ export function buildWebhookClaim(db: Db, claim: WebhookClaimInput) {
 }
 
 /**
- * Claim an event that resolved to nothing we own via a plain insert: the id and type are the claim, the payload is
- * never kept. False when already claimed, by any account or none. Anything else throws, so the route 500s and Stripe
- * retries instead of a 200 that drops the event.
+ * For an event that resolved to nothing we own; the payload is never kept. False when already claimed. Anything else
+ * throws, so the route 500s and Stripe retries.
  */
 export async function claimEventWithoutPayload(
   env: Env,
@@ -88,7 +86,7 @@ export async function claimEventWithoutPayload(
   }
 }
 
-/** The declined charge's network and card facts, stored when intake could read the charge. */
+/** Stored when intake could read the charge. */
 export interface ChargeFacts {
   networkAdviceCode: string | null;
   networkDeclineCode: string | null;
@@ -101,41 +99,39 @@ export interface IntakeBatchInput {
   claim: WebhookClaimInput;
   failedPaymentId: string;
   accountId: string;
-  /** The stripe_connections row this payment belongs to, so the card-update page resolves the right connection for an account with several. */
+  /** So the card-update page resolves the right connection for an account with several. */
   stripeConnectionId: string;
   stripeEventId: string;
   invoiceId: string;
   customerId: string;
-  /** The invoice's subscription, when it has one. */
   subscriptionId: string | null;
   customerEmail: string;
   customerName: string | null;
-  /** What was bought, as the customer's emails name it (recovery/purchase.ts); null when Stripe holds no name. */
+  /** As the customer's emails name it; null when Stripe holds no name. */
   purchase: string | null;
   amountCents: number;
   currency: string;
   declineCode: string | null;
   declineCategory: DeclineCategory;
-  /** What failed (failed_payments.kind). Only an invoice Stripe charges itself is planned with retries. */
+  /** Only an invoice Stripe charges itself is planned with retries. */
   paymentKind: PaymentKind;
-  /** The invoice's billing period, which the sequence is planned inside. */
+  /** The sequence is planned inside it. */
   billingPeriod?: BillingPeriod | null;
-  /** The Payment Link a checkout payment came from (failed_payments.stripe_payment_link_id). */
+  /** The Payment Link a checkout payment came from. */
   paymentLinkId?: string | null;
-  /** When the payment failed, per Stripe (the failure event's created time). Never moved, even when the sequence is planned later: the dashboard measures days-to-recover and failures-per-day from it. */
+  /** Stripe's failure time, never moved: the dashboard measures days-to-recover and failures-per-day from it. */
   detectedAt: Date;
-  /** When Foxhound took the failure in: THE SCHEDULE ANCHOR of a sequence that starts now, and the resolved time of one recorded as not emailed. Not detectedAt, so a failure read days late never sends all its emails at once. */
+  /** THE SCHEDULE ANCHOR of a sequence that starts now (not detectedAt, so a failure read days late never sends all its emails at once), and the resolved time of one recorded as not emailed. */
   takenInAt: Date;
   /**
-   * "start": Stripe has stopped retrying or the decline is hard (decline.ts isHardDecline). "wait": Stripe is still
-   * retrying. "none": a one-time payment nobody can be emailed about, recorded as not recovered with no step; a later
-   * payment can still recover it.
+   * "start": Stripe has stopped retrying or the decline is hard. "wait": Stripe is still retrying. "none": a one-time
+   * payment nobody can be emailed about, recorded as not recovered; a later payment can still recover it.
    */
   sequence: "start" | "wait" | "none";
-  /** With "none": why a payment that has an address is not emailed (step-state.ts NOT_STARTED_RESULTS). The emails
-   *  it would have had are recorded as steps that never run, with this as their result, so the merchant sees why. */
+  /** With "none": why a payment that has an address is not emailed. Its emails are recorded as steps that never run,
+   *  with this as their result, so the merchant sees why. */
   notEmailed?: string;
-  /** Absent or null when the charge could not be read; the columns stay null. */
+  /** Absent or null when the charge could not be read. */
   chargeFacts?: ChargeFacts | null;
 }
 
@@ -145,7 +141,7 @@ const INTAKE_STATUS = {
   none: FAILED_PAYMENT_STATUS_UNRECOVERED,
 } as const;
 
-/** A new failure: claim + the failed_payments row and, when its sequence starts now or is recorded as not emailed, its recovery_steps. */
+/** Steps are written only when the sequence starts now or is recorded as not emailed. */
 export function buildIntakeBatch(db: Db, input: IntakeBatchInput): MoneyWriteBatch {
   const claim = buildWebhookClaim(db, input.claim);
   const fpInsert = db.insert(failedPayments).values({
@@ -206,10 +202,7 @@ export interface SequenceStartBatchInput {
   chargeFacts?: ChargeFacts | null;
 }
 
-/**
- * Stripe has stopped retrying: flip a `stripe_retrying` row to `active` and plan its sequence, with the claim. A second
- * promotion is stopped by the caller's payment-scoped idempotency key (recovery-handlers.ts startSequenceNow).
- */
+/** A second promotion is stopped by the caller's payment-scoped idempotency key. */
 export function buildSequenceStartBatch(db: Db, input: SequenceStartBatchInput): MoneyWriteBatch {
   const claim = buildWebhookClaim(db, input.claim);
   // The steps' category is stored with the flip, so the row and its cadence cannot disagree.
@@ -276,7 +269,7 @@ export function buildDeclineRefreshBatch(db: Db, input: DeclineRefreshInput): Mo
 }
 
 export interface RecoverBatchInput {
-  /** Absent when the payment was read from Stripe with no event behind it (recovery-write.ts). */
+  /** Absent when the payment was read from Stripe with no event behind it. */
   claim?: WebhookClaimInput;
   accountId: string;
   failedPaymentId: string;
@@ -288,12 +281,12 @@ export interface RecoverBatchInput {
   recoveryMethod: string;
   idempotencyKey: string;
   chargeFee?: RecoveredChargeFee | null;
-  /** A one-time payment paid by a DIFFERENT PaymentIntent than the one that failed: that PaymentIntent's id, kept on
-   *  the row (processor_payment_id) so a later refund or dispute of it finds this recovery. */
+  /** The DIFFERENT PaymentIntent that paid a one-time payment, kept on the row so a later refund or dispute of it
+   *  finds this recovery. */
   paidByPaymentIntentId?: string;
 }
 
-/** Claim + flip failed_payments to recovered (this webhook OWNS that status, never a cron) + record the recovery. */
+/** This webhook OWNS the recovered status, never a cron. */
 export function buildRecoverBatch(db: Db, input: RecoverBatchInput): MoneyWriteBatch {
   const { claim, amountPaidCents, paidByPaymentIntentId, ...recoveryInput } = input;
   // Conditional so a replay or concurrent event touches zero rows.
@@ -319,9 +312,8 @@ export function buildRecoverBatch(db: Db, input: RecoverBatchInput): MoneyWriteB
 }
 
 /**
- * charge.refunded: claim + the refund marker on failed_payments + the recovered_payments stamp. refunded_at is stamped
- * only once the charge is FULLY refunded, which takes the recovery out of billing. Stripe's figure is cumulative and
- * may arrive out of order, so the amount only grows (max) and the first full refund's time is kept.
+ * refunded_at is stamped only on a FULL refund, which takes the recovery out of billing. Stripe's figure is
+ * cumulative and may arrive out of order, so the amount only grows and the first full refund's time is kept.
  */
 export function buildRefundStampBatch(
   db: Db,
@@ -375,7 +367,7 @@ export interface InvoluntaryStopInput {
   now: Date;
 }
 
-/** Claim + stop each payment's recovery through buildStopRecoveryBatch, the one active-to-canceled transition, which a raced or redelivered stop cannot repeat. */
+/** buildStopRecoveryBatch is the one active-to-canceled transition, so a redelivery cannot repeat it. */
 export function buildInvoluntaryStopBatch(db: Db, input: InvoluntaryStopInput): MoneyWriteBatch {
   return [
     buildWebhookClaim(db, input.claim),
@@ -402,14 +394,11 @@ export interface WinbackStartInput {
   currency: string | null;
   cancelReason: string | null;
   canceledAt: Date;
-  /** Step-1 override from the Intelligence gate. Undefined = the default. */
+  /** From the Intelligence gate. Undefined = the default. */
   step1OffsetHours?: number;
 }
 
-/**
- * Claim + the win-back sequence + its steps. Exactly-once is structural: the UNIQUE index on (account_id,
- * stripe_subscription_id) makes a redelivery roll the whole batch back, and executeMoneyWrite reports applied=false.
- */
+/** Exactly-once: the UNIQUE index on (account_id, stripe_subscription_id) rolls a redelivery's whole batch back. */
 export function buildWinbackStartBatch(db: Db, input: WinbackStartInput): MoneyWriteBatch {
   const sequenceId = crypto.randomUUID();
   const steps = planWinbackSteps({

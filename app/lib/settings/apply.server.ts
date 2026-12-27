@@ -19,23 +19,21 @@ import { asBoolean, asLabel, asNotificationEmail, asOptionalText } from "./setti
 import { normalizeSlackWebhookUrl } from "./slack-webhook";
 import { buildFirstStart } from "./start-recovery.server";
 
-// THE ONE PLACE A SETTING IS VALIDATED AND WRITTEN, so the settings forms and the MCP write tools
-// agree exactly: same bounds, allowlist and refusal string. A refusal is an outcome, never a throw.
+// THE ONE PLACE A SETTING IS VALIDATED AND WRITTEN, so forms and MCP write tools share bounds and refusals. A
+// refusal is an outcome, never a throw.
 
-/** What every apply function returns. `fields` is the column names touched,
- *  which is what the trace records and what a tool reports back. */
+/** `fields` is the column names touched: what the trace records and a tool reports. */
 export type ApplyResult<T> =
   | { ok: true; fields: string[]; state: T }
   | { ok: false; error: string };
 
-/** Who is making the write, when an agent is. Omitted for a form. */
+/** Omitted for a form. */
 export interface WriteTrace {
   apiKeyId: string;
   tool: string;
   now: Date;
 }
 
-/** The trace insert, built alongside the write so the two commit together. */
 function traceInsert(db: Db, accountId: string, fields: string[], trace: WriteTrace) {
   return db.insert(mcpWrites).values({
     id: crypto.randomUUID(),
@@ -47,7 +45,6 @@ function traceInsert(db: Db, accountId: string, fields: string[], trace: WriteTr
   });
 }
 
-/** Run the write, plus its trace when there is one, as one batch. */
 export async function commit(
   db: Db,
   accountId: string,
@@ -68,7 +65,6 @@ interface AuditSettingsState {
   autoRun: boolean;
 }
 
-/** The two audit columns. */
 export async function applyAuditSettings(
   db: Db,
   accountId: string,
@@ -99,8 +95,7 @@ interface FeatureSettingsState {
   oneTimeEmailsEnabled?: boolean;
 }
 
-/** The email toggles, and nothing else. The builder names the columns, so a
- *  caller passing another writes none of them. */
+/** The builder names the columns, so a caller passing another writes none. */
 export async function applyFeatureSettings(
   db: Db,
   accountId: string,
@@ -145,18 +140,17 @@ interface DisputeSettingsState {
   autoSubmit: boolean;
 }
 
-/** Who is saving the dispute settings: the signed-in user whose turning
- *  auto-submit on becomes the standing approval its submissions record. */
+/** The user who turns auto-submit on is the standing approval its submissions record. */
 interface DisputeSettingsActor {
   userId: string | null;
   email: string;
   now: Date;
 }
 
-/** Stripe's limit on an evidence text field, which the description becomes. */
+/** Stripe's limit on an evidence text field. */
 export const DISPUTE_PRODUCT_DESCRIPTION_ERROR = `Keep the product description under ${formatCount(DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH)} characters.`;
 
-/** A blank description is stored as null, so the reader's "not set" is one value. */
+/** Blank is stored as null, so "not set" is one value. */
 export async function applyDisputeSettings(
   db: Db,
   accountId: string,
@@ -207,7 +201,6 @@ export async function applyDisputeSettings(
   return { ok: true, fields, state };
 }
 
-/** The Disputes on/off switch. */
 export async function applyDisputesEnabled(
   db: Db,
   accountId: string,
@@ -235,7 +228,6 @@ export interface NotificationSettingsState {
   sequenceCompleteNotificationsEnabled: boolean;
 }
 
-/** The six controls the notifications page renders. */
 export async function applyNotificationSettings(
   env: Env,
   db: Db,
@@ -266,8 +258,7 @@ export async function applyNotificationSettings(
     "recovery_notifications_enabled",
     "sequence_complete_notifications_enabled",
   ];
-  // The column holds the URL sealed (slack-webhook-secret.server.ts); the
-  // returned state keeps what the caller sent.
+  // Stored sealed (slack-webhook-secret.server.ts); the returned state keeps what the caller sent.
   const stored = { ...state, slackWebhookUrl: await sealSlackWebhook(env, state.slackWebhookUrl) };
   await commit(
     db,
@@ -285,13 +276,11 @@ interface IntelligenceContextState {
   merchantMrrSelfReportedCents: number | null;
 }
 
-/** The refusal for an amount that is neither blank nor a number. */
 export const MRR_ERROR = "Enter a monthly recurring revenue of zero or more, or leave it blank.";
 
 /**
- * The three merchant-context fields. An absent field is left alone, so an agent updating only the
- * industry does not blank the other two. `alongside` is statements the caller wants committed in
- * the same batch: the account page saves the name with these three as one form.
+ * An absent field is left alone, so an agent updating one does not blank the others. `alongside` commits in the
+ * same batch (the account page saves the name with these).
  */
 export async function applyIntelligenceContext(
   db: Db,
@@ -305,8 +294,7 @@ export async function applyIntelligenceContext(
   alongside: BatchItem<"sqlite">[] = [],
 ): Promise<ApplyResult<IntelligenceContextState>> {
   const stored = await getMerchantContext(db, accountId);
-  // The caller's own account, resolved from their credential rather than from
-  // an argument, so there is no foreign-id case here to refuse.
+  // Own account, from the credential, so there is no foreign id to refuse.
   if (!stored) return { ok: false, error: "This account no longer exists." };
 
   const fields: string[] = [];
@@ -332,8 +320,7 @@ export async function applyIntelligenceContext(
           ? input.merchantMrrSelfReported
           : "";
     const cents = parseMoneyInput(raw, await accountMoneyCurrency(db, accountId));
-    // Blank clears. Non-blank that would not parse is the refusal, which is why
-    // the two cases are separated rather than both reading as null.
+    // Blank clears; non-blank that would not parse is refused.
     if (cents === null && raw.trim().length > 0) return { ok: false, error: MRR_ERROR };
     fields.push("merchant_mrr_self_reported");
     state.merchantMrrSelfReportedCents = cents;

@@ -10,14 +10,14 @@ import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/panel.css";
 import "capsomer/status.css";
-// Capsomer's tokens and the amber family (capbase layer), which the cards, the pills and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/tag";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import "~/blog-index.css";
 
-// An UNKNOWN tag 404s: a not-found URL answering 200 asserts the page exists, and the other unknown-slug surfaces (posts, decline codes, competitors, docs guides, unknown paths) all 404, and an empty archive must not look like a garbage URL to a crawler following llms.txt. The gate is the published tag set (getPublishedTagSet, the one derivation llms.txt, llms-full.txt and the archive pills read), so a tag page exists exactly when a published post carries the tag.
+// An unknown tag 404s rather than answering 200 with an empty archive. The gate is the published tag set, the one llms.txt and the archive pills read.
 export async function loader({ params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const db = getDb(env);
@@ -42,15 +42,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
   });
 }
 
-// The empty line is kept only for a post unpublished between the loader's two reads.
+// The empty line is only for a post unpublished between the loader's two reads.
 export default function BlogTagPage({ loaderData }: Route.ComponentProps) {
   const { tag, posts } = loaderData;
   const label = labelForTag(tag);
 
   return (
-    // div, not main: marketing.tsx already renders this page's one main landmark.
-    // Capsomer's amber family with Foxhound's own neutrals (.fh-cap), the focus
-    // ring reading the family's ring, as on /blog.
+    // div, not main: marketing.tsx renders the page's main landmark.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
         title={label}

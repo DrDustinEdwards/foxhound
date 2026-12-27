@@ -10,12 +10,11 @@ import { formatAmounts } from "~/lib/money/totals";
 import { healthScoreBand, type HealthScoreBand } from "./health-band";
 import { DAY_MS } from "~/lib/constants";
 
-// The Intelligence customer detail page's words and figures, kept out of the route so they are testable without a
-// render tree and out of views.server.ts so the browser bundle can use them.
+// The customer detail page's words and figures, apart from views.server.ts so the browser bundle can use them.
 
 const MONTH_MS = 30 * DAY_MS;
 
-/** "unknown", "< 1 month", "1 month", "N months", "N year(s)", "Ny Mmo". Takes nowMs so server and browser renders agree. */
+/** Takes nowMs so server and browser renders agree. */
 export function tenureFromSince(since: Date | null, nowMs: number): string {
   if (!since) return "unknown";
   const months = Math.floor((nowMs - since.getTime()) / MONTH_MS);
@@ -29,7 +28,7 @@ export function tenureFromSince(since: Date | null, nowMs: number): string {
 
 type Amounts = readonly { currency: string; cents: number }[];
 
-/** What Foxhound has on record for one customer (getCustomerActivity in views.server.ts). Money is per currency, never added across. */
+/** Money is per currency, never added across. */
 export interface CustomerActivity {
   recovery: {
     failedPaymentCount: number;
@@ -54,7 +53,7 @@ export interface CustomerActivity {
     clicks30d: number;
     lastOpenAt: Date | null;
   };
-  /** The latest failed payment, recovery, dispute or engagement event: the page's "Last seen". Null when none. */
+  /** The latest of these events: the page's "Last seen". */
   lastActivityAt: Date | null;
 }
 
@@ -65,7 +64,7 @@ export interface SignalField {
 
 const date = (d: Date | null) => (d ? (formatDate(d, { style: "medium" }) ?? "") : "-");
 
-/** The "Recovery signals" card. Null is its empty state, "No recovery events". Says whether a sequence is running, not its raw id. An amount with nothing in it reads as zero in `currency`, the account's. */
+/** Null is the card's empty state. An empty amount reads as zero in the account's `currency`. */
 export function recoverySignalFields(
   r: CustomerActivity["recovery"],
   currency: string,
@@ -81,7 +80,7 @@ export function recoverySignalFields(
   ];
 }
 
-/** The "Dispute signals" card; null is "No dispute history". The last outcome is the dispute list's word ("Won", "Lost"). */
+/** Null is the empty state. */
 export function disputeSignalFields(
   d: CustomerActivity["disputes"],
   currency: string,
@@ -97,7 +96,6 @@ export function disputeSignalFields(
   ];
 }
 
-/** The "Engagement signals" card; null is "No engagement data yet". */
 export function engagementSignalFields(e: CustomerActivity["engagement"]): SignalField[] | null {
   if (!e.everEngaged) return null;
   return [
@@ -122,7 +120,7 @@ function healthHistoryAlt(readings: readonly HealthReading[]): string {
   });
 }
 
-/** The line's color by the latest score's band, the same colors as the dashboard's health chart. */
+/** The same colors as the dashboard's health chart. */
 const BAND_COLOR: Record<HealthScoreBand, string> = {
   at_risk: "var(--red)",
   watch: "var(--warn)",
@@ -132,7 +130,7 @@ const BAND_COLOR: Record<HealthScoreBand, string> = {
 /** Enarratio keeps 64px of this for its axes. */
 const HEALTH_CHART_HEIGHT = 184;
 
-/** An area chart of the readings, oldest first, with short dates along the bottom. */
+/** Readings oldest first. */
 export function drawHealthHistory(
   readings: readonly HealthReading[],
   width: number,

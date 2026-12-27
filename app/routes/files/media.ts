@@ -6,16 +6,16 @@ import { mediaRow } from "~/lib/media/store.server";
 
 import type { Route } from "./+types/media";
 
-// The blog's media library files: the original, or one size for `?w=`, through site-runtime ./image's serve. No SVG is ever stored, so no picture here can carry script.
-// IMMUTABLE ONLY WHEN VERSIONED. A page names a file by its bytes (`?v=`, the start of the index row's SHA-256, mediaUrl), so a replace, a turn or a revert is a new address and the year-long immutable default of ./image's respond is safe. An address without a version, or with one that is no longer the file's, would outlive new bytes under the same key, so it gets five minutes; the transformed sizes stay in the Cache API by etag, so a refresh is not another billed transform.
+// The blog's media library files, through site-runtime ./image's serve. No SVG is ever stored, so no picture here can carry script.
+// IMMUTABLE ONLY WHEN VERSIONED (`?v=`, from the row's SHA-256, mediaUrl): an unversioned or stale address would outlive new bytes under the same key, so it gets five minutes.
 const UNVERSIONED_CACHE_CONTROL = "public, max-age=300";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  // `caches.default` is the Workers runtime's; the DOM lib does not declare it.
+  // The DOM lib does not declare `caches.default`.
   const cache = (caches as typeof caches & { default: Cache }).default;
   return images.serve(request, {
-    // Only an upload's own key is read; anything else is a miss, so revisions/ never is served.
+    // Only an upload's own key is read, so revisions/ is never served.
     read: (key) => (UPLOAD_KEY.test(key) ? env.MEDIA.get(key) : Promise.resolve(null)),
     images: env.IMAGES,
     cache,

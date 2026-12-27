@@ -5,10 +5,8 @@ import type { Db } from "~/db";
 import { disputeApprovals, disputes } from "~/db";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 
-// The db.insert()/db.update() builders for the approve-and-submit flow (phase ordering: ~/lib/disputes/approval.ts). A .server.ts sibling so drizzle-orm and the dispute tables never share a module with
-// canApproveDispute, which the detail page calls directly and so must stay client-reachable.
-//
-// Not a MoneyWriteBatch (app/db/money-write.ts): that name is reserved for batches routed through the per-account money-write DO. This one deliberately is not (see approval.ts).
+// Query builders for approve-and-submit (ordering: ./approval.ts). Separate from approval.ts, which the detail page
+// imports on the client. Deliberately not a MoneyWriteBatch: it does not go through the money-write DO.
 type OperationalBatch = [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
 
 export interface PendingApprovalInput {
@@ -26,11 +24,8 @@ export interface PendingApprovalInput {
 }
 
 /**
- * Phase A (before the Stripe submission): insert the dispute_approvals row, the
- * durable record that the merchant approved and a submission is being
- * attempted. The unique index on dispute_approvals.dispute_id makes a
- * concurrent second attempt fail this insert (caught by the caller,
- * isUniqueConstraintError).
+ * Phase A, before the Stripe submission: the durable record that the merchant approved. The unique index on
+ * dispute_id fails a concurrent second attempt (isUniqueConstraintError).
  */
 export function buildPendingApprovalBatch(db: Db, input: PendingApprovalInput): OperationalBatch {
   return [db.insert(disputeApprovals).values(approvalRow(input))];
@@ -78,12 +73,8 @@ export interface SubmissionConfirmationInput {
 }
 
 /**
- * Phase C (after Stripe accepts): advance the dispute to `submitted` and set
- * submitted_at + submitted_by. submitted_at is the marker billing keys off, so
- * writing it here, and only here, is what guarantees a dispute is billed only
- * if Stripe genuinely accepted the evidence. Conditional on the dispute not
- * already being submitted or resolved (idempotent under a duplicate confirm and
- * safe if the dispute resolved in the sub-second gap after the Stripe call).
+ * Phase C, after Stripe accepts. Billing keys off submitted_at, so writing it only here means a dispute is billed
+ * only if Stripe accepted the evidence. Idempotent, and safe if the dispute already resolved.
  */
 export function buildSubmissionConfirmationBatch(
   db: Db,
@@ -98,9 +89,7 @@ export function buildSubmissionConfirmationBatch(
     db
       .update(disputes)
       .set({
-        // A dispute that already resolved (its closed event can beat this
-        // write) keeps its state; it still gets the submitted marker, which is
-        // the only thing billing reads to know Foxhound filed it.
+        // A resolved dispute (the closed event can beat this write) keeps its state but still gets the marker.
         state: sql`case when ${disputes.state} in (${settled}) then ${disputes.state} else 'submitted' end`,
         submittedAt: input.submittedAt,
         submittedBy: input.submittedBy,

@@ -8,30 +8,15 @@ export const STRIPE_API_VERSION = "2026-12-16.endive";
  * such as FX Quotes, which Stripe serves only on a `.preview` version.
  */
 export const STRIPE_PREVIEW_API_VERSION = STRIPE_API_VERSION.replace(/\.[a-z]+$/, ".preview");
-/** Stripe Connect OAuth authorize endpoint. */
 export const STRIPE_CONNECT_AUTHORIZE_URL = "https://connect.stripe.com/oauth/authorize";
 export const STRIPE_AUDIT_SCOPE = "read_write";
-/** CSRF state cookie name for the Stripe App install started on /connect. */
 export const STRIPE_OAUTH_STATE_COOKIE = "__Host-stripe_oauth_state";
-/**
- * CSRF state cookie name for the AUDIT OAuth flow: a separate name from
- * Connect's because both flows can be in flight in one browser, and a shared
- * one would overwrite the other's state (`invalid_state`).
- */
+/** Separate from Connect's: both flows can be in flight in one browser, and a shared name would overwrite the other's
+ *  state (`invalid_state`). */
 export const AUDIT_OAUTH_STATE_COOKIE = "__Host-audit_oauth_state";
-/** Install state cookie lifetime: 10 minutes. */
 export const STRIPE_OAUTH_STATE_TTL_SECONDS = 600;
-/**
- * The anonymous audit's access-token cookie: HttpOnly, Secure, SameSite=Lax,
- * five minutes, scoped to /audit. It carries the whole token (stored in no
- * table); the Stripe grant is revoked when this window ends unless a Foxhound
- * account holds that Stripe account live.
- */
-// __Secure-, not __Host-: __Host- requires Path=/, and Path=/audit is what
-// keeps the token off every other request.
+/** The anonymous audit's access-token cookie, scoped to /audit. It carries the whole token (stored in no table). */
+// __Secure-, not __Host-: __Host- requires Path=/, and Path=/audit keeps the token off every other request.
 export const AUDIT_TOKEN_COOKIE = "__Secure-audit_access_token";
-/**
- * Audit access-token cookie lifetime: 5 minutes. Also the delay before Foxhound
- * revokes the audit's Stripe grant.
- */
+/** Also the delay before Foxhound revokes the audit's Stripe grant, unless an account holds it live. */
 export const AUDIT_TOKEN_TTL_SECONDS = 300;

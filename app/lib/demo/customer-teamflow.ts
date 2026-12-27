@@ -15,8 +15,7 @@ const RECENT_RECOVERY_ENGAGEMENT: DemoEngagementOverride = {
 
 export function teamflowScripted(now: Date): DemoCustomer[] {
   return [
-    // Kestrel Print Co - Scale, recovered $299 about 18 days ago. The headline
-    // "your historical save" customer for the dashboard + Intelligence.
+    // Kestrel Print Co, the headline recovered save.
     {
       stripeCustomerId: "cus_teamflow_kestrel_print",
       customerEmail: "founder@kestrel-print.demo",
@@ -34,13 +33,9 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
       scripted: {
         slug: "kestrel_print",
         failedPaymentEvents: [
-          // Headline: $299 recovered 18 days ago, soft decline.
           { detectedDaysAgo: 18, declineCategory: "soft", outcome: "recovered", daysToRecover: 3 },
-          // Supporting: smaller blip 8 days ago, recovered after 2 days.
-          // Together with the 18d and 25d events this keeps emails_sent_30d >=
-          // 3 so the engagement band resolves above unknown.
+          // With the 18d and 25d events, keeps emails_sent_30d >= 3 so the engagement band resolves above unknown.
           { detectedDaysAgo: 8, declineCategory: "soft", outcome: "recovered", daysToRecover: 2 },
-          // Supporting: third event 25 days ago, recovered after 2 days.
           { detectedDaysAgo: 25, declineCategory: "soft", outcome: "recovered", daysToRecover: 2 },
         ],
         engagementOverride: RECENT_RECOVERY_ENGAGEMENT,
@@ -54,8 +49,7 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
         ],
       },
     },
-    // Bluewave Studios - Scale, active failure 3 days ago. Headline "active
-    // recovery in progress" for Intelligence.
+    // Bluewave Studios, the headline active recovery.
     {
       stripeCustomerId: "cus_teamflow_bluewave_studios",
       customerEmail: "founder@bluewave-studios.demo",
@@ -73,11 +67,8 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
       scripted: {
         slug: "bluewave_studios",
         failedPaymentEvents: [
-          // Headline: $495 active recovery in progress, 3 days in.
           { detectedDaysAgo: 3, declineCategory: "soft", outcome: "active" },
-          // Supporting: prior soft decline 15 days ago, recovered after 2 days.
           { detectedDaysAgo: 15, declineCategory: "soft", outcome: "recovered", daysToRecover: 2 },
-          // Supporting: third event 25 days ago, recovered after 2 days.
           { detectedDaysAgo: 25, declineCategory: "soft", outcome: "recovered", daysToRecover: 2 },
         ],
         engagementOverride: RECENT_RECOVERY_ENGAGEMENT,
@@ -91,8 +82,7 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
         ],
       },
     },
-    // Harborline Group - Growth, no FPs (dispute story instead). The disputes
-    // seed attaches the won-dispute row to this customer id.
+    // Harborline Group: the disputes seed attaches its won dispute to this customer id.
     {
       stripeCustomerId: "cus_teamflow_harborline_group",
       customerEmail: "billing@harborline-group.demo",
@@ -120,7 +110,6 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
         ],
       },
     },
-    // Northpoint Logistics - Growth, no FPs, expansion-ready power user.
     {
       stripeCustomerId: "cus_teamflow_northpoint_logistics",
       customerEmail: "finance@northpoint-logistics.demo",
@@ -149,7 +138,6 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
         ],
       },
     },
-    // Sycamore Co - Starter, voluntary-churn pattern.
     {
       stripeCustomerId: "cus_teamflow_sycamore_co",
       customerEmail: "admin@sycamore-co.demo",
@@ -177,7 +165,6 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
         ],
       },
     },
-    // Pinecrest Software - Growth, stable.
     {
       stripeCustomerId: "cus_teamflow_pinecrest_software",
       customerEmail: "ops@pinecrest-software.demo",
@@ -204,7 +191,6 @@ export function teamflowScripted(now: Date): DemoCustomer[] {
         ],
       },
     },
-    // Lakeside Ventures - Scale, stable enterprise.
     {
       stripeCustomerId: "cus_teamflow_lakeside_ventures",
       customerEmail: "finance@lakeside-ventures.demo",

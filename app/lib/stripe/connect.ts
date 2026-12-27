@@ -10,7 +10,7 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 // "test links that go through Connect onboarding instead of app installation" as a reason to reject
 // (https://docs.stripe.com/stripe-apps/publish-app).
 
-/** The audit flow's Connect authorize URL, returning to /audit/callback. */
+/** Returns to /audit/callback. */
 export function buildAuditAuthorizeUrl(env: Env, state: string): string {
   if (!env.STRIPE_CLIENT_ID) throw new Error("STRIPE_CLIENT_ID is not set");
   if (!env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is not set");
@@ -33,10 +33,8 @@ export interface StripeOAuthResult {
 }
 
 /**
- * Exchange an authorization code for connected-account credentials. A TEST-MODE TOKEN IS REFUSED.
- * Foxhound runs on a live key only and claims and ignores every test-mode webhook, so a connection
- * made with a test key (a misconfigured STRIPE_SECRET_KEY) would look connected and never recover a
- * payment. The message names the cause and carries no token, so the callback can log it.
+ * A TEST-MODE TOKEN IS REFUSED: Foxhound ignores every test-mode webhook, so a connection made with a test key
+ * would look connected and never recover a payment. The message carries no token, so it can be logged.
  */
 export async function exchangeConnectCode(env: Env, code: string): Promise<StripeOAuthResult> {
   const token = await getStripe(env).oauth.token({
@@ -65,9 +63,8 @@ export interface DeauthorizeResult {
 }
 
 /**
- * Revoke a Standard Connect OAuth grant. Never throws: a failure reports ok:false so the caller can
- * log it and retry later. Callers commit the local disconnect FIRST and never roll it back on a
- * failure here: the merchant is disconnected either way, and only the grant needs a retry.
+ * Never throws. Callers commit the local disconnect FIRST and never roll it back on failure here; only the grant
+ * needs a retry.
  */
 export async function deauthorizeConnectedAccount(
   env: Env,

@@ -19,12 +19,12 @@ const TOOLS: { value: Tool; label: string }[] = [
   { value: "cover", label: "Cover" },
 ];
 
-/** 16 px page text prints at Stripe's 12 points when the picture is at most this many page pixels wide (pages.ts prints it 7.5 inches wide). */
+/** 16 px page text prints at 12 pt when the picture is at most this many page pixels wide (pages.ts prints it 7.5 in). */
 const READABLE_WIDTH = 720;
 
 const clamp = (n: number, max = 1) => Math.min(Math.max(n, 0), max);
 
-/** The picture with its marks drawn in and everything outside the crop gone, so a covered detail is not kept anywhere. */
+/** Everything outside the crop is gone and covers are drawn in, so a hidden detail is not kept anywhere. */
 async function bake(capture: Capture, marks: Mark[]): Promise<Blob> {
   const image = await createImageBitmap(capture.image);
   const crop = marks.find((m) => m.tool === "crop") ?? { x: 0, y: 0, w: 1, h: 1 };
@@ -54,7 +54,6 @@ async function bake(capture: Capture, marks: Mark[]): Promise<Blob> {
   return canvas.convertToBlob({ type: "image/png" });
 }
 
-/** A ref that shows a stored picture in an img. */
 export function useBlobImage(blob: Blob) {
   return useCallback(
     (img: HTMLImageElement) => {
@@ -76,9 +75,9 @@ export function Editor({
   onLarger,
 }: {
   capture: Capture;
-  /** The kinds the open dispute needs, listed first. */
+  /** Listed first. */
   kinds: EvidenceFileKind[];
-  /** The kinds it already has in Foxhound, which take no second file. */
+  /** Already in Foxhound: they take no second file. */
   held: EvidenceFileKind[];
   inCase: boolean;
   onSave: (saved: Capture, everyDispute: boolean) => void;
@@ -167,7 +166,7 @@ export function Editor({
     );
   }
 
-  /** One file of each kind: a page for this dispute cannot join one Foxhound has. A page for every dispute can. */
+  /** A page for this dispute cannot duplicate a kind Foxhound has; a page for every dispute can. */
   const taken = (value: string) => !everyDispute && held.some((heldKind) => heldKind === value);
   const crop = marks.find((m) => m.tool === "crop");
   const small = (width * (crop?.w ?? 1)) / capture.scale > READABLE_WIDTH;

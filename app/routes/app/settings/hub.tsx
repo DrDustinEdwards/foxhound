@@ -8,7 +8,7 @@ import { StatTile, StatTiles } from "capsomer/react/stat-tile";
 import "capsomer/page-head.css";
 import "capsomer/row-list.css";
 import "capsomer/stat-tile.css";
-// Capsomer's tokens and the amber family, which the components above read. The shell loads the same file through its header; importing it here keeps the page whole under any layout.
+// Capsomer's tokens, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import { disputes, failedPayments, stripeConnections } from "~/db";
@@ -21,9 +21,7 @@ import { openDisputesWhere } from "~/lib/dashboard/console.server";
 import type { Route } from "./+types/hub";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// The settings hub: nine entries over a sub-nav layout (see SETTINGS_HUB_ENTRIES). The title and its line are Capsomer's PageHead, the three figures its StatTiles, and every entry its Row. The phone shows one list, the desktop three figures over a two-column grid (Capsomer's RowList is one column, so the grid is two columns of one-row lists).
-// Two descriptions are deliberately not the obvious ones, because the obvious ones would be untrue: Email's does not promise a sender domain (not built) and My account's does not promise an appearance control.
-// THE STAT CARDS' QUERIES USE FOXHOUND'S OWN VOCABULARY: `failed_payments.status = 'active'` and disputes `state NOT IN RESOLVED_DISPUTE_STATES`; copying another schema's literals would count zero forever.
+// The settings hub. The stat cards use Foxhound's own status vocabulary (`failed_payments.status = 'active'`, disputes not in RESOLVED_DISPUTE_STATES); another schema's literals would count zero forever.
 
 export const meta = noindexMeta("Settings - Foxhound");
 
@@ -72,13 +70,11 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-/** The open disputes tile's line under its figure. */
 export function openDisputesDetail(open: number): string {
   if (open === 0) return "None open";
   return `${open} ${open === 1 ? "needs" : "need"} response`;
 }
 
-/** One entry as a Capsomer row: the label is the row's one link, with a chevron in the meta column. */
 function EntryRow({ entry }: { entry: SettingsHubEntry }) {
   return (
     <Row
@@ -111,7 +107,6 @@ export default function SettingsHub({ loaderData }: Route.ComponentProps) {
         </nav>
       </div>
 
-      {/* Desktop: the overview. */}
       <div className="fh-wide-only">
         <div className="fh-mb-6">
           <PageHead title="Settings" />

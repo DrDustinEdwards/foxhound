@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // Drives the real connected-account webhook route with a real HMAC-SHA256 signature (the verifier is not
 // mocked): non-POST 405, no secret 500, bad or stale signature 400, processing error 500, valid event 200.
@@ -123,17 +124,12 @@ async function seed({ connected = true }: { connected?: boolean } = {}) {
   const { sqlite, db } = createInMemoryDb();
   harness.db = db;
   harness.sqlite = sqlite;
-  await db
-    .insert(schema.accounts)
-    .values({ id: ACCOUNT_ID, name: "Connected Co", createdAt: RECEIVED_AT });
+  addAccount(sqlite, { id: ACCOUNT_ID });
   if (connected) {
-    await db.insert(schema.stripeConnections).values({
+    addConnection(sqlite, {
       id: CONNECTION_ID,
       accountId: ACCOUNT_ID,
       stripeUserId: STRIPE_USER_ID,
-      isPrimary: true,
-      connectedAt: RECEIVED_AT,
-      createdAt: RECEIVED_AT,
     });
   }
   return db;
@@ -332,6 +328,9 @@ describe("connected webhook: a valid event", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].stripeEventId).toBe("evt_unknown_account");
     expect(rows[0].accountId).toBeNull();
+    // Not our merchant's event, so its data is not kept.
+    expect(rows[0]).toMatchObject({ eventType: "payout.paid", processed: true });
+    expect(rows[0].payload).toEqual({});
     // The same event again is ignored the same way and claims nothing new.
     const again = await call(signedRequest(connectedEvent("evt_unknown_account")), WEBHOOK_SECRET);
     expect(await again.json()).toEqual({ received: true, outcome: "ignored" });

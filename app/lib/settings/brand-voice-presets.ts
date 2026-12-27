@@ -1,5 +1,4 @@
-// The brand-voice vocabulary, in a client-safe module because the form renders it. Nothing here touches the
-// database.
+// Client-safe: the form renders it.
 
 export const BRAND_VOICE_PRESETS = [
   "friendly and conversational",
@@ -11,7 +10,7 @@ export const BRAND_VOICE_PRESETS = [
   "helpful and educational",
 ] as const;
 
-/** Never stored: the form submits the textarea's contents instead. */
+/** Never stored: the form submits the textarea instead. */
 export const CUSTOM_PRESET = "custom";
 
 interface CategoryVoiceRow {
@@ -22,7 +21,7 @@ interface CategoryVoiceRow {
   dot: "blue" | "brand" | "orange" | "red";
 }
 
-/** The decline categories with a voice of their own: four of DECLINE_CATEGORIES' six. */
+/** Four of DECLINE_CATEGORIES' six have a voice of their own. */
 export const CATEGORY_VOICE_ROWS: readonly CategoryVoiceRow[] = [
   {
     key: "soft",
@@ -52,13 +51,11 @@ export const CATEGORY_VOICE_ROWS: readonly CategoryVoiceRow[] = [
 
 export type CategoryVoiceKey = CategoryVoiceRow["key"];
 
-/** The form field name for one category. One place, so the render and the
- *  allowlist cannot drift apart. */
+/** One place, so the render and the allowlist cannot drift. */
 export function voiceFieldName(key: CategoryVoiceKey): string {
   return `voice_${key}`;
 }
 
-/** Which select option a stored value maps back to. */
 export function presetForStoredVoice(stored: string | null): { preset: string; custom: string } {
   if (!stored) return { preset: "", custom: "" };
   return (BRAND_VOICE_PRESETS as readonly string[]).includes(stored)
@@ -66,9 +63,6 @@ export function presetForStoredVoice(stored: string | null): { preset: string; c
     : { preset: CUSTOM_PRESET, custom: stored };
 }
 
-/**
- * What the form submits for one category: the textarea when Custom is chosen, the preset otherwise.
- */
 export function submittedVoice(preset: string, custom: string): string {
   return preset === CUSTOM_PRESET ? custom : preset;
 }

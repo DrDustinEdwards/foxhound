@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // A recovery stores the paying charge's Stripe fee and net; when the Stripe read fails it is recorded with null fees.
@@ -47,30 +48,17 @@ const ACCOUNT = "acc_fees";
 const AT = new Date("2026-10-01T00:00:00.000Z");
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { sqlite, db } = createInMemoryDb();
   harness.db = db;
-  await db.insert(schema.accounts).values({ id: ACCOUNT, name: "Fees Co", createdAt: AT });
-  await db.insert(schema.stripeConnections).values({
-    id: "conn_fees",
-    accountId: ACCOUNT,
-    stripeUserId: "acct_connected_fees",
-    isPrimary: true,
-    stripeAccessToken: "cipher",
-    connectedAt: AT,
-    createdAt: AT,
-  });
-  await db.insert(schema.failedPayments).values({
+  addAccount(sqlite, { id: ACCOUNT });
+  addConnection(sqlite, { accountId: ACCOUNT, stripeUserId: "acct_connected_fees" });
+  addFailedPayment(sqlite, {
     id: "fp_fees",
     accountId: ACCOUNT,
-    stripeConnectionId: "conn_fees",
-    stripeEventId: "evt_intake",
+    stripeConnectionId: `conn_${ACCOUNT}`,
     stripeInvoiceId: "in_fees",
     stripeCustomerId: "cus_fees",
-    customerEmail: "payer@example.com",
     amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
     detectedAt: AT,
   });
   return db;

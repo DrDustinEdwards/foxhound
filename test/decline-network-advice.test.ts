@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { applyNetworkAdvice, pickDeclineCode } from "~/lib/recovery/decline";
 
-// The network's advice code is stronger than a soft or unreadable decline code:
-// "do_not_try_again" must never be silently retried, and "confirm_card_data"
-// goes to the card-update path. A stricter category is never loosened.
+// A stricter category is never loosened by the network's advice code.
 describe("applyNetworkAdvice", () => {
   it("moves soft, network and unknown declines on do_not_try_again and confirm_card_data", () => {
     for (const category of ["soft", "network", "unknown"] as const) {

@@ -45,11 +45,11 @@ export const failedPayments = sqliteTable(
     kind: text("kind").notNull().default("invoice"),
     /** The Payment Link a "checkout" payment's session came from (Checkout Session payment_link), null for any other payment. */
     stripePaymentLinkId: text("stripe_payment_link_id"),
-    /** When a charge.refunded arrived for this payment: the ORDER-INDEPENDENT half of refund handling. recovered_payments.refunded_at can only be stamped once that row exists, so a refund processed BEFORE invoice.payment_succeeded would update zero rows, commit its claim anyway, and be lost, leaving a refunded recovery fully billable. This column is written on every refund regardless, and buildRecoveryBatch reads it so a recovery recorded afterwards is born with refunded_at already set. First refund wins (app/lib/recovery/record-recovery.ts). */
+    /** The order-independent half of refund handling: a refund processed before invoice.payment_succeeded has no recovered_payments row to stamp and would be lost, leaving the fee billable. Written on every refund; buildRecoveryBatch reads it. First refund wins. */
     refundSignalAt: ts("refund_signal_at"),
-    /** How much of the paying charge has been refunded, cumulative, as Stripe reports it (charge.amount_refunded), from the largest charge.refunded seen. The order-independent half of refunded_cents, read by buildRecoveryBatch like refund_signal_at, which is set only once the charge is FULLY refunded. */
+    /** Cumulative refunded amount from Stripe (charge.amount_refunded): the order-independent half of refunded_cents. refund_signal_at is set only on a FULL refund. */
     refundSignalCents: integer("refund_signal_cents"),
-    /** When a dispute arrived for this payment's charge: the dispute twin of refund_signal_at. recovered_payments.disputed_at can only be stamped once that row exists, so dispute intake also writes this and buildRecoveryBatch reads it so a recovery recorded afterwards is born disputed. First dispute wins. */
+    /** The dispute twin of refund_signal_at: a recovery recorded afterwards is born disputed. First dispute wins. */
     disputeSignalAt: ts("dispute_signal_at"),
   },
   (t) => [
@@ -152,7 +152,6 @@ export const recoveredPayments = sqliteTable(
     refundedAt: ts("refunded_at"),
     /** How much of this recovery the merchant has refunded, cumulative. The fee is 20% of amount_cents minus this: a full refund means no fee. */
     refundedCents: integer("refunded_cents").notNull().default(0),
-    // Attribution spine: CHECK enforces the four canon values.
     attributionKind: text("attribution_kind").notNull().default("stripe_baseline"),
     attributionRef: text("attribution_ref"),
     attributedAt: ts("attributed_at"),
@@ -199,7 +198,7 @@ export const expiringCardAlerts = sqliteTable(
     reason: text("reason").$type<ExpiringCardAlertReason>().notNull().default("card_expiring"),
   },
   (t) => [
-    // ONE CANDIDATE PER CARD EXPIRY MONTH, enforced by the database: the nightly scan and the customer.updated webhook would otherwise race to insert the same tuple and the merchant's customer would get two identical warnings. The webhook writer upserts against this unique index. PLAIN, not partial on `deleted_at IS NULL`, so a soft-deleted alert blocks a fresh candidate for the same card and month.
+    // ONE CANDIDATE PER CARD EXPIRY MONTH, so the nightly scan and the customer.updated webhook cannot warn a customer twice. PLAIN, not partial on deleted_at, so a soft-deleted alert still blocks the same card and month.
     uniqueIndex("expiring_card_alerts_card_month_uq").on(
       t.accountId,
       t.stripeCustomerId,

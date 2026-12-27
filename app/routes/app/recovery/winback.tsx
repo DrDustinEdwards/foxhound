@@ -28,8 +28,7 @@ const STATUS_LABEL: Record<string, string> = {
   [WINBACK_STATUS.RESOLVED]: "Resolved",
 };
 
-// Purple is reserved for win-back attribution (DESIGN.md): a reactivated
-// sequence is the one place outside Stripe Connect UI that color appears.
+// Purple is reserved for win-back attribution (DESIGN.md).
 function statusTone(status: string): BadgeTone {
   return status === WINBACK_STATUS.REACTIVATED ? "purple" : "neutral";
 }

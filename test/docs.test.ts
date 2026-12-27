@@ -16,20 +16,12 @@ function render(): string {
   return renderToStaticMarkup(createElement(RouterProvider, { router }));
 }
 
-/** The docs column (fh-mk-body) and everything inside it. */
-function column(html: string): string {
+/** Every link target in the docs column (fh-mk-body), in page order. */
+function links(html: string): string[] {
   const col = html.indexOf("fh-mk-body");
   expect(col, "the docs column is on the page").toBeGreaterThan(-1);
-  const body = html.slice(html.lastIndexOf("<div", col));
-  return body;
+  return [...html.slice(col).matchAll(/<a [^>]*?href="([^"]+)"/g)].map((m) => m[1]!);
 }
-
-/** Every link in the column, opening tag through close, in page order. */
-function links(html: string): string[] {
-  return [...column(html).matchAll(/<a [^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
-}
-
-const href = (a: string) => /href="([^"]+)"/.exec(a)?.[1];
 
 describe("/docs index", () => {
   const html = render();
@@ -37,9 +29,8 @@ describe("/docs index", () => {
   it("points every link at a route that exists in app/routes.ts", () => {
     const paths = routePaths();
     expect(paths.has("/docs"), "the matcher finds a known route").toBe(true);
-    for (const a of links(html)) {
-      const to = href(a) ?? "";
-      if (to.startsWith("mailto:")) continue; // the support address, not a route
+    for (const to of links(html)) {
+      if (to.startsWith("mailto:")) continue;
       const known = paths.has(to) || (to.startsWith("/docs/") && paths.has("/docs/:slug"));
       expect(known, `${to} is a route`).toBe(true);
     }

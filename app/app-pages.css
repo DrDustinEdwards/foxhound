@@ -1,4 +1,4 @@
-/* The merchant app's own parts (console, settings, billing, help, welcome, recovery, disputes, intelligence and audit pages): page columns, rows, setting rows, ledger lines and their spacing. In the site layer (app.css). Loaded by the app shell. */
+/* The merchant app's own parts. In the site layer (app.css). */
 @layer site {
   .fh-welcome {
     margin-inline: auto;
@@ -270,7 +270,6 @@
       padding-block: var(--space-7-5);
     }
   }
-  /* The overdue-bill banner, in the page column's gutters. */
   .fh-bill-notice {
     padding: var(--space-5) var(--space-5) 0;
   }
@@ -351,7 +350,7 @@
     gap: var(--space-5);
   }
 
-  /* The app's phone menu sheet scrolls as one piece under its title and Close. Capsomer pins the account rows under a list that scrolls alone, and the app's list (accounts, products, pages) left that window too short to show its last row. */
+  /* The phone menu sheet scrolls as one piece: Capsomer pins the account rows under a list that scrolls alone, which left the app's long list too short to show its last row. */
   .fh-app .cap-site-header-sheet {
     overflow-y: auto;
   }

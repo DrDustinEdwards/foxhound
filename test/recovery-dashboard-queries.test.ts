@@ -15,8 +15,6 @@ import { listExecutedRecoverySteps } from "~/lib/recovery/step-queries.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// Read queries behind the dashboard, against the seeded demo account.
-
 const now = new Date("2026-07-21T00:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -31,8 +29,6 @@ describe("listBillableRecoveredForRoi", () => {
     const db = await seededDb();
     const billable = await listBillableRecoveredForRoi(db, DEMO_ACCOUNT_ID, now.getTime(), null);
     const allRecovered = await listRecoveredWithFailureContext(db, DEMO_ACCOUNT_ID, null);
-    // Billable is strictly a subset: every recovered payment exists in the
-    // unfiltered set, but not every recovered payment clears the billable bar.
     expect(billable.length).toBeLessThan(allRecovered.length);
   });
 });
@@ -42,7 +38,6 @@ describe("listExecutedEmailSteps", () => {
     const db = await seededDb();
     const sent = await listExecutedEmailSteps(db, DEMO_ACCOUNT_ID);
     expect(sent.length).toBeGreaterThan(4);
-    // Four emails the count holds now, the same four on every run.
     const steps = await db
       .select({ id: recoverySteps.id })
       .from(recoverySteps)

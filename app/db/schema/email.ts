@@ -19,9 +19,9 @@ export const emailSends = sqliteTable(
     providerMessageId: text("provider_message_id"),
     error: text("error"),
     sentAt: ts("sent_at"),
-    /** The cron run that produced this send (cronRunId in app/lib/admin/crons.ts: its job and start, the key of its cron_run_log row). NULLABLE and deliberately NOT a foreign key: email_sends is kept 180 days (RETENTION_EMAIL_SENDS_DAYS) and cron_run_log 90 (RETENTION_CRON_LOG_DAYS), so a send legitimately outlives its run. Provenance, not a live relation. */
+    /** The cron run that sent this (cronRunId in app/lib/admin/crons.ts). No foreign key: sends outlive the run log's retention. */
     cronRunId: text("cron_run_id"),
-    /** THE SEND CLAIM, read by EmailJob.idempotencyKey. The row is written BEFORE the provider call with status `pending`, so a worker killed between the send and the log leaves the claim behind and the retry finds it instead of sending again. NULLABLE, and the index is partial, because only CLAIMED sends carry a key: suppressed and blocked rows are logged with a null key deliberately, since a blocked row is the live-send flag refusing, and if it held the key then switching the merchant on would find the claim and skip the send forever. */
+    /** THE SEND CLAIM (EmailJob.idempotencyKey): written `pending` BEFORE the provider call, so a retry after a killed worker finds it. Suppressed and blocked rows carry a null key: a row blocked by the live-send flag would otherwise skip the send forever once the merchant is switched on. */
     idempotencyKey: text("idempotency_key"),
     createdAt: ts("created_at").notNull(),
   },

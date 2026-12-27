@@ -1,8 +1,6 @@
 import { RECOVERY_SCHEDULES, isRetryStep } from "~/lib/recovery/schedule";
 import { sequenceStepLabel } from "~/lib/recovery/sequence-performance";
 
-// /recovery/payments: the loader's own arithmetic.
-
 /** Every other step is named as the sequence page names it. */
 export function paymentStepLabel(declineCategory: string, stepType: string): string {
   const schedule = (

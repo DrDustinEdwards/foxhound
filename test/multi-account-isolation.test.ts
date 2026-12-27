@@ -18,13 +18,9 @@ import {
   seedAccount,
 } from "./helpers/two-accounts";
 
-// Every authenticated surface renders the ACTIVE account and nothing else.
-//
-// The method is a differential: each loader is rendered twice as the same account,
-// once where a second account holds a full set of rows and once where it does not
-// exist at all. Identical renders mean nothing anywhere in the loader's chain saw
-// the second account, which a per-field assertion cannot show. The second account's
-// rows are larger and more numerous, so a leak moves a number.
+// Every authenticated surface renders the ACTIVE account and nothing else. A differential: each loader
+// is rendered as one account with and without a second, larger account in the database, so any
+// unscoped query moves a number.
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 const sessionHarness = vi.hoisted(() => ({ session: null as unknown }));
@@ -216,17 +212,12 @@ async function renderSurfaces(
   return out;
 }
 
-/** Render every surface as `accountId`. `withOther` decides whether the OTHER
- *  account exists in the database AT ALL, which is the whole experiment: if a
- *  loader's output moves when a stranger's rows appear, some query in its chain
- *  is unscoped. */
+/** `withOther` decides whether the other account exists in the database at all. */
 async function renderAll(accountId: string, withOther: boolean): Promise<Record<string, string>> {
   const fresh = createInMemoryDb();
   sqlite = fresh.sqlite;
   harness.db = fresh.db;
 
-  // The acting account is always seeded identically. The other one is bigger and
-  // has more rows, so a leak moves a number rather than coinciding with one.
   if (accountId === A) {
     seedAccount(sqlite, A, "Alpha Ltd", 1, 2);
     if (withOther) seedAccount(sqlite, B, "Beta Ltd", 7, 3);
@@ -402,9 +393,8 @@ describe("/open, a link into one of the person's accounts", () => {
 
 describe("the id-bearing routes refuse the other account's ids", () => {
   it("404s on every detail route when the id belongs to the other account", async () => {
-    // The differential proves a detail route does not blend; this proves it does
-    // not serve: an id is caller-supplied, so a route that scoped its summary
-    // query and not its detail query would still hand one merchant another's invoice.
+    // The differential proves a detail route does not blend; this proves it does not serve a
+    // caller-supplied foreign id.
     await renderAll(A, true);
     const ctx = contextFor(A, "Alpha Ltd");
     const beta = B.slice(5, 9);
@@ -413,11 +403,7 @@ describe("the id-bearing routes refuse the other account's ids", () => {
       let status: number | string = "resolved";
       try {
         const result = await surface.run(ctx, beta);
-        // intelligence/customer returns a value rather than throwing when it is
-        // not entitled, so a resolved value is only acceptable if it carries no
-        // detail at all.
-        // A route that answers its refusal with a Response (rather than throwing it) is read by
-        // that Response's status; ordinary data that happens to carry a status field is not.
+        // A resolved value is acceptable only as a refusing Response; data with a status field is not one.
         status = result instanceof Answered ? result.status : JSON.stringify(result);
       } catch (thrown) {
         status = thrown instanceof Response ? thrown.status : "threw";
@@ -429,8 +415,6 @@ describe("the id-bearing routes refuse the other account's ids", () => {
 
 describe("the app shell, the one surface that must see other accounts", () => {
   it("keeps everything per-account EXCEPT the switcher list, which is the point of it", async () => {
-    // The rule is inverted for the switcher list, which must change when a second
-    // account exists; everything else the shell loads must not.
     const appShell = await import("~/layouts/app-shell");
 
     const render = async (withOther: boolean) => {
@@ -476,8 +460,7 @@ describe("the app shell, the one surface that must see other accounts", () => {
     expect((withB.accounts as unknown[]).length).toBe(2);
     expect((alone.accounts as unknown[]).length).toBe(1);
 
-    // readAt is when the loader ran, for the page bar's "Updated ..." line: a
-    // clock reading, not account data, so it differs between any two calls.
+    // readAt is a clock reading, so it differs between any two calls.
     const strip = (r: Record<string, unknown>) =>
       JSON.stringify(
         Object.fromEntries(Object.entries(r).filter(([k]) => k !== "accounts" && k !== "readAt")),

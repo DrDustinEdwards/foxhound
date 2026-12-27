@@ -15,6 +15,7 @@ vi.mock("~/db", async (importOriginal) => ({
 
 const DSN = "https://publickey@o4501.ingest.us.sentry.io/4502";
 const FAKE_TOKEN = "sntrys_fake_token_for_tests";
+const CONNECTED = { SENTRY_DSN: DSN, SENTRY_AUTH_TOKEN: FAKE_TOKEN, SENTRY_ORG: "example-org" };
 
 function sentryIssue(i: number, over: Record<string, unknown> = {}) {
   return {
@@ -70,21 +71,20 @@ describe("whether Sentry can be read", () => {
   });
 
   it("reads the API in the DSN's own region, for the DSN's own project", () => {
-    const base = sentryApiBase;
-    expect(base(DSN)).toEqual({ apiBase: "https://us.sentry.io", projectId: "4502" });
-    expect(base("https://k@o1.ingest.de.sentry.io/77")).toEqual({
+    expect(sentryApiBase(DSN)).toEqual({ apiBase: "https://us.sentry.io", projectId: "4502" });
+    expect(sentryApiBase("https://k@o1.ingest.de.sentry.io/77")).toEqual({
       apiBase: "https://de.sentry.io",
       projectId: "77",
     });
-    expect(base("https://k@o1.ingest.sentry.io/12")).toEqual({
+    expect(sentryApiBase("https://k@o1.ingest.sentry.io/12")).toEqual({
       apiBase: "https://sentry.io",
       projectId: "12",
     });
     // Never sends the token anywhere but Sentry's own API.
-    expect(base("https://k@sentry.example.com/12")).toBeNull();
-    expect(base("https://k@o1.ingest.us.sentry.io.evil.example/12")).toBeNull();
-    expect(base("not a url")).toBeNull();
-    expect(base("https://k@o1.ingest.us.sentry.io/")).toBeNull();
+    expect(sentryApiBase("https://k@sentry.example.com/12")).toBeNull();
+    expect(sentryApiBase("https://k@o1.ingest.us.sentry.io.evil.example/12")).toBeNull();
+    expect(sentryApiBase("not a url")).toBeNull();
+    expect(sentryApiBase("https://k@o1.ingest.us.sentry.io/")).toBeNull();
   });
 
   it("lists the project's unresolved issues, newest first, with the token in the header only", async () => {
@@ -95,11 +95,7 @@ describe("whether Sentry can be read", () => {
       ]),
     );
     vi.stubGlobal("fetch", fetchSpy);
-    const data = await runLoader({
-      SENTRY_DSN: DSN,
-      SENTRY_AUTH_TOKEN: FAKE_TOKEN,
-      SENTRY_ORG: "example-org",
-    });
+    const data = await runLoader(CONNECTED);
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
@@ -130,15 +126,10 @@ describe("whether Sentry can be read", () => {
       "fetch",
       vi.fn(async () => new Response("nope", { status: 401 })),
     );
-    const data = await runLoader({
-      SENTRY_DSN: DSN,
-      SENTRY_AUTH_TOKEN: FAKE_TOKEN,
-      SENTRY_ORG: "example-org",
-    });
+    const data = await runLoader(CONNECTED);
     expect(data.sentry.state).toBe("failed");
     expect(JSON.stringify(data)).not.toContain(FAKE_TOKEN);
 
-    // A 3xx is a failed read with its status, never followed.
     for (const status of [301, 302, 307, 308]) {
       vi.stubGlobal(
         "fetch",
@@ -147,17 +138,12 @@ describe("whether Sentry can be read", () => {
             new Response(null, { status, headers: { location: "https://elsewhere.example/" } }),
         ),
       );
-      const moved = await runLoader({
-        SENTRY_DSN: DSN,
-        SENTRY_AUTH_TOKEN: FAKE_TOKEN,
-        SENTRY_ORG: "example-org",
-      });
+      const moved = await runLoader(CONNECTED);
       expect(moved.sentry.state, String(status)).toBe("failed");
       expect(String(moved.sentry.message), String(status)).toContain(`(${status})`);
       expect(String(moved.sentry.message)).not.toContain("elsewhere.example");
     }
-    // An opaque redirect (what workerd and browsers return for redirect:
-    // "manual") has status 0 and type opaqueredirect; it is a failed read too.
+    // What workerd returns for redirect: "manual".
     const opaque = {
       ok: false,
       status: 0,
@@ -168,11 +154,7 @@ describe("whether Sentry can be read", () => {
       "fetch",
       vi.fn(async () => opaque),
     );
-    const hidden = await runLoader({
-      SENTRY_DSN: DSN,
-      SENTRY_AUTH_TOKEN: FAKE_TOKEN,
-      SENTRY_ORG: "example-org",
-    });
+    const hidden = await runLoader(CONNECTED);
     expect(hidden.sentry.state).toBe("failed");
   });
 });

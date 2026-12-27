@@ -33,7 +33,7 @@ export function expiringCardSubject(input: {
   return `Action required: Your ${brand} card ending in ${last4} is expiring`;
 }
 
-/** The email's blocks, which Capsomer's email component renders and escapes, so a name is never read as markup. */
+/** Capsomer's email component escapes the blocks, so a name is never markup. */
 export function buildExpiringCardEmail(input: ExpiringCardCopyInput): Block[] {
   const customerName = input.customerName || EXPIRING_CARD_FALLBACKS.customerName;
   const brand = input.cardBrand || EXPIRING_CARD_FALLBACKS.cardBrand;
@@ -62,9 +62,8 @@ export function buildExpiringCardEmail(input: ExpiringCardCopyInput): Block[] {
   ];
 }
 
-// The no-payment-method letter, for a trialing customer with nothing set up to pay when the trial converts. "Set
-// up to pay for your subscription", not "on file": the check reads the defaults Stripe charges, and a customer may
-// have a saved card that is not the default.
+// For a trialing customer with nothing set up to pay. "Set up to pay for your subscription", not "on file": the
+// check reads the defaults Stripe charges, and a saved card may not be the default.
 
 export interface NoPaymentMethodCopyInput {
   customerName: string | null;
@@ -104,7 +103,6 @@ export function buildNoPaymentMethodEmail(input: NoPaymentMethodCopyInput): Bloc
   ];
 }
 
-/** The subject and blocks for one alert row, by its reason. */
 export function expiringCardAlertContent(
   input: ExpiringCardCopyInput & { reason: ExpiringCardAlertReason },
 ): { subject: string; blocks: Block[] } {

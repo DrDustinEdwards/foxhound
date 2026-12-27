@@ -1,13 +1,11 @@
-// Pure per-customer signal derivation: every customer on the connected account gets a customer_context row, not
-// just failed-payment ones. healthScore / aiAssessment / aiRecommendedActions belong to the AI half and are
-// never touched here. Everything takes a normalized shape (not raw Stripe.* objects) so it is unit-testable;
-// sync.server.ts builds the shapes from real API responses.
+// Deterministic signals for every customer on the connected account. healthScore and the ai* columns are never
+// touched here. Inputs are normalized shapes, not Stripe.* objects, so this is unit-testable.
 
 import { DAY_MS } from "~/lib/constants";
 
 export type BillingInterval = "day" | "week" | "month" | "year";
 
-/** A price's recurring interval as one of the four Stripe knows; anything else counts as monthly. */
+/** An unknown interval counts as monthly. */
 export function billingInterval(interval: string | null | undefined): BillingInterval {
   return interval === "day" || interval === "week" || interval === "year" ? interval : "month";
 }
@@ -21,8 +19,7 @@ export interface ActiveSubscriptionSnapshot {
   unitAmountCents: number;
 }
 
-/** One historical billing-terms observation, reconstructed from a subscription's creation state plus each invoice
- *  line since. Exactly one per distinct instant (collapseBillingObservations guarantees it). */
+/** Reconstructed from a subscription's creation state plus each invoice line; one per distinct instant. */
 export interface BillingObservation {
   at: number; // unix ms
   priceId: string;
@@ -30,17 +27,14 @@ export interface BillingObservation {
   interval: BillingInterval;
 }
 
-/** A raw billing line before collapsing. `valueCents` is only a ranking signal for collapseBillingObservations
- *  (a subscription item's monthly-equivalent amount or an invoice line's signed amount); never in the collapsed shape. */
+/** `valueCents` only ranks lines in collapseBillingObservations. */
 export interface RawBillingLineObservation extends BillingObservation {
   valueCents: number;
 }
 
 /**
- * Collapses every raw line at the SAME instant into one BillingObservation: the highest-`valueCents` line.
- * Otherwise a multi-item subscription or a multi-line invoice would push simultaneous unrelated lines that
- * countBillingChanges (which compares consecutive entries) would misread as sequential changes, with tie
- * order depending on insertion order. On an upgrade invoice a proration credit is negative, so the new charge wins.
+ * Keeps the highest-`valueCents` line per instant: otherwise simultaneous lines of one invoice or multi-item
+ * subscription would read as sequential changes. A proration credit is negative, so an upgrade's new charge wins.
  */
 export function collapseBillingObservations(
   raw: RawBillingLineObservation[],
@@ -70,8 +64,7 @@ const INTERVAL_MONTHLY_FACTOR: Record<BillingInterval, number> = {
   year: 1 / 12,
 };
 
-/** One subscription item's price as a monthly-equivalent amount (a quarterly price counts a third a month). The one
- *  conversion: the audit, the daily sync and the downgrade check all read MRR through it. */
+/** The one monthly-equivalent conversion: the audit, the daily sync and the downgrade check all use it. */
 export function monthlyEquivalentCents(
   unitAmountCents: number,
   quantity: number,
@@ -88,8 +81,7 @@ interface ActiveSubscriptionSummary {
   currentPlanName: string | null;
 }
 
-/** Sums a customer's active subscriptions into an MRR contribution and a current plan label. An empty list is a
- *  real zero (no subscription), not an unknown. */
+/** An empty list is a real zero, not an unknown. */
 function summarizeActiveSubscriptions(
   subs: ActiveSubscriptionSnapshot[],
 ): ActiveSubscriptionSummary {
@@ -115,7 +107,7 @@ function summarizeActiveSubscriptions(
   };
 }
 
-/** Days since the customer's Stripe `created`, clamped to >= 0 against clock skew. */
+/** Clamped to >= 0 against clock skew. */
 function computeSubscriptionAgeDays(customerSinceMs: number, nowMs: number): number {
   return Math.max(0, Math.floor((nowMs - customerSinceMs) / DAY_MS));
 }
@@ -126,8 +118,7 @@ export interface BillingChangeCounts {
   intervalSwitchCount: number;
 }
 
-/** Counts transitions across a customer's billing-terms history, sorted chronologically. The earliest observation
- *  is a baseline, not a change. Plan identity is the Stripe price id. */
+/** The earliest observation is a baseline, not a change. Plan identity is the price id. */
 export function countBillingChanges(observations: BillingObservation[]): BillingChangeCounts {
   const sorted = [...observations].sort((a, b) => a.at - b.at);
   let planChangeCount = 0;
@@ -143,8 +134,8 @@ export function countBillingChanges(observations: BillingObservation[]): Billing
   return { planChangeCount, seatChangeCount, intervalSwitchCount };
 }
 
-/** Average days late (paid - due) of the recent half of datable invoices minus the older half; positive means
- *  trending later. Null (not zero) with fewer than two datable invoices: "not enough history". */
+/** Recent half's average days late minus the older half's; positive is later. Null (not zero) with under two
+ *  datable invoices. */
 export function computePaymentLatencyDriftDays(
   invoices: InvoicePaymentObservation[],
 ): number | null {
@@ -160,8 +151,7 @@ export function computePaymentLatencyDriftDays(
   return Math.round((newer - older) * 10) / 10;
 }
 
-// Foxhound's own history for this customer. An all-zero/null aggregate (no failed payment, dispute or dunning
-// email) is the correct universal baseline, not a gap.
+// Foxhound's own history. All zero/null is the correct baseline, not a gap.
 
 export interface RecoverySignalRow {
   status: string;
@@ -250,9 +240,8 @@ export interface CustomerContextFields {
   engagementSignals: EngagementSignals;
 }
 
-/** Turns a customer's normalized Stripe + Foxhound history into every deterministic customer_context field. Leaves
- *  healthScore / healthFactors / aiAssessment* / aiRecommendedActions to the AI half, and currentPlanTier,
- *  currency and ltvCents NULL: no source exists, so unknown beats a guess. */
+/** Leaves the score and ai* columns to the AI half, and currentPlanTier, currency and ltvCents NULL: no source
+ *  exists, so unknown beats a guess. */
 export function buildCustomerContextFields(input: CustomerContextInput): CustomerContextFields {
   const { mrrContributionCents, activeSubscriptionsCount, currentPlanName } =
     summarizeActiveSubscriptions(input.activeSubscriptions);

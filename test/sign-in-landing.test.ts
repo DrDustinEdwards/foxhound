@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addConnection } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The emailed link's landing: /connect with no live Stripe connection, /setup until recovery has been on.
@@ -40,9 +41,7 @@ beforeEach(() => {
       "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES ('user_1', '', 'owner@acme.test', 1, 0)",
     )
     .run();
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acct_1', 'Acme', 1000)")
-    .run();
+  addAccount(sqlite);
   sqlite
     .prepare(
       "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m_1', 'acct_1', 'user_1', 'owner', 'active', 1000)",
@@ -67,12 +66,7 @@ async function landing(
   }
 }
 
-const connect = (disconnectedAt: number | null) =>
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, livemode, connected_at, disconnected_at, created_at) VALUES ('c_1', 'acct_1', 'acct_stripe_1', 'enc', 1, 1000, ?, 1000)",
-    )
-    .run(disconnectedAt);
+const connect = (disconnectedAt: Date | null) => addConnection(sqlite, { disconnectedAt });
 
 describe("the emailed sign-in link's landing", () => {
   it("goes to /connect, then /setup until recovery has been on, then /console with the passkey offer", async () => {
@@ -102,7 +96,7 @@ describe("the emailed sign-in link's landing", () => {
   });
 
   it("sends an account whose only connection was disconnected back to /connect", async () => {
-    connect(2000);
+    connect(new Date(2000));
     expect((await landing("/console")).next).toBe("/connect");
   });
 });

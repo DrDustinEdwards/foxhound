@@ -6,11 +6,9 @@ import "capsomer/button.css";
 
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 
-// The signed-in "Run audit" button: it posts to /audit/dashboard, whose action runs the audit on the account's own
-// Stripe connection (app/lib/audit/run-now.server.ts) and opens the saved run. It never links to the audit connect page, the
+// Runs the audit on the account's own Stripe connection. It never links to the audit connect page, which is the
 // anonymous visitor's Stripe Connect consent page.
 
-/** The form's intent, read by the /audit/dashboard action. */
 export const RUN_AUDIT_INTENT = "run_audit";
 
 export function RunAuditButton({ children }: { children: string }) {
@@ -32,7 +30,6 @@ const RUN_FAILURE_MESSAGES: Record<string, string> = {
   failed: "The audit could not read your Stripe account. Please try again.",
 };
 
-/** The Run audit failure, when the page's action answered one (its `run` field); nothing otherwise. */
 export function RunAuditAlert({ actionData }: { actionData: unknown }) {
   const run =
     actionData && typeof actionData === "object" && "run" in actionData

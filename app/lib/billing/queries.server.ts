@@ -11,7 +11,7 @@ import {
   recoverySteps,
 } from "~/db";
 
-// Billing evidence ledger read models. Account-scoped and strictly read-only: fees and billable decisions are already stored in billing_line_items (app/lib/billing/run.ts).
+// Read-only billing ledger models. Fees are already stored in billing_line_items (run.ts).
 
 export type BillingInvoiceRow = typeof billingInvoices.$inferSelect;
 type BillingLineItemRow = typeof billingLineItems.$inferSelect;
@@ -20,16 +20,13 @@ type RecoveredPaymentRow = typeof recoveredPayments.$inferSelect;
 export interface EnrichedLineItem {
   lineItem: BillingLineItemRow;
   recoveredPayment: RecoveredPaymentRow | null;
-  /**
-   * The recovery_steps.step_type that earned the recovery, if attributed to
-   * one.
-   */
+  /** The recovery step that earned the recovery, if any. */
   creditedStepType: string | null;
   dispute: typeof disputes.$inferSelect | null;
   adminAuditEntry: typeof adminAuditLog.$inferSelect | null;
 }
 
-/** Batches the evidence lookups for a set of line items: one query per evidence table, not one per row. */
+/** One query per evidence table, not one per row. */
 async function enrichLineItems(
   db: Db,
   lineItems: BillingLineItemRow[],
@@ -91,19 +88,13 @@ export interface FreeLedgerEntry {
 }
 
 export interface BillingLedger {
-  /** Every billed fee, newest first, with its evidence. */
+  /** Newest first. */
   lineItems: EnrichedLineItem[];
-  /**
-   * Every stripe_baseline recovery, newest first, marked FREE. Never billed by
-   * definition (PRICING.md), so these never have a line item to join through.
-   */
+  /** stripe_baseline recoveries, newest first. Never billed, so no line item joins them. */
   freeRecoveries: FreeLedgerEntry[];
 }
 
-/**
- * The flagship evidence ledger for the whole account: every fee ever billed,
- * across every invoice, plus every baseline recovery.
- */
+/** Every fee ever billed, plus every baseline recovery. */
 export async function getBillingLedger(db: Db, accountId: string): Promise<BillingLedger> {
   const [lineItemRows, freeRows] = await Promise.all([
     db.select().from(billingLineItems).where(eq(billingLineItems.accountId, accountId)),
@@ -130,7 +121,6 @@ export async function getBillingLedger(db: Db, accountId: string): Promise<Billi
   };
 }
 
-/** Every invoice for the account, newest first. */
 export async function listBillingInvoices(db: Db, accountId: string): Promise<BillingInvoiceRow[]> {
   const rows = await db
     .select()
@@ -144,10 +134,7 @@ export interface BillingInvoiceDetail {
   lineItems: EnrichedLineItem[];
 }
 
-/**
- * One invoice's own line items with their evidence. Null when the id does not
- * exist or belongs to another account (the route 404s).
- */
+/** Null when the id does not exist or belongs to another account. */
 export async function getBillingInvoiceDetail(
   db: Db,
   accountId: string,

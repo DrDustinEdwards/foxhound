@@ -10,9 +10,7 @@ import { WEBHOOK_BODY_MAX_BYTES } from "~/lib/http/body";
 
 import type { Route } from "./+types/ses";
 
-// Amazon SES's bounces and complaints (/webhooks/ses), delivered by an EventBridge API destination whose connection
-// adds the secret header (aws/ses-sending.json). They go where Cloudflare's go: recordEmailEvent. EventBridge retries
-// 401 and 5xx for 24 hours, so a secret being rotated or a failed write loses nothing; it does not retry a 400.
+// Amazon SES bounces and complaints, from an EventBridge API destination that adds the secret header (aws/ses-sending.json). EventBridge retries 401 and 5xx for 24 hours, so a rotating secret or failed write loses nothing; it does not retry a 400.
 export function loader() {
   return new Response("method not allowed", { status: 405, headers: { Allow: "POST" } });
 }

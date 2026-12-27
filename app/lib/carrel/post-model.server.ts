@@ -30,8 +30,7 @@ export interface Post {
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
 export async function versionOf(row: PostRow): Promise<string> {
-  // A post with search fields set carries their hash, so a source read before
-  // Carrel saw them is a conflict, not a save that clears them.
+  // Search fields are hashed in, so a source read before them is a conflict, not a save that clears them.
   const search = [
     row.ogTitle,
     row.ogDescription,
@@ -46,7 +45,7 @@ export async function versionOf(row: PostRow): Promise<string> {
   );
 }
 
-/** Carrel holds a scheduled post or update and sends it at its time, so a post here is a draft or live. */
+/** Carrel holds scheduled posts, so a post here is a draft or live. */
 export function summary({ row, version }: Post): ContentSummary {
   return {
     id: row.id,
@@ -65,10 +64,7 @@ export function summary({ row, version }: Post): ContentSummary {
   };
 }
 
-/**
- * The list's orderings: the dates newest first and titles A to Z unless `dir`
- * says otherwise.
- */
+/** Dates newest first, titles A to Z, unless `dir` says otherwise. */
 export const ORDER = {
   updated: ({ row }: { row: PostRow }) => row.updatedAt.getTime(),
   published: ({ row }: { row: PostRow }) => row.publishedAt?.getTime() ?? 0,
@@ -76,8 +72,7 @@ export const ORDER = {
 };
 
 /**
- * A row the list's filters keep. Trashed posts appear only when the trash is
- * asked for then alone.
+ * Trashed posts appear only when the trash is asked for, then alone.
  */
 export function listed(row: PostRow, query: ListQuery): boolean {
   const needle = query.q?.toLowerCase();
@@ -123,8 +118,7 @@ export function parse(source: string, options?: { preview?: boolean }): PostSour
 }
 
 /**
- * A slug moves its public URL, so only a rename changes it (it leaves the
- * redirect).
+ * A slug is the public URL, so only a rename changes it (which leaves a redirect).
  */
 export function keepSlug(post: PostSource, current: PostRow) {
   if (post.slug !== null && post.slug !== current.slug) {
@@ -137,8 +131,7 @@ export function postNotTrashed(row: PostRow) {
 }
 
 /**
- * A post's source as the columns a save writes; the cover and the date toggles
- * are the post's own, which a source does not carry.
+ * The cover and date toggles are the post's own; a source does not carry them.
  */
 export function houndFieldsOf(
   post: PostSource,

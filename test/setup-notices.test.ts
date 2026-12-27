@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // A merchant hears once after connecting Stripe, then twice more while recovery has never been on, and never again.
@@ -47,25 +48,20 @@ beforeEach(() => {
 
 function seed(
   id: string,
-  o: { email?: string | null; livemode?: 0 | 1; historyRead?: boolean; on?: boolean } = {},
+  o: { email?: string | null; livemode?: boolean; historyRead?: boolean; on?: boolean } = {},
 ) {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, live_sends_enabled) VALUES (?, ?, 1, ?, ?)",
-    )
-    .run(id, id, o.email === undefined ? `${id}@example.test` : o.email, o.on ? 1 : 0);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, livemode, connected_at, history_read_at, created_at) VALUES (?, ?, ?, 'enc', ?, ?, ?, 1)",
-    )
-    .run(
-      `c_${id}`,
-      id,
-      `acct_${id}`,
-      o.livemode ?? 1,
-      CONNECTED,
-      o.historyRead === false ? null : CONNECTED,
-    );
+  addAccount(sqlite, {
+    id,
+    notificationEmail: o.email === undefined ? `${id}@example.test` : o.email,
+    liveSendsEnabled: o.on ?? false,
+  });
+  addConnection(sqlite, {
+    id: `c_${id}`,
+    accountId: id,
+    livemode: o.livemode ?? true,
+    connectedAt: new Date(CONNECTED),
+    historyReadAt: o.historyRead === false ? null : new Date(CONNECTED),
+  });
 }
 
 /** Every six hours of the 60 days after connecting. */
@@ -77,11 +73,13 @@ async function runFor60Days() {
 
 describe("the merchant's setup mail", () => {
   it("says what was found, reminds twice while recovery has never been on, then stops", async () => {
-    sqlite
-      .prepare(
-        "INSERT INTO failed_payments (id, account_id, stripe_connection_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES ('p1', 'acme', 'c_acme', 'evt_1', 'in_1', 'cus_1', 'c@example.com', 4900, 'usd', 'soft', 'active', ?)",
-      )
-      .run(CONNECTED);
+    addFailedPayment(sqlite, {
+      id: "p1",
+      accountId: "acme",
+      stripeConnectionId: "c_acme",
+      amountCents: 4900,
+      detectedAt: new Date(CONNECTED),
+    });
     await runFor60Days();
     expect(harness.sent.map((m) => m.subject)).toEqual([
       "Your Stripe account is connected",
@@ -111,7 +109,7 @@ describe("the merchant's setup mail", () => {
 
   it("sends nothing to a test account, one with no alert email, or one Stripe will not let it read", async () => {
     sqlite.prepare("DELETE FROM stripe_connections").run();
-    seed("test", { livemode: 0 });
+    seed("test", { livemode: false });
     seed("silent", { email: null });
     seed("unread", { historyRead: false });
     await runFor60Days();

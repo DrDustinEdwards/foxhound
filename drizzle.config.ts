@@ -1,13 +1,9 @@
 import { defineConfig } from "drizzle-kit";
 
-// Migration generation only. Applying to D1 is done via
-// `cf d1 migrations apply` (see docs/schema/README.md), not drizzle-kit push,
-// so no D1 credentials live here.
+// Migration generation only; apply with `cf d1 migrations apply` (docs/schema/README.md), so no D1 credentials here.
 export default defineConfig({
   dialect: "sqlite",
-  // Business tables (schema/) + Better Auth's generated tables (auth-schema.ts,
-  // owned by Better Auth's own generator). drizzle-kit merges both into one
-  // migration stream applied via `cf d1 migrations apply`.
+  // Business tables plus Better Auth's generated tables, in one migration stream.
   schema: ["./app/db/schema/*.ts", "./app/db/auth-schema.ts"],
   out: "./drizzle/migrations",
 });

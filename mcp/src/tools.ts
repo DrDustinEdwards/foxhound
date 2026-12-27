@@ -1,14 +1,12 @@
 import { callAdminApi, type ApiResult } from "./api-client";
 import type { AdminMcpEnv } from "./env";
 
-// THE FOXHOUND ADMIN TOOLS: eight read tools and three write tools. Previewing an email and sending the owner's test mail are separate tools, so each carries honest hints and a read-only grant can still preview. Test mail goes only to the signed-in admin's own inbox or one on the API's allow list, and moves no money. Pause is the one direct write, because pausing stops money moving. Everything that starts or changes money (resuming a merchant, releasing the brake, enabling a cron, billing exemption) can only be STAGED: the API records it, and an admin confirms it, signed in, in /admin/staged on foxhoundapp.com. There is no tool for refunds, adjustments, cancel or Stripe disconnect, and the API offers no route for one either.
-// Every tool is one call to the admin API. The rules are the API's; a tool chooses the route and passes the arguments, and the API's own sentence is what the agent reads when it refuses.
+// The admin's read and write tools, each one call to the admin API, which owns every rule. Preview and test send are separate so a read-only grant can preview. Pause is the one direct write, because it stops money moving; anything that starts or changes money is only STAGED for an admin to confirm in /admin/staged. No tool or API route refunds, adjusts, cancels or disconnects Stripe.
 
 interface AdminToolSession {
   env: AdminMcpEnv;
-  /** The signed-in admin, re-checked by the API on every call. */
   actor: string;
-  /** The call's abort signal: a client that leaves cancels the request to the admin API. */
+  /** A client that leaves cancels the request. */
   signal?: AbortSignal;
 }
 
@@ -23,7 +21,7 @@ export interface AdminTool {
     properties: Record<string, unknown>;
     required: string[];
   };
-  /** What structuredContent holds on success; the SDK validates it there. */
+  /** The SDK validates structuredContent against it. */
   outputSchema: { type: "object"; properties: Record<string, unknown>; required: string[] };
   annotations: {
     readOnlyHint: boolean;
@@ -31,9 +29,9 @@ export interface AdminTool {
     idempotentHint: boolean;
     openWorldHint: boolean;
   };
-  /** The scope a call needs, declared here and never read from readOnlyHint. */
+  /** Declared here, never read from readOnlyHint. */
   scope: "read" | "write";
-  /** Set when the answer can carry text someone outside Foxhound's admins wrote (merchant names and notes, customer and webhook error text, request paths): the result then goes through site-runtime's outsideResult under this label. */
+  /** Set when the answer can carry text someone outside Foxhound's admins wrote: the result goes through outsideResult under this label. */
   outside?: string;
   run: (session: AdminToolSession, args: Record<string, unknown>) => Promise<ApiResult>;
 }
@@ -48,7 +46,7 @@ const READ = {
 const OBJECT = { type: "object" } as const;
 const LIST = { type: "array" } as const;
 
-/** A tool's arguments: these and no others (an unknown one is refused), `required` among them. */
+/** An unknown argument is refused. */
 const input = (properties: Record<string, unknown>, required: string[] = []) => ({
   type: "object" as const,
   additionalProperties: false as const,
@@ -56,15 +54,14 @@ const input = (properties: Record<string, unknown>, required: string[] = []) => 
   required,
 });
 
-/** The API's answer: its keys and their shapes. None is required, so a key the
- *  API adds or drops never turns a good answer into an error; a wrong shape does. */
+/** No key is required, so a key the API adds or drops is no error; a wrong shape is. */
 const output = (properties: Record<string, unknown>) => ({
   type: "object" as const,
   properties,
   required: [] as string[],
 });
 
-/** A paginated list's own keys beside its rows (admin-api slice()). */
+/** admin-api slice(). */
 const PAGE = {
   total: { type: "number" },
   has_more: { type: "boolean" },
@@ -87,7 +84,7 @@ const get = (session: AdminToolSession, path: string, query?: Record<string, str
 const post = (session: AdminToolSession, path: string, body: Record<string, unknown>) =>
   callAdminApi(session.env, session.actor, { signal: session.signal, method: "POST", path, body });
 
-/** The merchant MCP's read tools, which View as a merchant may run. test/admin-mcp-worker.test.ts holds this list equal to the merchant registry's reads, so it cannot drift. */
+/** What View as a merchant may run. test/admin-mcp-worker.test.ts holds this equal to the merchant registry's reads. */
 export const MERCHANT_READ_TOOLS = [
   "foxhound_get_overview",
   "foxhound_list_payments",
@@ -196,8 +193,7 @@ export const ADMIN_TOOLS: AdminTool[] = [
     ),
     outputSchema: output({ tool: { type: "string" }, result: OBJECT }),
     outside: "foxhound-data",
-    // A read. Its audit row is bookkeeping, as the tool-call log is for every
-    // tool; the merchant's data is not changed.
+    // A read: its audit row is bookkeeping.
     scope: "read",
     annotations: READ,
     run: (session, args) => {
@@ -254,8 +250,7 @@ export const ADMIN_TOOLS: AdminTool[] = [
       account_id: { type: "string", description: "The merchant to pause." },
       all: { type: "boolean", description: "True to pause every merchant through the brake." },
     }),
-    // Destructive because it halts a merchant's recoveries until someone
-    // resumes them; idempotent because pausing a paused merchant changes nothing.
+    // Destructive: it halts recoveries until someone resumes. Idempotent.
     outputSchema: output({ paused: { type: "string" }, affected: { type: "number" } }),
     scope: "write",
     annotations: {
@@ -303,8 +298,7 @@ export const ADMIN_TOOLS: AdminTool[] = [
       },
       ["kind"],
     ),
-    // Not destructive: it only records a request. Not idempotent: each call
-    // stages another request.
+    // Only records a request; each call stages another.
     outputSchema: output({ staged: OBJECT, next: { type: "string" } }),
     scope: "write",
     annotations: {
@@ -407,8 +401,7 @@ export const ADMIN_TOOLS: AdminTool[] = [
       },
       ["types"],
     ),
-    // Not destructive: it only mails the caller. Not idempotent: each call sends again.
-    // Open world: the mail leaves Foxhound.
+    // Only mails the caller; open world because the mail leaves Foxhound.
     outputSchema: output({
       to: { type: "string" },
       account_id: { type: ["string", "null"] },

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The model call, stubbed: a test reads the prompt the draft would send.
 const prompts = vi.hoisted(() => [] as string[]);
 const requests = vi.hoisted(() => [] as Record<string, unknown>[]);
 vi.mock("~/lib/ai/client", async (importOriginal) => ({
@@ -136,7 +135,6 @@ describe("draftDisputeEvidence (no fabrication)", () => {
         fieldValue: "Email (day 1) sent 2026-07-01, clicked 2026-07-02",
       },
     ]);
-    // No AI-composed field: uncategorized_text is never invented without a key.
     expect(fields.some((f) => f.fieldName === "uncategorized_text")).toBe(false);
   });
 });

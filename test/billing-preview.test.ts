@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // The /billing fee preview is pinned against what runAccountBilling commits for the same fixture at the run instant, not hand-computed numbers.
 
@@ -89,13 +90,11 @@ const RECOVERIES: RecoverySpec[] = [
 ];
 
 async function seed(opts: { billingExempt?: boolean; cancelledAt?: Date } = {}) {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
 
-  await db.insert(schema.accounts).values({
+  addAccount(sqlite, {
     id: ACCOUNT_ID,
-    name: "Preview Co",
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
     // Null keeps runAccountBilling off the Stripe path entirely: the ledger is
     // what this test compares, not the charge dispatch.
     platformStripeCustomerId: null,
@@ -103,19 +102,13 @@ async function seed(opts: { billingExempt?: boolean; cancelledAt?: Date } = {}) 
     cancelledAt: opts.cancelledAt ?? null,
   });
 
-  for (const [i, r] of RECOVERIES.entries()) {
-    await db.insert(schema.failedPayments).values({
+  for (const r of RECOVERIES) {
+    addFailedPayment(sqlite, {
       id: `fp_${r.id}`,
       accountId: ACCOUNT_ID,
-      stripeEventId: `evt_${i}`,
-      stripeInvoiceId: `in_${i}`,
-      stripeCustomerId: `cus_${i}`,
-      customerEmail: "payer@example.com",
       amountCents: r.amountCents,
       currency: r.currency ?? "usd",
-      declineCategory: "soft",
       status: "recovered",
-      detectedAt: new Date("2026-06-01T00:00:00.000Z"),
     });
     await db.insert(schema.recoveredPayments).values({
       id: r.id,

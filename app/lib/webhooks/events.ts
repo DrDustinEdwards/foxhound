@@ -19,8 +19,7 @@ import { stripeDate } from "~/lib/stripe/time";
 
 import type { WebhookIntent } from "./intent";
 
-// Pure Stripe-event classification for the connected-account webhook. It makes no Stripe call: a
-// read an intent needs is the handler's.
+// Pure classification for the connected-account webhook: any Stripe read an intent needs is the handler's.
 
 /** Stripe's name for payment_method.automatically_updated before 2020-08-27, with the same PaymentMethod payload. */
 const CARD_UPDATER_EVENTS = [
@@ -31,17 +30,13 @@ const CARD_UPDATER_EVENTS = [
 /** A card a customer's failed payments may now be charged on. */
 export interface CardChange {
   customerId: string;
-  /** The card now in place; null when a subscription dropped its own card and falls back to the customer's. */
+  /** Null when a subscription dropped its own card and falls back to the customer's. */
   paymentMethodId: string | null;
   /** Set when only this subscription's card changed. */
   subscriptionId: string | null;
 }
 
-/**
- * The card change an event reports, or null: Stripe's card updater refreshed a card, or the customer's or a
- * subscription's default card was changed anywhere (Stripe's billing portal, the Dashboard, the merchant's own
- * site). Stripe lists what changed in previous_attributes. Pure.
- */
+/** The card updater refreshed a card, or a default card was changed anywhere. Null otherwise. Pure. */
 export function cardChangeOf(event: Stripe.Event): CardChange | null {
   if (CARD_UPDATER_EVENTS.includes(event.type)) {
     const card = event.data.object as Stripe.PaymentMethod;
@@ -74,9 +69,8 @@ export function cardChangeOf(event: Stripe.Event): CardChange | null {
 }
 
 /**
- * The billing period of a subscription invoice, from its own lines (prorations aside), the shortest when they
- * differ; null for any other invoice. The invoice's top-level period_end is no use here: on a renewal it is the end
- * of the period before.
+ * From the invoice's own lines (prorations aside), the shortest when they differ. Not the top-level period_end: on a
+ * renewal that is the end of the period before.
  */
 function billingPeriodOf(invoice: Stripe.Invoice): BillingPeriod | null {
   const periods = (invoice.lines?.data ?? [])
@@ -89,7 +83,7 @@ function billingPeriodOf(invoice: Stripe.Invoice): BillingPeriod | null {
   return periods.sort((a, b) => a.lengthMs - b.lengthMs)[0] ?? null;
 }
 
-/** A subscription's id and customer id, or the ignore intent for the one that is missing. */
+/** Or the ignore intent for the id that is missing. */
 function subscriptionRefs(
   subscription: Stripe.Subscription,
 ): { id: string; customerId: string } | WebhookIntent {
@@ -99,12 +93,12 @@ function subscriptionRefs(
   return { id: subscription.id, customerId };
 }
 
-/** What a successful PaymentIntent took: the captured amount, which a partial capture makes less than the amount asked. */
+/** The captured amount, which a partial capture makes less than the amount asked. */
 export function paidCents(pi: Stripe.PaymentIntent): number {
   return pi.amount_received || pi.amount;
 }
 
-/** Classify a verified Stripe event into the processor intent. Pure. */
+/** Pure. */
 export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
   // What it changes is read by cardChangeOf, for the processor.
   if (CARD_UPDATER_EVENTS.includes(event.type)) return { kind: "ignore", reason: "card_updated" };
@@ -121,14 +115,11 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       }
       // $0 invoices are not recoverable revenue; skip.
       if ((invoice.amount_due ?? 0) === 0) return { kind: "ignore", reason: "zero_amount" };
-      // Only what the event carries, which on the pinned API version is a finalization failure at
-      // most (the invoice has no `charge`).
+      // On the pinned API version the invoice has no `charge`, so this is a finalization failure at most.
       const declineCode = invoice.last_finalization_error?.decline_code ?? null;
       return {
         kind: "intake",
-        // Stripe sends `next_payment_attempt` as a unix timestamp while it
-        // still intends to retry, and null once it has stopped. Absent is
-        // treated as null, which is the same thing Stripe means by it.
+        // Null (or absent) `next_payment_attempt` means Stripe has stopped retrying.
         stripeGaveUp: handPaid || (invoice.next_payment_attempt ?? null) === null,
         paymentKind: handPaid ? KIND_HAND_PAID_INVOICE : KIND_INVOICE,
         invoiceId: invoice.id,
@@ -151,8 +142,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         kind: "recover",
         invoiceId: invoice.id,
         customerId: asId(invoice.customer),
-        // On the pinned API version the subscription lives under `parent`;
-        // the top-level `subscription` field is gone.
+        // On the pinned API version the subscription lives under `parent`.
         subscriptionId: asId(invoice.parent?.subscription_details?.subscription),
         paidAt: stripeDate(invoice.status_transitions?.paid_at ?? event.created),
         amountPaidCents: invoice.amount_paid ?? 0,
@@ -197,7 +187,6 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
     }
     case "charge.refunded": {
       const charge = event.data.object as Stripe.Charge;
-      // The fee shrinks by the refunded share and a full refund owes none.
       const paymentIntentId = asId(charge.payment_intent);
       if (!paymentIntentId) return { kind: "ignore", reason: "no_payment_intent" };
       return {
@@ -210,8 +199,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
     case "charge.dispute.created": {
       const dispute = event.data.object as Stripe.Dispute;
       if (!dispute.id) return { kind: "ignore", reason: "no_dispute_id" };
-      // Shared with the manual import (app/lib/disputes/stripe-dispute.ts): both intake paths must
-      // produce the same row from the same object.
+      // Shared with the manual import: both intake paths must produce the same row from the same object.
       const fields = disputeIntakeFields(dispute, new Date());
       if (!fields) return { kind: "ignore", reason: "no_charge" };
       return { kind: "stamp_dispute", ...fields };
@@ -219,9 +207,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
     case "charge.dispute.closed": {
       const dispute = event.data.object as Stripe.Dispute;
       if (!dispute.id) return { kind: "ignore", reason: "no_dispute_id" };
-      // Only a definitive win/loss resolves our state machine. An inquiry closed
-      // as warning_closed is not a chargeback outcome: it closes the inquiry,
-      // with nothing won, lost or billable. Any other status is ignored.
+      // An inquiry closed as warning_closed is not a chargeback outcome: nothing won, lost or billable.
       if (dispute.status === "warning_closed")
         return { kind: "inquiry_closed", stripeDisputeId: dispute.id };
       if (dispute.status !== "won" && dispute.status !== "lost") {
@@ -254,7 +240,6 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       };
     }
     case "customer.subscription.deleted": {
-      // Win-back intake.
       const subscription = event.data.object as Stripe.Subscription;
       const refs = subscriptionRefs(subscription);
       if ("kind" in refs) return refs;
@@ -276,9 +261,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       };
     }
     case "checkout.session.completed": {
-      // The reactivation's PRIMARY path, and the only one that needs no Stripe
-      // read: Foxhound put the sequence id on this session itself when the
-      // customer clicked the resubscribe button.
+      // The reactivation's PRIMARY path, needing no Stripe read: Foxhound put the sequence id on this session.
       const session = event.data.object as Stripe.Checkout.Session;
       const sequenceId = readWinbackSequenceId(session.metadata);
       if (!sequenceId) return { kind: "ignore", reason: "not_a_winback_checkout" };
@@ -295,8 +278,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       };
     }
     case "customer.updated": {
-      // The card the event carries (a legacy source), else the default payment method for the
-      // handler to retrieve.
+      // A card the event carries (a legacy source), else the default payment method for the handler to retrieve.
       const customer = event.data.object as Stripe.Customer;
       if (!customer.id) return { kind: "ignore", reason: "no_customer" };
       const email = customer.email ?? "";
@@ -345,9 +327,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       };
     }
     case "customer.subscription.updated": {
-      // Intelligence's real-time half (subscription-change.ts): only fields
-      // Stripe lists in previous_attributes count, so an unrelated update
-      // records nothing.
+      // Only fields Stripe lists in previous_attributes count.
       const subscription = event.data.object as Stripe.Subscription;
       const refs = subscriptionRefs(subscription);
       if ("kind" in refs) return refs;
@@ -383,8 +363,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
     }
     case "account.updated": {
       const account = event.data.object as Stripe.Account;
-      // Only the connected account's own object, which is what Connect sends
-      // this event for.
+      // Only the connected account's own object.
       if (!account.id || account.id !== event.account)
         return { kind: "ignore", reason: "not_this_account" };
       return {
@@ -395,8 +374,8 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
     }
     case "account.application.deauthorized":
       return { kind: "connection_deauthorized" };
-    // Stripe App installs (API 2026-09-30 names). An install is linked to a Foxhound account from the app's own
-    // onboarding view, through a signed call, so the install event itself only needs its claim.
+    // API 2026-09-30 names. An install is linked from the app's onboarding view by a signed call, so this only needs
+    // its claim.
     case "apps.install.created":
     case "apps.install.updated":
       return { kind: "ignore", reason: "app_install" };
@@ -419,8 +398,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       };
     }
     case "invoice.upcoming": {
-      // A renewal Stripe will charge. An upcoming invoice has no id, and one
-      // the customer pays by hand, or one for nothing, charges no card.
+      // An upcoming invoice has no id; one paid by hand, or for nothing, charges no card.
       const invoice = event.data.object as Stripe.Invoice;
       const customerId = asId(invoice.customer);
       if (!customerId) return { kind: "ignore", reason: "no_customer" };
@@ -443,8 +421,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       };
     }
     case "customer.subscription.trial_will_end": {
-      // Sent three days before a trial converts. A subscription set to cancel
-      // at the trial's end, or invoiced by hand, will charge no card.
+      // Sent three days before a trial converts.
       const subscription = event.data.object as Stripe.Subscription;
       const customerId = asId(subscription.customer);
       if (!customerId) return { kind: "ignore", reason: "no_customer" };

@@ -15,12 +15,12 @@ import { siteUrl } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/llms-full";
 
-// No specific pricing numbers appear below, as in llms.ts: an AI citing a stale number as current fact is the risk, and /pricing states them. No enumerated blog article list: the archives and the sitemap are the always-accurate index.
+// No pricing numbers, so an AI cannot cite a stale one; /pricing states them. No blog article list: the archives and sitemap stay accurate.
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const url = siteUrl(env);
 
-  // Only archives carrying a published post are listed, so this file never asserts content that does not exist on the highest-authority surface we publish.
+  // Only archives with a published post are listed.
   const tagLines = (await getPublishedTagSet(getDb(env)))
     .map((tag) => `- ${url}/blog/tag/${tag}`)
     .join("\n");

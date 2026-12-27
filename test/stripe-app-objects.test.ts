@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 
-import { accounts, disputes, failedPayments, recoveredPayments, recoverySteps } from "~/db";
+import { disputes, recoveredPayments, recoverySteps } from "~/db";
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
 import {
   customerPanel,
@@ -11,51 +11,42 @@ import {
 } from "~/lib/stripe-app/objects.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // The Stripe App's detail panels: what Foxhound knows about one invoice or customer, only ever the linked account's.
 
-// Each account's one connection. These rows carry no connection id, which only a sole connection may read.
+// These rows carry no connection id, which only a sole connection may read.
 const ACC_1 = { accountId: "acc_1", connectionId: "conn_1", sole: true };
 const ACC_2 = { accountId: "acc_2", connectionId: "conn_2", sole: true };
 const AT = new Date("2026-11-20T00:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 
-async function seeded() {
-  const { db } = createInMemoryDb();
-  await db.insert(accounts).values([
-    { id: "acc_1", name: "Acme", createdAt: AT },
-    { id: "acc_2", name: "Other", createdAt: AT },
-  ]);
-  const payment = (
-    id: string,
-    o: {
-      accountId?: string;
-      invoice?: string;
-      customer?: string;
-      status?: string;
-      daysAgo?: number;
-    } = {},
-  ) => ({
+function payment(
+  sqlite: Parameters<typeof addFailedPayment>[0],
+  id: string,
+  values: Parameters<typeof addFailedPayment>[1] = {},
+) {
+  addFailedPayment(sqlite, {
     id,
-    accountId: o.accountId ?? "acc_1",
-    stripeEventId: `evt_${id}`,
-    stripeInvoiceId: o.invoice ?? `in_${id}`,
-    stripeCustomerId: o.customer ?? "cus_a",
-    customerEmail: "a@example.com",
+    accountId: "acc_1",
+    stripeCustomerId: "cus_a",
     amountCents: 2_500,
-    currency: "usd",
-    declineCategory: "soft",
-    status: o.status ?? "active",
-    detectedAt: new Date(AT.getTime() - (o.daysAgo ?? 0) * DAY),
-    isRenewalNoise: false,
+    detectedAt: AT,
+    ...values,
   });
-  await db
-    .insert(failedPayments)
-    .values([
-      payment("fp_old", { invoice: "in_1", status: "recovered", daysAgo: 30 }),
-      payment("fp_new", { invoice: "in_1" }),
-      payment("fp_other", { accountId: "acc_2", invoice: "in_2", customer: "cus_a" }),
-    ]);
+}
+
+async function seeded() {
+  const { sqlite, db } = createInMemoryDb();
+  addAccount(sqlite, { id: "acc_1" });
+  addAccount(sqlite, { id: "acc_2" });
+  payment(sqlite, "fp_old", {
+    stripeInvoiceId: "in_1",
+    status: "recovered",
+    detectedAt: new Date(AT.getTime() - 30 * DAY),
+  });
+  payment(sqlite, "fp_new", { stripeInvoiceId: "in_1" });
+  payment(sqlite, "fp_other", { accountId: "acc_2", stripeInvoiceId: "in_2" });
   await db.insert(recoveredPayments).values({
     id: "rp_1",
     accountId: "acc_1",
@@ -94,12 +85,12 @@ async function seeded() {
     createdAt: AT,
   });
   await db.insert(disputes).values([dispute("d_1", "acc_1"), dispute("d_2", "acc_2")]);
-  return db;
+  return { sqlite, db };
 }
 
 describe("the Stripe App's detail panels", () => {
   it("shows an invoice's newest recovery, with its steps and the next one due", async () => {
-    const db = await seeded();
+    const { db } = await seeded();
     expect(await invoicePanel(db, ACC_1, "in_1")).toEqual({
       id: "fp_new",
       invoiceId: "in_1",
@@ -183,22 +174,8 @@ describe("the Stripe App's detail panels", () => {
   });
 
   it("reads a one-time payment held back from emails as not emailed, not as failed", async () => {
-    const db = await seeded();
-    await db.insert(failedPayments).values({
-      id: "fp_held",
-      accountId: "acc_1",
-      stripeEventId: "evt_held",
-      stripeInvoiceId: "pi_held",
-      stripeCustomerId: "cus_a",
-      customerEmail: "a@example.com",
-      amountCents: 5_700,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "failed_unrecovered",
-      kind: "payment",
-      detectedAt: AT,
-      isRenewalNoise: false,
-    });
+    const { sqlite, db } = await seeded();
+    payment(sqlite, "fp_held", { status: "failed_unrecovered", kind: "payment" });
     await db.insert(recoverySteps).values({
       id: "s_held",
       accountId: "acc_1",
@@ -216,13 +193,13 @@ describe("the Stripe App's detail panels", () => {
   });
 
   it("knows nothing of an invoice that never failed, or one another account worked", async () => {
-    const db = await seeded();
+    const { db } = await seeded();
     expect(await invoicePanel(db, ACC_1, "in_none")).toBeNull();
     expect(await invoicePanel(db, ACC_1, "in_2")).toBeNull();
   });
 
   it("lists a customer's recoveries and disputes newest first, the account's own only", async () => {
-    const db = await seeded();
+    const { db } = await seeded();
     const panel = await customerPanel(db, ACC_1, "cus_a");
     expect(panel.recoveries.map((r) => r.id)).toEqual(["fp_new", "fp_old"]);
     expect(panel.recoveries[1]).toMatchObject({
@@ -246,7 +223,7 @@ describe("the Stripe App's detail panels", () => {
   });
 
   it("finds the disputes on one payment by its payment intent or, for the Charges API, its charge, the account's own only", async () => {
-    const db = await seeded();
+    const { db } = await seeded();
     for (const paymentId of ["pi_a", "ch_d_1"]) {
       const { disputes: found } = await paymentPanel(db, ACC_1, paymentId);
       expect(
@@ -264,43 +241,25 @@ describe("the Stripe App's detail panels", () => {
 
   describe("one-time payments", () => {
     async function withOneTime() {
-      const db = await seeded();
-      const oneTime = (id: string, o: Record<string, unknown>) => ({
-        id,
-        accountId: "acc_1",
-        stripeEventId: `evt_${id}`,
-        stripeInvoiceId: `pi_${id}`,
-        stripeCustomerId: "",
-        customerEmail: "",
-        kind: "payment",
-        amountCents: 4_000,
-        currency: "usd",
-        declineCategory: "soft",
-        status: "active",
-        detectedAt: AT,
-        isRenewalNoise: false,
-        ...o,
+      const { sqlite, db } = await seeded();
+      const oneTime = (id: string, values: Parameters<typeof addFailedPayment>[1] = {}) =>
+        payment(sqlite, id, {
+          stripeInvoiceId: `pi_${id}`,
+          stripeCustomerId: "",
+          customerEmail: "",
+          kind: "payment",
+          ...values,
+        });
+      const buyer = { customerEmail: "c@example.com", stripeCustomerId: "cus_a" };
+      oneTime("guest");
+      oneTime("co", { ...buyer, kind: "checkout" });
+      oneTime("pl", { ...buyer, kind: "checkout", stripePaymentLinkId: "plink_1" });
+      oneTime("paidby", {
+        customerEmail: "c@example.com",
+        processorPaymentId: "pi_second",
+        status: "recovered",
       });
-      await db.insert(failedPayments).values([
-        oneTime("guest", {}),
-        oneTime("co", {
-          kind: "checkout",
-          customerEmail: "c@example.com",
-          stripeCustomerId: "cus_a",
-        }),
-        oneTime("pl", {
-          kind: "checkout",
-          customerEmail: "c@example.com",
-          stripeCustomerId: "cus_a",
-          stripePaymentLinkId: "plink_1",
-        }),
-        oneTime("paidby", {
-          customerEmail: "c@example.com",
-          processorPaymentId: "pi_second",
-          status: "recovered",
-        }),
-        oneTime("other", { accountId: "acc_2", stripeInvoiceId: "pi_guest", status: "recovered" }),
-      ]);
+      oneTime("other", { accountId: "acc_2", stripeInvoiceId: "pi_guest", status: "recovered" });
       return db;
     }
 

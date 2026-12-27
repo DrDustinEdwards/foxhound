@@ -1,7 +1,3 @@
-// The recovery dashboard's panels (routes/app/recovery/index.tsx split): range
-// selector, stat cards, ROI, win-back, queue and
-// deliverability. Presentational.
-
 import { toMs, until } from "capsomer/behavior/time";
 import {
   Icon,

@@ -30,13 +30,10 @@ import {
 } from "~/lib/recovery/expiring-card-email";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// THE EXPIRING-CARD ALERT CRON: a nightly scan that records candidates, then
-// the sends. The webhook's customer.updated and renewal check handlers also
-// record candidates, and never send.
+// The nightly expiring-card cron: scan, then send. Webhook handlers record candidates too, and never send.
 
 export const EXPIRING_CARD_SCAN_SOFT_LIMIT = 1000;
 
-/** How many unsent candidates one tick will send. */
 const EXPIRING_CARD_SEND_LIMIT = 100;
 
 interface ScanAccount {
@@ -45,10 +42,7 @@ interface ScanAccount {
   connection: ConnectionCredential;
 }
 
-/**
- * The accounts this tick scans: processing-eligible (which excludes demo,
- * paused and canceled) with a live Stripe connection.
- */
+/** Processing-eligible accounts (excludes demo, paused, canceled) with a live connection. */
 async function queryScanAccounts(env: Env): Promise<ScanAccount[]> {
   const db = getDb(env);
   const rows = await db
@@ -70,12 +64,7 @@ export function isInsideLeadWindow(expMonth: number, expYear: number, now: Date)
   return expiry <= horizon && expiry >= now;
 }
 
-/**
- * A card is valid through the END of its expiry month, so it fails a charge
- * made on or after the first of the following month. Only the lead window's
- * horizon is dropped, because the charge date, not a fixed lead, is what
- * matters here.
- */
+/** A card is valid through the END of its expiry month. Unlike the lead window, the charge date is the horizon. */
 export function expiresBeforeCharge(
   expMonth: number,
   expYear: number,
@@ -101,7 +90,7 @@ export interface CandidateInput {
   reason?: ExpiringCardAlertReason;
 }
 
-/** Record one candidate, or do nothing if this card-month is already recorded. Shared by every writer. */
+/** No-op if this card-month is recorded. Shared by every writer. */
 export function buildCandidateUpsert(db: Db, input: CandidateInput, now: Date) {
   return db
     .insert(expiringCardAlerts)
@@ -132,10 +121,7 @@ export function buildCandidateUpsert(db: Db, input: CandidateInput, now: Date) {
 export interface ScanResult {
   scanned: number;
   recorded: number;
-  /**
-   * Accounts whose subscription list crossed the soft ceiling, so the seat can
-   * see it rather than infer it.
-   */
+  /** Accounts that hit the scan ceiling. */
   overLimit: string[];
 }
 
@@ -165,8 +151,7 @@ export async function scanExpiringCards(env: Env, now: Date): Promise<ScanResult
 
         const customer = sub.customer;
         if (!customer || typeof customer === "string" || "deleted" in customer) continue;
-        // The subscription's own card, else the customer's default, which is
-        // what Stripe charges when the subscription names none.
+        // As Stripe charges: the subscription's card, else the customer's default.
         const pm = sub.default_payment_method ?? customer.invoice_settings?.default_payment_method;
         if (!pm || typeof pm === "string" || !pm.card) continue;
         const card = pm.card;
@@ -288,9 +273,7 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
         }),
         footerNote: recoveryFooterNote(alert.senderName, now.getUTCFullYear()),
         template: EXPIRING_CARD_TEMPLATE,
-        // CUSTOMER audience: the CAN-SPAM footer, the unsubscribe headers and
-        // the suppression gate all apply, because this is commercial mail
-        // sent on the merchant's behalf.
+        // CUSTOMER audience: commercial mail on the merchant's behalf, so CAN-SPAM footer, unsubscribe and suppression.
         unsubscribeToken: await signUnsubscribeToken(env, {
           email: alert.customerEmail,
           accountId: alert.accountId,
@@ -339,10 +322,7 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
   return result;
 }
 
-/**
- * Stamp without claiming: used for refusals, where nothing was sent and there
- * is no outcome to record.
- */
+/** Without claiming: for refusals, where there is no outcome to record. */
 async function stampSent(db: Db, alertId: string, now: Date): Promise<void> {
   await db
     .update(expiringCardAlerts)
@@ -350,7 +330,7 @@ async function stampSent(db: Db, alertId: string, now: Date): Promise<void> {
     .where(and(eq(expiringCardAlerts.id, alertId), isNull(expiringCardAlerts.alertSentAt)));
 }
 
-/** THE SEND CLAIM. Returns whether this call took the claim. */
+/** The send claim: whether this call took it. */
 export async function claimSent(db: Db, alertId: string, now: Date): Promise<boolean> {
   await stampSent(db, alertId, now);
   const rows = await db

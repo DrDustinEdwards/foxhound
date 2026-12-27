@@ -26,9 +26,8 @@ export function buildMrrRoster(
     cohortKey: monthKey(c.customerSince),
     joinedAt: c.customerSince,
     churnedAt: c.status === "churned" ? c.churnedAt : null,
-    // Ignore the *current* churned/paused status for the historical-arc walk;
-    // months before any churn date should still show the customer's normal
-    // contribution (monthlyMrrCents zeroes churned customers unconditionally).
+    // Forced active: months before a churn date must still show the normal contribution, and monthlyMrrCents zeroes
+    // churned customers.
     activeMonthlyMrrCents: monthlyMrrCents({ ...c, status: "active" }),
   }));
   const fromDisputes: MrrRosterEntry[] = disputeOnly.map((d) => ({
@@ -43,9 +42,8 @@ export function buildMrrRoster(
 }
 
 /**
- * The demo's snapshot dates, oldest first: one a month for the year before the
- * last DAILY_SNAPSHOT_DAYS, then one a day, as intelligence-sync writes them,
- * so the dashboard's 90 days and the console's twelve months both have rows.
+ * Oldest first: monthly for the year before the last DAILY_SNAPSHOT_DAYS, then daily as intelligence-sync writes
+ * them, so the dashboard's 90 days and the console's twelve months both have rows.
  */
 function snapshotDates(now: Date): Date[] {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -107,9 +105,8 @@ export function buildSnapshots(
       createdAt: snapshotDate,
     });
 
-    // Only customers who had signed up by this date, as the sync's
-    // customer_context holds only customers Stripe has: one who signs up later
-    // is new MRR then, not a reactivation.
+    // Only customers signed up by this date, as the sync's customer_context holds: a later signup is new MRR then,
+    // not a reactivation.
     priorByCustomer = new Map(
       current
         .filter((_, i) => roster[i].joinedAt.getTime() <= snapshotDate.getTime())

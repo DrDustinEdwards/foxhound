@@ -42,10 +42,9 @@ export async function loader({ context }: Route.LoaderArgs) {
 const ERRORS_PATH = "/admin/platform/errors";
 const ISSUES_HEADING_ID = "admin-errors-issues-heading";
 const FAILED_HEADING_ID = "admin-errors-failed-heading";
-// A link in a table cell is given a 24 px target (WCAG 2.2, 2.5.8).
+// A 24 px target (WCAG 2.2, 2.5.8).
 const LINK = "fh-row-link-out";
 
-// Sentry's levels in words, with Capsomer's status glyph and tone.
 const LEVELS: Record<string, { tone: StatusTone; word: string }> = {
   fatal: { tone: "crit", word: "Fatal" },
   error: { tone: "crit", word: "Error" },
@@ -63,7 +62,7 @@ function levelOf(level: string): { tone: StatusTone; word: string } {
   );
 }
 
-// Sentry's unresolved issues once Foxhound can read them back (until then the page says why not), and the audit entries naming an error or a failure.
+// Sentry's unresolved issues, and the audit entries naming an error or a failure.
 export default function AdminErrors({ loaderData }: Route.ComponentProps) {
   const { sentry, failed } = loaderData;
   const pending = usePagePending(ERRORS_PATH);
@@ -114,7 +113,7 @@ export default function AdminErrors({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** Why Sentry is not listed, in plain words, when it is not. */
+/** Why Sentry is not listed. */
 function SentryNotice({ sentry }: { sentry: SentryState }) {
   if (sentry.state === "not-connected") {
     return (

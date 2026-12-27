@@ -1,8 +1,7 @@
 import type { DeclineCategory } from "~/lib/constants";
 import type { RecoveryRateTone } from "~/lib/dashboard/recovery-rate";
 
-// The shape of the /product/recovery preview data, shared by the server module that builds it and the components that draw it, so no
-// client module imports from a .server file. Every value is a plain string or number: it crosses the loader as JSON.
+// Apart from the .server builder so no client module imports it. Plain values: it crosses the loader as JSON.
 
 export interface RoiColumn {
   recovered: string;

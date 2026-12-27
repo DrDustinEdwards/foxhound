@@ -61,8 +61,7 @@ const heldOf = (row: { stripeUserId: string; livemode: boolean; stripeToken: str
   stripeToken: row.stripeToken,
 });
 
-/** This browser's held install; null when there is none or it is too old. `take` removes it, so it is taken once; a
- *  too-old one is deleted either way. */
+/** `take` removes the row, so it is taken once; a too-old one is deleted either way. */
 async function heldHere(
   env: Env,
   request: Request,
@@ -81,15 +80,15 @@ async function heldHere(
   return null;
 }
 
-/** This browser's held install, left in place, for the page that asks whether to link it. */
+/** Left in place, for the page that asks whether to link it. */
 export const peekHeldInstall = (env: Env, request: Request, now = Date.now()) =>
   heldHere(env, request, false, now);
 
-/** This browser's held install, removed as it is read so it is taken once. */
+/** Removed as it is read, so it is taken once. */
 export const takeHeldInstall = (env: Env, request: Request, now = Date.now()) =>
   heldHere(env, request, true, now);
 
-/** Delete every held install too old to take, so its sealed tokens do not outlive it. Returns how many went. */
+/** So a stale install's sealed tokens do not outlive it. Returns how many went. */
 export async function deleteStaleHeldInstalls(env: Env, now = Date.now()): Promise<number> {
   const gone = await getDb(env)
     .delete(stripeAppHeldInstalls)

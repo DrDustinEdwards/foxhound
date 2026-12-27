@@ -4,11 +4,7 @@ import { EMAIL_ENGAGEMENT_WINDOW_DAYS } from "~/lib/constants";
 
 import type { StepPerformancePoint } from "./sequence-performance";
 
-// Pure, so the route draws and the tests read the same rows.
-
-/** Beside the chart's title. Foxhound credits an email step only through
- *  findAttributionSignals (attribution.ts): a click not flagged as suspect,
- *  before the payment and inside the engagement window. */
+/** Beside the chart's title. A step is credited only as findAttributionSignals credits it (attribution.ts). */
 export const STEP_PERFORMANCE_NOTE = `Recovery counts a payment only when the customer clicked the email's link within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before paying. Clicks flagged as automated do not count.`;
 
 const STEP_PERFORMANCE_SERIES = ["Open rate", "Click rate", "Recovery rate"] as const;
@@ -27,7 +23,7 @@ function stepPerformanceRows(chart: readonly StepPerformancePoint[]): StepPerfor
   ]);
 }
 
-/** Every step with its three rates and its sends, for a reader who cannot see the bars. */
+/** For a reader who cannot see the bars. */
 function stepPerformanceAlt(chart: readonly StepPerformancePoint[]): string {
   const parts = chart.map(
     (c) =>
@@ -40,7 +36,6 @@ const CHART_HEIGHT = 220;
 // About the width of the longest step name ("Revocation email") at the axis's text size.
 const X_LABEL_WIDTH = 110;
 
-/** The step performance chart at a width: Open, Click and Recovery rate per step, grouped. */
 export function drawStepPerformance(
   chart: readonly StepPerformancePoint[],
   width: number,

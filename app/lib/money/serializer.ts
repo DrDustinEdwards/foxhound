@@ -1,10 +1,8 @@
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// The money-write serialization core, pure and dependency-injected; workers/money-writer.ts supplies the real D1 batch
-// and DO storage. Commits chain onto a tail promise, so one account's DO runs one commit at a time. The DB is the
-// exactly-once guarantee (a replay fails a UNIQUE key and rolls the batch back); the DO-storage "seen" set is only a
-// fast path, and a batch that fails for any other reason is not marked seen, so a retry is safe.
-// See docs/engine/money-writes.md.
+// The serialization core (workers/money-writer.ts supplies D1 and storage). One account's DO runs one commit at a
+// time. The DB's UNIQUE keys are the exactly-once guarantee; the storage "seen" set is only a fast path, and a
+// batch that fails otherwise is not marked seen, so a retry is safe. See docs/engine/money-writes.md.
 
 export interface CompiledStatement {
   sql: string;
@@ -18,15 +16,14 @@ export interface CommitRequest {
 
 export interface CommitResult {
   applied: boolean;
-  /** Rows each statement changed, in batch order, so an UPDATE-only write can tell a real change from a zero-row no-op.
-   *  Absent on a no-op or an unreporting driver. */
+  /** Rows changed per statement, to tell a real change from a zero-row no-op. */
   changes?: number[];
 }
 
 export interface CommitterDeps {
   hasSeen(idempotencyKey: string): Promise<boolean>;
   markSeen(idempotencyKey: string): Promise<void>;
-  /** Commits the statements as ONE atomic batch. Throws on any failure; may return the rows each statement changed. */
+  /** ONE atomic batch; throws on any failure. */
   runBatch(statements: CompiledStatement[]): Promise<number[] | void>;
 }
 
@@ -35,7 +32,7 @@ export function isUniqueConstraintError(err: unknown): boolean {
   return /UNIQUE constraint failed|PRIMARY KEY constraint failed/i.test(message);
 }
 
-/** The table and column(s) a SQLite unique violation names, e.g. "outcomes.idempotency_key" or "t.a, t.b"; "unknown" when absent. */
+/** E.g. "outcomes.idempotency_key" or "t.a, t.b"; "unknown" when absent. */
 function constraintName(err: unknown): string {
   const message = errorMessage(err);
   return (
@@ -43,11 +40,9 @@ function constraintName(err: unknown): string {
   );
 }
 
-/** The unique keys that are designed replay keys, and only these. A batch refused on one is a re-delivery of a write that
- *  already landed, so it reports `applied: false`. Any other unique key is a real conflict (two live connections for one
- *  Stripe account, a second open exemption stretch, a second active membership) and throws, or a caller would read
- *  `applied: false` as "already done" and redirect as connected or answer Stripe 200 "duplicate". Named as SQLite names
- *  them (table.column, composites joined by ", "); a unique index a money batch relies on for exactly-once is added here. */
+/** The designed replay keys, and only these: a refusal on one is a re-delivery, so `applied: false`. Any other
+ *  unique key is a real conflict and throws, or a caller would read it as "already done". Named as SQLite names
+ *  them; add a unique index here when a money batch relies on it for exactly-once. */
 const REPLAY_KEYS: ReadonlySet<string> = new Set([
   "outcomes.idempotency_key",
   "webhook_events.stripe_event_id",
@@ -66,9 +61,8 @@ const REPLAY_KEYS: ReadonlySet<string> = new Set([
   "subscription_changes.stripe_event_id, subscription_changes.kind",
   "win_back_sequences.stripe_subscription_id",
   "customer_context.account_id, customer_context.stripe_customer_id",
-  // The same keys per account, as migration 0110 makes them, so a Stripe account linked again to a new Foxhound account
-  // can take its history. The single-id names above stay too, so a replay reads as one on either side of 0110 (it is
-  // run by hand, so code and schema can meet in either order).
+  // Per account, as migration 0110 makes them. The single-id names stay: 0110 is run by hand, so code and schema
+  // can meet in either order.
   "webhook_events.stripe_event_id, webhook_events.account_id",
   "failed_payments.account_id, failed_payments.stripe_invoice_id",
   "disputes.account_id, disputes.stripe_dispute_id",
@@ -110,11 +104,11 @@ export class SerialMoneyCommitter {
       changes = await this.deps.runBatch(request.statements);
     } catch (err) {
       if (isReplayConstraintError(err)) {
-        // A designed replay key: a re-delivery of a write that already landed, so a no-op. Not marked seen: the DB stays the authority.
+        // Not marked seen: the DB stays the authority.
         return { applied: false };
       }
       if (isUniqueConstraintError(err)) {
-        // Any other unique key is a real conflict: it throws so the caller sees it (a webhook answers 500 and Stripe retries). Logged by table and column only, no values.
+        // Throws, so a webhook answers 500 and Stripe retries. No values logged.
         console.warn("money write refused on a non-replay unique key:", constraintName(err));
       }
       throw err;

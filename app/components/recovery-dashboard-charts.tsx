@@ -1,6 +1,3 @@
-// The recovery dashboard's charts (routes/app/recovery/index.tsx split): rate,
-// revenue, decline breakdown, email category and timing. Presentational.
-
 import { formatDate } from "capsomer/behavior/time";
 import { areaChart } from "enarratio/lite/area";
 import { barChart } from "enarratio/lite/bar";
@@ -25,10 +22,9 @@ import { rangeTitle, type DailyRatePoint } from "~/lib/dashboard/recovery-window
 import { formatMoney, fromMajorUnits } from "@dustinedwards/site-runtime/money";
 import { markup } from "capsomer/behavior/trusted-html";
 
-// Here, beside its only chart, so the shared recovery-dashboard module
-// (the payments list loads it) does not pull in chart-frame.
-/** The sentence a reader without the chart gets: the running rate over the
- *  range, its latest value, its spread and where it peaked. */
+// Here, beside its only chart, so the shared recovery-dashboard module (the payments list loads it)
+// does not pull in chart-frame.
+/** The sentence a reader without the chart gets: the running rate over the range, its latest value, its spread and where it peaked. */
 function recoveryRateAlt(points: readonly DailyRatePoint[], rangeLabel: string): string {
   const present = points.filter((p): p is { date: string; rate: number } => p.rate !== null);
   if (!present.length) return `Recovery rate, ${rangeLabel}: no failed payments in this range yet.`;
@@ -187,10 +183,7 @@ export function DeclineBreakdown({ w }: { w: RecoveryDashboardWindow }) {
                   {row.spark.some((v) => v > 0) ? (
                     <span
                       className="fh-recchart-swatch"
-                      // A sparkline beside a figure needs no frame (Capsomer's
-                      // chart frame, "When not to"): Enarratio's inline SVG is
-                      // named by its own sentence (count, first, last, lowest,
-                      // highest), so the trend is text as well.
+                      // A sparkline beside a figure needs no frame; its label names it in a sentence, so the trend is text too.
                       dangerouslySetInnerHTML={markup(
                         sparkline({
                           values: row.spark,

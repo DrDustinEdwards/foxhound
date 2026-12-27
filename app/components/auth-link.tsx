@@ -31,8 +31,6 @@ export function AuthCard({ children }: { children: ReactNode }) {
   );
 }
 
-/** A small text link (Capsomer's link system, capsomer/links.css), 24px tall
- *  as a target. */
 export function AuthLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link to={to} className="fh-auth-link">
@@ -41,7 +39,6 @@ export function AuthLink({ to, children }: { to: string; children: ReactNode }) 
   );
 }
 
-/** The one heading of the sign-in and connect pages. */
 export function AuthHeading({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
   return (
     <>

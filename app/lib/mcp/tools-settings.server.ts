@@ -25,13 +25,12 @@ import {
 import { type McpTool, type McpToolContext, ToolInputError } from "./registry";
 import { result, READ, applied, type ToolArgs } from "./tool-input";
 
-/** Voice samples as counts only: they are the merchant's past emails and name customers, so the text stays in the app. */
+/** Counts only: samples are the merchant's past emails and name customers. */
 function sampleShape(samples: string[]) {
   return { sample_count: samples.length, sample_characters: samples.map((x) => x.length) };
 }
 
-// The reader for every setting foxhound_update_settings writes: a writer an agent cannot read first forces it to guess.
-// Each section returns the fields its writer takes, so read-then-write round-trips.
+// The reader for every setting foxhound_update_settings writes; each section returns the fields its writer takes.
 export const GET_SETTINGS_TOOL: McpTool = {
   name: "foxhound_get_settings",
   title: "Read settings",
@@ -95,12 +94,10 @@ export const GET_SETTINGS_TOOL: McpTool = {
   },
 };
 
-// The two writes. Every write goes through the form's own code path (the same `applyX` the route action calls: same
-// bounds, allowlist and refusal string). Every write leaves a trace: a `WriteTrace` with the api key id and tool name goes
-// in the SAME batch as the write. One section per call, so each call is one form's batch and all-or-nothing.
+// Writes go through the form's own `applyX` (same bounds and refusal). The `WriteTrace` goes in the SAME batch as
+// the write. One section per call, so each call is all-or-nothing.
 
-/** Copy only the keys the agent sent, renamed, so an omitted key stays omitted: `{ general: args.general ?? "" }` would
- *  silently and unrecoverably clear the column on every call that left it out. */
+/** Only the keys sent: defaulting an omitted key to "" would silently and unrecoverably clear the column. */
 function sentOnly(section: ToolArgs, names: Record<string, string>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [from, to] of Object.entries(names)) {
@@ -115,9 +112,8 @@ function withoutWebhookUrl(result: Parameters<typeof applied<NotificationSetting
   return { updated, state: { ...rest, slackWebhookConfigured: Boolean(slackWebhookUrl) } };
 }
 
-/** Refuse a connection id that is not this account's, in words an agent can act on, before the writer runs. The writers
- *  prove ownership too, but refuse with the settings form's "Connect Stripe before setting a sender name.", which
- *  misleads an agent that sent a bad id. A second check, not the only one. */
+/** The writers prove ownership too, but their refusal ("Connect Stripe before setting a sender name.") misleads an
+ *  agent that sent a bad id. */
 async function requireOwnConnection(ctx: McpToolContext, section: ToolArgs): Promise<void> {
   const connectionId = section.connection_id;
   if (typeof connectionId !== "string" || connectionId.length === 0) return;
@@ -153,7 +149,7 @@ const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
         ctx.trace,
       ),
     ),
-  // The webhook URL is a credential for the merchant's Slack, so the answer says whether one is set and never echoes it.
+  // The webhook URL is a credential: the answer only says whether one is set.
   notifications: async (ctx, s) =>
     withoutWebhookUrl(
       await applyNotificationSettings(
@@ -182,8 +178,7 @@ const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
       ),
     );
   },
-  // This text lands in the system prompt that writes recovery emails. Not sanitized on the way in, as the form does not:
-  // `sanitizeCopy` and `passesQualityGate` run on what comes out.
+  // Lands in the system prompt of recovery emails. Sanitized and gated on the way out, not in, as with the form.
   brand_voice: async (ctx, s) => {
     await requireOwnConnection(ctx, s);
     const done = applied(
@@ -224,7 +219,7 @@ const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
 
 const SECTION_NAMES = Object.keys(SETTINGS_SECTIONS);
 
-/** What a settings call would do, in words the merchant can approve. A Slack webhook URL is a credential: named, never shown. */
+/** In words the merchant can approve. A Slack webhook URL is named, never shown. */
 function describeSettingsChange(name: string, section: ToolArgs): string {
   const shown = Object.entries(section).map(([field, value]) =>
     field === "slack_webhook_url"
@@ -358,8 +353,7 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
     },
     required: [],
   },
-  // Destructive because a value is overwritten and clearing the notification email silences every notification, so it is
-  // confirmed first (./confirm.server.ts). Idempotent: the same call twice leaves the same settings.
+  // Destructive: values are overwritten and clearing the email silences every notification. Idempotent.
   outputSchema: result(["section", "updated", "state", ...CONFIRM_RESULT_FIELDS, "note"], []),
   annotations: {
     readOnlyHint: false,

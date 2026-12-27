@@ -29,9 +29,8 @@ import { handleWinbackReactivate, handleWinbackStart } from "./winback-handlers"
 import { handleRecordSubscriptionChange } from "./intelligence-handlers";
 import { hasDisconnectedConnection, resolveConnection } from "./lookups";
 
-// Connected-account webhook processor. Resolves the account, classifies the event and hands it to
-// its handler, which reads what it needs first (safe before the batch: the per-account Durable
-// Object serializes the write) and then commits the claim and its side effects as one atomic batch.
+// Each handler reads what it needs first (safe: the per-account Durable Object serializes the write), then commits
+// the claim and its side effects as one atomic batch.
 
 export type { WebhookOutcome } from "./handler-context";
 
@@ -49,19 +48,16 @@ export async function processConnectedWebhook(
   const resolved = await resolveConnection(env, connectedAccountId, livemode);
   if (!resolved) {
     try {
-      // A merchant who disconnected here: answer 200 but claim NOTHING. Claiming it lost a refund,
-      // dispute or recovery in the gap for good.
+      // Disconnected here: answer 200 but claim NOTHING, or a refund, dispute or recovery in the gap is lost for good.
       if (
         event.type !== "account.application.deauthorized" &&
         (await hasDisconnectedConnection(env, connectedAccountId, livemode))
       ) {
         return { status: "ignored", reason: "disconnected_account" };
       }
-      // Unknown account: claim via a plain insert (not a money write) so replays
-      // short-circuit, then ignore. The unique index makes the claim idempotent.
+      // Unknown account: claimed by a plain insert, not a money write, so replays short-circuit.
       const claimed = await claimEventWithoutPayload(env, event, receivedAt);
-      // Stripe sends a live Connect endpoint the connected accounts' test-mode events too. One with no test
-      // install to route to is claimed and ignored, so it never mails a real customer or bills a recovery.
+      // A live Connect endpoint gets test-mode events too: one with no test install never mails or bills anyone.
       if (!livemode)
         return claimed ? { status: "ignored", reason: "test_mode" } : { status: "duplicate" };
     } catch (err) {
@@ -72,7 +68,7 @@ export async function processConnectedWebhook(
     }
     return { status: "ignored", reason: "unknown_account" };
   }
-  // The connection was resolved in the event's mode, so a test-mode event here belongs to a test install.
+  // Resolved in the event's mode, so a test-mode event here belongs to a test install.
   const { accountId, connectionId } = resolved;
   const ctx: WebhookContext = {
     env,
@@ -92,8 +88,7 @@ export async function processConnectedWebhook(
 
   try {
     const outcome = await handleIntent(ctx, classifyStripeEvent(event));
-    // A customer's changed card is charged after the event's own write, and only on its first delivery. chargeNewCard
-    // never throws, so a failed charge cannot fail the webhook.
+    // A changed card is charged after the event's own write, and only on first delivery. chargeNewCard never throws.
     const change = cardChangeOf(event);
     if (!change || (outcome.status !== "applied" && outcome.status !== "ignored")) return outcome;
     return (await chargeNewCard(env, accountId, change)) > 0 ? { status: "applied" } : outcome;
@@ -105,8 +100,7 @@ export async function processConnectedWebhook(
 }
 
 async function handleIntent(ctx: WebhookContext, intent: WebhookIntent): Promise<WebhookOutcome> {
-  // An ignored event keeps its claim but not its payload, so no customer address or email is
-  // held for nothing.
+  // An ignored event keeps its claim but not its payload, so no address or email is held for nothing.
   if (intent.kind === "ignore") return await claimOnly(ctx, intent.reason, { keepPayload: false });
 
   if (intent.kind === "customer_deleted") return await handleCustomerDeleted(ctx, intent);

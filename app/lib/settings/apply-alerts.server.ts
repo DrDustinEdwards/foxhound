@@ -14,9 +14,6 @@ import {
 import { asBoolean, asLabel } from "./setting-input";
 import { type ApplyResult, type WriteTrace, commit } from "./apply.server";
 
-// Alerts, in two functions: creating takes four fields and no id; toggling and deleting take the id
-// of a row that already exists.
-
 interface AlertCreateState {
   id: string;
   metric: string;
@@ -28,13 +25,12 @@ interface AlertCreateState {
 
 const ALERT_CHANNELS = ["email", "slack"] as const;
 
-/** The refusals, the form's own sentences. */
 const ALERT_METRIC_ERROR = "Choose a metric Foxhound tracks.";
 const ALERT_DIRECTION_ERROR = "Choose whether the metric rises or drops.";
 const ALERT_THRESHOLD_ERROR = "Enter a threshold of zero or more.";
 const ALERT_NOT_FOUND_ERROR = "Select an alert.";
 
-/** Create one alert. The metric and direction are checked against the evaluator's lists, not the form's. */
+/** Checked against the evaluator's lists, not the form's. */
 export async function applyAlertCreate(
   db: Db,
   accountId: string,
@@ -61,8 +57,7 @@ export async function applyAlertCreate(
   if (!raw || !Number.isFinite(parsed) || parsed < 0) {
     return { ok: false, error: ALERT_THRESHOLD_ERROR };
   }
-  // A money threshold is typed in the account's currency and stored in its minor unit, the unit the
-  // evaluator's amounts are in (no cents for JPY).
+  // Typed in the account's currency, stored in its minor unit, as the evaluator's amounts are (JPY has no cents).
   const thresholdValue = isCentsMetric(metric)
     ? parseMoneyInput(raw, await accountMoneyCurrency(db, accountId))
     : parsed;
@@ -81,7 +76,6 @@ export async function applyAlertCreate(
     label: label.value,
     channel,
   };
-  // A new row, so every column it names is a field this write touched.
   const fields = ["metric", "direction", "threshold_value", "label", "channel"];
   await commit(db, accountId, fields, buildAlertInsert(db, accountId, state, now), trace);
   return { ok: true, fields, state };
@@ -93,7 +87,7 @@ interface AlertConfigState {
   deleted: boolean;
 }
 
-/** Enable, disable or delete one alert this account owns; another account's id is refused. */
+/** Another account's id is refused. */
 export async function applyAlertConfig(
   db: Db,
   accountId: string,

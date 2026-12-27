@@ -22,14 +22,11 @@ async function ids(
 describe("demo account is firewalled out of every Stripe/AI account enumeration", () => {
   async function setup() {
     const { db } = createInMemoryDb();
-    // The real seeded demo account (exempt + paused + demo_ id).
     await seedDemoAccount(db, now);
-    // A normal, fully-eligible real account.
     await db
       .insert(accounts)
       .values({ id: "acc_real", name: "Real", billingExempt: false, processingPaused: false });
-    // A demo-PREFIXED account with NO pause/exempt flags: proves the prefix itself
-    // is the firewall, independent of the flags.
+    // No pause or exempt flags: the prefix alone must exclude it.
     await db
       .insert(accounts)
       .values({ id: "demo_probe", name: "Probe", billingExempt: false, processingPaused: false });

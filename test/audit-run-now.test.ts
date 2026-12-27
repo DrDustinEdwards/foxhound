@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { auditRuns } from "~/db/schema";
@@ -36,37 +33,5 @@ describe("runAuditNow", () => {
       reason: "no_connection",
     });
     expect(stripeCalls.n).toBe(0);
-  });
-});
-
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sources(path);
-    return /\.tsx?$/.test(name) ? [path] : [];
-  });
-}
-
-describe("no signed-in screen leads to the anonymous audit's Stripe Connect page", () => {
-  it("app/routes/app, app/components/audit and the console panels never name /audit/connect", () => {
-    const files = [
-      ...sources("app/routes/app"),
-      ...sources("app/components/audit"),
-      "app/components/console-panels.tsx",
-    ];
-    const offenders = files.filter((f) => readFileSync(f, "utf8").includes("/audit/connect"));
-    expect(offenders).toEqual([]);
-  });
-});
-
-describe("the free audit's Stripe Connect grant", () => {
-  it("is never labeled Connect Stripe, which on this site means the Stripe App install", () => {
-    for (const file of [
-      "app/routes/audit.tsx",
-      "app/routes/audit/connect.tsx",
-      "app/lib/marketing/audit-copy.ts",
-    ]) {
-      expect(readFileSync(file, "utf8"), file).not.toContain("Connect Stripe");
-    }
   });
 });

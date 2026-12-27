@@ -1,8 +1,6 @@
-// Real-time subscription changes for Intelligence, so the merchant hears the same day, not after the next daily
-// sync. Pure: the webhook classifier (app/lib/webhooks/events.ts) reads what changed off a
-// customer.subscription.updated event's previous_attributes with no Stripe call; the scorer (risk.ts) reads the
-// rows back as one state per customer. The daily sync stays the source of truth for MRR and plan; these rows are
-// a separate event log (subscription_changes), never a write to the columns the sync owns.
+// Real-time subscription changes, so the merchant hears the same day. The webhook reads them off
+// previous_attributes with no Stripe call into their own log (subscription_changes); the daily sync stays the
+// source of truth for MRR and plan, and these never write its columns.
 
 import { DAY_MS } from "~/lib/constants";
 
@@ -40,7 +38,7 @@ export interface SubscriptionLike {
   items?: { data?: ItemLike[] | null } | null;
 }
 
-/** The items' monthly-equivalent total, the same normalization as the daily sync's MRR (signals.ts). */
+/** Normalized as the daily sync's MRR is (signals.ts). */
 function itemsMrrCents(items: ItemLike[]): number {
   return items.reduce(
     (sum, item) =>
@@ -62,17 +60,14 @@ function scheduled(
   return cancelAtPeriodEnd === true || (cancelAt ?? null) !== null;
 }
 
-/** When a scheduled cancellation takes effect: cancel_at, or for cancel_at_period_end the latest item period end
- *  (on the pinned API version the period lives on the item). Null when neither is on the event. */
+/** cancel_at, else the latest item period end (on the pinned API version the period lives on the item). */
 function cancelDate(sub: SubscriptionLike): Date | null {
   if (sub.cancel_at) return stripeDate(sub.cancel_at);
   const ends = (sub.items?.data ?? []).map((i) => i.current_period_end ?? 0).filter((n) => n > 0);
   return ends.length > 0 ? stripeDate(Math.max(...ends)) : null;
 }
 
-/** What one customer.subscription.updated changed that Intelligence tracks: a cancellation scheduled or taken
- *  back, collection paused or resumed, a drop in monthly-equivalent amount. Only fields in previous_attributes
- *  count, so an unrelated update records nothing. Pure. */
+/** Only fields in previous_attributes count, so an unrelated update records nothing. */
 export function detectSubscriptionChanges(
   sub: SubscriptionLike,
   previous: Record<string, unknown> | null | undefined,
@@ -87,7 +82,7 @@ export function detectSubscriptionChanges(
       "cancel_at_period_end" in prev ? prev.cancel_at_period_end : sub.cancel_at_period_end,
       "cancel_at" in prev ? prev.cancel_at : sub.cancel_at,
     );
-    // A moved date on an already-scheduled cancellation is recorded again so the latest row carries the new date.
+    // A moved date is recorded again so the latest row carries it.
     if (now) changes.push({ ...blank, kind: "cancel_scheduled", cancelAt: cancelDate(sub) });
     else if (was) changes.push({ ...blank, kind: "cancel_reversed" });
   }
@@ -124,18 +119,17 @@ export interface SubscriptionChangeRow {
 }
 
 export interface SubscriptionChangeState {
-  /** The earliest pending cancellation date (null date when the event carried none). Undefined when none. */
+  /** The earliest pending date (null when the event carried none). */
   cancellationPending: { at: Date | null } | undefined;
   pausePending: { resumesAt: Date | null } | undefined;
   recentDowngradeAt: Date | null;
 }
 
-/** How long a downgrade counts against the score: one quarter; after that the daily sync's plan change count carries it. */
+/** One quarter; after that the daily sync's plan change count carries it. */
 const DOWNGRADE_WINDOW_DAYS = 90;
 
-/** Folds a customer's recorded changes into what is true now. Per subscription the latest cancel row and latest
- *  pause row win, so a reversal clears an earlier scheduling; a cancellation or pause whose date has passed is no
- *  longer pending. Null when nothing is pending or recent. Pure. */
+/** Per subscription the latest cancel row and latest pause row win, so a reversal clears a scheduling; a passed
+ *  date is no longer pending. */
 export function summarizeSubscriptionChanges(
   rows: SubscriptionChangeRow[],
   nowMs: number,

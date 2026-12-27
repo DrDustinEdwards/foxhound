@@ -19,8 +19,7 @@ interface NarrowSubscriptionItem {
   discounts: RawDiscount[];
 }
 
-/** A subscription cut down to what the sync reads, as each page arrives, so expanded subscriptions are
- *  never held whole (the Worker's 128 MB). */
+/** Cut down as each page arrives, so expanded subscriptions are never held whole (the Worker's 128 MB). */
 interface NarrowSubscription {
   status: Stripe.Subscription.Status;
   createdMs: number;
@@ -49,7 +48,7 @@ function narrowDiscounts(
   return out;
 }
 
-/** A schedule phase's billing terms as one comparable key (see subscription-terms.ts nextScheduledChange). */
+/** One comparable key (see nextScheduledChange in subscription-terms.ts). */
 function phaseBillingKey(phase: Stripe.SubscriptionSchedule.Phase): string {
   const items = phase.items.map((i) => `${asId(i.price) ?? ""}x${i.quantity ?? 1}`).sort();
   const discounts = phase.discounts

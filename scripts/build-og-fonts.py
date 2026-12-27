@@ -27,11 +27,10 @@ FONTS = os.path.join(HERE, os.pardir, "app", "assets", "fonts")
 SRC = os.path.join(HERE, os.pardir, "node_modules", "capsomer", "fonts", "dm-sans-variable.woff2")
 REFERENCE = os.path.join(FONTS, "dm-mono-500.bin")
 
-# Weights the card actually uses: 400 body/footer, 500 eyebrow, 600 title/pill.
+# The weights the card uses.
 WEIGHTS = (400, 500, 600)
 
-# opentype.js chokes on these. The instancer leaves STAT behind, so strip it
-# explicitly rather than assuming the parser tolerates it.
+# opentype.js chokes on these, and the instancer leaves STAT behind.
 VARIABLE_TABLES = ("fvar", "gvar", "avar", "HVAR", "VVAR", "MVAR", "STAT")
 
 
@@ -43,8 +42,7 @@ def main() -> None:
     axes = {a.axisTag: (a.minValue, a.defaultValue, a.maxValue) for a in TTFont(raw)["fvar"].axes}
     print("source axes:", axes)
 
-    # dm-mono-500.bin is the file already proven to parse at request time, so
-    # its table set is the bar: the output must add nothing it does not have.
+    # dm-mono-500.bin is proven to parse at request time: the output must add no table it lacks.
     reference = set(TTFont(REFERENCE).keys())
 
     for weight in WEIGHTS:

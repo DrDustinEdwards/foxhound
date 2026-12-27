@@ -1,4 +1,4 @@
-/* The parts only the pricing page uses. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
+/* Pricing page only. In the site layer (app.css), after marketing.css. */
 @layer site {
   .fh-pricing-band {
     padding-bottom: var(--space-8);

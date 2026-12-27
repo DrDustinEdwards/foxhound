@@ -1,7 +1,5 @@
-// Dashboard read models: recent failures and their outcomes, win-back counts, the connection summary,
-// ROI, deliverability and upcoming steps. Account-scoped and read-only. A windowed query takes a cutoff (null is
-// all time), so the same functions serve the range the dashboard follows and its fixed 30 days
-// (app/lib/dashboard/recovery-window.server.ts composes them).
+// Dashboard read models, account-scoped and read-only. A windowed query takes a cutoff (null is all time), so the
+// same functions serve the chosen range and the fixed 30 days.
 
 import {
   and,
@@ -47,12 +45,11 @@ import { baseFailedPaymentConditions, type FailedPaymentRow } from "./queries.se
 
 const RECENT_FAILED_PAYMENTS_LIMIT = 8;
 
-/** `column` on/after `cutoffMs`; no condition (all time) when null. */
 function onOrAfter(column: AnyColumn, cutoffMs: number | null): SQL | undefined {
   return cutoffMs === null ? undefined : gte(column, new Date(cutoffMs));
 }
 
-/** The account's live, non-renewal-noise failures detected on/after `cutoffMs` (all time when null). */
+/** The account's live failures, renewal noise excluded, detected on/after `cutoffMs`. */
 function windowedFailures(accountId: string, cutoffMs: number | null) {
   return and(
     ...baseFailedPaymentConditions(accountId),
@@ -60,7 +57,6 @@ function windowedFailures(accountId: string, cutoffMs: number | null) {
   );
 }
 
-/** The `limit` most recent of windowedFailures, for the dashboard's recent-activity preview. */
 export async function listRecentFailedPayments(
   db: Db,
   accountId: string,
@@ -83,9 +79,8 @@ export interface FailureOutcomeRow {
 }
 
 /**
- * Every one of windowedFailures, with when it has since recovered. ONE cohort: the counts, per-category
- * stats, recovery timing, breakdown, sparkline and daily trend all derive from these rows, never from
- * two populations anchored on two different timestamps.
+ * Every one of windowedFailures, with when it since recovered. ONE cohort: every derived figure uses these rows,
+ * never two populations anchored on different timestamps.
  */
 export async function listFailuresWithOutcome(
   db: Db,
@@ -105,9 +100,8 @@ export async function listFailuresWithOutcome(
 }
 
 /**
- * Recovered payments on/after `cutoffMs` (all time when null), renewal noise excluded, with their failure's
- * detection time and category. A cash-flow population anchored on WHEN THE MONEY CAME BACK: recovered
- * revenue, the revenue-trend bars and the recovery-rate chart's recovered counts.
+ * Recovered payments on/after `cutoffMs`, renewal noise excluded. A cash-flow population anchored on WHEN THE
+ * MONEY CAME BACK.
  */
 export async function listRecoveredWithFailureContext(
   db: Db,
@@ -143,10 +137,8 @@ export async function listRecoveredWithFailureContext(
 }
 
 /**
- * TOTAL failed payments per customer id (renewal noise excluded), feeding the "repeat failure"
- * indicator. A caller showing "N prior" for one row must subtract that row itself via
- * priorFailureCount(); it cannot be done here, because a customer can have several rows on the same
- * page and this map is keyed by customer, not by row.
+ * TOTAL failed payments per customer id (renewal noise excluded). A caller showing "N prior" must subtract the
+ * row itself (priorFailureCount); a customer can have several rows on one page.
  */
 export async function countFailuresByCustomer(
   db: Db,
@@ -170,14 +162,13 @@ export async function countFailuresByCustomer(
   return counts;
 }
 
-// A step that ran and took effect (NO_EFFECT_RESULTS). A bare `result not in (...)` would drop a row whose result IS
-// NULL, because SQL reads that comparison as NULL: an executed step that has not yet recorded a result is a
-// legitimately counted send, so it must survive.
+// A step that ran and took effect. A bare `result not in (...)` drops NULL results, and an executed step with no
+// result yet is a real send.
 export function tookEffectResult(): SQL {
   return or(isNull(recoverySteps.result), notInArray(recoverySteps.result, NO_EFFECT_RESULTS))!;
 }
 
-/** Email steps that mailed the customer (renewal noise excluded), with their failure's decline category. */
+/** Email steps that mailed the customer, renewal noise excluded. */
 export async function listExecutedEmailSteps(
   db: Db,
   accountId: string,
@@ -186,7 +177,7 @@ export async function listExecutedEmailSteps(
     declineCategory: DeclineCategory;
     executedAt: Date | null;
     openedAt: Date | null;
-    /** The first click, null when it was marked suspect: like attribution, the rates count human clicks only. */
+    /** Null when suspect: like attribution, the rates count human clicks only. */
     clickedAt: Date | null;
   }[]
 > {
@@ -216,7 +207,6 @@ export async function listExecutedEmailSteps(
   }));
 }
 
-/** Win-back sequences reactivated on/after `cutoffMs` (all time when null), for reactivated revenue. */
 export async function listReactivatedWinbacks(
   db: Db,
   accountId: string,
@@ -234,7 +224,6 @@ export async function listReactivatedWinbacks(
     );
 }
 
-/** Win-back sequences active now: current state, so not windowed. */
 export async function countActiveWinbacks(db: Db, accountId: string): Promise<number> {
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)` })
@@ -251,7 +240,7 @@ export interface ConnectionSummary {
   mrrEstimateCents: number | null;
 }
 
-/** The account's primary, still-connected Stripe connection plus the account fields the dashboard header needs. Null when nothing is connected. */
+/** Null when nothing is connected. */
 export async function getConnectionSummary(
   db: Db,
   accountId: string,
@@ -294,7 +283,7 @@ const RECOVERED_AMOUNT_FIELDS = {
   currency: recoveredPayments.currency,
 };
 
-/** Billable, matured recoveries on/after `windowStartMs` (all time when null), for the ROI widget: the billing run's own predicate (app/db/billable.ts), less any fee an exemption forgave. */
+/** The billing run's own predicate (app/db/billable.ts), less any fee an exemption forgave. */
 export async function listBillableRecoveredForRoi(
   db: Db,
   accountId: string,
@@ -307,9 +296,7 @@ export async function listBillableRecoveredForRoi(
     .where(
       and(
         billableRecoveryRowConditions(accountId, nowMs),
-        // A row already invoiced stays, whatever exemption came later; one not yet
-        // invoiced stays only while no billing exemption has forgiven its fee
-        // (app/db/billable.ts, exemptionDidNotForgiveRecovery), since it will never be billed.
+        // An invoiced row stays; an uninvoiced one only while no exemption has forgiven its fee.
         or(
           exists(
             db
@@ -324,7 +311,7 @@ export async function listBillableRecoveredForRoi(
     );
 }
 
-/** Standing attributed recoveries since `sinceMs`, for the ROI panel's "This month": NO maturity filter, so a recovery made this month shows this month. Display only; billing never reads it. */
+/** NO maturity filter, so this month's recoveries show this month. Display only; billing never reads it. */
 export async function listAttributedRecoveredSince(
   db: Db,
   accountId: string,
@@ -347,10 +334,6 @@ export interface DeliverabilityCounts {
   complaints: number;
 }
 
-/**
- * The deliverability panel's figures since `cutoffMs` (all time when null): emails this account
- * sent (email_sends, status sent) and the bounce and complaint suppressions recorded against it.
- */
 export async function getDeliverabilityCounts(
   db: Db,
   accountId: string,
@@ -384,7 +367,7 @@ export async function getDeliverabilityCounts(
   return { sent: sent?.n ?? 0, bounced: bounced?.n ?? 0, complaints: complaints?.n ?? 0 };
 }
 
-/** The account's last recovery (renewal noise excluded), ever: not windowed. */
+/** Ever, not windowed. */
 export async function getMostRecentRecoveryAt(db: Db, accountId: string): Promise<Date | null> {
   const rows = await db
     .select({ recoveredAt: recoveredPayments.recoveredAt })
@@ -410,8 +393,7 @@ export interface UpcomingStepRow {
 
 const UPCOMING_STEPS_LIMIT = 8;
 
-/** Unexecuted steps scheduled within [now, now + withinMs], soonest first, with their payment's customer and
- *  amount, for the RecoveryQueue. Not windowed: "coming up next" is relative to now. */
+/** Not windowed: "coming up next" is relative to now. */
 export async function listUpcomingSteps(
   db: Db,
   accountId: string,
@@ -435,7 +417,7 @@ export async function listUpcomingSteps(
     .where(
       and(
         eq(recoverySteps.accountId, accountId),
-        // What the cron will send: pending (stepDueCondition's pieces) on a still-active, undeleted payment.
+        // What the cron will send.
         stepPendingCondition(),
         eq(failedPayments.status, "active"),
         isNull(failedPayments.deletedAt),

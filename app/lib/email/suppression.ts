@@ -15,10 +15,9 @@ import { accounts, type Db, emailOptOuts, emailSuppressions, getDb, stripeConnec
 
 import type { UnsubscribeTokenPayload } from "./unsubscribe-token";
 
-// Who may not be written to. Two records: email_suppressions, one row per address, stops EVERY account (a hard bounce or
-// a spam complaint, written by ./events); email_opt_outs, one row per address and account, stops the one the person
-// unsubscribed from. SendGates (./dispatch) reads both before every send, and the dispute reminder's query through
-// addressBlocked.
+// Who may not be written to. email_suppressions, one row per address, stops EVERY account (a hard bounce or
+// spam complaint); email_opt_outs stops only the account the person unsubscribed from. SendGates (./dispatch)
+// reads both before every send, the dispute reminder's query through addressBlocked.
 
 /** The reason of an email_suppressions row that is an opt-out, from before email_opt_outs. */
 const UNSUBSCRIBE_REASON = "unsubscribe";

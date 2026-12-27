@@ -19,9 +19,7 @@
 @import "capsomer/skeleton.css";
 @import "capsomer/table.css";
 
-/* The admin's look is Capsomer's palette. The pages share Foxhound's type and color roles
-   (app/app.css), which read Capsomer's tokens; the few colors Foxhound keeps of its own (the chart
-   hues and the soft rule) are Capsomer's status tones and line here. */
+/* Capsomer's palette; the few colors Foxhound names itself (chart hues, soft rule) map to Capsomer's status tones and line. */
 .fh-admin {
   --border-sub: var(--line);
   --green: var(--ok);
@@ -34,7 +32,7 @@
   font-family: var(--ui);
 }
 
-/* The page bar's left side: the page's one heading, then how fresh its data is. AdminShell names the page in its trail only below the top level, so the heading rides in the bar's status slot, first. */
+/* AdminShell's trail names the page only below the top level, so the heading rides first in the bar's status slot. */
 .fh-admin .cap-admin-bar-status {
   order: -1;
 }
@@ -45,20 +43,18 @@
   font-weight: var(--weight-semibold);
 }
 
-/* A run linked to from the Overview (/admin/platform/crons#run-...) is marked when it
-   is the target. */
+/* A run linked from the Overview (#run-...) is marked. */
 .fh-admin :target {
   outline: var(--focus-width) solid var(--ring);
   outline-offset: var(--focus-offset);
 }
-/* Land a linked run a third of the way down the screen, with its cron's name
-   and schedule above it in view, not under the top edge. */
+/* Land a linked run a third down the screen, with its cron's name above it in view. */
 .fh-admin [id^="run-"],
 .fh-admin [id^="cron-"] {
   scroll-margin-block-start: 30vh;
 }
 
-/* A time in a row is Capsomer's Time with its tip, a focusable trigger, so the exact time shows on hover. Row-list raises the links and buttons in a row's time above the row's stretched link; the trigger is raised the same way or a pointer could never reach it. Cost: one more tab stop per row. */
+/* Row-list raises a row time's links and buttons above the row's stretched link; the time tip's trigger is raised too, or a pointer can't reach it. */
 .fh-admin .cap-row .cap-row-meta [tabindex] {
   position: relative;
   z-index: 1;
@@ -73,14 +69,11 @@
   line-height: var(--line-box-6);
 }
 
-/* Capsomer's table writes column names in upper case with wide spacing; the admin sets them back to sentence case. */
 .fh-admin .cap-table thead th {
   letter-spacing: normal;
   text-transform: none;
 }
 
-/* The admin pages' own parts: row links with a 24 px target, the filter bar, panel notes, the
-   figure grids and the payload box. In the site layer (app.css). */
 @layer site {
   .fh-row-link {
     display: inline-block;

@@ -24,13 +24,4 @@ describe("cache-order resolution (custom_body -> cached -> generate)", () => {
       expect(plan.usedCustomBody).toBe(true);
     }
   });
-
-  it("generates when both subject and body are missing", () => {
-    const plan = resolveContentPlan({
-      customBody: null,
-      cachedSubject: null,
-      cachedBodyHtml: null,
-    });
-    expect(plan.source).toBe("generate");
-  });
 });

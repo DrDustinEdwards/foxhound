@@ -11,6 +11,7 @@ vi.mock("~/db", async (importOriginal) => ({
 
 const route = await import("~/routes/app/disputes/index");
 const { createInMemoryDb } = await import("./helpers/inmemory-db");
+const { addAccount } = await import("./helpers/seed");
 
 const NOW = Date.parse("2026-10-15T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -50,9 +51,7 @@ describe("the loader", () => {
     sqlite = made.sqlite;
     harness.db = made.db;
     env = {} as Env;
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-      .run(ACCOUNT);
+    addAccount(sqlite, { id: ACCOUNT });
   });
 
   const load = () =>
@@ -143,25 +142,19 @@ describe("the loader", () => {
   });
 
   it("owes the fees still pending or invoiced, and none already paid, void or credited", async () => {
-    // Pending: a billable win with no fee line yet, at the fee the next run bills.
-    wonBilled("pending", ACCOUNT, 1_500);
-    // Invoiced and not yet paid: owed.
+    wonBilled("pending", ACCOUNT, 1_500); // no fee line yet
     wonBilled("invoiced", ACCOUNT, 700, "eur");
     invoice("inv_open", ACCOUNT, "finalized", "eur");
     feeLine("li_open", "inv_open", ACCOUNT, "invoiced", 700, "eur");
-    // A charge that failed is still owed: the retry sweep still chases it.
-    wonBilled("failed", ACCOUNT, 300);
+    wonBilled("failed", ACCOUNT, 300); // still chased by the retry sweep
     invoice("inv_failed", ACCOUNT, "payment_failed");
     feeLine("li_failed", "inv_failed", ACCOUNT, "failed", 300);
-    // Paid: drops off.
     wonBilled("paid", ACCOUNT, 900);
     invoice("inv_paid", ACCOUNT, "paid");
     feeLine("li_paid", "inv_paid", ACCOUNT, "paid", 900);
-    // Void: never going to be collected.
     wonBilled("void", ACCOUNT, 400);
     invoice("inv_void", ACCOUNT, "void");
     feeLine("li_void", "inv_void", ACCOUNT, "void", 400);
-    // Invoiced, then credited in full: nothing left owed.
     wonBilled("credited", ACCOUNT, 2_000);
     invoice("inv_cred", ACCOUNT, "finalized");
     feeLine("li_cred", "inv_cred", ACCOUNT, "credited", 2_000);

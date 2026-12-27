@@ -92,15 +92,9 @@ export const disputes = sqliteTable(
 );
 
 /**
- * The money Stripe moved for a dispute: each balance transaction on
- * dispute.balance_transactions, recorded from charge.dispute.funds_withdrawn,
- * charge.dispute.funds_reinstated and charge.dispute.updated. Keyed on the
- * Stripe dispute id rather than disputes.id because Stripe sends
- * funds_withdrawn alongside charge.dispute.created and either may be processed
- * first. fee_cents is Stripe's own dispute fee as debited (or returned, when
- * negative), never Foxhound's fee, which stays on disputes.resolved_fee_cents.
- * amount_cents and fee_cents are signed as Stripe signs them, in the balance
- * transaction's own currency.
+ * The money Stripe moved for a dispute, one row per balance transaction. Keyed on the Stripe dispute id, not
+ * disputes.id, because funds_withdrawn may be processed before the dispute is created. fee_cents is Stripe's own
+ * dispute fee, never Foxhound's (disputes.resolved_fee_cents). Signed as Stripe signs, in the transaction's currency.
  */
 export const disputeBalanceTransactions = sqliteTable(
   "dispute_balance_transactions",
@@ -170,7 +164,7 @@ export const disputeApprovals = sqliteTable(
   ],
 );
 
-/** One row per Stripe early fraud warning on a connected account. A card network sends one days or weeks before a fraud chargeback, and refunding the charge first avoids the dispute fee and keeps the dispute off the merchant's ratio. Written by the connected-account webhook (radar.early_fraud_warning.created and .updated) and by the merchant's Refund or Dismiss. Nothing here is billable: a refund is not a won dispute. */
+/** One Stripe early fraud warning: refunding the charge first avoids the dispute fee. Nothing here is billable: a refund is not a won dispute. */
 export const earlyFraudWarnings = sqliteTable(
   "early_fraud_warnings",
   {

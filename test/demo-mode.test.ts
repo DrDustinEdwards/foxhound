@@ -17,7 +17,6 @@ describe("demo cookie", () => {
     expect(hasDemoCookie(withCookie(`other=1; ${DEMO_SESSION_COOKIE}=1`))).toBe(true);
     expect(hasDemoCookie(withCookie("other=1"))).toBe(false);
     expect(hasDemoCookie(new Request("https://x/dashboard"))).toBe(false);
-    // A different value is not the demo marker.
     expect(hasDemoCookie(withCookie(`${DEMO_SESSION_COOKIE}=0`))).toBe(false);
   });
 });

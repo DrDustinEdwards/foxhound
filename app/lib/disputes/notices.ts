@@ -40,8 +40,7 @@ export function reminderKey(eventType: ReminderBucket["eventType"], disputeId: s
 }
 
 /**
- * The monthly billing run's day and hour, read from its cron expression ("0 4 1
- * * *") so the date in the won notice cannot drift from the run.
+ * Read from the cron expression so the won notice's date cannot drift from the run.
  */
 function monthlyRunAt(): { day: number; hour: number; minute: number } {
   const [minute, hour, day] = CRON_SCHEDULE_MONTHLY.split(" ").map((p) => Number(p));
@@ -49,10 +48,7 @@ function monthlyRunAt(): { day: number; hour: number; minute: number } {
 }
 
 /**
- * When a dispute fee is invoiced: the first monthly billing run at or after the
- * resolution. PRICING.md: "Billed at the next monthly run after resolution",
- * and the billable predicate takes every win resolved before the run
- * (billableDisputeRowConditions, resolved_at <= asOf).
+ * The first monthly run at or after resolution (PRICING.md; billableDisputeRowConditions takes resolved_at <= asOf).
  */
 export function nextDisputeBillingRun(resolvedAt: Date): Date {
   const { day, hour, minute } = monthlyRunAt();
@@ -183,7 +179,7 @@ export function autoSubmittedNotice(input: AutoSubmittedNoticeInput): NoticeMail
       title: "Dispute response submitted.",
       body: [
         `We submitted evidence to Stripe for the ${amount} dispute from ${input.customerLabel} (reason: ${titleCase(input.reason)}).`,
-        "What we included: transaction context, card verification (AVS, CVV, 3DS, Radar), prior charge history, subscription tenure where applicable, and recovery email engagement.",
+        "The dispute page shows the evidence we sent.",
         "The cardholder bank now has 60 to 75 days to decide. No action needed from you.",
       ],
       action: { label: "View submission", url: input.disputeUrl },
@@ -278,9 +274,7 @@ export function outcomeNotice(input: OutcomeNoticeInput): NoticeMail {
     };
   }
 
-  // A fee nobody will invoice is never announced: an exempt account, or a win
-  // whose cap could not be priced yet (resolved_fee_error), gets the win
-  // without a fee sentence rather than a number that is not owed.
+  // A fee nobody will invoice (exempt, or unpriced) is never announced.
   const body = [`${amount} stays in your account. Reason: ${reason}.`];
   if (input.feeCents != null) {
     const fee = formatMoney(input.feeCents, input.feeCurrency);

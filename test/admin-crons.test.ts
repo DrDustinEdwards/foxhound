@@ -88,12 +88,8 @@ describe("a failed run is linked from the Overview and shown on its cron", () =>
   function seed(now = NOW) {
     const { db, sqlite } = createInMemoryDb();
     // Oldest first, as runJobs appends them.
-    const run = (cronName: string, outcome: string, hoursAgo: number, reason = "") =>
-      sqlite
-        .prepare(
-          "insert into cron_run_log (name, started_at, finished_at, outcome, reason) values (?, ?, ?, ?, ?)",
-        )
-        .run(cronName, now - hoursAgo * HOUR - 1000, now - hoursAgo * HOUR, outcome, reason);
+    const run = (cronName: string, outcome: "ok" | "failed", hoursAgo: number, reason = "") =>
+      insertRun(sqlite, cronName, outcome, now - hoursAgo * HOUR, reason);
     run("weekly-digest", "failed", 30, "too old to count");
     run("weekly-digest", "failed", 5, "Email binding unavailable");
     run("weekly-digest", "ok", 1);
@@ -117,8 +113,7 @@ describe("a failed run is linked from the Overview and shown on its cron", () =>
   });
 
   it("the Overview counts the same run and links to that anchor", async () => {
-    // getPlatformOverview reads its 24-hour window from the real clock, so this
-    // seed is relative to it.
+    // getPlatformOverview reads its 24-hour window from the real clock.
     const now = Date.now();
     const overview = await getPlatformOverview(seed(now));
     expect(overview.cronHealth.failedLast24h).toBe(1);
@@ -132,7 +127,6 @@ describe("a failed run is linked from the Overview and shown on its cron", () =>
 
 const ACTOR = "admin@foxhoundapp.com";
 
-/** The two context keys the action reads, and nothing else. */
 const fakeContext = {
   get(key: unknown) {
     if (key === cloudflareContext) return { env: {} as Env, ctx: {} as ExecutionContext };

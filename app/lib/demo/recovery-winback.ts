@@ -50,13 +50,8 @@ export function buildWinback(
     const canceledAt = c.churnedAt!;
     const planned = planWinbackSteps({ winBackSequenceId: seqId, accountId, canceledAt });
     const seed = `${c.stripeCustomerId}:wb`;
-    // Reactivation only rolls for a candidate whose full schedule COULD have
-    // already run its course; a customer who churned within the schedule's own
-    // span always reads as a genuinely in-flight "active" sequence, never a
-    // coin-flip win. Without this gate, the demo could show zero active
-    // win-backs on a given day purely by chance, even with a currently-
-    // churning customer in the pool (the surface Recovery's overview card
-    // points to would then look empty despite the feature working).
+    // Only a candidate past the full schedule rolls for reactivation, so a recent churn always reads as an active
+    // sequence and the demo never shows zero by chance.
     const scheduleSpanDays = WIN_BACK_SCHEDULE[WIN_BACK_SCHEDULE.length - 1].offsetHours / 24;
     const willReactivate =
       daysAgoChurned >= scheduleSpanDays && seededInt(`${seed}:react`, 3) === 0;
@@ -153,7 +148,7 @@ export function buildExpiringCardAlerts(
   now: Date,
 ): ExpiringCardAlertInsert[] {
   const { accountId, idPrefix: p } = biz;
-  // A free (Hobby) customer has no card on file to expire.
+  // A Hobby customer has no card on file.
   const pool = customers
     .filter((c) => c.scripted === null && c.status === "active" && c.tier !== "hobby")
     .slice(0, EXPIRING_ALERT_COUNT);

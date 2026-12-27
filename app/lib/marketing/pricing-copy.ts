@@ -9,8 +9,7 @@ import { DECLINE_CATEGORY_COUNT, RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/
 import type { ProductKey } from "./products";
 import { HUB_COPY } from "./products-hub";
 
-// /pricing's card, FAQ and meta copy, out of the route so tests can import it. Every number is read from the engine
-// constants, never typed (the Recovery bullet reads DECLINE_CATEGORY_COUNT, as the card description does).
+// /pricing's copy, out of the route so tests can import it. Numbers are read from the engine constants.
 
 export interface PricingCard {
   id: ProductKey;
@@ -21,8 +20,7 @@ export interface PricingCard {
   features: string[];
 }
 
-// Audit first: the free, no-signup entry point.
-/** Intelligence is free on every account, in the words every page uses (here, the home page and /product/intelligence). */
+/** The same words on every page that says it. */
 export const INTELLIGENCE_FREE_SENTENCE =
   "Intelligence is free for every Foxhound account. There is nothing to subscribe to.";
 
@@ -78,8 +76,7 @@ export const PRICING_CARDS: PricingCard[] = [
       "MRR, movements, churn, and cohorts",
       "Churn risk and alerts",
       "A nightly summary in plain English",
-      // No bullet says health signals feed Recovery or Disputes: retries and emails follow the decline category alone, dispute
-      // triage reads no health signal, and the one timing Intelligence changes, win-back step 1, is a delay (winback-copy.ts).
+      // Health signals feed neither Recovery nor Disputes, so no bullet says they do.
       "Free on every account",
     ],
   },

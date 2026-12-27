@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DISPUTE_FEE_CAP_CENTS } from "~/lib/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // The $500 dispute fee cap is converted to the dispute's currency at resolution; a quote that cannot
 // be fetched fails closed (fee unsnapshotted, error recorded), never the flat cap.
@@ -31,7 +32,7 @@ vi.mock("~/lib/stripe/client", () => ({
     rawRequest: async (method: string, path: string, params: Record<string, unknown>) => {
       harness.rawRequests.push({ method, path, params });
       if (harness.failQuote) throw new Error("stripe unavailable");
-      // Stripe's shape: rates keyed by the source currency.
+      // Stripe keys rates by the source currency.
       const to = String(params.to_currency);
       const from = String(params["from_currencies[0]"]);
       if (harness.omitRate) return { id: "fxq_1", rates: {} };
@@ -43,10 +44,6 @@ vi.mock("~/lib/stripe/client", () => ({
   },
 }));
 
-vi.mock("~/lib/money/execute", async () => ({
-  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db),
-}));
-
 vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test" }));
 
 const { resolveDisputeCap } = await import("~/lib/billing/dispute-cap");
@@ -54,9 +51,9 @@ const { buildDisputeResolutionBatch } = await import("~/lib/webhooks/dispute-bat
 const schema = await import("~/db/schema");
 
 async function seed(currency: string, amountCents: number) {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-  await db.insert(schema.accounts).values({ id: ACCOUNT, name: "FX Co", createdAt: RESOLVED_AT });
+  addAccount(sqlite, { id: ACCOUNT });
   await db.insert(schema.disputes).values({
     id: DISPUTE,
     accountId: ACCOUNT,
@@ -127,7 +124,6 @@ describe("a USD dispute is unchanged and asks Stripe nothing", () => {
     expect(row.resolvedFeeRate).toBeNull();
     expect(row.resolvedFeeQuoteId).toBeNull();
     expect(row.resolvedFeeError).toBeNull();
-    // A USD dispute must not depend on an external call to resolve at all.
     expect(harness.rawRequests).toHaveLength(0);
   });
 });
@@ -160,14 +156,11 @@ describe("fail closed when the quote cannot be had", () => {
     const db = await seed("gbp", 1_000_000);
     const row = await resolveWon(db, "gbp", 1_000_000);
 
-    // Resolved as a dispute, unpriced for billing.
     expect(row.state).toBe("resolved_won");
     expect(row.resolvedFeeCents).toBeNull();
     expect(row.resolvedFeeCurrency).toBeNull();
     expect(row.resolvedFeeRate).toBeNull();
     expect(row.resolvedFeeError).toContain("fx quote for usd->gbp failed");
-    // Never the flat cap.
-    expect(row.resolvedFeeCents).not.toBe(DISPUTE_FEE_CAP_CENTS);
   });
 
   it.each([

@@ -14,17 +14,12 @@ import { EMAIL_COVERED } from "~/lib/recovery/step-state";
 
 import { type DueTogetherKey, dueTogetherCondition, stepPendingCondition } from "./due-steps";
 
-// ONE EMAIL FOR EVERYTHING DUE. A customer who owes one merchant several invoices gets one email that lists them all,
-// not a sequence for each. Whichever payment's email comes due first carries the others: they are named under its link,
-// and each one's own next email, when it was due within COVER_WINDOW_MS, is recorded as covered by this one instead of
-// being sent. Every payment keeps its own steps: a covered or listed row names the email that carried it
-// (recovery_steps.sent_with_step_id), and an open or click of that email is stamped on all of them (engagement/record.ts).
-//   - Not grouped: a one-time payment (nothing is owed for it, and they already wait their turn), and a payment whose
-//     authorization the customer revoked, which gets one note and no reminder.
-//   - Nor a payment waiting on the merchant's overdue Foxhound bill (billing/overdue.ts).
-//   - A merchant's own edited email is never covered: it is sent on its day, and its payment is listed until then.
+// One email for everything a customer owes a merchant. The email that comes due first lists the others, and each one's
+// own next email, if due within COVER_WINDOW_MS, is recorded as covered instead of sent. Covered and listed rows name
+// the carrier (recovery_steps.sent_with_step_id), and its opens and clicks are stamped on all of them.
+// Not grouped: one-time payments, revoked authorizations (one note, no reminder) and payments stopped by the
+// merchant's overdue Foxhound bill. A merchant's edited email is never covered.
 
-/** How far ahead a payment's own next email can be and still be replaced by the one that lists it. */
 const COVER_WINDOW_MS = 3 * DAY_MS;
 
 export interface AlsoDuePayment {
@@ -33,11 +28,11 @@ export interface AlsoDuePayment {
   amountCents: number;
   currency: string;
   purchase: string | null;
-  /** The payment's own next email that this one replaces, or null when none is near enough. */
+  /** Null when none is near enough. */
   coversStepId: string | null;
 }
 
-/** The customer's other open payments, oldest first, each with the step this email replaces. */
+/** Oldest first. */
 export async function loadAlsoDue(
   env: Env,
   payment: { accountId: string; failedPaymentId: string; customerEmail: string },
@@ -104,15 +99,14 @@ export async function loadAlsoDue(
   });
 }
 
-/** One line of the list. `payUrl` is set when the email's own link does not settle this payment. */
+/** `payUrl` is set when the email's own link does not settle this payment. */
 export interface AlsoDueLine extends AlsoDuePayment {
   payUrl: string | null;
 }
 
 /**
- * The body with the other payments named under its link, whoever wrote the body: the generator, the template or the
- * merchant. The amounts are ours, so no model or stored copy can get them wrong. The total is said only when every
- * amount is in one currency.
+ * Lists the other payments under the body's link, whoever wrote the body. The amounts are ours, so no model or stored
+ * copy can get them wrong. A total only when all are in one currency.
  */
 export function withAlsoDue(
   bodyHtml: string,
@@ -145,8 +139,8 @@ export function withAlsoDue(
 }
 
 /**
- * The records of the payments an email carried, to commit in one batch with, and before, that email's own step: the
- * covering updates land only while the email's step has not been recorded, so a second run of it covers nothing more.
+ * Commit in one batch with, and before, the email's own step: covering updates land only while that step is unrecorded,
+ * so a second run covers nothing more.
  */
 export function buildCarriedRecords(
   db: Db,
@@ -177,7 +171,7 @@ export function buildCarriedRecords(
       : db
           .insert(recoverySteps)
           .values({
-            // One per email and payment, however often the email's step is recorded.
+            // One per email and payment, however often the step is recorded.
             id: `listed:${email.stepId}:${other.failedPaymentId}`,
             accountId: email.accountId,
             failedPaymentId: other.failedPaymentId,

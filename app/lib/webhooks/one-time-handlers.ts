@@ -1,5 +1,4 @@
-// One-time payment intents of the connected-account webhook: a payment with no invoice behind it failing, going
-// through, or being canceled. Dispatched from process.ts.
+// One-time payments (no invoice behind them) failing, going through, or being canceled.
 
 import { eq } from "drizzle-orm";
 
@@ -43,15 +42,14 @@ import { findSettlingPayment, readOneTimeFailure, readOneTimePayment } from "./o
 import { bestDecline, intakeIdentity, stopRecovery } from "./recovery-handlers";
 import { recordRecovery, recordSettlement } from "./recovery-write";
 
-/** How old a one-time failure can be when Foxhound first sees it and still be emailed about. */
+/** How old a failure can be when first seen and still be emailed about. */
 const ONE_TIME_FRESH_MS = ONE_TIME_MAX_AGE_DAYS * DAY_MS;
 
-/** An event that turned out not to be a one-time payment Foxhound holds is claimed WITHOUT its payload: these events
- *  arrive for every payment on the merchant's account, and a stranger's payment details are not kept for nothing. */
+/** Claimed WITHOUT its payload: these events arrive for every payment on the merchant's account, and a stranger's
+ *  payment details are not kept. */
 const notOurs = (ctx: WebhookContext, reason: string) =>
   claimOnly(ctx, reason, { keepPayload: false });
 
-/** The account's "Email customers about failed one-time payments" switch. */
 async function oneTimeEmailsEnabled(env: Env, accountId: string): Promise<boolean> {
   const [row] = await getDb(env)
     .select({ enabled: accounts.oneTimeEmailsEnabled })
@@ -61,16 +59,13 @@ async function oneTimeEmailsEnabled(env: Env, accountId: string): Promise<boolea
   return row?.enabled ?? true;
 }
 
-/** Why a failed payment with an address gets no emails: an attempt Stripe blocked, or a decline that reads as fraud.
- *  Neither is a customer who meant to pay and could not, and the address on it need not be the payer's own. */
+/** A blocked attempt or a fraud decline is no customer who meant to pay, and the address may not be the payer's. */
 function refusedReason(blocked: boolean, declineCategory: string): string | undefined {
   if (blocked) return EMAIL_SKIPPED_BLOCKED;
   return declineCategory === "fraud" ? EMAIL_SKIPPED_FRAUD_DECLINE : undefined;
 }
 
-// payment_intent.payment_failed. ONE ROW PER PAYMENTINTENT, EVER: a customer who tries a second card on the same
-// payment, at the checkout or later from Foxhound's own page, fails the same PaymentIntent again, and that is the
-// same debt, not a new one.
+// ONE ROW PER PAYMENTINTENT, EVER: a second card on the same payment fails the same PaymentIntent, the same debt.
 export async function handleOneTimeFailed(
   ctx: WebhookContext,
   intent: IntentOf<"one_time_failed">,
@@ -86,9 +81,8 @@ export async function handleOneTimeFailed(
   }
   const email = failure.email ?? "";
   const decline = bestDecline(intent.declineCode, failure.decline);
-  // Recorded either way, so the merchant sees it. No sequence runs with nobody to write to, with the emails
-  // switched off, or for a failure that is already old when Foxhound first hears of it (the 30 days of history
-  // read when an account is linked): a customer is not written to about a purchase they gave up weeks ago.
+  // Recorded either way, so the merchant sees it. A failure already old when first heard of (the history read at link
+  // time) is not emailed about.
   const failedAt = stripeDate(event.created);
   const stale = receivedAt.getTime() - failedAt.getTime() > ONE_TIME_FRESH_MS;
   const silent = email === "" || stale || !(await oneTimeEmailsEnabled(env, accountId));
@@ -99,8 +93,8 @@ export async function handleOneTimeFailed(
       ((await readOverdueInvoice(getDb(env), accountId, failedAt))
         ? EMAIL_SKIPPED_BILL_OVERDUE
         : undefined));
-  // Paid another way already, read from Stripe because that payment's event may have come first (and matched
-  // nothing) or never come. Throws on a Stripe failure, so the event is redelivered.
+  // Paid another way already? Read from Stripe, because that payment's event may have come first or never come.
+  // Throws on a Stripe failure, so the event is redelivered.
   const settled =
     silent || notEmailed
       ? null
@@ -144,7 +138,7 @@ export async function handleOneTimeFailed(
   return writeOutcome(applied);
 }
 
-/** The paying charge's fee for a payment already known to be ours. Best effort: the recovery never waits on it. */
+/** Best effort: the recovery never waits on it. */
 async function chargeFeeOrNull(
   env: Env,
   connectionId: string,
@@ -158,11 +152,9 @@ async function chargeFeeOrNull(
   }
 }
 
-// payment_intent.succeeded, sent for EVERY payment on the account. It recovers a failed one-time payment in two
-// cases: it is the PaymentIntent that failed, or it is the same customer paying the same amount another way (a new
-// checkout, a new attempt on the merchant's site). The second is what stops Foxhound asking for money the customer
-// has already paid. Whether a fee is owed is attribution's question, as for an invoice: a customer who never
-// touched a Foxhound email is a free recovery.
+// payment_intent.succeeded arrives for EVERY payment. It recovers a failure when it is the PaymentIntent that failed,
+// or the same customer paying the same amount another way, which stops Foxhound asking for money already paid.
+// Whether a fee is owed is attribution's question.
 export async function handleOneTimePaid(
   ctx: WebhookContext,
   intent: IntentOf<"one_time_paid">,
@@ -188,8 +180,7 @@ export async function handleOneTimePaid(
     paidAt: recoveredAt,
   });
   if (candidates.length === 0) return notOurs(ctx, "no_failed_payment");
-  // Throws on a Stripe failure, so the event is redelivered: claiming it unread could leave a paid customer in an
-  // email sequence.
+  // Throws on a Stripe failure: claiming it unread could leave a paid customer in an email sequence.
   const payment = await readOneTimePayment(env, connectionId, intent.paymentIntentId);
   if (payment.paysInvoice) return notOurs(ctx, "invoice_payment");
   const failedPaymentId = pickSamePurchase(candidates, {
@@ -205,10 +196,8 @@ export async function handleOneTimePaid(
   });
 }
 
-// payment_intent.canceled: the merchant (or their integration) gave the payment up, so a live recovery for it stops,
-// or one waiting its turn never starts.
-// Only for a payment made outside Checkout. A Checkout Session cancels its PaymentIntent when it expires, a day
-// after the customer left, and that customer can still be sent back to buy.
+// The merchant gave the payment up, so a live or waiting recovery stops. Only outside Checkout: a session cancels its
+// PaymentIntent when it expires, and that customer can still be sent back to buy.
 export async function handleOneTimeCanceled(
   ctx: WebhookContext,
   intent: IntentOf<"one_time_canceled">,

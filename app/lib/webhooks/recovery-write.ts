@@ -1,5 +1,4 @@
-// The one writer of a recovery: an invoice's payment, a one-time payment's, and a one-time payment found paid on
-// Stripe with no event to claim. Apart from recovery-handlers.ts so the recovery tick can reach it too.
+// The one writer of a recovery. Apart from recovery-handlers.ts so the recovery tick can reach it too.
 
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { sendRecoveryNotification } from "~/lib/recovery/merchant-notification.server";
@@ -9,24 +8,20 @@ import { buildRecoverBatch } from "./batches";
 import { type WebhookContext, type WebhookOutcome, writeOutcome } from "./handler-context";
 import { resolveRecoveryAttribution } from "./lookups";
 
-/** A webhook's context, or the same without a claim when no event reported the payment. */
+/** No claim when no event reported the payment. */
 type RecoveryWriteContext = Pick<WebhookContext, "env" | "accountId" | "idempotencyKey"> &
   Partial<Pick<WebhookContext, "claim">>;
 
-/** The payment that recovered a failed one. */
 export interface PaidPayment {
   amountPaidCents: number;
   currency: string;
   recoveredAt: Date;
   chargeFee: RecoveredChargeFee | null;
-  /** A one-time payment paid by a different PaymentIntent than the one that failed: that PaymentIntent's id. */
+  /** A DIFFERENT PaymentIntent than the one that failed. */
   paidByPaymentIntentId?: string;
 }
 
-/**
- * Record a failed payment as recovered: attribution from its steps as of the moment the customer paid, the money
- * write, then the merchant's notification. Shared by an invoice's payment and a one-time payment's.
- */
+/** Attribution is taken as of the moment the customer paid. */
 export async function recordRecovery(
   ctx: RecoveryWriteContext,
   paid: PaidPayment & { failedPaymentId: string },
@@ -57,15 +52,13 @@ export async function recordRecovery(
         paidByPaymentIntentId: paid.paidByPaymentIntentId,
       }),
   });
-  // THE MERCHANT NOTIFICATION, after the money write has committed and changing nothing about it.
   if (applied) {
     await sendRecoveryNotification(env, { accountId, failedPaymentId });
   }
   return writeOutcome(applied);
 }
 
-/** Record a one-time payment found paid on Stripe, with no event of its own to claim. Keyed on the payment, so it
- *  lands once however often it is found. */
+/** Keyed on the payment, so it lands once however often it is found. */
 export function recordSettlement(
   env: Env,
   row: { accountId: string; failedPaymentId: string },

@@ -3,8 +3,8 @@ import { lineChart } from "enarratio/lite/line";
 import { formatShortMonth } from "~/lib/dates";
 import type { ChartFit } from "capsomer/react/chart-frame";
 
-// Pure churn-surface helpers, separate from views.server.ts because the churn route's component needs them and a
-// value import from a *.server.ts module in a component fails the client build (types are erased, values are not).
+// Pure churn helpers, apart from views.server.ts: a component's value import from a *.server.ts module fails the
+// client build.
 
 export interface ChurnRatePointLike {
   at: Date;
@@ -31,9 +31,7 @@ function seriesSentence(
   return `${name} churn went from ${at(first)} to ${at(last)}`;
 }
 
-/** The churn-rate chart's text alternative: the window and, per series, its first and last rate with the month of
- *  each (a series can start or end on a gap). Computed from the same points the chart draws; a month with no rate
- *  is a gap, never a zero. */
+/** The chart's text alternative, from the same points it draws; a month with no rate is a gap, never a zero. */
 export function churnRateAlt(points: readonly ChurnRatePointLike[]): string {
   if (points.length === 0) return "Monthly churn rate: no snapshots yet.";
   const start = formatShortMonth(points[0].at);
@@ -73,7 +71,7 @@ export function drawChurnRate(
     y: "rate",
     series: "series",
     seriesDomain: ["Involuntary", "Voluntary"],
-    // Involuntary on the error color, Voluntary on tertiary text. Enarratio has no per-series dash.
+    // Enarratio has no per-series dash.
     colors: { Involuntary: "var(--crit)", Voluntary: "var(--dim)" },
     xLabel: null,
     // Enarratio has no tick format, so ticks read as plain numbers under an axis label naming the unit.
