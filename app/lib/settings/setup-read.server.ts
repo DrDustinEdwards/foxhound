@@ -1,12 +1,15 @@
-import { and, asc, gte, isNotNull } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, min } from "drizzle-orm";
 
-import { disputes, type Db } from "~/db";
+import { type Db, disputes, failedPayments, recoverySteps } from "~/db";
 import { listAuditRuns } from "~/lib/audit/persist.server";
 import { toStoredAuditRun } from "~/lib/audit/render";
 import { runAuditNow } from "~/lib/audit/run-now.server";
+import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
+import { stepPendingCondition } from "~/lib/cron/due-steps";
 import { openDisputesWhere } from "~/lib/dashboard/console.server";
 import { isIpWithinRateLimit } from "~/lib/http/rate-limit";
 import { RATE_LIMIT_AUDIT } from "~/lib/http/rate-limit-buckets";
+import { isEmailStep, isRetryStep } from "~/lib/recovery/schedule";
 import { readHistory } from "~/lib/webhooks/missed-events.server";
 import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 
@@ -41,6 +44,27 @@ export async function nextEvidenceDeadline(db: Db, accountId: string, now: Date)
     .orderBy(asc(disputes.evidenceDeadline))
     .limit(1);
   return next?.at ?? null;
+}
+
+/** When the account's next email and next card retry run; a time already past runs within minutes. */
+export async function nextRuns(db: Db, accountId: string) {
+  const pending = await db
+    .select({ stepType: recoverySteps.stepType, at: min(recoverySteps.scheduledAt) })
+    .from(recoverySteps)
+    .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
+    .where(
+      and(
+        eq(recoverySteps.accountId, accountId),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+        isNull(failedPayments.deletedAt),
+        stepPendingCondition(),
+      ),
+    )
+    .groupBy(recoverySteps.stepType)
+    .orderBy(asc(min(recoverySteps.scheduledAt)));
+  const first = (matches: (stepType: string) => boolean) =>
+    pending.find((s) => matches(s.stepType))?.at ?? null;
+  return { emailAt: first(isEmailStep), retryAt: first(isRetryStep) };
 }
 
 export type SetupRead = { done: true; check: StartCheck } | { done: false; failed?: string };

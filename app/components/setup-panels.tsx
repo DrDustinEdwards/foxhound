@@ -4,7 +4,7 @@ import { TextField } from "capsomer/react/field";
 import { Link } from "capsomer/react/link";
 import { Panel } from "capsomer/react/panel";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
-import { formatDate } from "capsomer/behavior/time";
+import { formatDate, until } from "capsomer/behavior/time";
 import { markup } from "capsomer/behavior/trusted-html";
 import { useState } from "react";
 import { Form } from "react-router";
@@ -17,7 +17,7 @@ import "capsomer/stat-tile.css";
 
 import { Lines } from "~/components/audit/section-parts";
 import { failedPaymentTotals, formatTotals, SCOPE_UNREAD } from "~/lib/audit/render";
-import { RECOVERY_MAX_AGE_DAYS } from "~/lib/constants";
+import { MINUTE_MS, RECOVERY_MAX_AGE_DAYS } from "~/lib/constants";
 import { formatAmounts } from "~/lib/money/totals";
 import { buildTemplateEmail, type TemplateEmailInput } from "~/lib/recovery/email-template";
 import { REPLY_TO_EMAIL_MAX_LENGTH } from "~/lib/settings/reply-to";
@@ -104,8 +104,8 @@ export function WhatWeFound({
             />
           </StatTiles>
           <p className="fh-mt-4 fh-small fh-quiet">
-            From your last {audit.lookbackDays} days in Stripe. Foxhound starts on the ones from the
-            last {RECOVERY_MAX_AGE_DAYS} days.{" "}
+            From your last {audit.lookbackDays} days in Stripe. Foxhound does not start on payments
+            that failed more than {RECOVERY_MAX_AGE_DAYS} days ago.{" "}
             <Link to={`/audit/results/${audit.id}`}>See the full audit</Link>
           </p>
         </>
@@ -258,9 +258,32 @@ const localTime = (at: Date) =>
     zoneName: true,
   });
 
-/** When something first runs: the engine runs every five minutes, so a time already here is minutes away. */
-const firstRun = (at: Date, from: Date) =>
-  at.getTime() - from.getTime() < 60_000 ? "within minutes" : (localTime(at) ?? "");
+/** The first email and first card retry, soonest first. The engine runs every five minutes, so one already due is
+ *  minutes away. */
+export function FirstRuns({
+  emailAt,
+  retryAt,
+  from,
+  label,
+}: {
+  emailAt: Date | null;
+  retryAt: Date | null;
+  from: Date;
+  label: "First" | "Next";
+}) {
+  const runs = [
+    { what: "email", at: emailAt },
+    { what: "card retry", at: retryAt },
+  ]
+    .flatMap(({ what, at }) => (at ? [{ what, ms: at.getTime() }] : []))
+    .sort((a, b) => a.ms - b.ms);
+  return runs.map(({ what, ms }) => (
+    <li key={what}>
+      {label} {what}{" "}
+      {ms - from.getTime() < MINUTE_MS ? "within minutes" : until(ms, from.getTime())}
+    </li>
+  ));
+}
 
 export function WhatWillStart({ check }: { check: StartCheck }) {
   const { starting, left } = check;
@@ -276,22 +299,25 @@ export function WhatWillStart({ check }: { check: StartCheck }) {
           <p className="fh-title fh-medium fh-text">
             {payments(starting.count)}, {formatAmounts(starting.totals)}
           </p>
+          <p className="fh-mt-4 fh-small fh-medium fh-text">Once you start</p>
           <ul className="fh-mt-2 fh-small fh-soft">
-            {check.firstRetryAt ? (
-              <li>First card retry: {firstRun(check.firstRetryAt, check.checkedAt)}</li>
-            ) : null}
-            {check.firstEmailAt ? (
-              <li>First email: {firstRun(check.firstEmailAt, check.checkedAt)}</li>
-            ) : null}
+            <FirstRuns
+              label="First"
+              emailAt={check.firstEmailAt}
+              retryAt={check.firstRetryAt}
+              from={check.checkedAt}
+            />
             {starting.emailOnly > 0 ? (
-              <li>{payments(starting.emailOnly)} by email only, because a retry cannot help</li>
+              <li>
+                {payments(starting.emailOnly)} by email only, because only the customer can fix it
+              </li>
             ) : null}
           </ul>
         </>
       )}
       {left.length > 0 ? (
         <>
-          <p className="fh-mt-5 fh-small fh-medium fh-text">Not started</p>
+          <p className="fh-mt-5 fh-small fh-medium fh-text">Left out</p>
           <ul className="fh-mt-2 fh-small fh-soft">
             {left.map((g) => (
               <li key={g.reason}>
@@ -303,5 +329,29 @@ export function WhatWillStart({ check }: { check: StartCheck }) {
       ) : null}
       <p className="fh-mt-4 fh-tiny fh-quiet">Checked in Stripe {localTime(check.checkedAt)}.</p>
     </>
+  );
+}
+
+/** What else the switch starts, and the dispute work it leaves alone. */
+export function WhatElse({ saved }: { saved: SetupData }) {
+  const also = [
+    ...(saved.expiringCardEmails ? ["customers whose card is about to expire"] : []),
+    ...(saved.winbackEmails ? ["customers who cancel, with an offer to restart"] : []),
+  ];
+  return (
+    <div className="fh-mt-5 cap-stack fh-small fh-soft" data-gap="2">
+      {also.length > 0 ? (
+        <p>
+          Foxhound also emails {also.join(" and ")}.{" "}
+          <Link to="/settings/email">Change this in Settings</Link>
+        </p>
+      ) : null}
+      {(saved.audit?.disputes?.open.count ?? 0) > 0 ? (
+        <p>
+          This button does not answer disputes.{" "}
+          <Link to="/disputes/dashboard">See your disputes</Link>
+        </p>
+      ) : null}
+    </div>
   );
 }

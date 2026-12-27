@@ -18,6 +18,7 @@ import { addressBlocked } from "~/lib/email/suppression";
 import { recoveryFooterNote, type EmailNotice } from "~/lib/email/templates";
 import { type CurrencyAmount, formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
 import { SETUP_PATH } from "~/lib/nav/paths";
+import { readHistory } from "~/lib/webhooks/missed-events.server";
 
 // THE MERCHANT'S SETUP MAIL: one after connecting Stripe, saying what was found and whether recovery is on, then one
 // reminder after 2 days and one after 7 while recovery has never been on. Each goes out once per account and only inside
@@ -99,6 +100,8 @@ async function dueAccounts(db: Db, notice: (typeof NOTICES)[number], now: Date) 
       id: accounts.id,
       to: accounts.notificationEmail,
       recoveryOn: accounts.liveSendsEnabled,
+      stripeUserId: stripeConnections.stripeUserId,
+      historyReadAt: stripeConnections.historyReadAt,
     })
     .from(accounts)
     .innerJoin(stripeConnections, eq(stripeConnections.accountId, accounts.id))
@@ -108,8 +111,6 @@ async function dueAccounts(db: Db, notice: (typeof NOTICES)[number], now: Date) 
         isNull(stripeConnections.disconnectedAt),
         lte(stripeConnections.connectedAt, new Date(now.getTime() - notice.fromMs)),
         gt(stripeConnections.connectedAt, new Date(now.getTime() - notice.toMs)),
-        // What was found is only known once the history is in.
-        isNotNull(stripeConnections.historyReadAt),
         notice.kind === "connected"
           ? undefined
           : and(eq(accounts.liveSendsEnabled, false), isNull(accounts.recoveryStartedAt)),
@@ -160,6 +161,14 @@ export async function runSetupNotices(
   const run = { sent: 0, failed: 0 };
   for (const notice of NOTICES) {
     for (const account of await dueAccounts(db, notice, now)) {
+      // What was found is only known once the account's history is in. /setup reads it; an account whose owner has not
+      // been there is read here, a part per run, and its mail waits for the last one.
+      if (
+        account.historyReadAt === null &&
+        (await readHistory(env, account.stripeUserId, true, now)) !== "done"
+      ) {
+        continue;
+      }
       const result = await processEmailJob(env, {
         accountId: account.id,
         to: account.to!,

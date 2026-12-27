@@ -12,6 +12,7 @@ import { Form, redirect, useNavigation } from "react-router";
 import { AuthCard, AuthFootnote, AuthHeading } from "~/components/auth-card";
 import { getBetterAuth } from "~/lib/auth";
 import { betterAuthClient, reauthHref } from "~/lib/auth/client.client";
+import { SETUP_PATH } from "~/lib/nav/paths";
 import { hasStartedRecovery, signedInLanding } from "~/lib/auth/landing.server";
 import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
 import { DEFAULT_NEXT_PATH } from "~/lib/auth/next-path";
@@ -72,7 +73,11 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
     <AuthCard>
       <AuthHeading
         title="Add a Passkey"
-        subtitle="Sign in next time without waiting for an email."
+        subtitle={
+          next === SETUP_PATH
+            ? "Recovery is on. A passkey lets you sign in next time without waiting for an email."
+            : "Sign in next time without waiting for an email."
+        }
       />
       <div className="fh-auth-form">
         <Button

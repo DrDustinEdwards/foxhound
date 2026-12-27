@@ -7,11 +7,16 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
+  history: [] as string[],
   sent: [] as { to: string; subject: string; text: string }[],
 }));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
+}));
+
+vi.mock("~/lib/webhooks/missed-events.server", () => ({
+  readHistory: async () => harness.history.shift() ?? "failed",
 }));
 
 const { runSetupNotices } = await import("~/lib/cron/setup-notices");
@@ -103,13 +108,23 @@ describe("the merchant's setup mail", () => {
     expect(harness.sent[0]!.text).toContain("Recovery is on.");
   });
 
-  it("sends nothing to a test account, one with no alert email, or one whose history is not read", async () => {
+  it("sends nothing to a test account, one with no alert email, or one Stripe will not let it read", async () => {
     sqlite.prepare("DELETE FROM stripe_connections").run();
     seed("test", { livemode: 0 });
     seed("silent", { email: null });
     seed("unread", { historyRead: false });
     await runFor60Days();
     expect(harness.sent).toEqual([]);
+  });
+
+  it("reads the history of an account whose owner never opened /setup, and mails once it is in", async () => {
+    sqlite.prepare("UPDATE stripe_connections SET history_read_at = NULL").run();
+    harness.history = ["more", "done"];
+    const at = new Date(CONNECTED + 2 * HOUR);
+    await runSetupNotices(env, at);
+    expect(harness.sent).toEqual([]);
+    await runSetupNotices(env, at);
+    expect(harness.sent).toHaveLength(1);
   });
 
   it("sends nothing to an account that connected before these mails existed", async () => {

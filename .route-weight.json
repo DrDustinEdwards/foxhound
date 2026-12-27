@@ -132,7 +132,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/setup": {
-      "budget_bytes": 224700,
+      "budget_bytes": 225000,
       "reason": "product console page inside the console's shell"
     },
     "routes/app/open": {

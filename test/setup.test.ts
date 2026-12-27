@@ -95,6 +95,16 @@ describe("the page", () => {
     expect(await state()).toBe("test");
   });
 
+  it("says when the next email and card retry run, once recovery is on", async () => {
+    sqlite.exec(
+      `UPDATE accounts SET live_sends_enabled = 1;
+       INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES ('p', 'acct_1', 'evt', 'in', 'cus', 'c@example.com', 4900, 'usd', 'soft', 'active', 1), ('q', 'acct_1', 'evt2', 'in2', 'cus', 'c@example.com', 4900, 'usd', 'soft', 'recovered', 1);
+       INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, step_number, scheduled_at) VALUES ('1', 'p', 'acct_1', 'email_day3', 2, 9000), ('2', 'p', 'acct_1', 'email_day1', 1, 5000), ('3', 'p', 'acct_1', 'retry_early', 1, 7000), ('4', 'q', 'acct_1', 'email_day1', 1, 100)`,
+    );
+    const page = (await loader({ context: context(), params: {} } as never)) as { next: unknown };
+    expect(page.next).toMatchObject({ emailAt: new Date(5000), retryAt: new Date(7000) });
+  });
+
   it("asks again while history is unread, and says so when Stripe cannot be read", async () => {
     harness.history = ["more", "failed"];
     const read = async () => ((await post({ intent: "read" })) as { data: unknown }).data;

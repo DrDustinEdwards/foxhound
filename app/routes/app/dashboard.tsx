@@ -17,7 +17,7 @@ import { RECOVERY_FEE_LABEL } from "~/lib/dashboard/recovery-dashboard";
 import { formatAmounts } from "~/lib/money/totals";
 import { recoveryRateStatusTone } from "~/lib/dashboard/recovery-rate";
 import { getMrrAnalytics, getRecoveryStats } from "~/lib/dashboard/stats.server";
-import { firstSnapshotSentence } from "~/lib/intelligence/dashboard";
+import { FIRST_SNAPSHOT_SENTENCE } from "~/lib/intelligence/dashboard";
 import { drawMrrTrend } from "~/lib/intelligence/dashboard-charts";
 import { isCohortRows } from "~/lib/intelligence/mrr";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
@@ -157,7 +157,7 @@ export default function Console({ loaderData }: Route.ComponentProps) {
                 a date; the others are told why none is coming. */}
             <Empty
               kind="nothing-yet"
-              title={mrrEmptySentence(consoleView.mrrSync, firstSnapshotSentence())}
+              title={mrrEmptySentence(consoleView.mrrSync, FIRST_SNAPSHOT_SENTENCE)}
             />
           </div>
         )}

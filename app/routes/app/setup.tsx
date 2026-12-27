@@ -1,6 +1,6 @@
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
-import { ButtonLink } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { Panel } from "capsomer/react/panel";
 import { useEffect } from "react";
 import { data, Form, redirect, useFetcher, useNavigation } from "react-router";
@@ -11,7 +11,9 @@ import "capsomer/panel.css";
 
 import { ConsolePage } from "~/components/console-page";
 import {
+  FirstRuns,
   type SetupData,
+  WhatElse,
   WhatCustomersSee,
   WhatWeFound,
   WhatWillStart,
@@ -29,6 +31,7 @@ import { SAVE_FAILED } from "~/lib/settings/save-failed";
 import {
   auditSinceConnecting,
   nextEvidenceDeadline,
+  nextRuns,
   readNextPart,
   type SetupRead,
 } from "~/lib/settings/setup-read.server";
@@ -61,6 +64,9 @@ export async function loader({ context }: Route.LoaderArgs) {
     senderName: connection.senderName ?? "",
     replyToEmail: connection.replyToEmail ?? "",
     notificationEmail: account?.notificationEmail ?? "",
+    expiringCardEmails: account?.expiringCardNotificationsEnabled ?? true,
+    winbackEmails: account?.winbackNotificationsEnabled ?? true,
+    next: recovery.off ? null : { ...(await nextRuns(db, accountId)), from: new Date() },
     state: !connection.livemode ? "test" : !recovery.off ? "on" : recovery.neverOn ? "new" : "off",
     historyRead: connection.historyReadAt !== null,
     audit,
@@ -152,6 +158,7 @@ function StartForm({
               : "Counting the payments that would start."}
           </p>
         )}
+        <WhatElse saved={saved} />
         <p className="fh-mt-5 fh-small fh-soft">
           Nothing to pay now. {RECOVERY_FEE_PERCENT}% of what Foxhound recovers, billed after you
           have held the money for {RECOVERY_MATURITY_DAYS} days.
@@ -175,7 +182,7 @@ function StartForm({
 }
 
 export default function Setup({ loaderData, actionData }: Route.ComponentProps) {
-  const { state, audit, evidenceDue, historyRead } = loaderData;
+  const { state, next, audit, evidenceDue, historyRead } = loaderData;
   const { check, failed, reading, readNext } = useSetupRead(
     state === "new" || !historyRead || !audit,
   );
@@ -192,8 +199,16 @@ export default function Setup({ loaderData, actionData }: Route.ComponentProps) 
               </ButtonLink>
             }
           >
-            Foxhound retries cards and emails customers when a payment fails.
+            Foxhound retries cards and emails customers when a payment fails. Turn it off in{" "}
+            <Link to="/settings/email">Settings</Link>.
           </Banner>
+        ) : null}
+        {state === "on" && next && (next.emailAt || next.retryAt) ? (
+          <Panel title="What Happens Next">
+            <ul className="fh-body fh-text">
+              <FirstRuns label="Next" {...next} />
+            </ul>
+          </Panel>
         ) : null}
         {state === "test" ? (
           <Banner tone="neutral" title="This is a test account">

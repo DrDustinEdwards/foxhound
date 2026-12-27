@@ -1,7 +1,6 @@
 import { describeSeries } from "capsomer/behavior/chart-frame";
 import { formatDate } from "capsomer/behavior/time";
-import { CRON_SCHEDULE_DAILY, DAY_MS } from "~/lib/constants";
-import { cronTimeText, parseCronSchedule } from "~/lib/admin/crons";
+import { DAY_MS } from "~/lib/constants";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 
@@ -18,13 +17,8 @@ export function monthLabel(yyyymm: string): string {
   return formatDate(Date.UTC(Number(y), Number(m) - 1, 1), { style: "monthYear" }) ?? "";
 }
 
-/** The first-snapshot sentence; the time is read from CRON_SCHEDULE_DAILY (when intelligence-sync runs), so a
- *  schedule change cannot leave it naming the wrong hour. */
-export function firstSnapshotSentence(): string {
-  const shape = parseCronSchedule(CRON_SCHEDULE_DAILY);
-  if (shape?.kind !== "daily") throw new Error(`not a daily schedule: ${CRON_SCHEDULE_DAILY}`);
-  return `The first snapshot runs tonight at ${cronTimeText(shape)}. Check back tomorrow.`;
-}
+/** The first snapshot is the nightly intelligence run (CRON_SCHEDULE_DAILY). */
+export const FIRST_SNAPSHOT_SENTENCE = "The first snapshot runs tonight. Check back tomorrow.";
 
 /** Every `stride`th item plus the last, keeping the newest day (NRR and churn charts). */
 export function sampleEveryNth<T>(items: readonly T[], stride = 7): T[] {

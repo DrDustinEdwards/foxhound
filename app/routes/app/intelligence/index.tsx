@@ -17,7 +17,7 @@ import { DEMO_READ_ONLY_MESSAGE } from "~/lib/demo/constants";
 import {
   GENERATE_REPORT_ERROR_STATUS,
   dayOverDayCents,
-  firstSnapshotSentence,
+  FIRST_SNAPSHOT_SENTENCE,
   monthLabel,
   narrativeErrorMessage,
   newMrrMonthToDateCents,
@@ -122,7 +122,7 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
         <div className="cap-panel">
           <div className="cap-panel-body fh-center">
             <p className="fh-body fh-medium fh-text">Syncing your MRR data</p>
-            <p className="fh-small fh-quiet">{firstSnapshotSentence()}</p>
+            <p className="fh-small fh-quiet">{FIRST_SNAPSHOT_SENTENCE}</p>
           </div>
         </div>
       ) : (
