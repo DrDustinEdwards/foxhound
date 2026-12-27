@@ -84,7 +84,13 @@ describe("Start recovering", () => {
 
 describe("the page", () => {
   const state = async () =>
-    ((await loader({ context: context(), params: {} } as never)) as { state: string }).state;
+    (
+      (await loader({
+        request: new Request("https://foxhoundapp.test/setup"),
+        context: context(),
+        params: {},
+      } as never)) as { state: string }
+    ).state;
 
   it("knows a new account from one that turned recovery off, one with it on, and a test account", async () => {
     expect(await state()).toBe("new");
@@ -102,7 +108,11 @@ describe("the page", () => {
        INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES ('p', 'acct_1', 'evt', 'in', 'cus', 'c@example.com', 4900, 'usd', 'soft', 'active', 1), ('q', 'acct_1', 'evt2', 'in2', 'cus', 'c@example.com', 4900, 'usd', 'soft', 'recovered', 1);
        INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, step_number, scheduled_at) VALUES ('1', 'p', 'acct_1', 'email_day3', 2, 9000), ('2', 'p', 'acct_1', 'email_day1', 1, 5000), ('3', 'p', 'acct_1', 'retry_early', 1, 7000), ('4', 'q', 'acct_1', 'email_day1', 1, 100)`,
     );
-    const page = (await loader({ context: context(), params: {} } as never)) as { next: unknown };
+    const page = (await loader({
+      request: new Request("https://foxhoundapp.test/setup"),
+      context: context(),
+      params: {},
+    } as never)) as { next: unknown };
     expect(page.next).toMatchObject({
       count: 1,
       totals: [{ currency: "usd", cents: 4900 }],
@@ -113,7 +123,11 @@ describe("the page", () => {
 
   it("leaves the console without recovery figures until recovery has been on", async () => {
     const consolePage = async () =>
-      (await dashboard.loader({ context: context(), params: {} } as never)) as {
+      (await dashboard.loader({
+        request: new Request("https://foxhoundapp.test/setup"),
+        context: context(),
+        params: {},
+      } as never)) as {
         neverOn: boolean;
         recoveryOff: boolean;
       };

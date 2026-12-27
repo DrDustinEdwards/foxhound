@@ -3,8 +3,7 @@ import {
   RECOVERY_FEE_PERCENT,
   DISPUTE_FEE_CAP_LABEL,
 } from "~/lib/billing/page";
-import { INVOICE_DAYS_UNTIL_DUE, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
-import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { INVOICE_DAYS_UNTIL_DUE, RECOVERY_MATURITY_DAYS, SUPPORT_EMAIL } from "~/lib/constants";
 import type { LegalSection } from "capsomer/react/legal-doc";
 
 export const TERMS_USE: LegalSection[] = [

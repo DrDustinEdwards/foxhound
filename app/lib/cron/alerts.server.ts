@@ -22,6 +22,7 @@ import {
   CRON_SCHEDULE_RECOVERY_TICK,
   CRON_SCHEDULE_WEEKLY,
   DAY_MS,
+  SUPPORT_EMAIL,
 } from "~/lib/constants";
 import { sendRenderedTransactionalEmail, sendTransactionalEmail } from "~/lib/email/send";
 import {
@@ -31,7 +32,6 @@ import {
   type EmailAlert,
 } from "~/lib/email/templates";
 import type { Rendered } from "capsomer/email";
-import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 
 /**
  * Cron alerting: a failing, stale or never-run job mails the support inbox, once per job and kind per day.

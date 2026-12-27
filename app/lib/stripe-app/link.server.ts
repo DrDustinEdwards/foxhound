@@ -1,9 +1,12 @@
-// LINKING A STRIPE APP INSTALL TO A FOXHOUND ACCOUNT, in two halves. /stripe-app/installed records the signed-in
-// person's claim with the install's tokens (requestLink). Nothing is attached until the app confirms it with a call
-// signed for that Stripe account (confirmLink), carrying the one-time code only that person can get at
-// /stripe-app/authorize (docs.stripe.com/stripe-apps/pkce-oauth-flow) and its PKCE verifier. A live install joins the
-// person's active account, which they must own and which must not be a test account. A test-mode or sandbox install
-// gets its own billing-exempt account with the recovery switch off, so test data never sits beside a live merchant's.
+// LINKING A STRIPE APP INSTALL TO A FOXHOUND ACCOUNT. An install the signed-in person started on /connect, in the same
+// browser, for the same account, is attached as Stripe sends them back (linkNow): the state proves who asked and for
+// what, as in any OAuth grant. Any other arrival could be somebody else's install, so it takes two halves:
+// /stripe-app/installed records the signed-in person's claim with the install's tokens (requestLink), and nothing is
+// attached until the app confirms it with a call signed for that Stripe account (confirmLink), carrying the one-time
+// code only that person can get at /stripe-app/authorize (docs.stripe.com/stripe-apps/pkce-oauth-flow) and its PKCE
+// verifier. A live install joins the person's active account, which they must own and which must hold no other live
+// Stripe account and not be a test account. A test-mode or sandbox install gets its own billing-exempt account with
+// the recovery switch off, so test data never sits beside a live merchant's.
 
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
@@ -30,7 +33,11 @@ import { generateSecret } from "~/lib/auth/mcp-tokens";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { verifyPkceS256 } from "~/lib/oauth/token.server";
 import { openTokens } from "./tokens.server";
-import { isLiveAttachmentConflict, isTestAccount } from "~/lib/stripe/connections.server";
+import {
+  findActiveConnection,
+  isLiveAttachmentConflict,
+  isTestAccount,
+} from "~/lib/stripe/connections.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 
 /** Long enough to open the app and confirm, or to sign up first; short enough that a forgotten one goes stale. */
@@ -51,6 +58,7 @@ type LinkPlan =
   | { kind: "held_elsewhere" }
   | { kind: "not_owner"; accountName: string | null }
   | { kind: "test_account" }
+  | { kind: "has_stripe" }
   | { kind: "join"; accountId: string; accountName: string | null }
   | { kind: "create" };
 
@@ -121,6 +129,8 @@ export async function planLink(
   if (!isOwner(active)) return { kind: "not_owner", accountName: active?.accountName ?? null };
   // A test account is billing exempt, so a live connection on it would never be billed.
   if (await isTestAccount(getDb(env), active.accountId)) return { kind: "test_account" };
+  // One live Stripe account to a Foxhound account: another goes on an account of its own (/connect?add=1).
+  if (await findActiveConnection(getDb(env), active.accountId)) return { kind: "has_stripe" };
   return {
     kind: "join",
     accountId: active.accountId,
@@ -130,7 +140,8 @@ export async function planLink(
 
 type LinkResult = { ok: true; accountId: string } | { ok: false; plan: LinkPlan };
 
-/** Make the link the plan offers. Planned again here, so a claim made earlier cannot act on a stale plan. */
+/** Make the link the plan offers. Planned again here, so a claim made earlier cannot act on a stale plan. An install
+ *  that is already linked is not `ok`: its plan says which connection holds it. */
 async function linkInstall(
   env: Env,
   install: AppInstall,
@@ -146,7 +157,6 @@ async function linkInstall(
 ): Promise<LinkResult> {
   const { userId } = claim;
   const plan = await planLink(env, userId, claim.activeAccountId, install);
-  if (plan.kind === "linked") return { ok: true, accountId: plan.accountId };
   if (plan.kind !== "join" && plan.kind !== "create") return { ok: false, plan };
 
   // A token that will not open still links, and the next token refresh fills the key in.
@@ -211,7 +221,10 @@ async function linkInstall(
     // Another account holding the Stripe account is the unique index's conflict, caught below.
     if (!applied) return { ok: true, accountId };
   } catch (err) {
-    if (isLiveAttachmentConflict(err)) return { ok: false, plan: { kind: "held_elsewhere" } };
+    // Somebody attached it first. Planned again, it is this person's own ("linked") or held elsewhere.
+    if (isLiveAttachmentConflict(err)) {
+      return { ok: false, plan: await planLink(env, userId, claim.activeAccountId, install) };
+    }
     throw err;
   }
   // The session that asked for this link lands in the account it was made on: a test install's account is new, and
@@ -223,6 +236,29 @@ async function linkInstall(
       .where(and(eq(session.id, claim.sessionId), eq(session.userId, userId)));
   }
   return { ok: true, accountId };
+}
+
+/** Attach an install its own person started on /connect. Any claim waiting on the install goes with it. The Stripe user
+ *  is not known here, so approving a dispute inside Stripe is not theirs yet (stripeAppUsers). */
+export async function linkNow(
+  env: Env,
+  install: AppInstall,
+  person: {
+    userId: string;
+    activeAccountId: string | null;
+    sessionId: string;
+    stripeToken: string;
+  },
+): Promise<LinkResult> {
+  const result = await linkInstall(
+    env,
+    install,
+    { id: crypto.randomUUID(), ...person },
+    null,
+    new Date(),
+  );
+  if (result.ok) await getDb(env).delete(stripeAppLinkClaims).where(claimFor(install));
+  return result;
 }
 
 /** The person's side: record their claim on this install, replacing any earlier one. Returns the plan, so the page
@@ -395,7 +431,11 @@ export async function confirmLink(
   if (!claim) return null;
   const tried = await tryClaimCode(env, claim, confirmer.proof);
   if (!tried.right) return { ok: false, wrongCode: true, left: tried.left };
-  const result = await linkInstall(env, install, claim, confirmer.accountName, now);
+  const linked = await linkInstall(env, install, claim, confirmer.accountName, now);
+  const result: LinkResult =
+    !linked.ok && linked.plan.kind === "linked"
+      ? { ok: true, accountId: linked.plan.accountId }
+      : linked;
   const db = getDb(env);
   if (result.ok) {
     const caller = {

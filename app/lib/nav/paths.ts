@@ -1,7 +1,7 @@
 // Nav paths that more than one module has to agree on. Client-safe: no server
 // imports, so the switcher component can read it.
 
-/** Where the switcher's "+ Add account" row goes: /connect names the new account, then connects it through the
+/** Where the switcher's "+ Add a business" row goes: /connect names the new account, then connects it through the
  *  Stripe App install. */
 export const ADD_ACCOUNT_PATH = "/connect?add=1";
 

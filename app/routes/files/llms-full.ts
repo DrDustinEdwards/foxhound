@@ -1,4 +1,4 @@
-import { OWN_DOMAIN_SENDING_OPEN } from "~/lib/constants";
+import { OWN_DOMAIN_SENDING_OPEN, SUPPORT_EMAIL } from "~/lib/constants";
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import { INTELLIGENCE_FREE_SENTENCE } from "~/lib/marketing/pricing-copy";
 import { getDb } from "~/db";
@@ -11,7 +11,7 @@ import {
   AUDIT_GRANT_MINUTES,
 } from "~/lib/marketing/audit-access";
 import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
-import { siteUrl, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { siteUrl } from "~/lib/seo/jsonld";
 
 import type { Route } from "./+types/llms-full";
 

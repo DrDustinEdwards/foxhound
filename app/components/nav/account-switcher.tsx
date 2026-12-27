@@ -2,7 +2,7 @@ import type { HeaderSwitcher } from "capsomer/react/site-header";
 
 import { ADD_ACCOUNT_PATH } from "~/lib/nav/paths";
 
-// The business switcher: which account you are acting as. A square tile with the business's initial on the left of Capsomer's site header, before the product switcher ("Acme Supply Co. / Recovery"): a square is the business you are in, a circle is you. Its panel is Capsomer's (a disclosure button over a list, Esc and light dismiss included): every account, then + Add account.
+// The business switcher: which account you are acting as. A square tile with the business's initial on the left of Capsomer's site header, before the product switcher ("Acme Supply Co. / Recovery"): a square is the business you are in, a circle is you. Its panel is Capsomer's (a disclosure button over a list, Esc and light dismiss included): every account, then + Add a business.
 
 export interface SwitcherAccount {
   id: string;
@@ -78,7 +78,7 @@ function Tile({ initial }: { initial: string }) {
   );
 }
 
-/** The header's business switcher, or null when there is nothing to switch. It is shown from one account (listing it and the + Add account row) and hidden only when the visitor has no account. Callers gate on `accounts.length > 0`; this returns null for an empty list too, so the anonymous header can never draw one. The tile's letter is the active account's, so it changes on a switch. */
+/** The header's business switcher, or null when there is nothing to switch. It is shown from one account (listing it and the + Add a business row) and hidden only when the visitor has no account. Callers gate on `accounts.length > 0`; this returns null for an empty list too, so the anonymous header can never draw one. The tile's letter is the active account's, so it changes on a switch. */
 export function businessSwitcher(
   accounts: SwitcherAccount[],
   activeAccountId: string | null,
@@ -106,9 +106,9 @@ export function businessSwitcher(
               a.id === active.id ? undefined : () => void switchAccount(a.id, switchAccountUrl),
             icon: <Tile initial={accountInitial(a)} />,
           })),
-          // + Add account opens /connect's naming form; plain /connect would connect Stripe to the active account. It sits
+          // + Add a business opens /connect's naming form; plain /connect would connect Stripe to the active account. It sits
           // in the accounts' own list, so the phone's sheet shows one Accounts group.
-          { id: "add-account", label: "+ Add account", href: ADD_ACCOUNT_PATH },
+          { id: "add-account", label: "+ Add a business", href: ADD_ACCOUNT_PATH },
         ],
       },
     ],

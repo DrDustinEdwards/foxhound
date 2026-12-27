@@ -40,6 +40,7 @@ import {
 } from "~/lib/settings/setup-read.server";
 import type { StartCheck } from "~/lib/settings/start-check.server";
 import { startRecovery, type StartField } from "~/lib/settings/start-form.server";
+import { appOnboardingUrl } from "~/lib/stripe-app/install";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 
@@ -51,7 +52,7 @@ import type { Route } from "./+types/setup";
 export const handle = { page: "Recovery" };
 export const meta = noindexMeta("Set Up Recovery - Foxhound");
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
   if (auth.isDemo) throw redirect("/recovery/dashboard");
   const connection = await getPrimarySenderConnection(db, accountId);
@@ -62,6 +63,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     auditSinceConnecting(db, accountId, connection),
     nextEvidenceDeadline(db, accountId, new Date()),
   ]);
+  const connected = new URL(request.url).searchParams.get("connected");
   return {
     accountName: account?.name ?? "",
     senderName: connection.senderName ?? "",
@@ -72,6 +74,13 @@ export async function loader({ context }: Route.LoaderArgs) {
     next: recovery.off ? null : { ...(await nextRuns(db, accountId)), from: new Date() },
     state: !connection.livemode ? "test" : !recovery.off ? "on" : recovery.neverOn ? "new" : "off",
     historyRead: connection.historyReadAt !== null,
+    // Just connected (routes/stripe-app/installed.tsx). Someone who came from the app in the Dashboard can go back to
+    // it: it shows the account linked by now.
+    justConnected: connected !== null,
+    stripeUrl:
+      connected === "stripe"
+        ? appOnboardingUrl(connection.stripeUserId, connection.livemode)
+        : null,
     audit,
     evidenceDue,
   } as const;
@@ -151,13 +160,11 @@ function StartForm({
           <p className="fh-body fh-text">Foxhound continues with the steps still to come.</p>
         ) : check ? (
           <WhatWillStart check={check} />
-        ) : (
+        ) : failed ? (
           <p role="status" className="fh-small fh-soft">
-            {failed
-              ? "Foxhound could not count what would start."
-              : "Counting the payments that would start."}
+            Foxhound could not count what would start.
           </p>
-        )}
+        ) : null}
         <WhatElse saved={saved} />
         <AlertsField saved={saved} error={fieldError("notificationEmail")} />
         <p className="fh-mt-5 fh-small fh-soft">
@@ -183,7 +190,7 @@ function StartForm({
 }
 
 export default function Setup({ loaderData, actionData }: Route.ComponentProps) {
-  const { state, next, audit, evidenceDue, historyRead } = loaderData;
+  const { state, justConnected, stripeUrl, next, audit, evidenceDue, historyRead } = loaderData;
   const { check, failed, reading, readNext } = useSetupRead(
     state === "new" || !historyRead || !audit,
   );
@@ -222,6 +229,20 @@ export default function Setup({ loaderData, actionData }: Route.ComponentProps) 
         {state === "test" ? (
           <Banner tone="neutral" title="This is a test account">
             Foxhound retries test cards here and never emails a customer.
+          </Banner>
+        ) : null}
+        {justConnected ? (
+          <Banner
+            tone="ok"
+            actions={
+              stripeUrl ? (
+                <ButtonLink href={stripeUrl} size="sm">
+                  Return to Stripe
+                </ButtonLink>
+              ) : undefined
+            }
+          >
+            Your Stripe account is connected.
           </Banner>
         ) : null}
         <WhatWeFound {...{ audit, evidenceDue, historyRead, failed, reading, readNext }} />

@@ -16,11 +16,18 @@ import "~/site-header.css";
 import { AuthHeading } from "~/components/auth-link";
 import { ConnectFrame } from "~/components/connect-frame";
 import { getDb, stripeConnections } from "~/db";
-import { getSession, listMemberships, isOwner, resolveActiveMembershipFrom } from "~/lib/auth";
+import {
+  getSession,
+  isOwner,
+  listMemberships,
+  resolveActiveMembershipFrom,
+  setSessionActiveAccount,
+} from "~/lib/auth";
 import type { Membership } from "~/lib/auth/account";
 import { HELD_INSTALL_PATH } from "~/lib/auth/next-path";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { isSameOriginPost } from "~/lib/oauth/redirects";
+import { SETUP_PATH } from "~/lib/nav/paths";
 import { noindexHeader, noindexMeta } from "~/lib/seo/noindex";
 import {
   clearHeldInstallCookie,
@@ -30,9 +37,9 @@ import {
   takeHeldInstall,
 } from "~/lib/stripe-app/held-install.server";
 import { appOnboardingUrl } from "~/lib/stripe-app/install";
-import { planLink, requestLink, type AppInstall } from "~/lib/stripe-app/link.server";
+import { linkNow, planLink, requestLink, type AppInstall } from "~/lib/stripe-app/link.server";
 import { exchangeAppCode, openTokens, sealTokens } from "~/lib/stripe-app/tokens.server";
-import { CONNECT_ACTION, verifyConnectState } from "~/lib/stripe/connect-state";
+import { CONNECT_ACTION, type ConnectState, verifyConnectState } from "~/lib/stripe/connect-state";
 import { clearOAuthStateCookie, readOAuthStateCookie } from "~/lib/stripe/state-cookie";
 
 import type { Route } from "./+types/installed";
@@ -40,13 +47,13 @@ import type { Route } from "./+types/installed";
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
 // /stripe-app/installed: where Stripe sends the browser with a one-time code after a person approves the app. The
-// code's tokens become the signed-in person's ask to link (requestLink), which attaches nothing until the app confirms
-// it (link.server.ts). The ask shows that person's email in the app, so it is recorded only when they plainly chose
-// this install:
-// - A state /connect minted for this sign-in in this browser: the ask is recorded and they go back to Stripe.
+// code's tokens are the install's:
+// - A state /connect minted for this sign-in, in this browser, for the account still active: the install is attached
+//   and they land on /setup (linkNow).
 // - Anything else (no state, another sign-in's or browser's, a stale one, nobody signed in): anyone can plant a code
 //   with a link, so the install is held for this browser (held-install.server.ts) and this page asks the signed-in
-//   person to Link it, a same-origin POST. A stale state is not refused: the code is spent either way.
+//   person to Link it, a same-origin POST. That records their ask (requestLink), which attaches nothing until the app
+//   in Stripe confirms it. A stale state is not refused: the code is spent either way.
 
 export const handle = { privatePage: true };
 
@@ -81,8 +88,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (!code) return confirmPage(env, request, session);
 
   // Started on /connect: the state must be the one minted for this person in this browser.
-  const minted =
-    session && state !== null ? verifyConnectState(state, readOAuthStateCookie(request)) : null;
+  const minted = session ? verifyConnectState(state, readOAuthStateCookie(request)) : null;
   const startedHere = minted?.action === CONNECT_ACTION && minted.userId === session?.user.id;
 
   let grant: Awaited<ReturnType<typeof exchangeAppCode>>;
@@ -97,7 +103,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
   const install = { stripeAccountId: grant.stripeUserId, livemode: grant.livemode };
   if (session && startedHere) {
-    return forPerson(env, session, install, sealed, grant.tokens.publishableKey);
+    return forPerson(env, session, install, sealed, grant.tokens.publishableKey, minted);
   }
   return leave(session ? HELD_INSTALL_PATH : SIGN_IN, await holdInstall(env, install, sealed));
 }
@@ -156,7 +162,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 // The account holding a linked connection may not be the active one, so ownership is asked of it.
 function refusalOf(plan: Awaited<ReturnType<typeof planLink>>, memberships: Membership[]) {
   if (plan.kind === "held_elsewhere") return "stripe_account_already_connected";
-  if (plan.kind === "test_account") return "test_account";
+  if (plan.kind === "test_account" || plan.kind === "has_stripe") return plan.kind;
   const owns = (accountId: string) => isOwner(memberships.find((m) => m.accountId === accountId));
   if (plan.kind === "not_owner" || (plan.kind === "linked" && !owns(plan.accountId))) {
     return "owner_required";
@@ -165,14 +171,16 @@ function refusalOf(plan: Awaited<ReturnType<typeof planLink>>, memberships: Memb
 }
 
 /** A live install joins the person's active account, which they must own, or is held while they name one on
- *  /connect. A test install makes or rejoins a test account of their own. Records the person's ask to link the
- *  install, or renews the tokens of an install already linked to them. */
+ *  /connect. A test install makes or rejoins a test account of their own. With `started` (the state /connect minted
+ *  for them) the install is attached; without it, their ask to link it is recorded. An install already linked to them
+ *  has its tokens renewed. */
 async function forPerson(
   env: Env,
   session: Session,
   install: AppInstall,
   sealed: string,
   publishableKey: string | undefined,
+  started?: ConnectState,
 ): Promise<Response> {
   const memberships = await listMemberships(getDb(env), session.user.id);
   const activeAccountId = session.session.activeAccountId ?? null;
@@ -180,18 +188,32 @@ async function forPerson(
   if (install.livemode && !active) {
     return leave("/connect", await holdInstall(env, install, sealed));
   }
+  // The active account changed since Connect was pressed: the person is asked which one they meant.
+  if (install.livemode && started && started.accountId !== active?.accountId) {
+    return leave(HELD_INSTALL_PATH, await holdInstall(env, install, sealed));
+  }
   if (install.livemode && !isOwner(active)) return bounce("owner_required");
-  const plan = await requestLink(
-    env,
-    session.user.id,
-    activeAccountId,
-    install,
-    sealed,
-    session.session.id,
-    memberships,
-  );
+  const userId = session.user.id;
+  const sessionId = session.session.id;
+  let plan = started
+    ? await planLink(env, userId, activeAccountId, install, memberships)
+    : await requestLink(env, userId, activeAccountId, install, sealed, sessionId, memberships);
   const refusal = refusalOf(plan, memberships);
   if (refusal) return bounce(refusal);
+  if (started && plan.kind !== "linked") {
+    const linked = await linkNow(env, install, {
+      userId,
+      activeAccountId,
+      sessionId,
+      stripeToken: sealed,
+    });
+    if (!linked.ok) {
+      // The plan changed under it: refused now, or their own other tab attached it first and these tokens are newer.
+      plan = linked.plan;
+      const late = refusalOf(plan, await listMemberships(getDb(env), userId));
+      if (late) return bounce(late);
+    }
+  }
   if (plan.kind === "linked") {
     // Approved again: the new tokens replace the old, which Stripe stopped honoring. A Connect connection keeps its
     // own token, which these would break.
@@ -210,7 +232,9 @@ async function forPerson(
       )
       .returning({ id: stripeConnections.id });
     if (renewed.length === 0) return bounce("already_connected");
+    if (started) await setSessionActiveAccount(getDb(env), sessionId, plan.accountId);
   }
+  if (started) return leave(`${SETUP_PATH}?connected=${started.fromStripe ? "stripe" : "here"}`);
   // Back to the app in that Stripe account and mode, as after any install
   // (docs.stripe.com/stripe-apps/patterns/onboarding-experience), where Confirm finishes a new link.
   return leave(appOnboardingUrl(install.stripeAccountId, install.livemode));

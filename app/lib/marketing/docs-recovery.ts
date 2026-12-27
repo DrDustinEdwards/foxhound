@@ -1,5 +1,4 @@
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
-import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import {
   BULK_ACTION_CONFIRM_THRESHOLD,
   BULK_ACTION_MAX_PER_SUBMISSION,
@@ -8,6 +7,7 @@ import {
   EMAIL_ENGAGEMENT_WINDOW_DAYS,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
   RECOVERY_MATURITY_DAYS,
+  SUPPORT_EMAIL,
 } from "~/lib/constants";
 import { CLICK_SUSPECT_MIN_SECONDS } from "~/lib/email/constants";
 import { RECOVERY_RANGES } from "~/lib/dashboard/recovery-window";

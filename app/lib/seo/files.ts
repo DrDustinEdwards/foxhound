@@ -1,7 +1,8 @@
 import { standardFiles } from "@drdustinedwards/site-helpers/files";
 
 import { INDEXNOW_KEY } from "~/lib/seo/indexnow-key";
-import { SITE_ORIGIN, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { SITE_ORIGIN } from "~/lib/seo/jsonld";
+import { SUPPORT_EMAIL } from "~/lib/constants";
 
 // The disallow list covers every authenticated/sensitive Foxhound path (App, Auth, Public-utility,
 // Webhooks, Admin); everything else (marketing, blog, docs, pricing, /audit)

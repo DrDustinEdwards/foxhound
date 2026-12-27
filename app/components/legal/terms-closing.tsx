@@ -1,5 +1,5 @@
 import { Link } from "capsomer/react/link";
-import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { SUPPORT_EMAIL } from "~/lib/constants";
 import type { LegalSection } from "capsomer/react/legal-doc";
 
 export const TERMS_CLOSING: LegalSection[] = [

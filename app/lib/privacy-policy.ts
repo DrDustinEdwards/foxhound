@@ -7,8 +7,9 @@ import {
   RETENTION_ENGAGEMENT_DAYS,
   RETENTION_PAGE_404_DAILY_DAYS,
   RETENTION_WEBHOOK_EVENTS_DAYS,
+  SUPPORT_EMAIL,
 } from "~/lib/constants";
-import { LEGAL_NAME, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { LEGAL_NAME } from "~/lib/seo/jsonld";
 import { SUBPROCESSORS, STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import { THEME_COOKIE } from "~/lib/theme";
 import stripeApp from "../../stripe-app/stripe-app.json";
