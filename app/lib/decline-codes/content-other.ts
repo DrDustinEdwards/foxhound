@@ -4,7 +4,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   card_velocity_exceeded: {
     guide: "stripe-card-velocity-exceeded",
     meaning:
-      "`card_velocity_exceeded` means the customer went over a limit on the card. The limit can be the balance or the credit limit. It can also be the transaction amount limit. Stripe says the customer needs to contact the card issuer for more information. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry and sends a card update email.",
+      "`card_velocity_exceeded` means the customer went over a limit on the card. The limit can be the balance or the credit limit. It can also be the transaction amount limit. Stripe says the customer needs to contact the card issuer for more information.",
     whyItHappens:
       "A renewal charges on a fixed date. The card may not have room that day. A customer near the credit limit can get this decline on a valid card. Several recurring charges on the same card at once can also cause it. A large charge such as an annual plan is more likely to exceed a transaction amount limit than a small monthly charge.",
     howToFix:
@@ -185,7 +185,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   no_action_taken: {
     meaning:
-      "`no_action_taken` is the Stripe decline code for a card declined for an unknown reason. It typically means the bank did not act on the authorization request. Often the request was incomplete or the bank processing system had an issue at that moment. Foxhound has no named rule for this code and treats it as unknown. It runs no automatic retry.",
+      "`no_action_taken` is the Stripe decline code for a card declined for an unknown reason. It typically means the bank did not act on the authorization request. Often the request was incomplete or the bank processing system had an issue at that moment.",
     whyItHappens:
       "Recurring billing submits authorization requests automatically. A request can be malformed or incomplete. It can also arrive while systems at the bank have a processing issue. The bank may then not act on it at all. A healthy funded account can still produce a `no_action_taken` decline on a renewal.",
     howToFix:

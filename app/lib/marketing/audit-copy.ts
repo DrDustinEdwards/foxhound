@@ -9,7 +9,7 @@ import {
 import {
   AUDIT_ACCESS_ASK,
   AUDIT_ACCESS_CHIP,
-  AUDIT_ACCESS_PROMISE,
+  AUDIT_ACCESS_ENDS,
   AUDIT_GRANT_MINUTES,
   AUDIT_SCOPE_WORDS,
 } from "~/lib/marketing/audit-access";
@@ -33,7 +33,7 @@ const summarySentences = countWord(AUDIT_SUMMARY_STRUCTURE.length).toLowerCase()
 export const AUDIT_SCOPES = [
   {
     title: "Failed Invoices",
-    desc: `Invoices that Stripe marked uncollectible in the last ${AUDIT_LOOKBACK_DAYS} days, and open invoices past their due date. Each shows its decline reason and an estimate of what is recoverable.`,
+    desc: `Failed invoices from the last ${AUDIT_LOOKBACK_DAYS} days that are still unpaid. Each shows its decline reason and an estimate of what is recoverable.`,
   },
   {
     title: "Failed One-Time Payments",
@@ -103,7 +103,7 @@ export const AUDIT_FAQS = [
   },
   {
     question: "What Stripe Access Does the Audit Request?",
-    answer: `${AUDIT_ACCESS_ASK} The audit reads your invoices, payments, subscriptions, disputes, and customer data. It changes nothing in Stripe. ${AUDIT_ACCESS_PROMISE} You can also disconnect from your Stripe Dashboard at any time.`,
+    answer: `${AUDIT_ACCESS_ASK} The audit reads your invoices, payments, subscriptions, disputes, and customer data. It changes nothing in Stripe. ${AUDIT_ACCESS_ENDS} You can also disconnect from your Stripe Dashboard at any time.`,
   },
   {
     question: "How Accurate Is the Recovery Estimate?",
@@ -111,11 +111,6 @@ export const AUDIT_FAQS = [
     answer: `It is an assumption. The estimate is ${AUDIT_RECOVERY_ESTIMATE_PCT}% of your unrecovered failed invoices and failed one-time payments. Foxhound has no measured recovery rate of its own yet. Your real result may be higher or lower. The other figures in the audit come straight from your account.`,
   },
 ];
-
-export const AUDIT_BOTTOM_CTA = {
-  title: "Run the Audit on Your Stripe Account",
-  sub: "It is free and needs no Foxhound account.",
-};
 
 /** The Plain English preview: an example summary in the prompt's plan. Each figure is a separate part so it can be set in
  *  mono. The example's second sentence is what Foxhound fixes and its third the risk; the summary plan has no estimate. */

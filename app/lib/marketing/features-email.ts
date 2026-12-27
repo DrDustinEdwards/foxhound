@@ -48,8 +48,7 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       },
       {
         name: "Fallback Templates",
-        description:
-          "A template email goes out when AI generation fails. A sequence never stalls on an AI failure.",
+        description: "A template email goes out when AI generation fails.",
         product: "Recovery",
       },
       {
@@ -73,12 +72,6 @@ export function emailSection({ digestDay }: FeatureCadence): FeatureSection {
       {
         name: "Win-Back Email Sequences",
         description: `A customer who cancels a plan you still sell gets three emails. They go out at ${hoursText(WINBACK_UNFLAGGED_STEP1_HOURS)}, ${hoursText(winStep2)}, and ${hoursText(winStep3)}.`,
-        product: "Recovery",
-      },
-      {
-        name: "Expiring Card Email",
-        description:
-          "A template email links to your own card page or the Foxhound page. A card gets one alert per expiry month.",
         product: "Recovery",
       },
       {

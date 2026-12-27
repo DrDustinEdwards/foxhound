@@ -14,7 +14,6 @@ export type DocInline =
   | { code: string }
   | { strong: string }
   | { mono: string }
-  | { badge: number }
   | { link: string; to: string };
 
 export type DocRich = string | DocInline[];

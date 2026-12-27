@@ -92,7 +92,7 @@ export function visibilitySection({ nightly }: FeatureCadence): FeatureSection {
       {
         name: "Churn Risk Page",
         description:
-          "MRR at risk by health band, the churn rate trend, and high-risk customers sorted by MRR.",
+          "MRR at risk by health band, the churn rate trend, and at-risk customers sorted by MRR.",
         product: "Intelligence",
       },
       {

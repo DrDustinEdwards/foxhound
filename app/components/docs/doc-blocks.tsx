@@ -5,7 +5,6 @@ import type { DocBlock, DocInline, DocRich } from "~/lib/marketing/docs-content"
 import { appLinkRel } from "~/lib/marketing/app-links";
 
 import { DocWidget } from "./doc-widgets";
-import { HealthScoreBadge } from "./health-score-badge";
 import "capsomer/step-indicator.css";
 import "capsomer/table.css";
 
@@ -21,9 +20,6 @@ function InlineRun({ inline }: { inline: DocInline }) {
   }
   if ("mono" in inline) {
     return <span className="fh-mono">{inline.mono}</span>;
-  }
-  if ("badge" in inline) {
-    return <HealthScoreBadge score={inline.badge} />;
   }
   // An in-app path routes through Link so the marketing shell is not torn down;
   // anything else is a plain anchor.

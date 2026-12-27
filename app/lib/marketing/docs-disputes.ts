@@ -18,7 +18,6 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: "How Disputes Works",
       body: [
-        { kind: "h3", text: "How Foxhound Handles Disputes" },
         "A dispute opens on your connected Stripe account. Foxhound receives the webhook within seconds and begins building evidence. It pulls the prior charge history of the customer. It pulls the AVS and CVV results, the Stripe Radar score, and the 3D Secure result of the disputed charge. It pulls the subscription or purchase that the charge was for. For a payment that Foxhound recovered, it also pulls the emails sent to the customer about it. It records when each email was opened and clicked.",
         "Foxhound then scores the dispute. The triage recommendation is fight or accept. It comes with a confidence percentage. The evidence is staged as a draft. The dispute waits in Pending review for a person on your team. You review the draft and add what only you know. You approve it and Foxhound submits it to Stripe.",
         { kind: "widget", name: "dispute-states" },
@@ -120,7 +119,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: "Accepting a Dispute",
       body: [
-        "Click Accept dispute on the dispute page and confirm. This closes the dispute at Stripe without submitting evidence. Stripe keeps its dispute fee. Foxhound charges nothing on a dispute you accept.",
+        "Click Accept dispute on the dispute page and confirm. This closes the dispute at Stripe without submitting evidence. Stripe keeps its dispute fee.",
         "Use accept when the triage recommends it and the customer has a legitimate complaint. A weak case costs more time than it is likely to win back.",
       ],
     },
@@ -132,7 +131,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Ships Physical Goods" },
         "When this is on, the dispute page adds shipping fields to the evidence form. Triage then treats a not-received dispute without proof of delivery as one to accept. Leave it off for software and services.",
         { kind: "h3", text: "Auto-Submit" },
-        "Submits the staged evidence 24 hours before the deadline for every dispute nobody has submitted (Part 4). It is off by default.",
+        "Submits the staged evidence 24 hours before the deadline for every dispute nobody has submitted. It is off by default.",
       ],
     },
     {

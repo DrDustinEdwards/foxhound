@@ -11,7 +11,7 @@ export const DISPUTES_META_DESCRIPTION = `Foxhound drafts dispute evidence and s
 export const DISPUTES_HERO = {
   headline: "Dispute Evidence Drafted for Your Approval",
   // Foxhound submits only what a person approved.
-  sub: "Foxhound builds evidence when a dispute opens. It draws on the payment history and the signals Stripe records. It submits the evidence after someone on your team approves it. A dispute you lose or accept costs nothing.",
+  sub: "Foxhound builds evidence when a dispute opens. It draws on the payment history and the signals Stripe records. It submits the evidence after someone on your team approves it.",
   pricing: `${pct} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each · Nothing on losses or accepted disputes · Invoiced monthly`,
 };
 
@@ -35,12 +35,13 @@ export const DISPUTES_STEPS = [
 export const DISPUTES_BLOCKS = {
   dashboard: {
     title: "The Disputes Dashboard",
-    // Amber inside the soon band, as the dashboard draws it. The dashboard and this preview draw no Mode column.
-    body: `The dashboard lists every open and closed dispute. Each row shows the customer, amount, reason, status, and deadline. A deadline inside ${DEADLINE_SOON_DAYS} days shows in amber. A deadline inside ${DEADLINE_URGENT_DAYS} days shows in red.`,
+    // A deadline inside the soon band is amber, as the dashboard draws it (deadlineClassName, the caution token). The Mode column
+    // is not drawn on the dashboard or this preview.
+    body: `The dashboard lists every open and closed dispute. A deadline inside ${DEADLINE_SOON_DAYS} days shows in amber. A deadline inside ${DEADLINE_URGENT_DAYS} days shows in red.`,
   },
   evidence: {
     title: "Evidence for Each Dispute",
-    body: "Each dispute comes with prior charges, recovery email history, AVS and CVV results, the Stripe Radar score, and 3D Secure authentication. All of it is ready before you open the dispute. The triage table shows the recommendation and its confidence.",
+    body: "Each dispute comes with prior charges, recovery email history, AVS and CVV results, the Stripe Radar score, and 3D Secure authentication. The triage table shows the recommendation and its confidence.",
   },
 };
 
@@ -80,5 +81,5 @@ export const DISPUTES_FAQS = [
 
 export const DISPUTES_BOTTOM_CTA = {
   title: "Stop Losing Disputes to Missed Deadlines",
-  sub: `Install Foxhound. It starts building evidence on every new dispute. It needs read and write access to Stripe. You pay ${pct} only when you win.`,
+  sub: "Foxhound starts building evidence on every new dispute. It needs read and write access to Stripe.",
 };
