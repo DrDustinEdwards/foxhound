@@ -51,7 +51,6 @@ export default [
     route("stripe-app/installed", "./routes/stripe-app/installed.tsx"),
     // Where the Stripe app's Confirm sends the person who asked, to approve the link (app/routes/stripe-app/authorize.tsx).
     route("stripe-app/authorize", "./routes/stripe-app/authorize.tsx"),
-    route("invite/:token", "./routes/auth/invite.tsx"),
 
     // Google or Apple start (POST /auth/google, /auth/apple): builds the
     // provider URL + CSRF state cookie. Google's callback is the resource route
@@ -72,6 +71,7 @@ export default [
     route("sign-in/confirm", "./routes/auth/sign-in-confirm.tsx"),
     // Both email-change links' page (send-auth-email.ts).
     route("email/confirm", "./routes/auth/email-confirm.tsx"),
+    route("invite/:token", "./routes/auth/invite.tsx"),
   ]),
 
   // The console is /console and each product's overview is /<product>/dashboard.

@@ -2,14 +2,13 @@ import { signInMethods } from "@dustinedwards/site-runtime/sign-in";
 import { redirect, useNavigation } from "react-router";
 
 import {
-  AuthCard,
   AuthFootnote,
   SIGN_IN_CODE_QUERY,
   SignInLinkForm,
   SignInLinkSent,
   SocialContinue,
 } from "~/components/auth-card";
-import { AuthHeading, AuthLink } from "~/components/auth-link";
+import { AuthCard, AuthHeading, AuthLink } from "~/components/auth-link";
 import {
   checkAuthLimit,
   limitedData,

@@ -8,8 +8,6 @@ import { Form } from "react-router";
 
 import { betterAuthClient } from "~/lib/auth/client.client";
 
-import { Wordmark } from "./wordmark";
-
 import "capsomer/banner.css";
 import "capsomer/button.css";
 import "capsomer/field.css";
@@ -17,27 +15,6 @@ import "~/site-header.css";
 import "~/auth.css";
 
 // The ways in are the family's one sign-in (site-runtime ./sign-in): a passkey first, Google and Apple, and an emailed link with Turnstile on it. No passwords.
-
-/** The frame: one plain column with the wordmark, linking home, over it. These pages have no site header. */
-export function AuthCard({ children }: { children: ReactNode }) {
-  return (
-    <div className="fh-auth-screen">
-      <div
-        className="fh-auth-card fh-cap"
-        data-cap-site="foxhound"
-        data-family="amber"
-        data-auth-card=""
-      >
-        <a href="/" aria-label="Foxhound home" className="fh-auth-home">
-          <span aria-hidden>
-            <Wordmark />
-          </span>
-        </a>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 /** The email input, Capsomer's field through its HTML contract: the React Field prints a "Required" marker beside a required control's label, which these pages do not want. */
 function EmailField({

@@ -16,7 +16,7 @@ export const DISPUTES_HERO = {
   headline: "Dispute Evidence Drafted for Your Approval",
   // Foxhound submits only what a person approved.
   sub: "Foxhound builds evidence when a dispute opens. It draws on the payment history and the signals Stripe records. It submits the evidence after someone on your team approves it. A dispute you lose or accept costs nothing.",
-  pricing: `${pct} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} · Nothing on losses or accepted disputes · Invoiced monthly`,
+  pricing: `${pct} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each · Nothing on losses or accepted disputes · Invoiced monthly`,
 };
 
 export const DISPUTES_STEPS = [
@@ -52,7 +52,7 @@ export const DISPUTES_BLOCKS = {
 
 export const DISPUTES_PRICING = {
   price: pct,
-  priceLabel: `of disputes Foxhound wins, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute`,
+  priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each`,
   points: ["Nothing on disputes you lose or accept", "Invoiced monthly with the Recovery fee"],
   included: [
     "Evidence built automatically from 5 sources",

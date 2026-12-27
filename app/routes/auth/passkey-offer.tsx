@@ -9,8 +9,8 @@ import { Button } from "capsomer/react/button";
 import { useEffect, useState } from "react";
 import { Form, redirect, useNavigation } from "react-router";
 
-import { AuthCard, AuthFootnote } from "~/components/auth-card";
-import { AuthHeading } from "~/components/auth-link";
+import { AuthFootnote } from "~/components/auth-card";
+import { AuthCard, AuthHeading } from "~/components/auth-link";
 import { getBetterAuth } from "~/lib/auth";
 import { betterAuthClient, reauthHref } from "~/lib/auth/client.client";
 import { signedInLanding } from "~/lib/auth/landing.server";

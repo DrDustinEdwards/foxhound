@@ -6,8 +6,8 @@ import {
 import { Alert } from "capsomer/react/banner";
 import { data } from "react-router";
 
-import { AuthCard, AuthFootnote, ConfirmForm } from "~/components/auth-card";
-import { AuthHeading, AuthLink } from "~/components/auth-link";
+import { AuthFootnote, ConfirmForm } from "~/components/auth-card";
+import { AuthCard, AuthHeading, AuthLink } from "~/components/auth-link";
 import { getBetterAuth } from "~/lib/auth";
 import { getSession } from "~/lib/auth/session";
 import { DEFAULT_NEXT_PATH } from "~/lib/auth/next-path";

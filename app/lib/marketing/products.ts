@@ -47,7 +47,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
     description:
       "Evidence drafted for every dispute. You approve each submission before it reaches Stripe.",
     price: `${DISPUTE_FEE_PERCENT}%`,
-    priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL}`,
+    priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each`,
     href: "/product/disputes",
   },
   intelligence: {

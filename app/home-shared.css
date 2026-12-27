@@ -113,6 +113,16 @@
   .fh-close-actions {
     column-gap: var(--space-4);
   }
+  /* On a phone the two buttons fill the row, or a row each. */
+  @media (width < 40rem) {
+    .fh-close-actions {
+      width: 100%;
+      row-gap: var(--space-4);
+      & > * {
+        flex: 1 0 auto;
+      }
+    }
+  }
   .fh-name-rows {
     display: grid;
     text-wrap: pretty;
