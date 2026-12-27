@@ -44,6 +44,7 @@ const out = mkdtempSync(join(tmpdir(), "extension-"));
 const SLOWEST = { timeout: 20_000 };
 
 let server: Server;
+let sendStyles: () => void;
 let origin: string;
 let context: BrowserContext;
 let cdp: CDPSession;
@@ -53,7 +54,7 @@ beforeAll(async () => {
   server = createServer((request, response) => {
     if (request.url === "/late.css") {
       response.setHeader("content-type", "text/css");
-      setTimeout(() => response.end(), 2_000);
+      sendStyles = () => response.end();
       return;
     }
     response.setHeader("content-type", "text/html");
@@ -108,6 +109,7 @@ async function capture(page: Page, panel: Page, shows = "What this shows", notic
   // An earlier picture may show the same words, and leaving the page would stop this one.
   if (!notice) await expect.poll(() => pictures(panel), SLOWEST).toBe(before + 1);
   await panel.getByText(shows, { exact: true }).waitFor();
+  if (notice) expect(await pictures(panel)).toBe(before);
   await panel.bringToFront();
 }
 
@@ -198,6 +200,7 @@ it("asks for another click on a page that shows nothing yet", async () => {
     true,
   );
   expect(await shown(panel, "What this shows")).toBe(0);
+  sendStyles();
   await loading.waitForLoadState();
   await capture(loading, panel);
   await discard(panel);
