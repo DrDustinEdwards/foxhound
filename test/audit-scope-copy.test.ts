@@ -15,7 +15,7 @@ describe("the audit's scopes in the copy", () => {
       "Open Disputes",
       "Business Health",
     ]);
-    expect(AUDIT_STEPS[1].body).toMatch(/^Foxhound reads five parts of your account\./);
+    expect(AUDIT_STEPS[1].body).toMatch(/^It reads five parts of your account\./);
     // The guide says the same number and has one heading per scope, in the same order.
     const [intro, scopes] = AUDIT_GUIDE.sections;
     expect(JSON.stringify(intro.body)).toContain("It reads five scopes");
