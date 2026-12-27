@@ -148,7 +148,7 @@ export default function StripeAppAuthorize({ loaderData, actionData }: Route.Com
       </ConnectFrame>
     );
   }
-  const account = `Stripe account ID ${view.stripeAccountId}${view.livemode ? "" : " (test data)"}`;
+  const account = `Stripe account ID ${view.stripeAccountId}${view.livemode ? "" : ", test data"}`;
   return (
     <ConnectFrame>
       <AuthHeading
