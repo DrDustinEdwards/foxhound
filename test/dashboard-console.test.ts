@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -253,6 +254,15 @@ describe("getConsoleView tiles", () => {
     const view = await getConsoleView(db, ACCOUNT_ID, NOW, null);
     expect(view.tiles.disputesDueSoonCount).toBe(6);
     expect(view.tiles.openDisputeCount).toBe(7);
+  });
+
+  it("counts no answered dispute as due, whether Foxhound or the merchant submitted the response", async () => {
+    const { db } = await seedConsole({ disputeDeadlines: [HOUR, HOUR, HOUR] });
+    await db.update(disputes).set({ state: "submitted" }).where(eq(disputes.id, "d_1"));
+    await db.update(disputes).set({ stripeSubmissionCount: 1 }).where(eq(disputes.id, "d_2"));
+    const view = await getConsoleView(db, ACCOUNT_ID, NOW, null);
+    expect(view.tiles.disputesDueSoonCount).toBe(1);
+    expect(view.tiles.openDisputeCount).toBe(3);
   });
 
   it("sums audit leakage across both of its components", async () => {
