@@ -13,6 +13,12 @@ import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connect
 // Dispute evidence submission.
 // The ONLY place stripe.disputes.update is called.
 
+/** Written on the dispute by the same call that submits it, so a submission read back later is known to be Foxhound's
+ *  and not one the merchant made in Stripe, which is never billed. */
+const SUBMITTED_BY_KEY = "submitted_by";
+const SUBMITTED_BY = "foxhound";
+export type DisputeSubmitter = "foxhound" | "elsewhere";
+
 type StripeEvidenceTextField = (typeof STRIPE_EVIDENCE_TEXT_FIELDS)[number];
 
 /** An explicit allow-list, so a stray dispute_evidence.field_name can never reach Stripe. */
@@ -164,21 +170,26 @@ export async function submitDisputeEvidenceWithClient(
     return { ok: false, error: errorText(error), refused: true };
   }
   try {
-    await stripe.disputes.update(ctx.stripeDisputeId, { evidence, submit: true });
+    await stripe.disputes.update(ctx.stripeDisputeId, {
+      evidence,
+      submit: true,
+      metadata: { [SUBMITTED_BY_KEY]: SUBMITTED_BY },
+    });
     return { ok: true };
   } catch (error) {
     return { ok: false, error: errorText(error), refused: isRefusal(error) };
   }
 }
 
-/** Whether Stripe already holds an evidence submission for the dispute (evidence_details.submission_count). */
-export async function disputeSubmittedAtStripe(
+/** Who sent the evidence Stripe holds for the dispute, or null when none was submitted (evidence_details.submission_count). */
+export async function disputeSubmitterAtStripe(
   env: Env,
   ctx: { stripeDisputeId: string; connection: ConnectionCredential },
-): Promise<boolean> {
+): Promise<DisputeSubmitter | null> {
   const stripe = await reachConnection(env, ctx.connection);
   const dispute = await stripe.disputes.retrieve(ctx.stripeDisputeId);
-  return (dispute.evidence_details?.submission_count ?? 0) > 0;
+  if (!dispute.evidence_details?.submission_count) return null;
+  return dispute.metadata?.[SUBMITTED_BY_KEY] === SUBMITTED_BY ? "foxhound" : "elsewhere";
 }
 
 export interface DisputeSubmissionContext {
@@ -200,6 +211,11 @@ export async function submitDisputeEvidence(
   env: Env,
   ctx: DisputeSubmissionContext,
 ): Promise<DisputeSubmissionResult> {
-  const stripe = await reachConnection(env, ctx.connection);
+  let stripe: Stripe;
+  try {
+    stripe = await reachConnection(env, ctx.connection);
+  } catch (error) {
+    return { ok: false, error: errorText(error), refused: true };
+  }
   return submitDisputeEvidenceWithClient(stripe, ctx);
 }

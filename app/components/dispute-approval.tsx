@@ -17,6 +17,7 @@ type Loaded = Awaited<ReturnType<typeof loader>>;
 export function DisputeApproval({
   dispute,
   approval,
+  evidenceHash,
   state,
   editable,
   resolved,
@@ -29,6 +30,7 @@ export function DisputeApproval({
 }: {
   dispute: Loaded["dispute"];
   approval: Loaded["approval"];
+  evidenceHash: string;
   state: string;
   editable: boolean;
   resolved: boolean;
@@ -61,6 +63,7 @@ export function DisputeApproval({
             <div className="cap-cluster fh-mt-5" data-gap="4">
               <Form method="post">
                 <input type="hidden" name="intent" value="approve" />
+                <input type="hidden" name="evidenceHash" value={evidenceHash} />
                 <ApproveButton label="Approve and submit" approving={approving} dirty={dirty} />
               </Form>
               {approval ? (

@@ -105,7 +105,7 @@ export const RECOVERY_FAQS = [
     question: "Which Failed Payments Does Foxhound Recover?",
     // The four kinds in app/lib/recovery/payment-kind.ts; /docs/recovery has the rules for one-time payments.
     answer:
-      "Four kinds. Foxhound retries the card for subscriptions and invoices that Stripe charges automatically. Invoices paid by hand, Checkout and Payment Link payments, and other one-time payments get up to three emails with a link to finish paying. A payment with no customer email gets no email. The fee is the same for all four.",
+      "Four kinds. Foxhound retries the card for subscriptions and invoices that Stripe charges automatically. Invoices paid by hand get the same emails with a link to pay, and no retries. Checkout, Payment Link, and other one-time payments get up to three emails with a link to finish paying. A payment with no customer email gets no email. The fee is the same for all four.",
   },
   {
     question: "What Counts as a Recovered Payment?",

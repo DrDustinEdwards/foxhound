@@ -36,7 +36,7 @@ const { writeAttempt } = await import("~/lib/billing/charge-attempt");
 const { draftDisputesHeldFor, redraftDisputeEvidence } =
   await import("~/lib/disputes/redraft.server");
 const { submitOwnerApproval } = await import("~/lib/disputes/owner-approval.server");
-const { DISPUTE_BILL_OVERDUE } = await import("~/lib/disputes/approval");
+const { DISPUTE_BILL_OVERDUE, EVIDENCE_CHANGED } = await import("~/lib/disputes/approval");
 
 const NOW = new Date("2026-11-20T12:00:00Z");
 const day = (n: number) => NOW.getTime() + n * DAY_MS;
@@ -193,7 +193,7 @@ describe("disputes", () => {
     state: "pending_review",
     createdAt: new Date(createdAt),
   });
-  const submit = (createdAt: number) =>
+  const submit = (createdAt: number, shown: string | null = null) =>
     submitOwnerApproval(
       db,
       env,
@@ -203,6 +203,7 @@ describe("disputes", () => {
         evidence: [],
       } as never,
       { userId: "u", email: "o@example.com" },
+      shown,
     );
 
   it("neither drafts nor submits one opened while the bill is overdue, until it is paid", async () => {
@@ -220,6 +221,13 @@ describe("disputes", () => {
     setInvoice("status = 'paid'");
     expect(await submit(day(-1))).toMatchObject(noConnection);
   });
+
+  it.each(["", "an-older-hash"])(
+    "submits nothing when the page sent the hash %j",
+    async (shown) => {
+      expect(await submit(day(-4), shown)).toMatchObject({ ok: false, error: EVIDENCE_CHANGED });
+    },
+  );
 
   it("drafts the ones that arrived meanwhile when the monthly retry collects the bill, and leaves written ones alone", async () => {
     const add = (id: string, createdAt: number, narrative?: string) => {

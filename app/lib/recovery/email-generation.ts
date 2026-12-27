@@ -412,7 +412,8 @@ export function buildUserPrompt(input: GenerateEmailInput): string {
     `A customer's payment of ${input.amountFormatted}${
       input.purchase ? ` for ${untrusted("purchase", input.purchase)}` : ""
     } did not go through`,
-    `(reason category: ${input.declineCategory}).`,
+    // A customer is never told of a fraud decline (docs.stripe.com/declines/codes), so neither is the model.
+    `(${input.declineCategory === "fraud" ? "never say or guess why" : `reason category: ${input.declineCategory}`}).`,
     input.unpaidSince
       ? `It failed on ${failureDate(input.unpaidSince)}. Name that date, and do not call the payment recent.`
       : "",

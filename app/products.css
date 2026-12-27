@@ -177,14 +177,6 @@
       padding-inline: var(--space-7);
     }
   }
-  .fh-mk-card {
-    border-radius: var(--radius-m-5);
-    --gap: var(--space-5-5);
-    --pad-card: var(--space-5-5);
-  }
-  .fh-products-block {
-    margin-bottom: var(--space-3);
-  }
   /* The hub: one row per product, its words beside its picture, a rule between rows. */
   .fh-products-rows {
     display: grid;

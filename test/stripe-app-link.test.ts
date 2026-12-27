@@ -456,6 +456,20 @@ describe("the Stripe user who confirmed", () => {
     expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 1 });
   });
 
+  it("learns a nameless connection's business name, and keeps one it has", async () => {
+    const name = () => sqlite.prepare("SELECT name FROM stripe_connections").pluck().get();
+    const confirmed = async () => {
+      await requestOwnerClaim(env, live, { userId: "u_owner", sessionId: signedIn("u_owner") });
+      await confirmLink(env, live, CONFIRMER);
+      return name();
+    };
+    await linkInstall("u_owner", "a1", live);
+    sqlite.exec("UPDATE stripe_connections SET name = NULL");
+    expect(await confirmed()).toBe(CONFIRMER.accountName);
+    sqlite.exec("UPDATE stripe_connections SET name = 'Kept'");
+    expect(await confirmed()).toBe("Kept");
+  });
+
   it("attaches nothing when the install was disconnected before the owner confirmed", async () => {
     await linkInstall("u_owner", "a1", live);
     await requestOwnerClaim(env, live, { userId: "u_owner", sessionId: signedIn("u_owner") });

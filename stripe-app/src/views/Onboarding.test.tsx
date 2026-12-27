@@ -1,5 +1,5 @@
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
-import { OnboardingView } from "@stripe/ui-extension-sdk/ui";
+import { OnboardingView, SignInView } from "@stripe/ui-extension-sdk/ui";
 
 import {
   APPROVE_URL,
@@ -23,8 +23,10 @@ const steps = (node: { props: { tasks: { title: string; status?: string }[] } })
   node.props.tasks.map((t) => [t.title, t.status]);
 
 describe("the onboarding view", () => {
-  it("is Stripe's sign-in view while unlinked: sign in first, then Confirm once a sign-in has asked", async () => {
-    expect(signInView(await view(unlinked())).props.primaryAction!.label).toBe("Sign in");
+  it("holds Stripe's sign-in view while unlinked: sign in first, then Confirm once a sign-in has asked", async () => {
+    const step = (await view(unlinked())).find(OnboardingView)!;
+    expect(step.props.completed).toBe(false);
+    expect(step.find(SignInView)!.props.primaryAction!.label).toBe("Sign in");
     const asked = signInView(await view(unlinked("d@example.com")));
     expect(asked.props.description).toContain("d@example.com asked to link");
     expect(asked.props.primaryAction!.href).toBe(APPROVE_URL);

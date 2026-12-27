@@ -18,7 +18,7 @@ import { Pill, Status } from "capsomer/react/status";
 import { SyncDisputeLink } from "~/components/sync-dispute-link";
 import { isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
-import { canApproveDispute } from "~/lib/disputes/approval";
+import { canApproveDispute, hashEvidence } from "~/lib/disputes/approval";
 import {
   BACK_LINK_DEMO,
   BACK_LINK_REAL,
@@ -76,6 +76,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   ]);
   return {
     ...detail,
+    evidenceHash: await hashEvidence(detail.evidence),
     findings,
     shipsPhysical: settings.shipsPhysical,
     filesAvailable: Boolean(env.EVIDENCE),
@@ -103,6 +104,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
   const {
     dispute,
     evidence,
+    evidenceHash,
     approval,
     funds,
     findings,
@@ -478,6 +480,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
       <DisputeApproval
         dispute={dispute}
         approval={approval}
+        evidenceHash={evidenceHash}
         state={state}
         editable={editable}
         resolved={resolved}

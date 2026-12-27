@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, not, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, not, sql } from "drizzle-orm";
 
 import { accounts, disputes, failedPayments, getDb, stripeConnections, type Db } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
@@ -96,6 +96,7 @@ export function setupNoticeContent(
   };
 }
 
+/** In no fixed order, so accounts Stripe will not let Foxhound read cannot use up every run's history reads. */
 async function dueAccounts(db: Db, notice: (typeof NOTICES)[number], now: Date) {
   return db
     .selectDistinct({
@@ -122,7 +123,7 @@ async function dueAccounts(db: Db, notice: (typeof NOTICES)[number], now: Date) 
         not(addressBlocked(db, accounts.notificationEmail, accounts.id)),
       ),
     )
-    .orderBy(asc(accounts.id))
+    .orderBy(sql`random()`)
     .limit(BATCH_LIMIT);
 }
 

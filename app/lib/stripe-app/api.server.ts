@@ -264,7 +264,15 @@ async function approve(env: Env, caller: StripeAppCaller, body: unknown): Promis
   const db = getDb(env);
   const detail = await scopedDisputeDetail(db, call.scope, call.disputeId);
   if (!detail) return refuse("not_found", 404);
-  const result = await submitOwnerApproval(db, env, call.scope.accountId, detail, call.owner);
+  const { evidence_hash: shown } = body as { evidence_hash?: unknown };
+  const result = await submitOwnerApproval(
+    db,
+    env,
+    call.scope.accountId,
+    detail,
+    call.owner,
+    typeof shown === "string" ? shown : null,
+  );
   if (!result.ok) return refuse("approve_failed", result.status, result.error);
   return reply(await disputeReview(db, call.scope, call.disputeId, true));
 }

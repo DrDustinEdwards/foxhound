@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hashEvidence } from "~/lib/disputes/approval";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 import { A, B, NOW, contextFor, evidenceBucket, seedAccount } from "./helpers/two-accounts";
 
@@ -57,6 +58,11 @@ interface Case {
 }
 
 const pdf = () => new File(["%PDF-1.4 evidence"], "receipt.pdf", { type: "application/pdf" });
+
+const ALPHA_EVIDENCE = await hashEvidence([
+  { fieldName: "product_description", fieldValue: "Evidence alph 1" },
+  { fieldName: "file_upload", fieldValue: `evidence/${A}/dsp_alph_1/receipt-alph-1.pdf` },
+]);
 
 const NOT_FOUND: Answer = { status: 404, says: /^Not Found$/ };
 const NO_STRIPE_FOR_DISPUTE: Answer = {
@@ -121,6 +127,7 @@ const CASES: Case[] = [
       narrative: "posted narrative",
       customer_ip: "203.0.113.9",
       confirm: "1",
+      evidenceHash: ALPHA_EVIDENCE,
     }),
     params: (px: string) => ({ id: `dsp_${px}_1` }),
     refused: NOT_FOUND,

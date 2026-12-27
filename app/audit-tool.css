@@ -1,11 +1,5 @@
 /* The parts only the free audit's pages (/audit, its connect step and results) use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
 @layer site {
-  .fh-audit-figures {
-    border-top: 0;
-    border-bottom: var(--line-w) solid var(--line);
-    margin: 0;
-    padding-inline: var(--space-5-5);
-  }
   .fh-auditconnect-block {
     margin-inline: auto;
     padding: var(--space-8-5) var(--space-5);

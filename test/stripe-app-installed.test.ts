@@ -82,11 +82,12 @@ beforeEach(() => {
     .run();
 });
 
+const waitUntil = vi.fn();
 const moneyEnv = () =>
   ({ MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding }) as unknown as Env;
 const context = {
   get(key: unknown) {
-    if (key === cloudflareContext) return { env: moneyEnv(), ctx: {} };
+    if (key === cloudflareContext) return { env: moneyEnv(), ctx: { waitUntil } };
     throw new Error("unexpected context key");
   },
 } as unknown as Parameters<typeof loader>[0]["context"];
@@ -222,7 +223,7 @@ describe("finishing a Stripe App install started on /connect", () => {
     expect(where(res)).toBe("/setup?connected=here");
     // The state is spent.
     expect(res.headers.getSetCookie().join()).toMatch(/__Host-stripe_oauth_state=;[^,]*Max-Age=0/);
-    expect(harness.exchanges).toEqual(["ac_1"]);
+    expect([harness.exchanges, waitUntil.mock.calls.length]).toEqual([["ac_1"], 1]);
     expect(connections()).toEqual([{ a: "a1", u: "acct_x", l: 1, t: "sealed-new" }]);
     expect(claims()).toEqual([]);
     // Who they are in Stripe is not known here, so nobody may approve a dispute there yet.
@@ -556,7 +557,7 @@ describe("an install that did not start on /connect (a code with no state) waits
     const { action: connectAction } = await import("~/routes/auth/connect");
     const env = { MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding } as unknown as Env;
     const named = (await connectAction({
-      context: { get: () => ({ env, ctx: {} }) },
+      context: { get: () => ({ env, ctx: { waitUntil } }) },
       request: new Request("https://foxhoundapp.test/connect", {
         method: "POST",
         headers: { cookie: jar },
