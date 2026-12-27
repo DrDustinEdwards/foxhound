@@ -9,7 +9,7 @@ export const TERMS_CONTENT: LegalSection[] = [
       <p>
         The Services do not let users submit or post content. A file you upload, such as evidence
         for a dispute, is your own file and is not posted or shown to anyone else through the
-        Services. It is handled in accordance with the Services&apos; Privacy Policy.
+        Services. It is handled in accordance with the Services’ Privacy Policy.
       </p>
     ),
   },

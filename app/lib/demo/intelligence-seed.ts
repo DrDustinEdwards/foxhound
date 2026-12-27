@@ -68,6 +68,8 @@ export interface IntelligenceSeedInputs {
   disputeOnlyPlan?: (amountCents: number) => DisputeOnlyPlan;
 }
 
+const RECENT_FAILURE_DAYS = 90;
+
 export function buildIntelligenceSeed(inputs: IntelligenceSeedInputs): IntelligenceSeedResult {
   const { accountId, now, customers, failedPayments, recoveredPayments, disputes } = inputs;
   const idPrefix = inputs.idPrefix ?? "d";
@@ -83,10 +85,18 @@ export function buildIntelligenceSeed(inputs: IntelligenceSeedInputs): Intellige
       .map((d) => [d.stripeCustomerId as string, d]),
   );
 
+  // A health score answers to recent failures, not to one from months ago.
+  const recentCutoff = now.getTime() - RECENT_FAILURE_DAYS * DAY_MS;
+  const recentFailures = failedPayments.filter((f) => f.detectedAt.getTime() >= recentCutoff);
+
   for (const c of customers) {
     const recovery = aggregateRecovery(c.stripeCustomerId, failedPayments, recoveredPayments);
     const trajectory: TrajectoryPoint[] =
-      c.scripted?.healthTrajectory ?? heuristicTrajectory(recovery, c.stripeCustomerId);
+      c.scripted?.healthTrajectory ??
+      heuristicTrajectory(
+        aggregateRecovery(c.stripeCustomerId, recentFailures, recoveredPayments),
+        c.stripeCustomerId,
+      );
     const healthScore = trajectory[trajectory.length - 1]?.healthScore ?? 70;
     const healthFactors = deriveHealthFactors(trajectory);
     const engagementSignals = engagementSignalsFor(
