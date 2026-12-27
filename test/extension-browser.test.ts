@@ -36,6 +36,9 @@ const DISPUTE_PAGE = `<title>Dispute</title><button>Capture evidence</button><sc
 
 const POLICY_PAGE = `<title>Cancellation policy</title><body style="margin:0;background:#fff">Cancel at any time.`;
 
+/** A page shows nothing until its stylesheet lands. */
+const LOADING_PAGE = `<title>Refund policy</title><link rel="stylesheet" href="/late.css"><body>Refunds in 30 days.`;
+
 const out = mkdtempSync(join(tmpdir(), "extension-"));
 /** Chrome puts off a page's picture work on a busy machine: 7 seconds were measured with eight of these runs at once. */
 const SLOWEST = { timeout: 20_000 };
@@ -48,8 +51,14 @@ let cdp: CDPSession;
 beforeAll(async () => {
   execFileSync(process.execPath, ["scripts/build-extension.mjs", "--dev", "--out", out]);
   server = createServer((request, response) => {
+    if (request.url === "/late.css") {
+      response.setHeader("content-type", "text/css");
+      setTimeout(() => response.end(), 2_000);
+      return;
+    }
     response.setHeader("content-type", "text/html");
-    response.end(request.url?.startsWith("/disputes/") ? DISPUTE_PAGE : POLICY_PAGE);
+    if (request.url === "/loading") response.end(LOADING_PAGE);
+    else response.end(request.url?.startsWith("/disputes/") ? DISPUTE_PAGE : POLICY_PAGE);
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   origin = `http://localhost:${(server.address() as AddressInfo).port}`;
@@ -150,6 +159,44 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   expect(atob(files[0]!.base64).slice(0, 8)).toBe("%PDF-1.4");
   await panel.close();
   await dispute.close();
+}, 90_000);
+
+it("asks for another click on a page that shows nothing yet", async () => {
+  const panel = await openPanel();
+  const loading = await context.newPage();
+  await loading.goto(`${origin}/loading`, { waitUntil: "commit" });
+  await loading.getByText("Refunds in 30 days.").waitFor({ state: "attached" });
+  await capture(
+    loading,
+    panel,
+    "This page is still loading. Once you can see it, click the Foxhound icon again.",
+  );
+  expect(await shown(panel, "What this shows")).toBe(0);
+  await loading.waitForLoadState();
+  await capture(loading, panel);
+  await panel.getByRole("button", { name: "Discard" }).click();
+  await panel.close();
+  await loading.close();
+}, 90_000);
+
+it("tries again when the page has not reached the screen", async () => {
+  // Chrome's own refusal, which it gives now and then on a busy machine.
+  await context.serviceWorkers()[0]!.evaluate(() => {
+    const real = chrome.tabs.captureVisibleTab;
+    let refusals = 2;
+    chrome.tabs.captureVisibleTab = ((...args: Parameters<typeof real>) =>
+      refusals--
+        ? Promise.reject(new Error("Failed to capture tab: image readback failed"))
+        : ((chrome.tabs.captureVisibleTab = real), real(...args))) as typeof real;
+  });
+  const panel = await openPanel();
+  const policy = await context.newPage();
+  await policy.goto(`${origin}/cancel`);
+  await capture(policy, panel);
+  expect(await panel.getByRole("alert").count()).toBe(0);
+  await panel.getByRole("button", { name: "Discard" }).click();
+  await panel.close();
+  await policy.close();
 }, 90_000);
 
 it("opens the dispute again when its page is closed, and shows why a file was refused", async () => {

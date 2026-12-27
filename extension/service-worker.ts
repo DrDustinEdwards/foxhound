@@ -4,6 +4,7 @@ import { showDaysLeft } from "./days-left";
 import { onChange, read, setState, update } from "./store";
 
 const NO_PICTURE = "Chrome does not allow a picture of this page.";
+const NOT_DRAWN = "This page is still loading. Once you can see it, click the Foxhound icon again.";
 
 /** The open dispute pages, by dispute. A page opens a new port whenever Chrome stops this worker. */
 const pages = new Map<string, chrome.runtime.Port>();
@@ -24,12 +25,34 @@ chrome.action.onClicked.addListener((tab) => {
     web && !onFoxhound ? chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }) : null;
   void chrome.sidePanel.open({ windowId: tab.windowId });
   if (picture) void keep(tab, picture);
-  else void setState({ notice: web ? null : NO_PICTURE });
+  // A click on a page that shows nothing yet gives no access to it, not even its address, and only another click can.
+  else void setState({ notice: web ? null : tab.status === "loading" ? NOT_DRAWN : NO_PICTURE });
 });
 
-async function keep(tab: chrome.tabs.Tab, picture: Promise<string>) {
+/** Chrome's refusal in the moment before a new page reaches the screen, when there is nothing to copy. */
+const notDrawn = (error: unknown) => String(error).includes("image readback failed");
+
+/** The picture, and the tab as it was then. A page not on the screen yet is tried again for 12 seconds, while the merchant stays on it. */
+async function drawn(tab: chrome.tabs.Tab, picture: Promise<string>) {
+  for (let left = 20; ; left--) {
+    try {
+      return { tab, picture: await picture };
+    } catch (error) {
+      if (!left || !notDrawn(error)) throw error;
+      // Chrome allows two pictures a second.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      tab = await chrome.tabs.get(tab.id!);
+      // The click covers this tab only, and Chrome hides its address once it moves to another site.
+      if (!tab.active || !tab.url) throw error;
+      picture = chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+    }
+  }
+}
+
+async function keep(clicked: chrome.tabs.Tab, first: Promise<string>) {
   try {
-    const image = await (await fetch(await picture)).blob();
+    const { tab, picture } = await drawn(clicked, first);
+    const image = await (await fetch(picture)).blob();
     const bitmap = await createImageBitmap(image);
     const { width } = bitmap;
     bitmap.close();
@@ -47,8 +70,8 @@ async function keep(tab: chrome.tabs.Tab, picture: Promise<string>) {
       scale: tab.width ? width / tab.width : 1,
     }));
     await setState({ notice: null });
-  } catch {
-    await setState({ notice: NO_PICTURE });
+  } catch (error) {
+    await setState({ notice: notDrawn(error) ? NOT_DRAWN : NO_PICTURE });
   }
 }
 
