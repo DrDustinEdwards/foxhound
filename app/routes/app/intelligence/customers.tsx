@@ -337,7 +337,6 @@ function CustomerFilters({ filters, tiers }: { filters: Filters; tiers: string[]
 }
 
 /** Its name is the query parameter it filters on. */
-
 function FilterSelect({
   id,
   label,

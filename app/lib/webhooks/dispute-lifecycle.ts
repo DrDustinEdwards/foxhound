@@ -119,7 +119,6 @@ function buildDisputeFundsBatch(
 }
 
 /** No fee, credit note or notice: nothing was won or lost. */
-
 function buildInquiryClosedBatch(
   db: Db,
   input: { claim: WebhookClaimInput; accountId: string; stripeDisputeId: string; closedAt: Date },

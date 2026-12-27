@@ -109,7 +109,6 @@ const newCardChargeWaiting = and(
 
 /** The payments stay failed_unrecovered: one the customer still pays is a recovery. A later card is refused at the
  *  charge (engine/retry-step.ts). */
-
 export async function cancelWaitingNewCardCharges(
   env: Env,
   ended: EndedSubscription,

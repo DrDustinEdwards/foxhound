@@ -180,7 +180,6 @@ export function buildOneTimeEmailCaps(db: Db, input: CapInput): MoneyWriteBatch 
 }
 
 /** Starts only while every limit allows; otherwise the inserted steps are removed in the same write. */
-
 export function buildWaitingStartBatch(
   db: Db,
   input: CapInput & { declineCategory: DeclineCategory; kind: string },

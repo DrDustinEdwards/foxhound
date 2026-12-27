@@ -7,7 +7,6 @@ import { accountPage, BRAND_COLOR } from "../lib/foxhound";
 import BrandIcon from "./brand_icon.svg";
 
 /** stripe.dashboard.home.overview */
-
 const Home = (context: ExtensionContextValue) => (
   <LinkGate
     context={context}

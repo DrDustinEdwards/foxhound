@@ -399,7 +399,6 @@ export interface WinbackStartInput {
 }
 
 /** Exactly-once: the UNIQUE index on (account_id, stripe_subscription_id) rolls a redelivery's whole batch back. */
-
 export function buildWinbackStartBatch(db: Db, input: WinbackStartInput): MoneyWriteBatch {
   const sequenceId = crypto.randomUUID();
   const steps = planWinbackSteps({
