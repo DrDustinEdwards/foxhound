@@ -27,7 +27,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: "Live Demo",
     description:
-      "Explore the real Foxhound app with a full sample account: recovery sequences, dispute review and MRR intelligence. No signup needed.",
+      "Explore the real Foxhound app with a full sample account: recovery sequences, dispute review, and MRR intelligence. No signup needed.",
     path: "/demos",
   });
 }

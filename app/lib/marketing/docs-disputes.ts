@@ -55,7 +55,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               { code: "unrecognized" },
-              ". The customer does not recognize the charge. The customer's earlier payments carry the case.",
+              ". The customer does not recognize the charge. Earlier payments by the customer carry the case.",
             ],
           ],
         },
@@ -91,7 +91,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               { strong: "Additional notes." },
-              " A short summary written by the AI model. It uses only the facts above, the customer's earlier payments, and the card security code and 3D Secure results when Stripe has them. The field is left for you when the model is not available.",
+              " A short summary written by the AI model. It uses only the facts above, earlier payments by the customer, and the card security code and 3D Secure results when Stripe has them. The field is left for you when the model is not available.",
             ],
           ],
         },
