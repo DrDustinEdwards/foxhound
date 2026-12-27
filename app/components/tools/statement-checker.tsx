@@ -58,7 +58,6 @@ export function StatementChecker() {
               <span data-out="preview" className="fh-mono fh-medium fh-text">
                 {result.preview}
               </span>
-              <span className="fh-mono fh-quiet">Sample</span>
             </div>
             <p data-out="note" className="fh-mt-3 fh-small fh-soft">
               {result.previewNote}
@@ -97,7 +96,7 @@ function CheckRow({ check }: { check: DescriptorCheck }) {
       <span className={checkMarkClass(check)}>{checkMark(check)}</span>
       <div>
         <div className="fh-small fh-medium fh-text">{check.label}</div>
-        <div className="fh-small fh-soft">{check.detail}</div>
+        {check.detail ? <div className="fh-small fh-soft">{check.detail}</div> : null}
       </div>
     </li>
   );

@@ -1,8 +1,8 @@
 import { DISPUTE_FEE_PERCENT, DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { DEADLINE_SOON_DAYS, DEADLINE_URGENT_DAYS } from "~/lib/disputes/labels";
 
-// /product/disputes copy. Every submission stands on a person's approval, enforced by the schema
-// (auto-submit is off by default).
+// /product/disputes copy. Facts are read from the engine, never typed. Every submission stands on a person's
+// approval, enforced by the schema (auto-submit is off by default).
 
 const pct = `${DISPUTE_FEE_PERCENT}%`;
 
@@ -10,7 +10,8 @@ export const DISPUTES_META_DESCRIPTION = `Foxhound drafts dispute evidence and s
 
 export const DISPUTES_HERO = {
   headline: "Dispute Evidence Drafted for Your Approval",
-  sub: "Foxhound builds evidence when a dispute opens. It draws on the payment history and the signals Stripe records. It submits the evidence after someone on your team approves it. A dispute you lose or accept costs nothing.",
+  // Foxhound submits only what a person approved.
+  sub: "Foxhound builds evidence when a dispute opens. It draws on the payment history and the signals Stripe records. It submits the evidence after someone on your team approves it.",
   pricing: `${pct} of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each · Nothing on losses or accepted disputes · Invoiced monthly`,
 };
 
@@ -20,11 +21,13 @@ export const DISPUTES_STEPS = [
     body: "Foxhound hears about the dispute from Stripe within seconds. It drafts evidence from the customer's earlier payments, their subscription, and the recovery emails Foxhound sent.",
   },
   {
+    // Foxhound stages a draft for every dispute.
     title: "Foxhound Scores the Dispute",
     body: "Each dispute gets a triage score from 0 to 100 and a recommendation to fight or accept. The evidence is ready before you open the dispute.",
   },
   {
     title: "Submit or Accept",
+    // "approve it and" names the approval gate.
     body: `Review the evidence and approve it. Foxhound then submits it. Accept the dispute instead if the score is low. Auto-submit sends the evidence 24 hours before the deadline if you turn it on. You pay ${pct} only when the submission wins.`,
   },
 ];
@@ -32,11 +35,13 @@ export const DISPUTES_STEPS = [
 export const DISPUTES_BLOCKS = {
   dashboard: {
     title: "The Disputes Dashboard",
-    body: `The dashboard lists every open and closed dispute. Each row shows the customer, amount, reason, status, and deadline. A deadline inside ${DEADLINE_SOON_DAYS} days shows in amber. A deadline inside ${DEADLINE_URGENT_DAYS} days shows in red.`,
+    // A deadline inside the soon band is amber, as the dashboard draws it (deadlineClassName, the caution token). The Mode column
+    // is not drawn on the dashboard or this preview.
+    body: `The dashboard lists every open and closed dispute. A deadline inside ${DEADLINE_SOON_DAYS} days shows in amber. A deadline inside ${DEADLINE_URGENT_DAYS} days shows in red.`,
   },
   evidence: {
     title: "Evidence for Each Dispute",
-    body: "Each dispute comes with prior charges, recovery email history, AVS and CVV results, the Stripe Radar score, and 3D Secure authentication. All of it is ready before you open the dispute. The triage table shows the recommendation and its confidence.",
+    body: "Each dispute comes with prior charges, recovery email history, AVS and CVV results, the Stripe Radar score, and 3D Secure authentication. The triage table shows the recommendation and its confidence.",
   },
 };
 
@@ -47,9 +52,11 @@ export const DISPUTES_PRICING = {
   included: [
     "Evidence drafted automatically from your Stripe records and recovery emails",
     "Triage score from 0 to 100 with a fight or accept recommendation",
+    // app/lib/cron/dispute-auto-submit.ts: off until turned on.
     "Auto-submit 24 hours before the deadline (off until you turn it on)",
+    // app/lib/cron/dispute-reminders.ts sends both.
     "Deadline reminder emails at 3 days and 1 day",
-    // Profile only: the health score counts disputes, not outcomes (risk.ts).
+    // Outcome counts go on the Intelligence profile; the health score counts disputes, not outcomes (risk.ts).
     "Outcomes show on the customer profile in Intelligence",
   ],
 };
@@ -57,6 +64,7 @@ export const DISPUTES_PRICING = {
 export const DISPUTES_FAQS = [
   {
     question: "Does Foxhound Handle All Dispute Types?",
+    // Every reason Stripe sends is taken in.
     answer:
       "Yes. Foxhound drafts evidence for every dispute reason Stripe sends. A canceled-subscription dispute depends on the subscription record and email history.",
   },
@@ -73,5 +81,5 @@ export const DISPUTES_FAQS = [
 
 export const DISPUTES_BOTTOM_CTA = {
   title: "Stop Losing Disputes to Missed Deadlines",
-  sub: `Install Foxhound. It starts building evidence on every new dispute. It needs read and write access to Stripe. You pay ${pct} only when you win.`,
+  sub: "Foxhound starts building evidence on every new dispute. It needs read and write access to Stripe.",
 };

@@ -30,7 +30,6 @@ export function AuditHistoryPreview() {
   return (
     <div className="fh-auditprev-block-4">
       <div className="fh-auditprev-row">
-        <span className="fh-tiny fh-medium fh-quiet fh-caps-wide">Sample data</span>
         <span className="fh-mono fh-tiny fh-brand">Monthly auto-run on</span>
       </div>
       <ul className="fh-mk-rules">

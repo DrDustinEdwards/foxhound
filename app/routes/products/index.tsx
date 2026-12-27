@@ -35,9 +35,9 @@ export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) 
   // Each product beside a picture of it.
   const pictures: Record<ProductKey, React.ReactNode> = {
     audit: <AuditSamplePicture />,
-    recovery: <InvoicePanel caption="Sample data" />,
-    disputes: <DisputePanel caption="Sample data" />,
-    intelligence: <ChurnBandsPreview preview={loaderData.preview} />,
+    recovery: <InvoicePanel caption="" />,
+    disputes: <DisputePanel caption="" />,
+    intelligence: <ChurnBandsPreview preview={loaderData.preview} caption="" />,
   };
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">

@@ -36,7 +36,7 @@ export const loader = siteUrlLoader;
 export default function DocsIndexPage() {
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <MarketingPageHeader title="Documentation" subtext="One guide for each part of Foxhound." />
+      <MarketingPageHeader title="Documentation" />
       <div className="fh-mk-body fh-mk-body-wide">
         <ul className="fh-name-rows">
           {DOC_GUIDES.map((guide) => (

@@ -76,8 +76,8 @@ export const PRICING_CARDS: PricingCard[] = [
       "MRR, movements, churn, and cohorts",
       "Churn risk and alerts",
       "A nightly summary in plain English",
-      // Health signals feed neither Recovery nor Disputes, so no bullet says they do.
-      "Free on every account",
+      // No bullet says health signals feed Recovery or Disputes: retries and emails follow the decline category alone, and
+      // dispute triage reads no health signal.
     ],
   },
 ];
@@ -99,7 +99,7 @@ export const PRICING_FAQS: PricingFaq[] = [
   },
   {
     question: "When Am I Actually Billed?",
-    answer: `Foxhound bills once a month. Each bill covers recoveries you have held for ${RECOVERY_MATURITY_DAYS} or more days. No recovery is billed before then.`,
+    answer: `Foxhound bills once a month. Each bill covers recoveries you have held for ${RECOVERY_MATURITY_DAYS} or more days.`,
   },
   {
     question: "Can I Use Multiple Products Together?",

@@ -4,7 +4,6 @@ import { ButtonLink } from "capsomer/react/link";
 import { AuditHistoryPreview, AuditSamplePicture } from "~/components/audit-previews";
 import {
   AUDIT_BLOCKS,
-  AUDIT_BOTTOM_CTA,
   AUDIT_FAQS,
   AUDIT_HERO,
   AUDIT_SCOPES,
@@ -70,8 +69,8 @@ export default function AuditPage() {
       <FeatureBlocks blocks={[{ ...AUDIT_BLOCKS.history, ui: <AuditHistoryPreview /> }]} />
       <ProductFAQ name="audit-faq" faqs={AUDIT_FAQS} />
       <Closing
-        title={AUDIT_BOTTOM_CTA.title}
-        text={AUDIT_BOTTOM_CTA.sub}
+        title="Run the Audit on Your Stripe Account"
+        text=""
         actions={
           <>
             <ButtonLink to={RUN.href} variant="primary" size="lg">

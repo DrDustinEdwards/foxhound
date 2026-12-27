@@ -75,7 +75,7 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
         />
         <Slider
           id="failure-share-slider"
-          label="How much of it fails"
+          label="Estimated share that fails"
           min={0}
           max={20}
           step={1}
@@ -89,8 +89,8 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
           id="recovery-share-slider"
           label={
             <span className="fh-calc-long">
-              Share of the remaining <span data-calc="remaining">{fmt(remaining)}</span> that
-              Foxhound recovers
+              Estimated share of the remaining <span data-calc="remaining">{fmt(remaining)}</span>{" "}
+              that Foxhound recovers
             </span>
           }
           min={0}
@@ -108,12 +108,11 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
           <span data-calc="netGainAnnual">{fmt(netGainAnnual)}</span> a year
         </p>
         <p className="fh-copy fh-text">
-          Foxhound recovers <span data-calc="foxhoundRecovers">{fmt(foxhoundRecovers)}</span> a
-          month. You keep <span data-calc="netGain">{fmt(netGain)}</span> a month after the{" "}
+          You keep <span data-calc="netGain">{fmt(netGain)}</span> a month after the{" "}
           <span data-calc="foxhoundFee">{fmt(foxhoundFee)}</span> fee.
         </p>
         <p className="fh-calc-of fh-label">
-          Of <span data-calc="failedRevenue">{fmt(failedRevenue)}</span> in failed payments a month
+          <span data-calc="failedRevenue">{fmt(failedRevenue)}</span> in failed payments a month
         </p>
         <div className="fh-calc-bar" aria-hidden="true">
           <span data-calc-part="stripe" style={{ flexGrow: stripeRecovers }} />
@@ -122,7 +121,7 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
         </div>
         <dl className="fh-calc-parts">
           <Part part="stripe" name="stripeRecovers" value={fmt(stripeRecovers)}>
-            Stripe recovery tools recover ({STRIPE_RECOVERY_RATE_PERCENT}%)
+            Stripe tools recover ({STRIPE_RECOVERY_RATE_PERCENT}%)
           </Part>
           <Part part="foxhound" name="foxhoundRecovers" value={fmt(foxhoundRecovers)}>
             Foxhound recovers
@@ -132,8 +131,7 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
           </Part>
         </dl>
         <p className="fh-calc-note fh-caption fh-soft">
-          The {STRIPE_RECOVERY_RATE_PERCENT}% is a Stripe figure (stripe.com/billing). The two
-          percentages you set are your own estimates.
+          The {STRIPE_RECOVERY_RATE_PERCENT}% is a Stripe figure (stripe.com/billing).
         </p>
         <ButtonLink to="/audit" variant="secondary">
           Free failed-payment audit

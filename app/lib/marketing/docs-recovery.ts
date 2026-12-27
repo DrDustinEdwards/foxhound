@@ -92,7 +92,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           body: [
             "The list at ",
             { link: "/recovery/payments", to: "/recovery/payments" },
-            " holds every failed payment Foxhound has detected, of every kind it recovers. The newest comes first. A row carries the customer name and email, the amount, the decline category, the current status, and when the failure was detected. Open any row to see the page for that payment.",
+            " holds every failed payment Foxhound has detected, of every kind it recovers. The newest comes first. Open any row to see the page for that payment.",
           ],
         },
         { kind: "h3", text: "Filtering and Search" },
@@ -131,7 +131,6 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
           ],
         },
-        { kind: "widget", name: "payment-statuses" },
         { kind: "h3", text: "Reading a Payment Detail Page" },
         "The page for a payment carries its whole timeline, from detection to the most recent step. Each step shows what kind it is, when it was scheduled, when it ran, and what came back. An email step shows the subject and the body that was sent. A retry step shows what Stripe answered.",
         { kind: "widget", name: "payment-timeline" },
@@ -180,9 +179,9 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Recovery Sequences",
       body: [
         { kind: "h3", text: "How Sequences Are Built by Decline Type" },
-        "Declines are sorted into six categories: soft, network, expired, fraud, revoked, and unknown. Each category has its own sequence of up to thirty days. The sequence fits what is wrong with the payment. Foxhound first retries a payment that can be retried. The customer sees no email before that retry. The first email goes out after it and carries a hosted card-update link.",
+        "Declines are sorted into six categories: soft, network, expired, fraud, revoked, and unknown. Each category has its own sequence of up to thirty days. Foxhound first retries a payment that can be retried. The customer sees no email before that retry. The first email goes out after it and carries a hosted card-update link.",
         { kind: "widget", name: "decline-categories" },
-        "This is the sequence for a subscription or invoice that Stripe charges automatically. Invoices paid by hand, Checkout payments, and one-time payments follow their own rules. Those rules are under What Foxhound recovers. The steps for each category are shown below in order. They come from the schedule table the engine runs.",
+        "This is the sequence for a subscription or invoice that Stripe charges automatically. Invoices paid by hand, Checkout payments, and one-time payments follow their own rules. Those rules are under What Foxhound recovers.",
         { kind: "widget", name: "sequence-timelines" },
         {
           kind: "p",
@@ -250,7 +249,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Understanding Your Dashboard",
       body: [
         { kind: "h3", text: "Stat Cards" },
-        "Nine stat cards sit on the recovery dashboard. Three are across the top. Six are further down under the recovery queue. They read the last 30 days whatever range is selected.",
+        "The stat cards read the last 30 days whatever range is selected.",
         {
           kind: "table",
           label: "Dashboard stat cards",

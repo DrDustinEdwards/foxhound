@@ -33,7 +33,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
             ` connects to your Stripe account with OAuth. It reads the last ${AUDIT_LOOKBACK_DAYS} days. When you are signed in it reads the lookback you set under Settings and Audit. It reads ${scopeCount} scopes and puts a short written summary at the top.`,
           ],
         },
-        "Connect Stripe from the audit page. The audit runs while you wait. The audit only reads. It writes nothing back to Stripe.",
+        "Connect Stripe from the audit page. The audit runs while you wait.",
         "No Foxhound account is required. You can share the audit link with colleagues. They can run it on their own Stripe account without signing up.",
         {
           kind: "note",
@@ -44,7 +44,6 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: `The ${AUDIT_SCOPE_COUNT_WORD} Scopes`,
       body: [
-        { kind: "widget", name: "audit-scopes" },
         { kind: "h3", text: "Failed Invoices" },
         `This scope covers invoices that Stripe marked uncollectible in the lookback window, and open invoices past their due date. A subscription payment that Stripe is still collecting is under past-due subscriptions. It shows how many there are and their total value. It splits the total across the ${DECLINE_CATEGORY_COUNT_WORD_LOWER} Foxhound decline categories.`,
         `The audit does not project a recovery rate from platform-wide statistics. Its recoverable estimate is a flat assumption of ${AUDIT_RECOVERY_ESTIMATE_PCT}%. There is no Foxhound history yet to measure a rate from.`,
@@ -90,10 +89,10 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: "Auto-Run",
       body: [
-        "Auto-run needs a Foxhound account. Turn on the monthly audit digest under Settings and Audit. Foxhound then runs the whole audit on the 1st of each month. It emails the result to your notification address. The email links to that run and says what Foxhound recovered for you. It is one email. It uses the lookback you set on the same page. Nothing is billed for it.",
+        "Auto-run needs a Foxhound account. Turn on the monthly audit digest under Settings and Audit. Foxhound then runs the whole audit on the 1st of each month. It emails the result to your notification address. The email links to that run and says what Foxhound recovered for you. It uses the lookback you set on the same page. Nothing is billed for it.",
         {
           kind: "note",
-          body: "The report reads your Stripe account fresh. It needs a live Stripe connection for that. The records Foxhound keeps are not enough. A scope that Stripe would not answer for says so in the email and on the page. Nothing is sent when auto-run is off.",
+          body: "The report reads your Stripe account fresh. It needs a live Stripe connection for that. The records Foxhound keeps are not enough. A scope that Stripe would not answer for says so in the email and on the page.",
         },
       ],
     },
@@ -101,7 +100,7 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Using the Audit to Evaluate Foxhound",
       body: [
         `The failed invoices scope and the failed one-time payments scope show what Foxhound would work on. They are the money that failed and is still unpaid. The Foxhound fee is ${RECOVERY_FEE_PERCENT}% of a recovery it can show it caused. Foxhound charges nothing on what Stripe recovers by itself. No recovery means no cost.`,
-        "Both scopes can read zero. Foxhound Recovery then has nothing to add right now. The audit will not tell you otherwise.",
+        "Both scopes can read zero. Foxhound Recovery then has nothing to add right now.",
       ],
     },
   ],
