@@ -50,5 +50,5 @@ export function recoveryApproach(view: DeclineCodeView): string {
     return "Foxhound has no rule for this code yet. It does not retry the card. It sends emails with a link to update the card.";
   }
   // soft, network (retryable === true)
-  return "Foxhound retries the card first. The timing depends on the decline. The customer hears nothing when a retry works. Emails follow when it does not. Each one is written in your brand voice and has a link to update the card.";
+  return "Foxhound retries the card first. The customer hears nothing when a retry works. Emails follow when it does not. Each one is written in your brand voice and has a link to update the card.";
 }

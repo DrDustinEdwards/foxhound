@@ -101,9 +101,7 @@ function letterCheck(value: string, id: string, name: string): DescriptorCheck {
     id,
     label: "At least one letter",
     pass,
-    detail: pass
-      ? `The ${name} contains a letter.`
-      : `The ${name} needs a letter. Digits alone are not enough.`,
+    detail: pass ? "" : `The ${name} needs a letter. Digits alone are not enough.`,
     kind: "rule",
   };
 }
@@ -384,7 +382,7 @@ function previewOf(
     note =
       descriptor.length > PREFIX_MAX
         ? "Sample statement line. Without a shortened prefix, card charges keep only the first 10 characters."
-        : "Sample statement line, with no suffix. Issuers often print this in capitals.";
+        : "Statement line, with no suffix.";
   }
   const cut = full.length > DESCRIPTOR_MAX;
   return {
@@ -396,7 +394,7 @@ function previewOf(
 
 function recognizabilityTips(descriptor: string, prefix: string, suffix: string): string[] {
   const tips = [
-    "Use the name customers already know from your site or signup. Stripe asks for your doing-business-as name, not a parent company or a payment processor. This page cannot check that name.",
+    "Use the name customers already know from your site or signup. Stripe asks for your doing-business-as name, not a parent company or a payment processor.",
     "Issuers often print the line in capitals. Pick a name that still reads well that way.",
     "Japanese kanji and kana descriptors use different length rules. This checker covers the Latin descriptor only.",
   ];

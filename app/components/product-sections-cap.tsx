@@ -212,7 +212,7 @@ export function ProductPage({
   blocks: ProductFeatureBlock[];
   pricing: { price: string; priceLabel: string; points: string[]; included: string[] };
   faqs: FaqItem[];
-  closing: { title: string; sub: string };
+  closing: { title: string; sub?: string };
   cta: CTA;
 }) {
   return (
@@ -230,7 +230,7 @@ export function ProductPage({
       <ProductFAQ name={`${spoke}-faq`} faqs={faqs} />
       <Closing
         title={closing.title}
-        text={closing.sub}
+        text={closing.sub ?? ""}
         lead={cta === INSTALL_CTA ? "install" : "audit"}
       />
     </div>

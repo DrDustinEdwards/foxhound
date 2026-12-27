@@ -61,10 +61,7 @@
   .fh-home-panel-body p {
     margin: 0;
   }
-  .fh-sample {
-    margin: 0;
-  }
-  :is(.fh-home-panel, .fh-sample) figcaption {
+  .fh-home-panel figcaption {
     margin-top: var(--space-2);
     text-align: center;
   }

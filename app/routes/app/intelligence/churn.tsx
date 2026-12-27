@@ -30,8 +30,8 @@ export const meta = noindexMeta("Churn Risk - Foxhound");
 const BAND_ORDER: HealthScoreBand[] = ["at_risk", "watch", "healthy"];
 
 const BAND_LABEL: Record<HealthScoreBand, string> = {
-  at_risk: "High Risk",
-  watch: "Medium Risk",
+  at_risk: "At Risk",
+  watch: "Watch",
   healthy: "Healthy",
 };
 
@@ -110,8 +110,8 @@ export default function IntelligenceChurn({ loaderData }: Route.ComponentProps) 
           </div>
 
           {view.topHighRisk.length > 0 ? (
-            <Panel title="High-Risk Customers by MRR" flush>
-              <Table caption="High-risk customers by MRR" captionHidden reflow>
+            <Panel title="At-Risk Customers by MRR" flush>
+              <Table caption="At-risk customers by MRR" captionHidden reflow>
                 <thead>
                   <tr>
                     <th scope="col">Customer</th>

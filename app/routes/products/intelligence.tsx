@@ -7,13 +7,13 @@ import {
 } from "~/components/intelligence-previews";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
 import {
+  INTELLIGENCE_BLOCKS,
   INTELLIGENCE_BOTTOM_CTA,
   INTELLIGENCE_FAQS,
   INTELLIGENCE_HERO,
   INTELLIGENCE_META_DESCRIPTION,
   INTELLIGENCE_PRICING,
   INTELLIGENCE_STEPS,
-  intelligenceBlocks,
 } from "~/lib/marketing/intelligence-copy";
 import { intelligencePreviewLoader } from "~/lib/marketing/intelligence-preview.server";
 import { productMeta } from "~/lib/marketing/product-meta";
@@ -22,7 +22,7 @@ import type { Route } from "./+types/intelligence";
 import "~/products.css";
 
 // The Intelligence spoke, in order: the hero, How it works, three feature blocks (the dashboard; the customer table), Pricing, Questions and the closing block (product-sections-cap.tsx); the one chart is Enarratio's. Every product fact is read from the engine (lib/marketing/intelligence-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/intelligence-preview.server.ts).
-// This page does not claim Intelligence changes failed-payment Recovery timing or computes dispute triage. The FAQ says the one timing it does change: the first win-back email waits longer on an account with Intelligence (winback-copy.ts, process.ts). The path is /product/intelligence.
+// This page does not claim Intelligence changes failed-payment Recovery timing or computes dispute triage. The path is /product/intelligence.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return productMeta(loaderData, "Intelligence", INTELLIGENCE_META_DESCRIPTION);
@@ -32,7 +32,7 @@ export const loader = intelligencePreviewLoader;
 
 export default function IntelligenceProductPage({ loaderData }: Route.ComponentProps) {
   const { preview } = loaderData;
-  const { dashboard, score } = intelligenceBlocks(preview.dashboard.activeCustomers);
+  const { dashboard, score } = INTELLIGENCE_BLOCKS;
 
   return (
     <ProductPage

@@ -112,6 +112,7 @@ export function StripePanel({
   children,
 }: {
   title?: string;
+  /** Empty draws none. */
   caption: string;
   /** Drawn under the panel's box, above its caption. */
   below?: React.ReactNode;
@@ -127,7 +128,7 @@ export function StripePanel({
         <div className="fh-home-panel-body">{children}</div>
       </div>
       {below}
-      <figcaption className="fh-caption fh-quiet">{caption}</figcaption>
+      {caption ? <figcaption className="fh-caption fh-quiet">{caption}</figcaption> : null}
     </figure>
   );
 }
@@ -147,16 +148,6 @@ function PanelLine({ status, where }: { status: string; where: string }) {
       <p className="fh-small fh-soft">Subscription or invoice</p>
       <p className="fh-small fh-soft">{where}</p>
     </div>
-  );
-}
-
-/** One of the product's own screens as a picture, captioned as sample data like the app's panels. */
-export function SamplePicture({ children }: { children: React.ReactNode }) {
-  return (
-    <figure className="fh-sample">
-      {children}
-      <figcaption className="fh-caption fh-quiet">Sample data</figcaption>
-    </figure>
   );
 }
 
@@ -304,7 +295,7 @@ export function Closing({
       <div className="fh-mk-wrap fh-close-row">
         <div>
           <h2 className={`fh-mb-3 ${H2}`}>{title}</h2>
-          <p className="fh-copy fh-soft">{text}</p>
+          {text ? <p className="fh-copy fh-soft">{text}</p> : null}
         </div>
         <div className="fh-close-actions" data-density="comfortable">
           {actions ?? (lead === "install" ? [install, audit] : [audit, install])}

@@ -48,7 +48,7 @@ export function automationSection({
       },
       {
         name: `${CardsCadence} Expiring Card Alerts`,
-        description: `${CardsCadence}, Foxhound finds cards on active subscriptions that expire within ${EXPIRING_CARD_DAYS_AHEAD} days. It emails the customer a link to update the card.`,
+        description: `${CardsCadence}, Foxhound finds cards on active subscriptions that expire within ${EXPIRING_CARD_DAYS_AHEAD} days. It emails the customer a link to update the card, on your own card page or the Foxhound page. A card gets one alert per expiry month.`,
         product: "Recovery",
       },
       {

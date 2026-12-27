@@ -3,7 +3,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { ButtonLink } from "capsomer/react/link";
 
 import { DashboardPreview as DisputesDashboard } from "~/components/disputes-previews";
-import { Closing, PictureRows, SamplePicture } from "~/components/home-parts";
+import { Closing, PictureRows } from "~/components/home-parts";
 import { DashboardPreview as IntelligenceDashboard } from "~/components/intelligence-previews";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { DashboardPreview as RecoveryDashboard } from "~/components/recovery-previews";
@@ -48,7 +48,7 @@ export default function DemosPage({ loaderData }: Route.ComponentProps) {
     name,
     text,
     link: { to: `/demos/${name.toLowerCase()}`, label: `Open the ${name} demo`, rel: "nofollow" },
-    picture: <SamplePicture>{picture}</SamplePicture>,
+    picture,
   });
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
@@ -80,7 +80,7 @@ export default function DemosPage({ loaderData }: Route.ComponentProps) {
       </div>
       <Closing
         title="Look Around the Whole App"
-        text="It runs on sample data and needs no account."
+        text="It needs no account."
         actions={
           <ButtonLink to="/demos/dashboard" rel="nofollow" variant="primary" size="lg">
             Open the whole app

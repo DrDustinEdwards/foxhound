@@ -7,7 +7,6 @@ import {
 } from "~/lib/intelligence/risk";
 import { countWord } from "~/lib/marketing/decline-categories";
 import { INTELLIGENCE_FREE_SENTENCE } from "~/lib/marketing/pricing-copy";
-import { INTELLIGENCE_WINBACK_SENTENCE } from "~/lib/marketing/winback-copy";
 import { listText } from "capsomer/behavior/hooks";
 
 // The /product/intelligence copy. Every product fact is read from Foxhound's engine, never typed: the score's signals and
@@ -15,8 +14,7 @@ import { listText } from "capsomer/behavior/hooks";
 // INTELLIGENCE_NARRATIVE_TOP_N, the decline categories from RECOVERY_SCHEDULES. Where a sentence would claim more than the
 // engine does, the reason is beside the string. The recurring ones: the score moves from a baseline with six signals
 // (risk.ts); recommended actions are four rules (recommend.ts) and none changes a sequence's timing; MRR snapshots and
-// scores are daily; Intelligence changes no failed-payment retry or email and computes no dispute triage, though it
-// delays the first win-back email (winback-copy.ts); Intelligence is free on every account (INTELLIGENCE_FREE_SENTENCE);
+// scores are daily; Intelligence changes no retry or email and computes no dispute triage; Intelligence is free on every account (INTELLIGENCE_FREE_SENTENCE);
 // the narrative is a template with no model call, so no line says AI.
 
 const customerCap = formatCount(INTELLIGENCE_MAX_CUSTOMERS_SCANNED);
@@ -55,7 +53,7 @@ export const INTELLIGENCE_STEPS = [
     title: "Intelligence Scores Every Customer Nightly",
     // Foxhound's signals are risk.ts's, a sync reads up to INTELLIGENCE_MAX_CUSTOMERS_SCANNED customers, and the narrative
     // assesses the INTELLIGENCE_NARRATIVE_TOP_N most at risk (narrativeFactsFor), from a template, not a model (narrative.ts).
-    body: `${signalCount} signals combine into a health score from 0 to 100: ${signalList}. Every customer Foxhound reads from Stripe gets one, up to ${customerCap} per account. Each night Foxhound writes a plain-English assessment for the ${INTELLIGENCE_NARRATIVE_TOP_N} customers most at risk.`,
+    body: `Every customer Foxhound reads from Stripe gets a score, up to ${customerCap} per account. Each night Foxhound writes a plain-English assessment for the ${INTELLIGENCE_NARRATIVE_TOP_N} customers most at risk.`,
   },
   {
     // Four actions are recommend.ts's; the two that ask for you are the Recommendations page's sections (app/routes/app/intelligence/recommendations.tsx).
@@ -69,22 +67,19 @@ export const INTELLIGENCE_STEPS = [
   },
 ];
 
-/** The three feature blocks. The first takes the preview's active-customer figure. */
-export function intelligenceBlocks(activeCustomers: string) {
-  return {
-    dashboard: {
-      title: "MRR Trends and Plan Breakdown",
-      // The narrative is on the dashboard, not the weekly digest; no plan is named because a merchant's plans are their own.
-      body: `MRR is tracked across ${activeCustomers} active customers and broken down by plan. A monthly narrative on the dashboard says what happened and what to watch. The change in MRR since yesterday shows on every load.`,
-    },
-    score: {
-      // The score ranks; the recommended action comes from the recommend.ts rules, not from the score.
-      title: "Customer Health Scores",
-      // On the customer page each signal that moved the score is listed with its points (customer.tsx).
-      body: `The health score comes from ${signalCount.toLowerCase()} signals: ${signalList}. Every signal that moved the score is shown with its points. Customers are sorted with the lowest score first.`,
-    },
-  };
-}
+export const INTELLIGENCE_BLOCKS = {
+  dashboard: {
+    title: "MRR Trends and Plan Breakdown",
+    // The narrative is on the dashboard, not the weekly digest.
+    body: "A monthly narrative on the dashboard says what happened and what to watch.",
+  },
+  score: {
+    // The score ranks; the recommended action comes from the recommend.ts rules, not from the score.
+    title: "Customer Health Scores",
+    // On the customer page each signal that moved the score is listed with its points (customer.tsx).
+    body: "Every signal that moved the score is shown with its points. Customers are sorted with the lowest score first.",
+  },
+};
 
 export const INTELLIGENCE_PRICING = {
   price: "Free",
@@ -107,7 +102,7 @@ export const INTELLIGENCE_FAQS = [
   {
     question: "How Is At-Risk MRR Shown?",
     answer:
-      "The Churn page splits your MRR across three health bands. High-risk customers are sorted by MRR with the largest first.",
+      "The Churn page splits your MRR across three health bands. At-risk customers are sorted by MRR with the largest first.",
   },
   {
     question: "How Is the Health Score Calculated?",
@@ -116,10 +111,10 @@ export const INTELLIGENCE_FAQS = [
   },
   {
     question: "Does Intelligence Affect My Recovery Sequences?",
-    // Foxhound has no deprioritize delay and computes no dispute triage: failed-payment RECOVERY_SCHEDULES are keyed on decline
-    // category alone. It does keep the win-back gate (process.ts resolveWinbackStep1Offset), which delays win-back step 1 for
-    // every customer not flagged winback_priority, so the answer says so (winback-copy.ts).
-    answer: `Not for failed payments. Retries and recovery emails follow the decline category alone. Intelligence scores no dispute. One timing does change. ${INTELLIGENCE_WINBACK_SENTENCE}`,
+    // RECOVERY_SCHEDULES are keyed on decline category alone. The win-back gate (resolveWinbackStep1Offset) would move step 1 only
+    // for a customer flagged winback_priority, and nothing writes that flag.
+    answer:
+      "No. Retries and recovery emails follow the decline category alone. Intelligence scores no dispute.",
   },
   {
     question: "What Is the Difference Between Intelligence and the Free Audit?",
@@ -130,5 +125,4 @@ export const INTELLIGENCE_FAQS = [
 
 export const INTELLIGENCE_BOTTOM_CTA = {
   title: "Find At-Risk Customers Before They Cancel",
-  sub: "Intelligence is free on every Foxhound account.",
 };

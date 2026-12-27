@@ -59,7 +59,7 @@ export const RECOVERY_STEPS = [
   {
     title: `You Pay ${pct} of What Foxhound Recovers`,
     // Foxhound invoices only attributed recoveries, and only once each has held for the maturity window (PRICING.md).
-    body: `Each month Foxhound invoices ${pct} of the recoveries it made that have held for ${RECOVERY_MATURITY_DAYS} days. A sequence that recovers nothing costs nothing.`,
+    body: `Each month Foxhound invoices ${pct} of the recoveries it made that have held for ${RECOVERY_MATURITY_DAYS} days.`,
   },
 ];
 
@@ -70,16 +70,16 @@ export const RECOVERY_BLOCKS = {
     linkText: "Smart Retries",
     linkHref: "https://docs.stripe.com/billing/revenue-recovery/smart-retries",
     // A soft decline's retries are not timed to card network windows, so no line says they are.
-    bodyAfter: `on failed subscription payments. Foxhound sorts every decline code into a category and runs the sequence for that category. A fraud decline gets no retries. An expired card gets emails about updating the card. A soft decline gets a silent retry first and then emails and more retries.`,
+    bodyAfter: `on failed subscription payments. Foxhound sorts every decline code into a category and runs the sequence for that category.`,
   },
   dashboard: {
     title: "The Recovery Dashboard",
     // The dashboard's own labels: Recovered (30d), Currently at risk, Recovery rate, Foxhound-attributed revenue.
-    body: "The dashboard shows recovered revenue, revenue at risk, the recovery rate, and the fee. Recent failed payments appear with their progress. Each step shows its scheduled time and its result. Every sent email has a preview.",
+    body: "Recent failed payments appear with their progress. Each step shows its scheduled time and its result. Every sent email has a preview.",
   },
   payments: {
     title: "Your Failed Payments",
-    body: "Every failed payment appears in one table. Each row shows the customer, amount, decline category, progress, and status. You can search the table and export it to CSV.",
+    body: "Every failed payment appears in one table. You can search the table and export it to CSV.",
   },
 };
 
@@ -129,5 +129,5 @@ export const RECOVERY_FAQS = [
 
 export const RECOVERY_BOTTOM_CTA = {
   title: "Start With the Payments That Already Failed",
-  sub: `Install Foxhound. It reads your last 30 days of failed payments and disputes.`,
+  sub: "Foxhound reads your last 30 days of failed payments and disputes.",
 };

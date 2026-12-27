@@ -66,8 +66,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         The full card number and CVC are entered on Stripe and never reach Foxhound. Foxhound keeps
-        the brand, last four digits, and expiry date. A customer who updates a card does it on
-        Stripe.
+        the brand, last four digits, and expiry date.
       </p>
     ),
   },

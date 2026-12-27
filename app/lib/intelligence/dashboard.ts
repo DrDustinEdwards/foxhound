@@ -200,6 +200,6 @@ export function healthAlt(days: readonly HealthDay[]): string {
   if (!last) return "Customer health distribution: no scores yet.";
   return (
     `Customers per health band over 90 days. Latest, ${formatDate(new Date(`${last.date}T00:00:00Z`), { style: "monthDay" }) ?? ""}: ` +
-    `${last.atRisk} high risk, ${last.watch} medium risk, ${last.healthy} healthy.`
+    `${last.atRisk} at risk, ${last.watch} watch, ${last.healthy} healthy.`
   );
 }

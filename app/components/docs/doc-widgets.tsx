@@ -1,9 +1,7 @@
-import { Icon, iconActivity, iconCard, iconScale, iconWarning } from "capsomer/react/icons";
 import { titleCase } from "@drdustinedwards/site-helpers/text";
-import { FeatureGrid } from "capsomer/react/feature";
 import { ProcessSteps } from "capsomer/react/process";
 import { Table } from "capsomer/react/table";
-import { Pill, type Tone } from "capsomer/react/status";
+import { Pill } from "capsomer/react/status";
 import { StatTile, StatTiles } from "capsomer/react/stat-tile";
 
 import { CategoryPill } from "~/components/tone-pills";
@@ -11,16 +9,11 @@ import { SequenceSteps, timingLabel } from "~/components/recovery-previews";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, type DeclineCategory } from "~/lib/constants";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { WATCH_CEILING } from "~/lib/intelligence/health-band";
-import {
-  DECLINE_CATEGORY_LABELS,
-  FAILED_PAYMENT_STATUS_LABELS,
-  formatStepType,
-} from "~/lib/recovery/labels";
+import { DECLINE_CATEGORY_LABELS, formatStepType } from "~/lib/recovery/labels";
 import { RECOVERY_SCHEDULES, isRetryStep } from "~/lib/recovery/schedule";
 
 import { HealthScoreBadge } from "./health-score-badge";
 
-import "capsomer/feature-grid.css";
 import "capsomer/panel.css";
 import "capsomer/process.css";
 import "capsomer/status.css";
@@ -28,82 +21,6 @@ import "capsomer/stat-tile.css";
 import "capsomer/table.css";
 
 // The docs preview widgets, on Capsomer's parts. Static markup, no loader, no DB. Where a widget shows a set Foxhound already defines (the decline categories, the payment statuses, the dispute states, the recovery schedules, the health bands), it derives that set from the constant rather than transcribing it, so a seventh decline category changes the picture the day it lands. Widgets that would print invented customers and money are not drawn: a guide page has no loader to read the demo seed through.
-
-/** The five audit scope cards, as Capsomer's feature cards in a two-column grid, saying what Foxhound's engine computes for each (app/lib/audit/engine.ts). */
-function AuditScopes() {
-  const scopes: [string, string, string][] = [
-    [
-      iconWarning,
-      "Failed Invoices",
-      "Unrecovered failed invoices, their total, and the decline category behind each",
-    ],
-    [
-      iconWarning,
-      "Failed One-Time Payments",
-      "Checkout and other one-time payments that failed and are still unpaid, and their total",
-    ],
-    [
-      iconCard,
-      "Expiring Cards",
-      "Cards that have expired or expire this month or next, and the MRR at risk",
-    ],
-    [
-      iconScale,
-      "Open Disputes",
-      "Open disputes, disputes lost with no evidence, and your won and lost record",
-    ],
-    [iconActivity, "Business Health", "MRR, ARR, active subscriptions, and churn rate"],
-  ];
-  return (
-    <div className="fh-my-6">
-      <FeatureGrid
-        items={scopes.map(([icon, title, text]) => ({
-          icon: <Icon d={icon} className="fh-icon-175" />,
-          title,
-          text,
-        }))}
-      />
-    </div>
-  );
-}
-
-/** Status pills from `FAILED_PAYMENT_STATUS_LABELS`, so the statuses with no tab (Stripe retrying, Waiting) are drawn and the last one reads "Failed", the tab word. */
-const STATUS_PILL: Record<
-  string,
-  { tone?: Tone; variant?: "outline" | "secondary"; caption: string }
-> = {
-  stripe_retrying: { variant: "outline", caption: "Stripe is still retrying" },
-  waiting: {
-    variant: "outline",
-    caption: "Its customer is being emailed about another payment first",
-  },
-  active: { tone: "info", caption: "Sequence running" },
-  recovered: { tone: "ok", caption: "Invoice paid" },
-  cancelled: { variant: "secondary", caption: "Stopped by you, or the subscription ended" },
-  failed_unrecovered: { tone: "crit", caption: "All steps ran, no recovery" },
-};
-
-function PaymentStatuses() {
-  return (
-    <div className="fh-my-5 cap-panel">
-      <div className="cap-panel-body">
-        <ul className="fh-doc-widgets-list">
-          {Object.entries(FAILED_PAYMENT_STATUS_LABELS).map(([key, label]) => {
-            const pill = STATUS_PILL[key] ?? { variant: "outline" as const, caption: "" };
-            return (
-              <li key={key} className="fh-doc-widgets-item">
-                <Pill tone={pill.tone} variant={pill.variant}>
-                  {label}
-                </Pill>
-                <span className="fh-tiny fh-quiet">{pill.caption}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </div>
-  );
-}
 
 /** One card per category with the decline codes that land in it. Every code named here is checked against classifyDecline by test/docs.test.ts. */
 const CATEGORY_CODES: Record<DeclineCategory, { codes: string[]; note: string }> = {
@@ -227,7 +144,7 @@ function HealthBands() {
   );
 }
 
-/** The customers page's columns in its order, with a badge in each band in the Health row, rather than invented customers. */
+/** The customers page columns that need a word, with a badge in each band in the Health row, rather than invented customers. */
 function CustomerColumns() {
   const examples = [
     HEALTH_SCORE_AT_RISK_THRESHOLD - 15,
@@ -236,8 +153,6 @@ function CustomerColumns() {
   ];
   const columns: [string, React.ReactNode][] = [
     ["Customer", "Name and email, from Stripe."],
-    ["Plan", "The current plan."],
-    ["MRR", "What that customer contributes each month."],
     [
       "Health",
       <span key="h" className="fh-doc-widgets-row-2">
@@ -298,8 +213,6 @@ function DisputeStates() {
 }
 
 const WIDGETS = {
-  "audit-scopes": AuditScopes,
-  "payment-statuses": PaymentStatuses,
   "payment-timeline": PaymentTimeline,
   "decline-categories": DeclineCategories,
   "sequence-timelines": SequenceTimelines,
