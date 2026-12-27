@@ -31,7 +31,8 @@ const STRIPE_EXPIRING_CARD_SETTING = "Send emails about expiring cards";
 export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "platform",
   title: "Platform",
-  description: "Connecting Stripe, settings, team management, and billing.",
+  description:
+    "How to connect Stripe to Foxhound, choose your settings, add your team, and read your bill.",
   heading: "Platform Setup",
   sections: [
     {

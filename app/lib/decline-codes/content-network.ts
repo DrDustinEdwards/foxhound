@@ -119,7 +119,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Yes. Waiting a short time and charging again resolves most cases. Retry first after 2 to 6 hours and again at about 24 hours. Hold the customer email until the retries are exhausted. The card is likely not at fault.",
     faqs: [
       {
-        question: 'What does it mean when Stripe declines a card for an "unknown reason"?',
+        question: 'What Does It Mean When Stripe Declines a Card for an "Unknown Reason"?',
         answer:
           "The issuing bank gave Stripe no specific reason such as insufficient funds or a fraud flag. `try_again_later` is the label for that generic decline.",
       },
@@ -231,7 +231,7 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Yes. The code points to a transient issue and not a final rejection. Retry first a few hours after the failure and again about 24 hours later if needed. Do not ask the customer to update the card until the retries have run.",
     faqs: [
       {
-        question: 'What does "reenter transaction" actually mean in plain terms?',
+        question: 'What Does "Reenter Transaction" Actually Mean in Plain Terms?',
         answer:
           "The issuing bank could not process the payment request as submitted. The reason is not specified. The expected fix is to submit the transaction again.",
       },

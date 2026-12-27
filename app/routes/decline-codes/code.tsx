@@ -1,3 +1,4 @@
+import { SERP_TITLE, serpWidth } from "@drdustinedwards/site-helpers/head";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Pill } from "capsomer/react/status";
 import "capsomer/status.css";
@@ -46,9 +47,11 @@ export function loader({ params, context }: Route.LoaderArgs) {
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Decline Code - Foxhound" }];
   const { view } = loaderData;
+  const named = `${view.displayName} (${view.code}) Decline Code`;
   return pageMeta(loaderData, {
-    title: `${view.displayName} (${view.code}) Decline Code`,
-    description: `What "${view.displayName}" means on a declined card, why it happens and how to fix it. Stripe decline code ${view.code}.`,
+    // The longest names do not fit a search result with the code beside them, and the code is what people search for.
+    title: serpWidth(named, SERP_TITLE.font) <= SERP_TITLE.px ? named : `${view.code} Decline Code`,
+    description: `What the Stripe decline code ${view.code} means, why it happens, and how to fix the payment.`,
     path: declineCodePath(view.code),
   });
 }

@@ -8,7 +8,7 @@ import { HEALTH_SIGNAL_LABELS } from "~/lib/intelligence/risk";
 import { countWord } from "~/lib/marketing/decline-categories";
 import type { DocGuide } from "~/lib/marketing/docs-content";
 
-const signalCount = countWord(Object.keys(HEALTH_SIGNAL_LABELS).length).toLowerCase();
+const signalCount = countWord(Object.keys(HEALTH_SIGNAL_LABELS).length);
 
 export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "intelligence",
