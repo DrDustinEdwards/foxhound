@@ -1,5 +1,9 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
-import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
+import {
+  BUSINESS_ADDRESS,
+  BUSINESS_PHONE,
+  BUSINESS_PHONE_HREF,
+} from "@dustinedwards/site-runtime/business";
 import { LegalBody, LegalServiceDescription } from "~/components/legal-page";
 import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
@@ -32,7 +36,7 @@ export default function TermsPage() {
     <LegalBody>
       <LegalDoc
         title="Terms of Service"
-        updated="2026-12-26"
+        updated="2026-12-27"
         contentsLabel="Contents"
         intro={
           <section>
@@ -52,6 +56,8 @@ export default function TermsPage() {
             </p>
             <p>
               You can contact us by email at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+              {", by phone at "}
+              <a href={BUSINESS_PHONE_HREF}>{BUSINESS_PHONE}</a>
               {`, or by mail at ${BUSINESS_ADDRESS}.`}
             </p>
             <p>
