@@ -4,6 +4,7 @@ import { accounts, auditRuns, customerContext, disputes, recoveredPayments, type
 import { countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, HOUR_MS } from "~/lib/constants";
+import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 import {
   accountCurrencyOf,
@@ -125,9 +126,12 @@ export function openDisputesWhere(accountId: string): SQL {
   ) as SQL;
 }
 
+/** Still waiting for a response: one Foxhound submitted, or one Stripe already holds a submission for, is not due. */
 export function disputesDueSoonWhere(accountId: string, nowMs: number): SQL {
   return and(
-    openDisputesWhere(accountId),
+    eq(disputes.accountId, accountId),
+    notInArray(disputes.state, [...SUBMITTED_OR_RESOLVED]),
+    sql`coalesce(${disputes.stripeSubmissionCount}, 0) = 0`,
     sql`${disputes.evidenceDeadline} is not null`,
     lte(disputes.evidenceDeadline, new Date(nowMs + DISPUTE_URGENT_HOURS * HOUR_MS)),
   ) as SQL;
