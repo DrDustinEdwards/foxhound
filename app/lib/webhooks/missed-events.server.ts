@@ -5,7 +5,10 @@ import type Stripe from "stripe";
 import { getDb, stripeConnections, webhookEvents } from "~/db";
 import { DAY_MS, DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
-import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
+import {
+  activeStripeAccountWhere,
+  connectionCredentialColumns,
+} from "~/lib/stripe/connections.server";
 
 import { paidCents } from "./events";
 import { amountKey, openOneTimeAmounts } from "./one-time-lookups";
@@ -27,12 +30,18 @@ const MISSED_EVENT_PROCESS_LIMIT = 200;
 /** Stripe's limit on `types` in one events listing. */
 const STRIPE_EVENT_TYPES_PER_LIST = 20;
 
-/** Every event type classifyStripeEvent (events.ts) acts on, so the listing does not page through the rest. Keep in step with its switch. */
-const CLASSIFIED_EVENT_TYPES = [
+/** The events that open a failed payment or a dispute: each one is a row an install shows. */
+const OPENING_EVENT_TYPES = [
   "invoice.payment_failed",
+  "payment_intent.payment_failed",
+  "charge.dispute.created",
+  "radar.early_fraud_warning.created",
+];
+
+/** Every other event type classifyStripeEvent (events.ts) acts on, so the listing does not page through the rest. Keep in step with its switch. */
+const FOLLOWING_EVENT_TYPES = [
   "invoice.payment_succeeded",
   "charge.refunded",
-  "charge.dispute.created",
   "charge.dispute.closed",
   "charge.dispute.updated",
   "charge.dispute.funds_withdrawn",
@@ -48,13 +57,11 @@ const CLASSIFIED_EVENT_TYPES = [
   "account.updated",
   "account.application.deauthorized",
   "apps.install.deleted",
-  "radar.early_fraud_warning.created",
   "radar.early_fraud_warning.updated",
   "invoice.upcoming",
   "customer.subscription.trial_will_end",
-  "payment_intent.payment_failed",
   "payment_intent.canceled",
-] as const;
+];
 
 /** Listed LAST and alone. Every payment on the account sends one, and only those that could settle a failed one-time
  *  payment are kept (replayConnectionEvents), which needs every failure listed before the first of these is read. */
@@ -117,29 +124,29 @@ interface ConnectionReplay {
   failed: number;
   overLimit: boolean;
   truncated: boolean;
+  /** A failed payment or dispute, or an event about one, is still to be replayed. */
+  more: boolean;
 }
 
-/** The events that open a failed payment or a dispute: each one is a row an install shows. */
-const OPENING_EVENT_TYPES: ReadonlySet<string> = new Set([
-  "invoice.payment_failed",
-  "payment_intent.payment_failed",
-  "charge.dispute.created",
-  "radar.early_fraud_warning.created",
-]);
-
 /** At most `limit` of `events`: the opening events, then the events about the same object (a later payment, a
- *  dispute update) and the kept successful payments, then the rest, each tier newest first. Exported for its test. */
-export function pickForReplay(events: Stripe.Event[], limit: number): Stripe.Event[] {
+ *  dispute update) and the kept successful payments, then the rest, each tier newest first. `more` says one of the
+ *  first two kinds was left out. Exported for its test. */
+export function pickForReplay(
+  events: Stripe.Event[],
+  limit: number,
+): { picked: Stripe.Event[]; more: boolean } {
+  const opens = (e: Stripe.Event) => OPENING_EVENT_TYPES.includes(e.type);
   const objectId = (e: Stripe.Event) => (e.data.object as { id?: string }).id;
-  const opened = new Set(
-    events.filter((e) => OPENING_EVENT_TYPES.has(e.type)).map((e) => objectId(e)),
-  );
+  const opened = new Set(events.filter(opens).map(objectId));
   const tier = (e: Stripe.Event) => {
-    if (OPENING_EVENT_TYPES.has(e.type)) return 0;
-    if (e.type === PAYMENT_SUCCEEDED || opened.has(objectId(e))) return 1;
-    return 2;
+    if (opens(e)) return 0;
+    return e.type === PAYMENT_SUCCEEDED || opened.has(objectId(e)) ? 1 : 2;
   };
-  return [...events].sort((x, y) => tier(x) - tier(y) || y.created - x.created).slice(0, limit);
+  const ranked = [...events].sort((x, y) => tier(x) - tier(y) || y.created - x.created);
+  return {
+    picked: ranked.slice(0, limit),
+    more: ranked.length > limit && tier(ranked[limit]) < 2,
+  };
 }
 
 /** One connection's unhandled events since `since`, replayed oldest first, at most `limit` of them. Throws when the
@@ -157,6 +164,7 @@ async function replayConnectionEvents(
     failed: 0,
     overLimit: false,
     truncated: false,
+    more: false,
   };
   const stripe = await reachConnection(env, conn);
   const unhandled: Stripe.Event[] = [];
@@ -173,12 +181,16 @@ async function replayConnectionEvents(
   // The amounts a successful payment would have to match to settle a failed one-time payment: those already held,
   // and those of the failures this listing finds.
   const owedAmounts = await openOneTimeAmounts(env, conn.accountId);
-  // Stripe takes at most 20 types per listing.
+  // The opening events first and alone, so a busy account's renewals cannot fill their listing. Stripe takes at most
+  // 20 types per listing.
   const listings: string[][] = [
-    ...chunked(CLASSIFIED_EVENT_TYPES, STRIPE_EVENT_TYPES_PER_LIST),
+    OPENING_EVENT_TYPES,
+    ...chunked(FOLLOWING_EVENT_TYPES, STRIPE_EVENT_TYPES_PER_LIST),
     [PAYMENT_SUCCEEDED],
   ];
   for (const types of listings) {
+    const opening = types === OPENING_EVENT_TYPES;
+    const before = unhandled.length;
     let kept = 0;
     // Only what the processor acts on, so noise events cannot fill the cap first.
     for await (const event of stripe.events.list({ created: { gte: since }, types, limit: 100 })) {
@@ -193,8 +205,11 @@ async function replayConnectionEvents(
       ) {
         continue;
       }
-      if (kept >= MISSED_EVENT_LIST_LIMIT_PER_LISTING) {
+      // An opening event already handled does not count, so a next read reaches the ones this read could not.
+      const counted = opening ? unhandled.length - before : kept;
+      if (counted >= MISSED_EVENT_LIST_LIMIT_PER_LISTING) {
         out.overLimit = true;
+        out.more ||= opening;
         break;
       }
       kept += 1;
@@ -209,7 +224,9 @@ async function replayConnectionEvents(
   // those, then the rest, newest first in each. A busy account's renewals and customer updates cannot crowd out the
   // failures an install has to show. Then replay in the order they happened. The account is set because an event
   // read with the merchant's own token need not carry it, and processConnectedWebhook routes on it.
-  const replayable = pickForReplay(unhandled, limit).sort((x, y) => x.created - y.created);
+  const { picked, more } = pickForReplay(unhandled, limit);
+  const replayable = picked.sort((x, y) => x.created - y.created);
+  out.more ||= more;
   out.truncated = unhandled.length > limit;
   await releaseUnroutedClaims(
     env,
@@ -274,27 +291,39 @@ export async function sweepMissedStripeEvents(
 /** How far back a newly linked account is read. Stripe keeps events for 30 days (docs.stripe.com/api/events). */
 const BACKFILL_LOOKBACK_DAYS = 30;
 
+/** What one read of an account's history came to: all of it read, some still to read, or Stripe could not be read. */
+export type HistoryRead = "done" | "more" | "failed";
+
 /**
- * A just-linked Stripe account's recent history, read once: the failed payments and disputes of the last 30 days,
+ * A just-linked Stripe account's recent history, read until done: the failed payments and disputes of the last 30 days,
  * as the events Stripe recorded for them, replayed through the same processor live events use. Without it an
  * install shows nothing until the next payment fails, because events before the install never reach Foxhound.
+ * One read replays at most MISSED_EVENT_PROCESS_LIMIT events; /setup reads again while there are more, and
+ * history_read_at records that there are none.
  * Never throws: a failed read leaves the account as it was, and the daily sweep covers its last four days.
  */
-export async function backfillConnection(
+export async function readHistory(
   env: Env,
   stripeUserId: string,
   livemode: boolean,
   now: Date,
-): Promise<void> {
+): Promise<HistoryRead> {
   try {
     const conn = (await querySweepConnections(env)).find(
       (c) => c.stripeUserId === stripeUserId && c.livemode === livemode,
     );
-    if (!conn) return;
+    if (!conn) return "failed";
     const since = Math.floor((now.getTime() - BACKFILL_LOOKBACK_DAYS * DAY_MS) / 1000);
-    await replayConnectionEvents(env, conn, since, MISSED_EVENT_PROCESS_LIMIT);
+    const { more } = await replayConnectionEvents(env, conn, since, MISSED_EVENT_PROCESS_LIMIT);
+    if (more) return "more";
+    await getDb(env)
+      .update(stripeConnections)
+      .set({ historyReadAt: now })
+      .where(activeStripeAccountWhere(stripeUserId, livemode));
+    return "done";
   } catch {
-    // Nothing to report: the sweep is the safety net, and an error here can carry token detail.
+    // No detail: the sweep is the safety net, and an error here can carry a token.
+    return "failed";
   }
 }
 

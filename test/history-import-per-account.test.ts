@@ -74,7 +74,7 @@ vi.mock("~/lib/stripe/client", () => {
 
 const schema = await import("~/db/schema");
 const { processConnectedWebhook } = await import("~/lib/webhooks/process");
-const { backfillConnection } = await import("~/lib/webhooks/missed-events.server");
+const { readHistory } = await import("~/lib/webhooks/missed-events.server");
 const { buildAccountScrubStatements } = await import("~/lib/auth/account-scrub.server");
 
 type Db = ReturnType<typeof createInMemoryDb>["db"];
@@ -170,7 +170,7 @@ describe("the history read when a Stripe account is linked again to a new Foxhou
     await db.batch(buildAccountScrubStatements(db, ACCOUNT_A, LINKED_AGAIN) as never);
     await link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
 
-    await backfillConnection(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
+    await readHistory(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
 
     const imported = await rowsOf(ACCOUNT_B);
     expect(imported.map((r) => r.id).sort()).toEqual(PAYMENTS);
@@ -180,7 +180,7 @@ describe("the history read when a Stripe account is linked again to a new Foxhou
     );
 
     // Read again, it brings in nothing more.
-    await backfillConnection(freshMoneyWriter(), STRIPE_ACCOUNT, true, LINKED_AGAIN);
+    await readHistory(freshMoneyWriter(), STRIPE_ACCOUNT, true, LINKED_AGAIN);
     expect(await rowsOf(ACCOUNT_B)).toHaveLength(5);
   });
 
@@ -189,7 +189,7 @@ describe("the history read when a Stripe account is linked again to a new Foxhou
     await disconnect(ACCOUNT_A);
     await link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
 
-    await backfillConnection(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
+    await readHistory(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
 
     expect((await rowsOf(ACCOUNT_A)).map((r) => r.status)).toEqual(Array(5).fill("active"));
     expect((await rowsOf(ACCOUNT_B)).map((r) => r.status)).toEqual(Array(5).fill("active"));
@@ -262,7 +262,7 @@ describe("the history read after the earlier account was only disconnected", () 
     await disconnect(ACCOUNT_A);
     await link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
 
-    await backfillConnection(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
+    await readHistory(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
 
     for (const accountId of [ACCOUNT_A, ACCOUNT_B]) {
       expect(await countOf(schema.disputes, accountId)).toBe(1);
@@ -272,7 +272,7 @@ describe("the history read after the earlier account was only disconnected", () 
     }
 
     // A second read, past the Durable Object's seen set, adds nothing.
-    await backfillConnection(freshMoneyWriter(), STRIPE_ACCOUNT, true, LINKED_AGAIN);
+    await readHistory(freshMoneyWriter(), STRIPE_ACCOUNT, true, LINKED_AGAIN);
     expect(await countOf(schema.disputes, ACCOUNT_B)).toBe(1);
     expect(await countOf(schema.disputeBalanceTransactions, ACCOUNT_B)).toBe(1);
   });

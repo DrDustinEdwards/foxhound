@@ -1,0 +1,1 @@
+ALTER TABLE `stripe_connections` ADD `history_read_at` integer;

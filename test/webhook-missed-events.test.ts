@@ -24,7 +24,7 @@ vi.mock("~/lib/stripe/client", () => ({
       list: (args: unknown) => {
         harness.listArgs.push(args);
         // Stripe filters by type, so the events (ignored-type fixtures) come back once, not per chunk.
-        const first = (args as { types: string[] }).types.includes("invoice.payment_failed");
+        const first = (args as { types: string[] }).types.includes("invoice.payment_succeeded");
         const types = (args as { types: string[] }).types;
         return (async function* () {
           for (const e of harness.events) {
@@ -37,7 +37,7 @@ vi.mock("~/lib/stripe/client", () => ({
 }));
 
 const { executeMoneyWrite } = await import("~/lib/money/execute");
-const { backfillConnection, pickForReplay, sweepMissedStripeEvents } =
+const { readHistory, pickForReplay, sweepMissedStripeEvents } =
   await import("~/lib/webhooks/missed-events.server");
 
 const STRIPE_X = "acct_stripe_x";
@@ -182,10 +182,12 @@ describe("missed-event sweep", () => {
     const paidLater = typed("evt_paid", "invoice.payment_succeeded", 20, "in_1");
     const otherPaid = typed("evt_renewal", "invoice.payment_succeeded", 9_000, "in_2");
     const dispute = typed("evt_dp", "charge.dispute.created", 30, "dp_1");
-    const kept = pickForReplay([...noise, otherPaid, paidLater, failure, dispute], 3).map(
-      (e) => e.id,
-    );
-    expect(kept.sort()).toEqual(["evt_dp", "evt_fail", "evt_paid"]);
+    const events = [...noise, otherPaid, paidLater, failure, dispute];
+    const { picked, more } = pickForReplay(events, 3);
+    expect(picked.map((e) => e.id).sort()).toEqual(["evt_dp", "evt_fail", "evt_paid"]);
+    // Only noise was left out, so the account's history is read; one failure short, it is not.
+    expect(more).toBe(false);
+    expect(pickForReplay(events, 2).more).toBe(true);
   });
 
   it("lists successful payments last and alone, and keeps only those that could settle a failed one-time payment", async () => {
@@ -223,7 +225,7 @@ describe("missed-event sweep", () => {
     // The 2500 payment matches nothing owed: not listed, not replayed.
     expect(result).toMatchObject({ listed: 3, replayed: 3 });
 
-    // A full earlier listing does not crowd out the failure or the payment that settles it.
+    // Another listing that is full does not crowd out the failure or the payment that settles it.
     harness.events = [
       ...Array.from({ length: 500 }, (_, i) => event(`evt_noise_${i}`, 9_000 - i)),
       ...harness.events,
@@ -234,10 +236,29 @@ describe("missed-event sweep", () => {
     });
   });
 
-  it("reads a newly linked account's last 30 days once, and says nothing when it cannot", async () => {
+  it("reads a newly linked account's last 30 days until there is no more, and records when it is done", async () => {
+    const readAt = () =>
+      sqlite.prepare("SELECT history_read_at FROM stripe_connections").pluck().get();
+    const failures = Array.from(
+      { length: 250 },
+      (_, i) =>
+        ({
+          ...event(`evt_f${i}`, 1_000 + i),
+          type: "radar.early_fraud_warning.created",
+        }) as Stripe.Event,
+    );
+    harness.events = failures;
+    expect(await readHistory({} as Env, STRIPE_X, true, NOW)).toBe("more");
+    expect(readAt()).toBeNull();
+    expect(await readHistory({} as Env, STRIPE_X, true, NOW)).toBe("done");
+    expect(readAt()).toBe(NOW.getTime());
+    expect(claims().filter((c) => c.id.startsWith("evt_f"))).toHaveLength(250);
+  });
+
+  it("reads nothing twice, and says so when Stripe cannot be read", async () => {
     harness.events = [event("evt_before_link", 100)];
 
-    await backfillConnection({} as Env, STRIPE_X, true, NOW);
+    await readHistory({} as Env, STRIPE_X, true, NOW);
     expect(harness.listArgs[0]).toMatchObject({
       created: { gte: Math.floor(NOW.getTime() / 1000) - 30 * 86_400 },
     });
@@ -245,14 +266,14 @@ describe("missed-event sweep", () => {
 
     // A repeat replays nothing; an unknown account, or a mode the connection is not in, reads nothing.
     const listed = harness.listArgs.length;
-    await backfillConnection({} as Env, STRIPE_X, true, NOW);
+    await readHistory({} as Env, STRIPE_X, true, NOW);
     expect(claims().filter((c) => c.id === "evt_before_link")).toHaveLength(1);
-    await backfillConnection({} as Env, "acct_unknown", true, NOW);
-    await backfillConnection({} as Env, STRIPE_X, false, NOW);
+    await readHistory({} as Env, "acct_unknown", true, NOW);
+    await readHistory({} as Env, STRIPE_X, false, NOW);
     expect(harness.listArgs.length).toBe(listed * 2);
 
     // A connection that cannot be read is swallowed.
     sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = NULL").run();
-    await expect(backfillConnection({} as Env, STRIPE_X, true, NOW)).resolves.toBeUndefined();
+    await expect(readHistory({} as Env, STRIPE_X, true, NOW)).resolves.toBe("failed");
   });
 });

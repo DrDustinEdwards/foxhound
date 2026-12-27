@@ -112,7 +112,11 @@ async function owe(
 }
 
 const tick = () =>
-  runRecoveryTick(env, { checkGuards: async () => ({ tickEnabled: true, accountEligible: true }) });
+  runRecoveryTick(env, {
+    checkGuards: async () => ({ tickEnabled: true, accountEligible: true }),
+    // Every payment here is still owed in Stripe.
+    holdEmail: async () => false,
+  });
 
 const stepsOf = (id: string) =>
   db.select().from(schema.recoverySteps).where(eq(schema.recoverySteps.failedPaymentId, id));

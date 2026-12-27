@@ -91,6 +91,7 @@ describe("recovery tick: dispatch, isolation, telemetry", () => {
     const retried: string[] = [];
     const emailed: string[] = [];
     const result = await runRecoveryTick({} as Env, {
+      holdEmail: async () => false,
       query: async () => due,
       checkGuards: allowAll,
       runRetry: async (_env, ctx) => {
@@ -122,6 +123,7 @@ describe("recovery tick: dispatch, isolation, telemetry", () => {
     let charged = false;
     const recorded: { stepId: string; attemptCount: number }[] = [];
     const result = await runRecoveryTick({} as Env, {
+      holdEmail: async () => false,
       query: async () => due,
       checkGuards: allowAll,
       runRetry: async () => {
@@ -153,6 +155,7 @@ describe("the brake stops work already in flight, not just the next run", () => 
     const charged: string[] = [];
     let checks = 0;
     const result = await runRecoveryTick({} as Env, {
+      holdEmail: async () => false,
       query: async () => threeSteps,
       flipExhausted: async () => [],
       runRetry: async (_env, ctx) => {
@@ -179,6 +182,7 @@ describe("the brake stops work already in flight, not just the next run", () => 
     let swept = 0;
     let checks = 0;
     const result = await runRecoveryTick({} as Env, {
+      holdEmail: async () => false,
       query: async () => threeSteps,
       flipExhausted: async () => {
         swept += 1;
@@ -220,6 +224,7 @@ describe("a failing step is named, not just counted", () => {
     let result;
     try {
       result = await runRecoveryTick({} as Env, {
+        holdEmail: async () => false,
         query: async () => [row({ stepId: "s_string_throw" })],
         checkGuards: allowAll,
         runRetry: async () => ({ recovered: false }),
@@ -244,6 +249,7 @@ describe("a failing step is named, not just counted", () => {
       row({ stepId: `s_${i}`, failedPaymentId: `fp_${i}` }),
     );
     const result = await runRecoveryTick({} as Env, {
+      holdEmail: async () => false,
       query: async () => many,
       checkGuards: allowAll,
       runRetry: async () => ({ recovered: false }),

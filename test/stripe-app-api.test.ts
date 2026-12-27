@@ -28,7 +28,7 @@ vi.mock("~/lib/stripe/connection-client", () => ({
 }));
 // The history read is the sweep's and is proved by webhook-missed-events.test.ts; here only that confirm asks for it.
 vi.mock("~/lib/webhooks/missed-events.server", () => ({
-  backfillConnection: async (_env: Env, stripeUserId: string, livemode: boolean) => {
+  readHistory: async (_env: Env, stripeUserId: string, livemode: boolean) => {
     harness.backfills.push({ stripeUserId, livemode });
   },
 }));
