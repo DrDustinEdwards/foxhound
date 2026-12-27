@@ -62,19 +62,19 @@ const CHART_WIDTH = 1120;
 function StatRow({ performance }: { performance: StepPerformanceSummary }) {
   return (
     <div className="fh-sequence-tiles">
-      <StatPanel label="Emails sent" value={formatCount(performance.totalSent)} />
+      <StatPanel label="Emails Sent" value={formatCount(performance.totalSent)} />
       <StatPanel
-        label="Avg open rate"
+        label="Avg Open Rate"
         value={`${performance.avgOpenRatePct}%`}
         valueClassName={sequenceRateClassName(performance.avgOpenRatePct, "open")}
       />
       <StatPanel
-        label="Avg click rate"
+        label="Avg Click Rate"
         value={`${performance.avgClickRatePct}%`}
         valueClassName={sequenceRateClassName(performance.avgClickRatePct, "click")}
       />
       <StatPanel
-        label="Best step"
+        label="Best Step"
         value={performance.bestStep ? performance.bestStep.label : "-"}
         sub={
           performance.bestStep ? `${performance.bestStep.clickRatePct}% click rate` : "min 3 sends"
@@ -87,12 +87,12 @@ function StatRow({ performance }: { performance: StepPerformanceSummary }) {
 function StepPerformanceChart({ chart }: { chart: StepPerformanceSummary["chart"] }) {
   if (chart.length === 0) {
     return (
-      <ChartPanel title="Step performance" empty={{ reason: "No step performance to show yet." }} />
+      <ChartPanel title="Step Performance" empty={{ reason: "No step performance to show yet." }} />
     );
   }
   return (
     <ChartPanel
-      title="Step performance"
+      title="Step Performance"
       src={STEP_PERFORMANCE_NOTE}
       gridlines="none"
       width={CHART_WIDTH}
@@ -156,6 +156,11 @@ function StepFigures({ card }: { card: StepCard }) {
   );
 }
 
+/** A step's label as its card's title: "Day 1 email" heads its card as "Day 1 Email". */
+function titleCaseStep(label: string): string {
+  return label.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
+
 function StepCardView({ card }: { card: StepCard }) {
   const preview =
     card.kind === "email" && card.sent > 0 && card.latestBodyHtml ? card.latestBodyHtml : null;
@@ -171,7 +176,7 @@ function StepCardView({ card }: { card: StepCard }) {
       level={3}
       title={
         <span className="fh-sequence-meta">
-          {card.label}
+          {titleCaseStep(card.label)}
           {card.timingLabel ? <Pill variant="secondary">{card.timingLabel}</Pill> : null}
         </span>
       }
@@ -219,9 +224,9 @@ export default function RecoverySequences({ loaderData }: Route.ComponentProps) 
   const { performance, sections } = loaderData;
 
   return (
-    <ConsolePage title="Recovery sequence">
+    <ConsolePage title="Recovery Sequence">
       {performance.totalSent === 0 ? (
-        <Empty kind="nothing-yet" title="No emails sent yet" />
+        <Empty kind="nothing-yet" title="No Emails Sent Yet" />
       ) : (
         <StatRow performance={performance} />
       )}

@@ -24,10 +24,10 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
   title: "Recovery",
   description:
     "What Foxhound recovers, how to manage failed payments, and what each dashboard number means.",
-  heading: "Recovery sequences",
+  heading: "Recovery Sequences",
   sections: [
     {
-      heading: "What Foxhound recovers",
+      heading: "What Foxhound Recovers",
       body: [
         "Foxhound recovers four kinds of failed payment. The first kind is the main work. It covers subscriptions and invoices that Stripe charges automatically. The other three kinds cover payments that Stripe does not charge on a schedule. Every payment in the list is labeled with its kind.",
         {
@@ -58,7 +58,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           ],
         },
         "Disputes are separate. They have their own guide.",
-        { kind: "h3", text: "How one-time payments are handled" },
+        { kind: "h3", text: "How One-Time Payments Are Handled" },
         "Checkout payments and one-time payments follow the same rules.",
         {
           kind: "list",
@@ -79,14 +79,14 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "note",
           body: "The page for a one-time payment loads Stripe.js from js.stripe.com. Card details go straight to Stripe. They never touch Foxhound servers. A card update through Stripe Checkout works the same way.",
         },
-        { kind: "h3", text: "What it costs" },
+        { kind: "h3", text: "What It Costs" },
         `The fee is ${RECOVERY_FEE_PERCENT}% for all four kinds. It applies only to a recovery that followed a Foxhound retry or a click in a Foxhound email. A customer who pays on their own is free.`,
       ],
     },
     {
-      heading: "Managing payments",
+      heading: "Managing Payments",
       body: [
-        { kind: "h3", text: "Reading the payments list" },
+        { kind: "h3", text: "Reading the Payments List" },
         {
           kind: "p",
           body: [
@@ -95,7 +95,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             " holds every failed payment Foxhound has detected, of every kind it recovers. The newest comes first. A row carries the customer name and email, the amount, the decline category, the current status, and when the failure was detected. Open any row to see the page for that payment.",
           ],
         },
-        { kind: "h3", text: "Filtering and search" },
+        { kind: "h3", text: "Filtering and Search" },
         {
           kind: "list",
           items: [
@@ -108,9 +108,9 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           ],
         },
         "Every filter is a URL parameter. You can bookmark a filtered view or send it to someone else. It opens the same way for them.",
-        { kind: "h3", text: "Rows per page" },
+        { kind: "h3", text: "Rows per Page" },
         "The selector above the table shows 10, 25, 50, 100, or all of them. It starts at 25.",
-        { kind: "h3", text: "Understanding payment statuses" },
+        { kind: "h3", text: "Understanding Payment Statuses" },
         "A payment is in one of five states. They are Stripe retrying, active, recovered, canceled, and failed unrecovered. Every page labels the last one Failed. A one-time payment that Foxhound chose not to email about is labeled Not emailed, with the reason. It sits under the Failed tab. A one-time payment waiting behind another from the same customer is labeled Waiting. It shows under All.",
         {
           kind: "list",
@@ -132,11 +132,11 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           ],
         },
         { kind: "widget", name: "payment-statuses" },
-        { kind: "h3", text: "Reading a payment detail page" },
+        { kind: "h3", text: "Reading a Payment Detail Page" },
         "The page for a payment carries its whole timeline, from detection to the most recent step. Each step shows what kind it is, when it was scheduled, when it ran, and what came back. An email step shows the subject and the body that was sent. A retry step shows what Stripe answered.",
         { kind: "widget", name: "payment-timeline" },
         "Opens and clicks are recorded per email step. You can see whether a message was read and whether the card-update link was followed. The click is the one that matters for billing.",
-        { kind: "h3", text: "Manual actions on a payment" },
+        { kind: "h3", text: "Manual Actions on a Payment" },
         {
           kind: "list",
           items: [
@@ -166,7 +166,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "note",
           body: "Foxhound has no control for rewriting a pending email. Each email is written at send time from the customer, the decline, and your brand voice. No draft exists to edit before then.",
         },
-        { kind: "h3", text: "Bulk actions" },
+        { kind: "h3", text: "Bulk Actions" },
         `Select rows with the checkboxes. A bar appears at the bottom of the screen. You can trigger the next step, mark recovered, or stop recovery for every selected payment at once. Foxhound asks you to confirm above ${BULK_ACTION_CONFIRM_THRESHOLD} payments. One submission carries at most ${BULK_ACTION_MAX_PER_SUBMISSION}. Each payment is reported separately. Any that did not go through stay selected.`,
         {
           kind: "note",
@@ -177,9 +177,9 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: "Recovery sequences",
+      heading: "Recovery Sequences",
       body: [
-        { kind: "h3", text: "How sequences are built by decline type" },
+        { kind: "h3", text: "How Sequences Are Built by Decline Type" },
         "Declines are sorted into six categories: soft, network, expired, fraud, revoked, and unknown. Each category has its own schedule of up to thirty days. The schedule fits what is wrong with the payment. Foxhound first retries a payment that can be retried. The customer sees no email before that retry. The first email goes out after it and carries a hosted card-update link.",
         { kind: "widget", name: "decline-categories" },
         "This is the sequence for a subscription or invoice that Stripe charges automatically. Invoices paid by hand, Checkout payments, and one-time payments follow their own rules. Those rules are under What Foxhound recovers. The steps for each category are shown below in order. They come from the schedule table the engine runs.",
@@ -228,7 +228,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             ` The sequence for a subscription ends a day before the next invoice. On a monthly plan the last steps come sooner or are left out. One card is tried at most ${MAX_CARD_ATTEMPTS_PER_INVOICE} times on an invoice. That count includes the attempts Stripe makes. A customer with an open or lost dispute is not charged.`,
           ],
         },
-        { kind: "h3", text: "Reading the sequence performance page" },
+        { kind: "h3", text: "Reading the Sequence Performance Page" },
         {
           kind: "p",
           body: [
@@ -237,7 +237,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             " reads across your whole recovery history by category. For each email step it shows how many went out, the open rate, the click rate, and the most recent subject line. A retry step shows how often the retry worked.",
           ],
         },
-        { kind: "h3", text: "How recovery emails are written" },
+        { kind: "h3", text: "How Recovery Emails Are Written" },
         "Every email is written at send time. The AI is given the first name of the customer, the plan, the amount, the length of time as a customer, the decline category, the place of the message in the sequence, and your brand voice. It is also given your merchant context when you have set it.",
         "The result is checked before it is sent. The check rejects hollow phrasing, hedging, and anything that reads like a billing system wrote it. The template is sent in place of a rejected email. The AI layer never holds up delivery.",
         {
@@ -247,9 +247,9 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: "Understanding your dashboard",
+      heading: "Understanding Your Dashboard",
       body: [
-        { kind: "h3", text: "Stat cards" },
+        { kind: "h3", text: "Stat Cards" },
         "Nine stat cards sit on the recovery dashboard. Three are across the top. Six are further down under the recovery queue. They read the last 30 days whatever range is selected.",
         {
           kind: "table",
@@ -276,11 +276,11 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
           ],
         },
-        { kind: "h3", text: "Date range filter" },
+        { kind: "h3", text: "Date Range Filter" },
         `The ${listText(RECOVERY_RANGES)} buttons in the dashboard header change the window for the trend charts, the decline breakdown, the win-back panel, and the payments preview. The recovery timing chart stays on the last 30 days. The stat cards do too. The range starts at 30 days.`,
         "The recovery queue always shows the steps due in the next 48 hours.",
         "The email deliverability panel sits under the stat cards and follows the range. It shows the share of the emails Foxhound sent that bounced or were reported as spam. Foxhound records each bounce and spam report against the account that sent the email. The panel says so when there are none in the range. It shows no delivered rate. Foxhound does not record delivery.",
-        { kind: "h3", text: "ROI widget" },
+        { kind: "h3", text: "ROI Widget" },
         `The Foxhound-attributed revenue panel shows what Foxhound recovered this month and over all time. It counts only recoveries that followed a Foxhound action. It shows the ${RECOVERY_FEE_PERCENT}% fee on each and what you keep. This month counts every such recovery since the 1st. It shows the fee each will carry once it has held for ${RECOVERY_MATURITY_DAYS} days. All time counts the recoveries that have held for ${RECOVERY_MATURITY_DAYS} days. Those are the ones Foxhound bills.`,
         "A recovery is billable only when a Foxhound action came before the payment. Three actions count. A scheduled retry succeeded. A recovery email was clicked or otherwise engaged. An open alone does not count. A card was updated through a Foxhound page. Everything else is recorded, shown to you, and never billed. That covers the recoveries Stripe makes by itself and a payment the customer makes on their own. This is the same for all four kinds of payment.",
         `A click counts only if it came within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment came back. A customer who clicks and then pays two months later was not brought back by that email. That recovery is recorded as a Stripe recovery and is free.`,
@@ -288,16 +288,16 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "note",
           body: `Some clicks are not people. Corporate mail scanners follow every link in a message before it reaches the inbox. A click is marked suspect when it arrives within ${CLICK_SUSPECT_MIN_SECONDS} seconds of the email being sent. A click on a link no human can see is also marked suspect. A suspect click shows on the ledger with its reason. It is never billed.`,
         },
-        { kind: "h3", text: "Recovery rate benchmark" },
+        { kind: "h3", text: "Recovery Rate Benchmark" },
         "The dashboard shows no outside benchmark beside your rate. Its color comes from the bands above.",
-        { kind: "h3", text: "Webhook health indicator" },
+        { kind: "h3", text: "Webhook Health Indicator" },
         "A badge in the dashboard header shows whether Stripe is still reaching Foxhound. A webhook inside the last day reads as receiving normally. Nothing for a day reads as quiet. Nothing for more than three days is flagged as a problem to check. A new connection that has not seen a webhook yet says so.",
       ],
     },
     {
       heading: "Troubleshooting",
       body: [
-        { kind: "h3", text: "A payment is not being detected" },
+        { kind: "h3", text: "A Payment Is Not Being Detected" },
         {
           kind: "list",
           items: [
@@ -323,7 +323,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
           ],
         },
-        { kind: "h3", text: "Emails are not sending" },
+        { kind: "h3", text: "Emails Are Not Sending" },
         {
           kind: "list",
           items: [
@@ -349,7 +349,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           kind: "note",
           body: "An unsubscribe applies between that customer and you. No later sequence of yours emails that customer again. Emails from other businesses to that customer are not affected. An address that hard-bounced or reported spam is never emailed again by anyone on Foxhound.",
         },
-        { kind: "h3", text: "Recovery rate seems low" },
+        { kind: "h3", text: "Recovery Rate Seems Low" },
         {
           kind: "list",
           items: [
@@ -371,7 +371,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
           ],
         },
-        { kind: "h3", text: "A customer says they did not receive an email" },
+        { kind: "h3", text: "A Customer Says They Did Not Receive an Email" },
         {
           kind: "list",
           items: [
@@ -381,7 +381,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
             "Use Resend last email on the payment page to send it again.",
           ],
         },
-        { kind: "h3", text: "Contact support" },
+        { kind: "h3", text: "Contact Support" },
         {
           kind: "p",
           body: [

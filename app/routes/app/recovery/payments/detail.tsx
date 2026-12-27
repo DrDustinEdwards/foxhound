@@ -66,7 +66,7 @@ import { signCardUpdateToken } from "~/lib/card-update/token";
 import { CARD_UPDATE_PATH } from "~/lib/email/constants";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-export const meta = noindexMeta("Payment detail - Foxhound");
+export const meta = noindexMeta("Payment Detail - Foxhound");
 
 export async function loader({ context, params }: Route.LoaderArgs) {
   const { env, auth, db, accountId } = accountScope(context);
@@ -389,7 +389,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
 
       {!isDemo ? (
         <div className="fh-mb-5-5">
-          <Panel title="Internal notes">
+          <Panel title="Internal Notes">
             <noteFetcher.Form method="post">
               <input type="hidden" name="intent" value="note" />
               <textarea

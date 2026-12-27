@@ -1,6 +1,7 @@
 import { Table } from "capsomer/react/table";
 import { frameHtml } from "capsomer/behavior/chart-frame";
 import { Pill } from "capsomer/react/status";
+import { StripePanel } from "~/components/home-parts";
 
 import "~/components/charts.css";
 import { StaticStatTile, StatTiles } from "capsomer/react/stat-tile";
@@ -87,7 +88,7 @@ export function DashboardPreview({ preview }: { preview: IntelligencePreview }) 
       <div className="cap-panel">
         <div className="cap-panel-body">
           <div>
-            <CardLabel>{dashboard.narrativeMonth} narrative</CardLabel>
+            <CardLabel>{dashboard.narrativeMonth} Narrative</CardLabel>
             <p className="fh-small fh-relaxed fh-soft">{dashboard.narrative}</p>
           </div>
         </div>
@@ -144,22 +145,16 @@ export function CustomerTablePreview({ preview }: { preview: IntelligencePreview
 /** Block 3: the churn summary, the three bands, high risk first. */
 export function ChurnBandsPreview({ preview }: { preview: IntelligencePreview }) {
   return (
-    <div className="fh-p-5-5">
-      <ul className="fh-intelprev-grid" aria-label="MRR by health band">
+    <StripePanel title="Foxhound Intelligence" caption="Sample data">
+      <ul className="fh-intelprev-bands" aria-label="Customers and MRR by health band">
         {preview.bands.map((b) => (
-          <li key={b.band} className="cap-panel">
-            <div className="cap-panel-body">
-              <div>
-                <p className="fh-intelprev-text">
-                  <Pill tone={METER_TONE[b.band]}>{BAND_LABEL[b.band]}</Pill>
-                </p>
-                <p className="fh-mono fh-title fh-medium cap-num fh-text">{b.customerCount}</p>
-                <p className="fh-mt-1 fh-mono fh-small fh-soft">{b.mrr}/mo</p>
-              </div>
-            </div>
+          <li key={b.band}>
+            <Pill tone={METER_TONE[b.band]}>{BAND_LABEL[b.band]}</Pill>
+            <span className="fh-mono fh-medium cap-num fh-text">{b.customerCount}</span>
+            <span className="fh-mono fh-small fh-soft">{b.mrr}/mo</span>
           </li>
         ))}
       </ul>
-    </div>
+    </StripePanel>
   );
 }

@@ -45,7 +45,7 @@ export function PaymentsTable({
   const payments = w.recentPayments;
   return (
     <Panel
-      title="Failed payments"
+      title="Failed Payments"
       flush
       actions={
         <span className="fh-recpanel-legend fh-small">
@@ -60,7 +60,7 @@ export function PaymentsTable({
       }
     >
       {payments.length === 0 ? (
-        <Empty kind="nothing-yet" title="No failed payments yet" flush />
+        <Empty kind="nothing-yet" title="No Failed Payments Yet" flush />
       ) : (
         <>
           <ul className="fh-phone-list cap-rows" role="list">

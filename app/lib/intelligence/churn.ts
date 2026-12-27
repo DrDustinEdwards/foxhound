@@ -67,7 +67,7 @@ export function drawChurnRate(
     ];
   });
   return lineChart({
-    title: "Churn rate over time",
+    title: "Churn Rate Over Time",
     data,
     x: "Month",
     y: "rate",

@@ -57,7 +57,7 @@ export function SenderDomainCard({
   const status = domain && STATUS[domain.status];
   return (
     <section className="fh-email-sequence">
-      <h2 className="fh-mb-4 fh-semibold fh-text">Your own sending address</h2>
+      <h2 className="fh-mb-4 fh-semibold fh-text">Your Own Sending Address</h2>
       <div className="cap-panel">
         <div className="cap-panel-body">
           {!available ? (

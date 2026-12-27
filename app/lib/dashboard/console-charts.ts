@@ -28,7 +28,7 @@ export function drawLatestMovement(
 ): string {
   const bars = mrrMovementBars(m, currency);
   return barChart({
-    title: "MRR movements, latest month",
+    title: "MRR Movements, Latest Month",
     source: { name: "Stripe subscriptions" },
     data: bars.map((b) => ({ Movement: b.label, kind: b.label, amount: b.units })),
     x: "Movement",
@@ -62,7 +62,7 @@ function cohortChartHeight(count: number): number {
 export function drawCohorts(rows: readonly CohortRow[], width: number, fit: ChartFit = {}): string {
   const yLabel = "Still paying (%)";
   return barChart({
-    title: "Customer cohorts still paying",
+    title: "Customer Cohorts Still Paying",
     source: { name: "Stripe subscriptions" },
     data: rows.map((r) => ({ Cohort: r.label, share: r.values[0] ?? 0 })),
     x: "Cohort",

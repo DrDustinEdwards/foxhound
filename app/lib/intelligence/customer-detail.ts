@@ -141,7 +141,7 @@ export function drawHealthHistory(
   const yLabel = "Health score (0-100)";
   const latest = readings[readings.length - 1]?.healthScore ?? 0;
   return areaChart({
-    title: "Health score history",
+    title: "Health Score History",
     data: readings.map((r) => ({ Date: r.recordedAt, score: r.healthScore })),
     x: "Date",
     y: "score",

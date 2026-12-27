@@ -27,12 +27,7 @@ import "capsomer/segmented.css";
 // for one written by AI. A signed-in visitor's page hydrates and this component does that itself; on a page that does not
 // hydrate the email-generator island (islands/email-generator.ts) does the same on this markup.
 
-const CATEGORIES: { id: MarketingEmailCategory; tone?: "info" | "warn" | "crit" }[] = [
-  { id: "soft", tone: "info" },
-  { id: "network", tone: "warn" },
-  { id: "expired" },
-  { id: "fraud", tone: "crit" },
-];
+const CATEGORIES: MarketingEmailCategory[] = ["soft", "network", "expired", "fraud"];
 
 const BUTTON_LABEL = "Update your card";
 
@@ -76,11 +71,10 @@ export function EmailSamples({ botCheckKey }: { botCheckKey: string | null }) {
           layout="cards"
           value={type}
           onChange={(value) => change(setType, isEmailCategory(value) ? value : "soft")}
-          options={CATEGORIES.map((c) => ({
-            value: c.id,
-            tone: c.tone,
+          options={CATEGORIES.map((id) => ({
+            value: id,
             label: (
-              <span className="fh-line fh-caption fh-medium">{DECLINE_CATEGORY_LABELS[c.id]}</span>
+              <span className="fh-line fh-caption fh-medium">{DECLINE_CATEGORY_LABELS[id]}</span>
             ),
           }))}
         />

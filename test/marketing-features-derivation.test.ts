@@ -23,7 +23,7 @@ describe("/features derivation", () => {
       .flatMap((s) => s.features.flatMap((f) => [f.name, f.description]))
       .join("\n");
     expect(text.length).toBeGreaterThan(1000);
-    expect(text).toMatch(/Weekly expiring card alerts/);
+    expect(text).toMatch(/Weekly Expiring Card Alerts/);
     expect(text).not.toMatch(/nightly|monthly|each night/i);
   });
 

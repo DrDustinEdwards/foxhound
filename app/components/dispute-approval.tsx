@@ -41,7 +41,7 @@ export function DisputeApproval({
 }) {
   return editable ? (
     <div className="fh-mt-6">
-      <Panel title="Approve and submit">
+      <Panel title="Approve and Submit">
         <div className="fh-small">
           <p className="fh-soft">
             Submitting this evidence to Stripe approves a fee ({disputeFeeTerms()}, converted at

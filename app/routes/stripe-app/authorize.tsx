@@ -125,7 +125,7 @@ export default function StripeAppAuthorize({ loaderData, actionData }: Route.Com
   if (!view.ok) {
     return (
       <ConnectFrame>
-        <ConnectHeading title="Can't confirm this link" subtitle={view.message} />
+        <ConnectHeading title="Can't Confirm This Link" subtitle={view.message} />
         {view.message === NOT_YOURS ? (
           <p className="fh-auth-after fh-small">
             <AuthLink to="/connect">Connect again</AuthLink>

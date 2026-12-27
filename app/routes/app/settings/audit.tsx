@@ -23,7 +23,7 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 // /settings/audit: the lookback period, which the monthly audit and the signed-in results page read, and the monthly
 // digest. The digest description does not say "written by AI": without a model key it serves the fallback paragraph.
 
-export const meta = noindexMeta("Audit settings - Foxhound");
+export const meta = noindexMeta("Audit Settings - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
   const {

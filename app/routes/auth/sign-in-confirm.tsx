@@ -21,6 +21,17 @@ import type { Route } from "./+types/sign-in-confirm";
 
 export const meta = noindexMeta("Sign in - Foxhound");
 
+/** site-runtime's titles for a link problem, in Title Case. */
+const PROBLEM_TITLES: Record<keyof typeof SIGN_IN_LINK_WORDS, string> = {
+  "signed-in": "You Are Already Signed In",
+  used: "This Link Was Already Used",
+  expired: "This Link Has Expired",
+  invalid: "This Link No Longer Works",
+  missing: "This Link Is Not Complete",
+  disposable: "Use a Real Email Address",
+  failed: "That Sign-In Did Not Finish",
+};
+
 export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const error = url.searchParams.get("error");
@@ -35,7 +46,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const own = problem === "failed" ? knownSignInError(error) : null;
   return {
     problem,
-    title: SIGN_IN_LINK_WORDS[problem].title,
+    title: PROBLEM_TITLES[problem],
     text: own ?? SIGN_IN_LINK_WORDS[problem].text,
   };
 }

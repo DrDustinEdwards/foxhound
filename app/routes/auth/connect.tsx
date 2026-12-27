@@ -50,7 +50,7 @@ import "~/auth.css";
 export const handle = { hydrate: true };
 
 export function meta() {
-  return [{ title: "Set up your account - Foxhound" }];
+  return [{ title: "Set up Your Account - Foxhound" }];
 }
 
 /** The signed-in person and the database; a signed-out visitor is sent to sign in and back here. */
@@ -185,13 +185,13 @@ function AccessDisclosure() {
     <div className="fh-connect-note">
       <PermissionList
         id="connect-can"
-        heading="What Foxhound can do"
+        heading="What Foxhound Can Do"
         items={CONNECTION_CAN}
         allowed
       />
       <PermissionList
         id="connect-cannot"
-        heading="What Foxhound can never do"
+        heading="What Foxhound Can Never Do"
         items={CONNECTION_CANNOT}
         allowed={false}
       />
@@ -293,7 +293,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
     return (
       <ConnectFrame>
         <ConnectHeading
-          title={loaderData.adding ? "Add an account" : "Name your account"}
+          title={loaderData.adding ? "Add an Account" : "Name Your Account"}
           subtitle={
             loaderData.adding
               ? "A new Foxhound account, for another live Stripe account. You connect it next."
@@ -343,7 +343,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   if (loaderData.hasConnection) {
     return (
       <ConnectFrame>
-        <ConnectHeading title="Stripe connected" subtitle={loaderData.accountName ?? undefined} />
+        <ConnectHeading title="Stripe Connected" subtitle={loaderData.accountName ?? undefined} />
         {refusalAlert}
         <p className="fh-auth-after fh-small">
           <AuthLink to="/console">Go to dashboard</AuthLink>
@@ -368,7 +368,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   return (
     <ConnectFrame>
       <ConnectHeading
-        title="Connect your Stripe account"
+        title="Connect Your Stripe Account"
         subtitle="Foxhound needs read/write access to retry failed invoices on your behalf. You can disconnect at any time."
       />
       {refusalAlert}

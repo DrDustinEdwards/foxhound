@@ -37,7 +37,7 @@ import "capsomer/table.css";
 
 // /intelligence/customers/:id, in a 1080px column: the breadcrumb, the back link and the recovery payments link, the header card, the three signal cards, the health score with its chart (Enarratio), the assessment when there is one, and the footer. The signal cards are counted from Foxhound's own tables (getCustomerActivity), the score and its color are Foxhound's bands, and LTV, which nothing in Foxhound computes, says so. The recommendation banner is worked out when the page loads (recommendOneCustomer). No raw data toggle: it would print raw database values. The factors list and the predictions table are Foxhound's own, held for Dustin, after the other sections; the docs guide's Recommendations section names the factors list (docs-content.ts).
 
-export const meta = noindexMeta("Customer health - Foxhound");
+export const meta = noindexMeta("Customer Health - Foxhound");
 
 // Account-scoped by construction: getCustomerHealthDetail's query carries
 // BOTH accountId and the requested stripeCustomerId in one predicate, so a
@@ -136,17 +136,17 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
 
         <div className="fh-customer-panels">
           <SignalCard
-            title="Recovery signals"
+            title="Recovery Signals"
             fields={recoverySignalFields(activity.recovery, customer.currency)}
             empty="No recovery events"
           />
           <SignalCard
-            title="Dispute signals"
+            title="Dispute Signals"
             fields={disputeSignalFields(activity.disputes, customer.currency)}
             empty="No dispute history"
           />
           <SignalCard
-            title="Engagement signals"
+            title="Engagement Signals"
             fields={engagementSignalFields(activity.engagement)}
             empty="No engagement data yet"
           />
@@ -156,7 +156,7 @@ export default function CustomerHealthPage({ loaderData }: Route.ComponentProps)
 
         {/* Foxhound writes an assessment for the at-risk customers it names in the month's narrative (writeNarrativeReport). */}
         {customer.aiAssessment ? (
-          <Panel title="Why this customer needs attention">
+          <Panel title="Why This Customer Needs Attention">
             <p className="fh-body fh-relaxed fh-text">{customer.aiAssessment}</p>
             {customer.aiAssessmentGeneratedAt ? (
               <p className="fh-mt-4 fh-mono fh-tiny fh-quiet">
@@ -310,7 +310,7 @@ function HealthScoreCard({ score, history }: { score: number | null; history: He
     [readings],
   );
   return (
-    <Panel title="Health score">
+    <Panel title="Health Score">
       <p className="fh-customer-score">
         <span
           className={`fh-mono fh-display fh-semibold fh-tight ${

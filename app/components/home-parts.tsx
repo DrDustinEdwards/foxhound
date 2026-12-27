@@ -11,7 +11,6 @@ import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import "~/home-shared.css";
 import {
   BILLING_FAQ_PARTS,
-  MATURITY_DAYS,
   RECOVERY_FEE,
   DISPUTE_FEE,
   DISPUTE_FEE_CAP,
@@ -23,7 +22,7 @@ export function Arrow() {
 
 export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
   {
-    title: "Install it from Stripe",
+    title: "Install It From Stripe",
     // The install is read and write, so the copy says where the writes are listed, not "read-only".
     body: (
       <>
@@ -36,7 +35,7 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     ),
   },
   {
-    title: "Foxhound goes after each failed payment",
+    title: "Foxhound Goes After Each Failed Payment",
     // Not "timed to card network retry windows": the engine times its steps by decline category.
     body: (
       <>
@@ -46,11 +45,11 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     ),
   },
   {
-    title: `You pay ${RECOVERY_FEE} of what comes back`,
+    title: `You Pay ${RECOVERY_FEE} of What Comes Back`,
     body: (
       <>
-        Foxhound bills once a month. You hold the money for {MATURITY_DAYS} days first. A payment
-        that never comes back <Link to="/pricing">costs nothing</Link>.
+        Foxhound bills once a month. A payment that never comes back{" "}
+        <Link to="/pricing">costs nothing</Link>.
       </>
     ),
   },
@@ -81,7 +80,7 @@ export function HomeBlogStrip({
     <section className="fh-home-band-6">
       <div className="fh-mk-wrap">
         <div className="fh-home-row-3">
-          <h2 className={H2}>From the blog</h2>
+          <h2 className={H2}>From the Blog</h2>
           <Link to="/blog">All articles</Link>
         </div>
         {/* One row a post, the whole row its link: topic, title, summary, and an arrow. */}
@@ -165,7 +164,7 @@ export function SamplePicture({ children }: { children: React.ReactNode }) {
 /** The app's panel on an invoice with a failed payment. */
 export function InvoicePanel({ caption = "On an invoice with a failed payment" }) {
   return (
-    <StripePanel title="Foxhound recovery" caption={caption}>
+    <StripePanel title="Foxhound Recovery" caption={caption}>
       <PanelLine status="Dec 12, 2026: Active" where="2 steps of 8 sent; next on Dec 14, 2026" />
       <div>
         <p className="fh-mb-2 fh-body fh-semibold fh-text">Steps</p>
@@ -186,8 +185,7 @@ export function InvoicePanel({ caption = "On an invoice with a failed payment" }
 /** The app's panel on a disputed payment. */
 export function DisputePanel({ caption = "On a disputed payment" }) {
   return (
-    <StripePanel caption={caption}>
-      <p className="fh-body fh-semibold fh-text">Disputes</p>
+    <StripePanel title="Foxhound Disputes" caption={caption}>
       <div>
         <p className="fh-small fh-medium fh-text">
           $129.00 disputed (product not received): Pending review
@@ -199,16 +197,15 @@ export function DisputePanel({ caption = "On a disputed payment" }) {
   );
 }
 
-/** Where the app shows in Stripe: three of its panels drawn side by side, worded as stripe-app/src words the real ones. */
+/** Where the app shows in Stripe: three of its panels drawn side by side, worded as stripe-app/src words the real ones. Each bar names its panel, so the three read as one set. */
 export function HomeInsideStripe() {
   return (
     <section className="fh-mk-band-short">
       <div className="fh-mk-wrap">
-        <h2 className={`fh-mb-3 ${H2}`}>Inside your Stripe Dashboard</h2>
+        <h2 className={`fh-mb-3 ${H2}`}>Inside Your Stripe Dashboard</h2>
         <p className="fh-mb-7 fh-copy fh-soft">Sample data</p>
         <div className="fh-home-panels">
-          <StripePanel caption="On the customer page">
-            <p className="fh-body fh-semibold fh-text">Failed payments</p>
+          <StripePanel title="Foxhound Failed Payments" caption="On the customer page">
             <PanelLine
               status="Dec 12, 2026: Active"
               where="2 steps of 8 sent; next on Dec 14, 2026"
@@ -225,7 +222,7 @@ export function HomeInsideStripe() {
 
 const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
   {
-    title: "Foxhound drafts the response",
+    title: "Foxhound Drafts the Response",
     body: (
       <>
         Foxhound <Link to="/product/disputes">builds the evidence</Link> from the payment history
@@ -234,11 +231,11 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
     ),
   },
   {
-    title: "You read it and submit it",
+    title: "You Read It and Submit It",
     body: "You can do that inside Stripe or in Foxhound. Nothing goes to the bank without you unless you turn on auto-submit.",
   },
   {
-    title: `You pay ${DISPUTE_FEE} of a dispute you win`,
+    title: `You Pay ${DISPUTE_FEE} of a Dispute You Win`,
     body: `The fee is capped at ${DISPUTE_FEE_CAP} per dispute. A dispute you lose costs nothing.`,
   },
 ];
@@ -267,17 +264,55 @@ export function HomeDisputes() {
   );
 }
 
-/** The two buttons /products and /features close on. */
-export function ClosingButtons({ className }: { className?: string }) {
+const FREE_AUDIT = "Free failed-payment audit";
+
+/** Every public page's last section: what to do next, then the install and the free audit. */
+export function Closing({
+  title = "Start With the Payments That Already Failed",
+  text = "Install Foxhound. It reads in your last 30 days of failed payments and disputes.",
+  lead = "install",
+  actions,
+}: {
+  title?: string;
+  text?: React.ReactNode;
+  /** Which button is the amber one. */
+  lead?: "install" | "audit";
+  /** In place of the two buttons. */
+  actions?: React.ReactNode;
+}) {
+  const install = (
+    <ButtonLink
+      key="install"
+      href={STRIPE_APP_LISTING_URL}
+      away
+      variant={lead === "install" ? "primary" : "secondary"}
+      size="lg"
+    >
+      Install from Stripe
+    </ButtonLink>
+  );
+  const audit = (
+    <ButtonLink
+      key="audit"
+      to="/audit"
+      variant={lead === "audit" ? "primary" : "secondary"}
+      size="lg"
+    >
+      {FREE_AUDIT}
+    </ButtonLink>
+  );
   return (
-    <div className={className ? `fh-products-close ${className}` : "fh-products-close"}>
-      <ButtonLink href={STRIPE_APP_LISTING_URL} away variant="primary" size="lg">
-        Install from Stripe
-      </ButtonLink>
-      <ButtonLink to="/audit" variant="secondary" size="lg">
-        Free failed-payment audit
-      </ButtonLink>
-    </div>
+    <section className="fh-mk-band fh-close">
+      <div className="fh-mk-wrap fh-close-row">
+        <div>
+          <h2 className={`fh-mb-3 ${H2}`}>{title}</h2>
+          <p className="fh-copy fh-soft">{text}</p>
+        </div>
+        <div className="fh-close-actions" data-density="comfortable">
+          {actions ?? (lead === "install" ? [install, audit] : [audit, install])}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -314,5 +349,28 @@ export function PictureRows({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The questions on every public page: the heading beside the list, one open at a time, the first open, every answer in the HTML. */
+export function Questions({
+  name,
+  items,
+}: {
+  name: string;
+  items: readonly { question: string; answer: React.ReactNode }[];
+}) {
+  return (
+    <div className="fh-questions-row">
+      <h2 className={H2}>Questions</h2>
+      <div className="fh-questions">
+        {items.map((item, index) => (
+          <details key={item.question} name={name} open={index === 0}>
+            <summary className="fh-body fh-medium fh-text">{item.question}</summary>
+            <div className="fh-questions-answer fh-copy fh-soft">{item.answer}</div>
+          </details>
+        ))}
+      </div>
+    </div>
   );
 }

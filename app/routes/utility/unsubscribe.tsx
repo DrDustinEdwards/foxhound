@@ -148,10 +148,10 @@ function message(data: LoaderState): string {
 }
 
 const HEADING: Record<LoaderState["state"], string> = {
-  invalid: "Unsubscribe link not valid",
+  invalid: "Unsubscribe Link Not Valid",
   confirm: "Unsubscribe",
-  changed: "Unsubscribe link not valid",
-  already: "Already unsubscribed",
+  changed: "Unsubscribe Link Not Valid",
+  already: "Already Unsubscribed",
   done: "Unsubscribed",
 };
 

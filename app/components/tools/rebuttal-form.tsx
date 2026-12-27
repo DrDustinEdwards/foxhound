@@ -141,7 +141,7 @@ export function RebuttalForm() {
         </div>
 
         <div>
-          <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe evidence fields</h2>
+          <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe Evidence Fields</h2>
           <ul data-out="evidence" className="fh-tool-fields" role="status">
             {result.evidence.map((item) => (
               <li key={item.field}>

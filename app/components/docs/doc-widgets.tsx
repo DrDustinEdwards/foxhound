@@ -34,25 +34,25 @@ function AuditScopes() {
   const scopes: [string, string, string][] = [
     [
       iconWarning,
-      "Failed invoices",
+      "Failed Invoices",
       "Unrecovered failed invoices, their total, and the decline category behind each",
     ],
     [
       iconWarning,
-      "Failed one-time payments",
+      "Failed One-Time Payments",
       "Checkout and other one-time payments that failed and are still unpaid, and their total",
     ],
     [
       iconCard,
-      "Expiring cards",
+      "Expiring Cards",
       "Cards that have expired or expire this month or next, and the MRR at risk",
     ],
     [
       iconScale,
-      "Open disputes",
+      "Open Disputes",
       "Open disputes, disputes lost with no evidence, and your won and lost record",
     ],
-    [iconActivity, "Business health", "MRR, ARR, active subscriptions, and churn rate"],
+    [iconActivity, "Business Health", "MRR, ARR, active subscriptions, and churn rate"],
   ];
   return (
     <div className="fh-my-6">
@@ -169,7 +169,7 @@ function PaymentTimeline() {
     <div className="fh-my-6 cap-panel">
       <div className="cap-panel-body" data-flush>
         <div className="fh-doc-widgets-row">
-          <span className="fh-small fh-medium fh-text">Example: a soft decline</span>
+          <span className="fh-small fh-medium fh-text">Example: A Soft Decline</span>
           <CategoryPill category="soft" />
         </div>
         <ProcessSteps
@@ -205,19 +205,19 @@ function HealthBands() {
     <div className="fh-my-6">
       <StatTiles label="Health bands">
         <StatTile
-          label="Health score"
+          label="Health Score"
           tone="crit"
           word="At risk"
           figure={`Below ${HEALTH_SCORE_AT_RISK_THRESHOLD}`}
         />
         <StatTile
-          label="Health score"
+          label="Health Score"
           tone="warn"
           word="Watch"
           figure={`${HEALTH_SCORE_AT_RISK_THRESHOLD} to ${last}`}
         />
         <StatTile
-          label="Health score"
+          label="Health Score"
           tone="ok"
           word="Healthy"
           figure={`${WATCH_CEILING} and above`}

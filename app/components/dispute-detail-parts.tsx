@@ -121,7 +121,7 @@ export function EvidenceFiles({
   const kindsLeft = EVIDENCE_FILE_KINDS.filter((k) => !taken.has(k.value));
 
   return (
-    <Panel title="Evidence files">
+    <Panel title="Evidence Files">
       {capture ? (
         <CaptureEvidence
           key={disputeId}

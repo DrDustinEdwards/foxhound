@@ -13,7 +13,7 @@ const CustomerDetail = (context: ExtensionContextValue) => {
       {({ recoveries, disputes }) => (
         <Box css={{ stack: "y", rowGap: "large" }}>
           <Lines
-            title="Failed payments"
+            title="Failed Payments"
             items={recoveries}
             line={(r) => <RecoveryLine key={r.id} recovery={r} locale={locale} />}
           />

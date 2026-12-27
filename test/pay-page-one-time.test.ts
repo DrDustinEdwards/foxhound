@@ -457,7 +457,7 @@ const PAY = {
 describe("the page for a one-time payment", () => {
   it("asks for the payment with the amount and the merchant, and a form with a labeled place for the card", () => {
     const html = render(PAY);
-    expect(html).toContain("Finish your payment");
+    expect(html).toContain("Finish Your Payment");
     expect(html).toContain("Your payment of $42.00 to Teamflow did not go through.");
     expect(html).toContain("Pay $42.00");
     expect(html).toContain('aria-label="Payment details"');
@@ -521,11 +521,11 @@ describe("the tab's title", () => {
   } as const;
 
   it("names what the page asks for or says, and whose page it is", () => {
-    expect(titleOf(FINISH)).toBe("Finish your payment");
-    expect(titleOf(PAY)).toBe("Finish your payment - Teamflow");
-    expect(titleOf({ state: "paid" })).toBe("Payment received");
+    expect(titleOf(FINISH)).toBe("Finish Your Payment");
+    expect(titleOf(PAY)).toBe("Finish Your Payment - Teamflow");
+    expect(titleOf({ state: "paid" })).toBe("Payment Received");
     expect(titleOf({ state: "ready", payInvoice: true })).toBe("Pay your invoice");
-    expect(titleOf({ state: "resubscribe", planName: null })).toBe("Reactivate your subscription");
+    expect(titleOf({ state: "resubscribe", planName: null })).toBe("Reactivate Your Subscription");
     expect(titleOf({ state: "ready" })).toBe("Update your payment method");
     expect(titleOf({ state: "setup_failed" })).toBe("Update your payment method");
     expect(titleOf(undefined), "the loader threw").toBe("Update your payment method");

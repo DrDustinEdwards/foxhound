@@ -48,7 +48,7 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 // A figure that could not be read on a run says so instead of a zero, in the table and in Since last run, which shows no comparison when either side is unread (compareTotals below).
 // ONE LINE PER CURRENCY: each money figure is its totals per currency from money_by_currency, read through toStoredAuditRun as /audit/results/:id reads them, stacked one line per currency in currency-code order. Since last run compares each currency with the same currency on the last run. A run stored before that column has one figure that may have added currencies together, so it shows what it stored and no change is drawn against it.
 
-export const meta = noindexMeta("Audit history - Foxhound");
+export const meta = noindexMeta("Audit History - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { db, accountId } = accountScope(context);
@@ -360,7 +360,7 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
           <Empty
             kind="nothing-yet"
             titleAs="h1"
-            title="No audit runs yet"
+            title="No Audit Runs Yet"
             action={<RunAuditButton>Run first audit</RunAuditButton>}
           />
         </div>
@@ -379,13 +379,13 @@ export default function AuditDashboard({ loaderData, actionData }: Route.Compone
   });
 
   return (
-    <ConsolePage title="Audit history" actions={<RunAuditButton>Run new audit</RunAuditButton>}>
+    <ConsolePage title="Audit History" actions={<RunAuditButton>Run new audit</RunAuditButton>}>
       {runAlert}
       <AuditSummary summary={last.summary} />
 
       {previous ? (
         <div className="fh-mb-5-5">
-          <Panel title="Since last run">
+          <Panel title="Since Last Run">
             <TrendRow
               label="Failed invoices"
               current={at(last, last.failedInvoices)}

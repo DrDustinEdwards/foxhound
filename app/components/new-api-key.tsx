@@ -10,7 +10,7 @@ export function NewApiKey({ rawKey }: { rawKey: string }) {
   return (
     <Panel>
       <SecretReveal
-        title="Your new API key"
+        title="Your New API Key"
         secret={rawKey}
         note="This key will not be shown again. Copy it now and store it somewhere safe."
         copy={

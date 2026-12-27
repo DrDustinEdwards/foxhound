@@ -8,36 +8,36 @@ export function integrationSection(facts: FeatureFacts): FeatureSection {
     title: "Integration",
     features: [
       {
-        name: "Stripe App install",
+        name: "Stripe App Install",
         description: `Install the Foxhound Stripe App from the Stripe App Marketplace or connect at /connect. The app asks for the read and write permissions that Stripe lists on the install page.`,
         product: "Platform",
       },
       {
-        name: "Multi-account support",
+        name: "Multi-Account Support",
         description:
           "One person can belong to several accounts. Each account has its own Stripe connection. Switch between accounts from the header.",
         product: "Platform",
       },
       {
-        name: "Stripe webhook processing",
+        name: "Stripe Webhook Processing",
         description:
           "Handles failed and paid invoices, failed, succeeded and canceled one-time payments (payment_intent.payment_failed, payment_intent.succeeded and payment_intent.canceled), subscription cancellations, refunds, disputes, early fraud warnings, and card updates Stripe makes automatically.",
         product: "Platform",
         internal: true,
       },
       {
-        name: "Email delivery",
+        name: "Email Delivery",
         description: `Email goes out through Cloudflare Email Service${OWN_DOMAIN_SENDING_OPEN ? ", or through Amazon SES for a merchant sending from its own verified domain" : ""}, behind one send module. Bounces and spam complaints go straight onto the suppression list.`,
         product: "Platform",
         internal: true,
       },
       {
-        name: "MCP Merchant connector",
+        name: "MCP Merchant Connector",
         description: `An MCP endpoint at /mcp has ${facts.merchantMcpToolCount} tools across Recovery, Disputes, Intelligence, and Audit. An API key authorizes it for one account.`,
         product: "Platform",
       },
       {
-        name: "API keys",
+        name: "API Keys",
         description:
           "A key is shown once and stored as a SHA-256 hash. You can revoke it under Settings and API keys.",
         product: "Platform",

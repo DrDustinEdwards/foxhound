@@ -18,7 +18,7 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
   heading: "Intelligence",
   sections: [
     {
-      heading: "How Intelligence works",
+      heading: "How Intelligence Works",
       body: [
         "Each night Intelligence scores the customers it has synced from your Stripe account. Every customer gets a health score from 0 to 100. The score puts the customer in one of three bands.",
         { kind: "widget", name: "health-bands" },
@@ -30,9 +30,9 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: "Health scores",
+      heading: "Health Scores",
       body: [
-        { kind: "h3", text: "The 0-100 score" },
+        { kind: "h3", text: "The 0-100 Score" },
         `Every customer starts from the same baseline. ${signalCount} signals move the score from there.`,
         {
           kind: "list",
@@ -59,7 +59,7 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
         },
         "A customer with none of these on record keeps the baseline score.",
         { kind: "widget", name: "customer-columns" },
-        { kind: "h3", text: "Score thresholds and colors" },
+        { kind: "h3", text: "Score Thresholds and Colors" },
         {
           kind: "p",
           body: [
@@ -80,7 +80,7 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: "Recommendations",
       body: [
-        { kind: "h3", text: "Four action types" },
+        { kind: "h3", text: "Four Action Types" },
         "Intelligence gives each customer one of four recommendations.",
         {
           kind: "list",
@@ -107,21 +107,21 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
       ],
     },
     {
-      heading: "Churn risk",
+      heading: "Churn Risk",
       body: [
         "The churn page splits your MRR across the three health bands. It shows how many customers are in each band. It tells you how much money sits with at-risk customers.",
         "The high-risk customers are listed below that. The highest monthly contribution comes first.",
       ],
     },
     {
-      heading: "MRR trends",
+      heading: "MRR Trends",
       body: [
         "The Intelligence dashboard charts total MRR and MRR by plan. It charts net revenue retention over the last 90 days. A figure above 100% means expansion outran churn. It also charts MRR movement by week as new, expansion, reactivation, contraction, and churn.",
         "A week can gain and lose a lot of MRR while its total barely moves. The movement chart shows that. Customer data is synced from Stripe every day. It is also synced once right after you connect. Each bar is a week of those days.",
       ],
     },
     {
-      heading: "Monthly narrative",
+      heading: "Monthly Narrative",
       body: [
         "Each night after scoring, Foxhound writes a short narrative for the account. It covers total MRR, how it moved, and the MRR at risk. It has a line on each of the at-risk customers that matter most. It is written from a template. It uses only the scores and signals Foxhound computed.",
         "The narrative for the current month is on the Intelligence dashboard. It is rewritten each night. Every month keeps its own narrative under Reports.",
@@ -131,7 +131,7 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: "Settings",
       body: [
-        { kind: "h3", text: "Health alert" },
+        { kind: "h3", text: "Health Alert" },
         `The Alerts section of Settings and Notifications lets you set a threshold. A high-risk customer has a health score of ${CRITICAL_HEALTH_SCORE_MAX} or below. You can set the threshold on the number of high-risk customers or on the MRR they carry. The alert fires when the figure drops below your number or rises above it. Foxhound checks after each recovery run. It records each breach under Recent triggers on that page. It sends the alert by email or to Slack. Each alert is sent no more than once a day. Foxhound does not alert on the score of one customer.`,
       ],
     },

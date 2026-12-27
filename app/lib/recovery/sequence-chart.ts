@@ -47,7 +47,7 @@ export function drawStepPerformance(
   fit: ChartFit = {},
 ): string {
   return barChart({
-    title: "Step performance",
+    title: "Step Performance",
     data: stepPerformanceRows(chart),
     x: "Step",
     xDomain: chart.map((c) => c.label),

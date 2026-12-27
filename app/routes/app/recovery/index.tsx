@@ -183,7 +183,11 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
       {hasBanners ? (
         <div className="fh-mb-5-5">
           {onboarding.needed ? (
-            <SetupChecklist steps={onboardingSteps(onboarding)} ready={ONBOARDING_READY} />
+            <SetupChecklist
+              title="Getting Started"
+              steps={onboardingSteps(onboarding)}
+              ready={ONBOARDING_READY}
+            />
           ) : null}
           {watchingForFailures ? (
             <Banner tone="neutral">

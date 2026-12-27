@@ -10,7 +10,7 @@
   }
   .fh-pricing-wrap {
     margin-inline: auto;
-    max-width: 1080px;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding-inline: var(--space-5-5);
   }
   @media (width >= 40rem) {
@@ -23,7 +23,7 @@
   }
   .fh-pricing-text-2 {
     margin-inline: auto;
-    max-width: 1080px;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding: 0 var(--space-5-5) var(--space-8);
   }
   @media (width >= 40rem) {
@@ -33,8 +33,5 @@
   }
   .fh-pricing-close {
     padding-block: var(--space-8) var(--space-9);
-  }
-  .fh-pricing-buttons {
-    margin-top: var(--space-9);
   }
 }

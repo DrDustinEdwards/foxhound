@@ -3,7 +3,7 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { ButtonLink } from "capsomer/react/link";
 
 import { DashboardPreview as DisputesDashboard } from "~/components/disputes-previews";
-import { PictureRows, SamplePicture } from "~/components/home-parts";
+import { Closing, PictureRows, SamplePicture } from "~/components/home-parts";
 import { DashboardPreview as IntelligenceDashboard } from "~/components/intelligence-previews";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { DashboardPreview as RecoveryDashboard } from "~/components/recovery-previews";
@@ -25,7 +25,7 @@ import "~/products.css";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
-    title: "Live demo",
+    title: "Live Demo",
     description:
       "Explore the real Foxhound app with a full sample account: recovery sequences, dispute review and MRR intelligence. No signup needed.",
     path: "/demos",
@@ -77,12 +77,16 @@ export default function DemosPage({ loaderData }: Route.ComponentProps) {
             ),
           ]}
         />
-        <div className="fh-products-close" data-density="comfortable">
+      </div>
+      <Closing
+        title="Look Around the Whole App"
+        text="It runs on sample data and needs no account."
+        actions={
           <ButtonLink to="/demos/dashboard" rel="nofollow" variant="primary" size="lg">
             Open the whole app
           </ButtonLink>
-        </div>
-      </div>
+        }
+      />
     </div>
   );
 }

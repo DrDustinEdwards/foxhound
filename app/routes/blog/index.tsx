@@ -34,7 +34,7 @@ import "~/blog-index.css";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
-    title: "Stripe payment recovery and dispute guides",
+    title: "Stripe Payment Recovery and Dispute Guides",
     description:
       "Guides on Stripe payment recovery, dispute handling, and subscription intelligence.",
     path: "/blog",
@@ -132,7 +132,7 @@ function BlogHero({
             ) : null}
           </div>
           {/* Wrapped so the spacing above is the page's, not a class on the button. */}
-          <div className="fh-mt-6">
+          <div className="fh-mt-6" data-density="comfortable">
             <ButtonLink
               to={`/blog/${post.slug}`}
               className="fh-hover-group"

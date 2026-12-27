@@ -24,7 +24,7 @@ import "~/blog-index.css";
 export function meta({ loaderData }: Route.MetaArgs) {
   const label = loaderData?.activeTag ? labelForTag(loaderData.activeTag) : null;
   return pageMeta(loaderData, {
-    title: label ?? "All articles",
+    title: label ?? "All Articles",
     suffix: " - Foxhound Blog",
     description: label
       ? `Every Foxhound blog article on ${label}, with practical steps for Stripe merchants who want to keep more of their revenue.`
@@ -51,7 +51,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export default function BlogArchivePage({ loaderData }: Route.ComponentProps) {
   const { posts, activeTag, visibleTags } = loaderData;
-  const activeLabel = activeTag ? labelForTag(activeTag) : "All articles";
+  const activeLabel = activeTag ? labelForTag(activeTag) : "All Articles";
 
   return (
     <div>

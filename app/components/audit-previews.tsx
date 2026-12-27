@@ -1,4 +1,4 @@
-import { SamplePicture } from "~/components/home-parts";
+import { StripePanel } from "~/components/home-parts";
 import {
   AUDIT_SAMPLE_FIGURES,
   AUDIT_HISTORY_EXAMPLE,
@@ -39,8 +39,8 @@ export function AuditScopeCard() {
 /** AI summary preview: a micro label over the summary, figures in mono. */
 function AISummaryPreview() {
   return (
-    <div className="fh-p-5-5">
-      <div className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps-wide">AI Summary</div>
+    <div>
+      <div className="fh-mb-3 fh-tiny fh-medium fh-quiet fh-caps-wide">AI Summary</div>
       <p className="fh-copy fh-relaxed fh-soft">
         {AUDIT_SUMMARY_EXAMPLE.map((part, i) =>
           typeof part === "string" ? (
@@ -61,7 +61,7 @@ export function AuditHistoryPreview() {
   return (
     <div className="fh-auditprev-block-4">
       <div className="fh-auditprev-row">
-        <span className="fh-tiny fh-medium fh-quiet fh-caps-wide">Audit history</span>
+        <span className="fh-tiny fh-medium fh-quiet fh-caps-wide">Audit History</span>
         <span className="fh-mono fh-tiny fh-brand">Monthly auto-run on</span>
       </div>
       <ul className="fh-mk-rules">
@@ -79,18 +79,16 @@ export function AuditHistoryPreview() {
 /** The audit's picture on a public page: the sample account's figures over its AI summary. */
 export function AuditSamplePicture() {
   return (
-    <SamplePicture>
-      <div className="cap-panel">
-        <dl className="fh-route-totals fh-audit-figures">
-          {AUDIT_SAMPLE_FIGURES.map((f) => (
-            <div key={f.label}>
-              <dt>{f.label}</dt>
-              <dd>{f.figure}</dd>
-            </div>
-          ))}
-        </dl>
-        <AISummaryPreview />
-      </div>
-    </SamplePicture>
+    <StripePanel title="Foxhound Audit" caption="Sample data">
+      <dl className="fh-home-panel-figures fh-audit-sample-figures">
+        {AUDIT_SAMPLE_FIGURES.map((f) => (
+          <div key={f.label}>
+            <dt className="fh-caption fh-soft">{f.label}</dt>
+            <dd className="fh-mono fh-title fh-semibold fh-text">{f.figure}</dd>
+          </div>
+        ))}
+      </dl>
+      <AISummaryPreview />
+    </StripePanel>
   );
 }

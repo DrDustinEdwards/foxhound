@@ -130,7 +130,7 @@ export function Header({
         }
         signIn={isAuthenticated ? undefined : { href: "/login" }}
         skipTo={skipTo}
-        sheetTitle="Foxhound menu"
+        sheetTitle="Foxhound Menu"
         renderLink={renderHeaderLink}
       />
     </div>

@@ -27,8 +27,8 @@ export default function StatementDescriptorPage() {
   return (
     <div>
       <MarketingPageHeader
-        trail={[{ label: "Tools", href: TOOLS_PATH }, { label: "Statement descriptor" }]}
-        title="Stripe statement descriptor checker"
+        trail={[{ label: "Tools", href: TOOLS_PATH }, { label: "Statement Descriptor" }]}
+        title="Stripe Statement Descriptor Checker"
         subtext="Type a statement descriptor. Each Stripe rule is marked pass or fail."
       />
       <div className="fh-mk-body fh-mk-body-wide">

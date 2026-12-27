@@ -194,7 +194,7 @@ export function PaymentFactPanels({
   const clickedEmails = emailSteps.filter((s) => s.clickedAt);
   return (
     <div className="fh-payment-panels">
-      <Panel title="Decline details">
+      <Panel title="Decline Details">
         <dl>
           <DetailRow
             label="Category"
@@ -242,7 +242,7 @@ export function PaymentFactPanels({
         </dl>
       </Panel>
 
-      <Panel title="Email engagement">
+      <Panel title="Email Engagement">
         {emailSteps.length === 0 ? (
           <p className="fh-small fh-quiet">
             {failedPayment.customerEmail === "" ? `${NO_CUSTOMER_EMAIL}.` : "No emails sent yet"}

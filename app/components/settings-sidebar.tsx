@@ -28,9 +28,9 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
   {
     label: "Recovery",
     items: [
-      { to: "/settings/stripe", label: "Stripe connections", icon: iconPlug },
+      { to: "/settings/stripe", label: "Stripe Connections", icon: iconPlug },
       { to: "/settings/email", label: "Email", icon: iconMail },
-      { to: "/settings/brand-voice", label: "Brand voice", icon: iconMic },
+      { to: "/settings/brand-voice", label: "Brand Voice", icon: iconMic },
     ],
   },
   {
@@ -42,17 +42,17 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
   },
   {
     label: "Notifications",
-    items: [{ to: "/settings/notifications", label: "Notifications and alerts", icon: iconBell }],
+    items: [{ to: "/settings/notifications", label: "Notifications and Alerts", icon: iconBell }],
   },
   {
     label: "Workspace",
     items: [
       { to: "/settings/team", label: "Team", icon: iconPeople },
-      { to: "/settings/api-keys", label: "API keys", icon: iconKey },
+      { to: "/settings/api-keys", label: "API Keys", icon: iconKey },
     ],
   },
   {
     label: "Account",
-    items: [{ to: "/settings/account", label: "My account", icon: iconAccount }],
+    items: [{ to: "/settings/account", label: "My Account", icon: iconAccount }],
   },
 ];

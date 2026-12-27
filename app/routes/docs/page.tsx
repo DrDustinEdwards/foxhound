@@ -11,7 +11,6 @@ import { siteUrl, techArticleJsonLd } from "~/lib/seo/jsonld";
 import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/banner.css";
-import "capsomer/panel.css";
 import "capsomer/status.css";
 import "capsomer/table.css";
 // Capsomer's tokens and the amber family (capbase layer), which every part on
@@ -22,7 +21,7 @@ import "~/site-header.css";
 import type { Route } from "./+types/page";
 import "~/docs.css";
 
-// The five docs guides on one :slug route: the breadcrumb, the page heading, the Contents card (a body-only panel) with "Part N." links, in two columns from sm and held beside the guide from 64rem, each Part's h2, then the links onward. Content is app/lib/marketing/docs-content.ts. The page heading is the guide's own ("Platform setup", "Recovery sequences"), which differs from the /docs card's title; the breadcrumb keeps the card's short title. Ids are generated from Foxhound's section headings. The wrapper is a div: the marketing layout already renders the page's one <main>.
+// The five docs guides on one :slug route: the breadcrumb, the page heading, the Contents list of "Part N." links, in two columns from sm and held beside the guide from 64rem, each Part's h2, then the links onward. Content is app/lib/marketing/docs-content.ts. The page heading is the guide's own ("Platform setup", "Recovery sequences"), which differs from the /docs card's title; the breadcrumb keeps the card's short title. Ids are generated from Foxhound's section headings. The wrapper is a div: the marketing layout already renders the page's one <main>.
 
 export function loader({ params, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -41,7 +40,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     loaderData,
     {
       title: guide.title,
-      suffix: " - Foxhound docs",
+      suffix: " - Foxhound Docs",
       description: guide.description,
       path: `/docs/${guide.slug}`,
     },
@@ -75,20 +74,16 @@ export default function DocGuidePage({ loaderData }: Route.ComponentProps) {
       />
       <div className="fh-mk-body fh-mk-body-wide fh-doc-layout">
         {guide.sections.length > 1 ? (
-          <nav aria-label="Contents" className="fh-doc-nav cap-panel">
-            <div className="cap-panel-body">
-              <div>
-                <ol className="fh-mk-grid-2">
-                  {guide.sections.map((section, i) => (
-                    <li key={section.heading} className="fh-doc-item fh-small">
-                      <a href={`#${sectionIds[i]}`}>
-                        Part {i + 1}. {section.heading}
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
+          <nav aria-label="Contents" className="fh-doc-nav">
+            <ol className="fh-mk-grid-2">
+              {guide.sections.map((section, i) => (
+                <li key={section.heading} className="fh-doc-item fh-small">
+                  <a href={`#${sectionIds[i]}`}>
+                    Part {i + 1}. {section.heading}
+                  </a>
+                </li>
+              ))}
+            </ol>
           </nav>
         ) : null}
 

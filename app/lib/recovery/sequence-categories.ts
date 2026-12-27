@@ -14,12 +14,12 @@ export const SEQUENCE_CATEGORY_ORDER: readonly DeclineCategory[] = [
 ];
 
 export const SEQUENCE_CATEGORY_NAMES: Record<DeclineCategory, string> = {
-  soft: "Soft declines",
-  expired: "Expired cards",
-  network: "Network errors",
-  fraud: "Fraud flags",
-  revoked: "Revoked authorizations",
-  unknown: "Unclassified declines",
+  soft: "Soft Declines",
+  expired: "Expired Cards",
+  network: "Network Errors",
+  fraud: "Fraud Flags",
+  revoked: "Revoked Authorizations",
+  unknown: "Unclassified Declines",
 };
 
 function stepOffset(category: DeclineCategory, stepType: string): number {

@@ -54,7 +54,7 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // The three context fields feed the recovery email prompt ("Merchant context: ..." in recovery/email-generation.ts). They are written through applyIntelligenceContext, the one writer the merchant's agent tool shares, and the name through buildAccountProfileUpdate. "Cancel account" keeps billing records, and the record of recovered payments the fees are billed on. Sign out is a button that posts.
 
-export const meta = noindexMeta("My account - Foxhound");
+export const meta = noindexMeta("My Account - Foxhound");
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env, auth, db, accountId } = accountScope(context);
@@ -312,7 +312,7 @@ export default function AccountSettings({ loaderData, actionData }: Route.Compon
   const result = actionData as ActionResult | undefined;
 
   return (
-    <SettingsLayout renderLink={routerRenderLink} title="My account">
+    <SettingsLayout renderLink={routerRenderLink} title="My Account">
       <div className="fh-mb-7-5">
         <ProfileForm account={account} result={result?.intent === "profile" ? result : undefined} />
       </div>

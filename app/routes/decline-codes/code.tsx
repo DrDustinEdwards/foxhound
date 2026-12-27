@@ -1,12 +1,9 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Pill } from "capsomer/react/status";
 import "capsomer/status.css";
-import { ButtonLink, Link } from "capsomer/react/link";
+import { Link } from "capsomer/react/link";
 
 import { BADGE_PILL } from "~/lib/recovery/labels";
-import { Faq } from "capsomer/react/faq";
-import "capsomer/disclosure.css";
-import "capsomer/faq.css";
 import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
 import { CodeText } from "~/components/code-text";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
@@ -27,8 +24,8 @@ import {
 import { siteUrl } from "~/lib/seo/jsonld";
 import { pageMeta } from "~/lib/seo/meta";
 
+import { Closing, Questions } from "~/components/home-parts";
 import type { Route } from "./+types/code";
-import "capsomer/button.css";
 import "capsomer/panel.css";
 import "~/reference.css";
 
@@ -47,10 +44,10 @@ export function loader({ params, context }: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Decline code - Foxhound" }];
+  if (!loaderData) return [{ title: "Decline Code - Foxhound" }];
   const { view } = loaderData;
   return pageMeta(loaderData, {
-    title: `${view.displayName} (${view.code}) decline code`,
+    title: `${view.displayName} (${view.code}) Decline Code`,
     description: `What "${view.displayName}" means on a declined card, why it happens and how to fix it. Stripe decline code ${view.code}.`,
     path: declineCodePath(view.code),
   });
@@ -64,53 +61,66 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
     // the pills, panels, FAQ, button and focus ring read the family.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader
-        trail={[{ label: "Decline codes", href: DECLINE_CODES_PATH }, { label: view.displayName }]}
+        trail={[{ label: "Decline Codes", href: DECLINE_CODES_PATH }, { label: view.displayName }]}
         title={view.displayName}
         subtext={<CodeText text={content.meaning} />}
       />
-      <div className="fh-mk-body">
-        <div className="cap-cluster fh-mb-7" data-gap="3">
-          <span className="cap-pill fh-mono fh-regular" data-variant="outline" data-tone="muted">
-            {view.code}
-          </span>
-          <Pill {...BADGE_PILL[categoryBadgeTone(view.category)]}>
-            {CATEGORY_STATUS_LABEL[view.category]}
-          </Pill>
-        </div>
+      <div className="fh-mk-body fh-mk-body-wide fh-code-layout">
+        <div>
+          <div className="cap-cluster fh-mb-7" data-gap="3">
+            <span className="cap-pill fh-mono fh-regular" data-variant="outline" data-tone="muted">
+              {view.code}
+            </span>
+            <Pill {...BADGE_PILL[categoryBadgeTone(view.category)]}>
+              {CATEGORY_STATUS_LABEL[view.category]}
+            </Pill>
+          </div>
 
-        <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">Why it happens</h2>
-          <p className="fh-body fh-relaxed fh-soft">
-            <CodeText text={content.whyItHappens} />
-          </p>
-        </section>
-
-        <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">Can a retry fix it?</h2>
-          <p className="fh-body fh-relaxed fh-soft">
-            <CodeText text={content.howToFix} />
-          </p>
-          {content.guide ? (
+          <section className="fh-mb-7-5">
+            <h2 className="fh-code-title fh-title fh-medium fh-text">Why It Happens</h2>
             <p className="fh-body fh-relaxed fh-soft">
-              <Link to={`/blog/${content.guide}`}>Read the full guide to {view.code}</Link>
+              <CodeText text={content.whyItHappens} />
             </p>
-          ) : null}
-        </section>
+          </section>
 
-        <section className="fh-mb-7-5">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound recovers it</h2>
-          <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
-          <p className="fh-body fh-relaxed fh-soft">
-            <Link to="/blog/stripe-failed-payment-recovery">
-              How Stripe failed payment recovery works
-            </Link>
-          </p>
-        </section>
+          <section className="fh-mb-7-5">
+            <h2 className="fh-code-title fh-title fh-medium fh-text">Can a Retry Fix It?</h2>
+            <p className="fh-body fh-relaxed fh-soft">
+              <CodeText text={content.howToFix} />
+            </p>
+            {content.guide ? (
+              <p className="fh-body fh-relaxed fh-soft">
+                <Link to={`/blog/${content.guide}`}>Read the full guide to {view.code}</Link>
+              </p>
+            ) : null}
+          </section>
 
-        <section className="fh-mb-7-5">
-          <h2 className="fh-mb-5 fh-title fh-medium fh-text">Questions</h2>
-          <Faq
-            variant="cards"
+          <section className="fh-mb-7-5">
+            <h2 className="fh-code-title fh-title fh-medium fh-text">How Foxhound Recovers It</h2>
+            <p className="fh-body fh-relaxed fh-soft">{recoveryApproach(view)}</p>
+            <p className="fh-body fh-relaxed fh-soft">
+              <Link to="/blog/stripe-failed-payment-recovery">
+                How Stripe failed payment recovery works
+              </Link>
+            </p>
+          </section>
+        </div>
+        {related.length > 0 ? (
+          <section>
+            <h2 className="fh-mb-4 fh-title fh-medium fh-text">Related Decline Codes</h2>
+            <ul className="fh-small fh-relaxed">
+              {related.map((other) => (
+                <li key={other.code}>
+                  <Link to={declineCodePath(other.code)}>{other.displayName}</Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+      <section className="fh-mk-band-short">
+        <div className="fh-mk-wrap">
+          <Questions
             name="decline-code-faq"
             items={content.faqs.map((f) => ({
               question: f.question.replaceAll("`", ""),
@@ -121,34 +131,13 @@ export default function DeclineCodePage({ loaderData }: Route.ComponentProps) {
               ),
             }))}
           />
-        </section>
-
-        {related.length > 0 ? (
-          <section className="fh-mb-7-5">
-            <h2 className="fh-mb-4 fh-title fh-medium fh-text">Related decline codes</h2>
-            <ul className="fh-small fh-relaxed">
-              {related.map((other) => (
-                <li key={other.code}>
-                  <Link to={declineCodePath(other.code)}>{other.displayName}</Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        <section className="fh-code-close">
-          <h2 className="fh-code-title fh-title fh-medium fh-text">
-            See the declines in your Stripe account
-          </h2>
-          <p className="fh-mb-5-5 fh-body fh-relaxed fh-soft">
-            The free audit shows what failed in your last {AUDIT_LOOKBACK_DAYS} days. It needs no
-            Foxhound account.
-          </p>
-          <ButtonLink to="/audit" variant="primary">
-            See my numbers
-          </ButtonLink>
-        </section>
-      </div>
+        </div>
+      </section>
+      <Closing
+        title="See the Declines in Your Stripe Account"
+        text={`The free audit shows what failed in your last ${AUDIT_LOOKBACK_DAYS} days. No Foxhound account needed.`}
+        lead="audit"
+      />
     </div>
   );
 }

@@ -17,7 +17,7 @@ export function MarketingPageHeader({
 }) {
   const text = (
     <div>
-      <h1 className="fh-mk-heading fh-page-title fh-medium fh-text">{title}</h1>
+      <h1 className="fh-mk-heading fh-page-title fh-semibold fh-text">{title}</h1>
       {subtext ? <p className="fh-mk-measure fh-subhead fh-relaxed fh-soft">{subtext}</p> : null}
     </div>
   );

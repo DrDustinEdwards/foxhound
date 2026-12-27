@@ -137,7 +137,7 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
           percentages you set are your own estimates.
         </p>
         <ButtonLink to="/audit" variant="secondary">
-          Get your real numbers from a free audit
+          Free failed-payment audit
         </ButtonLink>
       </div>
     </div>

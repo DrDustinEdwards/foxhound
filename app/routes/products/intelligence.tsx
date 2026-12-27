@@ -5,7 +5,6 @@ import {
   CustomerTablePreview,
   DashboardPreview,
 } from "~/components/intelligence-previews";
-import { SamplePicture } from "~/components/home-parts";
 import { AUDIT_CTA, ProductPage } from "~/components/product-sections-cap";
 import {
   INTELLIGENCE_BOTTOM_CTA,
@@ -22,7 +21,7 @@ import { productMeta } from "~/lib/marketing/product-meta";
 import type { Route } from "./+types/intelligence";
 import "~/products.css";
 
-// The Intelligence spoke, in order: the hero, How it works, three feature blocks (the dashboard, plain; the customer table, lifted; the churn bands, plain), Pricing, Questions and the closing block (product-sections-cap.tsx); the one chart is Enarratio's. Every product fact is read from the engine (lib/marketing/intelligence-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/intelligence-preview.server.ts).
+// The Intelligence spoke, in order: the hero, How it works, three feature blocks (the dashboard; the customer table), Pricing, Questions and the closing block (product-sections-cap.tsx); the one chart is Enarratio's. Every product fact is read from the engine (lib/marketing/intelligence-copy.ts). The previews draw the demo account's seed, never a merchant's rows (lib/marketing/intelligence-preview.server.ts).
 // This page does not claim Intelligence changes failed-payment Recovery timing or computes dispute triage. The FAQ says the one timing it does change: the first win-back email waits longer on an account with Intelligence (winback-copy.ts, process.ts). The path is /product/intelligence.
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -40,14 +39,10 @@ export default function IntelligenceProductPage({ loaderData }: Route.ComponentP
       spoke="intelligence"
       hero={INTELLIGENCE_HERO}
       steps={INTELLIGENCE_STEPS}
-      picture={
-        <SamplePicture>
-          <ChurnBandsPreview preview={preview} />
-        </SamplePicture>
-      }
+      picture={<ChurnBandsPreview preview={preview} />}
       blocks={[
         { ...dashboard, ui: <DashboardPreview preview={preview} /> },
-        { ...score, ui: <CustomerTablePreview preview={preview} />, lifted: true },
+        { ...score, ui: <CustomerTablePreview preview={preview} /> },
       ]}
       pricing={INTELLIGENCE_PRICING}
       faqs={INTELLIGENCE_FAQS}

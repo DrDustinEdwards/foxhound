@@ -289,7 +289,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
             title="No failed payments yet. Foxhound is watching your Stripe account."
           />
         ) : (
-          <Empty kind="no-match" title="No payments match your filters" />
+          <Empty kind="no-match" title="No Payments Match Your Filters" />
         )
       ) : (
         <PaymentsTable
@@ -330,7 +330,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
 
       <ConfirmDialog
         open={confirming !== null}
-        title={`${BULK_INTENTS[confirming ?? lastConfirm].question} ${actionable.length} payments?`}
+        title={`${BULK_INTENTS[confirming ?? lastConfirm].question} ${actionable.length} Payments?`}
         lead={BULK_INTENTS[confirming ?? lastConfirm].consequence}
         body={actionable.map(confirmRow)}
         action={`${BULK_INTENTS[confirming ?? lastConfirm].label} for ${actionable.length} payments`}

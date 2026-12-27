@@ -67,7 +67,7 @@ export function StatementChecker() {
         </div>
 
         <div>
-          <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe rules</h2>
+          <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Stripe Rules</h2>
           <p data-out="summary" className="fh-mb-4 fh-body fh-soft" role="status">
             {descriptorSummary(result)}
           </p>

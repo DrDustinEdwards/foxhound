@@ -195,7 +195,7 @@ export function AuditRecoverySection({
   return (
     <div className="fh-mb-5-5">
       <Panel
-        title="Revenue leaking now" // A signed-out visitor gets one next step at the foot of the page instead.
+        title="Revenue Leaking Now" // A signed-out visitor gets one next step at the foot of the page instead.
         footer={
           ctaState === "active" ? (
             <ButtonLink to="/recovery/dashboard">View Recovery dashboard</ButtonLink>
@@ -331,7 +331,7 @@ export function AuditHealthSection({
 
   return (
     <div className="fh-mb-5-5">
-      <Panel title="Business snapshot">
+      <Panel title="Business Snapshot">
         {health === null ? (
           <Unread label="Subscriptions" />
         ) : !anyData ? (

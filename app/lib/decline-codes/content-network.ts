@@ -11,29 +11,29 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Yes. A retry after a short delay resolves most cases. Retry first after 2 to 6 hours and again at about 24 hours. Hold any customer email until the retries are exhausted. The customer did not cause this decline.",
     faqs: [
       {
-        question: "Does `processing_error` mean the card was declined?",
+        question: "Does `processing_error` Mean the Card Was Declined?",
         answer:
           "Not in the usual sense. The issuer did not reject the card for fraud or funds. A technical fault interrupted the transaction before it could complete.",
       },
       {
-        question: "Should I email the customer right away when I see `processing_error`?",
+        question: "Should I Email the Customer Right Away When I See `processing_error`?",
         answer:
           "No. The cause is technical and usually clears within hours. Wait until the retries have run.",
       },
       {
         question:
-          "How long should I wait before retrying a charge that failed with `processing_error`?",
+          "How Long Should I Wait Before Retrying a Charge That Failed With `processing_error`?",
         answer:
           "Retry first between 2 and 6 hours after the failure. Retry again at about 24 hours.",
       },
       {
-        question: "Is `processing_error` the same thing as a card being declined for fraud?",
+        question: "Is `processing_error` the Same Thing as a Card Being Declined for Fraud?",
         answer:
           "No. A fraud decline comes from risk systems at Stripe or the issuing bank. `processing_error` comes from a fault in the technical processing chain.",
       },
       {
         question:
-          "Will retrying the same charge repeatedly eventually work if `processing_error` keeps recurring?",
+          "Will Retrying the Same Charge Repeatedly Eventually Work If `processing_error` Keeps Recurring?",
         answer:
           "The first or second retry usually succeeds once the outage clears. Some charges keep failing with this code over several days. Treat those as a card issue and contact the customer.",
       },
@@ -49,26 +49,26 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Yes. A retry after a short delay resolves most cases without involving the customer. A first retry within a few hours catches most of these faults. Some charges keep failing with this code across several spaced attempts. Stop retrying those and ask the customer to enter the card again.",
     faqs: [
       {
-        question: "Is `card_error` different from `processing_error`?",
+        question: "Is `card_error` Different From `processing_error`?",
         answer:
           "Yes. `processing_error` is a decline code for a fault while the card was processed. `card_error` is the error type that every card failure carries.",
       },
       {
-        question: "Does this affect only certain card types?",
+        question: "Does This Affect Only Certain Card Types?",
         answer: "No. No card type is more prone to it. The type covers every card failure.",
       },
       {
-        question: "Will the customer notice anything if a retry succeeds quickly?",
+        question: "Will the Customer Notice Anything If a Retry Succeeds Quickly?",
         answer: "No. The customer does not see a quick retry that succeeds.",
       },
       {
         question:
-          "Should repeated `card_error` failures against the same card be treated as a sign the stored card data is bad?",
+          "Should Repeated `card_error` Failures Against the Same Card Be Treated as a Sign the Stored Card Data Is Bad?",
         answer:
           "Yes. The code may keep recurring on the same card across several spaced retries. Ask the customer to enter the card again because the stored record may be the problem.",
       },
       {
-        question: "Is `card_error` a fraud signal?",
+        question: "Is `card_error` a Fraud Signal?",
         answer:
           "Not by itself. Every card failure carries this type. A fraud decline carries it too. The decline code is what shows a fraud decision.",
       },
@@ -84,26 +84,26 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Yes. The same charge typically goes through once the issuer is reachable again. Retry first a few hours later to catch short outages. Retry again about 24 hours later to catch longer maintenance windows. Do not contact the customer before the retries have run.",
     faqs: [
       {
-        question: "Does `issuer_not_available` mean the card was rejected?",
+        question: "Does `issuer_not_available` Mean the Card Was Rejected?",
         answer:
           "No. The request did not reach the bank or the bank did not respond. The issuer did not evaluate the card.",
       },
       {
-        question: "Is `issuer_not_available` connected to the account balance or credit standing?",
+        question: "Is `issuer_not_available` Connected to the Account Balance or Credit Standing?",
         answer: "No. It is a connectivity and availability issue at the issuing bank.",
       },
       {
-        question: "How quickly does `issuer_not_available` usually resolve?",
+        question: "How Quickly Does `issuer_not_available` Usually Resolve?",
         answer: "Most cases clear within a few hours. A small number take closer to a day.",
       },
       {
         question:
-          "Should I flag the account or restrict access after an `issuer_not_available` decline?",
+          "Should I Flag the Account or Restrict Access After an `issuer_not_available` Decline?",
         answer: "No. The cause sits entirely with the bank. Retry the charge.",
       },
       {
         question:
-          "Does Foxhound treat `issuer_not_available` differently from a card-declined-for-funds error?",
+          "Does Foxhound Treat `issuer_not_available` Differently From a Card-Declined-for-Funds Error?",
         answer:
           "Yes. Foxhound classifies it as a network decline. That means faster automatic retries and no customer email while those retries are in progress.",
       },
@@ -124,23 +124,23 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "The issuing bank gave Stripe no specific reason such as insufficient funds or a fraud flag. `try_again_later` is the label for that generic decline.",
       },
       {
-        question: "Is `try_again_later` a sign the card is no longer valid?",
+        question: "Is `try_again_later` a Sign the Card Is No Longer Valid?",
         answer:
           "Not by itself. Nothing in the code says the card is closed or expired. It is a temporary block far more often than a permanent one.",
       },
       {
         question:
-          "Should I ask the customer to switch payment methods after one `try_again_later` decline?",
+          "Should I Ask the Customer to Switch Payment Methods After One `try_again_later` Decline?",
         answer:
           "Not immediately. The code often resolves on retry. Retry in the background first and involve the customer only if the retries fail.",
       },
       {
-        question: "How is `try_again_later` different from `processing_error`?",
+        question: "How Is `try_again_later` Different From `processing_error`?",
         answer:
           "`processing_error` points to a technical failure during processing. `try_again_later` is a vaguer decline with no reason given. Both are transient and retryable.",
       },
       {
-        question: "Does Foxhound wait before retrying a `try_again_later` decline?",
+        question: "Does Foxhound Wait Before Retrying a `try_again_later` Decline?",
         answer:
           "Foxhound classifies it as a network decline. It can retry network declines sooner than declines tied to the card or balance because the issue is presumed to be transient.",
       },
@@ -156,28 +156,28 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Yes. The unavailable service has typically come back by the time of a retry. Retry first within a few hours and again at about one day. Check whether these declines cluster around your renewal times because that points to volume strain. Hold customer emails until the retries have run.",
     faqs: [
       {
-        question: "Is `service_unavailable` the same as the bank being down?",
+        question: "Is `service_unavailable` the Same as the Bank Being Down?",
         answer:
           "Not necessarily. Any part of the processing chain may have been temporarily unavailable. The code does not point to the bank specifically.",
       },
       {
-        question: "Does `service_unavailable` mean there is a problem with the card?",
+        question: "Does `service_unavailable` Mean There Is a Problem With the Card?",
         answer:
           "No. It is a systems availability issue in the payment infrastructure. It says nothing about the balance or whether the card is valid.",
       },
       {
-        question: "Why would `service_unavailable` cluster around certain times of day or month?",
+        question: "Why Would `service_unavailable` Cluster Around Certain Times of Day or Month?",
         answer:
           "Your renewals may batch together at one hour or date. That volume spike can occasionally strain part of the processing chain.",
       },
       {
-        question: "Should I retry immediately after seeing `service_unavailable`?",
+        question: "Should I Retry Immediately After Seeing `service_unavailable`?",
         answer:
           "An immediate retry sometimes works. Waiting a few hours gives the affected system more time to recover and improves the odds.",
       },
       {
         question:
-          "Does Foxhound distinguish `service_unavailable` from a hard decline like an expired card?",
+          "Does Foxhound Distinguish `service_unavailable` From a Hard Decline Like an Expired Card?",
         answer:
           "Yes. Foxhound classifies `service_unavailable` as a retryable network decline. Expired cards go into a separate bucket that skips the early silent retries. Foxhound retries an expired card once late in the sequence and only if the card has been updated.",
       },
@@ -193,29 +193,29 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Rarely. Stripe says the customer needs to contact the card issuer to make sure the card can be used for this type of purchase. A retry asks the same card to do something it is not set up to do. Tell the customer that the card does not support recurring charges and ask for a different card.",
     faqs: [
       {
-        question: "Why would a working credit card get declined with `card_not_supported`?",
+        question: "Why Would a Working Credit Card Get Declined With `card_not_supported`?",
         answer:
           "The card product may not be set up for recurring charges even though it works for one-time purchases. This is common with certain prepaid and international cards.",
       },
       {
-        question: "Is `card_not_supported` a sign of fraud?",
+        question: "Is `card_not_supported` a Sign of Fraud?",
         answer:
           "No. It is a capability limit on the card product. It is unrelated to fraud screening.",
       },
       {
-        question: "Will retrying a `card_not_supported` decline eventually work?",
+        question: "Will Retrying a `card_not_supported` Decline Eventually Work?",
         answer:
           "Rarely. A retry can work if the block was a temporary network restriction. Retries keep failing when the card product does not support recurring billing. In that case the customer needs a different payment method.",
       },
       {
         question:
-          "How should the customer email differ for `card_not_supported` versus a technical network decline?",
+          "How Should the Customer Email Differ for `card_not_supported` Versus a Technical Network Decline?",
         answer:
           "Be specific. Say that the card does not support recurring charges and ask for another payment method.",
       },
       {
         question:
-          "Does Foxhound retry `card_not_supported` the same way it retries a technical decline like `processing_error`?",
+          "Does Foxhound Retry `card_not_supported` the Same Way It Retries a Technical Decline Like `processing_error`?",
         answer:
           "No. A technical decline gets a background retry before any customer email. `card_not_supported` gets no silent retry because retrying the same card rarely helps. Foxhound starts with the email that asks the customer for a different card.",
       },
@@ -236,23 +236,23 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "The issuing bank could not process the payment request as submitted. The reason is not specified. The expected fix is to submit the transaction again.",
       },
       {
-        question: "Does `reenter_transaction` indicate a problem with the card?",
+        question: "Does `reenter_transaction` Indicate a Problem With the Card?",
         answer:
           "No. The issuer could not process the transaction. The failure is not about available funds or whether the card is valid.",
       },
       {
-        question: "How is `reenter_transaction` different from `try_again_later`?",
+        question: "How Is `reenter_transaction` Different From `try_again_later`?",
         answer:
           "Both are transient declines with an unknown reason. `try_again_later` reads as a generic card decline. `reenter_transaction` points to a processing fault at the issuer during the transaction.",
       },
       {
-        question: "How soon should a retry happen after a `reenter_transaction` decline?",
+        question: "How Soon Should a Retry Happen After a `reenter_transaction` Decline?",
         answer:
           "Retry first a few hours after the failure. Retry again at about one day if the charge has still not gone through.",
       },
       {
         question:
-          "Will Foxhound email the customer right away about a `reenter_transaction` decline?",
+          "Will Foxhound Email the Customer Right Away About a `reenter_transaction` Decline?",
         answer:
           "No. Foxhound classifies it as a network decline and retries automatically in the background first. It starts your email sequence only if those retries fail.",
       },

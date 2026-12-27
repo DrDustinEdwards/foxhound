@@ -28,8 +28,8 @@ export default function DunningSequencePage() {
   return (
     <div>
       <MarketingPageHeader
-        trail={[{ label: "Tools", href: TOOLS_PATH }, { label: "Dunning emails" }]}
-        title="Dunning email sequence generator"
+        trail={[{ label: "Tools", href: TOOLS_PATH }, { label: "Dunning Emails" }]}
+        title="Dunning Email Sequence Generator"
         subtext="Pick a tone and the kind of decline. Copy the emails."
       />
       <div className="fh-mk-body fh-mk-body-wide">
@@ -37,7 +37,7 @@ export default function DunningSequencePage() {
         <div className="fh-tool-notes">
           <ToolReading links={TOOL_READING[PATH] ?? []} />
           <ToolCta
-            title="Foxhound writes these from the failed payment"
+            title="Foxhound Writes These From the Failed Payment"
             body="These are fill-in templates. Foxhound writes each email in your brand voice for the decline on that payment. It skips an email when a retry has already collected the money."
             to="/product/recovery"
             label="See Recovery"

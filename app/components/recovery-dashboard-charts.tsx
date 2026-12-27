@@ -21,7 +21,7 @@ import {
   recoveryTimingAlt,
 } from "~/lib/dashboard/recovery-dashboard";
 import { formatAmounts } from "~/lib/money/totals";
-import type { DailyRatePoint } from "~/lib/dashboard/recovery-window";
+import { rangeTitle, type DailyRatePoint } from "~/lib/dashboard/recovery-window";
 import { formatMoney, fromMajorUnits } from "@dustinedwards/site-runtime/money";
 import { markup } from "capsomer/behavior/trusted-html";
 
@@ -54,7 +54,7 @@ const REVENUE_HEIGHT = 180;
 const pctText = (v: number) => `${v}%`;
 
 export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
-  const title = `Recovery rate · ${w.rangeLabel}`;
+  const title = `Recovery Rate · ${rangeTitle(w.rangeLabel)}`;
   if (!w.recoveryRateDaily.some((p) => p.rate !== null)) {
     return (
       <ChartPanel
@@ -95,7 +95,7 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
   const days = w.rangeDays;
   const { rows, currencies } = dailyRecoveredRows(w.recoveredPayments, days, nowMs, w.currency);
   const single = currencies.length === 1 ? currencies[0]! : null;
-  const title = `Recovered revenue · ${w.rangeLabel}`;
+  const title = `Recovered Revenue · ${rangeTitle(w.rangeLabel)}`;
   return (
     <div className="fh-recchart-grid">
       <ChartPanel
@@ -136,7 +136,7 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
         </div>
       </ChartPanel>
 
-      <Panel title="Email performance">
+      <Panel title="Email Performance">
         <div className="cap-stack" data-gap="5">
           <div>
             <p className="fh-tiny fh-quiet">Emails sent ({w.rangeLabel})</p>
@@ -169,7 +169,7 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
 export function DeclineBreakdown({ w }: { w: RecoveryDashboardWindow }) {
   const rows = declineRows(w);
   return (
-    <Panel title="Decline breakdown">
+    <Panel title="Decline Breakdown">
       {w.totalFailedCount === 0 ? (
         <p className="fh-small fh-quiet">No declined payments yet.</p>
       ) : (
@@ -216,7 +216,7 @@ export function DeclineBreakdown({ w }: { w: RecoveryDashboardWindow }) {
 
 export function EmailCategoryChart({ w }: { w: RecoveryDashboardWindow }) {
   const { rows, totalSent } = emailCategoryRows(w.emailCategoryPerformance);
-  const title = "Email performance by decline type";
+  const title = "Email Performance by Decline Type";
   if (totalSent === 0) {
     return <ChartPanel title={title} empty={{ reason: "No recovery emails sent yet." }} />;
   }
@@ -248,7 +248,7 @@ export function EmailCategoryChart({ w }: { w: RecoveryDashboardWindow }) {
 }
 
 export function RecoveryTimingChart({ w }: { w: RecoveryDashboardWindow }) {
-  const title = "When recoveries happen";
+  const title = "When Recoveries Happen";
   const total = w.recoveryTimingBuckets.reduce((s, b) => s + b.count, 0);
   if (total === 0) {
     return <ChartPanel title={title} empty={{ reason: "No recoveries yet." }} />;

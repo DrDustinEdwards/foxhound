@@ -259,7 +259,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
     routePageName(useMatches()) ??
     (currentPage
       ? currentPage.label === "Overview"
-        ? `${activeProduct.label} overview`
+        ? `${activeProduct.label} Overview`
         : currentPage.label
       : nav.isPlatformPage
         ? (platformPage?.label ?? "Foxhound")
@@ -440,7 +440,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
               logo={headerLogo()}
               themePrefKey={THEME_PREF_KEY}
               {...themeMemory("account", rootTheme)}
-              sheetTitle="Foxhound menu"
+              sheetTitle="Foxhound Menu"
               renderLink={renderHeaderLink}
             />
           </div>

@@ -1,18 +1,14 @@
 import { FeatureBlock, Features } from "capsomer/react/feature";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { PriceCard, PriceGrid } from "capsomer/react/price-card";
-import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
 import { Link, ButtonLink } from "capsomer/react/link";
 import { appLinkRel } from "~/lib/marketing/app-links";
-import { Faq, type FaqItem } from "capsomer/react/faq";
-import { H2 } from "~/components/home-parts";
+import type { FaqItem } from "capsomer/react/faq";
+import { Closing, H2, Questions } from "~/components/home-parts";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 
-import "capsomer/disclosure.css";
-import "capsomer/faq.css";
 import "capsomer/feature.css";
-import "capsomer/cta-band.css";
 import "capsomer/hero.css";
 import "capsomer/panel.css";
 import "capsomer/price-card.css";
@@ -27,18 +23,21 @@ interface CTA {
   label: string;
 }
 
-/** A Capsomer primary button that is a link, at the large size. */
+/** The amber button of a hero or a price card, at the size every page's big button is. */
 function PrimaryLink({ cta }: { cta: CTA }) {
-  const look = { className: "fh-mk-big-button", variant: "primary", size: "lg" } as const;
-  // The Stripe App Marketplace listing is another site.
-  return cta.href.startsWith("https://") ? (
-    <ButtonLink href={cta.href} away {...look}>
-      {cta.label}
-    </ButtonLink>
-  ) : (
-    <ButtonLink to={cta.href} rel={appLinkRel(cta.href)} {...look}>
-      {cta.label}
-    </ButtonLink>
+  return (
+    <span className="fh-density" data-density="comfortable">
+      {/* The Stripe App Marketplace listing is another site. */}
+      {cta.href.startsWith("https://") ? (
+        <ButtonLink href={cta.href} away variant="primary" size="lg">
+          {cta.label}
+        </ButtonLink>
+      ) : (
+        <ButtonLink to={cta.href} rel={appLinkRel(cta.href)} variant="primary" size="lg">
+          {cta.label}
+        </ButtonLink>
+      )}
+    </span>
   );
 }
 
@@ -95,7 +94,7 @@ function HowItWorks({ steps }: { steps: { title: string; body: React.ReactNode }
   return (
     <section className="fh-product-band-2">
       <div className="fh-mk-wrap">
-        <SectionHeading>How it works</SectionHeading>
+        <SectionHeading>How It Works</SectionHeading>
         <ol className="fh-home-how-steps fh-product-steps">
           {steps.map((step) => (
             <li key={step.title}>
@@ -113,8 +112,6 @@ interface ProductFeatureBlock {
   title: string;
   body: React.ReactNode;
   ui: React.ReactNode;
-  /** The middle block: the whole block on a lifted surface. */
-  lifted?: boolean;
   /** A tall UI (a table): a window that scrolls, named here. */
   tallLabel?: string;
 }
@@ -131,7 +128,6 @@ function FeatureBlocks({ blocks }: { blocks: ProductFeatureBlock[] }) {
               body={block.body}
               media={block.ui}
               scrollLabel={block.tallLabel}
-              lifted={block.lifted}
               headingLevel="h2"
               alignStart
             />
@@ -188,31 +184,15 @@ function ProductFAQ({ name, faqs }: { name: string; faqs: FaqItem[] }) {
   return (
     <section className="fh-product-band-2">
       <div className="fh-mk-wrap">
-        <SectionHeading>Questions</SectionHeading>
-        <div className="fh-product-wrap-4">
-          <Faq variant="cards" name={name} items={faqs} />
-        </div>
+        <Questions name={name} items={faqs} />
       </div>
     </section>
   );
 }
 
-function BottomCTA({ title, sub, cta }: { title: string; sub: string; cta: CTA }) {
-  return (
-    <CtaBand
-      quiet
-      className="fh-closing-band fh-closing-product"
-      title={title}
-      actions={<PrimaryLink cta={cta} />}
-    >
-      {sub}
-    </CtaBand>
-  );
-}
-
 type Spoke = "audit" | "recovery" | "disputes" | "intelligence";
 
-/** A whole spoke, in order: the hero beside its picture, How it works, the feature blocks, Pricing, Questions and the closing block, every button to `cta`. */
+/** A whole spoke, in order: the hero beside its picture, How it works, the feature blocks, Pricing, Questions and the closing section, led by `cta`. */
 export function ProductPage({
   spoke,
   hero,
@@ -248,13 +228,17 @@ export function ProductPage({
       <FeatureBlocks blocks={blocks} />
       <ProductPricing {...pricing} cta={cta} />
       <ProductFAQ name={`${spoke}-faq`} faqs={faqs} />
-      <BottomCTA {...closing} cta={cta} />
+      <Closing
+        title={closing.title}
+        text={closing.sub}
+        lead={cta === INSTALL_CTA ? "install" : "audit"}
+      />
     </div>
   );
 }
 
 /** The free audit, the primary button on every spoke but Disputes. */
-export const AUDIT_CTA: CTA = { href: "/audit", label: "Run your free audit" };
+export const AUDIT_CTA: CTA = { href: "/audit", label: "Free failed-payment audit" };
 
 /** The Stripe App Marketplace listing, the primary button on Recovery and Disputes: the app installs from there. */
 export const INSTALL_CTA: CTA = { href: STRIPE_APP_LISTING_URL, label: "Install from Stripe" };

@@ -22,27 +22,27 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The block comes from a Stripe risk assessment and not from a temporary problem at the bank. Repeated retries can hurt the standing of your account with Stripe. Do not retry. Do not email a suspicious account because a fraudster who created it would get the email. Check the account age and the billing name. Check for other declined cards and unusual usage. A person can ask an established customer to pay again through a hosted payment page. Lock the account and stop billing when the signals look bad.",
     faqs: [
       {
-        question: "Does `fraudulent` mean the customer did something wrong?",
+        question: "Does `fraudulent` Mean the Customer Did Something Wrong?",
         answer:
           "Not necessarily. It means the Stripe fraud checks flagged the transaction. The cardholder may be legitimate.",
       },
       {
-        question: "Can I just retry the charge later?",
+        question: "Can I Just Retry the Charge Later?",
         answer:
           "No. A retry is unlikely to succeed. Repeated attempts can affect the risk standing of your account.",
       },
       {
-        question: "Should I email the customer to fix their card?",
+        question: "Should I Email the Customer to Fix Their Card?",
         answer:
           "Only after you check that the account looks legitimate. Review a new account by hand first. Do the same for an account with other declined cards or unusual usage.",
       },
       {
-        question: "Why does Foxhound not send its normal dunning email for this code?",
+        question: "Why Does Foxhound Not Send Its Normal Dunning Email for This Code?",
         answer:
           "Foxhound puts `fraudulent` in its fraud bucket. Foxhound never retries a charge in that bucket and sends the fraud email sequence in place of the normal one. That sequence asks the customer to update the payment method. It does not say why the payment failed.",
       },
       {
-        question: "Is this the same as a chargeback?",
+        question: "Is This the Same as a Chargeback?",
         answer:
           "No. A chargeback happens after a successful charge when the cardholder disputes it with the bank. Stripe blocks a `fraudulent` payment before the charge succeeds.",
       },
@@ -59,28 +59,28 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The bank closed the card for good and every retry on that card number will fail. Stop retrying at once. The cause is usually a lost wallet and not fraud on the account. Ask the customer for an updated card. Send a plain email that asks for a new payment method. Do not say the card was reported lost.",
     faqs: [
       {
-        question: "Is `lost_card` a sign of fraud on the account?",
+        question: "Is `lost_card` a Sign of Fraud on the Account?",
         answer:
           "Usually not. The customer most often lost the physical card and reported it to the bank. That says nothing about the standing of the customer with you.",
       },
       {
-        question: "Should I keep retrying the same card?",
+        question: "Should I Keep Retrying the Same Card?",
         answer:
           "No. The bank closed that card number for good. Each retry fails and wastes a dunning attempt.",
       },
       {
-        question: "What should the customer email say?",
+        question: "What Should the Customer Email Say?",
         answer:
           "Keep it plain and calm. Ask the customer to add a new payment method to keep the subscription active. Do not give the reason for the decline.",
       },
       {
         question:
-          "Does Foxhound treat `lost_card` the same as an obvious fraud code like `stolen_card`?",
+          "Does Foxhound Treat `lost_card` the Same as an Obvious Fraud Code Like `stolen_card`?",
         answer:
           "Yes for retries and automation. Both codes sit in the Foxhound fraud bucket with no automated retries and the fraud email sequence in place of the standard dunning sequence. The cause is usually harmless and calls for a plain message.",
       },
       {
-        question: "Will the subscription cancel automatically?",
+        question: "Will the Subscription Cancel Automatically?",
         answer:
           "That depends on your dunning and cancellation settings. The decline code only tells you the card is dead.",
       },
@@ -97,27 +97,27 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The issuing bank blocked the card for good. Stop all retries at once. Repeated attempts on a stolen card raise the risk of network penalties against your Stripe account. Check the account for fraud signals. Do not email a suspicious account. That address may not belong to the real cardholder. Ask an established customer to update the payment method the same way you would for a lost card.",
     faqs: [
       {
-        question: "Should I retry the charge if I think it might just be a mix-up?",
+        question: "Should I Retry the Charge If I Think It Might Just Be a Mix-Up?",
         answer:
           "No. The bank blocked the card whatever the reason for the theft report. A retry will not succeed and can add risk to your merchant account.",
       },
       {
-        question: "Is it safe to email the customer right away?",
+        question: "Is It Safe to Email the Customer Right Away?",
         answer:
           "Not before you check the account. The email address on file may not belong to the real cardholder if the subscription is new or shows other fraud signals.",
       },
       {
-        question: "What fraud signals should I look for before reaching out?",
+        question: "What Fraud Signals Should I Look for Before Reaching Out?",
         answer:
           "Look for a recently created account or a subscription that started shortly before the decline. Look for unusual usage or other declined cards on the account.",
       },
       {
-        question: "How does this differ from `lost_card` in terms of risk?",
+        question: "How Does This Differ From `lost_card` in Terms of Risk?",
         answer:
           "Both leave the card blocked for good. A stolen card report carries a higher chance that the card details were compromised or the account is fraudulent. Take more care before you contact anyone.",
       },
       {
-        question: "Does Foxhound send its usual payment-failed email for `stolen_card`?",
+        question: "Does Foxhound Send Its Usual Payment-Failed Email for `stolen_card`?",
         answer:
           "No. `stolen_card` falls in the Foxhound fraud bucket. Foxhound never retries the charge and sends the fraud email sequence. That sequence asks the customer to update the payment method. It does not say why the payment failed.",
       },
@@ -134,26 +134,26 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
     faqs: [
       {
         question:
-          "Why would an online subscription business ever see a point-of-sale code like this?",
+          "Why Would an Online Subscription Business Ever See a Point-of-Sale Code Like This?",
         answer:
           "Card networks use the same response codes for in-person and online transactions. `pickup_card` is a network instruction tied to lost or stolen cards. It can appear on an online charge with no terminal involved.",
       },
       {
-        question: "Is this more serious than a typical decline?",
+        question: "Is This More Serious Than a Typical Decline?",
         answer:
           "Yes. The network considers the card compromised enough to pull it from circulation in person. That is a strong signal online too.",
       },
       {
-        question: "Can support just tell the customer to retry with the same card?",
+        question: "Can Support Just Tell the Customer to Retry With the Same Card?",
         answer: "No. The card will not work again. The customer needs a different payment method.",
       },
       {
-        question: "Should this trigger the same account review as `stolen_card`?",
+        question: "Should This Trigger the Same Account Review as `stolen_card`?",
         answer:
           "Yes. Check the account age and the subscription timing before you contact the customer. Check for other declined cards too.",
       },
       {
-        question: "Does the Foxhound dunning sequence run for this code?",
+        question: "Does the Foxhound Dunning Sequence Run for This Code?",
         answer:
           "Not the standard one. This code is in the fraud bucket. Foxhound never retries the charge and runs the fraud email sequence. That sequence asks the customer to update the payment method.",
       },
@@ -169,27 +169,27 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. This is a hard restriction from the issuer and not a temporary hold. The same card will keep failing. Stop retrying at once. Look at the account age and how recently the subscription started. Look for other declined cards and unusual usage. Ask the customer to add a new card in a plain message that does not accuse. Do not email a suspicious account.",
     faqs: [
       {
-        question: "How is `restricted_card` different from `pickup_card`?",
+        question: "How Is `restricted_card` Different From `pickup_card`?",
         answer:
           "`pickup_card` is the network instruction tied to physical card retrieval. `restricted_card` is the issuer describing a restriction on the card. Both point to a card that will not work again.",
       },
       {
-        question: "Can the restriction be temporary?",
+        question: "Can the Restriction Be Temporary?",
         answer:
           "It is possible. This code alone cannot tell you whether a restriction is temporary or permanent. Treat it as a hard stop and ask for a new payment method.",
       },
       {
-        question: "Should I check the account before emailing the customer?",
+        question: "Should I Check the Account Before Emailing the Customer?",
         answer:
           "Yes. Check the account age and the subscription start date. Check for other declined cards on file.",
       },
       {
-        question: "Will retrying with the same card eventually succeed?",
+        question: "Will Retrying With the Same Card Eventually Succeed?",
         answer:
           "No. The restriction comes from the issuing bank. Repeated attempts from your side will not clear it.",
       },
       {
-        question: "Does Foxhound run its usual recovery email for this code?",
+        question: "Does Foxhound Run Its Usual Recovery Email for This Code?",
         answer:
           "No. `restricted_card` sits in the fraud bucket. Foxhound never retries the charge and sends the fraud email sequence in place of its usual recovery email.",
       },
@@ -205,17 +205,17 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "Generally no. This is a security block at the issuing bank and not a temporary condition like insufficient funds. An immediate retry on the same card is unlikely to succeed. Avoid rapid automated retries. Send a normal email that asks the customer to update or verify the payment method. This code does not need the fraud screening you would apply to a stolen or restricted card. The customer may need to contact the bank to clear the block.",
     faqs: [
       {
-        question: "Does `security_violation` mean my customer is doing something wrong?",
+        question: "Does `security_violation` Mean My Customer Is Doing Something Wrong?",
         answer:
           "Not necessarily. It usually reflects security systems at the bank reacting to something about the card or the transaction. That can happen to a legitimate cardholder.",
       },
       {
-        question: "Should I retry the charge automatically?",
+        question: "Should I Retry the Charge Automatically?",
         answer:
           "No. An automatic retry on a bank security block rarely succeeds. It can reinforce the pattern that triggered the block.",
       },
       {
-        question: "Can the customer fix this themselves?",
+        question: "Can the Customer Fix This Themselves?",
         answer:
           "Often yes. The customer can contact the bank directly. You have no way to clear the block from the outside.",
       },
@@ -226,7 +226,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       },
       {
         question:
-          "Why does Foxhound still classify this as fraud rather than a routine soft decline?",
+          "Why Does Foxhound Still Classify This as Fraud Rather Than a Routine Soft Decline?",
         answer:
           "The code reflects a security block at the bank and not a temporary failure. Foxhound treats that as reason enough to never retry the charge. It sends the fraud email sequence in place of the standard one.",
       },
@@ -243,27 +243,27 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The cardholder told the bank to block recurring charges from your business. More retries or workarounds create real chargeback risk and ignore a direct instruction from the customer. Stop automated retries and contact the customer directly. Find out why the customer revoked authorization. A customer who wants to continue must give you a fresh payment method and a new authorization. Treat the account as churned and stop billing if the customer does not want to continue.",
     faqs: [
       {
-        question: "Does `revocation_of_authorization` mean the card is broken?",
+        question: "Does `revocation_of_authorization` Mean the Card Is Broken?",
         answer:
           "No. The card can still work everywhere else. The cardholder told the bank to block charges from your business.",
       },
       {
-        question: "Why would a customer do this instead of canceling through my product?",
+        question: "Why Would a Customer Do This Instead of Canceling Through My Product?",
         answer:
           "Often the customer could not find a cancellation flow or did not trust it. Some find a call to the bank faster or more reliable than your app.",
       },
       {
-        question: "Does Foxhound automatically stop retrying when it sees this code?",
+        question: "Does Foxhound Automatically Stop Retrying When It Sees This Code?",
         answer:
           "Yes. The Foxhound classifier gives `revocation_of_authorization` its own handling with no automatic retry and no multi-step dunning sequence. The customer gets one respectful email with a choice. The customer can cancel and let the subscription end or add a fresh payment method to keep it.",
       },
       {
-        question: "What is the risk of retrying anyway?",
+        question: "What Is the Risk of Retrying Anyway?",
         answer:
           "The risk is real chargeback exposure. The customer has already gone to the bank once about this. Another charge after an explicit revocation is likely to produce a dispute.",
       },
       {
-        question: "What should I do when I see this code?",
+        question: "What Should I Do When I See This Code?",
         answer:
           "Stop automated billing on the account and contact the customer directly. Ask whether the customer wants to continue. Collect a fresh payment method and a new authorization if so.",
       },
@@ -280,27 +280,27 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       "No. The network told you not to retry. Do not schedule manual retries against the same card for this transaction. Contact the customer directly and ask for another payment method.",
     faqs: [
       {
-        question: "Does Stripe explain what triggered a `do_not_try_again` decline?",
+        question: "Does Stripe Explain What Triggered a `do_not_try_again` Decline?",
         answer:
           "No. The Stripe definition is generic. The code name is the network instruction not to attempt the charge again.",
       },
       {
-        question: "Does Foxhound automatically stop retrying this code?",
+        question: "Does Foxhound Automatically Stop Retrying This Code?",
         answer:
           "Yes. The Foxhound classifier places `do_not_try_again` in its fraud and hard-decline bucket. No automatic retry and no background attempt runs against it.",
       },
       {
-        question: "Is there anything a merchant still needs to do manually for this code?",
+        question: "Is There Anything a Merchant Still Needs to Do Manually for This Code?",
         answer:
           "Not for the automated retry risk. Foxhound already blocks it. Direct outreach for a new payment method tends to resolve it faster than the email sequence.",
       },
       {
-        question: "Is this the same as a card being reported lost or stolen?",
+        question: "Is This the Same as a Card Being Reported Lost or Stolen?",
         answer:
           "Not necessarily. It is a network instruction not to retry. Several causes can sit behind it and you are not shown which one.",
       },
       {
-        question: "Will repeated automatic retries against this code cause problems?",
+        question: "Will Repeated Automatic Retries Against This Code Cause Problems?",
         answer:
           "They can. A retry after the network says stop can draw the same penalties as a retry on any other hard-blocked card.",
       },

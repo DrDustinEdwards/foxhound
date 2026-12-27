@@ -26,9 +26,6 @@
   }
   .fh-doc-nav {
     margin-bottom: var(--space-8);
-    border-radius: var(--radius-m-5);
-    --gap: var(--space-5-5);
-    --pad-card: var(--space-5-5);
   }
   /* From 64rem the contents hold beside the guide as it scrolls; below that they sit above it. */
   .fh-doc-main {

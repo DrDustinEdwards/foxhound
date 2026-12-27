@@ -23,51 +23,51 @@ export function automationSection({
     title: "Automation",
     features: [
       {
-        name: `Recovery processing every ${tick} minutes`,
+        name: `Recovery Processing Every ${tick} Minutes`,
         description: `Picks due recovery steps and executes them every ${tick} minutes.`,
         product: "Recovery",
         internal: true,
       },
       {
         // Foxhound's dispute-reminders job rides the tick and runs auto-submit for accounts that turned it on; there is no clean-up job.
-        name: `Dispute processing every ${tick} minutes`,
+        name: `Dispute Processing Every ${tick} Minutes`,
         description: `Checks dispute deadlines, fires reminders, and auto-submits evidence when you have turned it on, every ${tick} minutes.`,
         product: "Disputes",
         internal: true,
       },
       {
-        name: `Win-back processing every ${tick} minutes`,
+        name: `Win-Back Processing Every ${tick} Minutes`,
         description: `Executes win-back email steps on schedule, checked every ${tick} minutes.`,
         product: "Recovery",
         internal: true,
       },
       {
-        name: "New card, charged right away",
+        name: "New Card, Charged Right Away",
         description: "Foxhound charges a newly saved card once for the open invoices on it.",
         product: "Recovery",
       },
       {
-        name: `${CardsCadence} expiring card alerts`,
+        name: `${CardsCadence} Expiring Card Alerts`,
         description: `${CardsCadence}, Foxhound finds cards on active subscriptions that expire within ${EXPIRING_CARD_DAYS_AHEAD} days. It emails the customer a link to update the card.`,
         product: "Recovery",
       },
       {
-        name: `${Nightly} intelligence scoring`,
+        name: `${Nightly} Intelligence Scoring`,
         description: `Foxhound scores the health of every customer ${nightly}. Every paying customer also gets a churn prediction.`,
         product: "Intelligence",
       },
       {
-        name: `${capitalize(daily)} MRR snapshots`,
+        name: `${capitalize(daily)} MRR Snapshots`,
         description: `Foxhound reads subscription data from Stripe and computes MRR, NRR, GRR, and the movement waterfall. The figures update ${nightly}. They also update once right after Stripe connects.`,
         product: "Intelligence",
       },
       {
-        name: `${Monthly} recovery billing`,
+        name: `${Monthly} Recovery Billing`,
         description: `Foxhound invoices ${fee} of matured recoveries on ${billingWhen}. A recovery matures once it has held for ${RECOVERY_MATURITY_DAYS} days. It is billed only when a Foxhound retry, card update, or email click came first. A payment that Stripe recovers is never billed.`,
         product: "Platform",
       },
       {
-        name: `${capitalize(auditCadence)} audit auto-run`,
+        name: `${capitalize(auditCadence)} Audit Auto-Run`,
         description: `Foxhound runs the audit again on ${auditWhen} and emails you the results. Turn it on in Settings.`,
         product: "Audit",
       },

@@ -106,7 +106,7 @@ export function EarlyFraudWarnings({
       ) : null}
 
       <Panel
-        title={<span id="efw-heading">Early fraud warnings</span>}
+        title={<span id="efw-heading">Early Fraud Warnings</span>}
         count={warnings.length}
         meta="Refunding first avoids the dispute fee"
         flush

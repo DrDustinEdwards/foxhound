@@ -30,7 +30,7 @@ export default function ContactPage() {
   return (
     <div>
       {/* div, not main: marketing.tsx already renders this page's one main landmark. */}
-      <MarketingPageHeader title="Contact support" />
+      <MarketingPageHeader title="Contact Support" />
       <div className="fh-mk-body fh-mk-body-wide">
         <div className="fh-contact fh-body fh-relaxed fh-soft">
           <div className="cap-stack" data-gap="4">
@@ -54,7 +54,7 @@ export default function ContactPage() {
           </div>
           <div className="cap-stack" data-gap="6">
             <div>
-              <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">What to include</h2>
+              <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">What to Include</h2>
               <ul className="fh-contact-list">
                 <li>Write from the email address on your Foxhound account.</li>
                 <li>
@@ -67,7 +67,7 @@ export default function ContactPage() {
               </ul>
             </div>
             <div>
-              <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Other places to look</h2>
+              <h2 className="fh-mb-3 fh-subhead fh-medium fh-text">Other Places to Look</h2>
               <ul className="fh-contact-list">
                 <li>
                   The <Link to="/docs">documentation</Link> has{" "}

@@ -42,33 +42,33 @@ export async function action({ request, context }: Route.ActionArgs) {
 /** What each outcome says. */
 const DONE = {
   approved: {
-    title: "Change approved",
+    title: "Change Approved",
     text: "We sent a link to the new address. Open it to finish the change. Until then you sign in with your current address.",
   },
-  changed: { title: "Your email address is changed", text: "Your other devices were signed out." },
-  verified: { title: "Email address confirmed", text: "There is nothing more to do." },
+  changed: { title: "Your Email Address Is Changed", text: "Your other devices were signed out." },
+  verified: { title: "Email Address Confirmed", text: "There is nothing more to do." },
 } as const;
 
 const PROBLEM: Record<EmailLinkProblem, { title: string; text: string }> = {
   expired: {
-    title: "This link has expired",
+    title: "This Link Has Expired",
     text: `An email-change link works for ${EMAIL_CHANGE_EXPIRES_IN_WORDS}. Start the change again from your account settings.`,
   },
-  done: { title: "This change is already made", text: "There is nothing more to do." },
+  done: { title: "This Change Is Already Made", text: "There is nothing more to do." },
   "other-account": {
-    title: "You are signed in to another account",
+    title: "You Are Signed in to Another Account",
     text: "Sign out of Foxhound in this browser, or open the link in another one, then open it again.",
   },
   invalid: {
-    title: "This link no longer works",
+    title: "This Link No Longer Works",
     text: "It was used already, or a newer link took its place. Open the newest email-change link we sent, or start the change again.",
   },
   missing: {
-    title: "This link is not complete",
+    title: "This Link Is Not Complete",
     text: "It may have been cut short when it was copied. Open it straight from the email.",
   },
   failed: {
-    title: "That did not finish",
+    title: "That Did Not Finish",
     text: "Something went wrong on our side. Open the link again, or start the change again from your account settings.",
   },
 };
@@ -100,7 +100,7 @@ export default function EmailConfirm({ loaderData, actionData }: Route.Component
 
   return (
     <AuthCard>
-      <AuthHeading title="Confirm your email change" subtitle="Both addresses must confirm." />
+      <AuthHeading title="Confirm Your Email Change" subtitle="Both addresses must confirm." />
       <ConfirmForm limited={Boolean(actionData?.limited)} label="Confirm" />
     </AuthCard>
   );

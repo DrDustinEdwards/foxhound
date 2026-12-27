@@ -29,7 +29,7 @@ export function DisputeFindings({
   const radar = radarWords(dispute.radarRiskScore, dispute.radarRiskLevel);
   return (
     <div className="fh-mb-6">
-      <Panel title="What Foxhound found">
+      <Panel title="What Foxhound Found">
         <div className="fh-small">
           {findings.fraudDecline ? (
             <p className="fh-mb-4">
@@ -40,7 +40,7 @@ export function DisputeFindings({
           ) : null}
 
           <div className="fh-dispute-group">
-            <h3 className="fh-mb-3 fh-tiny fh-medium fh-soft">Customer context</h3>
+            <h3 className="fh-mb-3 fh-tiny fh-medium fh-soft">Customer Context</h3>
             <dl className="fh-dispute-facts">
               {dispute.customerName ? <FieldRow label="Name" value={dispute.customerName} /> : null}
               {dispute.customerEmail ? (
@@ -76,7 +76,7 @@ export function DisputeFindings({
 
           {dispute.priorChargesCount !== null && dispute.priorChargesCount > 0 ? (
             <div className="fh-dispute-group">
-              <h3 className="fh-mb-3 fh-tiny fh-medium fh-soft">Prior charge history</h3>
+              <h3 className="fh-mb-3 fh-tiny fh-medium fh-soft">Prior Charge History</h3>
               <p className="fh-mb-3 fh-text">
                 {plural(dispute.priorChargesCount, "prior successful charge")} totaling{" "}
                 {formatMoney(dispute.priorChargesTotal ?? 0, dispute.currency)}
@@ -108,7 +108,7 @@ export function DisputeFindings({
 
           {findings.recovery && findings.recovery.emails.length > 0 ? (
             <div className="fh-dispute-group">
-              <h3 className="fh-mb-3 fh-tiny fh-medium fh-soft">Recovery email history</h3>
+              <h3 className="fh-mb-3 fh-tiny fh-medium fh-soft">Recovery Email History</h3>
               <ul className="fh-dispute-facts">
                 {findings.recovery.emails.map((e) => (
                   <li key={e.id} className="fh-text">
@@ -127,7 +127,7 @@ export function DisputeFindings({
 
           {findings.recovery ? (
             <div className="fh-dispute-context">
-              <h3 className="fh-mb-3 fh-tiny fh-quiet fh-caps-wide">Recovery context</h3>
+              <h3 className="fh-mb-3 fh-tiny fh-quiet fh-caps-wide">Recovery Context</h3>
               <div className="fh-dispute-facts fh-soft">
                 <div>
                   Decline category:{" "}

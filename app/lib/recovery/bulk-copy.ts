@@ -21,7 +21,7 @@ export const BULK_INTENTS = {
     label: "Trigger next step",
     didLabel: "Ran",
     didNotLabel: "Did not run",
-    question: "Run the next step now for",
+    question: "Run the Next Step Now for",
     consequence:
       "Each payment's next scheduled step runs immediately, and a step that sends email will send it.",
   },
@@ -29,7 +29,7 @@ export const BULK_INTENTS = {
     label: "Mark recovered",
     didLabel: "Recorded",
     didNotLabel: "Not recorded",
-    question: "Mark as recovered",
+    question: "Mark as Recovered",
     consequence:
       "This records a recovery you have confirmed elsewhere. It does not charge anyone and it does not contact the customer.",
   },
@@ -37,7 +37,7 @@ export const BULK_INTENTS = {
     label: "Stop recovery",
     didLabel: "Stopped",
     didNotLabel: "Not stopped",
-    question: "Stop recovery for",
+    question: "Stop Recovery for",
     consequence:
       "Their remaining steps will not send. This does not refund anything and it does not contact the customer.",
   },

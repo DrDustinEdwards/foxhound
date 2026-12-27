@@ -69,7 +69,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
   return (
     <AuthCard>
       <AuthHeading
-        title={loaderData.reauth ? "Sign in again" : "Welcome back"}
+        title={loaderData.reauth ? "Sign in Again" : "Welcome Back"}
         subtitle={loaderData.next === HELD_INSTALL_PATH ? HELD_INSTALL_NOTE : undefined}
       />
 

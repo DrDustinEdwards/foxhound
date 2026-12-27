@@ -35,7 +35,7 @@ import "~/audit-tool.css";
 export const handle = { hydrate: true };
 
 // Not indexable: this is a step inside a flow, and the sitemap omits it too. robots.txt carries the same exclusion.
-export const meta = noindexMeta("Connect your Stripe account - Foxhound");
+export const meta = noindexMeta("Connect Your Stripe Account - Foxhound");
 
 const READS = [
   "Failed invoices and failed one-time payments",
@@ -124,7 +124,7 @@ export default function AuditConnect({ loaderData }: Route.ComponentProps) {
 
   return (
     <AuditConnectFrame>
-      <h1 className="fh-mb-3 fh-title fh-semibold fh-text">Connect your Stripe account</h1>
+      <h1 className="fh-mb-3 fh-title fh-semibold fh-text">Connect Your Stripe Account</h1>
       <p className="fh-auditconnect-text fh-body fh-relaxed fh-soft">
         {AUDIT_ACCESS_ASK} The audit only reads. It covers the last {loaderData.lookbackDays} days.
         Access ends after {AUDIT_GRANT_MINUTES} minutes unless you connect a Foxhound account.
@@ -139,13 +139,13 @@ export default function AuditConnect({ loaderData }: Route.ComponentProps) {
       <div className="fh-auditconnect-grid">
         <PermissionList
           id="audit-connect-can"
-          heading="What the audit reads"
+          heading="What the Audit Reads"
           items={READS}
           allowed
         />
         <PermissionList
           id="audit-connect-cannot"
-          heading="What the audit never does"
+          heading="What the Audit Never Does"
           items={NEVER_DOES}
           allowed={false}
         />

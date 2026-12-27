@@ -36,11 +36,11 @@ export const HOME_LABEL = "Go home";
 export function errorWords(error: unknown, isDev: boolean): { title: string; text: string } {
   if (isRouteErrorResponse(error) && error.status === 404) {
     return {
-      title: "Page not found",
+      title: "Page Not Found",
       text: "Nothing is at this address.",
     };
   }
-  return { title: "Something went wrong", text: errorDetails(error, isDev) };
+  return { title: "Something Went Wrong", text: errorDetails(error, isDev) };
 }
 
 // The way out beyond home on a server error: the dashboard, in ErrorPage's own row after Go home
@@ -57,7 +57,8 @@ const GONE = { href: "/blog", label: "Read the blog" };
 // keeps the site's header and footer. The layout already renders the one main, so ErrorPage is a div.
 export function MarketingError({ error }: { error: unknown }) {
   const status = isRouteErrorResponse(error) ? error.status : null;
-  const words = status === 410 ? {} : errorWords(error, import.meta.env.DEV);
+  const words =
+    status === 410 ? { title: "This Page Was Taken Down" } : errorWords(error, import.meta.env.DEV);
   return (
     <div className="fh-cap fh-error-page" data-cap-site="foxhound" data-family="amber">
       <ErrorPage

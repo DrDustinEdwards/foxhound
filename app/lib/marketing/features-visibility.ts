@@ -24,96 +24,96 @@ export function visibilitySection({ nightly }: FeatureCadence): FeatureSection {
     title: "Visibility",
     features: [
       {
-        name: "Recovery dashboard",
+        name: "Recovery Dashboard",
         description: `The dashboard shows your figures, your return, charts, and the recovery queue. Ranges are ${ranges}.`,
         product: "Recovery",
       },
       {
-        name: "Recovery rate chart",
+        name: "Recovery Rate Chart",
         description: `The daily recovery rate over the chosen range. The rate is colored by band: green above ${cautionMax}%, caution ${redMax + 1}-${cautionMax}%, and red at or below ${redMax}%.`,
         product: "Recovery",
       },
       {
-        name: "Recovery timing chart",
+        name: "Recovery Timing Chart",
         description:
           "A bar chart of when recoveries happen. It counts days since the payment failed.",
         product: "Recovery",
       },
       {
-        name: "Email category chart",
+        name: "Email Category Chart",
         description: "Open rate and click rate for each decline category.",
         product: "Recovery",
       },
       {
-        name: "Decline breakdown",
+        name: "Decline Breakdown",
         description:
           "The share of failures in each category. Each category shows its recovery rate and trend.",
         product: "Recovery",
       },
       {
-        name: "Payment detail timeline",
+        name: "Payment Detail Timeline",
         description:
           "Every step in the sequence for a payment. Each step shows its status, time, result, and email preview.",
         product: "Recovery",
       },
       {
-        name: "Sequence performance page",
+        name: "Sequence Performance Page",
         description: "Open, click, and recovery rate for each step across all sequences.",
         product: "Recovery",
       },
       {
-        name: "Disputes dashboard",
+        name: "Disputes Dashboard",
         description:
           "Disputes that need action, the amount at stake, your win rate, and fees owed.",
         product: "Disputes",
       },
       {
-        name: "Dispute evidence staging",
+        name: "Dispute Evidence Staging",
         description:
           "The full evidence draft before you submit it. It draws on the recovery history of the charge and the emails the customer received.",
         product: "Disputes",
       },
       {
-        name: "Intelligence dashboard",
+        name: "Intelligence Dashboard",
         description: `MRR, NRR trend, MRR movement chart, health score distribution, and the ${nightly} narrative.`,
         product: "Intelligence",
       },
       {
-        name: "Customer health index",
+        name: "Customer Health Index",
         description:
           "All customers sorted by health score or by MRR. The lowest scores come first.",
         product: "Intelligence",
       },
       {
-        name: "Customer detail page",
+        name: "Customer Detail Page",
         description: "The health score and its factors, score history, predictions, and MRR.",
         product: "Intelligence",
       },
       {
-        name: "Churn risk page",
+        name: "Churn Risk Page",
         description:
           "MRR at risk by health band, the churn rate trend, and high-risk customers sorted by MRR.",
         product: "Intelligence",
       },
       {
-        name: "MRR movement waterfall",
+        name: "MRR Movement Waterfall",
         description:
           "New, expansion, and reactivation MRR against contraction and churn. It runs week by week.",
         product: "Intelligence",
       },
       {
-        name: "Audit results page",
+        name: "Audit Results Page",
         description:
           "Failed invoices, failed one-time payments, expiring cards, open disputes, and business health. The AI summary is at the top.",
         product: "Audit",
       },
       {
-        name: "Audit history",
+        name: "Audit History",
         description: "A signed-in account sees every past audit run on the audit dashboard.",
         product: "Audit",
       },
       {
-        name: "Platform status in Help",
+        name: "Platform Status in Help",
         description: "Live cron health (last run and status) visible at /help.",
         product: "Platform",
         internal: true,

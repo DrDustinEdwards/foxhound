@@ -2,13 +2,7 @@ import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import "capsomer/button.css";
 
 import { AuditSamplePicture } from "~/components/audit-previews";
-import {
-  ClosingButtons,
-  DisputePanel,
-  InvoicePanel,
-  PictureRows,
-  SamplePicture,
-} from "~/components/home-parts";
+import { Closing, DisputePanel, InvoicePanel, PictureRows } from "~/components/home-parts";
 import { ChurnBandsPreview } from "~/components/intelligence-previews";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { intelligencePreviewLoader } from "~/lib/marketing/intelligence-preview.server";
@@ -27,7 +21,7 @@ import "~/products.css";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
-    title: "Recovery, disputes and churn tools for Stripe",
+    title: "Recovery, Disputes and Churn Tools for Stripe",
     description:
       "Audit, Recovery, Disputes, and Intelligence recover failed Stripe payments, fight chargebacks, and predict customer churn.",
     path: "/products",
@@ -43,11 +37,7 @@ export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) 
     audit: <AuditSamplePicture />,
     recovery: <InvoicePanel caption="Sample data" />,
     disputes: <DisputePanel caption="Sample data" />,
-    intelligence: (
-      <SamplePicture>
-        <ChurnBandsPreview preview={loaderData.preview} />
-      </SamplePicture>
-    ),
+    intelligence: <ChurnBandsPreview preview={loaderData.preview} />,
   };
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
@@ -62,8 +52,8 @@ export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) 
             picture: pictures[key],
           }))}
         />
-        <ClosingButtons />
       </div>
+      <Closing />
     </div>
   );
 }

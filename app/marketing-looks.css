@@ -10,8 +10,13 @@
   margin-inline: 0;
 }
 .fh-legal .cap-legal-title {
-  font-size: var(--title-1-5);
-  font-weight: var(--weight-medium);
+  font-size: var(--display-5);
+}
+/* The page title's look, where another part draws the title. */
+.fh-legal .cap-legal-title,
+.fh-product-hero .cap-hero-title {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
   color: var(--text);
 }
@@ -53,6 +58,33 @@
 }
 .fh-legal .cap-legal-contents a {
   font-size: var(--fs-detail);
+}
+
+/* From 64rem the contents hold beside the page as it scrolls, as a guide's do (docs.css). */
+@media (width >= 64rem) {
+  .fh-mk-body.fh-legal > .cap-legal {
+    max-inline-size: none;
+    max-width: none;
+  }
+  .fh-legal .cap-legal {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+    column-gap: var(--space-9);
+    align-items: start;
+    & > * {
+      grid-column: 1;
+    }
+    & > .cap-legal-contents {
+      position: sticky;
+      inset-block-start: var(--space-9-5);
+      grid-column: 2;
+      grid-row: 1 / span 6;
+      margin: 0;
+    }
+    & .cap-legal-contents ol {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 }
 
 /* Capsomer's hero at Foxhound's two heroes (home and product spokes), sized through the hero's tokens. */
@@ -170,15 +202,11 @@
 @media (min-width: 56rem) {
   .fh-product-hero {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
+    align-items: start;
   }
 }
 .fh-product-hero .cap-hero-title {
   margin: 0 0 var(--space-5);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  color: var(--text);
 }
 .fh-product-hero .cap-hero-lead {
   margin: 0 0 var(--space-4);
@@ -198,61 +226,35 @@
   inline-size: 100%;
 }
 
-/* Capsomer's quiet CTA band as Foxhound's closing sections: a plain section with a rule above, the words centered in a column. --fh-closing-w is the column. */
-.fh-closing-band {
-  --fh-closing-w: 760px;
-  gap: 0;
-  margin: 0;
-  padding: var(--space-9-5) var(--space-5-5);
-  border-color: var(--border-sub);
-}
-@media (min-width: 640px) {
-  .fh-closing-band {
-    padding-inline: var(--space-7);
-  }
-}
-.fh-closing-band > * {
-  inline-size: 100%;
-  max-inline-size: var(--fh-closing-w);
-}
-.fh-closing-band .cap-cta-band-title {
-  margin-block-end: var(--space-5);
-  color: var(--text);
-  font-size: var(--title-3);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-snug);
-}
-.fh-closing-band .cap-cta-band-text {
-  max-inline-size: min(560px, var(--fh-closing-w));
-  margin: 0 auto var(--space-6-5);
-  font-size: 0.9375rem;
-  line-height: var(--leading-normal-5);
-  color: var(--muted);
-}
-.fh-closing-band .cap-cta-band-actions {
-  margin: 0;
-}
-.fh-closing-pricing .cap-cta-band-title {
-  font-size: var(--title-2-5);
-}
-@media (min-width: 640px) {
-  .fh-closing-pricing .cap-cta-band-title {
-    font-size: var(--title-1-5);
-  }
-}
 /* A box that only carries the comfortable density to the buttons in a hero's or closing band's actions. */
 .fh-density {
   display: contents;
 }
-/* The product spokes' closing: no rule (the FAQ above ends the page's last band), a 480px column. */
-.fh-closing-band.fh-closing-product {
-  --fh-closing-w: 480px;
-  border-width: 0;
+
+/* One color for each decline type, wherever it is drawn: the schedules, the sample email's buttons and the category pills. */
+[data-decline="soft"],
+.fh-mail label:has([value="soft"]) {
+  --decline: var(--blue);
 }
-.fh-closing-product .cap-cta-band-title {
-  margin-block-end: var(--space-4);
+[data-decline="network"],
+.fh-mail label:has([value="network"]) {
+  --decline: var(--purple);
 }
-.fh-closing-product .cap-cta-band-text {
-  margin-bottom: var(--space-7);
-  line-height: var(--leading-relaxed-5);
+[data-decline="expired"],
+.fh-mail label:has([value="expired"]) {
+  --decline: var(--orange);
+}
+[data-decline="fraud"],
+.fh-mail label:has([value="fraud"]) {
+  --decline: var(--red);
+}
+[data-decline="revoked"] {
+  --decline: var(--pink);
+}
+[data-decline="unknown"] {
+  --decline: var(--muted);
+}
+.cap-pill[data-decline] {
+  --accent-soft: color-mix(in oklab, var(--decline) 16%, var(--ground));
+  --accent-text: color-mix(in oklab, var(--decline) 65%, var(--text));
 }

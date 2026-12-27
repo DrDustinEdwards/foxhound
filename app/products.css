@@ -33,18 +33,27 @@
       --tiles-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  .fh-intelprev-grid {
+  /* The health bands inside the Stripe panel: one row a band. */
+  .fh-intelprev-bands {
     display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-  @media (width >= 40rem) {
-    .fh-intelprev-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: 1fr auto auto;
+    gap: var(--space-3) var(--space-5);
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    & li {
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-column: 1 / -1;
+      align-items: center;
     }
-  }
-  .fh-intelprev-text {
-    margin-bottom: var(--space-2);
+    & li > :first-child {
+      justify-self: start;
+    }
+    & li > :not(:first-child) {
+      text-align: end;
+    }
   }
   .fh-product-band {
     border-bottom: var(--line-w) solid var(--line);
@@ -59,6 +68,23 @@
   /* A tall preview shows whole, five sample rows of it: a short window cuts a row in half. */
   .fh-product-band {
     --cap-feature-scroll-h: none;
+    /* A block's title is a section title, at the size every section's is. */
+    /* The schedules lie on the page, as the home page draws them. */
+    & .cap-feature-media:has(.fh-route-row) {
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+    & .cap-feature-title {
+      font-size: var(--title-2-5);
+      font-weight: var(--weight-semibold);
+      letter-spacing: var(--tracking-tight);
+    }
+  }
+  @media (width >= 40rem) {
+    .fh-product-band .cap-feature-title {
+      font-size: var(--title-1-5);
+    }
   }
   :is(.fh-product-band, .fh-products-picture) .cap-table > tbody > tr:nth-child(n + 6) {
     display: none;
@@ -140,13 +166,11 @@
     border-bottom: var(--line-w) solid var(--line);
     background-color: var(--surface);
     padding: var(--space-9) var(--space-5-5);
-    /* The price card: the page ground on the surface band, a 48px price in the text color at medium weight, green checks. */
+    /* The price card: the page ground on the surface band, a 48px price at medium weight. */
     --pad-card: var(--space-7);
     --cap-price-size: var(--display-3);
     --cap-price-weight: var(--weight-medium);
-    --cap-price-color: var(--text);
     --cap-price-label-size: var(--fs-body);
-    --cap-price-check: var(--green);
 
     & .cap-price-card {
       background: var(--ground);
@@ -156,9 +180,6 @@
     .fh-product-band-3 {
       padding-inline: var(--space-7);
     }
-  }
-  .fh-product-wrap-4 {
-    max-width: 760px;
   }
   .fh-mk-card {
     border-radius: var(--radius-m-5);
@@ -191,6 +212,10 @@
     justify-items: center;
     & > * {
       inline-size: 100%;
+    }
+    /* A dashboard drawn on the page starts at the page's edge. */
+    & :is(.fh-p-5-5, .fh-intelprev-col) {
+      padding-inline: 0;
     }
   }
   @media (width >= 56rem) {

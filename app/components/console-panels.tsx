@@ -49,18 +49,18 @@ export function ConsoleHeroRow({ hero, currency }: { hero: ConsoleHero; currency
   return (
     <div className="fh-console-tiles">
       <HeroCard
-        label="Protected this month"
+        label="Protected This Month"
         value={formatAmounts(hero.protectedThisMonth, { currency, short: true })}
         valueClassName={anyAboveZero(hero.protectedThisMonth) ? "fh-success" : null}
         sub={protectedSubtext(hero.recoveredAllTimeCount)}
       />
       <HeroCard
-        label="At risk right now"
+        label="At Risk Right Now"
         value={formatAmounts(hero.atRisk, { currency, short: true })}
         sub={atRiskSubtext(hero.activeSequenceCount, hero.openDisputeCount)}
       />
       <HeroCard
-        label="Platform health"
+        label="Platform Health"
         value={hero.recoveryRatePct === null ? "-" : `${hero.recoveryRatePct}%`}
         valueClassName={recoveryRateClassNameOrNull(hero.recoveryRatePct)}
         sub={recoveryRateBand(hero.recoveryRatePct)}

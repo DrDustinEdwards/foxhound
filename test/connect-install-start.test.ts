@@ -214,7 +214,7 @@ describe("the connect page", () => {
       )
       .run();
     const html = await page();
-    expect(html).toContain("Stripe connected");
+    expect(html).toContain("Stripe Connected");
     expect(buttons(html)).toEqual(["test", "sandbox"]);
     expect(html).toContain("/connect?add=1");
     // And for a test account that holds its test install: the other test places, and no live account to add to it.
@@ -238,7 +238,7 @@ describe("the connect page", () => {
     expect(buttons(await page())).toEqual(["test", "sandbox"]);
     signIn("u_none");
     const html = await page("?place=test");
-    expect(html).toContain("Name your account");
+    expect(html).toContain("Name Your Account");
     expect(buttons(html)).toEqual(["test", "sandbox"]);
     const started = (await call(action, ALL_PLACES, "", "test")) as Response;
     expect(new URL(started.headers.get("location")!).searchParams.get("mode")).toBe("test");

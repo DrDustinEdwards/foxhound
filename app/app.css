@@ -286,29 +286,6 @@ body {
     grid-template-columns: repeat(1, minmax(0, 1fr));
     gap: var(--space-8);
   }
-  .fh-mkhead-wrap {
-    margin-inline: auto;
-    max-width: 1080px;
-    padding-inline: var(--space-5-5);
-    padding-top: var(--space-9);
-    padding-bottom: var(--space-7-5);
-  }
-  /* No last line of one word in a page lead. */
-  .fh-mkhead-wrap p {
-    text-wrap: pretty;
-  }
-  .fh-mkhead-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-  }
-  @media (width >= 40rem) {
-    .fh-mkhead-row {
-      flex-direction: row;
-      align-items: flex-end;
-      justify-content: space-between;
-    }
-  }
   .fh-auditsec-grid,
   .fh-recovery-charts {
     display: grid;
@@ -320,9 +297,6 @@ body {
   }
   .fh-statement {
     font-size: var(--title-1);
-  }
-  .fh-page-title {
-    font-size: var(--title-1-5);
   }
   .fh-display {
     font-size: var(--title-2-5);

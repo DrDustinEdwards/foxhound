@@ -196,7 +196,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
             <span>{post.author}</span>
           </div>
 
-          <h1 className="fh-post-title fh-page-title fh-medium fh-text">{post.title}</h1>
+          <h1 className="fh-post-title fh-page-title fh-semibold fh-text">{post.title}</h1>
           <p className="fh-post-text fh-product-sub fh-relaxed fh-soft">{post.excerpt}</p>
 
           <ShareRow url={canonical} title={post.title}>
@@ -230,7 +230,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
 
       <RelatedLinks
         kind="internal"
-        title="Further reading"
+        title="Further Reading"
         items={related.map((r) => ({
           href: `/blog/${r.slug}`,
           title: r.title,
@@ -278,7 +278,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       <div className="fh-post-wrap fh-cap fh-center" data-cap-site="foxhound" data-family="amber">
-        <h2 className="fh-mb-3 fh-feature-title fh-medium fh-text">Run your free Stripe audit</h2>
+        <h2 className="fh-mb-3 fh-feature-title fh-medium fh-text">Run Your Free Stripe Audit</h2>
         <p className="fh-post-wrap-2 fh-item-title fh-relaxed fh-soft">
           See exactly what your account is leaking. Free, no account required.
         </p>

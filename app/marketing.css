@@ -1,5 +1,32 @@
 /* The public pages' own parts: bands, columns, cards and their spacing. In the site layer (app.css). Loaded by the marketing layout; the blog post's are in blog-prose.css, the parts the app pages share in app.css. */
 @layer site {
+  .fh-mkhead-wrap {
+    margin-inline: auto;
+    max-width: calc(1100px + 2 * var(--space-7));
+    padding-inline: var(--space-5-5);
+    padding-top: var(--space-9);
+    padding-bottom: var(--space-7-5);
+  }
+  /* No last line of one word in a page lead. */
+  .fh-mkhead-wrap p {
+    text-wrap: pretty;
+  }
+  .fh-mkhead-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+  @media (width >= 40rem) {
+    .fh-mkhead-row {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+  }
+  .fh-page-title {
+    font-size: var(--display-5);
+    line-height: var(--leading-tight);
+  }
   .fh-mk-heading {
     margin-bottom: var(--space-4);
     letter-spacing: var(--tracking-tight);
@@ -43,10 +70,10 @@
       transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
   }
-  /* The body under a MarketingPageHeader: the same 1080px container and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
+  /* The body under a MarketingPageHeader: the same 1100px container and side padding as the title, so the column starts at the title's left edge. Its children are a 720px reading column; -wide lets a grid use the full width. */
   .fh-mk-body {
     margin-inline: auto;
-    max-width: 1080px;
+    max-width: calc(1100px + 2 * var(--space-7));
     padding-inline: var(--space-5-5);
     padding-bottom: var(--space-9);
   }
@@ -76,10 +103,6 @@
     .fh-mkhead-wrap {
       padding-inline: var(--space-7);
     }
-  }
-  .fh-mk-big-button {
-    padding-inline: var(--space-6);
-    --cap-btn-h: 3rem;
   }
   .fh-mk-quiet-link {
     line-height: var(--line-box-6);

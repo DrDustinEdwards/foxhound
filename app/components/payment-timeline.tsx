@@ -28,7 +28,7 @@ export function RecoveryTimeline({
   return (
     <div className="fh-mb-5-5">
       <Panel
-        title="Recovery timeline"
+        title="Recovery Timeline"
         src={`${executedSteps.length} of ${steps.length} steps executed`}
         flush
       >

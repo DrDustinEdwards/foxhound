@@ -31,7 +31,7 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 // A blank notification email box saves NULL: the payment recovered and sequence complete notices skip a NULL address as `no_recipient`, and the digest cron drops it, so the help line says what a blank box does, and the placeholder does not show the signed-in address grayed in (it would imply it gets mail). A real fallback in the senders would be a behavior change. The signed-in email is prefilled in the box, and Save stores it.
 // The Slack webhook URL is validated to `https://hooks.slack.com`, and its refusal is said beside the field.
 
-export const meta = noindexMeta("Notification settings - Foxhound");
+export const meta = noindexMeta("Notification Settings - Foxhound");
 
 /** A column nobody has touched means the merchant is notified, which is what every engine's reader already assumes. */
 const NULL_IS_ON = true;
