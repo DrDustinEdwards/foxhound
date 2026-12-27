@@ -46,6 +46,7 @@ import {
   runDisputeReminders,
 } from "~/lib/cron/dispute-reminders";
 import { describeDisputeAutoSubmitRun, runDisputeAutoSubmit } from "~/lib/cron/dispute-auto-submit";
+import { runSetupNotices, SETUP_NOTICES_CRON_NAME } from "~/lib/cron/setup-notices";
 import { describeExpiringCardRun, runExpiringCards } from "~/lib/cron/expiring-cards";
 import {
   describeDisputeFeePricing,
@@ -197,6 +198,11 @@ const disputeReminders: CronHandler = async (env, ctx) => {
     rowsProcessed: result.sent + auto.submitted,
     message: `${describeDisputeReminderRun(result)}; ${describeDisputeAutoSubmitRun(auto)}`,
   };
+};
+
+const setupNotices: CronHandler = async (env, ctx) => {
+  const { sent, failed } = await runSetupNotices(env, new Date(), ctx?.runId ?? null);
+  return { rowsProcessed: sent, message: `${sent} sent, ${failed} failed` };
 };
 
 const expiringCards: CronHandler = async (env) => {
@@ -367,6 +373,7 @@ export const CRON_JOBS: CronJob[] = [
     schedule: CRON_SCHEDULE_RECOVERY_TICK,
     handler: disputeReminders,
   },
+  { name: SETUP_NOTICES_CRON_NAME, schedule: CRON_SCHEDULE_RECOVERY_TICK, handler: setupNotices },
   { name: "alerts-evaluate", schedule: CRON_SCHEDULE_RECOVERY_TICK, handler: alertsEvaluate },
   { name: "weekly-digest", schedule: CRON_SCHEDULE_WEEKLY, handler: weeklyDigest },
   { name: "site-api-maintenance", schedule: CRON_SCHEDULE_MINUTE, handler: siteApiMaintenance },

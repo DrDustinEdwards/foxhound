@@ -55,6 +55,7 @@ import { BULK_ACTION_CONFIRM_THRESHOLD, BULK_ACTION_MAX_PER_SUBMISSION } from "~
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 import { heldReason } from "~/lib/recovery/held-reason.server";
+import { readRecoverySwitch } from "~/lib/settings/queries.server";
 
 import { ConsolePage } from "~/components/console-page";
 import { StatPanel } from "~/components/stat-panel";
@@ -90,7 +91,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   ]);
 
   const customerIds = [...new Set(result.payments.map((p) => p.stripeCustomerId))];
-  const [previousFailureCounts, stepRows, outreachIds] = await Promise.all([
+  const [recovery, previousFailureCounts, stepRows, outreachIds] = await Promise.all([
+    readRecoverySwitch(db, accountId),
     countFailuresByCustomer(db, accountId, customerIds),
     listStepsForFailedPayments(
       db,
@@ -123,7 +125,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       steps: paymentStepSummary(stepsOf, (stepType) =>
         paymentStepLabel(p.declineCategory, stepType),
       ),
-      heldNote: heldReason(p, stepsOf),
+      heldNote: heldReason(p, stepsOf, recovery.neverOn),
     };
   });
 

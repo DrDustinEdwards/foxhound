@@ -186,6 +186,7 @@ async function linkInstall(
                   stripePublishableKey: connection.stripePublishableKey,
                   name: connection.name,
                   connectedAt: now,
+                  historyReadAt: null,
                   disconnectedAt: null,
                 })
                 .where(eq(stripeConnections.id, earlier)),

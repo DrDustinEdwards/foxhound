@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { type Db, failedPayments, recoverySteps } from "~/db";
@@ -24,6 +24,28 @@ import { SKIPPED_TOO_OLD } from "~/lib/recovery/step-state";
 // RECOVERY'S FIRST START. Until the switch is first turned on, a failed payment's planned steps wait where they are
 // (cron/due-steps.ts neverStartedCondition). These statements run in the same batch as the switch, before it.
 
+const failedOver = (days: number, now: Date) =>
+  lt(failedPayments.detectedAt, new Date(now.getTime() - days * DAY_MS));
+
+/** The payment failed too long ago to be started. */
+export function tooOldCondition(now: Date): SQL {
+  return or(
+    failedOver(RECOVERY_MAX_AGE_DAYS, now),
+    and(inArray(failedPayments.kind, ONE_TIME_KINDS), failedOver(ONE_TIME_MAX_AGE_DAYS, now)),
+  )!;
+}
+
+/** Whether a payment that failed at `failedAt` keeps a step planned `offsetMs` after its first one, when it starts at
+ *  `now`: statement 2 below, for a count made before the start (start-check.server.ts). */
+export function keepsStep(failedAt: Date, offsetMs: number, now: Date): boolean {
+  const ageMs = now.getTime() - failedAt.getTime();
+  return (
+    ageMs <= LATE_START_DAYS * DAY_MS ||
+    offsetMs <= STEP_TIMING_EMAIL_DAY3_HOURS * HOUR_MS ||
+    ageMs + offsetMs <= RECOVERY_MAX_AGE_DAYS * DAY_MS
+  );
+}
+
 /**
  * What turning recovery on for the first time does to the payments that waited for it. Each statement does nothing on
  * an account whose recovery was ever on.
@@ -36,20 +58,12 @@ export function buildFirstStart(
   accountId: string,
   now: Date,
 ): [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] {
-  const failedOver = (days: number) =>
-    lt(failedPayments.detectedAt, new Date(now.getTime() - days * DAY_MS));
   const held = and(
     eq(failedPayments.accountId, accountId),
     inArray(failedPayments.status, [FAILED_PAYMENT_STATUS_ACTIVE, FAILED_PAYMENT_STATUS_WAITING]),
     neverStartedCondition(),
   )!;
-  const tooOld = and(
-    held,
-    or(
-      failedOver(RECOVERY_MAX_AGE_DAYS),
-      and(inArray(failedPayments.kind, ONE_TIME_KINDS), failedOver(ONE_TIME_MAX_AGE_DAYS)),
-    ),
-  );
+  const tooOld = and(held, tooOldCondition(now));
   // The sequence's first pending step is never one of those removed, so this holds still while they go.
   const offset = sql`${recoverySteps.scheduledAt} - (
     select min(planned.scheduled_at) from ${recoverySteps} as planned
@@ -84,7 +98,7 @@ export function buildFirstStart(
           db
             .select({ id: failedPayments.id })
             .from(failedPayments)
-            .where(and(held, failedOver(LATE_START_DAYS))),
+            .where(and(held, failedOver(LATE_START_DAYS, now))),
         ),
         gt(offset, STEP_TIMING_EMAIL_DAY3_HOURS * HOUR_MS),
         gt(sql`${now.getTime()} + ${offset} - ${failedAt}`, RECOVERY_MAX_AGE_DAYS * DAY_MS),

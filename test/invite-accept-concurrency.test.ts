@@ -226,6 +226,22 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
   });
 });
 
+describe("a new account's alert email", () => {
+  it("is its owner's sign-in address", async () => {
+    const { sqlite, db } = createInMemoryDb();
+    installDo(sqlite, db);
+    sqlite
+      .prepare(
+        "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES (?, '', ?, 1, 0)",
+      )
+      .run(USER, EMAIL);
+    await createAccountForUser(ENV, db, USER, "First Co");
+    expect(await db.select({ to: accounts.notificationEmail }).from(accounts)).toEqual([
+      { to: EMAIL },
+    ]);
+  });
+});
+
 describe("concurrent account creation cannot land two active memberships", () => {
   // Both submits share one idempotency key, so the second is a re-delivery and the loser reports the winner's account.
   it("two concurrent first-connect submits yield ONE account and ONE membership", async () => {

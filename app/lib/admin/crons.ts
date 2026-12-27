@@ -58,7 +58,7 @@ function isInt(field: string, min: number, max: number): boolean {
 }
 
 /** A schedule's time of day, "03:00 UTC" style without the zone. */
-export type CronTime = { hour: number; minute: number };
+type CronTime = { hour: number; minute: number };
 
 export type CronShape =
   | { kind: "every"; minutes: number }
@@ -92,7 +92,7 @@ export function parseCronSchedule(expression: string): CronShape | null {
 }
 
 /** "03:00 UTC". */
-export function cronTimeText({ hour, minute }: CronTime): string {
+function cronTimeText({ hour, minute }: CronTime): string {
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} UTC`;
 }
 

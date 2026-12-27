@@ -195,7 +195,7 @@ export const ONE_TIME_MAX_AGE_DAYS = 7;
 /** A sequence that begins longer than this after the failure is a late one: it is shortened (recovery/schedule.ts). */
 export const LATE_START_DAYS = 7;
 
-/** The Settings > Email master switch (accounts.live_sends_enabled): off, no email reaches a merchant's customer and no card is retried. The docs and the setup checklist name it the same way. */
+/** The Settings > Email master switch (accounts.live_sends_enabled): off, no email reaches a merchant's customer and no card is retried. The docs name it the same way. */
 export const RECOVERY_SWITCH_LABEL = "Email customers and retry cards";
 /** The switch for emailing about a failed one-time payment (accounts.one_time_emails_enabled). It sits under the master switch, which still gates every send. */
 export const ONE_TIME_EMAILS_TOGGLE_LABEL = "Email customers about failed one-time payments";
@@ -249,7 +249,7 @@ export const RETENTION_DISPUTE_FILES_DAYS = 90;
 /** Max raw rows swept per table per tick. */
 export const RETENTION_SWEEP_LIMIT = 5_000;
 
-/** Trailing window the audit scans for failed/recovered invoices. */
+/** Trailing window the audit scans for failed/recovered invoices: the free audit's, and an account's until it picks another (settings/audit-settings.ts). */
 export const AUDIT_LOOKBACK_DAYS = 90;
 /** The audit's "Recoverable estimate" share: an assumption, not a measured rate; the results page says so. */
 export const AUDIT_RECOVERY_ESTIMATE_PCT = 30;

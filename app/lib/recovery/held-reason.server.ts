@@ -1,4 +1,8 @@
-import { FAILED_PAYMENT_STATUS_UNRECOVERED, FAILED_PAYMENT_STATUS_WAITING } from "~/lib/constants";
+import {
+  FAILED_PAYMENT_STATUS_ACTIVE,
+  FAILED_PAYMENT_STATUS_UNRECOVERED,
+  FAILED_PAYMENT_STATUS_WAITING,
+} from "~/lib/constants";
 import { stepResultWords } from "~/lib/recovery/payment-detail";
 import { isOneTimePayment } from "~/lib/recovery/payment-kind";
 import { NOT_STARTED_RESULTS } from "~/lib/recovery/step-state";
@@ -7,6 +11,9 @@ import { NOT_STARTED_RESULTS } from "~/lib/recovery/step-state";
 
 /** What a payment waiting its turn says (constants.ts FAILED_PAYMENT_STATUS_WAITING). */
 const WAITING_REASON = "Waiting: Foxhound is emailing this customer about another payment first";
+
+/** What an open payment says while recovery has never been on (settings/queries.server.ts readRecoverySwitch). */
+const RECOVERY_OFF_REASON = "Waiting: recovery is off";
 
 /**
  * Why a failed payment is not being chased, in the merchant's words, or null when its sequence ran (or is running).
@@ -20,7 +27,10 @@ const WAITING_REASON = "Waiting: Foxhound is emailing this customer about anothe
 export function heldReason(
   payment: { status: string; kind: string; customerEmail: string },
   steps: readonly { executedAt: unknown; result: string | null }[],
+  recoveryNeverOn: boolean,
 ): string | null {
+  if (recoveryNeverOn && payment.status === FAILED_PAYMENT_STATUS_ACTIVE)
+    return RECOVERY_OFF_REASON;
   if (payment.status === FAILED_PAYMENT_STATUS_WAITING) return WAITING_REASON;
   if (payment.status !== FAILED_PAYMENT_STATUS_UNRECOVERED) return null;
   if (steps.length === 0) {

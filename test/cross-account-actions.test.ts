@@ -36,6 +36,7 @@ const routes = {
   settingsEmail: await import("~/routes/app/settings/email"),
   settingsNotifications: await import("~/routes/app/settings/notifications"),
   settingsStripe: await import("~/routes/app/settings/stripe"),
+  setup: await import("~/routes/app/setup"),
   settingsTeam: await import("~/routes/app/settings/team"),
 };
 
@@ -274,6 +275,17 @@ const CASES: Case[] = [
     }),
     own: "writes" as const,
   })),
+  {
+    name: "start recovering",
+    action: routes.setup.action,
+    form: () => ({
+      intent: "start",
+      senderName: "Posted",
+      replyToEmail: "reply@example.com",
+      notificationEmail: "posted@example.com",
+    }),
+    own: "writes",
+  },
   {
     name: "alert create",
     action: routes.settingsNotifications.action,

@@ -76,6 +76,8 @@ export default [
   // The console is /console and each product's overview is /<product>/dashboard.
   layout("./layouts/app-shell.tsx", { id: "app-shell" }, [
     route("console", "./routes/app/dashboard.tsx"),
+    // A new account's one page: what Foxhound found, the email customers get, and the button that starts recovery.
+    route("setup", "./routes/app/setup.tsx"),
     // A link about one account, from outside the site (app/lib/nav/open-path.ts).
     route("open", "./routes/app/open.tsx"),
     ...prefix("recovery", [

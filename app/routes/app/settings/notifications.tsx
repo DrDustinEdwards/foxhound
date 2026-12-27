@@ -28,7 +28,7 @@ import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/notifications: the phone-only back link, the title and its line, one card holding the notification email, the Slack webhook URL, then four toggles (Slack notifications, Weekly digest, Payment recovered notification, Sequence complete notification), and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of the columns the digest, Slack and notice engines are gated on (the weekly digest cron mails NOBODY while `digest_enabled` is NULL-is-OFF and nothing sets it). The win-back and expiring-card toggles are on /settings/email.
 // THE NULL MAP: slack_notifications_enabled ?? false (NULL renders OFF); digest_enabled ?? false (OFF); recovery_notifications_enabled ?? true (ON); sequence_complete_notifications_enabled ?? true (ON). The digest cron selects `digest_enabled = true` and the Slack sender gates on a truthy `slack_notifications_enabled`.
-// A blank notification email box saves NULL: the payment recovered and sequence complete notices skip a NULL address as `no_recipient`, and the digest cron drops it, so the help line says what a blank box does, and the placeholder does not show the signed-in address grayed in (it would imply it gets mail). A real fallback in the senders would be a behavior change. The signed-in email is prefilled in the box, and Save stores it.
+// A blank notification email box saves NULL: the payment recovered and sequence complete notices skip a NULL address as `no_recipient`, and the digest cron drops it. So a box with nothing saved shows empty. A new account has its owner's address saved from the start (lib/auth/account.ts newAccount).
 // The Slack webhook URL is validated to `https://hooks.slack.com`, and its refusal is said beside the field.
 
 export const meta = noindexMeta("Notification Settings - Foxhound");
@@ -55,8 +55,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     .limit(1);
 
   return {
-    // A NULL address shows the signed-in email IN the box, so the first Save stores it. The box is truthful because Save writes what it shows.
-    notificationEmail: row?.notificationEmail ?? auth.email,
+    notificationEmail: row?.notificationEmail ?? "",
     // Opened for the merchant's own form only; the column holds it sealed.
     slackWebhookUrl: (await openSlackWebhook(env, row?.slackWebhookUrl ?? null)) ?? "",
     slackNotificationsEnabled: row?.slackNotificationsEnabled ?? NULL_IS_OFF,

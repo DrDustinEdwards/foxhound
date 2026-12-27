@@ -66,6 +66,8 @@ const ALL_TYPES = [
   "expiring_card_no_payment_method",
   "recovery_resend",
   "settings_test",
+  "setup_connected",
+  "setup_reminder",
   "weekly_digest",
   "recovery_notification",
   "sequence_complete",

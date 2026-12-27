@@ -80,6 +80,18 @@ export const ADMIN_EMAIL_TYPES: readonly AdminEmailType[] = [
       "What the merchant's own Send test email button sends: a sample recovery email marked PREVIEW, with the merchant's sender name and Reply-To and no unsubscribe.",
   },
   {
+    type: "setup_connected",
+    audience: "merchant",
+    description:
+      "The notice a merchant gets after connecting Stripe: what was found, and that recovery is off.",
+  },
+  {
+    type: "setup_reminder",
+    audience: "merchant",
+    description:
+      "The reminder a merchant gets 2 days after connecting while recovery has never been on; the one after 7 days adds that it is the last.",
+  },
+  {
     type: "weekly_digest",
     audience: "merchant",
     description:

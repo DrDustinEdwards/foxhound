@@ -12,7 +12,7 @@ import Stripe from "stripe";
 import { accounts, getDb, type Db } from "~/db";
 import { DISPUTE_URGENT_HOURS } from "~/lib/dashboard/console";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
-import { backfillConnection } from "~/lib/webhooks/missed-events.server";
+import { readHistory } from "~/lib/webhooks/missed-events.server";
 import { resolveConnection } from "~/lib/webhooks/lookups";
 import { submitOwnerApproval } from "~/lib/disputes/owner-approval.server";
 
@@ -175,7 +175,7 @@ async function confirm(env: Env, caller: StripeAppCaller, body: unknown, defer: 
   if (!result.ok) return refuse("link_refused", 409, result.plan.kind);
   // The answer waits for the account's last 30 days of history, so the panels are not zeros, for at most
   // BACKFILL_WAIT_MS; a longer read finishes behind it, and the link stands whatever the read did.
-  const history = backfillConnection(env, caller.stripeAccountId, caller.livemode, new Date());
+  const history = readHistory(env, caller.stripeAccountId, caller.livemode, new Date());
   defer(history);
   await withTimeout(history, BACKFILL_WAIT_MS).catch(() => {});
   return status(env, caller);

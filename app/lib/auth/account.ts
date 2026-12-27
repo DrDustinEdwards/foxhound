@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import {
   type Db,
   accountFirstCreations,
@@ -90,6 +90,16 @@ export function ownerMembership(accountId: string, userId: string, now: Date) {
   };
 }
 
+/** A new account's row. Foxhound's alerts go to its owner's sign-in address until they change it. */
+function newAccount(id: string, ownerId: string, name: string, now: Date) {
+  return {
+    id,
+    name,
+    createdAt: now,
+    notificationEmail: sql`(select ${user.email} from ${user} where ${user.id} = ${ownerId})`,
+  };
+}
+
 type CreateAccountResult =
   | { ok: true; accountId: string }
   | { ok: false; reason: "already_member" };
@@ -118,7 +128,7 @@ export async function createAccountForUser(
       // re-delivery and no-ops, so the loser's account row is never written.
       idempotencyKey: `connect:first:${userId}`,
       build: (tx) => [
-        tx.insert(accounts).values({ id: accountId, name, createdAt: now }),
+        tx.insert(accounts).values(newAccount(accountId, userId, name, now)),
         tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
         // THE DATABASE'S HALF OF THE KEY. The DO's seen set is written after D1
         // commits, so a DO that dies between the two would let a retry mint a
@@ -168,7 +178,7 @@ export async function createAdditionalAccount(
     accountId,
     idempotencyKey: `add-account:${accountId}`,
     build: (tx) => [
-      tx.insert(accounts).values({ id: accountId, name, createdAt: now }),
+      tx.insert(accounts).values(newAccount(accountId, userId, name, now)),
       tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
     ],
   });

@@ -88,6 +88,15 @@ export function buildRetryAttemptPatch(db: Db, stepId: string, patch: StepStateP
 /** Stripe's two final subscription statuses. */
 export const ENDED_SUBSCRIPTION: Stripe.Subscription.Status[] = ["canceled", "incomplete_expired"];
 
+/** The invoice bills a subscription that has ended, which Stripe leaves open. */
+export async function subscriptionHasEnded(
+  stripe: Stripe,
+  invoice: Stripe.Invoice,
+): Promise<boolean> {
+  const subscription = await invoiceSubscription(stripe, invoice);
+  return subscription !== null && ENDED_SUBSCRIPTION.includes(subscription.status);
+}
+
 /**
  * Read the invoice, then pay it on the connected account with the retry idempotency key, classifying the
  * outcome into a RetryAttempt. The read comes first because the invoice may have moved since planning:
@@ -110,10 +119,7 @@ export async function payInvoiceWithClient(
     // The backstop for every path that reaches a charge (a planned retry, a card the network updated): an invoice
     // the customer pays by hand is never charged by Foxhound, whatever card the customer has on file.
     if (current.collection_method === "send_invoice") return { handPaid: true };
-    const subscription = await invoiceSubscription(stripe, current);
-    if (subscription && ENDED_SUBSCRIPTION.includes(subscription.status)) {
-      return { subscriptionEnded: true };
-    }
+    if (await subscriptionHasEnded(stripe, current)) return { subscriptionEnded: true };
     if (await cardAttemptsUsedUp(stripe, current, ctx)) return { attemptLimit: true };
     const invoice = await stripe.invoices.pay(
       ctx.invoiceId,

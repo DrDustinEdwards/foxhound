@@ -38,6 +38,8 @@ const world = vi.hoisted(() => ({
   seen: new Set<string>(),
   pis: {} as Record<string, unknown>,
   customers: {} as Record<string, { email: string | null; name: string | null }>,
+  /** Invoices by id, with their subscription's status when they bill one. */
+  invoices: {} as Record<string, { status: string; subscription?: string }>,
   stripeDown: false,
 }));
 export const harness = world;
@@ -92,6 +94,20 @@ function paymentIntent(id: string) {
 vi.mock("~/lib/stripe/encryption", () => ({ decryptToken: async () => "sk_test_connected" }));
 vi.mock("~/lib/stripe/client", () => ({
   getConnectedStripe: () => ({
+    invoices: {
+      retrieve: async (id: string) => {
+        const invoice = harness.invoices[id];
+        if (harness.stripeDown || !invoice) throw new Error(`no such invoice ${id}`);
+        const status = invoice.subscription;
+        return {
+          id,
+          status: invoice.status,
+          parent: status ? { subscription_details: { subscription: status } } : null,
+        };
+      },
+    },
+    // A subscription's id here is its status.
+    subscriptions: { retrieve: async (status: string) => ({ id: status, status }) },
     invoicePayments: {
       list: async (params: { payment?: { payment_intent?: string } }) => {
         const invoice = fakePi(params.payment?.payment_intent ?? "").invoice;
@@ -166,6 +182,7 @@ export async function seed(account: Partial<typeof schema.accounts.$inferInsert>
   harness.db = db;
   await db.insert(schema.accounts).values({
     recoveryStartedAt: NOW,
+    liveSendsEnabled: true,
     id: ACCOUNT_ID,
     name: "One Time Co",
     createdAt: NOW,
@@ -193,4 +210,5 @@ beforeEach(() => {
   harness.stripeDown = false;
   for (const key of Object.keys(pis)) delete pis[key];
   harness.customers = {};
+  harness.invoices = {};
 });

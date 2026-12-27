@@ -188,21 +188,6 @@ export function declineRowText(row: DeclineRow): string {
   return `${row.count} · ${row.pct}%${row.recoveredPct !== null ? ` · ${row.recoveredPct}% recovered` : ""}`;
 }
 
-export interface OnboardingInput {
-  connected: boolean;
-  senderName: string | null;
-  notificationEmail: string | null;
-  onboardingCompleted: boolean;
-  liveSendsEnabled: boolean;
-}
-
-export function onboardingNeeded(o: OnboardingInput): boolean {
-  return (
-    !o.onboardingCompleted &&
-    !(o.connected && !!o.senderName && !!o.notificationEmail && o.liveSendsEnabled)
-  );
-}
-
 /** The queue's heading window, in hours, from the read model's window. */
 export function hoursFromMs(ms: number): number {
   return Math.round(ms / HOUR_MS);
@@ -241,32 +226,6 @@ export function paymentStepSummary(
  */
 export function declineLabel(category: string): string {
   return (DECLINE_CATEGORY_LABELS as Record<string, string>)[category] ?? category;
-}
-
-export interface OnboardingChecklistState {
-  needed: boolean;
-  connected: boolean;
-  senderNameSet: boolean;
-  alertAddressSet: boolean;
-  customerEmailsOn: boolean;
-}
-
-export function onboardingChecklistState(
-  profile: {
-    senderName: string | null;
-    notificationEmail: string | null;
-    onboardingCompleted: boolean;
-    liveSendsEnabled: boolean;
-  },
-  connected: boolean,
-): OnboardingChecklistState {
-  return {
-    needed: onboardingNeeded({ connected, ...profile }),
-    connected,
-    senderNameSet: !!profile.senderName,
-    alertAddressSet: !!profile.notificationEmail,
-    customerEmailsOn: profile.liveSendsEnabled,
-  };
 }
 
 export interface DeliverabilityFigures {

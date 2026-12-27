@@ -1,5 +1,5 @@
 // The recovery dashboard's panels (routes/app/recovery/index.tsx split): range
-// selector, onboarding steps, stat cards, ROI, win-back, queue and
+// selector, stat cards, ROI, win-back, queue and
 // deliverability. Presentational.
 
 import { toMs, until } from "capsomer/behavior/time";
@@ -15,10 +15,9 @@ import {
   iconTag,
   iconTrendingUp,
 } from "capsomer/react/icons";
-import { ButtonLink, routerRenderLink } from "capsomer/react/link";
+import { routerRenderLink } from "capsomer/react/link";
 import { Panel } from "capsomer/react/panel";
 import { Row } from "capsomer/react/row-list";
-import type { SetupStep } from "capsomer/react/setup-checklist";
 import { type Tone as StatusTone } from "capsomer/react/status";
 import { TabLink, TabsNav } from "capsomer/react/tabs";
 import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
@@ -33,7 +32,6 @@ import {
   atRiskPctOfMrr,
   deliverabilityFigures,
   RECOVERY_FEE_LABEL,
-  type OnboardingChecklistState,
   type RoiColumn,
 } from "~/lib/dashboard/recovery-dashboard";
 import { formatAmounts } from "~/lib/money/totals";
@@ -59,67 +57,6 @@ export function RangeSelector({ range }: { range: RecoveryRange }) {
     </TabsNav>
   );
 }
-
-/** Steps for Capsomer's setup checklist: each one Done or To do, with its one way to do it until it is done. */
-export function onboardingSteps({
-  connected,
-  senderNameSet,
-  alertAddressSet,
-  customerEmailsOn,
-}: OnboardingChecklistState): SetupStep[] {
-  return [
-    {
-      id: "connect",
-      title: "Connect Stripe",
-      detail: "Link your Stripe account so Foxhound can detect failed payments",
-      done: connected,
-      action: (
-        <ButtonLink to="/connect" variant="primary" size="sm">
-          Connect
-        </ButtonLink>
-      ),
-    },
-    {
-      id: "sender",
-      title: "Set Your Sender Name",
-      detail:
-        "Customers see this name in recovery emails. Add a reply-to address too, or their replies will not reach you.",
-      done: senderNameSet,
-      action: (
-        <ButtonLink to="/settings/email" size="sm">
-          Go to settings
-        </ButtonLink>
-      ),
-    },
-    {
-      id: "alerts",
-      title: "Set Your Notification Email",
-      detail: "Recovery and dispute alerts go here. None are sent until you save an address.",
-      done: alertAddressSet,
-      action: (
-        <ButtonLink to="/settings/notifications" size="sm">
-          Go to settings
-        </ButtonLink>
-      ),
-    },
-    {
-      id: "customer-emails",
-      title: "Turn on Recovery",
-      detail: "No customer is emailed and no card is retried until this is on",
-      done: customerEmailsOn,
-      action: (
-        <ButtonLink to="/settings/email" size="sm">
-          Go to settings
-        </ButtonLink>
-      ),
-    },
-  ];
-}
-
-export const ONBOARDING_READY = {
-  title: "You're Ready",
-  detail: "Foxhound will automatically detect and recover failed payments",
-};
 
 /** An icon, the label, the figure and an optional line under it, as a small Capsomer panel (Capsomer's stat tile is always a link or a button, and these cards lead nowhere). */
 function StatCard({

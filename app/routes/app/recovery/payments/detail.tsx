@@ -35,6 +35,7 @@ import {
   visibleActionResult,
 } from "~/lib/recovery/payment-detail";
 import { heldReason } from "~/lib/recovery/held-reason.server";
+import { readRecoverySwitch } from "~/lib/settings/queries.server";
 import { paymentStepLabel } from "~/lib/recovery/payments-list.server";
 import { lastResendableEmailStep, nextPendingStep } from "~/lib/recovery/step-state";
 import { getFailedPaymentDetail } from "~/lib/recovery/queries.server";
@@ -105,7 +106,8 @@ export async function loader({ context, params }: Route.LoaderArgs) {
           accountId,
         })}`
       : null;
-  const heldNote = heldReason(detail.failedPayment, detail.steps);
+  const { neverOn } = await readRecoverySwitch(db, accountId);
+  const heldNote = heldReason(detail.failedPayment, detail.steps, neverOn);
   return {
     ...detail,
     steps,
@@ -385,7 +387,12 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
 
       {recovery ? <OutcomePanel recovery={recovery} steps={steps} /> : null}
 
-      <RecoveryTimeline steps={steps} nowMs={nowMs} settled={failedPayment.status !== "active"} />
+      <RecoveryTimeline
+        steps={steps}
+        nowMs={nowMs}
+        settled={failedPayment.status !== "active"}
+        held={Boolean(heldNote)}
+      />
 
       {!isDemo ? (
         <div className="fh-mb-5-5">

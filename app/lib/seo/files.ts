@@ -8,6 +8,7 @@ import { SITE_ORIGIN, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 // is crawlable.
 export const DISALLOW_PATHS = [
   "/console",
+  "/setup",
   // The audit's NON-MARKETING surfaces only. Foxhound disallows the exact path.
   "/audit/dashboard",
   "/audit/connect",

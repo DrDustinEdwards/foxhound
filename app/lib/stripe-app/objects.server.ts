@@ -22,11 +22,16 @@ import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
 import { FAILED_PAYMENT_STATUS_LABELS, NOT_EMAILED_STATUS_LABEL } from "~/lib/recovery/labels";
 import { heldReason } from "~/lib/recovery/held-reason.server";
+import { readRecoverySwitch } from "~/lib/settings/queries.server";
 import { stepResultWords } from "~/lib/recovery/payment-detail";
 import { paymentKindLabel } from "~/lib/recovery/payment-kind";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import { EMAIL_COVERED, stepTookEffect, NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
-import { type DisputeState, FAILED_PAYMENT_STATUS_UNRECOVERED } from "~/lib/constants";
+import {
+  type DisputeState,
+  FAILED_PAYMENT_STATUS_UNRECOVERED,
+  FAILED_PAYMENT_STATUS_WAITING,
+} from "~/lib/constants";
 
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
 
@@ -194,7 +199,8 @@ async function recoveriesWhere(
     .orderBy(desc(failedPayments.detectedAt))
     .limit(limit);
   const ids = rows.map((r) => r.id);
-  const [steps, recovered] = await Promise.all([
+  const [{ neverOn }, steps, recovered] = await Promise.all([
+    readRecoverySwitch(db, accountId),
     listStepsForFailedPayments(db, accountId, ids),
     ids.length === 0
       ? []
@@ -217,7 +223,10 @@ async function recoveriesWhere(
     const own = steps.filter((s) => s.failedPaymentId === r.id);
     // The first recovery is the one that paid the invoice.
     const paid = recovered.find((p) => p.failedPaymentId === r.id);
-    const waiting = own
+    const held = heldReason(r, own, neverOn) !== null;
+    // Nothing is scheduled until recovery is on, so a held payment shows no step still to come.
+    const shown = held ? own.filter((s) => s.executedAt !== null || s.result !== null) : own;
+    const waiting = shown
       .filter((s) => s.executedAt === null)
       .map((s) => s.scheduledAt.getTime())
       .sort((a, b) => a - b);
@@ -230,9 +239,11 @@ async function recoveriesWhere(
       status: r.status,
       // A payment held back on purpose reads as that, not as "Failed" (held-reason.server.ts heldReason).
       statusLabel:
-        r.status === FAILED_PAYMENT_STATUS_UNRECOVERED && heldReason(r, own)
+        held && r.status === FAILED_PAYMENT_STATUS_UNRECOVERED
           ? NOT_EMAILED_STATUS_LABEL
-          : (FAILED_PAYMENT_STATUS_LABELS[r.status] ?? r.status),
+          : held
+            ? FAILED_PAYMENT_STATUS_LABELS[FAILED_PAYMENT_STATUS_WAITING]!
+            : (FAILED_PAYMENT_STATUS_LABELS[r.status] ?? r.status),
       amountCents: r.amountCents,
       currency: r.currency,
       detectedAt: r.detectedAt.toISOString(),
@@ -243,7 +254,7 @@ async function recoveriesWhere(
       recoveredCents: paid?.cents ?? null,
       recoveredAt: iso(paid?.at ?? null),
       path: openPath(accountId, `/recovery/payments/${r.id}`),
-      steps: own
+      steps: shown
         .map((s) => panelStep(s, r.status === "active"))
         .sort((a, b) => a.at.localeCompare(b.at)),
     };

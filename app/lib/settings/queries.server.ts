@@ -24,6 +24,30 @@ export interface SettingsConnection {
   disconnectedAt: Date | null;
 }
 
+/** The account's recovery switch (accounts.live_sends_enabled) as its screens read it. */
+export interface RecoverySwitch {
+  /** Off, with live Stripe connected: no customer is emailed and no card is retried. */
+  off: boolean;
+  /** Never on yet, so every failed payment waits for it (cron/due-steps.ts neverStartedCondition). */
+  neverOn: boolean;
+}
+
+export async function readRecoverySwitch(db: Db, accountId: string): Promise<RecoverySwitch> {
+  const [[account], connections] = await Promise.all([
+    db
+      .select({ on: accounts.liveSendsEnabled, startedAt: accounts.recoveryStartedAt })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .limit(1),
+    db
+      .select({ livemode: stripeConnections.livemode })
+      .from(stripeConnections)
+      .where(activeConnectionWhere(accountId)),
+  ]);
+  const off = account?.on === false && connections.some((c) => c.livemode);
+  return { off, neverOn: off && account.startedAt === null };
+}
+
 /**
  * Every Stripe connection on the account, live and disconnected, oldest first, so the route can
  * tell "never connected" from "disconnected everything" (two different empty states).
@@ -71,6 +95,11 @@ interface SenderSettingsConnection {
   updatePageUrl: string | null;
   /** The verified sending address, or null: mail then goes from Foxhound's. */
   sendFrom: string | null;
+  stripeUserId: string;
+  livemode: boolean;
+  connectedAt: Date | null;
+  /** When the account's history had all been read (webhooks/missed-events.server.ts readHistory), or null. */
+  historyReadAt: Date | null;
 }
 
 /** The account's PRIMARY live connection and its sender name, or null. */
@@ -85,6 +114,10 @@ export async function getPrimarySenderConnection(
       replyToEmail: stripeConnections.replyToEmail,
       updatePageUrl: stripeConnections.updatePageUrl,
       sendFrom: verifiedSender,
+      stripeUserId: stripeConnections.stripeUserId,
+      livemode: stripeConnections.livemode,
+      connectedAt: stripeConnections.connectedAt,
+      historyReadAt: stripeConnections.historyReadAt,
     })
     .from(stripeConnections)
     .where(activePrimaryConnectionWhere(accountId))

@@ -13,7 +13,8 @@ import { AuthFootnote } from "~/components/auth-card";
 import { AuthCard, AuthHeading } from "~/components/auth-link";
 import { getBetterAuth } from "~/lib/auth";
 import { betterAuthClient, reauthHref } from "~/lib/auth/client.client";
-import { signedInLanding } from "~/lib/auth/landing.server";
+import { SETUP_PATH } from "~/lib/nav/paths";
+import { recoveryState, signedInLanding } from "~/lib/auth/landing.server";
 import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
 import { DEFAULT_NEXT_PATH } from "~/lib/auth/next-path";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -21,13 +22,13 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import type { Route } from "./+types/passkey-offer";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /passkey, where a sign-in by emailed link, typed code, Google or Apple lands (passkeyOfferURL, app/lib/auth/sign-in-link.server.ts): it offers a passkey, so the next sign-in has no email to wait for, and goes on to `next`. site-runtime's shouldOfferPasskey decides: someone with a passkey, or who said "Not now" in the last 30 days, goes straight on, and so does a browser with no platform authenticator (canOfferPasskey). "Not now" posts here and is kept for the person, not the browser (dismissPasskeyOffer).
+// /passkey, where a sign-in by emailed link, typed code, Google or Apple lands (passkeyOfferURL, app/lib/auth/sign-in-link.server.ts): it offers a passkey, so the next sign-in has no email to wait for, and goes on to `next`. A new account is not asked until its recovery has been turned on, which lands here too (routes/app/setup.tsx). Then site-runtime's shouldOfferPasskey decides: someone with a passkey, or who said "Not now" in the last 30 days, goes straight on, and so does a browser with no platform authenticator (canOfferPasskey). "Not now" posts here and is kept for the person, not the browser (dismissPasskeyOffer).
 
 export const meta = noindexMeta("Create a passkey - Foxhound");
 
 /** The signed-in person and where they go on to; to /login when nobody is.
  *  `next` is settled here: an account not yet on Stripe goes on to /connect
- *  rather than an empty console. */
+ *  rather than an empty console, and one with recovery never on to /setup. */
 async function signedIn(request: Request, env: Env) {
   const auth = await getBetterAuth(env);
   const session = await auth.api.getSession(sessionLookup(request));
@@ -43,9 +44,12 @@ async function signedIn(request: Request, env: Env) {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { auth, session, next } = await signedIn(request, env);
+  const recovery = await recoveryState(env, session);
+  if (recovery === "never") throw redirect(next);
   const passkeys = await auth.api.listPasskeys({ headers: request.headers });
   if (!(await shouldOfferPasskey(env.DB, session.user.id, passkeys))) throw redirect(next);
-  return { next };
+  // Straight from the button that turned it on, this page is the first to say so.
+  return { next, recoveryOn: recovery === "on" && next === SETUP_PATH };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -56,7 +60,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
-  const { next } = loaderData;
+  const { next, recoveryOn } = loaderData;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigation = useNavigation();
@@ -71,8 +75,8 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
   return (
     <AuthCard>
       <AuthHeading
-        title="You Are Signed In"
-        subtitle="Add a passkey to skip the email next time."
+        title={recoveryOn ? "Recovery Is On" : "You Are Signed In"}
+        subtitle="Add a passkey to skip the sign-in email next time."
       />
       <div className="fh-auth-form">
         <Button

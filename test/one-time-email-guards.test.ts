@@ -34,7 +34,7 @@ import { FailedPaymentStatusPill } from "~/components/failed-payment-status-pill
 // Who a failed one-time payment's emails go to, and when they stop: the limits at intake (the recipient is whatever
 // the payer typed), the read of Stripe before each email, and the merchant's switch.
 
-const { holdOneTimeEmail } = await import("~/lib/cron/one-time-guard");
+const { holdUnowedEmail } = await import("~/lib/cron/email-guard");
 const { queryDueRecoverySteps, toEmailContext } = await import("~/lib/cron/due-steps");
 const { flipExhaustedSequences, runRecoveryTick } = await import("~/lib/cron/recovery-tick");
 const { executeEmailStep } = await import("~/lib/engine/execute-step");
@@ -122,6 +122,7 @@ describe("who is never emailed about a failed one-time payment", () => {
       const reason = heldReason(
         row,
         allSteps.filter((s) => s.failedPaymentId === row.id),
+        false,
       );
       const pill = renderToStaticMarkup(
         createElement(FailedPaymentStatusPill, { status: row.status, held: Boolean(reason) }),
@@ -283,23 +284,48 @@ describe("a payment waiting its turn behind another of the same customer", () =>
 describe("the check before a one-time payment email is sent", () => {
   const dueAt = new Date(NOW.getTime() + 2 * HOUR_MS);
   const dueRow = async () => (await queryDueRecoverySteps({} as Env, dueAt))[0];
-  const held = async () => holdOneTimeEmail({} as Env, await dueRow(), dueAt);
+  const held = async () => holdUnowedEmail({} as Env, await dueRow(), dueAt);
   const checkoutSession = (cancel_url: string | null) => ({
     customer_details: { email: "shopper@example.com" },
     status: "expired",
     cancel_url,
   });
 
-  it("sends while the payment is still owed, and never holds an invoice's email", async () => {
+  it("sends while the payment is still owed", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method" };
     await failed("pi_1", { receipt_email: "buyer@example.com" });
     expect(await held()).toBe(false);
-    harness.stripeDown = true;
-    for (const kind of ["invoice", "hand_paid_invoice"]) {
-      expect(await holdOneTimeEmail({} as Env, { ...(await dueRow()), kind }, dueAt)).toBe(false);
-    }
     expect((await steps(db)).every((s) => s.attemptCount === 0)).toBe(true);
+  });
+
+  it("reads an invoice too: an open one is emailed, and a void one or one whose subscription ended stops", async () => {
+    const hold = async (invoice: (typeof harness.invoices)[string], change = {}) => {
+      const db = await seed();
+      harness.invoices = { pi_1: invoice };
+      pis.pi_1 = { status: "requires_payment_method" };
+      await failed("pi_1", { receipt_email: "buyer@example.com" });
+      const row = { ...(await dueRow()), kind: "invoice", ...change };
+      const result = await holdUnowedEmail({} as Env, row, dueAt);
+      const [step] = await steps(db);
+      return { result, status: (await payments(db))[0].status, tries: step.attemptCount };
+    };
+    expect(await hold({ status: "open", subscription: "past_due" })).toEqual({
+      result: false,
+      status: "active",
+      tries: 0,
+    });
+    for (const gone of [{ status: "void" }, { status: "open", subscription: "canceled" }]) {
+      expect(await hold(gone)).toEqual({ result: true, status: "cancelled", tries: 0 });
+    }
+    // Paid, and its event has yet to say who recovered it: the email waits, and the payment stays open for the event.
+    expect(await hold({ status: "paid" })).toEqual({ result: true, status: "active", tries: 1 });
+    // With the switch off nothing would be sent, so nothing is read or held.
+    expect(await hold({ status: "void" }, { liveSendsEnabled: false })).toEqual({
+      result: false,
+      status: "active",
+      tries: 0,
+    });
   });
 
   it("records the recovery when the payment has succeeded and its event never arrived", async () => {
@@ -374,7 +400,7 @@ describe("the check before a one-time payment email is sent", () => {
     for (const status of ["processing", "requires_capture"]) {
       pis.pi_1.status = status;
       const row = await dueRow();
-      expect(await holdOneTimeEmail({} as Env, row, dueAt), status).toBe(true);
+      expect(await holdUnowedEmail({} as Env, row, dueAt), status).toBe(true);
       // Not due again until the backoff has passed.
       expect(await dueRow()).toBeUndefined();
       await makeDue();
@@ -438,7 +464,8 @@ describe("the check before a one-time payment email is sent", () => {
     // Due later than every held step, so the tick's oldest-first hundred never reaches it while they stay due.
     await db.insert(schema.failedPayments).values(payment(999, "invoice"));
     await db.insert(schema.recoverySteps).values(step(999, new Date(NOW.getTime() + 2 * HOUR_MS)));
-    harness.stripeDown = true;
+    // Stripe answers for the invoice alone: none of the hundred can be read.
+    harness.invoices = { pi_held_999: { status: "open" } };
     const runEmail = vi.fn(async () => ({}));
     const tick = () =>
       runRecoveryTick({} as Env, {
