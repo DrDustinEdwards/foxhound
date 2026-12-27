@@ -1,6 +1,6 @@
 // Test helpers: a stand-in for Foxhound's backend, answering each /api/stripe-app/* path in turn.
 
-import { getMockContextProps } from "@stripe/ui-extension-sdk/testing";
+import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Button, SignInView } from "@stripe/ui-extension-sdk/ui";
 
 // Stripe's SDK types its testing matchers on jest.Matchers; vitest's expect gets them here.
@@ -27,6 +27,24 @@ export function mockBackend(replies: Record<string, Reply[]>) {
   }) as typeof fetch;
   return calls;
 }
+
+/** Render a view against the queued replies, once its round trips are done. */
+export async function shown(
+  element: Parameters<typeof render>[0],
+  replies: Parameters<typeof mockBackend>[0],
+) {
+  const calls = mockBackend(replies);
+  const rendered = render(element);
+  await settle(rendered.update);
+  return { ...rendered, calls };
+}
+
+/** An American's Dashboard open on one object. */
+export const onObject = (id: string, object: string) =>
+  getMockContextProps({
+    environment: { objectContext: { id, object } },
+    userContext: { locale: "en-US" },
+  });
 
 export const unlinked = (pendingEmail: string | null = null, livemode = true) => ({
   linked: false,

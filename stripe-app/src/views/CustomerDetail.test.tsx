@@ -1,24 +1,21 @@
-import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { ContextView, Link } from "@stripe/ui-extension-sdk/ui";
 
-import { dispute, linked, mockBackend, recovery, settle } from "../test-helpers";
+import { shown, onObject, dispute, linked, recovery } from "../test-helpers";
 import CustomerDetail from "./CustomerDetail";
 
-const props = getMockContextProps({
-  environment: { objectContext: { id: "cus_1", object: "customer" } },
-  userContext: { locale: "en-US" },
-});
+const props = onObject("cus_1", "customer");
 
-async function shown(body: unknown) {
-  const calls = mockBackend({ status: [{ body: linked }], customer: [{ body }] });
-  const { wrapper, update } = render(<CustomerDetail {...props} />);
-  await settle(update);
-  return { view: wrapper.find(ContextView)!, calls, wrapper };
+async function panel(body: unknown) {
+  const view = await shown(<CustomerDetail {...props} />, {
+    status: [{ body: linked }],
+    customer: [{ body }],
+  });
+  return { ...view, view: view.wrapper.find(ContextView)! };
 }
 
 describe("the customer panel", () => {
   it("lists this customer's failed payments and disputes, each with its way into Foxhound", async () => {
-    const { view, calls, wrapper } = await shown({ recoveries: [recovery], disputes: [dispute] });
+    const { view, calls, wrapper } = await panel({ recoveries: [recovery], disputes: [dispute] });
     expect(calls[1]).toMatchObject({ path: "customer", body: { object_id: "cus_1" } });
     expect(view).toContainText("$25.00 failed on Nov 20, 2026: Active");
     expect(view).toContainText("$99.00 disputed (product not received): Pending review");
@@ -30,9 +27,9 @@ describe("the customer panel", () => {
   });
 
   it("says none when there is nothing, and leaves out a deadline a dispute does not have", async () => {
-    const empty = await shown({ recoveries: [], disputes: [] });
+    const empty = await panel({ recoveries: [], disputes: [] });
     expect(empty.view).toContainText("None.");
-    const noDeadline = await shown({
+    const noDeadline = await panel({
       recoveries: [],
       disputes: [{ ...dispute, evidenceDeadline: null }],
     });

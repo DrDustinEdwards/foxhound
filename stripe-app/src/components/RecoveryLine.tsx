@@ -38,7 +38,6 @@ export function RecoveryLine({
   );
 }
 
-/** One line per step in date order. */
 function StepList({ steps }: { steps: PanelStep[] }) {
   if (steps.length === 0) return null;
   return (

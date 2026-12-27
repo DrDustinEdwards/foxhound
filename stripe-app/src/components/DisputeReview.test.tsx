@@ -1,35 +1,30 @@
 import { createOAuthState } from "@stripe/ui-extension-sdk/oauth";
-import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Banner, FocusView, Spinner } from "@stripe/ui-extension-sdk/ui";
 
 import PaymentDetail from "../views/PaymentDetail";
 import {
+  shown,
+  onObject,
   APPROVE_URL,
   bannerWords,
   button,
   dispute,
   linked,
-  mockBackend,
   review,
   settle,
   type Reply,
 } from "../test-helpers";
 
-const props = getMockContextProps({
-  environment: { objectContext: { id: "pi_1", object: "payment_intent" } },
-  userContext: { locale: "en-US" },
-});
+const props = onObject("pi_1", "payment_intent");
 
 /** The payment panel with one dispute, its response opened for review. */
 async function opened(reviewed: unknown, more: Record<string, Reply[]> = {}) {
-  const calls = mockBackend({
+  const { wrapper, update, calls } = await shown(<PaymentDetail {...props} />, {
     status: [{ body: linked }],
     payment: [{ body: { disputes: [dispute] } }],
     dispute: [{ body: reviewed }],
     ...more,
   });
-  const { wrapper, update } = render(<PaymentDetail {...props} />);
-  await settle(update);
   expect(wrapper.find(FocusView)!.props.shown).toBe(false);
   button(wrapper, "Review response")!.trigger("onPress");
   await settle(update);
@@ -65,9 +60,12 @@ describe("reviewing a dispute response in Stripe", () => {
     expect(calls[3]).toMatchObject({ body: { dispute_id: "d_1", evidence_hash: "h_1" } });
     expect(drawer()).toContainText("Submitted");
     expect(button(wrapper, "Approve and submit")).toBeNull();
+    // Nothing left to approve, so no way to confirm as an owner either.
+    expect(drawer()).not.toContainText("confirm once");
     // The line in the panel says so too, without a reload.
     drawer().props.setShown!(false);
     await settle(update);
+    expect(drawer().props.shown).toBe(false);
     expect(wrapper).toContainText("$99.00 disputed (product not received): Submitted");
   });
 
@@ -125,13 +123,5 @@ describe("reviewing a dispute response in Stripe", () => {
     const { wrapper } = await opened({ ...review, canApprove: false });
     expect(button(wrapper, "Confirm")).toBeNull();
     expect(wrapper.find(Spinner)).not.toBeNull();
-  });
-
-  it("closes when the drawer asks to", async () => {
-    const { update, drawer } = await opened({ ...review, approvable: false, canApprove: false });
-    expect(drawer()).not.toContainText("confirm once");
-    drawer().props.setShown!(false);
-    await settle(update);
-    expect(drawer().props.shown).toBe(false);
   });
 });

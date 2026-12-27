@@ -83,8 +83,9 @@ interface Props {
 
 /** Linking, in the app, on Stripe's sign-in view (docs.stripe.com/stripe-apps/patterns/sign-in): sign in to Foxhound
  *  or sign up, which lands on Connect for this place, and approve the app on Stripe there, which links it. An install
- *  that did not start on Connect only records a request, confirmed here after seeing whose sign-in asked. Confirm opens foxhoundapp.com, where that sign-in approves, and
- *  the Dashboard brings the answer back: it is what makes the person confirming the person who asked. */
+ *  that did not start on Connect only records a request, confirmed here after seeing whose sign-in asked. Confirm
+ *  opens foxhoundapp.com, where that sign-in approves, and the Dashboard brings the answer back, so the person
+ *  confirming is the person who asked. */
 export function LinkSignIn({ context, status, link }: Props) {
   const { check, checking, checkedEmpty, approveUrl, confirming, confirmError } = link;
   const place = placeOf(context);
