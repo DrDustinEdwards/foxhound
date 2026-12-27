@@ -11,8 +11,7 @@ export const blanksIn = (letter: string): number => letter.match(BLANK)?.length 
 
 /** The optional first page of the PDF. */
 export function Letter({ open }: { open: Case }) {
-  /** Otherwise the saved letter, which another window may have changed. */
-
+  /** What the merchant is typing. Otherwise the saved letter, which another window may have changed. */
   const [typing, setTyping] = useState<string>();
   const text = typing ?? open.letter;
   const area = useRef<HTMLTextAreaElement>(null);

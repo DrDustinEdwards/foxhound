@@ -219,7 +219,6 @@ export const BULK_ACTION_CONCURRENCY = 5;
 /** Here because the registry imports the tick. */
 export const RECOVERY_TICK_CRON_NAME = "recovery-tick";
 /** Older raw rows are swept; ai_calls is aggregated monthly first. */
-/** The database trigger refuses to delete a row younger than 30 days. */
 export const RETENTION_ENGAGEMENT_DAYS = 180;
 export const RETENTION_EMAIL_SENDS_DAYS = 180;
 export const RETENTION_WEBHOOK_EVENTS_DAYS = 90;

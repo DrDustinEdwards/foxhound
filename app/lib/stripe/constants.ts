@@ -19,5 +19,4 @@ export const STRIPE_OAUTH_STATE_TTL_SECONDS = 600;
 // __Secure-, not __Host-: __Host- requires Path=/, and Path=/audit keeps the token off every other request.
 export const AUDIT_TOKEN_COOKIE = "__Secure-audit_access_token";
 /** Also the delay before Foxhound revokes the audit's Stripe grant, unless an account holds it live. */
-
 export const AUDIT_TOKEN_TTL_SECONDS = 300;

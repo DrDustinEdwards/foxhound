@@ -153,8 +153,7 @@ function refused(reason: RefundRefusal, detail?: string): RefundWarningResult {
 }
 
 /**
- * Refund the charge behind one warning. Never throws for an expected refusal; a
- * Never throws for an expected refusal; a database failure after Stripe refunded says so.
+ * Refund the charge behind one warning. Never throws for an expected refusal; a database failure after Stripe refunded says so.
  */
 export async function refundEarlyFraudWarning(
   env: Env,

@@ -274,9 +274,7 @@ export function outcomeNotice(input: OutcomeNoticeInput): NoticeMail {
     };
   }
 
-  // A fee nobody will invoice is never announced: an exempt account, or a win
   // A fee nobody will invoice (exempt, or unpriced) is never announced.
-  // without a fee sentence rather than a number that is not owed.
   const body = [`${amount} stays in your account. Reason: ${reason}.`];
   if (input.feeCents != null) {
     const fee = formatMoney(input.feeCents, input.feeCurrency);
