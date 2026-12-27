@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Foxhound",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Capture evidence for Stripe disputes and chargebacks, write the cover letter, and look up Stripe decline codes.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "alarms", "sidePanel"],
