@@ -72,7 +72,6 @@ export function buildRecoverySeed(
   const recoveredPayments: RecoveredPaymentInsert[] = [];
   let idSeq = 0;
 
-  // Scripted failures, placed exactly per their event list.
   for (const c of customers) {
     if (!c.scripted) continue;
     for (const ev of c.scripted.failedPaymentEvents) {

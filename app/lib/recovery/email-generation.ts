@@ -16,8 +16,8 @@ import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { failureDate, HAND_PAID_COPY, ONE_TIME_COPY } from "./email-template";
 import { strayContent, voiceSampleLines } from "./voice-samples";
 
-// AI dunning copy in the MERCHANT's brand voice, with no AI tells and no em dashes. The Claude call (`generateDunningEmail`) is inert until ANTHROPIC_API_KEY is set; the rest is pure.
-// Cache order (SCHEMA.md recovery_steps): custom_body wins over cached AI, cached AI before generating. The subject always comes from cache-or-generation.
+// AI dunning copy in the MERCHANT's brand voice, with no AI tells and no em dashes. `generateDunningEmail` throws without ANTHROPIC_API_KEY.
+// Cache order: custom_body wins over cached AI, cached AI before generating. The subject always comes from cache or generation.
 
 // Em/en dash is the clearest AI tell: replace with a comma.
 const DASH_PATTERN = /\s*[\u2014\u2013]\s*/g;
@@ -269,10 +269,7 @@ export interface MerchantBrandVoice {
   voiceSamples?: readonly string[] | null;
 }
 
-/**
- * Reads the three merchant-context columns. `mrrCents` of 0 is falsy on both sides, so a merchant
- * reporting zero MRR contributes no part.
- */
+/** A merchant reporting zero MRR contributes no MRR part. */
 function merchantContextLine(merchant: MerchantBrandVoice): string | null {
   const parts: string[] = [];
   if (merchant.industry) parts.push(`${merchant.industry} business`);
@@ -297,7 +294,6 @@ export function resolveBrandVoice(merchant: MerchantBrandVoice, declineCategory:
   return categoryVoice && categoryVoice.length > 0 ? categoryVoice : fallback;
 }
 
-/** Separated so the six-against-four mapping is one readable place. */
 function categoryVoiceFor(
   merchant: MerchantBrandVoice,
   declineCategory: string,

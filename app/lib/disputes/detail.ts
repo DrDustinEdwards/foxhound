@@ -24,7 +24,6 @@ export const SHIPPING_FIELDS = [
 
 export const SHIPPING_CARRIERS = ["UPS", "FedEx", "USPS", "DHL", "Other"] as const;
 
-/** Accept's confirmation line (DisputeActionBar.tsx), with Foxhound's name. */
 export const ACCEPT_CONFIRM_LINE = "Accept this dispute? You won't be charged a Foxhound fee.";
 /** Shown in Accept's place while an approval stands. */
 export const ACCEPT_UNAVAILABLE_APPROVED_LINE =
@@ -115,10 +114,6 @@ export function splitEvidence(
   return { structured, narrative, customerIp, shipping };
 }
 
-/**
- * The fee terms on the approve card, read from the billing constants rather
- * than typed.
- */
 export function disputeFeeTerms(): string {
   return `${DISPUTE_FEE_PERCENT}% of the disputed amount, capped at ${DISPUTE_FEE_CAP_LABEL}`;
 }

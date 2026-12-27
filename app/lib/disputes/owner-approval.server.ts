@@ -33,7 +33,7 @@ export async function submitOwnerApproval(
   /** hashEvidence of what the approver was shown. Version 1.2.7 of the Stripe App sends none. */
   shown: string | null,
 ): Promise<OwnerApprovalResult> {
-  // Re-checked against a fresh read, never a page's own state: the schema enforces the gate (dispute_approvals is unique per dispute); this check just fails fast with a readable message.
+  // Against a fresh read, never a page's state. The unique dispute_approvals row is the real gate; this fails fast with a readable message.
   if (!canApproveDispute(detail.dispute.state as DisputeState)) {
     return {
       ok: false,
@@ -74,7 +74,7 @@ export async function submitOwnerApproval(
       ? { ok: false, error: result.message, status: 400 }
       : { ok: true };
   } catch (err) {
-    // The throw can come before the Stripe call (the pending record, the token) or after it (the confirmation write). In the second case Stripe holds the submission while submitted_at did not land; the pending approval record still exists, so billing safely under-counts until reconciled, never over-bills. Neither caller can know which, so it says so. The whole error goes to the log and to Sentry.
+    // The throw can come before or after the Stripe call, so the message says to check Stripe. If Stripe took it, the pending approval stands and billing under-counts until reconciled, never over-bills.
     logEvent(
       "dispute_submit_failed",
       { dispute_id: detail.dispute.id, error: err },

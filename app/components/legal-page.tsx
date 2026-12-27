@@ -6,7 +6,7 @@ import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 // Capsomer's tokens and amber family, imported so these pages are whole under any layout.
 import "~/site-header.css";
 
-/** A 720px column in Capsomer's amber family with Foxhound's neutrals (.fh-legal in marketing.css). The layout owns the one main landmark. */
+/** The legal pages' column (.fh-legal in marketing-looks.css). The layout owns the one main landmark. */
 export function LegalBody({ children }: { children: ReactNode }) {
   return (
     <div className="fh-mk-body fh-legal fh-cap" data-cap-site="foxhound" data-family="amber">
@@ -15,7 +15,7 @@ export function LegalBody({ children }: { children: ReactNode }) {
   );
 }
 
-/** The one-paragraph description of the product that both legal pages carry: silent retry first, the email sequence's real length, and dispute responses that go to Stripe only on a person's approval or the merchant's own opt-in auto-submit. The numbers are the engine's constants. */
+/** The product description the legal pages carry. Its sequence length and auto-submit hours are the engine's constants. */
 export function LegalServiceDescription() {
   return (
     <>

@@ -6,8 +6,7 @@ import {
 import { applyNetworkAdvice, classifyDecline, pickDeclineCode } from "~/lib/recovery/decline";
 import { isEmailStep } from "~/lib/recovery/schedule";
 
-// The recovery_steps send-attempt state machine (SCHEMA.md: attempt_count, last_attempt_error,
-// next_retry_at folded into the design).
+// The recovery_steps send-attempt state machine.
 
 const MIN_MS = 60_000;
 
@@ -59,7 +58,6 @@ export function afterTransientFailureWith(
   };
 }
 
-/** Next state after a TRANSIENT send failure (retryable). */
 export function afterTransientFailure(
   attemptCount: number,
   error: string,

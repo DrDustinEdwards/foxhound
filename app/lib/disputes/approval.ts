@@ -2,9 +2,8 @@ import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import type { DisputeState } from "~/lib/constants";
 import type { DisputeSubmissionResult, DisputeSubmitter } from "~/lib/disputes/submission";
 
-// The dispute approve-and-submit flow: the approval record (Phase A), the Stripe submission (Phase B),
-// then the submitted marker billing keys off (Phase C). A win Foxhound never submitted has no
-// submitted_at and is never billed. Client-safe; the SQL builders are approval.server.ts.
+// Dispute approve-and-submit rules. A win Foxhound never submitted has no submitted_at and is never billed.
+// Client-safe; the SQL builders are approval.server.ts.
 
 /** The states a dispute can no longer be approved from: no re-approval, no reopen. */
 export const SUBMITTED_OR_RESOLVED: readonly DisputeState[] = [
@@ -19,14 +18,8 @@ export function canApproveDispute(state: DisputeState): boolean {
 }
 
 /**
- * SHA-256 hex of the evidence fields at the moment of approval, canonicalized
- * by field name so the hash does not depend on read/render order. Proves
- * exactly which version of the evidence was approved.
- *
- * The order is by code unit, not localeCompare, so the same fields hash the
- * same on every runtime and locale; the canonical text is JSON of [name, value]
- * pairs, so a value holding "=" or a newline cannot make two different field
- * sets read as one.
+ * SHA-256 hex of the evidence fields, proving which version was approved. Sorted by code unit, not localeCompare,
+ * so it is the same on every runtime and locale; JSON pairs, so no value can make two field sets read as one.
  */
 export async function hashEvidence(
   fields: { fieldName: string; fieldValue: string }[],
@@ -62,11 +55,7 @@ export interface ApproveAndSubmitDeps {
   submit: () => Promise<DisputeSubmissionResult>;
   /** Drop the pending record after a certain refusal, so the merchant can fix the evidence and approve again. */
   releaseApproval: () => Promise<void>;
-  /**
-   * Phase C: confirm the submission (buildSubmissionConfirmationBatch: advance
-   * state to submitted + set submitted_at). Reached ONLY after Stripe accepted.
-   * A throw here is a post-submit DB failure and propagates to the caller.
-   */
+  /** Phase C: mark it submitted. Reached ONLY after Stripe accepted; a throw here propagates to the caller. */
   confirmSubmission: () => Promise<void>;
 }
 

@@ -45,8 +45,8 @@ import { noindexMeta } from "~/lib/seo/noindex";
 import type { Route } from "./+types/results";
 import "~/audit-tool.css";
 
-// The live run. THE ENGINE RUNS AT RENDER: the loader calls `runAudit` on EVERY load from the OAuth cookie, never reading back a stored row, so a reload inside the cookie's five minutes re-runs five Stripe reads and one AI call. Treating `audit_runs` as a cache would change behavior; the shareable-by-id page is the only reader of a stored run. The stored row is keyed on the grant, so those reloads file one run, not one each.
-// AN ANONYMOUS RUN LEAVES BEHIND NOTHING: no account, no membership, no connection row, no outcome, no billing line; its only anonymous write is an AI-cost row with a null account id. This route creates no billable path (PRICING rev 3 keeps the audit free).
+// THE ENGINE RUNS AT RENDER: every load re-runs the audit from the OAuth cookie, never reading back a stored run. The stored row is keyed on the grant, so reloads file one run.
+// AN ANONYMOUS RUN LEAVES BEHIND NOTHING: no account, no membership, no connection row, no outcome, no billing line; its only anonymous write is an AI-cost row with a null account id. This route creates no billable path: the audit is free.
 // PERSISTENCE NEEDS ONE CHECK: a run is stored only when a signed-in account resolves AND the audited Stripe account is live on the caller's ACTIVE account, so a merchant auditing somebody else's Stripe account never files that account's MRR, disputes and failed invoices into their own history; the page says plainly when it did not store.
 
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
@@ -68,7 +68,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (!grant || !queryAccountId) {
     throw redirect("/audit/connect?error=session_expired");
   }
-  // THE ACCOUNT IS THE ONE STRIPE NAMED, NEVER THE QUERY'S. The visitor can edit `?account=`, while the token reads whichever account granted it; editing the id would file one account's numbers under another's id in the caller's history. The query is checked against the sealed id. A mismatch is refused like a stale link, naming no account and no holder.
+  // THE ACCOUNT IS THE ONE STRIPE NAMED, NEVER THE QUERY'S: an edited `?account=` would file one account's numbers under another's id. A mismatch is refused like a stale link, naming no account.
   if (queryAccountId !== grant.stripeAccountId) {
     throw redirect("/audit/connect?error=invalid_state");
   }
@@ -97,7 +97,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   let notSaved: NotSavedReason | null = "anonymous";
 
   if (membership) {
-    // Is the audited Stripe account the one this account actually holds? Asked through the SAME predicate both connect branches use, with the caller's held set narrowed to the active account, so "held by caller" means "live on the account this run would be filed under".
+    // The SAME predicate both connect branches use, narrowed to the active account: "held by caller" means live on the account this run would be filed under.
     const attachment = await findLiveAttachment(db, stripeAccountId, [membership.accountId]);
     if (attachment.status === "held_by_caller") {
       await saveAuditRun(env, result, {
@@ -150,7 +150,6 @@ function WhatsNext({
     );
   }
 
-  // Signed out: the way on is /signup, the page's one button.
   return (
     <div className="cap-stack" data-gap="4">
       <h2 className="fh-section fh-semibold fh-text">
@@ -218,7 +217,7 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
   const { run, notSaved, signedIn } = loaderData;
   const ctaState: CtaState = signedIn ? "active" : "unauthenticated";
 
-  // Capsomer's page class sets the width and gutters; the text stays Foxhound's 16px (--fs-page, app.css). The page sits under the marketing shell, which is not a Capsomer family, so it names the amber family itself, as the legal pages do.
+  // The marketing shell is not a Capsomer family, so the page names the amber family itself.
   return (
     <div className="fh-results-block fh-cap cap-page" data-cap-site="foxhound" data-family="amber">
       <div className="fh-mb-6">

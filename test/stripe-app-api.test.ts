@@ -6,6 +6,7 @@ import Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // The Stripe App's backend answers only a call Stripe signed for the installing account's user, and says
 // whether that account, in that mode, is linked to a Foxhound account.
@@ -100,18 +101,34 @@ async function ask(path: string, extra: object, fields = caller) {
   return stripeAppReply(post(json, signature, url), env, url);
 }
 
+let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
+let db: ReturnType<typeof createInMemoryDb>["db"];
+const AT = new Date("2026-11-30T00:00:00.000Z");
+
 async function seed() {
-  const { db } = createInMemoryDb();
+  ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
   harness.approvals = [];
   harness.approval = { ok: true };
-  const at = new Date("2026-11-30T00:00:00.000Z");
-  await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme", createdAt: at });
+  addAccount(sqlite, { id: "acc_1" });
   await db.insert(schema.stripeConnections).values({
     id: "conn_1",
     accountId: "acc_1",
     stripeUserId: "acct_m",
-    createdAt: at,
+    createdAt: AT,
+  });
+}
+
+/** The person u_1, who owns the account. */
+async function seedOwner() {
+  await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
+  await db.insert(schema.accountMembers).values({
+    id: "m_1",
+    accountId: "acc_1",
+    userId: "u_1",
+    role: "owner",
+    status: "active",
+    createdAt: AT,
   });
 }
 
@@ -189,9 +206,7 @@ describe("/api/stripe-app/*", () => {
       );
     expect((await confirm("anything")).status).toBe(409);
 
-    await (harness.db as ReturnType<typeof createInMemoryDb>["db"])
-      .insert(user)
-      .values({ id: "u_1", name: "D", email: "d@example.com" });
+    await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
     await requestLink(
       env,
       "u_1",
@@ -243,27 +258,19 @@ describe("/api/stripe-app/*", () => {
 
   it("gives a linked account the console's headline figures, and refuses an unlinked one", async () => {
     await seed();
-    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
-    const payment = (id: string, amountCents: number, currency: string, status: string) => ({
-      id,
-      accountId: "acc_1",
-      stripeEventId: `evt_${id}`,
-      stripeInvoiceId: `in_${id}`,
-      stripeCustomerId: `cus_${id}`,
-      customerEmail: `${id}@example.com`,
-      amountCents,
-      currency,
-      declineCategory: "soft",
-      status,
-      detectedAt: new Date(),
-      isRenewalNoise: false,
-    });
-    await db
-      .insert(schema.failedPayments)
-      .values([
-        payment("fp_a", 4_200, "usd", "active"),
-        payment("fp_r", 1_000, "eur", "recovered"),
-      ]);
+    for (const [id, amountCents, currency, status] of [
+      ["fp_a", 4_200, "usd", "active"],
+      ["fp_r", 1_000, "eur", "recovered"],
+    ] as const) {
+      addFailedPayment(sqlite, {
+        id,
+        accountId: "acc_1",
+        amountCents,
+        currency,
+        status,
+        detectedAt: new Date(),
+      });
+    }
     await db.insert(schema.recoveredPayments).values({
       id: "rp_1",
       accountId: "acc_1",
@@ -274,12 +281,7 @@ describe("/api/stripe-app/*", () => {
       recoveryMethod: "retry",
       attributionKind: "foxhound_retry",
     });
-    const SUMMARY = "/api/stripe-app/summary";
-    const res = await stripeAppReply(
-      post(body, await signed(caller, SECRET, "summary"), SUMMARY),
-      env,
-      SUMMARY,
-    );
+    const res = await ask("summary", {});
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await res.json()).toEqual({
@@ -297,12 +299,7 @@ describe("/api/stripe-app/*", () => {
     await db.update(schema.accounts).set({ liveSendsEnabled: true });
     expect(await (await ask("summary", {})).json()).toMatchObject({ recoveryOff: false });
 
-    const test = { ...caller, livemode: false };
-    const unlinked = await stripeAppReply(
-      post({ ...body, livemode: false }, await signed(test, SECRET, "summary"), SUMMARY),
-      env,
-      SUMMARY,
-    );
+    const unlinked = await ask("summary", {}, { ...caller, livemode: false });
     expect(unlinked.status).toBe(409);
     expect(await unlinked.json()).toEqual({ error: "not_linked" });
   });
@@ -344,17 +341,7 @@ describe("/api/stripe-app/*", () => {
 describe("reviewing and approving a dispute in Stripe", () => {
   async function seedDispute(linkedAs: string | null) {
     await seed();
-    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
-    const at = new Date("2026-11-30T00:00:00.000Z");
-    await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
-    await db.insert(schema.accountMembers).values({
-      id: "m_1",
-      accountId: "acc_1",
-      userId: "u_1",
-      role: "owner",
-      status: "active",
-      createdAt: at,
-    });
+    await seedOwner();
     if (linkedAs) {
       await db.insert(schema.stripeAppUsers).values({
         id: "sau_1",
@@ -363,7 +350,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
         stripeAccountId: "acct_m",
         livemode: true,
         userId: "u_1",
-        createdAt: at,
+        createdAt: AT,
       });
     }
     await db.insert(schema.disputes).values({
@@ -376,7 +363,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
       reason: "fraudulent",
       status: "needs_response",
       state: "pending_review",
-      createdAt: at,
+      createdAt: AT,
     });
     const evidence = (id: string, fieldName: string, fieldValue: string) => ({
       id,
@@ -384,7 +371,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
       accountId: "acc_1",
       fieldName,
       fieldValue,
-      createdAt: at,
+      createdAt: AT,
     });
     await db
       .insert(schema.disputeEvidence)
@@ -459,7 +446,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
     const install = { stripeAccountId: "acct_m", livemode: true };
     const verifier = "v".repeat(43);
     const at = new Date();
-    await (harness.db as ReturnType<typeof createInMemoryDb>["db"]).insert(session).values({
+    await db.insert(session).values({
       id: "s_1",
       userId: "u_1",
       token: "t_1",
@@ -479,9 +466,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
   it("refuses a malformed id, another account's dispute, and an unlinked account", async () => {
     await seedDispute("usr_1");
     // A dispute that exists, on a different Foxhound account, so a lookup that dropped the account filter would find it.
-    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
-    const at = new Date("2026-11-30T00:00:00.000Z");
-    await db.insert(schema.accounts).values({ id: "acc_2", name: "Other", createdAt: at });
+    addAccount(sqlite, { id: "acc_2" });
     await db.insert(schema.disputes).values({
       id: "d_other",
       accountId: "acc_2",
@@ -492,22 +477,13 @@ describe("reviewing and approving a dispute in Stripe", () => {
       reason: "fraudulent",
       status: "needs_response",
       state: "pending_review",
-      createdAt: at,
+      createdAt: AT,
     });
     expect((await ask("dispute", { dispute_id: "../x" })).status).toBe(400);
     expect((await ask("approve", {})).status).toBe(400);
     expect((await ask("dispute", { dispute_id: "d_other" })).status).toBe(404);
     expect((await ask("approve", { dispute_id: "d_other" })).status).toBe(404);
-    const unlinked = { ...caller, livemode: false };
-    const res = await stripeAppReply(
-      post(
-        { ...body, livemode: false, dispute_id: "d_1" },
-        await signed(unlinked, SECRET, "dispute", "d_1"),
-        "/api/stripe-app/dispute",
-      ),
-      env,
-      "/api/stripe-app/dispute",
-    );
+    const res = await ask("dispute", { dispute_id: "d_1" }, { ...caller, livemode: false });
     expect(res.status).toBe(409);
     expect(harness.approvals).toEqual([]);
   });
@@ -520,21 +496,12 @@ describe("two Stripe connections on one Foxhound account", () => {
 
   async function seedTwo() {
     await seed();
-    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    await seedOwner();
     const at = new Date();
     await db.insert(schema.stripeConnections).values({
       id: "conn_2",
       accountId: "acc_1",
       stripeUserId: "acct_b",
-      createdAt: at,
-    });
-    await db.insert(user).values({ id: "u_1", name: "D", email: "d@example.com" });
-    await db.insert(schema.accountMembers).values({
-      id: "m_1",
-      accountId: "acc_1",
-      userId: "u_1",
-      role: "owner",
-      status: "active",
       createdAt: at,
     });
     // The same person owns the account and confirmed both installs, so only the connection tells the rows apart.
@@ -549,29 +516,22 @@ describe("two Stripe connections on one Foxhound account", () => {
         createdAt: at,
       })),
     );
-    const payment = (id: string, stripeConnectionId: string | null, amountCents: number) => ({
-      id,
-      accountId: "acc_1",
-      stripeConnectionId,
-      stripeEventId: `evt_${id}`,
-      stripeInvoiceId: `in_${id}`,
-      stripeCustomerId: "cus_shared",
-      customerEmail: "c@example.com",
-      amountCents,
-      currency: "usd",
-      declineCategory: "soft",
-      status: id === "fp_2_paid" ? "recovered" : "active",
-      detectedAt: at,
-      isRenewalNoise: false,
-    });
-    await db
-      .insert(schema.failedPayments)
-      .values([
-        payment("fp_1", "conn_1", 4_200),
-        payment("fp_2", "conn_2", 9_900),
-        payment("fp_2_paid", "conn_2", 700),
-        payment("fp_none", null, 100),
-      ]);
+    for (const [id, stripeConnectionId, amountCents] of [
+      ["fp_1", "conn_1", 4_200],
+      ["fp_2", "conn_2", 9_900],
+      ["fp_2_paid", "conn_2", 700],
+      ["fp_none", null, 100],
+    ] as const) {
+      addFailedPayment(sqlite, {
+        id,
+        accountId: "acc_1",
+        stripeConnectionId,
+        stripeCustomerId: "cus_shared",
+        amountCents,
+        status: id === "fp_2_paid" ? "recovered" : "active",
+        detectedAt: at,
+      });
+    }
     await db.insert(schema.recoveredPayments).values({
       id: "rp_2",
       accountId: "acc_1",

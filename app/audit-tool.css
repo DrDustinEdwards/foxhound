@@ -31,7 +31,6 @@
       font-size: var(--title-3);
     }
   }
-  /* The decline rows hang from their total on a rule. */
   .fh-results-block .fh-auditsec-block-8 {
     margin-top: 0;
     border-inline-start: var(--line-w) solid var(--line);

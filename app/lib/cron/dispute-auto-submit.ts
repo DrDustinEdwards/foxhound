@@ -66,7 +66,6 @@ export interface DisputeAutoSubmitRun {
   failed: number;
 }
 
-/** Disputes due an automatic submission at `now`, soonest deadline first. */
 async function dueForAutoSubmit(env: Env, now: Date) {
   const db = getDb(env);
   return db

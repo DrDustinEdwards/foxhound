@@ -1,12 +1,13 @@
-import type Database from "better-sqlite3";
-import { createElement, type ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { createRoutesStub } from "react-router";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement, type ReactElement } from "react";
+import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // /stripe-app/installed attaches an install only for the signed-in owner who started it, in the browser that started
 // it, for the account it was started on. Any other arrival records at most an ask to link, and attaches nothing.
@@ -68,7 +69,7 @@ beforeEach(() => {
       "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES ('u_owner','O','o@t.test',0,0), ('u_member','M','m@t.test',0,0), ('u_none','N','n@t.test',0,0)",
     )
     .run();
-  sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1','Acme',1000)").run();
+  addAccount(sqlite, { id: "a1" });
   // The owner's sign-in, live, so the app in Stripe would show the ask it makes (pendingClaim).
   sqlite
     .prepare(
@@ -81,6 +82,30 @@ beforeEach(() => {
     )
     .run();
 });
+
+/** An app connection holding the token "old": account a1's live one unless said otherwise. */
+const connected = (over: Parameters<typeof addConnection>[1] = {}) =>
+  addConnection(sqlite, {
+    id: "c1",
+    accountId: "a1",
+    stripeUserId: "acct_x",
+    kind: "app",
+    stripeAccessToken: "old",
+    ...over,
+  });
+
+/** Another account, which `userId` owns. */
+function ownedAccount(id: string, name: string, userId: string) {
+  addAccount(sqlite, { id, name });
+  sqlite
+    .prepare(
+      "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES (?, ?, ?, 'owner', 'active', 1000)",
+    )
+    .run(`m_${id}`, id, userId);
+}
+
+const token = () =>
+  sqlite.prepare("SELECT stripe_access_token FROM stripe_connections").pluck().get();
 
 const waitUntil = vi.fn();
 const moneyEnv = () =>
@@ -246,12 +271,7 @@ describe("finishing a Stripe App install started on /connect", () => {
   });
 
   it("asks which account is meant when another became active since Connect was pressed, and attaches nothing", async () => {
-    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2','Second',1000)").run();
-    sqlite
-      .prepare(
-        "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m3','a2','u_owner','owner','active',1000)",
-      )
-      .run();
+    ownedAccount("a2", "Second", "u_owner");
     signIn("u_owner", "a2");
     for (const startedOn of ["a1", null]) {
       const res = await installed({ startedOn });
@@ -322,47 +342,23 @@ describe("finishing a Stripe App install started on /connect", () => {
     expect(where(await installed())).toBe("/connect?error=token_exchange_failed");
     harness.failExchange = false;
 
-    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2','Other',1000)").run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c2','a2','acct_x','app',1,1,1000,1000,'old')",
-      )
-      .run();
+    addAccount(sqlite, { id: "a2" });
+    connected({ id: "c2", accountId: "a2" });
     expect(where(await installed())).toBe("/connect?error=stripe_account_already_connected");
     expect(claims()).toEqual([]);
   });
 
-  const token = () =>
-    (
-      sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get() as {
-        t: string;
-      }
-    ).t;
-
   it("leaves a Connect connection's token alone when the same Stripe account approves the app", async () => {
     signIn("u_owner", "a1");
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c1','a1','acct_x','oauth',1,1,1000,1000,'connect-token')",
-      )
-      .run();
+    connected({ kind: "oauth", stripeAccessToken: "connect-token" });
     expect(where(await installed())).toBe("/connect?error=already_connected");
     expect(token()).toBe("connect-token");
     expect(claims()).toEqual([]);
   });
 
   it("renews nothing for a member of the account that holds the connection, owner of another or not", async () => {
-    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2','Own',1000)").run();
-    sqlite
-      .prepare(
-        "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m3','a2','u_member','owner','active',1000)",
-      )
-      .run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c1','a1','acct_x','app',1,1,1000,1000,'old')",
-      )
-      .run();
+    ownedAccount("a2", "Own", "u_member");
+    connected();
     // Owner of the active account, only a member of the one that holds the Stripe account.
     signIn("u_member", "a2");
     expect(where(await installed())).toBe("/connect?error=owner_required");
@@ -371,22 +367,14 @@ describe("finishing a Stripe App install started on /connect", () => {
 
   it("sends a live install started from a test account back to /connect, with no claim", async () => {
     signIn("u_owner", "a1");
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c_test','a1','acct_t','app',0,1,1000,1000,'old')",
-      )
-      .run();
+    connected({ id: "c_test", stripeUserId: "acct_t", livemode: false });
     expect(where(await installed())).toBe("/connect?error=test_account");
     expect(claims()).toEqual([]);
   });
 
   it("renews the tokens of an account already linked to this one, with the grant's publishable key when it has one", async () => {
     signIn("u_owner", "a1");
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token, stripe_publishable_key) VALUES ('c1','a1','acct_x','app',1,1,1000,1000,'old','pk_live_old')",
-      )
-      .run();
+    connected({ stripePublishableKey: "pk_live_old" });
     const key = () =>
       (
         sqlite.prepare("SELECT stripe_publishable_key AS k FROM stripe_connections").get() as {
@@ -463,24 +451,14 @@ describe("an install that did not start on /connect (a code with no state) waits
 
   it("renews an install already linked to this person when they press Link, and sends them back to Stripe", async () => {
     signIn("u_owner", "a1");
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c1','a1','acct_x','app',1,1,1000,1000,'old')",
-      )
-      .run();
+    connected();
     const jar = heldCookie(await installed({ state: null }));
     expect(await confirmPage(jar)).toMatchObject({ stripeAccountId: "acct_x", renews: true });
-    const accessToken = () =>
-      (
-        sqlite.prepare("SELECT stripe_access_token AS t FROM stripe_connections").get() as {
-          t: string;
-        }
-      ).t;
-    expect(accessToken()).toBe("old");
+    expect(token()).toBe("old");
 
     const renewed = (await pressConfirm(jar, "link")) as Response;
     expect(where(renewed)).toBe(BACK_LIVE);
-    expect(accessToken()).toBe("sealed-new");
+    expect(token()).toBe("sealed-new");
     expect(claims()).toEqual([]);
     expect(held()).toEqual([]);
   });
@@ -574,12 +552,8 @@ describe("an install that did not start on /connect (a code with no state) waits
     expect(where((await confirmPage(jar)) as Response)).toBe("/connect?error=owner_required");
     expect(held()).toEqual([]);
 
-    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a2','Other',1000)").run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, stripe_access_token) VALUES ('c2','a2','acct_x','app',1,1,1000,1000,'old')",
-      )
-      .run();
+    addAccount(sqlite, { id: "a2" });
+    connected({ id: "c2", accountId: "a2" });
     signIn("u_owner", "a1");
     const other = heldCookie(await installed({ state: null }));
     expect(where((await confirmPage(other)) as Response)).toBe(
@@ -668,11 +642,7 @@ describe("approving the link at /stripe-app/authorize", () => {
   });
 
   it("asks the owner of a linked account whether they are approving its disputes in Stripe", async () => {
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_x', 'a1', 'acct_x', 'app', 1, 1, 1000, 1000)",
-      )
-      .run();
+    connected({ id: "c_x" });
     signIn("u_owner", "a1");
     expect(view(await call("loader", ask()))).toHaveProperty("linked.name");
     const back = new URL(where((await call("action", ask())) as Response)!);

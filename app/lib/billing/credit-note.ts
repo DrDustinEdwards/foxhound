@@ -42,7 +42,6 @@ export interface CreditableFeeLine {
 
 export type CreditEvidence = { recoveredPaymentId: string } | { disputeId: string };
 
-/** The facts a fee line's owed credit is worked out from. */
 interface CreditFacts {
   type: string;
   currency: string;
@@ -74,7 +73,7 @@ function owedCreditCents(facts: CreditFacts): number {
 
 const credit = alias(billingLineItems, "credit");
 
-/** The columns a creditable fee line is read with, in both lookups below. */
+/** The columns a creditable fee line is read with. */
 const FEE_LINE_FIELDS = {
   lineItemId: billingLineItems.id,
   invoiceId: billingLineItems.invoiceId,
@@ -104,8 +103,7 @@ function toCreditable(row: FeeLineRow): CreditableFeeLine {
     accountId: row.accountId,
     currency: row.currency,
     amountCents: row.amountCents,
-    // Non-null: both lookups require it (the SINGLE authority on "has this
-    // reached Stripe").
+    // Non-null: the lookups that call this require it, the SINGLE authority on "has this reached Stripe".
     stripeInvoiceId: row.stripeInvoiceId as string,
     recoveredPaymentId: row.recoveredPaymentId,
     disputeId: row.disputeId,
@@ -116,7 +114,6 @@ function toCreditable(row: FeeLineRow): CreditableFeeLine {
   };
 }
 
-/** The fee lines with their credit and recovery, as both lookups read them. */
 function feeLineQuery(db: Db) {
   return db
     .select(FEE_LINE_FIELDS)
@@ -127,16 +124,8 @@ function feeLineQuery(db: Db) {
 }
 
 /**
- * The invoiced fee line for one piece of evidence, with what is owed on it.
- *
- * Returns null when no fee line exists (the recovery was never billable) or its
- * invoice never reached Stripe, so there is nothing to credit against and the
- * billing run's own predicate settles it instead.
- *
- * The `stripe_invoice_id is not null` test is what "already on a finalized
- * platform invoice" means in this schema: it is written only after
- * createPlatformInvoice returns, so its presence is the evidence that Stripe
- * has the invoice.
+ * The invoiced fee line for one piece of evidence, with what is owed on it. Null when there is none or its invoice
+ * never reached Stripe: stripe_invoice_id is written only after createPlatformInvoice returns.
  */
 export async function findCreditableFeeLine(
   env: Env,
@@ -303,8 +292,6 @@ export async function issueCreditNoteForEvidence(
     if (!line) return { credited: false, reason: "no_charged_fee_line" };
     return await creditFeeLine(env, line, opts);
   } catch (err) {
-    // Recorded, never rethrown: see the note above about not unwinding a
-    // committed ledger fact.
     console.error(
       "credit note failed for",
       "recoveredPaymentId" in evidence ? evidence.recoveredPaymentId : evidence.disputeId,
@@ -315,13 +302,8 @@ export async function issueCreditNoteForEvidence(
 }
 
 /**
- * Bring one charged fee line's credit up to what it is owed: the Stripe note,
- * then the ledger row.
- *
- * ORDER: STRIPE FIRST, THEN THE LEDGER, and it is deliberate rather than
- * incidental. A ledger row written before the note would claim a credit the
- * merchant does not have if the Stripe call then failed, which is the worse of
- * the two failures: they would see the credit and never receive it.
+ * Bring one charged fee line's credit up to what it is owed. STRIPE FIRST, THEN THE LEDGER: a ledger row written
+ * first would show the merchant a credit they never receive if the Stripe call then failed.
  */
 async function creditFeeLine(
   env: Env,
@@ -442,10 +424,7 @@ export interface CreditSweepResult {
   full: boolean;
 }
 
-/**
- * The credit-note retry sweep: credit every owed fee line it finds, one at a
- * time, recording each failure rather than stopping on it.
- */
+/** The credit-note retry sweep. A failure is recorded and does not stop the rest. */
 export async function creditOwedFeeLines(env: Env, now: Date): Promise<CreditSweepResult> {
   const owed = await findOwedFeeLines(env);
   const result: CreditSweepResult = {

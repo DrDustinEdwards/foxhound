@@ -21,7 +21,9 @@ type FoxhoundState =
 export const WAIT_POLL_MS = 4_000;
 export const WAIT_POLL_LIMIT_MS = 15 * 60_000;
 
-/** approveUrl opens foxhoundapp.com; coming back with oauthContext confirms the link. On a linked account the same round trip says which Stripe user an owner is, so they can approve disputes. A refused confirm keeps the last status and sets confirmError. */
+/** approveUrl opens foxhoundapp.com; coming back with oauthContext confirms the link. On a linked account the same
+ *  round trip says which Stripe user an owner is, so they can approve disputes. A refused confirm keeps the last
+ *  status and sets confirmError. */
 export function useFoxhound(context: ExtensionContextValue) {
   const [state, setState] = useState<FoxhoundState>({ kind: "loading" });
   const [confirming, setConfirming] = useState(false);
@@ -98,8 +100,8 @@ export function useFoxhound(context: ExtensionContextValue) {
   );
 
   // A fresh PKCE pair per caller: the Dashboard keeps the verifier and returns it with the code.
+  // The URL is built from the latest caller, so a late pair is still theirs.
   const [approveUrl, setApproveUrl] = useState<string | null>(null);
-  // Built from the latest caller, so a late pair is still theirs.
   useEffect(() => {
     void createOAuthState().then((pkce) => setApproveUrl(authorizeUrl(latest.current, pkce)));
   }, [key]);

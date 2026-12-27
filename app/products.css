@@ -34,7 +34,6 @@
       --tiles-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  /* The health bands inside the Stripe panel: one row a band. */
   .fh-intelprev-bands {
     display: grid;
     grid-template-columns: 1fr auto auto;
@@ -69,7 +68,6 @@
   /* A tall preview shows whole, five sample rows of it: a short window cuts a row in half. */
   .fh-product-band {
     --cap-feature-scroll-h: none;
-    /* A block's title is a section title, at the size every section's is. */
     /* The schedules lie on the page, as the home page draws them. */
     & .cap-feature-media:has(.fh-route-row) {
       border: 0;
@@ -129,14 +127,12 @@
     border-bottom: var(--line-w) solid var(--line);
     padding: var(--space-9) var(--space-5-5);
   }
-  /* How it works: the home page's step list, three across from 60rem. */
   @media (width >= 60rem) {
     .fh-product-steps {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--space-8);
     }
   }
-  /* Pricing: the price card beside what the price includes. */
   .fh-product-price {
     display: grid;
     gap: var(--space-8);
@@ -163,7 +159,6 @@
     border-bottom: var(--line-w) solid var(--line);
     background-color: var(--surface);
     padding: var(--space-9) var(--space-5-5);
-    /* The price card: the page ground on the surface band, a 48px price at medium weight. */
     --pad-card: var(--space-7);
     --cap-price-size: var(--display-3);
     --cap-price-weight: var(--weight-medium);
@@ -178,7 +173,6 @@
       padding-inline: var(--space-7);
     }
   }
-  /* The hub: one row per product, its words beside its picture, a rule between rows. */
   .fh-products-rows {
     display: grid;
     margin: 0;

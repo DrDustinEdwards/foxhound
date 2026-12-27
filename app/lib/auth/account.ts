@@ -14,8 +14,7 @@ import { executeMoneyWrite } from "~/lib/money/execute";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { isOwner, MEMBER_ROLE, MEMBER_STATUS } from "./roles";
 
-// The Better Auth user -> business account relationship: memberships, creating
-// an account, listing and removing members. Invites are invites.ts.
+// Better Auth users and their business accounts. Invites are invites.ts.
 
 export interface Membership {
   memberId: string;
@@ -26,7 +25,6 @@ export interface Membership {
   theme: string | null;
 }
 
-/** A query for one user's ACTIVE memberships, narrowed by any extra conditions. */
 function activeMemberships(db: Db, userId: string, ...conditions: SQL[]) {
   return db
     .select({
@@ -107,10 +105,8 @@ type CreateAccountResult =
   | { ok: false; reason: "already_member" };
 
 /**
- * Create a fresh account owned by the user, as one atomic batch (account row +
- * owner membership together or neither). It goes through the money-write
- * Durable Object partitioned by the USER, so two racing connect submits queue
- * behind each other and the loser returns the winner's account.
+ * Create a fresh account owned by the user, atomically. It goes through the money-write Durable Object
+ * partitioned by the USER, so two racing connect submits queue and the loser returns the winner's account.
  */
 export async function createAccountForUser(
   env: Env,
@@ -211,7 +207,6 @@ function firstConnectPartition(userId: string): string {
   return `user:${userId}`;
 }
 
-/** One user's ACTIVE membership on ONE account, or null. */
 export async function findActiveMembership(
   db: Db,
   userId: string,
@@ -223,7 +218,6 @@ export async function findActiveMembership(
   return rows[0] ?? null;
 }
 
-/** Pending + active members of an account, for the team settings view. */
 export async function listAccountMembers(db: Db, accountId: string) {
   return db
     .select({
@@ -272,10 +266,8 @@ export async function removeMember(
     return { ok: true };
   }
 
-  // THE AGENTS THEY CONNECTED LEAVE WITH THEM. Each OAuth grant is this
-  // person's delegation on this account, so in the same batch as the removal
-  // its access key and the grant are revoked: the key first, found through the
-  // grant, then the grant.
+  // THE AGENTS THEY CONNECTED LEAVE WITH THEM: in the same batch, each OAuth grant's API key
+  // (found through the grant, so revoked first) and then the grant.
   const now = new Date();
   const theirGrants = and(
     eq(oauthGrants.userId, target.userId),

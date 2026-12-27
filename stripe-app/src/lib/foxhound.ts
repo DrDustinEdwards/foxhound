@@ -78,7 +78,6 @@ async function call<T>(
   return body as T;
 }
 
-/** Whether this Stripe account, in the Dashboard's mode, is linked to Foxhound. */
 export const fetchStatus = (context: ExtensionContextValue) => call<PanelStatus>("status", context);
 
 /** Where Confirm sends the person who asked, to approve the link on foxhoundapp.com: Stripe's PKCE flow for apps
@@ -116,7 +115,6 @@ export const confirmLink = (
 export const fetchSummary = (context: ExtensionContextValue) =>
   call<PanelSummary>("summary", context);
 
-/** The id of the Stripe object a detail panel is open on. */
 export const objectId = (context: ExtensionContextValue) =>
   context.environment.objectContext?.id ?? "";
 

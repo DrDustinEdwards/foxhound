@@ -58,7 +58,7 @@ import { DisputeApproval } from "~/components/dispute-approval";
 import { DisputeFindings } from "~/components/dispute-findings";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /disputes/:id: the back link, the header, the timeline, what Foxhound found, the staged evidence, the additional evidence, the sync form, and the approve card. A recommendation banner after the triage banner is worked out when the page loads (recommendOneCustomer). The triage banner and What Foxhound found (billing address, AVS, CVV, Stripe Radar, 3D Secure, Smart Disputes, prior charge history and subscription) are read from Stripe at intake (app/lib/disputes/triage.ts). Evidence files sit between Staged and Additional evidence, over the EVIDENCE R2 bucket (app/lib/disputes/evidence-files.server.ts) and the account-scoped view at /disputes/:id/files/:fileId; until the bucket is bound the upload control's place says so. Shipping fields show in Additional evidence when the account ships physical goods (/settings/disputes) and save with the draft as Stripe's shipping evidence fields. Accept dispute is a two-step "Accept dispute", "Yes, accept", "Cancel", closing the dispute at Stripe and resolving it lost with no fee (app/lib/disputes/accept.server.ts), then back to the list. Auto-submit is not on this page: it is the disputes cron's job (app/lib/cron/dispute-auto-submit.ts), through the same approveAndSubmitDispute as Approve and submit. The approve-and-submit card stands in place of a sticky action bar.
+// /disputes/:id. Auto-submit is not on this page: the disputes cron does it, through the same approveAndSubmitDispute.
 
 export const meta = noindexMeta("Dispute Detail - Foxhound");
 
@@ -95,7 +95,6 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   };
 }
 
-/** Approve, accept, evidence and sync posts; see detail.action.server.ts. */
 export async function action(args: Route.ActionArgs) {
   return disputeDetailAction(args);
 }
@@ -121,7 +120,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
   const pressedIntent = navigation.formData?.get("intent") ?? null;
   const approving = navigation.state !== "idle" && pressedIntent === "approve";
   const accepting = navigation.state !== "idle" && pressedIntent === "accept";
-  // Hidden until "Accept dispute", then the confirmation, which stays open over a failed accept so its error sits beside it. Without script the first step is a link to ?confirm=accept.
+  // The confirmation stays open over a failed accept so its error sits beside it. Without script it opens by ?confirm=accept.
   const acceptOpen =
     searchParams.get("confirm") === "accept" ||
     (actionData !== undefined && "intent" in actionData && actionData.intent === "accept");

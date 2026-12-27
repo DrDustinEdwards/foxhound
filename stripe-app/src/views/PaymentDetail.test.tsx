@@ -1,24 +1,21 @@
-import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { ContextView, Link } from "@stripe/ui-extension-sdk/ui";
 
-import { dispute, linked, mockBackend, recovery, settle } from "../test-helpers";
+import { shown, onObject, dispute, linked, recovery } from "../test-helpers";
 import PaymentDetail from "./PaymentDetail";
 
-const props = getMockContextProps({
-  environment: { objectContext: { id: "pi_1", object: "payment_intent" } },
-  userContext: { locale: "en-US" },
-});
+const props = onObject("pi_1", "payment_intent");
 
-async function shown(body: unknown) {
-  const calls = mockBackend({ status: [{ body: linked }], payment: [{ body }] });
-  const { wrapper, update } = render(<PaymentDetail {...props} />);
-  await settle(update);
-  return { view: wrapper.find(ContextView)!, calls, wrapper };
+async function panel(body: unknown) {
+  const view = await shown(<PaymentDetail {...props} />, {
+    status: [{ body: linked }],
+    payment: [{ body }],
+  });
+  return { ...view, view: view.wrapper.find(ContextView)! };
 }
 
 describe("the payment panel", () => {
   it("lists this payment's disputes, each with its way into Foxhound", async () => {
-    const { view, calls, wrapper } = await shown({ recovery: null, disputes: [dispute] });
+    const { view, calls, wrapper } = await panel({ recovery: null, disputes: [dispute] });
     expect(calls[1]).toMatchObject({ path: "payment", body: { object_id: "pi_1" } });
     expect(view).toContainText("$99.00 disputed (product not received): Pending review");
     expect(wrapper.findAll(Link).map((l) => l.props.href)).toEqual([
@@ -27,7 +24,7 @@ describe("the payment panel", () => {
   });
 
   it("shows a one-time payment's failure and its emails, with no retries", async () => {
-    const { view, wrapper } = await shown({
+    const { view, wrapper } = await panel({
       recovery: {
         ...recovery,
         invoiceId: "pi_1",
@@ -47,7 +44,7 @@ describe("the payment panel", () => {
   });
 
   it("says plainly when the payment has no customer email, so nothing can be sent", async () => {
-    const { view } = await shown({
+    const { view } = await panel({
       recovery: {
         ...recovery,
         kind: "payment",

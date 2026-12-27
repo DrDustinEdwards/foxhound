@@ -4,12 +4,13 @@ import { Outlet, createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "~/db";
-import { customerContext, disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
+import { disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
 import { authContext } from "~/lib/auth/context";
+import { EVIDENCE_CHANGED } from "~/lib/disputes/approval";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
-import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
+import { addAccount, addConnection, addCustomer, addFailedPayment } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -230,43 +231,26 @@ afterEach(() => {
 });
 
 describe("what Foxhound found", () => {
+  const seedHistory = (accountId: string) => {
+    seedFraudRecovery(`fp_${accountId}`, accountId);
+    addCustomer(sqlite, {
+      id: `cc_${accountId}`,
+      accountId,
+      disputeSignals: { disputeCount: 9, wonCount: 5, lostCount: 4 },
+    });
+  };
+
   it("reads only the active account's rows for the same customer", async () => {
     seedDispute();
-    seedFraudRecovery("fp_b", B);
-    runStatement(
-      sqlite,
-      db.insert(customerContext).values({
-        id: "cc_b",
-        accountId: B,
-        stripeCustomerId: "cus_1",
-        disputeSignals: { disputeCount: 9, wonCount: 5, lostCount: 4 },
-        createdAt: new Date(NOW - 50 * DAY),
-        updatedAt: new Date(NOW - DAY),
-      }),
-    );
-    const t = text(render(await load()));
-    expect(t).not.toContain("Fraud decline");
-    expect(t).not.toContain("Dispute history");
-    expect(t).not.toContain("Recovery context");
-  });
-
-  it("shows the same sections for the active account's own rows, so the check above can fail", async () => {
-    seedDispute();
-    seedFraudRecovery("fp_a", A);
-    runStatement(
-      sqlite,
-      db.insert(customerContext).values({
-        id: "cc_a",
-        accountId: A,
-        stripeCustomerId: "cus_1",
-        disputeSignals: { disputeCount: 9, wonCount: 5, lostCount: 4 },
-        createdAt: new Date(NOW - 50 * DAY),
-        updatedAt: new Date(NOW - DAY),
-      }),
-    );
-    const t = text(render(await load()));
-    expect(t).toContain("Fraud decline");
-    expect(t).toContain("Dispute history");
+    seedHistory(B);
+    const theirs = text(render(await load()));
+    expect(theirs).not.toContain("Fraud decline");
+    expect(theirs).not.toContain("Dispute history");
+    expect(theirs).not.toContain("Recovery context");
+    seedHistory(A);
+    const own = text(render(await load()));
+    expect(own).toContain("Fraud decline");
+    expect(own).toContain("Dispute history");
   });
 });
 
@@ -317,22 +301,29 @@ describe("saving the draft", () => {
 });
 
 describe("sync and approve", () => {
-  it("keeps the approval gate: the approver's user id goes to approveAndSubmitDispute", async () => {
+  const seedConnected = () => {
     addConnection(sqlite, { id: "conn_1", accountId: A });
     seedDispute({ stripeConnectionId: "conn_1" });
+  };
+
+  it("keeps the approval gate: the approver's user id goes to approveAndSubmitDispute", async () => {
+    seedConnected();
     let seen: unknown[] = [];
     harness.approve = async (...args: unknown[]) => {
       seen = args;
       return { status: "submitted" };
     };
+    const stale = await act({ intent: "approve", evidenceHash: "an-older-hash" });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({ intent: "approve", error: EVIDENCE_CHANGED });
+    expect(seen).toEqual([]);
     const res = await act({ intent: "approve", evidenceHash: (await load()).evidenceHash });
     expect(res.status).toBe(200);
     expect(seen[2]).toMatchObject({ approvedByUserId: "u", accountId: A, disputeId: "dsp_1" });
   });
 
   it("refuses Approve and Accept from a member with 403, before Stripe", async () => {
-    addConnection(sqlite, { id: "conn_1", accountId: A });
-    seedDispute({ stripeConnectionId: "conn_1" });
+    seedConnected();
     let called = false;
     harness.approve = async () => {
       called = true;
@@ -347,8 +338,7 @@ describe("sync and approve", () => {
   });
 
   it("logs the whole error and answers 500 when approval throws", async () => {
-    addConnection(sqlite, { id: "conn_1", accountId: A });
-    seedDispute({ stripeConnectionId: "conn_1" });
+    seedConnected();
     const err = new Error("confirm write failed");
     harness.approve = async () => {
       throw err;

@@ -47,9 +47,8 @@ import {
 import { unpaidSince } from "~/lib/recovery/schedule";
 import { readVoiceSamples } from "~/lib/recovery/voice-samples";
 
-// The recovery tick's sweep of due recovery_steps, run through runScheduledJobs (run.ts), which owns overlap, enabled and min-interval gating.
+// The tick runs through runScheduledJobs (run.ts), which owns overlap, enabled and min-interval gating.
 //   - Exactly-once: executors are idempotent (Stripe idempotency key, conditional executed_at claim); a recovery is recorded only by recovery-write.ts.
-//   - Isolation: each step has its own try/catch.
 //   - Stop: only steps whose parent failed_payment is 'active' are selected (a new card's charge also when the sequence has run out), at most one per payment per tick (silent-first ordering is in the schedule).
 //   - Termination: a step must reach a terminal result or be rescheduled, or it is re-selected forever (see recordMissingTokenAttempt). Finished sequences flip to failed_unrecovered (flipExhaustedSequences), its only writer.
 //   - Gating: demo, processing-paused and canceled accounts are excluded in the query. billing_exempt is NOT a processing gate (only the fee is waived; see app/db/billable.ts), and cancelledAt is deliberately not a billing gate.
@@ -209,7 +208,6 @@ export function buildExhaustedSequenceFlip(db: Db, failedPaymentIds: string[], n
     );
 }
 
-/** One due step joined to the context the executors need. */
 export interface DueStepRow {
   stepId: string;
   stepType: string;
@@ -231,12 +229,10 @@ export interface DueStepRow {
   /** failed_payments.plan_name: what the payment was for. */
   purchase?: string | null;
   declineCategory: string;
-  /** failed_payments.kind. */
   kind: string;
   liveSendsEnabled: boolean;
   /** accounts.one_time_emails_enabled: off skips a one-time payment's emails still to come. */
   oneTimeEmailsEnabled: boolean;
-  /** failed_payments.detected_at. */
   detectedAt: Date;
   /** The payment's connection, null when it has none. */
   connection: ConnectionCredential | null;
@@ -253,14 +249,11 @@ export interface DueStepRow {
   brandVoiceFraud: string | null;
   /** The account's primary connection's `brand_voice_samples`, as stored. */
   brandVoiceSamples?: string | null;
-  /** The payment's connection's `reply_to_email`, for the Reply-To. */
   replyToEmail?: string | null;
   sendFrom?: string | null;
-  /** The payment's connection's `update_page_url`. */
   updatePageUrl?: string | null;
   /** failed_payments.stripe_customer_id, for the lost-dispute retry check. */
   stripeCustomerId?: string | null;
-  /** failed_payments.stripe_connection_id. */
   stripeConnectionId?: string | null;
   /** The connection's stored charges_enabled (account.updated). False holds a retry step; NULL (never told) does not. */
   chargesEnabled?: boolean | null;
@@ -285,7 +278,6 @@ const chargesMade = sql<number>`(
     and made.result in ('retry_succeeded', 'retry_card_declined', 'retry_failed', 'retry_error')
 )`;
 
-/** One recovery step joined to its payment, account and connection. */
 function selectStepRows(db: Db) {
   return db
     .select({
@@ -339,7 +331,6 @@ function selectStepRows(db: Db) {
     .leftJoin(stripeConnections, eq(stripeConnections.id, failedPayments.stripeConnectionId));
 }
 
-/** Due steps for active failed payments, up to RECOVERY_TICK_LIMIT, earliest first. */
 export async function queryDueRecoverySteps(env: Env, now: Date): Promise<DueStepRow[]> {
   return selectStepRows(getDb(env))
     .where(

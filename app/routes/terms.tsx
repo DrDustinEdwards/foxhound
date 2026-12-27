@@ -17,8 +17,6 @@ import { TERMS_CONTENT } from "~/components/legal/terms-content";
 import { TERMS_CLOSING } from "~/components/legal/terms-closing";
 import type { Route } from "./+types/terms";
 
-// Where Foxhound works differently from the standard wording, the terms say so: passwordless sign-in, agent keys and the MCP exception to "no automated access", and billing whose numbers all come from the engine's constants. "Erath, Texas" names the county.
-
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: "Terms of Service",

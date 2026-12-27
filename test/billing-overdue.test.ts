@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DAY_MS, HOUR_MS } from "~/lib/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // An unpaid fee invoice past its due date stops new recoveries and dispute work, and paying it restarts them.
 
@@ -49,9 +50,8 @@ let db: ReturnType<typeof createInMemoryDb>["db"];
 beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
-  sqlite.exec(
-    "INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES ('a', 'Acme', 1, 1), ('b', 'B', 1, 1)",
-  );
+  addAccount(sqlite, { id: "a", liveSendsEnabled: true });
+  addAccount(sqlite, { id: "b", liveSendsEnabled: true });
   sqlite
     .prepare(
       "INSERT INTO billing_invoices (id, account_id, currency, period_start, period_end, status, total_cents, stripe_invoice_id, stripe_invoice_url, idempotency_key, created_at, finalized_at) VALUES ('inv', 'a', 'usd', 1, 2, 'finalized', 500, 'in_fee', 'https://pay.test/in_fee', 'k', ?, ?)",
@@ -63,11 +63,13 @@ const setInvoice = (set: string) => sqlite.exec(`UPDATE billing_invoices SET ${s
 
 /** A failed payment with steps at 0, 3, and 7 days after it failed. */
 function failedPayment(id: string, accountId: string, failedAt: number) {
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at, kind) VALUES (?, ?, ?, ?, 'cus', 'c@example.com', 4900, 'usd', 'soft', 'active', ?, 'invoice')",
-    )
-    .run(id, accountId, `evt_${id}`, `in_${id}`, failedAt);
+  addFailedPayment(sqlite, {
+    id,
+    accountId,
+    stripeCustomerId: "cus",
+    customerEmail: "c@example.com",
+    detectedAt: new Date(failedAt),
+  });
   [0, 3, 7].forEach((d, i) =>
     sqlite
       .prepare(
@@ -90,6 +92,9 @@ const tick = (at: Date) => {
   vi.useFakeTimers({ toFake: ["Date"], now: at });
   return runRecoveryTick(env, { query: async () => [] }).finally(() => vi.useRealTimers());
 };
+
+const connect = () =>
+  addConnection(sqlite, { id: "conn", accountId: "a", stripeAccessToken: null });
 
 describe("which invoice counts as overdue", () => {
   const overdue = (at = NOW) => readOverdueInvoice(db, "a", at);
@@ -137,9 +142,8 @@ describe("recoveries", () => {
   it("leaves a held payment out of the email about the customer's earlier one", async () => {
     failedPayment("before", "a", day(-4));
     failedPayment("during", "a", day(-1));
-    sqlite.exec(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, created_at) VALUES ('conn', 'a', 'acct', 1, 1, 1); UPDATE failed_payments SET stripe_connection_id = 'conn'",
-    );
+    connect();
+    sqlite.exec("UPDATE failed_payments SET stripe_connection_id = 'conn'");
     const listed = async () =>
       (
         await loadAlsoDue(
@@ -243,9 +247,7 @@ describe("disputes", () => {
           )
           .run(`ev_${id}`, id, narrative);
     };
-    sqlite.exec(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, created_at) VALUES ('conn', 'a', 'acct', 1, 1, 1)",
-    );
+    connect();
     add("before", day(-4));
     add("during", day(-1));
     add("written", day(-1), "The merchant's own.");

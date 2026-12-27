@@ -149,7 +149,7 @@ function isRefusal(error: unknown): boolean {
 /** Whatever the dispute already holds at Stripe stays as it is: it is read again here, because the merchant's own system
  *  may have added to it since the last webhook, and Stripe keeps every field an update does not name.
  *
- *  Submit the merchant-approved evidence to Stripe and request immediate submission to the bank (`submit: true`; never staged-only). A submission happens once, so every file goes with it or nothing is submitted. Isolated so a fake Stripe client can drive it in tests. */
+ *  `submit: true` sends to the bank at once. A submission happens once, so every file goes with it or nothing does. */
 export async function submitDisputeEvidenceWithClient(
   stripe: Stripe,
   ctx: {
@@ -194,9 +194,6 @@ export async function disputeSubmitterAtStripe(
 
 export interface DisputeSubmissionContext {
   stripeDisputeId: string;
-  /**
-   * Encrypted stripe_connections.stripe_access_token for the connected account.
-   */
   connection: ConnectionCredential;
   evidence: Stripe.DisputeUpdateParams.Evidence;
   /** The merchant's evidence files, read from the EVIDENCE bucket. */

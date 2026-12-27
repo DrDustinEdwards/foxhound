@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-/** The text with its `code` spans (a decline code's name, written in backticks) as code. */
+/** Backticked spans as code. */
 export function CodeText({ text }: { text: string }) {
   return text.split("`").map((part, i) =>
     i % 2 ? (
@@ -13,8 +13,7 @@ export function CodeText({ text }: { text: string }) {
   );
 }
 
-/** The text with each code name kept whole: it moves to the next line, and wraps after an underscore only where a whole line is too short
- *  for it. */
+/** Each code name is kept whole, wrapping after an underscore only where a whole line is too short for it. */
 export function BreakableCode({ text }: { text: string }) {
   return text.split(" ").map((word, i) => (
     <Fragment key={i}>

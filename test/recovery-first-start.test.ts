@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DAY_MS, HOUR_MS } from "~/lib/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // Failed payments wait, whole, until recovery is first turned on. Then they start from their first step, and the ones
 // that are too old to chase do not start at all.
@@ -52,7 +53,8 @@ let db: ReturnType<typeof createInMemoryDb>["db"];
 beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
-  sqlite.exec("INSERT INTO accounts (id, name, created_at) VALUES ('a', 'Acme', 1), ('b', 'B', 1)");
+  addAccount(sqlite, { id: "a" });
+  addAccount(sqlite, { id: "b" });
 });
 
 /** A failed payment planned when Foxhound took it in, with the real schedule for a soft decline or a one-time payment. */
@@ -61,11 +63,16 @@ function failedPayment(
   opts: { failed: number; takenIn?: number; account?: string; kind?: string; status?: string },
 ) {
   const { failed, takenIn = failed, account = "a", kind = "invoice", status = "active" } = opts;
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at, kind) VALUES (?, ?, ?, ?, 'cus', ?, 4900, 'usd', 'soft', ?, ?, ?)",
-    )
-    .run(id, account, `evt_${id}`, `in_${id}`, `${id}@example.com`, status, day(failed), kind);
+  addFailedPayment(sqlite, {
+    id,
+    accountId: account,
+    stripeCustomerId: "cus",
+    customerEmail: `${id}@example.com`,
+    amountCents: 4900,
+    status,
+    detectedAt: new Date(day(failed)),
+    kind,
+  });
   if (status !== "active") return;
   const steps = planRecoverySteps({
     failedPaymentId: id,
@@ -83,6 +90,9 @@ function failedPayment(
       .run(`${id}:${s.stepType}`, id, account, s.stepType, s.stepNumber, s.scheduledAt.getTime());
   }
 }
+
+const connect = (over: { livemode?: boolean; stripeAccessToken?: null } = {}) =>
+  addConnection(sqlite, { id: "c", accountId: "a", livemode: true, ...over });
 
 const turn = (on: boolean, account = "a", at = NOW) => {
   vi.useFakeTimers({ toFake: ["Date"], now: at });
@@ -115,9 +125,8 @@ describe("before recovery is first turned on", () => {
 
   it("does not hold a test connection's steps", async () => {
     failedPayment("test", { failed: -1 });
-    sqlite.exec(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, livemode, created_at) VALUES ('c', 'a', 'acct', 1, 0, 1); UPDATE failed_payments SET stripe_connection_id = 'c'",
-    );
+    connect({ livemode: false, stripeAccessToken: null });
+    sqlite.exec("UPDATE failed_payments SET stripe_connection_id = 'c'");
     expect(await due()).toContain("test:retry_early");
   });
 });
@@ -172,27 +181,36 @@ describe("turning recovery on for the first time", () => {
     ).toMatch(/too old when you turned recovery on/);
   });
 
-  it("charges a card saved while the payment waited first, and never drops it", async () => {
-    failedPayment("old", { failed: -20 });
-    const before = steps("old");
-    sqlite
-      .prepare(
-        "INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, scheduled_at, payment_method_id) VALUES ('card', 'old', 'a', 'retry_new_card', ?, 'pm')",
-      )
-      .run(day(-1));
-    stripeStatus.in_old = "open";
-    sqlite.exec(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, livemode, connected_at, created_at) VALUES ('c', 'a', 'acct', 'enc', 1, 1, 1, 1); UPDATE failed_payments SET stripe_connection_id = 'c'",
-    );
-    const { firstEmailAt } = await readStartCheck(env, db, "a", NOW);
-    await turn(true);
-    // The plan follows four hours later, so a declined card is not charged again at once.
-    expect(await due()).toEqual(["card"]);
-    const start = NOW.getTime() + 4 * HOUR_MS;
-    const plan = steps("old").filter((s) => s.type !== "retry_new_card");
-    expect([plan[0].at, plan[1].at]).toEqual([start, start + before[1].at - before[0].at]);
-    expect(firstEmailAt!.getTime()).toBe(plan.find((s) => s.type.startsWith("email"))!.at);
-  });
+  it.each([
+    ["already late", -20, null],
+    ["due within four hours", -1, 2 * HOUR_MS],
+  ])(
+    "charges a card saved while the payment waited first, its plan %s",
+    async (_, failed, dueIn) => {
+      failedPayment("old", { failed });
+      if (dueIn !== null)
+        sqlite
+          .prepare("UPDATE recovery_steps SET scheduled_at = scheduled_at + ?")
+          .run(NOW.getTime() + dueIn - steps("old")[0].at);
+      const before = steps("old");
+      sqlite
+        .prepare(
+          "INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, scheduled_at, payment_method_id) VALUES ('card', 'old', 'a', 'retry_new_card', ?, 'pm')",
+        )
+        .run(day(-1));
+      stripeStatus.in_old = "open";
+      connect();
+      sqlite.exec("UPDATE failed_payments SET stripe_connection_id = 'c'");
+      const { firstEmailAt } = await readStartCheck(env, db, "a", NOW);
+      await turn(true);
+      // The plan follows four hours later, so a declined card is not charged again at once.
+      expect(await due()).toEqual(["card"]);
+      const start = NOW.getTime() + 4 * HOUR_MS;
+      const plan = steps("old").filter((s) => s.type !== "retry_new_card");
+      expect([plan[0].at, plan[1].at]).toEqual([start, start + before[1].at - before[0].at]);
+      expect(firstEmailAt!.getTime()).toBe(plan.find((s) => s.type.startsWith("email"))!.at);
+    },
+  );
 
   it("happens once: off and on again moves nothing, and steps due while off are not held", async () => {
     await turn(true);
@@ -222,9 +240,7 @@ describe("turning recovery on for the first time", () => {
 
 describe("what /setup says turning it on will start", () => {
   beforeEach(() => {
-    sqlite.exec(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, livemode, connected_at, created_at) VALUES ('c', 'a', 'acct', 'enc', 1, 1, 1, 1)",
-    );
+    connect();
   });
   const taken = (id: string, failed: number, inStripe: string | null, status?: string) => {
     failedPayment(id, { failed, takenIn: Math.max(failed, -2), status });

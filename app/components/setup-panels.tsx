@@ -323,7 +323,6 @@ export function WhatWillStart({ check }: { check: StartCheck }) {
   );
 }
 
-/** What else the switch starts, and the dispute work it leaves alone. */
 export function WhatElse({ saved }: { saved: SetupData }) {
   const also = [
     ...(saved.expiringCardEmails ? ["customers whose card is about to expire"] : []),

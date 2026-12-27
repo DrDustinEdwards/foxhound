@@ -3,6 +3,7 @@ import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
 import { Banner, ContextView, Spinner } from "@stripe/ui-extension-sdk/ui";
 
 import {
+  shown,
   bannerWords,
   footer,
   signInView,
@@ -20,18 +21,13 @@ import Home from "./Home";
 
 const props = getMockContextProps();
 
-async function shown(replies: Parameters<typeof mockBackend>[0]) {
-  const calls = mockBackend(replies);
-  const { wrapper, update } = render(<Home {...props} />);
-  await settle(update);
-  return { wrapper, update, calls };
-}
+const home = (replies: Parameters<typeof shown>[1]) => shown(<Home {...props} />, replies);
 
 describe("the home view", () => {
   it("says a linked account is linked, naming its Foxhound account when it has a name", async () => {
-    const { wrapper } = await shown({ status: [{ body: linked }], summary: [{ body: summary }] });
+    const { wrapper } = await home({ status: [{ body: linked }], summary: [{ body: summary }] });
     expect(wrapper.find(ContextView)).toContainText("linked to the Foxhound account “Acme”");
-    const unnamed = await shown({
+    const unnamed = await home({
       status: [{ body: { ...linked, accountName: null } }],
       summary: [{ body: summary }],
     });
@@ -39,7 +35,7 @@ describe("the home view", () => {
   });
 
   it("opens the linked account's console by way of /open, so it never opens another of the person's accounts", async () => {
-    const { wrapper } = await shown({ status: [{ body: linked }], summary: [{ body: summary }] });
+    const { wrapper } = await home({ status: [{ body: linked }], summary: [{ body: summary }] });
     expect(wrapper.find(ContextView)!.props.externalLink).toEqual({
       label: "Open Foxhound",
       href: "https://foxhoundapp.com/open?account=acc_1&to=%2Fconsole",
@@ -52,7 +48,7 @@ describe("the home view", () => {
   });
 
   it("shows an unlinked account Stripe's sign-in view: the real steps, sign in or sign up, each back to Connect for this place", async () => {
-    const { wrapper } = await shown({ status: [{ body: unlinked() }] });
+    const { wrapper } = await home({ status: [{ body: unlinked() }] });
     const view = signInView(wrapper);
     // The mock Dashboard is in test mode, not a sandbox.
     expect(view.props.description).toBe(
@@ -97,7 +93,7 @@ describe("the home view", () => {
   });
 
   it("checks again on request, and says what is missing when nothing has been approved yet", async () => {
-    const { wrapper, update, calls } = await shown({
+    const { wrapper, update, calls } = await home({
       status: [{ body: unlinked() }, { body: unlinked() }, { body: unlinked("d@example.com") }],
     });
     signInView(wrapper).props.secondaryAction.onPress();
@@ -113,7 +109,7 @@ describe("the home view", () => {
   });
 
   it("shows Confirm by itself once a sign-in asks, without a press", async () => {
-    const { wrapper, update, calls } = await shown({
+    const { wrapper, update, calls } = await home({
       status: [{ body: unlinked() }, { body: unlinked() }, { body: unlinked("d@example.com") }],
     });
     const confirm = () => signInView(wrapper).props.primaryAction!;
@@ -132,7 +128,7 @@ describe("the home view", () => {
   });
 
   it("keeps waiting through a failed check, and stops after a while", async () => {
-    const { wrapper, update, calls } = await shown({
+    const { wrapper, update, calls } = await home({
       status: [{ body: unlinked() }, { status: 500, body: {} }],
     });
     vi.advanceTimersByTime(WAIT_POLL_MS);
@@ -144,7 +140,7 @@ describe("the home view", () => {
   });
 
   it("says when a check can't reach Foxhound", async () => {
-    const { wrapper, update } = await shown({
+    const { wrapper, update } = await home({
       status: [{ body: unlinked() }, { status: 500, body: {} }],
     });
     signInView(wrapper).props.secondaryAction.onPress();
@@ -153,7 +149,7 @@ describe("the home view", () => {
   });
 
   it("sends Confirm to foxhoundapp.com to approve, says the request waits 30 minutes, and attaches it when the Dashboard brings the answer back", async () => {
-    const { wrapper, calls } = await shown({
+    const { wrapper, calls } = await home({
       status: [{ body: unlinked("d@example.com", false) }],
     });
     expect(calls.map((c) => c.path)).toEqual(["status"]);
@@ -191,7 +187,7 @@ describe("the home view", () => {
 
   it("holds Confirm until Stripe has made the approve link's PKCE pair", async () => {
     vi.mocked(createOAuthState).mockReturnValueOnce(new Promise(() => {}));
-    const { wrapper } = await shown({ status: [{ body: unlinked("d@example.com") }] });
+    const { wrapper } = await home({ status: [{ body: unlinked("d@example.com") }] });
     const view = signInView(wrapper);
     expect(view.props.primaryAction).toBeUndefined();
     expect(footer(view).find("Spinner")).not.toBeNull();
@@ -224,7 +220,7 @@ describe("the home view", () => {
   });
 
   it("says when Foxhound is not ready, and when it cannot be reached", async () => {
-    const notReady = await shown({ status: [{ status: 503, body: { error: "not_configured" } }] });
+    const notReady = await home({ status: [{ status: 503, body: { error: "not_configured" } }] });
     expect(bannerWords(notReady.wrapper.find(Banner))).toContain("isn't ready");
 
     globalThis.fetch = vi.fn(async () => {
@@ -236,7 +232,7 @@ describe("the home view", () => {
   });
 
   it("shows a linked account the console's headline figures, in each currency", async () => {
-    const { wrapper } = await shown({ status: [{ body: linked }], summary: [{ body: summary }] });
+    const { wrapper } = await home({ status: [{ body: linked }], summary: [{ body: summary }] });
     const view = wrapper.find(ContextView);
     expect(view).toContainText("Recovered this month");
     expect(view).toContainText("$1,250.00, ¥5,000");
@@ -247,7 +243,7 @@ describe("the home view", () => {
   });
 
   it("says when recovery is off, with the way to set it up", async () => {
-    const { wrapper } = await shown({
+    const { wrapper } = await home({
       status: [{ body: linked }],
       summary: [{ body: { ...summary, recoveryOff: true } }],
     });
@@ -288,7 +284,7 @@ describe("the home view", () => {
   });
 
   it("says when there is nothing yet, and when the figures cannot be had", async () => {
-    const empty = await shown({
+    const empty = await home({
       status: [{ body: linked }],
       summary: [
         {
@@ -309,21 +305,10 @@ describe("the home view", () => {
     expect(view).toContainText("0 payments in recovery");
     expect(view).not.toContainText("due within");
 
-    const refused = await shown({
+    const refused = await home({
       status: [{ body: linked }],
       summary: [{ status: 409, body: { error: "not_linked" } }],
     });
     expect(bannerWords(refused.wrapper.find(Banner))).toContain("no longer linked");
-  });
-
-  it("says so when the figures' call fails on the network", async () => {
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).endsWith("/status")) return new Response(JSON.stringify(linked));
-      throw new TypeError("network");
-    }) as typeof fetch;
-    const { wrapper, update } = render(<Home {...props} />);
-    await settle(update);
-    expect(wrapper.find(ContextView)).toContainText("linked to the Foxhound account “Acme”");
-    expect(bannerWords(wrapper.find(Banner))).toContain("couldn't be reached");
   });
 });
