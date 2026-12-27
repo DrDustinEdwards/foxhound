@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Not published. Every upload needs a higher `version` in `manifest.json`. Zip the contents of `extension/dist` after `npm run build:extension`.
+Public since 2026-12-27: https://chromewebstore.google.com/detail/bhinlaiepojpnpdiloobgilmcmifiikj. Every upload needs a higher `version` in `manifest.json`. Zip the contents of `extension/dist` after `npm run build:extension`.
 
 ## Store listing
 
