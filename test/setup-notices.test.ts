@@ -41,6 +41,7 @@ beforeEach(() => {
   sqlite = made.sqlite;
   harness.db = made.db;
   harness.sent = [];
+  harness.history = [];
   seed("acme");
 });
 
@@ -125,6 +126,15 @@ describe("the merchant's setup mail", () => {
     expect(harness.sent).toEqual([]);
     await runSetupNotices(env, at);
     expect(harness.sent).toHaveLength(1);
+  });
+
+  it("reads a few accounts' history a run, so many new accounts never overrun one", async () => {
+    sqlite.prepare("UPDATE stripe_connections SET history_read_at = NULL").run();
+    for (let n = 0; n < 6; n++) seed(`more_${n}`, { historyRead: false });
+    harness.history = Array.from({ length: 7 }, () => "done");
+    await runSetupNotices(env, new Date(CONNECTED + 2 * HOUR));
+    expect(harness.history).toHaveLength(2);
+    expect(harness.sent).toHaveLength(5);
   });
 
   it("sends nothing to an account that connected before these mails existed", async () => {

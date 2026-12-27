@@ -76,7 +76,7 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
     <AuthCard>
       <AuthHeading
         title={recoveryOn ? "Recovery Is On" : "You Are Signed In"}
-        subtitle="Add a passkey to skip the email next time."
+        subtitle="Add a passkey to skip the sign-in email next time."
       />
       <div className="fh-auth-form">
         <Button

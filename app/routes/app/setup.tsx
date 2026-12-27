@@ -11,7 +11,9 @@ import "capsomer/panel.css";
 
 import { ConsolePage } from "~/components/console-page";
 import {
+  AlertsField,
   FirstRuns,
+  payments,
   type SetupData,
   WhatElse,
   WhatCustomersSee,
@@ -21,6 +23,7 @@ import {
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
+import { formatAmounts } from "~/lib/money/totals";
 import { SETUP_PATH } from "~/lib/nav/paths";
 import {
   getAccount,
@@ -45,7 +48,7 @@ import type { Route } from "./+types/setup";
 // /setup: what Foxhound found in the merchant's Stripe account, the email their customers will get, and the button that
 // turns recovery on. The page reads Stripe itself on arrival, a part per request (settings/setup-read.server.ts).
 
-export const handle = { page: "Set Up Recovery" };
+export const handle = { page: "Recovery" };
 export const meta = noindexMeta("Set Up Recovery - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -138,14 +141,11 @@ function StartForm({
   refusal: { error: string; field?: StartField } | null;
 }) {
   const starting = useNavigation().formData?.get("intent") === "start";
+  const fieldError = (field: StartField) => (refusal?.field === field ? refusal.error : undefined);
   return (
     <Form method="post" className="cap-stack" data-gap="6">
       <input type="hidden" name="intent" value="start" />
-      <WhatCustomersSee
-        saved={saved}
-        emails={check && check.emails}
-        error={(field) => (refusal?.field === field ? refusal.error : undefined)}
-      />
+      <WhatCustomersSee saved={saved} emails={check && check.emails} error={fieldError} />
       <Panel title="Turn It On">
         {saved.state === "off" ? (
           <p className="fh-body fh-text">Foxhound continues with the steps still to come.</p>
@@ -159,6 +159,7 @@ function StartForm({
           </p>
         )}
         <WhatElse saved={saved} />
+        <AlertsField saved={saved} error={fieldError("notificationEmail")} />
         <p className="fh-mt-5 fh-small fh-soft">
           Nothing to pay now. {RECOVERY_FEE_PERCENT}% of what Foxhound recovers, billed after you
           have held the money for {RECOVERY_MATURITY_DAYS} days.
@@ -205,8 +206,16 @@ export default function Setup({ loaderData, actionData }: Route.ComponentProps) 
         ) : null}
         {state === "on" && next && (next.emailAt || next.retryAt) ? (
           <Panel title="What Happens Next">
-            <ul className="fh-body fh-text">
-              <FirstRuns label="Next" {...next} />
+            <p className="fh-title fh-medium fh-text">
+              {payments(next.count)}, {formatAmounts(next.totals)} in recovery
+            </p>
+            <ul className="fh-mt-2 fh-small fh-soft">
+              <FirstRuns
+                label="Next"
+                emailAt={next.emailAt}
+                retryAt={next.retryAt}
+                from={next.from}
+              />
             </ul>
           </Panel>
         ) : null}

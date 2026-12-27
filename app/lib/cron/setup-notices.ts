@@ -28,6 +28,8 @@ export const SETUP_NOTICES_CRON_NAME = "setup-notices";
 
 const FROM_NAME = "Foxhound";
 const BATCH_LIMIT = 100;
+/** History parts read in one run, each up to 200 events; the rest wait for the next run, five minutes on. */
+const HISTORY_READS_PER_RUN = 5;
 
 /** The three notices, by the connection's age. The first leaves time to finish /setup, so it seldom says "off" to someone still there. */
 const NOTICES = [
@@ -159,13 +161,15 @@ export async function runSetupNotices(
 ): Promise<{ sent: number; failed: number }> {
   const db = getDb(env);
   const run = { sent: 0, failed: 0 };
+  let historyReads = 0;
   for (const notice of NOTICES) {
     for (const account of await dueAccounts(db, notice, now)) {
       // What was found is only known once the account's history is in. /setup reads it; an account whose owner has not
       // been there is read here, a part per run, and its mail waits for the last one.
       if (
         account.historyReadAt === null &&
-        (await readHistory(env, account.stripeUserId, true, now)) !== "done"
+        (historyReads++ >= HISTORY_READS_PER_RUN ||
+          (await readHistory(env, account.stripeUserId, true, now)) !== "done")
       ) {
         continue;
       }

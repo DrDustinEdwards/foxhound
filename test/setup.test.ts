@@ -15,6 +15,7 @@ vi.mock("~/lib/webhooks/missed-events.server", () => ({
   readHistory: async () => harness.history.shift(),
 }));
 
+const dashboard = await import("~/routes/app/dashboard");
 const { action, loader } = await import("~/routes/app/setup");
 
 let sqlite: Database.Database;
@@ -102,7 +103,23 @@ describe("the page", () => {
        INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, step_number, scheduled_at) VALUES ('1', 'p', 'acct_1', 'email_day3', 2, 9000), ('2', 'p', 'acct_1', 'email_day1', 1, 5000), ('3', 'p', 'acct_1', 'retry_early', 1, 7000), ('4', 'q', 'acct_1', 'email_day1', 1, 100)`,
     );
     const page = (await loader({ context: context(), params: {} } as never)) as { next: unknown };
-    expect(page.next).toMatchObject({ emailAt: new Date(5000), retryAt: new Date(7000) });
+    expect(page.next).toMatchObject({
+      count: 1,
+      totals: [{ currency: "usd", cents: 4900 }],
+      emailAt: new Date(5000),
+      retryAt: new Date(7000),
+    });
+  });
+
+  it("leaves the console without recovery figures until recovery has been on", async () => {
+    const consolePage = async () =>
+      (await dashboard.loader({ context: context(), params: {} } as never)) as {
+        neverOn: boolean;
+        recoveryOff: boolean;
+      };
+    expect(await consolePage()).toMatchObject({ neverOn: true, recoveryOff: true });
+    sqlite.exec("UPDATE accounts SET recovery_started_at = 1");
+    expect(await consolePage()).toMatchObject({ neverOn: false, recoveryOff: true });
   });
 
   it("asks again while history is unread, and says so when Stripe cannot be read", async () => {

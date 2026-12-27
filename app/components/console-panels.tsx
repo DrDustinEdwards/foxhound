@@ -169,9 +169,17 @@ const ROW_TONE: Record<AttentionRow["tone"], "crit" | undefined> = {
   subtle: undefined,
 };
 
-export function ConsoleAttentionFeed({ rows }: { rows: AttentionRow[] }) {
+export function ConsoleAttentionFeed({
+  rows,
+  recoveryOff,
+}: {
+  rows: AttentionRow[];
+  recoveryOff: boolean;
+}) {
   if (rows.length === 0) {
-    return <p className="fh-small fh-quiet">All clear. The platform is running.</p>;
+    return recoveryOff ? null : (
+      <p className="fh-small fh-quiet">All clear. The platform is running.</p>
+    );
   }
   // The list has no visible heading; its name gives a screen reader one.
   return (

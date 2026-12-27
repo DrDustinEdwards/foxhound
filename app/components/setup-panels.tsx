@@ -188,13 +188,14 @@ export function WhatCustomersSee({
       <p className="fh-mb-5-5 fh-small fh-soft">
         Nothing is sent from this page. Foxhound words each email for the payment it is about.
       </p>
-      <div className="fh-recpanel-pair">
-        <div className="cap-stack" data-gap="5">
+      <div className="cap-stack" data-gap="6">
+        <div className="fh-recpanel-pair">
           <TextField
             announce
             name="senderName"
             type="text"
             label="Sender name"
+            help="Who your customers see each email is from."
             value={senderName}
             onChange={(e) => setSenderName(e.currentTarget.value)}
             placeholder={saved.accountName}
@@ -211,17 +212,8 @@ export function WhatCustomersSee({
             maxLength={REPLY_TO_EMAIL_MAX_LENGTH}
             error={error("replyToEmail")}
           />
-          <TextField
-            announce
-            name="notificationEmail"
-            type="email"
-            label="Your alerts"
-            help="Foxhound tells you here about recovered payments and disputes."
-            defaultValue={saved.notificationEmail}
-            error={error("notificationEmail")}
-          />
         </div>
-        <div className="cap-stack" data-gap="5">
+        <div className="fh-recpanel-pair">
           {own ? (
             emails.map((input) => (
               <EmailPreview
@@ -258,6 +250,8 @@ const localTime = (at: Date) =>
     zoneName: true,
   });
 
+export const payments = (n: number) => `${n} ${n === 1 ? "payment" : "payments"}`;
+
 /** The first email and first card retry, soonest first. The engine runs every five minutes, so one already due is
  *  minutes away. */
 export function FirstRuns({
@@ -287,7 +281,6 @@ export function FirstRuns({
 
 export function WhatWillStart({ check }: { check: StartCheck }) {
   const { starting, left } = check;
-  const payments = (n: number) => `${n} ${n === 1 ? "payment" : "payments"}`;
   return (
     <>
       {starting.count === 0 ? (
@@ -339,7 +332,7 @@ export function WhatElse({ saved }: { saved: SetupData }) {
     ...(saved.winbackEmails ? ["customers who cancel, with an offer to restart"] : []),
   ];
   return (
-    <div className="fh-mt-5 cap-stack fh-small fh-soft" data-gap="2">
+    <div className="fh-mt-5 cap-stack fh-small fh-soft" data-gap="5">
       {also.length > 0 ? (
         <p>
           Foxhound also emails {also.join(" and ")}.{" "}
@@ -352,6 +345,22 @@ export function WhatElse({ saved }: { saved: SetupData }) {
           <Link to="/disputes/dashboard">See your disputes</Link>
         </p>
       ) : null}
+    </div>
+  );
+}
+
+export function AlertsField({ saved, error }: { saved: SetupData; error: string | undefined }) {
+  return (
+    <div className="fh-mt-5">
+      <TextField
+        announce
+        name="notificationEmail"
+        type="email"
+        label="Your alerts"
+        help="Foxhound tells you here about recovered payments and disputes."
+        defaultValue={saved.notificationEmail}
+        error={error}
+      />
     </div>
   );
 }
