@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, not, or } from "drizzle-orm";
+import { and, eq, gte, isNull, ne, not, or } from "drizzle-orm";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
@@ -18,7 +18,7 @@ import { asId } from "~/lib/stripe/ids";
 import { invoiceSubscription } from "~/lib/stripe/invoice-charge";
 import type { CardChange } from "~/lib/webhooks/events";
 
-import { neverStartedCondition, queryRunnableStep } from "./due-steps";
+import { neverStartedCondition, queryRunnableStep, stepPendingCondition } from "./due-steps";
 import { runGuardedRetry } from "./recovery-tick";
 import { checkTickGuards } from "./tick-guards";
 
@@ -114,18 +114,31 @@ export async function chargeNewCard(
             : await changedMethodFor(stripe, payment, change);
         if (!method) continue;
         const stepId = await newCardStepId(payment.id, method);
-        const made = await db
-          .insert(recoverySteps)
-          .values({
-            id: stepId,
-            failedPaymentId: payment.id,
-            accountId,
-            stepType: RETRY_NEW_CARD,
-            scheduledAt: now,
-            paymentMethodId: method.id,
-          })
-          .onConflictDoNothing()
-          .returning({ id: recoverySteps.id });
+        const [, made] = await db.batch([
+          // The customer replaced a card still waiting to be charged: only the newest is.
+          db
+            .delete(recoverySteps)
+            .where(
+              and(
+                eq(recoverySteps.failedPaymentId, payment.id),
+                eq(recoverySteps.stepType, RETRY_NEW_CARD),
+                ne(recoverySteps.id, stepId),
+                stepPendingCondition(),
+              ),
+            ),
+          db
+            .insert(recoverySteps)
+            .values({
+              id: stepId,
+              failedPaymentId: payment.id,
+              accountId,
+              stepType: RETRY_NEW_CARD,
+              scheduledAt: now,
+              paymentMethodId: method.id,
+            })
+            .onConflictDoNothing()
+            .returning({ id: recoverySteps.id }),
+        ]);
         // Another run made this step and owns its charge.
         if (made.length === 0 || !tickEnabled) continue;
         const row = await queryRunnableStep(db, accountId, stepId, not(neverStartedCondition()));

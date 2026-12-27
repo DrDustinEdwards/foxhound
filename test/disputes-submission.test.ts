@@ -60,6 +60,7 @@ describe("submitDisputeEvidenceWithClient", () => {
     expect(update).toHaveBeenCalledWith("dp_1", {
       evidence: { service_date: "2026-07-01", service_documentation: "file_ours" },
       submit: true,
+      metadata: { submitted_by: "foxhound" },
     });
   });
 

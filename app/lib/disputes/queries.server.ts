@@ -37,7 +37,7 @@ import {
 } from "~/lib/disputes/evidence-files.server";
 import {
   buildStripeEvidencePayload,
-  disputeSubmittedAtStripe,
+  disputeSubmitterAtStripe,
   submitDisputeEvidence,
 } from "~/lib/disputes/submission";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
@@ -310,8 +310,8 @@ export async function approveAndSubmitDispute(
         return submittedAt != null ? "already_submitted" : "resume";
       }
     },
-    submittedAtStripe: () =>
-      disputeSubmittedAtStripe(env, {
+    submitterAtStripe: () =>
+      disputeSubmitterAtStripe(env, {
         stripeDisputeId: input.stripeDisputeId,
         connection: input.connection,
       }),

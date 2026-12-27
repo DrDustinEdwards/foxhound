@@ -12,7 +12,7 @@ import {
   buildPendingApprovalBatch,
   buildSubmissionConfirmationBatch,
 } from "~/lib/disputes/approval.server";
-import type { DisputeSubmissionResult } from "~/lib/disputes/submission";
+import type { DisputeSubmissionResult, DisputeSubmitter } from "~/lib/disputes/submission";
 
 const now = new Date("2026-07-18T00:00:00.000Z");
 const db = drizzle({} as never, { schema });
@@ -100,7 +100,7 @@ describe("approveAndSubmit", () => {
       pending: PendingApprovalOutcome;
       submit: DisputeSubmissionResult;
       confirmThrows: boolean;
-      stripeHasIt: boolean;
+      submitter: DisputeSubmitter;
     }> = {},
   ) {
     const calls: string[] = [];
@@ -109,9 +109,9 @@ describe("approveAndSubmit", () => {
         calls.push("pending");
         return over.pending ?? "created";
       },
-      submittedAtStripe: async () => {
+      submitterAtStripe: async () => {
         calls.push("stripe_read");
-        return over.stripeHasIt ?? false;
+        return over.submitter ?? null;
       },
       submit: async () => {
         calls.push("submit");
@@ -147,9 +147,15 @@ describe("approveAndSubmit", () => {
   });
 
   it("a resumed approval Stripe already holds goes straight to confirm, never submitting twice", async () => {
-    const { calls, deps } = harness({ pending: "resume", stripeHasIt: true });
+    const { calls, deps } = harness({ pending: "resume", submitter: "foxhound" });
     expect((await approveAndSubmit(deps)).status).toBe("submitted");
     expect(calls).toEqual(["pending", "stripe_read", "confirm"]);
+  });
+
+  it("a resumed approval the merchant submitted in Stripe meanwhile is never marked as Foxhound's", async () => {
+    const { calls, deps } = harness({ pending: "resume", submitter: "elsewhere" });
+    expect((await approveAndSubmit(deps)).status).toBe("error");
+    expect(calls).toEqual(["pending", "stripe_read", "release"]);
   });
 
   it("a resumed approval Stripe does not hold yet is submitted again", async () => {

@@ -30,7 +30,9 @@ import {
   DEMO_ACCOUNT_ID_PREFIX,
   FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
+  HOUR_MS,
   RECOVERY_TICK_LIMIT,
+  STEP_TIMING_RETRY_EARLY_HOURS,
 } from "~/lib/constants";
 import { beganWhileOverdue } from "~/lib/billing/overdue";
 import type { EmailStepContext } from "~/lib/engine/execute-step";
@@ -112,38 +114,38 @@ export async function postponeHeldSequences(env: Env, now: Date): Promise<void> 
   await buildSequenceRestart(getDb(env), heldForBillCondition(), now);
 }
 
+/** A saved card still to be charged goes first. If it is declined the plan follows as it would any decline. */
+export const AFTER_SAVED_CARD_MS = STEP_TIMING_RETRY_EARLY_HOURS * HOUR_MS;
+
 /** Moves each active sequence that matches and whose first planned step is late so that step falls due now, its days
  *  between steps unchanged. */
 export function buildSequenceRestart(db: Db, matches: SQL, now: Date) {
+  const { paymentMethodId: card, scheduledAt } = recoverySteps;
   // Read whole before any row is written, so every step of a sequence moves by the same amount.
   const held = db
     .select({
       failedPaymentId: recoverySteps.failedPaymentId,
-      firstAt: sql<number>`min(${recoverySteps.scheduledAt})`.as("first_at"),
+      firstAt: sql<number>`min(case when ${card} is null then ${scheduledAt} end)`.as("first_at"),
+      startMs: sql`${now.getTime()} + ${AFTER_SAVED_CARD_MS} * max(${card} is not null)`.as(
+        "start",
+      ),
     })
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
     .where(
-      and(
-        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
-        stepPendingCondition(),
-        isNull(recoverySteps.paymentMethodId),
-        matches,
-      ),
+      and(eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE), stepPendingCondition(), matches),
     )
     .groupBy(recoverySteps.failedPaymentId)
     .as("held");
   return db
     .update(recoverySteps)
-    .set({
-      scheduledAt: sql`${recoverySteps.scheduledAt} + ${now.getTime()} - ${held.firstAt}`,
-    })
+    .set({ scheduledAt: sql`${scheduledAt} + ${held.startMs} - ${held.firstAt}` })
     .from(held)
     .where(
       and(
         eq(recoverySteps.failedPaymentId, held.failedPaymentId),
         stepPendingCondition(),
-        isNull(recoverySteps.paymentMethodId),
+        isNull(card),
         lt(held.firstAt, now.getTime()),
       ),
     );

@@ -317,8 +317,8 @@ export async function readHistory(
     const since = Math.floor((now.getTime() - BACKFILL_LOOKBACK_DAYS * DAY_MS) / 1000);
     const read = () => replayConnectionEvents(env, conn, since, MISSED_EVENT_PROCESS_LIMIT);
     let { more, failed } = await read();
-    // An event that failed is still unclaimed, so a second read is of those alone: a write that failed for a moment
-    // loses nothing, and one that never works does not hold up the rest.
+    // An event that failed is still unclaimed, so a second read tries it again: a write that failed for a moment loses
+    // nothing, and one that never works does not hold up the rest.
     if (failed > 0) ({ more, failed } = await read());
     if (failed > 0) logEvent("history_events_failed", { failed }, { level: "error" });
     if (more) return "more";

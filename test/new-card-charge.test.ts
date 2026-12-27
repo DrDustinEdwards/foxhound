@@ -430,9 +430,15 @@ describe("the recovery switch covers charges", () => {
     expect(stripe.paid).toEqual([]);
   });
 
-  it("never yet on: a new card waits for it", async () => {
+  it("never yet on: a new card waits for it, and only the newest", async () => {
     const db = await seed({ on: false, everOn: false });
     await send(defaultCardChanged());
+    stripe.customerDefault = "pm_newer";
+    stripe.cards.pm_newer = { ...NEW, fingerprint: "newer" };
+    const again = defaultCardChanged("evt_2");
+    Object.assign(again.data.object, { invoice_settings: { default_payment_method: "pm_newer" } });
+    await send(again);
+    expect((await db.select().from(schema.recoverySteps))[0].paymentMethodId).toBe("pm_newer");
     expect(await db.$count(schema.recoverySteps)).toBe(1);
     expect(await result(db)).toBeNull();
     expect(stripe.paid).toEqual([]);

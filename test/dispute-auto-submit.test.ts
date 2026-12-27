@@ -1,7 +1,8 @@
 import type Database from "better-sqlite3";
+import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DisputeSubmissionContext } from "~/lib/disputes/submission";
+import type { DisputeSubmissionContext, DisputeSubmitter } from "~/lib/disputes/submission";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
@@ -15,7 +16,7 @@ const harness = vi.hoisted(() => ({
   submitted: [] as unknown[],
   /** What reaching the connection does before Stripe can be asked, and what Stripe already holds. */
   submitError: null as Error | null,
-  atStripe: false,
+  atStripe: null as DisputeSubmitter | null,
   drafts: 0,
 }));
 
@@ -39,7 +40,7 @@ vi.mock("~/lib/disputes/submission", async (importOriginal) => ({
     harness.submitted.push(ctx);
     return { ok: true };
   },
-  disputeSubmittedAtStripe: async () => harness.atStripe,
+  disputeSubmitterAtStripe: async () => harness.atStripe,
 }));
 
 // Drafting reads Stripe and asks the model; here it always comes to nothing.
@@ -51,6 +52,7 @@ vi.mock("~/lib/disputes/redraft.server", () => ({
 }));
 
 const { applyDisputeSettings, applyDisputesEnabled } = await import("~/lib/settings/apply.server");
+const { processConnectedWebhook } = await import("~/lib/webhooks/process");
 const { CRON_JOBS } = await import("~/lib/cron/registry");
 const { DISPUTE_REMINDERS_CRON_NAME } = await import("~/lib/cron/dispute-reminders");
 
@@ -78,7 +80,7 @@ beforeEach(() => {
   harness.sent = [];
   harness.submitted = [];
   harness.submitError = null;
-  harness.atStripe = false;
+  harness.atStripe = null;
   harness.drafts = 0;
 });
 
@@ -265,17 +267,52 @@ describe("auto-submit fires inside 24 hours, only on a standing opt-in, through 
     expect(sqlite.prepare("SELECT state FROM disputes").get()).toEqual({ state: "submitted" });
   });
 
-  it("records a submission Stripe took but Foxhound did not write down, without sending it twice", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    await seedAccount("on", { autoSubmit: true });
-    seedDispute("due", "on", 10);
-    harness.submitError = new Error("timed out");
-    await tick();
-    harness.atStripe = true;
-    await tick(MINUTES_LATER);
-    expect(harness.submitted).toEqual([]);
-    expect(sqlite.prepare("SELECT state FROM disputes").get()).toEqual({ state: "submitted" });
-  });
+  it.each(["foxhound", "elsewhere"] as const)(
+    "after a run that died, Stripe's webhook says it holds a submission, made by: %s",
+    async (submitter) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await seedAccount("on", { autoSubmit: true });
+      seedDispute("due", "on", 10);
+      harness.submitError = new Error("timed out");
+      await tick();
+      harness.atStripe = submitter;
+      const created = Math.floor(NOW.getTime() / 1000) + 60;
+      const updated = {
+        id: "evt_updated",
+        type: "charge.dispute.updated",
+        account: "acct_stripe_on",
+        livemode: true,
+        created,
+        data: {
+          object: {
+            id: "dp_due",
+            charge: "ch",
+            amount: 5000,
+            currency: "usd",
+            reason: "fraudulent",
+            status: "under_review",
+            evidence: {},
+            evidence_details: { has_evidence: true, submission_count: 1, due_by: created + 36_000 },
+            balance_transactions: [],
+          },
+        },
+      } as unknown as Stripe.Event;
+      expect(await processConnectedWebhook(env, updated, NOW)).toEqual({ status: "applied" });
+      await tick(MINUTES_LATER);
+      expect(harness.submitted).toEqual([]);
+      const ours = submitter === "foxhound";
+      // Only Foxhound's own carries the marker billing reads, and only it is reported as sent.
+      expect(
+        sqlite.prepare("SELECT submitted_at AS at, submitted_by AS by FROM disputes").get(),
+      ).toEqual(ours ? { at: NOW.getTime(), by: "foxhound_auto" } : { at: null, by: null });
+      expect(sqlite.prepare("SELECT count(*) AS n FROM dispute_approvals").get()).toEqual({
+        n: ours ? 1 : 0,
+      });
+      expect(harness.sent.filter((m) => m.subject.includes("response submitted"))).toHaveLength(
+        ours ? 1 : 0,
+      );
+    },
+  );
 
   it("emails the merchant when the Stripe account is gone", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

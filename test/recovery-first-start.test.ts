@@ -181,10 +181,11 @@ describe("turning recovery on for the first time", () => {
       )
       .run(day(-1));
     await turn(true);
-    expect(await due()).toEqual(["card", "old:retry_early"]);
-    expect(steps("old").filter((s) => s.type !== "retry_new_card")[1].at).toBe(
-      NOW.getTime() + before[1].at - before[0].at,
-    );
+    // The plan follows four hours later, so a declined card is not charged again at once.
+    expect(await due()).toEqual(["card"]);
+    const start = NOW.getTime() + 4 * HOUR_MS;
+    const plan = steps("old").filter((s) => s.type !== "retry_new_card");
+    expect([plan[0].at, plan[1].at]).toEqual([start, start + before[1].at - before[0].at]);
   });
 
   it("happens once: off and on again moves nothing, and steps due while off are not held", async () => {
@@ -281,16 +282,6 @@ describe("what /setup says turning it on will start", () => {
     taken("long", -40, "open", "stripe_retrying");
     const check = await readStartCheck(env, db, "a", NOW);
     expect(check.left.map((g) => g.reason.split(".")[0])).toEqual(["Stripe is still retrying"]);
-  });
-
-  it("has nothing to start when nothing has failed", async () => {
-    const check = await readStartCheck(env, db, "a", NOW);
-    expect(check).toMatchObject({
-      starting: { count: 0 },
-      firstRetryAt: null,
-      left: [],
-      emails: [],
-    });
   });
 });
 

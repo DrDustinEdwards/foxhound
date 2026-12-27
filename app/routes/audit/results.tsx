@@ -35,7 +35,7 @@ import {
   DISPUTE_FEE_PERCENT,
   RECOVERY_FEE_PERCENT,
 } from "~/lib/billing/page";
-import { AUDIT_LOOKBACK_DAYS, RECOVERY_MAX_AGE_DAYS } from "~/lib/constants";
+import { AUDIT_LOOKBACK_DAYS, ONE_TIME_MAX_AGE_DAYS, RECOVERY_MAX_AGE_DAYS } from "~/lib/constants";
 import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 import { findLiveAttachment } from "~/lib/stripe/connections.server";
@@ -161,7 +161,7 @@ function WhatsNext({
         {RECOVERY_FEE_PERCENT}% of what it recovers, and {DISPUTE_FEE_PERCENT}% of a dispute it
         wins, up to {DISPUTE_FEE_CAP_LABEL}.
         {anyFailed
-          ? ` It starts on payments that failed in the last ${RECOVERY_MAX_AGE_DAYS} days.`
+          ? ` It starts on invoices that failed in the last ${RECOVERY_MAX_AGE_DAYS} days, and one-time payments that failed in the last ${ONE_TIME_MAX_AGE_DAYS}.`
           : null}
       </p>
       <div>

@@ -181,6 +181,7 @@ export async function createAdditionalAccount(
     userId,
     eq(accountMembers.role, MEMBER_ROLE.OWNER),
     eq(accounts.name, name),
+    isNull(accounts.cancelledAt),
     notExists(
       db
         .select({ id: stripeConnections.id })

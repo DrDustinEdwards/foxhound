@@ -8,6 +8,7 @@ import {
   FAILED_PAYMENT_STATUS_WAITING,
 } from "~/lib/constants";
 import {
+  AFTER_SAVED_CARD_MS,
   queryRunnableStep,
   stepPendingCondition,
   toEmailContext,
@@ -126,6 +127,7 @@ async function stepsIfStarted(db: Db, payments: HeldPayment[], now: Date) {
     .from(recoverySteps)
     .where(and(inList(recoverySteps.failedPaymentId, [...failedAt.keys()]), stepPendingCondition()))
     .orderBy(asc(recoverySteps.scheduledAt));
+  const withCard = new Set(pending.filter((s) => s.paymentMethodId).map((s) => s.failedPaymentId));
   const plans = new Map<string, PlannedStep[]>();
   const firstAt = new Map<string, number>();
   for (const step of pending) {
@@ -142,11 +144,12 @@ async function stepsIfStarted(db: Db, payments: HeldPayment[], now: Date) {
     const offset = step.scheduledAt.getTime() - first;
     if (!keepsStep(failedAt.get(step.failedPaymentId)!, offset, now)) continue;
     const plan = plans.get(step.failedPaymentId) ?? [];
-    // A sequence already late starts now; one still to come keeps its time.
+    // A sequence already late starts now, or after a saved card's charge; one still to come keeps its time.
+    const start = now.getTime() + (withCard.has(step.failedPaymentId) ? AFTER_SAVED_CARD_MS : 0);
     plan.push({
       id: step.id,
       stepType: step.stepType,
-      at: new Date(Math.max(first, now.getTime()) + offset),
+      at: new Date((first < now.getTime() ? start : first) + offset),
     });
     plans.set(step.failedPaymentId, plan);
   }
