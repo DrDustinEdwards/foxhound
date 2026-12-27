@@ -187,12 +187,6 @@ function draftedEvidence(spec: DisputeSpec, createdAt: Date): [string, string][]
   const chargeDay = dayKey(charged, "UTC");
   const started = dayKey(new Date(charged.getTime() - spec.priorChargesCount * 30 * DAY_MS), "UTC");
   const earlier = `${spec.priorChargesCount} earlier successful ${spec.priorChargesCount === 1 ? "payment" : "payments"} totaling ${formatMoney(spec.priorChargesTotal, "usd")}`;
-  const checks = [
-    spec.cvvResult === "pass" ? "The card's security code check passed." : null,
-    spec.avsResult === "pass"
-      ? "The billing address matched the card's."
-      : "The billing address did not match the card's.",
-  ];
   return [
     ["customer_name", spec.customerName],
     ["customer_email_address", spec.customerEmail],
@@ -207,7 +201,7 @@ function draftedEvidence(spec: DisputeSpec, createdAt: Date): [string, string][]
       [
         `The customer was charged ${formatMoney(spec.amountCents, "usd")} on ${chargeDay} for a monthly subscription that started ${started} and was active on that date.`,
         `The customer made ${earlier} before this charge.`,
-        ...checks.filter(Boolean),
+        ...(spec.cvvResult === "pass" ? ["The card's security code check passed."] : []),
       ].join(" "),
     ],
   ];

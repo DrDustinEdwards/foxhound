@@ -22,7 +22,7 @@ export const DISPUTES_HERO = {
 export const DISPUTES_STEPS = [
   {
     title: "Dispute Opens on Stripe",
-    body: "Foxhound hears about the dispute from Stripe within seconds. It starts building evidence from prior charges, recovery emails, AVS and CVV results, Radar signals, and 3D Secure data.",
+    body: "Foxhound hears about the dispute from Stripe within seconds. It drafts evidence from the customer's earlier payments, their subscription, and the recovery emails Foxhound sent.",
   },
   {
     // Foxhound stages a draft for every dispute.
@@ -55,7 +55,7 @@ export const DISPUTES_PRICING = {
   priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each`,
   points: ["Nothing on disputes you lose or accept", "Invoiced monthly with the Recovery fee"],
   included: [
-    "Evidence built automatically from 5 sources",
+    "Evidence drafted automatically from your Stripe records and recovery emails",
     "Triage score from 0 to 100 with a fight or accept recommendation",
     // app/lib/cron/dispute-auto-submit.ts: off until turned on.
     "Auto-submit 24 hours before the deadline (off until you turn it on)",

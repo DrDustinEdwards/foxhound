@@ -56,7 +56,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               { code: "unrecognized" },
-              ". The customer does not recognize the charge. The Radar result and the charge history carry the case.",
+              ". The customer does not recognize the charge. The customer's earlier payments carry the case.",
             ],
           ],
         },
@@ -92,11 +92,11 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               { strong: "Additional notes." },
-              " A short summary written by the AI model. It is limited to the recovery facts above. The field is left for you when the model is not available.",
+              " A short summary written by the AI model. It uses only the facts above, the customer's earlier payments, and the card security code and 3D Secure results when Stripe has them. The field is left for you when the model is not available.",
             ],
           ],
         },
-        "The dispute page also shows the prior charge history, the AVS and CVV results, the Stripe Radar score, and the 3D Secure result. You can weigh them before you approve. The Additional notes field at the bottom of the evidence form is for everything else. Shipping details, support tickets, and correspondence go there.",
+        "The dispute page also shows the prior charge history, the AVS and CVV results, the Stripe Radar score, and the 3D Secure result. You can weigh them before you approve. The AVS results and the Radar score are for you and are not sent. The Additional notes field at the bottom of the evidence form is for everything else. Shipping details, support tickets, and correspondence go there.",
         { kind: "h3", text: "Evidence Already in Stripe" },
         "Your own system or someone in the Dashboard may have saved evidence on the dispute already. Foxhound shows that evidence and marks it as in Stripe. It drafts only the fields that are still empty. It never replaces that evidence. Approving submits both together.",
         { kind: "h3", text: "File Uploads" },
