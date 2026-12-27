@@ -134,6 +134,8 @@ Owners can remove members (not the owner) at `/settings/team`.
   the provider `redirectURI`; that route forwards into the Better Auth handler.
   **Register `${BETTER_AUTH_URL}/auth/google/callback` as the redirect URI on the
   Google OAuth client.**
+- Apple is not set up yet, so /security and /privacy name only Google. Add Apple to
+  both when its settings go in.
 - Apple returns with a form POST to Better Auth's own
   `/api/auth/callback/apple`. **Register `${BETTER_AUTH_URL}/api/auth/callback/apple`
   as the return URL on the Apple Services ID**, with the site's domain.

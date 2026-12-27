@@ -38,10 +38,10 @@ export const CATEGORY_STATUS_LABEL: Record<DeclineCategory, string> = {
 
 export function recoveryApproach(view: DeclineCodeView): string {
   if (view.category === "fraud") {
-    return `Foxhound never retries a fraud or security decline. It sends emails over ${FRAUD_SEQUENCE_DAYS} days with a link to update the card. The emails do not say why the bank declined. Use Stop recovery on the payment to send none to a suspicious account.`;
+    return `Foxhound never retries a fraud or security decline. It sends emails over ${FRAUD_SEQUENCE_DAYS} days with a link to update the card. The emails do not say why the payment was declined. Use Stop recovery on the payment to send none to a suspicious account.`;
   }
   if (view.category === "expired") {
-    return "Charging an expired card again does not work. Foxhound emails the customer a link to update the card. No login is needed. It can also warn the customer before the renewal date when the stored card is about to expire.";
+    return "Charging the card again with the same expiry does not work. Foxhound emails the customer a link to update the card. No login is needed. It can also warn the customer before the renewal date when the stored card is about to expire.";
   }
   if (view.category === "revoked") {
     return "The cardholder told the bank to stop recurring charges. Foxhound does not retry. It sends one email. The customer can add a new payment method or let the subscription end. Nothing more is sent.";

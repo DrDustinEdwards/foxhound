@@ -67,7 +67,7 @@ function cadenceNote(category: DeclineCategory): string {
     return "This category sends one email and does not retry. Stripe's public next step is that the customer contacts their bank. The email does not say they revoked a charge.";
   }
   if (category === "fraud") {
-    return `This category does not tell the customer why the bank declined. The ${emails} emails read as a generic failed payment with a card update link. Stripe says not to report a fraud, lost, or stolen reason.`;
+    return `This category does not tell the customer why the payment was declined. The ${emails} emails read as a generic failed payment with a card update link. Stripe says not to report a fraud, lost, or stolen reason.`;
   }
   if (retries === 0) {
     return `This category does not retry the same card. The sequence is ${emails} ${emails === 1 ? "email" : "emails"}. The email does not guess a cause.`;

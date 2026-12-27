@@ -119,6 +119,12 @@ describe("renderPostBody", () => {
     );
   });
 
+  it("lets a code name wrap after its underscores, and leaves a code block as written", async () => {
+    const { html } = await renderPostBody(emptyDb(), "See `lost_card`.\n\n```\nlost_card\n```");
+    expect(html).toContain("<code>lost_<wbr>card</code>");
+    expect(html).toMatch(/<pre[\s\S]*lost_card[\s\S]*<\/pre>/);
+  });
+
   it("links a post named in a :::faq answer", async () => {
     const db = drizzle(async () => ({ rows: [["stripe-recovery", "Stripe recovery"]] }), {
       schema,

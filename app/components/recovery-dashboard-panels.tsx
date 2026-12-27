@@ -185,7 +185,7 @@ export function RoiWidget({
       meta={
         empty
           ? undefined
-          : `All time counts recoveries held ${RECOVERY_MATURITY_DAYS} days, the ones Foxhound bills`
+          : `Foxhound bills a recovery after it has held for ${RECOVERY_MATURITY_DAYS} days`
       }
     >
       {empty ? (
@@ -203,7 +203,7 @@ export function RoiWidget({
               ],
             },
             {
-              heading: "All Time",
+              heading: `All Time, Past the ${RECOVERY_MATURITY_DAYS}-Day Hold`,
               col: roi.allTime,
               labels: ["Total recovered", "Total fees", "Net to you"],
             },

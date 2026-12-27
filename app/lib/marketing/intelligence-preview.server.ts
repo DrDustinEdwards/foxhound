@@ -93,7 +93,10 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
   });
 
   const bands = BAND_ORDER.map((band): PreviewBand => {
-    const members = directory.filter((c) => healthScoreBand(c.healthScore) === band);
+    // Customers who pay today, as the churn view counts them: a canceled customer has no MRR left to lose.
+    const members = directory.filter(
+      (c) => c.mrrCents > 0 && healthScoreBand(c.healthScore) === band,
+    );
     // The demo bills in one currency; a second would be a seed change.
     const [total] = groupSumByCurrency(
       members.map((c) => ({ currency: c.currency, cents: c.mrrCents })),

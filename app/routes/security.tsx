@@ -91,7 +91,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           Sign-in has no passwords. You sign in with an emailed link or code, a passkey, or your
-          Google or Apple account.
+          Google account.
         </p>
         <p>
           An API key is shown once and Foxhound stores only a hash of it. Revoking a key takes

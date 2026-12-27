@@ -22,7 +22,7 @@ export const policy = privacyPolicy({
   site: "Foxhound",
   host: "foxhoundapp.com",
   email: SUPPORT_EMAIL,
-  updated: "2026-12-26",
+  updated: "2026-12-27",
   operator: LEGAL_NAME,
   address: BUSINESS_ADDRESS,
   // cloudflare.config.ts: logs on every request, traces one in ten.
@@ -34,7 +34,7 @@ export const policy = privacyPolicy({
       id: "account",
       title: "Your Account",
       blocks: [
-        "Foxhound is for businesses. An account holds your name, email address and business name, a passkey if you add one (Foxhound keeps only its public key), and your contact preferences. If you sign in with Google or Apple, they tell Foxhound your name and email address.",
+        "Foxhound is for businesses. An account holds your name, email address and business name, a passkey if you add one (Foxhound keeps only its public key), and your contact preferences. If you sign in with Google, it tells Foxhound your name and email address.",
         "When you sign in, Foxhound keeps the city, region and country Cloudflare places the request in, for the session list in your account settings. It does not collect a precise location.",
         "You are 18 or older to use Foxhound. If Foxhound learns it holds information from someone younger, it deactivates the account and deletes the information.",
       ],
@@ -109,7 +109,7 @@ export const policy = privacyPolicy({
         ? "writes the AI drafts from what the AI section above lists"
         : name === "Stripe"
           ? "holds your payments and sends Foxhound the Stripe data above"
-          : "sign you in if you choose them, and tell Foxhound your name and email address",
+          : "signs you in if you choose it, and tells Foxhound your name and email address",
     ...(name === "Anthropic" ? { policy: "https://www.anthropic.com/legal/privacy" } : {}),
     ...(name === "Stripe" ? { policy: "https://stripe.com/privacy" } : {}),
   })),
