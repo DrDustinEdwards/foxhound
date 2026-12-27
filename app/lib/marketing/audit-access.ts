@@ -9,7 +9,7 @@ export const AUDIT_GRANT_MINUTES = Math.round(AUDIT_TOKEN_TTL_SECONDS / 60);
 
 export const AUDIT_SCOPE_WORDS = STRIPE_AUDIT_SCOPE.split("_").join(" and ");
 
-export const AUDIT_ACCESS_CHIP = `Reads only, disconnects after ${AUDIT_GRANT_MINUTES} minutes`;
+export const AUDIT_ACCESS_CHIP = `Reads only · Disconnects after ${AUDIT_GRANT_MINUTES} minutes`;
 
 export const AUDIT_ACCESS_ASK = `Stripe asks for full (${AUDIT_SCOPE_WORDS}) access. Stripe no longer offers read-only access to platforms like Foxhound.`;
 
