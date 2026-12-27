@@ -97,6 +97,12 @@ async function capture(page: Page, panel: Page, shows = "What this shows") {
   await panel.bringToFront();
 }
 
+/** Discards the capture, and waits until it is gone: one left behind takes the next panel. */
+async function discard(panel: Page) {
+  await panel.getByRole("button", { name: "Discard" }).click();
+  await panel.getByLabel("What this shows").waitFor({ state: "detached" });
+}
+
 async function openPanel(): Promise<Page> {
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${EXTENSION}/panel.html`);
@@ -174,7 +180,7 @@ it("asks for another click on a page that shows nothing yet", async () => {
   expect(await shown(panel, "What this shows")).toBe(0);
   await loading.waitForLoadState();
   await capture(loading, panel);
-  await panel.getByRole("button", { name: "Discard" }).click();
+  await discard(panel);
   await panel.close();
   await loading.close();
 }, 90_000);
@@ -194,7 +200,7 @@ it("tries again when the page has not reached the screen", async () => {
   await policy.goto(`${origin}/cancel`);
   await capture(policy, panel);
   expect(await panel.getByRole("alert").count()).toBe(0);
-  await panel.getByRole("button", { name: "Discard" }).click();
+  await discard(panel);
   await panel.close();
   await policy.close();
 }, 90_000);
