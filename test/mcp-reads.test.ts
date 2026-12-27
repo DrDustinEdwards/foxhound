@@ -1,19 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  accounts,
   adminAuditLog,
   billingInvoices,
   billingLineItems,
-  customerContext,
   disputeApprovals,
   disputeEvidence,
   disputes,
   expiringCardAlerts,
-  failedPayments,
   intelligenceReports,
   recoverySteps,
-  stripeConnections,
   winBackSequences,
 } from "~/db/schema";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
@@ -27,14 +23,11 @@ import {
   toolOutput,
   confirmedCall,
 } from "./helpers/mcp-client";
+import { addAccount, addConnection, addCustomer, addFailedPayment } from "./helpers/seed";
 
-// What the read tools return. The redaction is structural: no tool returns a customer name or a
-// raw email, asserted over the response bytes rather than field by field (a field list is a guess
-// about which field the next helper adds). Fixtures are built so an absence check discriminates:
-// every customer is at risk (score 12, under the 40 the aggregate views filter on) and every
-// failed payment, dispute and recovery step carries the customer's name, so a leak returns
-// something rather than an empty list an absence assertion would wave through. Also here: the
-// settings reader never returns the Slack webhook URL, and pagination cursors belong to their tool.
+// What the read tools return. Redaction is asserted over the response bytes, not field by field. The
+// fixtures make an absence check discriminate: every customer is at risk (score 12, under the 40 the
+// aggregate views filter on) and every payment, dispute and step carries the customer's name.
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -60,14 +53,14 @@ const MY_WEBHOOK = "https://hooks.slack.com/services/T0MINE/B0MINE/zanzibarQuokk
 /** Two accounts, each with a customer, a failed payment, a dispute, a recovery step and a
  *  connection. `extraPayments` adds that many more failed payments to MINE only. */
 async function seed(extraPayments = 0) {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
   const tokens: Record<string, string> = {};
   for (const [account, name, email] of [
     [MINE, MY_NAME, MY_EMAIL],
     [THEIRS, THEIR_NAME, THEIR_EMAIL],
   ] as const) {
-    await db.insert(accounts).values({
+    addAccount(sqlite, {
       id: account,
       name: account,
       createdAt: NOW,
@@ -77,19 +70,13 @@ async function seed(extraPayments = 0) {
       slackWebhookUrl: account === MINE ? MY_WEBHOOK : null,
     });
     tokens[account] = await mintMerchantKey(db, account, NOW);
-    await db.insert(stripeConnections).values({
+    addConnection(sqlite, {
       id: `sc_${account}`,
       accountId: account,
-      stripeUserId: `acct_stripe_${account}`,
-      stripeAccessToken: "enc",
-      isPrimary: true,
-      connectedAt: NOW,
-      createdAt: NOW,
       brandVoice: "warm",
       brandVoiceSamples: JSON.stringify([`Hi ${name}, thanks for staying with us.`]),
     });
-    await db.insert(customerContext).values({
-      id: `cc_${account}`,
+    addCustomer(sqlite, {
       accountId: account,
       stripeCustomerId: `cus_${account}`,
       customerName: name,
@@ -99,25 +86,16 @@ async function seed(extraPayments = 0) {
       healthScore: 12,
       // Actionable, so the recommendations view has a row to leak a name from.
       recommendedAction: "personal_outreach",
-      createdAt: NOW,
-      updatedAt: NOW,
     });
-    await db.insert(failedPayments).values({
+    addFailedPayment(sqlite, {
       id: `fp_${account}`,
-      stripeEventId: `evt_${account}`,
-      stripeInvoiceId: `in_${account}`,
+      accountId: account,
       stripeCustomerId: `cus_${account}`,
       customerEmail: email,
-      // The name too, because foxhound_get_payment returns the failed-payment
-      // ROW (`db.select()`), and a fixture with a null name here would let that
-      // tool pass the sweep with nothing to hide.
+      // foxhound_get_payment returns the whole row, so a null name would leave it nothing to hide.
       customerName: name,
       amountCents: 9900,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "active",
       detectedAt: NOW,
-      accountId: account,
     });
     await db.insert(disputes).values({
       id: `dp_${account}`,
@@ -159,19 +137,14 @@ async function seed(extraPayments = 0) {
     });
   }
   for (let i = 0; i < extraPayments; i++) {
-    await db.insert(failedPayments).values({
+    addFailedPayment(sqlite, {
       id: `fp_${MINE}_extra_${i}`,
-      stripeEventId: `evt_${MINE}_extra_${i}`,
-      stripeInvoiceId: `in_${MINE}_extra_${i}`,
+      accountId: MINE,
       stripeCustomerId: `cus_${MINE}`,
       customerEmail: MY_EMAIL,
       amountCents: 1000 + i,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "active",
       // Distinct times, so "newest first" is a total order and pages cannot overlap on a tie.
       detectedAt: new Date(NOW.getTime() - (i + 1) * 60_000),
-      accountId: MINE,
     });
   }
   return { db, tokens };

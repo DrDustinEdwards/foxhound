@@ -12,22 +12,14 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 import { accountProcessingEligibleCondition, type DueStepRow } from "./due-steps";
 
-/** What the loop re-checks before EACH step. */
+/** Re-checked before EACH step. */
 export interface TickGuards {
-  /** recovery-tick's cron_config flag. A missing row means enabled. */
+  /** A missing cron_config row means enabled. */
   tickEnabled: boolean;
-  /** Whether this step's account is STILL processing-eligible right now. */
   accountEligible: boolean;
 }
 
-/**
- * Re-read both gates as of this instant, in ONE db.batch (a batch is a single
- * round trip, so this costs one subrequest per step rather than two).
- *
- * The account predicate is the SAME accountProcessingEligibleCondition the
- * selection query uses, re-evaluated, so the two can never disagree about what
- * eligible means.
- */
+/** One db.batch, so one subrequest per step. The account condition is the selection query's, so they cannot disagree. */
 export async function checkTickGuards(env: Env, accountId: string): Promise<TickGuards> {
   const db = getDb(env);
   const results = await db.batch([
@@ -43,8 +35,7 @@ export async function checkTickGuards(env: Env, accountId: string): Promise<Tick
       .limit(1),
   ]);
 
-  // Both halves fail CLOSED: an unexpected shape throws, which the caller
-  // treats as a halt.
+  // Fail CLOSED: the caller treats a throw as a halt.
   const [cfgRows, acctRows] = results as [unknown, unknown];
   if (!Array.isArray(cfgRows) || !Array.isArray(acctRows)) {
     throw new Error("checkTickGuards: unexpected batch result shape");
@@ -55,24 +46,15 @@ export async function checkTickGuards(env: Env, accountId: string): Promise<Tick
   }
 
   return {
-    // Absent row means enabled; a present row must say so explicitly.
     tickEnabled: cfg === undefined ? true : (cfg.enabled as boolean),
     accountEligible: acctRows.length > 0,
   };
 }
 
-/**
- * The terminal result stamped on a retry step that can never run: the account's
- * connection is gone or was never stored, so there is no token to charge with.
- */
+/** The connection is gone or was never stored: no token to charge with. */
 export const RETRY_RESULT_NO_CONNECTION = "retry_no_connection";
 
-/**
- * Record one failed attempt to run a retry step that has no usable connected
- * token, with BOUNDED GRACE: reschedule with backoff until
- * RETRY_TOKEN_MAX_ATTEMPTS, then stamp terminal. A step left unwritten would be
- * re-selected every tick forever, and its sequence could never exhaust.
- */
+/** Backoff until RETRY_TOKEN_MAX_ATTEMPTS, then terminal: an unwritten step would be re-selected forever. */
 export async function recordMissingTokenAttempt(
   env: Env,
   step: { stepId: string; attemptCount: number },
@@ -87,20 +69,18 @@ export async function recordMissingTokenAttempt(
   return patch.result;
 }
 
-/** How a dispute stops a retry, and the terminal result each leaves on the step. */
 export type StoppingDispute = "lost" | "open";
 const DISPUTE_STOP_RESULT = {
   lost: "retry_skipped_dispute_lost",
   open: "retry_skipped_dispute_open",
 } as const satisfies Record<StoppingDispute, RetryResult>;
 
-/** A dispute with nothing more to come: won, or an inquiry the bank closed. Neither stops a retry. */
+/** Neither stops a retry. */
 const SETTLED_DISPUTE_STATES: DisputeState[] = ["resolved_won", "inquiry_closed"];
 
 /**
- * Whether this customer has a dispute with this account that the merchant lost, or one still open (an inquiry counts):
- * charging a customer while their bank is asking about a charge invites another dispute. Read from the disputes table,
- * not a customer_context flag, because the Intelligence sync rebuilds that row and would drop a flag it does not own.
+ * Lost or still open (an inquiry counts): charging during a dispute invites another. Read from disputes, not a
+ * customer_context flag, which the Intelligence sync would drop.
  */
 export async function findStoppingDispute(
   env: Env,

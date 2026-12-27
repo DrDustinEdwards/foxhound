@@ -6,8 +6,8 @@ import { Summary } from "../components/Summary";
 import { accountPage, BRAND_COLOR } from "../lib/foxhound";
 import BrandIcon from "./brand_icon.svg";
 
-/** stripe.dashboard.home.overview: whether this account is linked to Foxhound, the way to link it, and once linked
- *  the console's headline figures and a link to the linked account's console. */
+/** stripe.dashboard.home.overview */
+
 const Home = (context: ExtensionContextValue) => (
   <LinkGate
     context={context}

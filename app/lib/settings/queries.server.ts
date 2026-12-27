@@ -10,7 +10,7 @@ import {
 
 type AccountRow = typeof accounts.$inferSelect;
 
-/** The full account row, or null if the id does not resolve (the caller 404s). */
+/** Null if the id does not resolve (the caller 404s). */
 export async function getAccount(db: Db, accountId: string): Promise<AccountRow | null> {
   const rows = await db.select().from(accounts).where(eq(accounts.id, accountId)).limit(1);
   return rows[0] ?? null;
@@ -24,7 +24,7 @@ export interface SettingsConnection {
   disconnectedAt: Date | null;
 }
 
-/** The account's recovery switch (accounts.live_sends_enabled) as its screens read it. */
+/** accounts.live_sends_enabled, as screens read it. */
 export interface RecoverySwitch {
   /** Off, with live Stripe connected: no customer is emailed and no card is retried. */
   off: boolean;
@@ -48,10 +48,7 @@ export async function readRecoverySwitch(db: Db, accountId: string): Promise<Rec
   return { off, neverOn: off && account.startedAt === null };
 }
 
-/**
- * Every Stripe connection on the account, live and disconnected, oldest first, so the route can
- * tell "never connected" from "disconnected everything" (two different empty states).
- */
+/** Includes disconnected ones, so "never connected" and "disconnected everything" get different empty states. */
 export async function listAccountConnections(
   db: Db,
   accountId: string,
@@ -69,9 +66,8 @@ export async function listAccountConnections(
     .orderBy(stripeConnections.connectedAt, stripeConnections.id);
 }
 
-/** Each connection's stored Stripe account health (account.updated), by id,
- *  for the warning on /settings/stripe. Kept apart from listAccountConnections,
- *  whose shape the MCP tools return. */
+/** Stored account health (account.updated) for /settings/stripe. Kept apart from listAccountConnections, whose
+ *  shape the MCP tools return. */
 export async function listConnectionHealth(db: Db, accountId: string) {
   return db
     .select({
@@ -89,20 +85,18 @@ export async function listConnectionHealth(db: Db, accountId: string) {
 interface SenderSettingsConnection {
   id: string;
   senderName: string | null;
-  /** `reply_to_email`, the Reply-To on customer mail. */
   replyToEmail: string | null;
-  /** `update_page_url`, the merchant's own page for changing a card. */
+  /** The merchant's own page for changing a card. */
   updatePageUrl: string | null;
-  /** The verified sending address, or null: mail then goes from Foxhound's. */
+  /** Null: mail goes from Foxhound's address. */
   sendFrom: string | null;
   stripeUserId: string;
   livemode: boolean;
   connectedAt: Date | null;
-  /** When the account's history had all been read (webhooks/missed-events.server.ts readHistory), or null. */
+  /** When all history had been read (webhooks/missed-events.server.ts readHistory). */
   historyReadAt: Date | null;
 }
 
-/** The account's PRIMARY live connection and its sender name, or null. */
 export async function getPrimarySenderConnection(
   db: Db,
   accountId: string,
@@ -131,7 +125,7 @@ interface MerchantContext {
   merchantMrrSelfReportedCents: number | null;
 }
 
-/** The three merchant-context fields, and only those (an MCP tool returns them). */
+/** Only these three: an MCP tool returns them. */
 export async function getMerchantContext(
   db: Db,
   accountId: string,
@@ -150,17 +144,16 @@ export async function getMerchantContext(
 
 interface PrimaryBrandVoices {
   id: string;
-  /** The general `brand_voice`, the third rung of resolveBrandVoice. */
+  /** The third rung of resolveBrandVoice. */
   general: string | null;
   soft: string | null;
   expired: string | null;
   network: string | null;
   fraud: string | null;
-  /** `brand_voice_samples` as stored; read with readVoiceSamples. */
+  /** As stored; read with readVoiceSamples. */
   samples: string | null;
 }
 
-/** The account's PRIMARY live connection and its four per-category voices, or null. */
 export async function getPrimaryBrandVoices(
   db: Db,
   accountId: string,

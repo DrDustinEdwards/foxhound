@@ -37,7 +37,7 @@ export interface EngagementHealth {
   evidence: { emailsSent30d: number; emailsOpened30d: number; lastOpenAtMs: number | null };
 }
 
-/** Under 3 sends: unknown. No opens: red. Last open within 14 days (inclusive): green. Older, or an open with no time: yellow. */
+/** Under 3 sends is unknown; an open with no time is yellow. */
 export function engagementBand(input: EngagementInput): EngagementHealth {
   const sent = nonNeg(input.sent30d);
   const opened = nonNeg(input.opened30d);
@@ -67,7 +67,7 @@ export interface RecoveryHistory {
   };
 }
 
-/** Under 3 failed payments: unknown. Then recovered / failed: 60% and up green, 30% and up yellow, else red. */
+/** Under 3 failed payments is unknown; then recovered / failed. */
 export function recoveryHistoryBand(input: {
   failedPaymentCount: number;
   recoveredCount: number;
@@ -95,7 +95,7 @@ export interface CustomerValue {
   evidence: { mrrContributionCents: number; percentileWithinAccount: number };
 }
 
-/** The customer's MRR as a percentile of every customer on the account: 75 and up high, 25 and under low, no MRR low. */
+/** A percentile among every customer on the account. */
 export function customerValueBand(input: {
   mrrContributionCents: number;
   accountMrrAscending: readonly number[];
@@ -133,7 +133,7 @@ function percentileRank(value: number, sortedAsc: readonly number[]): number {
 export interface Recommendation {
   action: RecommendedAction;
   rationale: string;
-  /** MRR times 12, a year of revenue, set only for the two actions that ask for attention. */
+  /** MRR times 12. */
   annualizedMrrAtRiskCents: number | null;
   confidence: RecommendationConfidence;
 }

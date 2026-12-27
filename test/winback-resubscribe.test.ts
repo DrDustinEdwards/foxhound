@@ -5,9 +5,11 @@ import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { canceledSubscription, livePrice } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // /p/:token resubscribe mode: a click creates exactly one Checkout Session on the connected account with
-// the win-back metadata, and records no outcome (the completion does).
+// the win-back metadata, and records no outcome (the completion does). The real service runs against a
+// stubbed SDK, so the exact arguments to Stripe are read.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -29,7 +31,6 @@ vi.mock("~/lib/stripe/encryption", () => ({
   decryptToken: async (_env: unknown, cipher: string) => `plain:${cipher}`,
 }));
 
-// The real service runs against a stubbed SDK, so the exact arguments to Stripe are read.
 vi.mock("~/lib/stripe/client", () => {
   const stripe = {
     checkout: {
@@ -103,15 +104,8 @@ beforeEach(() => {
 });
 
 function seedAccount(accountId: string, connectionId = "c1"): void {
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-    .run(accountId);
-  sqlite
-    // One live connection per Stripe account, so the id derives from the account.
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES (?, ?, ?, 1, 'cipher', 1000, 1000)",
-    )
-    .run(connectionId, accountId, `acct_s_${accountId}`);
+  addAccount(sqlite, { id: accountId });
+  addConnection(sqlite, { id: connectionId, accountId });
 }
 
 function seedSequence(
@@ -243,15 +237,10 @@ describe("the click creates exactly one Checkout Session", () => {
     expect(params.cancel_url).toBe(`https://foxhoundapp.test/p/${token}`);
 
     // Every client in the flow uses the merchant's token, never the platform key.
-    expect(harness.connectedTokens).toEqual(["plain:cipher"]);
+    expect(harness.connectedTokens).toEqual(["plain:enc"]);
     expect(harness.platformClientCalls).toBe(0);
-  });
 
-  it("records no outcome: a click is not a reactivation", async () => {
-    seedSequence();
-
-    await post(await resubscribeToken());
-
+    // A click is not a reactivation.
     expect(outcomeRows()).toEqual([]);
     expect(
       sqlite.prepare("SELECT status, reactivated_at AS at FROM win_back_sequences").all(),

@@ -4,37 +4,21 @@ import { fileURLToPath } from "node:url";
 import { data, RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import routes from "~/routes";
 import { appShellMiddleware } from "~/lib/auth/guards";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { DEMO_SESSION_COOKIE, DEMO_SESSION_COOKIE_VALUE } from "~/lib/demo/constants";
 import { DEMO_READ_ONLY_MESSAGE } from "~/lib/demo/constants";
 import { getSession } from "~/lib/auth/session";
 
-// The session lookup is mocked to "no session"; the test only needs the refusal.
+import { findByFile, ROUTES, type RouteConfigEntry } from "./helpers/route-paths";
+
 vi.mock("~/lib/auth/session", () => ({ getSession: vi.fn(async () => null) }));
 
 // A demo visitor must never mutate anything. appShellMiddleware is the single choke point on the app-shell
 // subtree, so the risk is an action route landing outside that subtree; this scans for it.
 
-interface RouteConfigEntry {
-  file: string;
-  children?: RouteConfigEntry[];
-}
-
-function collectFiles(entries: RouteConfigEntry[]): string[] {
-  return entries.flatMap((e) => [e.file, ...(e.children ? collectFiles(e.children) : [])]);
-}
-
-function findByFile(entries: RouteConfigEntry[], file: string): RouteConfigEntry | null {
-  for (const e of entries) {
-    if (e.file === file) return e;
-    if (e.children) {
-      const found = findByFile(e.children, file);
-      if (found) return found;
-    }
-  }
-  return null;
+function collectFiles(entries: RouteConfigEntry[]): (string | undefined)[] {
+  return entries.flatMap((e) => [e.file, ...collectFiles(e.children ?? [])]);
 }
 
 const APP_ROUTES_DIR = fileURLToPath(new URL("../app/routes/app", import.meta.url));
@@ -51,7 +35,6 @@ function findActionRouteFiles(dir: string, relativeTo: string): string[] {
     if (!entry.name.endsWith(".tsx") && !entry.name.endsWith(".ts")) continue;
     const source = readFileSync(full, "utf8");
     if (ACTION_EXPORT_PATTERN.test(source)) {
-      // routes.ts refers to files as "./routes/app/<...>" relative to app/.
       found.push(`./routes/app/${full.slice(relativeTo.length + 1)}`);
     }
   }
@@ -59,13 +42,11 @@ function findActionRouteFiles(dir: string, relativeTo: string): string[] {
 }
 
 describe("every action route in the app shell is guarded by appShellMiddleware", () => {
-  const tree = routes as unknown as RouteConfigEntry[];
-
   it("every action-exporting route file lives inside the app-shell layout subtree", () => {
     const actionFiles = findActionRouteFiles(APP_ROUTES_DIR, APP_ROUTES_DIR);
     // Guards the scan itself against going stale and passing vacuously.
     expect(actionFiles.length).toBeGreaterThanOrEqual(5);
-    const appShellNode = findByFile(tree, "./layouts/app-shell.tsx");
+    const appShellNode = findByFile(ROUTES, "./layouts/app-shell.tsx");
     expect(appShellNode).not.toBeNull();
     const guardedFiles = new Set(collectFiles(appShellNode!.children ?? []));
 
@@ -103,7 +84,6 @@ describe("appShellMiddleware still refuses a mutating request in demo mode", () 
     ).rejects.toEqual(data(DEMO_READ_ONLY_MESSAGE, { status: 405 }));
 
     expect(next).not.toHaveBeenCalled();
-    // Refused before any session work.
     expect(getSession).not.toHaveBeenCalled();
   });
 

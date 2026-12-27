@@ -1,5 +1,4 @@
-// Search text for the decline-code index. The API code uses underscores. The page URL uses
-// hyphens. A query in either form, or a phrase from the display name, matches the same card.
+// The page URL uses hyphens where the API code uses underscores; either form, or words of the display name, match.
 
 export function declineSearchHaystack(parts: {
   code: string;
@@ -25,7 +24,7 @@ function queryWords(query: string): string[] {
     .filter((word) => word.length >= 2);
 }
 
-/** True when every card should stay, or when each query word matches a whole word in the haystack. One character matches nothing by narrowing: it shows every card. */
+/** Each query word must start a word in the haystack. A one-character query narrows nothing. */
 export function declineQueryMatches(haystack: string, query: string): boolean {
   const words = queryWords(query);
   if (words.length === 0) return true;
@@ -43,7 +42,7 @@ export function declineSearchStatus(query: string, shown: number, total: number)
   return `Showing ${shown} codes.`;
 }
 
-/** The underscore code, if the query is exactly that code in either punctuation. */
+/** The underscore code, if the query is that code in either punctuation. */
 export function exactDeclineCode(query: string, codes: readonly string[]): string | null {
   const raw = query.trim().toLowerCase();
   if (!raw) return null;

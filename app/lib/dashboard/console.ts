@@ -4,20 +4,14 @@ import { DAY_MS, HOUR_MS } from "~/lib/constants";
 
 export const DISPUTE_URGENT_HOURS = 48;
 
-/** How far ahead a card expiry surfaces in the feed. */
 const EXPIRING_CARD_WINDOW_DAYS = 7;
 
-/** Rows shown per attention category before collapsing into "and N more". */
+/** Rows per attention category before "and N more". */
 export const ATTENTION_ROWS_PER_CATEGORY = 3;
 
-/** Disputes-due rows shown. */
 export const DISPUTE_ATTENTION_LIMIT = 5;
 
-/**
- * Deadline phrase for the attention feed. A past deadline stays surfaced and
- * reads "overdue" rather than disappearing, because the merchant may still be
- * able to submit and hiding it would be the worse failure.
- */
+/** A past deadline stays surfaced as "overdue": the merchant may still be able to submit. */
 export function deadlinePhrase(deadline: Date, nowMs: number): string {
   const ms = deadline.getTime() - nowMs;
   if (ms < 0) return "overdue";
@@ -27,7 +21,6 @@ export function deadlinePhrase(deadline: Date, nowMs: number): string {
   return "tomorrow";
 }
 
-/** Expiry phrase for an expiring-card row, from the card's final valid day. */
 export function expiryPhrase(expiresAt: Date, nowMs: number): string {
   const days = Math.ceil((expiresAt.getTime() - nowMs) / DAY_MS);
   if (days <= 0) return "expires today";
@@ -35,16 +28,11 @@ export function expiryPhrase(expiresAt: Date, nowMs: number): string {
   return `expires in ${days} days`;
 }
 
-/**
- * Last day of a card's expiry month. A card is valid through the END of that
- * month, and JS months are 0-indexed, so passing the 1-based month with day 0
- * lands on the last day of that same month.
- */
+/** A card is valid through the END of its month: day 0 with the 1-based month is that month's last day. */
 export function cardExpiryDate(expiresMonth: number, expiresYear: number): Date {
   return new Date(Date.UTC(expiresYear, expiresMonth, 0));
 }
 
-/** "Last run today" / "yesterday" / "N days ago" for the Audit tile. */
 export function lastRunPhrase(runAt: Date, nowMs: number): string {
   const days = Math.floor((nowMs - runAt.getTime()) / DAY_MS);
   if (days <= 0) return "Last run today";
@@ -53,11 +41,8 @@ export function lastRunPhrase(runAt: Date, nowMs: number): string {
 }
 
 /**
- * A failed payment's sequence is "exhausted" when the payment is still active
- * but has no pending step left (the cron's stepPendingCondition: a step due now or backing off still counts): the sequence ran to the end without
- * recovering it, so nothing further happens without a human. That is precisely
- * the thing worth surfacing, and it is invisible from the payment's status
- * alone.
+ * Still active with no pending step (a step due now or backing off counts as pending): nothing further happens without
+ * a human, which the status alone does not show.
  */
 export function isSequenceExhausted(
   steps: { executedAt: Date | null; result: string | null }[],
@@ -65,7 +50,6 @@ export function isSequenceExhausted(
   return !steps.some((s) => s.executedAt === null && s.result === null);
 }
 
-/** The "N active sequences · N open disputes" subtext, or "All clear". */
 export function atRiskSubtext(activeSequenceCount: number, openDisputeCount: number): string {
   const parts: string[] = [];
   if (activeSequenceCount > 0) {
@@ -77,22 +61,18 @@ export function atRiskSubtext(activeSequenceCount: number, openDisputeCount: num
   return parts.length > 0 ? parts.join(" · ") : "All clear";
 }
 
-/** The all-time recovery count subtext under the protected figure. */
 export function protectedSubtext(recoveredAllTimeCount: number): string {
   if (recoveredAllTimeCount === 0) return "No recoveries yet";
   return `${plural(recoveredAllTimeCount, "payment")} recovered all time`;
 }
 
-/**
- * Whether a card's expiry falls inside the feed's window. A card that expired
- * weeks ago is history, not an action, so the window has a floor too.
- */
+/** The floor keeps long-expired cards out. */
 export function isCardInAttentionWindow(expiresAt: Date, nowMs: number): boolean {
   const end = nowMs + EXPIRING_CARD_WINDOW_DAYS * DAY_MS;
   return expiresAt.getTime() <= end && expiresAt.getTime() >= nowMs - DAY_MS;
 }
 
-/** The latest month's five MRR movements, in the console chart's order. */
+/** In the console chart's order. */
 export interface MovementTotals {
   newMrrCents: number;
   expansionMrrCents: number;
@@ -101,10 +81,7 @@ export interface MovementTotals {
   reactivationMrrCents: number;
 }
 
-/**
- * The movement bars as rows in whole currency units, the values the chart
- * draws: contraction and churn below zero.
- */
+/** In whole currency units; contraction and churn below zero. */
 export function mrrMovementBars(
   m: MovementTotals,
   currency: string,
@@ -119,10 +96,7 @@ export function mrrMovementBars(
   ];
 }
 
-/**
- * The movement chart's text equivalent, built from the same whole units the
- * bars and the data table show, so the three never disagree.
- */
+/** Built from the same whole units as the bars and data table, so they never disagree. */
 export function mrrMovementAlt(m: MovementTotals, currency: string): string {
   const parts = mrrMovementBars(m, currency).map(
     (b) => `${b.label} ${formatMoneyShort(fromMajorUnits(b.units, currency), currency)}`,
@@ -131,16 +105,11 @@ export function mrrMovementAlt(m: MovementTotals, currency: string): string {
 }
 
 /**
- * Whether the daily intelligence-sync will write this account an MRR snapshot:
- * it writes nothing without a Stripe connection (runIntelligenceSyncForAccount)
- * and skips paused and canceled accounts (accountProcessingEligibleCondition).
+ * Whether the daily sync will write an MRR snapshot: none without a connection, or when paused or canceled.
  */
 export type MrrSyncState = "eligible" | "unconnected" | "paused" | "cancelled";
 
-/**
- * The empty MRR state's sentence, true for each sync state. Only an eligible
- * account is promised a snapshot date.
- */
+/** Only an eligible account is promised a snapshot date. */
 export function mrrEmptySentence(state: MrrSyncState, firstSnapshot: string): string {
   switch (state) {
     case "eligible":

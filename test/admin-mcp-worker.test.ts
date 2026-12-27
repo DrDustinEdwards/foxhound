@@ -217,7 +217,11 @@ describe("least scope and the tool-call log", () => {
         .map((t) => t.name)
         .sort(),
     );
-    for (const tool of ["foxhound_admin_pause", "foxhound_admin_stage_change"]) {
+    for (const tool of [
+      "foxhound_admin_pause",
+      "foxhound_admin_stage_change",
+      "foxhound_admin_send_test_email",
+    ]) {
       const answer = await readMcp(
         await serveAdminMcp(
           mcpRequest({
@@ -235,6 +239,14 @@ describe("least scope and the tool-call log", () => {
       ["started", "foxhound_admin_get_platform"],
       ["finished", "foxhound_admin_get_platform"],
     ]);
+  });
+
+  it("the send tool passes types, merchant and recipient to the send route", async () => {
+    const fox = fakeFoxhound();
+    const body = { types: ["recovery_day1"], account_id: "acct_a", to: "inbox@mailtest.test" };
+    const out = await callTool(fox.binding, "foxhound_admin_send_test_email", body);
+    expect(out.isError).toBe(false);
+    expect(fox.calls).toMatchObject([{ method: "POST", path: "/api/admin/v1/emails/send", body }]);
   });
 
   it("a read answer that can carry merchants' text is marked as outside data", async () => {

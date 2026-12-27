@@ -21,21 +21,13 @@ import { appUrl, type DisputeNoticeOutcome, send } from "./notices.server";
 import { getConnectionCredential } from "./queries.server";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// EARLY FRAUD WARNINGS, the reads and writes (the words are
-// ./fraud-warnings.ts).
-//
-// THE REFUND is the merchant's choice on the disputes dashboard, guarded like
-// the dispute Accept (accept.server.ts): the warning is read under the
-// signed-in account, Stripe is asked first, and only then is anything written.
-// Before it refunds, Stripe's own charge is read, and a charge already fully
-// refunded or already disputed is never refunded here; the page says which.
+// Early fraud warning reads and writes (words: ./fraud-warnings.ts). The refund is the merchant's choice, guarded like
+// the dispute Accept: read under the signed-in account, Stripe asked first, then written. A charge already refunded
+// or disputed at Stripe is never refunded here.
 
 export type WarningRow = typeof earlyFraudWarnings.$inferSelect;
 
-/**
- * The open warnings on the page, newest first, and whether the account has ever
- * had one (the section shows only then).
- */
+/** `any`: the section shows only if the account has ever had a warning. */
 export async function listEarlyFraudWarnings(
   db: Db,
   accountId: string,
@@ -72,9 +64,8 @@ export interface WarningCharge {
 
 /**
  * The warned charge, read from the connected account when the warning arrives.
- * THROWS on any failure (no token, decrypt, Stripe), so the webhook 500s and
- * Stripe redelivers with nothing claimed: the amount is what the merchant
- * decides on, and a row without it would be a guess.
+ * THROWS on any failure, so the webhook 500s and Stripe redelivers with nothing claimed: a row without the amount
+ * would be a guess.
  */
 export async function readWarningCharge(
   env: Env,
@@ -95,10 +86,7 @@ export async function readWarningCharge(
 }
 
 /**
- * The merchant's notice for a new actionable warning. Gated the way the
- * new-dispute notice is (sendDisputeCreatedNotice): the account's notification
- * address only, nothing while processing is paused, and once per warning at the
- * send layer (`early-fraud-warning:<row id>`). Never throws.
+ * Gated like sendDisputeCreatedNotice: notification address only, nothing while paused, once per warning. Never throws.
  */
 export async function sendEarlyFraudWarningNotice(
   env: Env,
@@ -166,7 +154,7 @@ function refused(reason: RefundRefusal, detail?: string): RefundWarningResult {
 
 /**
  * Refund the charge behind one warning. Never throws for an expected refusal; a
- * database failure after Stripe refunded is reported in words that say so.
+ * Never throws for an expected refusal; a database failure after Stripe refunded says so.
  */
 export async function refundEarlyFraudWarning(
   env: Env,
@@ -184,8 +172,7 @@ export async function refundEarlyFraudWarning(
     : null;
   if (!stripe) return refused("no_connection");
 
-  // Stripe's own word on the charge, read now: the warning row can be behind
-  // it.
+  // Read Stripe's charge now: the warning row can be behind it.
   let refundId: string;
   try {
     const charge = await stripe.charges.retrieve(warning.stripeChargeId);
@@ -232,8 +219,7 @@ export async function refundEarlyFraudWarning(
 }
 
 /**
- * Dismiss one open warning: the merchant chose not to refund. Returns whether a
- * row was open to dismiss.
+ * Returns whether a row was open to dismiss.
  */
 async function dismissEarlyFraudWarning(
   env: Env,
@@ -271,10 +257,8 @@ export function isWarningIntent(intent: string): intent is WarningIntent {
 type WarningActionData = { efwConfirm: string } | { efw: { ok: boolean; message: string } };
 
 /**
- * The disputes dashboard's warning posts, under the signed-in account the app
- * shell resolved (the dispute Accept's guard: the record is read under that
- * account, so another account's id is "not found"). The demo never reaches
- * here: the shell refuses its every non-GET with 405.
+ * Runs under the account the app shell resolved, so another account's id is "not found". The demo never reaches here:
+ * the shell refuses every non-GET.
  */
 export async function runWarningAction(
   env: Env,

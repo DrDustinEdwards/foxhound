@@ -2,16 +2,15 @@ import type Stripe from "stripe";
 
 import type { CouponTerms, DiscountTerms } from "./subscription-terms";
 
-/** A subscription or item discount as read off Stripe: its coupon and when a repeating one ends. */
+/** Its coupon, and when a repeating one ends. */
 export interface RawDiscount {
   couponId: string;
   embedded: Stripe.Coupon | null;
   endMs: number | null;
 }
 
-/** Products and prices read once per sync run and shared across customers. Stripe expands at most four
- *  levels and a list's `data` counts as one, so a price's product (data.items.data.price.product) and an
- *  invoice line's price cannot be expanded in the list call. */
+/** Read once per sync run and shared across customers. Stripe expands at most four levels and a list's `data`
+ *  counts as one, so a price's product and an invoice line's price cannot be expanded in the list call. */
 export type ObjectCache<T> = Map<string, Promise<T | null>>;
 export interface StripeObjectCaches {
   coupons: ObjectCache<Stripe.Coupon>;
@@ -53,9 +52,8 @@ function couponTermsIn(coupon: Stripe.Coupon, currency: string): CouponTerms {
   };
 }
 
-/** Coupons read once per sync run and shared across customers. Retrieved with applies_to and
- *  currency_options (Stripe includes them only on request). A coupon that cannot be retrieved (a deleted
- *  coupon still discounts its subscriptions) falls back to the embedded object. */
+/** Retrieved with applies_to and currency_options (included only on request). A coupon that cannot be retrieved
+ *  (a deleted coupon still discounts) falls back to the embedded object. */
 export async function resolveDiscounts(
   stripe: Stripe,
   cache: ObjectCache<Stripe.Coupon>,

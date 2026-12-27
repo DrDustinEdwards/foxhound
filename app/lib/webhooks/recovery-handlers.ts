@@ -1,6 +1,3 @@
-// Recovery-side intents of the connected-account webhook: intake, Stripe giving
-// up, recovery, expiring cards and refund stamping. Dispatched from process.ts.
-
 import {
   FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
@@ -50,10 +47,7 @@ import {
   tryWinbackReactivationFromInvoice,
 } from "./lookups";
 
-/**
- * The best decline known for a failure: the charge's code over the event's, then the network advice
- * over the code (recovery/decline.ts). Pure.
- */
+/** The charge's code over the event's, then the network advice over the code. Pure. */
 export function bestDecline(
   eventCode: string | null,
   facts: DeclineFacts | null,
@@ -89,14 +83,12 @@ function invoiceClosed(status: string | null): boolean {
   return status === "paid" || status === "void";
 }
 
-/** When the payment failed. Every Stripe event has a created time; receipt stands in only for an event built without one. */
+/** Receipt stands in only for an event built without a created time. */
 function failedAt(ctx: WebhookContext): Date {
   return stripeDate(ctx.event.created as number | undefined) ?? ctx.receivedAt;
 }
 
-/** Who and when a new failed payment is: it failed when Stripe recorded the failure (the event's created time), and
- *  Foxhound took it in on receipt, which for a delivery Stripe retried or the history read when an account is linked
- *  can be hours or days later. */
+/** It failed at the event's created time; Foxhound takes it in on receipt, which can be hours or days later. */
 export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
   return {
     claim: ctx.claim,
@@ -110,9 +102,8 @@ export function intakeIdentity(ctx: WebhookContext, failedPaymentId: string) {
 }
 
 /**
- * Starts the sequence for a payment parked in stripe_retrying (only ever an invoice Stripe charges itself), anchored on this moment rather than
- * the original failure. KEYED ON THE PAYMENT, NOT THE EVENT, so the payment_failed promotion and
- * the later event that also finds the payment parked cannot each start a sequence for one invoice.
+ * Starts a sequence parked in stripe_retrying, anchored on now rather than the original failure. KEYED ON THE
+ * PAYMENT, NOT THE EVENT, so two events that both find it parked cannot each start one.
  */
 async function startSequenceNow(
   ctx: WebhookContext,
@@ -144,9 +135,8 @@ export async function handleIntake(
   intent: IntentOf<"intake">,
 ): Promise<WebhookOutcome> {
   const { env, accountId, connectionId } = ctx;
-  // Per-invoice dedupe: Stripe emits one payment_failed per collection
-  // attempt. The FIRST creates the row; a later one either promotes it out
-  // of stripe_retrying or is a no-op claim.
+  // Stripe emits one payment_failed per collection attempt: the first creates the row, a later one promotes it out of
+  // stripe_retrying or is a no-op claim.
   const existing = await findActiveFailedPayment(env, accountId, intent.invoiceId);
   if (existing && existing.status !== FAILED_PAYMENT_STATUS_STRIPE_RETRYING) {
     return claimOnly(ctx, "duplicate_attempt");
@@ -155,22 +145,17 @@ export async function handleIntake(
   if (!existing && (await isNewCardDecline(env, accountId, intent.invoiceId, failedAt(ctx)))) {
     return claimOnly(ctx, "new_card_declined");
   }
-  // The charge is read first, so the cadence is planned from the best
-  // category known, and the invoice with it: a late or redelivered
-  // payment_failed for an invoice since paid or voided opens no dunning.
+  // Read first: the cadence is planned from the best category known, and an invoice since paid or voided opens no
+  // dunning.
   const facts = await resolveFailureFacts(env, connectionId, intent.invoiceId);
   if (invoiceClosed(facts.invoiceStatus)) return claimOnly(ctx, "invoice_closed");
   const decline = bestDecline(intent.declineCode, facts.decline, existing ?? undefined);
   const purchase = facts.purchase ?? intent.purchase;
-  // A hard decline starts its email-led sequence now even while Stripe keeps a next attempt
-  // scheduled, because Stripe runs that attempt only after a new payment method (decline.ts
-  // isHardDecline).
+  // A hard decline starts now even with a Stripe attempt scheduled (decline.ts isHardDecline).
   const startSequence = intent.stripeGaveUp || isHardDecline(decline.declineCategory);
   if (existing) {
     if (!startSequence) return claimOnly(ctx, "stripe_still_retrying");
-    // Stripe has stopped retrying, or never will on this card. The sequence
-    // starts NOW, anchored on this moment rather than on the original
-    // failure, which is what makes "Foxhound starts when Stripe stops" true.
+    // Anchored on now, which is what makes "Foxhound starts when Stripe stops" true.
     return startSequenceNow(ctx, existing.id, decline, intent.billingPeriod, purchase);
   }
   const failedPaymentId = crypto.randomUUID();
@@ -195,8 +180,6 @@ export async function handleIntake(
   );
 }
 
-// invoice.marked_uncollectible: Stripe has written the invoice off, which is the other way it can
-// be finished with a payment.
 export async function handleStripeGaveUp(
   ctx: WebhookContext,
   intent: IntentOf<"stripe_gave_up">,
@@ -216,10 +199,7 @@ export async function handleStripeGaveUp(
   );
 }
 
-// invoice.voided: the invoice can never be paid now, so a live recovery for it stops through the
-// ratified stop transition (buildStopRecoveryBatch, via the involuntary-stop batch that carries the
-// claim). The stop claims only an 'active' row; one still parked in stripe_retrying has no steps to
-// run.
+// The stop claims only an 'active' row; one parked in stripe_retrying has no steps to run.
 export async function handleInvoiceVoided(
   ctx: WebhookContext,
   intent: IntentOf<"invoice_voided">,
@@ -232,7 +212,7 @@ export async function handleInvoiceVoided(
   return stopRecovery(ctx, [existing.id]);
 }
 
-/** Stop the live recovery of these failed payments, claiming the event in the same write. */
+/** Claims the event in the same write. */
 export async function stopRecovery(
   ctx: WebhookContext,
   failedPaymentIds: string[],
@@ -266,9 +246,8 @@ export async function handleRecover(
     // A normal renewal payment (no active failure): nothing to recover, claim only.
     return claimOnly(ctx, "no_active_failure");
   }
-  // What Stripe took, read BEFORE the batch and outside it, as intake reads its decline facts: the
-  // Durable Object batch makes no Stripe call. The read never throws, and a failed one records the
-  // recovery with the fee columns null; billing reads only the gross amount.
+  // Read outside the batch, since the Durable Object makes no Stripe call. A failed read leaves the fee columns null;
+  // billing reads only the gross amount.
   const chargeFee = await resolveRecoveredChargeFee(env, connectionId, intent.invoiceId);
   return recordRecovery(ctx, {
     failedPaymentId,
@@ -284,8 +263,7 @@ export async function handleRecordExpiringCard(
   intent: IntentOf<"record_expiring_card">,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, connectionId, claim } = ctx;
-  // The expiring-card cron's other writer: the candidate upsert rides the claim's batch so a
-  // replayed event cannot double-write.
+  // The upsert rides the claim's batch so a replayed event cannot double-write.
   const card = await resolveExpiringCard(env, connectionId, intent);
   if (!card) return claimOnly(ctx, "no_card");
   if (!isInsideLeadWindow(card.expMonth, card.expYear, receivedAt)) {
@@ -318,11 +296,8 @@ export async function handleStampRefund(
   intent: IntentOf<"stamp_refund">,
 ): Promise<WebhookOutcome> {
   const { env, receivedAt, accountId, connectionId, claim } = ctx;
-  // stamp_refund: the fee shrinks by the refunded share, and a full refund owes none
-  // (buildRefundStampBatch). resolveRefundedFailedPayment THROWS on a transient failure instead of
-  // resolving to null, and that asymmetry is deliberate: claiming a refund we could not stamp is
-  // the one direction that overcharges a merchant, so an unresolvable refund leaves the event
-  // unclaimed and 500s for redelivery.
+  // resolveRefundedFailedPayment THROWS on a transient failure on purpose: claiming a refund that could not be stamped
+  // overcharges the merchant, so it stays unclaimed and 500s for redelivery.
   const refundedFailedPaymentId = await resolveRefundedFailedPayment(
     env,
     accountId,
@@ -343,9 +318,7 @@ export async function handleStampRefund(
     }),
   );
 
-  // THE CLAWBACK, AFTER THE STAMP COMMITS. It depends on a Stripe call, so it cannot ride the batch
-  // above, and it must not be able to unwind it: the refund is a fact whether or not Stripe
-  // answers. Only on `applied`.
+  // THE CLAWBACK, AFTER THE STAMP COMMITS: it needs a Stripe call, and must never unwind the refund's record.
   if (applied) {
     for (const recoveredPaymentId of await refundedRecoveryIdsFor(env, refundedFailedPaymentId)) {
       await issueCreditNoteForEvidence(

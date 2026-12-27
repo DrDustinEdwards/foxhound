@@ -33,12 +33,12 @@ import {
   recoveredPayments,
 } from "./schema";
 
-// The single source of truth for the billable sets (PRICING.md, SCHEMA.md spine #3); no other module reimplements these predicates.
+// The only definition of the billable sets (PRICING.md); no other module reimplements these predicates.
 // A recovery bills only when ALL hold: attributed to a Foxhound action (attribution_kind is in BILLABLE_ATTRIBUTION_KINDS, the allow-list app/lib/recovery/attribution.ts's isBillableAttribution uses; an allow-list so a new kind fails closed); matured >= RECOVERY_MATURITY_DAYS (recovered_at <= asOf - maturity); not refunded, not disputed, not soft-deleted; not already billed (no billing_line_item references it); the account is billing-eligible (not exempt, not paused, not a demo account); and no billing exemption forgave it (exemptionDidNotForgiveRecovery below).
 // A won dispute bills only when Foxhound drafted AND submitted the evidence (PRICING.md rev 3): a dispute_approvals row (the merchant's sign-off) AND disputes.submitted_at set (written only after Stripe accepted the submission; app/lib/disputes/approval.ts buildSubmissionConfirmationBatch). A merchant-fought or auto-resolved win has neither and yields ZERO fee, even though its state is resolved_won. Also: resolved_won by asOf, not previously billed, the account billing-eligible, and no exemption forgave it (exemptionDidNotForgiveDispute below).
 // AN EXEMPTION FORGIVES. A fee is forgiven when an exempt stretch (billing_exemption_periods, [started_at, ended_at)) covered the moment it was earned, or any moment it was due and unbilled: from maturity (a recovery) or resolution (a dispute) up to asOf. Only stretches that had started by asOf count, so a run never forgives on an exemption set after it.
 
-/** Account-level billing gate (PRICING.md: billing_exempt / processing_paused honored in the billable query itself; demo accounts never bill). Applied via an inner join on accounts in every billable query below. */
+/** PRICING.md: billing_exempt and processing_paused are honored in the billable query itself; demo accounts never bill. */
 export function accountBillingEligibleCondition(): SQL {
   return and(
     eq(accounts.billingExempt, false),
@@ -161,7 +161,6 @@ function unbilledEligibleDisputes<T extends SQLiteSelect>(query: T, condition: S
     .where(and(condition, accountBillingEligibleCondition(), isNull(billingLineItems.id)));
 }
 
-/** The billable disputes for one account as of `asOfMs`. */
 export function getBillableDisputes(db: Db, accountId: string, asOfMs: number) {
   return unbilledEligibleDisputes(
     db.select(getTableColumns(disputes)).from(disputes).$dynamic(),

@@ -4,15 +4,11 @@ import {
   type DisputeEvidenceFileType,
 } from "~/lib/constants";
 
-// Merchant evidence files, the client-safe half: no database, no bucket. The
-// bucket work is evidence-files.server.ts.
+// The client-safe half: no database, no bucket (that is evidence-files.server.ts).
 
 export const EVIDENCE_FILE_FIELD = "file_upload";
 
-/**
- * The id the upload form carries, so the file input inside the draft form's
- * markup can belong to it through the `form` attribute (forms cannot nest).
- */
+/** The file input joins this form via the `form` attribute, since forms cannot nest. */
 export const EVIDENCE_UPLOAD_FORM_ID = "dispute-evidence-upload";
 /** The same for the Remove file buttons. */
 export const EVIDENCE_DELETE_FORM_ID = "dispute-evidence-delete";
@@ -21,18 +17,12 @@ const MAX_TOTAL_LABEL = `${DISPUTE_EVIDENCE_MAX_TOTAL_BYTES / 1_000_000} MB`;
 
 export const EVIDENCE_FILES_LIMITS_LINE = `JPG, PNG, or PDF. One file of each kind and ${MAX_TOTAL_LABEL} in total per dispute. Stripe also refuses evidence of 50 pages or more.`;
 
-/**
- * In the upload control's place while the EVIDENCE bucket is not bound. Copy
- * about an unbuilt feature says not built, never "cannot".
- */
+/** Shown while the EVIDENCE bucket is not bound. Copy about an unbuilt feature says not built, never "cannot". */
 export const EVIDENCE_FILES_UNAVAILABLE_LINE = "File uploads are not available yet.";
 
 export const EVIDENCE_FILE_REMOVE_CONFIRM = "Remove This File?";
 
-/**
- * Every named outcome of the file paths. A route answers one of these, never a
- * bare failure.
- */
+/** A route answers one of these, never a bare failure. */
 export type EvidenceFileOutcome =
   | "uploaded"
   | "deleted"
@@ -91,10 +81,7 @@ export function fileNameFromPath(path: string): string {
   return path.split("/").pop() ?? path;
 }
 
-/**
- * Whether the file's first bytes are the type it declares. JPEG starts FF D8
- * FF, PNG 89 50 4E 47 0D 0A 1A 0A, PDF "%PDF-".
- */
+/** Magic-byte check: the file is the type it declares. */
 export function bytesMatchType(head: Uint8Array, type: DisputeEvidenceFileType): boolean {
   const starts = (sig: number[]) => sig.every((b, i) => head[i] === b);
   if (type === "image/jpeg") return starts([0xff, 0xd8, 0xff]);

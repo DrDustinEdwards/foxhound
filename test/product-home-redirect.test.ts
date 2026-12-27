@@ -20,7 +20,6 @@ describe("a product's bare path", () => {
     ["/disputes", "/disputes/dashboard", 302],
     ["/recovery", "/recovery/dashboard", 302],
     ["/intelligence", "/intelligence/dashboard", 302],
-    // The audit's old second page, gone for good.
     ["/product/audit", "/audit", 301],
   ])("%s redirects to %s", async (path, home, status) => {
     const matched = matchRoutes(tree(routes as Entry[]), path);

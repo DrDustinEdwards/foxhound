@@ -25,18 +25,16 @@ import {
   type SenderDomainView,
 } from "./sender-domain";
 
-// A merchant's own sending address. Adding one makes a claim with a DKIM key of its own, so only the DNS record published
-// for this claim verifies it. Records a former holder left behind, or published for someone else's claim, never do.
-//   - pending: anyone can type any domain, so any number of accounts may have a pending claim on one, and none of them
-//     keeps another out or reaches SES, which holds one identity per domain. We look for the record in DNS ourselves.
-//   - proven: the record is there, so the domain is this merchant's: one account per domain from here (a unique index),
-//     and SES is given the key. A domain another account has verified stays theirs, and only someone who has just
-//     proved it is theirs too is told so.
-//   - verified, lost: what SES says of it since.
+// A merchant's own sending address. Each claim has its own DKIM key, so only this claim's DNS record verifies it,
+// never one left by a former holder.
+//   - pending: anyone can type any domain, so many accounts may claim one; none blocks another or reaches SES
+//     (one identity per domain). We look for the record ourselves.
+//   - proven: the record is there, so one account per domain from here (unique index) and SES gets the key. Another
+//     account's verified domain stays theirs; only someone who has proved it too is told so.
+//   - verified, lost: what SES says since.
 //
-// WHEN VERIFICATION IS LOST the mail goes from Foxhound's address instead of being held: a recovery email is worth
-// sending only while the payment can still be saved, and Foxhound's address is what the merchant used before. The
-// merchant is emailed once, and the address comes back by itself when the record does.
+// On LOST, mail goes from Foxhound's address rather than being held (a recovery email is only worth sending while
+// the payment can be saved). The merchant is emailed once; the address returns when the record does.
 
 /** A pending claim older than this is looked up only when its merchant presses Check. */
 const PENDING_CLAIM_MS = 30 * DAY_MS;
@@ -63,14 +61,13 @@ interface Claim {
   address: string;
   selector: string;
   publicKey: string;
-  /** The private key, encrypted; null once SES has verified the domain with it. */
+  /** Encrypted; null once SES has verified the domain with it. */
   sealedKey: string | null;
   status: SenderDomainStatus;
 }
 
 type Row = { [K in keyof Claim]: Claim[K] | null };
 
-/** The row's claim, or null when it holds none. */
 function claimOf(row: Row | undefined): Claim | null {
   return row?.selector && row.domain && row.address && row.publicKey && row.status
     ? (row as Claim)
@@ -86,7 +83,7 @@ async function primaryConnection(db: Db, accountId: string) {
   return row;
 }
 
-/** This claim's row, and only while it still holds this claim. */
+/** Matches only while the row still holds this claim. */
 const heldBy = (claim: { id: string; selector: string | null }) =>
   and(
     eq(stripeConnections.id, claim.id),
@@ -121,7 +118,7 @@ const TAKEN =
 
 const base64 = (bytes: ArrayBuffer) => Buffer.from(bytes).toString("base64");
 
-/** A 2048-bit RSA pair, the most SES takes, as the bare base64 it and the DNS record want. */
+/** 2048-bit is the most SES takes; bare base64, as SES and the DNS record want. */
 async function dkimKeyPair() {
   const pair = await crypto.subtle.generateKey(
     {
@@ -140,7 +137,7 @@ async function dkimKeyPair() {
   return { privateKey: base64(privateKey), publicKey: base64(publicKey) };
 }
 
-/** Claim the address's domain for the account's primary connection. */
+/** On the account's primary connection. */
 export async function addSenderDomain(
   env: Env,
   accountId: string,
@@ -175,13 +172,12 @@ export async function addSenderDomain(
     : refuse("Remove the current sending address before adding another.");
 }
 
-/** Whether the claim's own record is in DNS. */
 async function recordPublished(claim: Claim): Promise<boolean> {
   const texts = await lookupTxt(`${claim.selector}._domainkey.${claim.domain}`);
   return texts.some((text) => text.replace(/\s/g, "").split(";").includes(`p=${claim.publicKey}`));
 }
 
-/** Make a claim whose record was found the domain's one holder. False when another account has it verified. */
+/** False when another account has it verified. */
 async function takeDomain(db: Db, claim: Claim): Promise<boolean> {
   const [holder] = await db
     .select(claimColumns)
@@ -218,7 +214,7 @@ async function takeDomain(db: Db, claim: Claim): Promise<boolean> {
   }
 }
 
-/** Bring a claim up to date with DNS and SES. "taken": its record was found, but the domain is another account's. */
+/** "taken": its record was found, but the domain is another account's. */
 async function refresh(
   env: Env,
   config: SesConfig,
@@ -272,20 +268,19 @@ export async function checkSenderDomain(
   }
 }
 
-/** Drop the claim, so mail goes from Foxhound's address at once, then SES's identity. */
+/** Drop the claim first, so mail moves to Foxhound's address at once, then SES's identity. */
 export async function removeSenderDomain(env: Env, accountId: string): Promise<SenderDomainResult> {
   const db = getDb(env);
   const claim = claimOf(await primaryConnection(db, accountId));
   if (claim) {
     await db.update(stripeConnections).set(NO_SENDER_DOMAIN).where(heldBy(claim));
-    // SES's identity is a proven claim's; a pending one has none, and another account may.
+    // Only a proven claim has an SES identity; a pending one has none, and another account may.
     if (claim.status !== "pending") await dropIdentities(env, [claim.domain]);
   }
   return { ok: true, status: null };
 }
 
-/** Delete the SES identities of released domains. Never throws: one left behind sends nothing, because no claim names
- *  it, and the domain's next claim replaces it. */
+/** Never throws: a leftover identity sends nothing, and the domain's next claim replaces it. */
 export async function dropIdentities(env: Env, domains: readonly string[]): Promise<void> {
   const config = sesConfig(env);
   if (!config) return;
@@ -326,7 +321,7 @@ async function notifyLost(env: Env, claim: Claim, now: Date): Promise<void> {
   });
 }
 
-/** The daily check of every claim but the old pending ones: a record that went missing, or came back, or was published since. */
+/** Daily: every claim but old pending ones. */
 export async function checkSenderDomains(
   env: Env,
   now: Date,

@@ -11,7 +11,7 @@ export type WebhookIntent =
       kind: "intake";
       invoiceId: string;
       customerId: string;
-      /** Stored, so a subscription that ends stops only its own payments, and the card-update page can move the subscription itself onto the new card (its default outranks the customer's). */
+      /** So a subscription that ends stops only its own payments, and the card-update page can move the subscription itself onto the new card (its default outranks the customer's). */
       subscriptionId: string | null;
       customerEmail: string;
       customerName: string | null;
@@ -20,25 +20,21 @@ export type WebhookIntent =
       declineCode: string | null;
       declineCategory: DeclineCategory;
       /**
-       * TRUE when `next_payment_attempt` is null (Stripe stopped retrying). Hard declines are the exception, decided in
-       * handleIntake from the charge's real decline code: Stripe runs their next attempt only after a new payment
-       * method is attached (docs.stripe.com/billing/revenue-recovery/smart-retries), so their sequence starts at once.
+       * `next_payment_attempt` is null. Hard declines are the exception, decided in handleIntake from the charge's real
+       * decline code: Stripe retries them only after a new payment method is attached
+       * (docs.stripe.com/billing/revenue-recovery/smart-retries), so their sequence starts at once.
        */
       stripeGaveUp: boolean;
-      /** What failed (failed_payments.kind). Only "invoice" is retried on a stored card; every other kind is
-       *  emails with a link to pay. */
+      /** Only "invoice" is retried on a stored card; every other kind is emails with a link to pay. */
       paymentKind: PaymentKind;
       billingPeriod: BillingPeriod | null;
-      /** What the invoice's own lines say was bought (failed_payments.plan_name). */
       purchase: string | null;
     }
   | {
-      /** payment_intent.payment_failed: a payment failed. Whether it is a one-time payment (no invoice behind it)
-       *  is the handler's question, because the event does not say. */
+      /** Whether it is one-time (no invoice behind it) is the handler's question: the event does not say. */
       kind: "one_time_failed";
       paymentIntentId: string;
-      /** The email the event itself carries (the receipt address, or the declined payment method's billing
-       *  email), null when it carries none. */
+      /** The receipt address, or the declined payment method's billing email. */
       customerEmail: string | null;
       customerName: string | null;
       amountCents: number;
@@ -46,8 +42,8 @@ export type WebhookIntent =
       declineCode: string | null;
     }
   | {
-      /** payment_intent.succeeded: a payment went through. It recovers a failed one-time payment when it is that
-       *  same PaymentIntent, or the same customer paying the same amount another way. */
+      /** Recovers a failed one-time payment when it is the same PaymentIntent, or the same customer paying the same
+       *  amount another way. */
       kind: "one_time_paid";
       paymentIntentId: string;
       customerId: string | null;
@@ -57,19 +53,19 @@ export type WebhookIntent =
       paidAt: Date | null;
     }
   | {
-      /** payment_intent.canceled: the PaymentIntent can never be paid now. */
+      /** It can never be paid now. */
       kind: "one_time_canceled";
       paymentIntentId: string;
     }
   | {
-      /** invoice.marked_uncollectible: Stripe is finished with it. Promotes a stripe_retrying row like a final payment_failed. */
+      /** invoice.marked_uncollectible: promotes a stripe_retrying row like a final payment_failed. */
       kind: "stripe_gave_up";
       invoiceId: string;
       billingPeriod: BillingPeriod | null;
       purchase: string | null;
     }
   | {
-      /** invoice.voided: can never be paid, so a live recovery stops. */
+      /** It can never be paid, so a live recovery stops. */
       kind: "invoice_voided";
       invoiceId: string;
     }
@@ -85,7 +81,7 @@ export type WebhookIntent =
       currency: string;
     }
   | {
-      /** A Checkout Session carrying a win-back sequence id in its metadata: the EXACT reactivation signal. */
+      /** The EXACT reactivation signal. */
       kind: "winback_reactivate";
       sequenceId: string;
     }
@@ -119,7 +115,7 @@ export type WebhookIntent =
     } & DisputeLiveFields)
   | { kind: "dispute_funds"; stripeDisputeId: string; funds: DisputeFundsMovement[] }
   | {
-      /** customer.deleted: the merchant deleted the customer, whose emails stop and whose personal data goes. */
+      /** Their emails stop and their personal data goes. */
       kind: "customer_deleted";
       customerId: string;
       customerEmail: string | null;
@@ -153,7 +149,7 @@ export type WebhookIntent =
       paymentMethodId: string | null;
     }
   | {
-      /** customer.subscription.updated that scheduled or took back a cancellation, paused or resumed collection, or lowered the amount. */
+      /** A cancellation scheduled or taken back, collection paused or resumed, or the amount lowered. */
       kind: "record_subscription_change";
       customerId: string;
       subscriptionId: string;
@@ -168,8 +164,7 @@ export type WebhookIntent =
       observedAt: Date;
     }
   | {
-      /** radar.early_fraud_warning.created or .updated. The charge's amount,
-       *  currency and customer are read by the handler. */
+      /** The charge's amount, currency and customer are read by the handler. */
       kind: "early_fraud_warning";
       created: boolean;
       stripeWarningId: string;
@@ -180,7 +175,7 @@ export type WebhookIntent =
       createdAt: Date;
     }
   | {
-      /** invoice.upcoming or trial_will_end: a charge is coming at `chargeAt`, so its card is checked now. Records through the expiring-card table and never sends. */
+      /** A charge is coming at `chargeAt`, so its card is checked now, through the expiring-card table. Never sends. */
       kind: "renewal_card_check";
       source: "invoice_upcoming" | "trial_will_end";
       customerId: string;
@@ -193,12 +188,11 @@ export type WebhookIntent =
       subscription: string | { default_payment_method: string | null } | null;
     }
   | {
-      /** account.application.deauthorized: the grant is already gone at Stripe, so the live connection is marked disconnected and nothing calls deauthorize again. */
+      /** The grant is already gone at Stripe, so nothing calls deauthorize again. */
       kind: "connection_deauthorized";
     }
   | {
-      /** apps.install.deleted: the merchant uninstalled Foxhound's Stripe App. Only a connection the app made
-       *  (kind "app") is disconnected; a website OAuth grant on the same account stays. */
+      /** Only a connection the app made (kind "app") is disconnected; a website OAuth grant stays. */
       kind: "app_uninstalled";
     }
   | { kind: "ignore"; reason: string };

@@ -1,8 +1,7 @@
 import type { DeadlineUrgency } from "~/lib/disputes/labels";
 import type { Tone } from "~/lib/recovery/labels";
 
-// The shape of the /product/disputes preview data, shared by the server module that builds it and the components that draw it, so no
-// client module imports from a .server file. Every value is a plain string, number or boolean: it crosses the loader as JSON.
+// Apart from the .server builder so no client module imports it. Plain values: it crosses the loader as JSON.
 
 export interface PreviewDisputeRow {
   id: string;
@@ -16,7 +15,6 @@ export interface PreviewDisputeRow {
   deadlineDays: number | null;
   deadlineUrgency: DeadlineUrgency;
   deadlineDate: string;
-  /** The Triage column: the intake's fight or accept and its confidence. */
   triage: { recommendation: "fight" | "accept"; confidence: number | null } | null;
 }
 
@@ -31,6 +29,6 @@ export interface DisputesPreview {
     winRateSubtext: string;
   };
   dashboard: PreviewDisputeRow[];
-  /** The first rows of the same list (block 3). */
+  /** The first rows of the same list. */
   table: PreviewDisputeRow[];
 }

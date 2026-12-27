@@ -31,9 +31,9 @@ describe("cumulativeRecoveryRateDaily", () => {
     const recoveredByDay = new Map([[yesterday, 1]]);
     const points = cumulativeRecoveryRateDaily(failedByDay, recoveredByDay, 3, NOW);
     const byDate = Object.fromEntries(points.map((p) => [p.date, p.rate]));
-    expect(byDate[twoDaysAgo]).toBe(0); // 0 recovered / 1 failed so far
-    expect(byDate[yesterday]).toBe(100); // 1 recovered / 1 failed cumulative
-    expect(byDate[today]).toBe(100); // unchanged, still 1/1
+    expect(byDate[twoDaysAgo]).toBe(0);
+    expect(byDate[yesterday]).toBe(100);
+    expect(byDate[today]).toBe(100);
     for (const rate of Object.values(byDate)) {
       expect(rate).toBeLessThanOrEqual(100);
     }
@@ -54,10 +54,10 @@ describe("recoveryTimingBuckets", () => {
   it("buckets Day 1 / Day 3 / Day 7 / Day 8+ with percentages summing to 100", () => {
     const buckets = recoveryTimingBuckets([0.5, 1, 2, 3, 5, 7, 10, 30]);
     const byName = Object.fromEntries(buckets.map((b) => [b.dayBucket, b]));
-    expect(byName["Day 1"].count).toBe(2); // 0.5, 1
-    expect(byName["Day 3"].count).toBe(2); // 2, 3
-    expect(byName["Day 7"].count).toBe(2); // 5, 7
-    expect(byName["Day 8+"].count).toBe(2); // 10, 30
+    expect(byName["Day 1"].count).toBe(2);
+    expect(byName["Day 3"].count).toBe(2);
+    expect(byName["Day 7"].count).toBe(2);
+    expect(byName["Day 8+"].count).toBe(2);
     expect(buckets.reduce((s, b) => s + b.percentage, 0)).toBe(100);
   });
 
@@ -70,15 +70,15 @@ describe("recoveryTimingBuckets", () => {
 describe("bestCategory", () => {
   it("prefers a category clearing the strict threshold (>=3 total, >=2 recovered)", () => {
     const winner = bestCategory({
-      soft: { total: 3, recovered: 2 }, // 67%
-      network: { total: 5, recovered: 1 }, // fails strict recovered>=2? no, recovered=1 fails
+      soft: { total: 3, recovered: 2 },
+      network: { total: 5, recovered: 1 },
     });
     expect(winner).toEqual({ cat: "soft", rate: 67 });
   });
 
   it("falls back to >=2 total when nothing clears the strict threshold", () => {
     const winner = bestCategory({
-      soft: { total: 2, recovered: 1 }, // 50%, fails strict (needs recovered>=2)
+      soft: { total: 2, recovered: 1 },
     });
     expect(winner).toEqual({ cat: "soft", rate: 50 });
   });

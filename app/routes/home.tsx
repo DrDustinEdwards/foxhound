@@ -50,10 +50,9 @@ import {
 import "~/home.css";
 import "~/home-motion.css";
 
-// The marketing home page, about the Stripe app, in order: the hero, how it works, where it shows in Stripe, the schedules, a sample email, the calculator, the FAQ and the closing block. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
+// The marketing home page. Copy, and every number in it read from the engine, is in lib/marketing/home-copy.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  // JSON-LD: Organization, SoftwareApplication, the Speakable WebPage, the WebSite and the FAQ. Every URL comes from the loader's siteUrl.
   return pageMeta(
     loaderData,
     {
@@ -75,11 +74,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
   );
 }
 
-// The blog strip: the featured post first, then the two most recent that are not it, or the three most recent when nothing is featured. Trimmed-column queries, never the full-body select.
+// Trimmed-column queries, never the full-body select.
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  // The blog strip is the page's only database read. A D1 error drops the
-  // strip (it renders nothing when empty), never the whole home page.
+  // A D1 error drops the blog strip, never the home page.
   let blogPosts: Awaited<ReturnType<typeof listLivePosts>> = [];
   try {
     const db = getDb(env);
@@ -97,7 +95,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     // Capsomer's amber family with Foxhound's neutrals.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      {/* 1. Hero */}
       <div className="fh-home-band speakable-hero">
         <div className="fh-mk-wrap">
           <Hero
@@ -151,10 +148,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
 
-      {/* How it works */}
       <section className="fh-mk-band-short speakable-how-it-works">
         <div className="fh-mk-wrap">
-          {/* The three steps beside one sample payment that shows them. */}
           <div className="fh-home-how">
             <div>
               <h2 className={`fh-mb-7 ${H2}`}>How It Works</h2>
@@ -174,7 +169,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <HomeInsideStripe />
 
-      {/* The schedules as lines with stops */}
       <section className="fh-mk-band-short">
         <div className="fh-mk-wrap">
           <h2 className={`fh-mb-6 ${H2}`}>Recovery Sequences</h2>
@@ -186,7 +180,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {/* One-time payments: emails only, followed down one sample to the payment */}
       <section className="fh-mk-band-short">
         <div className="fh-mk-wrap">
           <div className="fh-home-how">
@@ -204,10 +197,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <HomeDisputes />
 
-      {/* Email generator */}
       <section className="fh-mk-band">
         <div className="fh-mk-wrap">
-          {/* The sample runs its own prompt on its own model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
+          {/* The sample runs its own prompt and model (MODEL_MARKETING_EMAIL_SAMPLE) for a fictional customer, so the copy never calls it the product's own email. */}
           <div className="fh-home-how">
             <div>
               <h2 className={`fh-mb-6 ${H2}`}>Recovery Emails</h2>
@@ -221,7 +213,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {/* Calculator */}
       <section className="fh-home-band-2">
         <div className="fh-mk-wrap">
           <RecoveryCalculator
@@ -242,7 +233,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {/* From the blog: featured first, then the two latest, each a title and its summary. */}
       <HomeBlogStrip blogPosts={blogPosts} />
 
       <Closing />

@@ -7,9 +7,8 @@ import { PLAIN_WRITING_PROMPT } from "~/lib/ai/plain-writing";
 import { generateGuardedCopy, type EmailCopy } from "./email-generation";
 import { voiceSampleLines } from "./voice-samples";
 
-// The win-back emails' generated copy: its own prompt, not the dunning one, in the merchant's general voice only.
+// Win-back has its own prompt, not the dunning one, in the merchant's general voice only.
 
-/** Each step's place and tone. The delay the prompt names is the step's scheduled one. */
 const STEP_DESCRIPTIONS: Record<number, { which: string; tone: string }> = {
   1: { which: "first", tone: "warm, empathetic, not pushy" },
   2: { which: "second", tone: "share value, mention improvements" },
@@ -35,15 +34,13 @@ const WINBACK_VOICE_FALLBACK = "friendly and conversational";
 
 export interface WinbackPromptInput {
   stepNumber: number;
-  /** Hours from the cancellation to this step's send, as scheduled. Required,
-   *  so every caller states the real delay rather than a default. */
+  /** As scheduled. Required, so every caller states the real delay. */
   offsetHours: number;
   customerName: string;
   planName: string;
   cancelReason: string | null;
-  /** `stripe_connections.brand_voice`, the general voice. */
+  /** stripe_connections.brand_voice. */
   brandVoice: string | null;
-  /** The merchant's own past emails (voice-samples.ts); empty when none. */
   voiceSamples?: readonly string[];
   senderName: string;
   resubscribeUrl: string;
@@ -79,10 +76,6 @@ export function buildWinbackPrompt(input: WinbackPromptInput): string {
   ].join("\n");
 }
 
-/**
- * Generate one win-back email. The model is `MODEL_RECOVERY_EMAIL`, the same constant the dunning
- * generator uses.
- */
 export function generateWinbackEmail(
   env: Env,
   input: WinbackPromptInput,

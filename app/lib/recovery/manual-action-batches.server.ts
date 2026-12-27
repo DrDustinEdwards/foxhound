@@ -1,6 +1,4 @@
-// The money-write batches behind the manual payment-detail actions
-// (manual-actions.server.ts): note, resend, mark recovered and stop recovery.
-// Pure builders; the dispatcher commits each through the money-write DO.
+// Pure builders for the manual payment actions; manual-actions.server.ts commits each through the money-write DO.
 
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { MoneyWriteBatch } from "~/db/money-write";
@@ -33,15 +31,14 @@ export function buildSaveNoteBatch(db: Db, input: SaveNoteInput): MoneyWriteBatc
   ];
 }
 
-/** email_sends.template label for a merchant-initiated resend. Distinct from the
- *  engine's own labels so "how much mail was resent by hand" is one WHERE clause. */
+/** Its own label, so resends by hand are one WHERE clause. */
 export const TEMPLATE_LABEL_RESEND = "recovery_resend";
 
 const RESEND_STEP_TYPE = "email_resend";
 
 /**
- * The resend key's repeat token: one per send, not per submission. The send precedes the write, so a double click
- * makes two real sends, and collapsing their rows would hide mail that reached the customer.
+ * One per send, not per submission: the send precedes the write, so a double click makes two real sends, and
+ * collapsing their rows would hide mail that reached the customer.
  */
 export function resendRepeatToken(
   providerMessageId: string | null,
@@ -60,7 +57,7 @@ export interface ResendStepInput {
   now: Date;
 }
 
-/** The resend's timeline row: an executed `email_resend` step with no step number. */
+/** An executed `email_resend` step with no step number. */
 export function buildResendStepBatch(db: Db, input: ResendStepInput): MoneyWriteBatch {
   return [
     db.insert(recoverySteps).values({
@@ -86,9 +83,8 @@ export interface MarkRecoveredInput {
 }
 
 /**
- * Mark as recovered, as one atomic batch through buildRecoveryBatch, the one writer of recovered_payments. Never
- * billable: the `manual` attribution kind is not in BILLABLE_ATTRIBUTION_KINDS, so `attributed_at` stays NULL and
- * every billing predicate skips the row.
+ * buildRecoveryBatch is the one writer of recovered_payments. Never billable: `manual` is not in
+ * BILLABLE_ATTRIBUTION_KINDS, so `attributed_at` stays NULL.
  */
 export function buildMarkRecoveredBatch(db: Db, input: MarkRecoveredInput): MoneyWriteBatch {
   const paymentIsRecovered = sql`exists (select 1 from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId} and ${failedPayments.accountId} = ${input.accountId} and ${failedPayments.status} = ${"recovered"})`;
@@ -135,9 +131,8 @@ export interface StopRecoveryInput {
 }
 
 /**
- * Stop recovery, as one atomic batch: the payment goes terminal and its unexecuted steps are canceled, the steps
- * only when the payment's claim took. Canceling the steps is what stops the engine: `stepDueCondition` requires
- * `result IS NULL`.
+ * The payment goes terminal and, only when that claim took, its unexecuted steps are canceled, which stops the
+ * engine: `stepDueCondition` requires `result IS NULL`.
  */
 export function buildStopRecoveryBatch(db: Db, input: StopRecoveryInput): MoneyWriteBatch {
   const paymentIsCancelled = sql`exists (select 1 from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId} and ${failedPayments.accountId} = ${input.accountId} and ${failedPayments.status} = ${FAILED_PAYMENT_STATUS_CANCELLED})`;

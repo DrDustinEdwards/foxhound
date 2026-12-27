@@ -1,4 +1,4 @@
-/* The merchant app's console and its shared panels: the console tiles and rows, the recovery panels and charts, sign-in providers, alerts and warnings. In the site layer (app.css), after app-pages.css. Loaded by the app shell. */
+/* The merchant app's console and shared panels. In the site layer (app.css), after app-pages.css. */
 @layer site {
   .fh-console-tiles {
     margin-bottom: var(--space-6);

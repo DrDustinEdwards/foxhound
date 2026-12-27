@@ -13,7 +13,6 @@ import {
   valueEvidence,
 } from "~/lib/intelligence/recommendation-display";
 
-/** On Capsomer's Banner: the headline and the year at risk, the rationale, the three bands' evidence, and the confidence. Renders nothing when there is nothing to say. */
 export function RecommendationBanner({
   prediction,
   surface,

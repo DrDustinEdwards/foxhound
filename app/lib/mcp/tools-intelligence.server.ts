@@ -49,8 +49,7 @@ export const LIST_CUSTOMERS_TOOL: McpTool = {
     const tool = "foxhound_list_customers";
     const page = cursorOffset(tool, args);
     const [result, tiers] = await Promise.all([
-      // No search, on purpose: the directory's search matches customer names, so it would let an agent confirm a guessed
-      // name. A customer is found by tier or by paging.
+      // No search on purpose: it matches customer names, so it would let an agent confirm a guessed name.
       listCustomerDirectory(ctx.db, ctx.accountId, {
         search: null,
         tier: stringArg(args, "tier"),

@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts, emailSends } from "~/db/schema";
+import { emailSends } from "~/db/schema";
 import type { EmailJob } from "~/lib/email/types";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // The send claim: an email_sends row is written as `pending` under a partial unique index on the
 // idempotency key BEFORE the provider is called, so a worker killed after the provider accepted
@@ -49,33 +50,29 @@ function job(overrides: Partial<EmailJob> = {}): EmailJob {
   };
 }
 
-async function seed() {
+function seed() {
   const made = createInMemoryDb();
   harness.db = made.db;
   sent.length = 0;
   sendBehavior.mode = "ok";
-  // Live sends ON, or the gate short-circuits before the claim and the cases below test nothing.
-  await made.db
-    .insert(accounts)
-    .values({ id: ACCOUNT, name: "Acme", createdAt: NOW, liveSendsEnabled: true });
+  // Live sends ON, or the gate short-circuits before the claim.
+  addAccount(made.sqlite, { id: ACCOUNT, liveSendsEnabled: true });
   return made;
 }
 
 describe("the same key twice sends once", () => {
   it("sends once and leaves one row, while a different key still sends", async () => {
-    const { db } = await seed();
+    const { db } = seed();
 
     const first = await processEmailJob({} as Env, job());
     const second = await processEmailJob({} as Env, job());
 
     expect(first.status).toBe("sent");
-    // Not a failure: the mail is accounted for, so the step must not retry with a fresh key.
     expect(second.status).toBe("duplicate");
     expect(second.retryable).toBe(false);
     expect(sent).toHaveLength(1);
     expect(await db.select().from(emailSends)).toHaveLength(1);
 
-    // A backoff retry uses a new key (`stepId:attemptCount`) and is a real send.
     const other = await processEmailJob({} as Env, job({ idempotencyKey: "step_1:1" }));
     expect(other.status).toBe("sent");
     expect(sent).toHaveLength(2);
@@ -84,7 +81,7 @@ describe("the same key twice sends once", () => {
 
 describe("a provider throw", () => {
   it("leaves a pending row with the error and no sent flip", async () => {
-    const { db } = await seed();
+    const { db } = seed();
     sendBehavior.mode = "throw";
 
     const result = await processEmailJob({} as Env, job());
@@ -101,7 +98,7 @@ describe("a provider throw", () => {
   });
 
   it("a recorded refusal may be retried, and still leaves exactly one row", async () => {
-    const { db } = await seed();
+    const { db } = seed();
     sendBehavior.mode = "throw";
     await processEmailJob({} as Env, job());
 
@@ -118,7 +115,7 @@ describe("a provider throw", () => {
 
 describe("the claim's guards", () => {
   it("the unique index refuses a second row on the same key, past processEmailJob", async () => {
-    const { db } = await seed();
+    const { db } = seed();
     const row = {
       job: job(),
       status: "pending" as const,
@@ -147,7 +144,7 @@ describe("the claim's guards", () => {
   });
 
   it("an empty key is refused rather than sent unclaimed", async () => {
-    await seed();
+    seed();
 
     await expect(processEmailJob({} as Env, job({ idempotencyKey: "" }))).rejects.toThrow(
       /idempotency key/i,

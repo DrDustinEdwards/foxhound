@@ -52,7 +52,7 @@ import {
 import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-// The three context fields feed the recovery email prompt ("Merchant context: ..." in recovery/email-generation.ts). They are written through applyIntelligenceContext, the one writer the merchant's agent tool shares, and the name through buildAccountProfileUpdate. "Cancel account" keeps billing records, and the record of recovered payments the fees are billed on. Sign out is a button that posts.
+// The three context fields feed the recovery email prompt and are written through applyIntelligenceContext, the writer the merchant's agent tool shares. "Cancel account" keeps billing records and the recovered payments the fees are billed on.
 
 export const meta = noindexMeta("My Account - Foxhound");
 
@@ -68,28 +68,27 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         auth.isDemo || auth.viewingAs
           ? null
           : await securityHistory(env.DB, auth.userId, SECURITY_HISTORY_SHOWN),
-      // The address the passkey providers are told (the Signal API), only on this person's own page: an admin's view names someone else's passkeys.
+      // For the passkey Signal API, only on this person's own page: an admin's view names someone else's passkeys.
       signalAs: auth.isDemo || auth.viewingAs ? null : { id: auth.userId, email: auth.email },
     },
     account,
     userEmail: auth.email,
-    // Every account this person owns, which a deletion clears, so the confirmation can say which. From the session's memberships, so this loader reads no other account's rows.
+    // For the deletion confirmation. From the session's memberships, so no other account's rows are read.
     ownedAccountNames: ownedAccountNames(auth.memberships),
-    // The theme this account stores, which is the one the root drew the page in: accounts.theme is NOT NULL, so for a signed-in merchant resolveThemePreference always takes it (lib/theme.ts).
+    // accounts.theme is NOT NULL, so a signed-in merchant's stored theme is what the root drew.
     theme: isThemeChoice(account.theme) ? account.theme : DEFAULT_THEME,
-    // Only the owner may cancel the account; the action enforces it, this only decides whether to draw the control (team.tsx does the same).
+    // The action enforces it; this only decides whether to draw the control.
     isOwner: isOwner(auth.membership),
-    // Whether the owner may remove this account as a test account (lib/auth/remove-test-account.server.ts).
     removableTestAccount:
       isOwner(auth.membership) && !auth.isDemo && !auth.viewingAs
         ? await removableTestAccountDetails(db, accountId)
         : null,
-    // The demo saves nothing, the theme included (lib/settings/theme-choice.ts).
+    // The demo saves nothing, the theme included.
     isDemo: auth.isDemo,
   };
 }
 
-/** The Sign-in panel's lists: this person's passkeys, as site-runtime's accountPasskeys gives them, each with its credential id for the Signal API on removal; and which of Google and Apple are joined. Read from Better Auth's tables by the session's user (as delete-account.server.ts does), not through accountPasskeys's own session read, which an admin's read-only view does not have. The demo changes nothing, so it lists none. */
+/** Read from Better Auth's tables by the session's user, not through accountPasskeys's session read, which an admin's read-only view does not have. The demo lists none. */
 async function signInSettings(
   env: Env,
   userId: string,
@@ -137,7 +136,7 @@ async function signInSettings(
   };
 }
 
-/** Where this person is signed in, from Better Auth's own list, which wants a sign-in from the last 10 minutes: "stale" until then, and the panel asks for one, as adding a passkey does. The demo and an admin's read-only view list none: the request's session is not this person's. */
+/** Better Auth's list wants a sign-in from the last 10 minutes: "stale" until then. The demo and an admin's view list none: the session is not this person's. */
 async function devicesOrStale(
   env: Env,
   request: Request,
@@ -154,8 +153,7 @@ const REMOVE_TEST_ACCOUNT_STALE =
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, db, accountId, form } = await accountPost(context, request);
-  // Changing the email, signing a device out and deleting the account: site-runtime's accountFormAction, the same on
-  // every site (a sign-in from the last 10 minutes for each; a deletion runs Foxhound's hooks, then lands on "/").
+  // Changing email, signing a device out and deleting the account: each needs a sign-in from the last 10 minutes.
   const shared = await accountFormAction(await getBetterAuth(env), request, form, {
     deletedLanding: "/",
   });
@@ -168,10 +166,10 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   switch (intent) {
     case "profile": {
-      // One save for the name and the three context fields. Each context field is passed only when the form carries it (`formData.has(...)`): a Customer Type with no radio chosen posts nothing and leaves the stored value alone, where reading it as blank would clear it.
+      // Each context field is passed only when the form carries it: a Customer Type with no radio chosen posts nothing and must keep the stored value.
       const name = String(form.get("name") ?? "").trim();
       if (!name) {
-        // An empty name is refused before anything is written: the name is the business's name in the header and in every recovery email's prompt.
+        // The name is the business's name in the header and in every recovery email's prompt.
         return data<ActionResult>(
           {
             intent,
@@ -184,7 +182,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       }
       const posted = (key: string) => (form.has(key) ? String(form.get(key)) : undefined);
       try {
-        // ONE BATCH, all or nothing: the name's update rides in the context's batch. The context's MRR check refuses before anything is committed, so a refused save writes nothing, the name included.
+        // One batch, all or nothing: a refused MRR writes nothing, the name included.
         const result = await applyIntelligenceContext(
           db,
           accountId,
@@ -210,14 +208,14 @@ export async function action({ request, context }: Route.ActionArgs) {
           );
         }
       } catch (err) {
-        // A failed update answers with the SaveBar line, not an error page. The whole error is logged, stack included; it carries no form values.
+        // Logged whole, stack included; it carries no form values.
         console.error("account settings write failed:", scrubText(errorMessage(err)));
         return data<ActionResult>({ intent, ok: false }, { status: 500 });
       }
       return data<ActionResult>({ intent, ok: true });
     }
     case "cancel-account": {
-      // OWNER ONLY, refused before any read or write. Canceling disconnects every Stripe connection and stops all recovery on the account, so a member never does it (same shape as team.tsx's gate).
+      // Owner only, before any read or write: canceling disconnects Stripe and stops all recovery.
       if (!isOwner(auth.membership)) {
         return data<ActionResult>(
           {
@@ -228,9 +226,9 @@ export async function action({ request, context }: Route.ActionArgs) {
           { status: 403 },
         );
       }
-      // Canceling an account is on the HUMAN-FOREVER denylist: no agent tool reaches it.
+      // Human-only: no agent tool reaches this.
       const outcome = await cancelMerchant(env, accountId);
-      // Move this session to another account the caller holds, if any. With none left, the marker is cleared and the app shell lands them on the signed-in empty state at /connect, as an accountless session does.
+      // With no other account, the app shell lands them on the signed-in empty state at /connect.
       await moveToNextAccount(env, request, auth.userId, accountId);
       return data<ActionResult>({
         intent,
@@ -254,7 +252,7 @@ export async function action({ request, context }: Route.ActionArgs) {
           { status: 400 },
         );
       }
-      // A sign-in from the last 10 minutes, as deleting the person's account asks.
+      // Needs a sign-in from the last 10 minutes.
       let fresh: { user: { id: string } } | null;
       try {
         fresh = await requireFreshSession(await getBetterAuth(env), request);
@@ -274,7 +272,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         accountId,
         now: new Date(),
       });
-      // A second submit (another tab, a double click) finds its own removal done, and lands as the first did.
+      // A second submit finds the removal done, and lands as the first did.
       if (removed.status !== "removed" && removed.status !== "already_removed") {
         return data<ActionResult>(
           {
@@ -286,7 +284,6 @@ export async function action({ request, context }: Route.ActionArgs) {
           { status: 409 },
         );
       }
-      // With no account left, the person lands on /connect.
       const next = await moveToNextAccount(env, request, auth.userId, accountId);
       return redirect(next ? "/console" : "/connect");
     }

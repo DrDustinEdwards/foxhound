@@ -14,7 +14,7 @@ export type MoneyWriteBuilder = (db: Db) => MoneyWriteBatch;
 export interface MoneyWrite {
   /** THE DURABLE OBJECT'S PARTITION KEY: the account id for every write that touches an existing account. The one exception is the write that CREATES a first account, where there is no account id yet and what must be serialized is the USER (two racing submits mint two account ids and would land in two Durable Objects). That call passes `firstConnectPartition(userId)`, a namespaced sentinel, and is the only caller that does; `executeMoneyWrite` feeds it straight to `idFromName`. */
   accountId: string;
-  /** Re-delivery with the same key is a no-op (SCHEMA.md spine #4). */
+  /** Re-delivery with the same key is a no-op. */
   idempotencyKey: string;
   build: MoneyWriteBuilder;
 }

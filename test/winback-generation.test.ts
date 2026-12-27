@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNTRUSTED_DATA_RULE } from "@dustinedwards/site-runtime/anthropic";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
 
 // The win-back AI half. The model is stubbed at the fetch seam, so the real request that leaves is read.
@@ -106,22 +107,19 @@ function withMintedLink(reply: { subject: string; bodyHtml: string } | null) {
   return { ...reply, bodyHtml: reply.bodyHtml.replaceAll("{{LINK}}", link) };
 }
 
-function seed(opts: { brandVoice?: string | null; cancelReason?: string | null } = {}): void {
+function seed(): void {
+  addAccount(sqlite, { id: ACCOUNT, liveSendsEnabled: true });
+  addConnection(sqlite, {
+    id: "c1",
+    accountId: ACCOUNT,
+    senderName: "Teamflow",
+    brandVoice: "Dry and direct",
+  });
   sqlite
     .prepare(
-      "INSERT INTO accounts (id, name, created_at, processing_paused, live_sends_enabled) VALUES (?, 'Acme', 1000, 0, 1)",
+      "INSERT INTO win_back_sequences (id, account_id, stripe_customer_id, stripe_subscription_id, customer_email, customer_name, plan_name, amount_cents, currency, cancel_reason, status, created_at, stripe_connection_id) VALUES ('wb_1', ?, 'cus_1', 'sub_1', 'b@a.test', 'Jane', 'Pro', 4900, 'usd', 'too expensive', 'active', 1000, 'c1')",
     )
     .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, brand_voice, connected_at, created_at) VALUES ('c1', ?, 'acct_s', 1, 'cipher', 'Teamflow', ?, 1000, 1000)",
-    )
-    .run(ACCOUNT, opts.brandVoice === undefined ? "Dry and direct" : opts.brandVoice);
-  sqlite
-    .prepare(
-      "INSERT INTO win_back_sequences (id, account_id, stripe_customer_id, stripe_subscription_id, customer_email, customer_name, plan_name, amount_cents, currency, cancel_reason, status, created_at, stripe_connection_id) VALUES ('wb_1', ?, 'cus_1', 'sub_1', 'b@a.test', 'Jane', 'Pro', 4900, 'usd', ?, 'active', 1000, 'c1')",
-    )
-    .run(ACCOUNT, opts.cancelReason === undefined ? "too expensive" : opts.cancelReason);
 }
 
 function seedStep(stepNumber = 1): void {
@@ -157,7 +155,6 @@ async function resubscribeLink(opts: {
   return `https://foxhoundapp.test/p/${token}`;
 }
 
-/** The template's button targets. */
 function buttonUrls(blocks: { type: string; url?: string }[]): string[] {
   return blocks.flatMap((b) => (b.type === "button" && b.url ? [b.url] : []));
 }
@@ -179,7 +176,6 @@ function mintedLink(): string {
   return /linking to: (\S+)/.exec(sentPrompt())?.[1] ?? "";
 }
 
-/** The prompt as it actually left, read off the stubbed request. */
 function sentPrompt(): string {
   const body = harness.requests[0]?.body as { messages?: { content: string }[] } | undefined;
   return body?.messages?.[0]?.content ?? "";

@@ -1,9 +1,7 @@
-// Which card a retry would charge, and whether it is a new one. Mastercard forbids another authorization on an
-// expired-card decline with the same PAN and expiry, and Visa expects updated details first, so an expired card's
-// retry charges only when the card differs from the one last declined: a new expiry (Stripe's card updater) or a new
-// number. A card the customer saved after a decline no retry can fix is held to the same test. Anything unreadable is
-// treated as unchanged: the safe failure is a skipped retry, never a forbidden charge. Read-only; the charge is
-// executeRetryStep's.
+// Which card a retry would charge, and whether it is new. Mastercard forbids another authorization on an
+// expired-card decline with the same PAN and expiry, and Visa expects updated details first, so an expired card
+// (or a saved card after a dead one) is charged only when it differs from the one last declined: new expiry or
+// number. Anything unreadable counts as unchanged: a skipped retry, never a forbidden charge.
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
@@ -18,7 +16,6 @@ export function retryNeedsChangedCard(declineCategory: string): boolean {
   return declineCategory === "expired";
 }
 
-/** What identifies a card for the network rule: its fingerprint and its expiry. */
 export interface CardSnapshot {
   fingerprint: string | null;
   expMonth: number | null;
@@ -27,8 +24,7 @@ export interface CardSnapshot {
 
 export type CardChangeVerdict = "changed" | "unchanged" | "unverified";
 
-/** True only when the current card provably differs from the declined one in number or expiry; a missing or
- *  unreadable side never counts as a change. Pure. */
+/** A missing or unreadable side never counts as a change. */
 export function cardChangedSinceDecline(
   declined: CardSnapshot | null,
   current: CardSnapshot | null,
@@ -47,8 +43,8 @@ export function cardChangedSinceDecline(
   );
 }
 
-/** The card last declined on this invoice, from the charge's own record (payment_method_details is fixed at
- *  charge time, so a card the updater changed later still shows the old expiry). */
+/** From the charge's own record: payment_method_details is fixed at charge time, so a card the updater changed
+ *  later still shows the old expiry. */
 async function declinedCard(
   stripe: Stripe,
   invoiceId: string,
@@ -164,7 +160,7 @@ async function compareCardsWithClient(
   return cardChangedSinceDecline(declined.snapshot, current) ? "changed" : "unchanged";
 }
 
-/** The live check. Any read failure is "unverified", so the retry is skipped. */
+/** Any read failure is "unverified", so the retry is skipped. */
 export async function checkCardChanged(
   env: Env,
   ctx: RetryStepContext,

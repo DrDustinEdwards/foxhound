@@ -3,8 +3,7 @@ import type Stripe from "stripe";
 import { asId } from "~/lib/stripe/ids";
 import { stripeDate } from "~/lib/stripe/time";
 
-// The ONE mapping from a Stripe.Dispute object to the fields dispute intake
-// writes, shared by the two callers that produce one.
+// The ONE Stripe.Dispute mapping for dispute intake, shared by both callers.
 
 /** Stripe dispute ids are prefixed `du_` (current) or `dp_` (older). */
 export function isStripeDisputeId(value: string): boolean {
@@ -24,9 +23,7 @@ export interface DisputeIntakeFields {
 }
 
 /**
- * The intake fields for a dispute, or null when it carries no charge to attach
- * to (the webhook parser's `no_charge` ignore, expressed as an absent result so
- * both callers must handle it).
+ * Null when the dispute carries no charge (the webhook parser's `no_charge` ignore).
  */
 export function disputeIntakeFields(
   dispute: Stripe.Dispute,
@@ -88,8 +85,7 @@ export interface EvidenceField {
   fieldValue: string;
 }
 
-/** The evidence a dispute already holds at Stripe, put there by the merchant's own system, by a person in the
- *  Dashboard or by Stripe. A file is its id. */
+/** Evidence already on the dispute at Stripe (merchant system, Dashboard or Stripe). A file is its id. */
 export function stagedEvidenceOf(dispute: Stripe.Dispute): EvidenceField[] {
   const evidence = dispute.evidence as Partial<Stripe.Dispute.Evidence> | undefined;
   return [...STRIPE_EVIDENCE_TEXT_FIELDS, ...STRIPE_EVIDENCE_FILE_FIELDS].flatMap((fieldName) => {
@@ -111,9 +107,6 @@ export interface DisputeLiveFields {
   stagedEvidence: EvidenceField[];
 }
 
-/**
- * The live fields of a dispute, with intake's fallbacks, or null with no id.
- */
 export function disputeLiveFields(dispute: Stripe.Dispute): DisputeLiveFields | null {
   if (!dispute.id) return null;
   return {
@@ -145,11 +138,8 @@ export interface DisputeFundsMovement {
 }
 
 /**
- * The money Stripe moved for a dispute, read off dispute.balance_transactions,
- * which Stripe always sends expanded on the dispute object (so no Stripe call).
- * Stripe reports a withdrawal under the reporting category `dispute` and a
- * reinstatement under `dispute_reversal`; any other category falls back to the
- * sign, money out being a withdrawal.
+ * Read off dispute.balance_transactions, which Stripe always sends expanded (no Stripe call). Withdrawals report
+ * category `dispute`, reinstatements `dispute_reversal`; any other falls back to the sign.
  */
 export function disputeFundsMovements(dispute: Stripe.Dispute): DisputeFundsMovement[] {
   const transactions = (dispute.balance_transactions ?? []) as (

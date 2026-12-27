@@ -1,6 +1,3 @@
-// Parts of the admin merchants page: the merchant list and rows, platform figures, undo posts
-// and the posted result.
-
 import { useCallback, useEffect, type ReactNode } from "react";
 import { useFetcherPromise, usePagePending } from "capsomer/react/route-hooks";
 import { Form, useFetcher, useFetchers } from "react-router";
@@ -39,7 +36,7 @@ const HEADING_ID = "admin-merchants-heading";
 
 type Figures = NonNullable<Route.ComponentProps["loaderData"]["figures"]>;
 
-/** What each list says above its table, and on an empty list: billing_exempt and processing_paused both leave a merchant out of the billing run (app/db/billable.ts, accountBillingEligibleCondition), and only a pause stops processing. A pause defers fees: the first run after it clears bills what matured meanwhile. An exemption forgives them: a fee earned or due while exempt is never billed (billing_exemption_periods). */
+/** billing_exempt and processing_paused both leave a merchant out of the billing run (app/db/billable.ts), and only a pause stops processing. A pause defers fees; an exemption forgives them (billing_exemption_periods). */
 const VIEW_WORDS: Record<MerchantView, { caption: string; empty: string; rule?: string }> = {
   all: {
     caption: "Every merchant account, newest first, with its actions",
@@ -349,7 +346,6 @@ function MerchantRow({
   );
 }
 
-/** One of a row's two switches (billing exempt, processing paused), posted through the row's fetcher with the value it is set to. */
 function ToggleForm({
   fetcher,
   action,

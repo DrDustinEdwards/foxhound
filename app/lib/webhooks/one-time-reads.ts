@@ -19,11 +19,9 @@ import { paidCents } from "./events";
 import { amountKey, pickSamePurchase, SAME_PURCHASE_WINDOW_MS } from "./one-time-lookups";
 import type { PaidPayment } from "./recovery-write";
 
-// The Stripe-side reads of one-time payment recovery. UNLIKE the invoice reads these THROW on any failure: whether a
-// PaymentIntent has an invoice behind it is not in the event, and taking in an invoice's payment as a one-time one
-// would run two recoveries for one debt. A throw leaves the event unclaimed, and Stripe delivers it again.
+// UNLIKE the invoice reads these THROW on any failure: taking an invoice's payment in as one-time would run two
+// recoveries for one debt. A throw leaves the event unclaimed, so Stripe delivers it again.
 
-/** The expansion that carries the paying charge and what Stripe took from it. */
 export const PAYING_CHARGE = "latest_charge.balance_transaction";
 
 function expandedCharge(paymentIntent: Stripe.PaymentIntent): Stripe.Charge | null {
@@ -36,21 +34,20 @@ type OneTimeFailure =
   | {
       skip: null;
       kind: PaymentKind;
-      /** The Payment Link the Checkout Session came from, null for any other payment. */
+      /** Null for any other payment. */
       paymentLinkId: string | null;
       customerId: string | null;
       email: string | null;
       name: string | null;
-      /** What the Checkout Session sold; null for a payment made without one, which names nothing for the customer. */
+      /** What the Checkout Session sold; null without one. */
       purchase: string | null;
       decline: DeclineFacts | null;
       /** Stripe itself refused the attempt (Radar or a block rule): no bank ever saw it. */
       blocked: boolean;
     };
 
-/** The cancellation reasons only a merchant's own cancel call sets (docs.stripe.com/api/payment_intents/cancel). A
- *  Checkout Session's PaymentIntent can be canceled that way only while it is requires_capture, an authorization the
- *  merchant then voided: nothing is left for the customer to pay. */
+/** Only a merchant's own cancel call sets these (docs.stripe.com/api/payment_intents/cancel). On a Checkout payment
+ *  that means a voided authorization: nothing is left to pay. */
 const MERCHANT_CANCELLATION_REASONS: ReadonlySet<string> = new Set([
   "abandoned",
   "duplicate",
@@ -59,9 +56,8 @@ const MERCHANT_CANCELLATION_REASONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether a CANCELED PaymentIntent is still a sale the customer can finish. Only a Checkout one can be: Stripe cancels
- * it when the session expires (docs.stripe.com/api/payment_intents/cancel), and the customer can still be sent back
- * (resolveCheckoutDestination). Any other canceled payment was given up by the merchant.
+ * Only a Checkout sale can still be finished: Stripe cancels its PaymentIntent when the session expires, and the
+ * customer can be sent back. Any other canceled payment was given up by the merchant.
  */
 async function canceledButPayable(
   stripe: Stripe,
@@ -80,9 +76,8 @@ async function canceledButPayable(
 }
 
 /**
- * What a failed PaymentIntent is: skipped when it pays an invoice or is no longer payable (a late event, or the
- * history read at link time), otherwise its kind and who to write to. The email is the first known of the event's,
- * the Checkout Session's, the declined charge's billing email and the Stripe customer's.
+ * Skipped when it pays an invoice or is no longer payable (a late event, or the history read at link time). The email
+ * is the first known of the event's, the session's, the charge's billing email and the customer's.
  */
 export async function readOneTimeFailure(
   env: Env,
@@ -139,12 +134,11 @@ export async function readOneTimeFailure(
 interface OneTimePayment {
   /** The payment pays an invoice, so it is not a one-time payment at all. */
   paysInvoice: boolean;
-  /** The payer's email from the paying charge's billing details, null when it has none. */
+  /** When true it is not a one-time payment at all. */
   email: string | null;
   chargeFee: RecoveredChargeFee | null;
 }
 
-/** What a successful PaymentIntent says about who paid and what Stripe took. */
 export async function readOneTimePayment(
   env: Env,
   connectionId: string,
@@ -165,7 +159,7 @@ export async function readOneTimePayment(
   };
 }
 
-/** A succeeded PaymentIntent read with PAYING_CHARGE expanded, as a recovery. Pure. */
+/** `paymentIntent` must have PAYING_CHARGE expanded. Pure. */
 export function settlementOf(paymentIntent: Stripe.PaymentIntent, readAt: Date): PaidPayment {
   const charge = expandedCharge(paymentIntent);
   return {
@@ -180,9 +174,8 @@ export function settlementOf(paymentIntent: Stripe.PaymentIntent, readAt: Date):
 const SETTLING_PAYMENTS_READ = 100;
 
 /**
- * The customer paying a failed one-time payment another way, found on Stripe rather than by its event: a succeeded
- * PaymentIntent after the failure, of the same amount, by the same person (pickSamePurchase), paying no invoice.
- * Throws on a Stripe failure.
+ * Found on Stripe rather than by its event: a later succeeded PaymentIntent of the same amount, by the same person,
+ * paying no invoice. Throws on a Stripe failure.
  */
 export async function findSettlingPayment(
   stripe: Stripe,

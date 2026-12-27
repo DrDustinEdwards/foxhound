@@ -1,11 +1,8 @@
-// A render stored for the next cache miss. A public page is stored at the edge, but each data center keeps its own copy, so a
-// page nobody has read there yet renders again, and rendering a post's Markdown is most of what a miss costs. The first render is
-// stored in D1 and every later miss reads it.
+// A render stored in D1 for later cache misses: each data center keeps its own edge copy, and rendering a post's
+// Markdown is most of what a miss costs.
 //
-// It is exactly as fresh as the edge copy: the Renderer's purge (workers/app.ts) adds one to the table's generation (see
-// render-memo-purge.server.ts), so any write that drops the stored pages (a post edit, a media library change, a rename) drops
-// these renders too, and a row expires with the edge copy's fresh day. The key holds Prelum's RENDER_VERSION, the Worker's
-// deployed version (this site's diagram and media rules) and a hash of the post's Markdown.
+// As fresh as the edge copy (generation and expiry: render-memo-purge.server.ts). The key holds Prelum's
+// RENDER_VERSION, the deployed Worker version (this site's diagram and media rules) and a hash of the Markdown.
 import { RENDER_VERSION } from "@drdustinedwards/site-helpers/render/nomath";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
@@ -27,8 +24,8 @@ function failed(step: "read" | "write", error: unknown): void {
 }
 
 /**
- * `render()`'s result for `source`, from the stored copy when there is one. The result is stored as JSON, so it holds only
- * what JSON keeps. A store that fails to read or write costs only the saved time: the page still renders.
+ * `render()`'s result for `source`, stored as JSON, so it may hold only what JSON keeps. A failed read or write only
+ * costs the saved time.
  * @param scope names what is rendered, so two kinds of text with the same words do not share a row
  * @param version the deployed Worker's version id (`env.CF_VERSION_METADATA.id`): a deploy may change this site's render code
  * @param now the time the render starts at (a test passes its own); a row is stamped with it and expires a fresh day after it
@@ -67,7 +64,7 @@ export async function memoRender<T>(
     readMs: started - readStarted,
     renderMs: Date.now() - started,
   });
-  // No generation means the read failed: a row written now could not be told from an old one, so none is written.
+  // No generation means the read failed: a row written now could not be told from an old one.
   if (generation !== null) {
     const stamped = generation;
     ctx.waitUntil(

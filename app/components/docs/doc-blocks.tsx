@@ -9,9 +9,7 @@ import { HealthScoreBadge } from "./health-score-badge";
 import "capsomer/step-indicator.css";
 import "capsomer/table.css";
 
-// The docs block vocabulary (lib/marketing/docs-content's DocBlock), shared by every guide page, on
-// Capsomer's parts. Note and Tip are plain paragraphs with a rule at the left, so nothing is
-// announced as an interruption.
+// Note and Tip are plain paragraphs with a rule at the left, so nothing is announced as an interruption.
 
 function InlineRun({ inline }: { inline: DocInline }) {
   if (typeof inline === "string") return <>{inline}</>;
@@ -24,7 +22,6 @@ function InlineRun({ inline }: { inline: DocInline }) {
   if ("mono" in inline) {
     return <span className="fh-mono">{inline.mono}</span>;
   }
-  // A health score badge inside the thresholds paragraph, banded by the engine's healthScoreBand.
   if ("badge" in inline) {
     return <HealthScoreBadge score={inline.badge} />;
   }
@@ -39,7 +36,6 @@ function InlineRun({ inline }: { inline: DocInline }) {
   );
 }
 
-/** A run of inline nodes, or a plain string. */
 function Rich({ content }: { content: DocRich }) {
   if (typeof content === "string") return <>{content}</>;
   return (
@@ -53,7 +49,6 @@ function Rich({ content }: { content: DocRich }) {
 
 const P = "fh-mb-5 fh-subhead fh-relaxed fh-soft";
 
-/** A note: a 2px rule down the left, amber for the one that matters (info), the plain border otherwise, read in the flow. */
 function Callout({ tone, word, body }: { tone: "neutral" | "info"; word: string; body: DocRich }) {
   return (
     <p
@@ -116,8 +111,7 @@ function Block({ block }: { block: DocBlock }) {
         </ul>
       );
 
-    // A preview widget: no data and no loader; each one draws a fixed picture
-    // or derives its content from a constant the engine owns.
+    // Widgets have no loader: each draws a fixed picture or derives from an engine constant.
     case "widget":
       return <DocWidget name={block.name} />;
 

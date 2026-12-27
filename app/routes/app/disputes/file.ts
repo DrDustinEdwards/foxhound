@@ -7,11 +7,9 @@ import { readEvidenceFile } from "~/lib/disputes/evidence-files.server";
 import type { Route } from "./+types/file";
 import { contentDisposition } from "@dustinedwards/site-runtime/r2-object";
 
-// /disputes/:id/files/:fileId: one merchant evidence file, served by the Worker. The bucket is a Worker binding with no signed URLs, so the Worker checks the row under the signed-in account and this dispute and streams the object itself. The file is someone's customer data: never cached (site-runtime's Worker sends an answer with no Cache-Control as private, no-store), never sniffed into another type, and inert: site-runtime's UPLOAD_HEADERS (nosniff and a sandboxed policy that loads nothing), except a PDF's policy below.
+// The bucket has no signed URLs, so the Worker checks the row under the signed-in account and streams it. It is someone's customer data: inert (UPLOAD_HEADERS) except the PDF policy below, and not cached.
 
-/** A PDF needs the browser's own viewer, which a sandboxed document is refused
- *  (Chrome will not run its viewer in one), so the PDF policy allows only that
- *  viewer's embed of this same response and nothing else. */
+/** Chrome will not run its PDF viewer in a sandboxed document, so this allows only the viewer's embed. */
 const PDF_POLICY = buildPolicy([
   "default-src 'none'",
   "object-src 'self'",

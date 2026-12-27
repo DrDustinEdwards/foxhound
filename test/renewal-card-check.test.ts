@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addConnection } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The renewal card check: invoice.upcoming and customer.subscription.trial_will_end
@@ -68,16 +69,8 @@ beforeEach(() => {
   harness.subscriptions = {};
   harness.paymentMethods = {};
   harness.sent = [];
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES (?, 'Acme', 1000, 1)",
-    )
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES ('c1', ?, 'acct_stripe', 1, 'cipher', 1000, 1000)",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT, liveSendsEnabled: true });
+  addConnection(sqlite, { accountId: ACCOUNT, stripeUserId: "acct_stripe" });
 });
 
 const seconds = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);

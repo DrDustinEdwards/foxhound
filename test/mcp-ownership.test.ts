@@ -2,14 +2,11 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  accounts,
   alertHistory,
   alerts,
   auditRuns,
   billingInvoices,
-  customerContext,
   disputes,
-  failedPayments,
   stripeConnections,
 } from "~/db/schema";
 
@@ -22,12 +19,10 @@ import {
   toolOutput,
   confirmedCall,
 } from "./helpers/mcp-client";
+import { addAccount, addConnection, addCustomer, addFailedPayment } from "./helpers/seed";
 
-// Every tool that takes an id proves the caller owns it: one merchant must not read or change
-// another's row. The other merchant's row is real and carries a distinctive marker, so a tool that
-// dropped its account predicate would return or change it. Each case proves my own id works (the
-// refusal is the check, not a broken tool), theirs is refused, and their row reads back unchanged.
-// The table is complete by construction: a schema walk fails on any _id argument without a case.
+// Every tool that takes an id proves the caller owns it. The other merchant's row is real and carries
+// a distinctive marker, so a tool that dropped its account predicate would return or change it.
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -47,31 +42,22 @@ const THEIR_MARK = "Quillon-Marsh-7731";
 type Db = ReturnType<typeof createInMemoryDb>["db"];
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
   const tokens: Record<string, string> = {};
   for (const account of [MINE, THEIRS]) {
     const mark = account === THEIRS ? THEIR_MARK : "mine";
-    await db
-      .insert(accounts)
-      .values({ id: account, name: account, createdAt: NOW, currency: "usd" });
+    addAccount(sqlite, { id: account, name: account, createdAt: NOW, currency: "usd" });
     tokens[account] = await mintMerchantKey(db, account, NOW);
-    await db.insert(failedPayments).values({
+    addFailedPayment(sqlite, {
       id: `fp_${account}`,
-      stripeEventId: `evt_${account}`,
-      stripeInvoiceId: `in_${account}`,
+      accountId: account,
       stripeCustomerId: `cus_${account}`,
-      customerEmail: `${account}@example.test`,
       planName: `plan ${mark}`,
       amountCents: account === THEIRS ? 777_700 : 1_100,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "active",
       detectedAt: NOW,
-      accountId: account,
     });
-    await db.insert(customerContext).values({
-      id: `cc_${account}`,
+    addCustomer(sqlite, {
       accountId: account,
       stripeCustomerId: `cus_${account}`,
       customerEmail: `${account}@example.test`,
@@ -79,8 +65,6 @@ async function seed() {
       mrrContributionCents: 5_000,
       healthScore: 42,
       aiAssessment: `assessment ${mark}`,
-      createdAt: NOW,
-      updatedAt: NOW,
     });
     await db.insert(auditRuns).values({
       id: `ar_${account}`,
@@ -113,14 +97,9 @@ async function seed() {
       idempotencyKey: `idem_${account}`,
       createdAt: NOW,
     });
-    await db.insert(stripeConnections).values({
+    addConnection(sqlite, {
       id: `sc_${account}`,
       accountId: account,
-      stripeUserId: `acct_stripe_${account}`,
-      stripeAccessToken: "enc",
-      isPrimary: true,
-      connectedAt: NOW,
-      createdAt: NOW,
       senderName: `sender ${mark}`,
       brandVoice: `voice ${mark}`,
     });

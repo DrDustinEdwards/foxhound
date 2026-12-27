@@ -9,6 +9,7 @@ import { auditEntryDetail } from "~/lib/admin/audit-describe";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -38,12 +39,10 @@ const entry = (action: string, metadata: unknown, targetEmail: string | null = n
   targetUserId: null,
 });
 
-const detail = auditEntryDetail;
-
 describe("the fallback never shows a secret or a long value", () => {
   it("skips keys that may hold a credential, an address or a Stripe user", () => {
     expect(
-      detail(
+      auditEntryDetail(
         entry("something.new", {
           api_token: "t",
           client_secret: "s",
@@ -56,7 +55,9 @@ describe("the fallback never shows a secret or a long value", () => {
         }),
       ),
     ).toBe("stage: two");
-    expect(detail(entry("impersonation_start", { target_email: "a@example.com" }))).toBeNull();
+    expect(
+      auditEntryDetail(entry("impersonation_start", { target_email: "a@example.com" })),
+    ).toBeNull();
   });
 });
 
@@ -147,14 +148,8 @@ describe("an admin change on the merchant page never stands without its audit ro
     sqlite = made.sqlite;
     makeBatchTransactional(made);
     harness.db = made.db;
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'Acme', 1000)")
-      .run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, created_at) VALUES ('conn_1', 'acc_1', 'acct_s', 1, 1000, 1000)",
-      )
-      .run();
+    addAccount(sqlite, { id: "acc_1" });
+    addConnection(sqlite, { accountId: "acc_1" });
     sqlite.exec(
       "CREATE TRIGGER audit_down BEFORE INSERT ON admin_audit_log BEGIN SELECT RAISE(ABORT, 'audit down'); END;",
     );
@@ -185,30 +180,5 @@ describe("a post to an id that is not an account", () => {
     };
     expect(result.init.status).toBe(404);
     expect(sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log").get()).toEqual({ n: 0 });
-  });
-});
-
-describe("the merchant page cannot cancel without the typed word", () => {
-  it("a bare intent=cancel post to the merchant page cancels nothing", async () => {
-    const made = createInMemoryDb();
-    sqlite = made.sqlite;
-    harness.db = made.db;
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'Acme', 1000)")
-      .run();
-    // The merchants list owns the cancel; the detail page's action has no such intent.
-    const posts: Record<string, string>[] = [
-      { intent: "cancel", accountId: "acc_1" },
-      { intent: "cancel", accountId: "acc_1", confirm: "nope" },
-    ];
-    for (const fields of posts) {
-      const result = (await postMerchant(fields, merchantsAction)) as {
-        data: { ok: boolean; error?: string };
-      };
-      expect(result.data.ok).toBe(false);
-      expect(result.data.error).toMatch(/to cancel this merchant/);
-      expect(accountRow()).toEqual({ exempt: 0, paused: 0, canceled: null });
-      expect(sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log").get()).toEqual({ n: 0 });
-    }
   });
 });

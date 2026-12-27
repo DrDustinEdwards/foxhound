@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The decline is read off the payment's latest charge.
 
@@ -50,18 +51,10 @@ const CUSTOMER = "cus_decline";
 const AT = new Date("2026-10-01T00:00:00.000Z");
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { sqlite, db } = createInMemoryDb();
   harness.db = db;
-  await db.insert(schema.accounts).values({ id: ACCOUNT, name: "Decline Co", createdAt: AT });
-  await db.insert(schema.stripeConnections).values({
-    id: "conn_decline",
-    accountId: ACCOUNT,
-    stripeUserId: "acct_connected_decline",
-    isPrimary: true,
-    stripeAccessToken: "cipher",
-    connectedAt: AT,
-    createdAt: AT,
-  });
+  addAccount(sqlite, { id: ACCOUNT });
+  addConnection(sqlite, { accountId: ACCOUNT, stripeUserId: "acct_connected_decline" });
   return db;
 }
 

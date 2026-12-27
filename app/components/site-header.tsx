@@ -8,7 +8,6 @@ import { DEFAULT_THEME, THEME_COOKIE, type Theme } from "~/lib/theme";
 
 // What the public site, the merchant app and the admin share in Capsomer's site header (capsomer/react/site-header): the wordmark, the link renderer, the avatar menu, and where the theme button saves a choice.
 
-/** Where Capsomer's theme button remembers the choice in this browser. */
 export const THEME_PREF_KEY = "fh-theme";
 
 // Routes that leave the React Router app (a POST endpoint, Stripe's OAuth hop,
@@ -58,7 +57,6 @@ export function currentRow<T extends { to: string; end?: boolean }>(
     .sort((a, b) => b.to.length - a.to.length)[0];
 }
 
-/** The avatar menu, last in the header: who you are; the business's rows under its name (Billing only with an account); then Help, Admin for an admin; Sign out last. */
 export function merchantAccountMenu({
   name,
   email,
@@ -98,7 +96,7 @@ export function merchantAccountMenu({
   };
 }
 
-/** The theme as Foxhound keeps it. The server resolves it (an account's stored choice, else this device's cookie) and <html data-theme> carries it from the first byte; with no choice (null) the page is dark and the button starts there. Capsomer's theme button copies that answer into this browser's memory before it reads it, and saves every switch where Foxhound keeps it: an authenticated merchant's to accounts.theme through /api/theme, so it follows them across devices, anyone else's to the fh_theme cookie. Fire and forget: the page has already switched, so a failed write must not switch it back; the next request reconciles. Spread onto SiteHeader or AdminShell. */
+/** The server resolves the theme (the account's stored choice, else the cookie) and Capsomer copies it into browser memory before reading it. A signed-in switch saves to accounts.theme through /api/theme, anyone else's to the cookie. A failed write never switches the page back; the next request reconciles. */
 export function themeMemory(save: "account" | "cookie", initial: Theme | null) {
   const themeInitial = initial ?? DEFAULT_THEME;
   return save === "account"

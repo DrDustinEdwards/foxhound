@@ -14,7 +14,8 @@ import {
   type DemoBusiness,
 } from "./constants";
 
-// Read-only demo view mode. A visitor who enters the demo gets a cookie that the app-shell middleware recognizes; with it (and NO real session) it injects a synthetic membership for the demo account so the REAL app routes render demo data.
+// Read-only demo view mode: with the demo cookie and no real session, the app-shell middleware injects a synthetic
+// demo membership so the real app routes render demo data.
 
 const DEMO_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 8;
 
@@ -33,9 +34,7 @@ export function clearDemoCookieHeader(): string {
 const DEMO_ACTIVE_ACCOUNT_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 /**
- * The demo business with this account id, or null for anything else. The one
- * check both the switch route and the cookie reader use: only an id in
- * DEMO_BUSINESSES is ever honored, so neither can name a real account.
+ * Only an id in DEMO_BUSINESSES is honored, so neither the switch route nor the cookie can name a real account.
  */
 export function findDemoBusiness(accountId: string | null | undefined): DemoBusiness | null {
   return DEMO_BUSINESSES.find((b) => b.accountId === accountId) ?? null;
@@ -56,16 +55,15 @@ export function setActiveDemoAccountCookieHeader(business: DemoBusiness): string
 }
 
 /**
- * Where a demo-related redirect should land depending on whether the caller
- * also has a real session. Shared by the app-shell guard's not-yet-seeded
- * fallback and /demo/exit, so the two can never drift on this decision.
+ * Shared by the app-shell guard's not-yet-seeded fallback and /demo/exit so they cannot drift.
  */
 export function demoFallbackPath(hasSession: boolean): string {
   return hasSession ? "/console" : "/demos";
 }
 
 /**
- * The read-only rule for demo mode, as a pure decision: a demo visitor may only issue safe (read) requests. Every mutating action in the app-shell tree is a POST, so blocking non-GET/HEAD makes the whole demo read-only at one choke point (the app-shell middleware).
+ * Every mutating action in the app-shell tree is a POST, so blocking non-GET/HEAD makes the demo read-only at one
+ * choke point.
  */
 export function demoBlocksMethod(method: string): boolean {
   const m = method.toUpperCase();
@@ -83,9 +81,7 @@ function demoMembership(business: DemoBusiness, accountName: string | null): Mem
 }
 
 /**
- * The synthetic memberships for every seeded demo business, in DEMO_BUSINESSES
- * order: what the account switcher lists in the demo. Read-only: never creates
- * anything. Empty before the demo is seeded.
+ * In DEMO_BUSINESSES order, what the demo's account switcher lists. Read-only; empty before the demo is seeded.
  */
 export async function resolveDemoMemberships(db: Db): Promise<Membership[]> {
   const rows = await db

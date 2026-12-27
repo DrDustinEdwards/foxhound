@@ -28,9 +28,8 @@ import {
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// The senders for the merchant's dispute notices; the words and rules are ./notices.ts. Each notice goes
-// through processEmailJob, so suppression, the live-send gate and the email_sends claim all apply, and a
-// redelivered webhook or a second cron tick finds the claim and sends nothing.
+// Senders for the merchant's dispute notices (words: ./notices.ts). All go through processEmailJob, so suppression,
+// the live-send gate and the email_sends claim apply.
 
 type DisputeNoticeSkip = "not_found" | "no_recipient" | "paused" | "not_resolved";
 
@@ -117,8 +116,7 @@ export function appUrl(env: Env, path: string): string {
 }
 
 /**
- * Hand one merchant notice to the send path. Also used by the early fraud
- * warning notice (./fraud-warnings.server.ts), which is the same kind of mail.
+ * Also used by the early fraud warning notice.
  */
 export async function send(
   env: Env,
@@ -260,9 +258,8 @@ export function sendDisputeOutcomeNotice(
 }
 
 /**
- * The won notice again, once a fee priced late is stored. The first won notice
- * went out without a fee sentence because the cap could not be converted at
- * resolution, and a fee the merchant was never told is never billed.
+ * The first won notice had no fee sentence because the cap could not be converted, and a fee the merchant was never
+ * told is never billed.
  */
 export function sendDisputeFeeNotice(
   env: Env,
@@ -294,8 +291,7 @@ export function sendDisputeFeeNotice(
 
 /**
  * A dispute_approvals row exists for the dispute, pinned to the account. The
- * cron selects only unsubmitted disputes, so a row here is an approval Stripe
- * has not confirmed.
+ * The cron selects only unsubmitted disputes, so a row here is an approval Stripe has not confirmed.
  */
 async function hasStandingApproval(
   env: Env,

@@ -1,5 +1,5 @@
-/** The paths a public page links to that need a session or start one: Connect, the signed-in product pages and the demo entries (which
- *  set the demo cookie and redirect). robots.txt keeps crawlers off them and a link to one says `rel="nofollow"`. */
+/** Public links that need or start a session (the demo entries set the cookie). robots.txt keeps crawlers off them
+ *  and a link to one says `rel="nofollow"`. */
 const APP_PREFIXES = ["/demos/", "/recovery/", "/disputes/", "/intelligence/"];
 const APP_PATHS = new Set(["/connect", "/audit/dashboard"]);
 

@@ -20,7 +20,7 @@ interface ExpiringCard {
   last4: string | null;
 }
 
-/** The connected-account customer, for the email a win-back sequence needs. */
+/** For the email a win-back sequence needs. */
 export async function resolveConnectedCustomer(
   env: Env,
   connectionId: string,
@@ -37,7 +37,7 @@ export async function resolveConnectedCustomer(
   }
 }
 
-/** The card behind a customer.updated, retrieving the payment method only when the event did not carry one. Null when there is no card (the caller claims and ignores). */
+/** Retrieves the payment method only when the event carried no card. Null when there is none. */
 export async function resolveExpiringCard(
   env: Env,
   connectionId: string,
@@ -63,8 +63,7 @@ export async function resolveExpiringCard(
   }
 }
 
-/** The connected account's Stripe client, or null when the connection cannot
- *  be reached. Decrypt and lookup errors propagate to the caller's catch. */
+/** Null when the connection cannot be reached. Decrypt and lookup errors propagate. */
 export async function connectedStripeFor(env: Env, connectionId: string) {
   const [connection] = await getDb(env)
     .select(connectionCredentialColumns)
@@ -74,19 +73,19 @@ export async function connectedStripeFor(env: Env, connectionId: string) {
   return stripeForConnection(env, connection);
 }
 
-/** The same client for a read that must not go on without it: throws when the connection cannot be reached. */
+/** For a read that must not go on without the client. */
 export async function requireConnectedStripe(env: Env, connectionId: string): Promise<Stripe> {
   const stripe = await connectedStripeFor(env, connectionId);
   if (!stripe) throw new Error("no stored access token for connection");
   return stripe;
 }
 
-/** What the declined charge says about a failure beyond the invoice event; Stripe fills each field per network and card. */
+/** What the declined charge adds to the invoice event; Stripe fills each field per network and card. */
 export interface DeclineFacts extends ChargeFacts {
   declineCode: string | null;
 }
 
-/** What intake reads from Stripe about a failure; each is null when it could not be read. */
+/** Each is null when it could not be read. */
 export interface FailureFacts {
   decline: DeclineFacts | null;
   /** The invoice's status now: a late or redelivered payment_failed carries it as it was then. */
@@ -95,7 +94,7 @@ export interface FailureFacts {
   purchase: string | null;
 }
 
-/** The subscription behind an invoice, expanded with the invoice so the one read serves both. */
+/** Expanded with the invoice, so one read serves both. */
 const INVOICE_SUBSCRIPTION = "parent.subscription_details.subscription";
 
 function subscriptionPurchase(invoice: Stripe.Invoice): string | null {
@@ -104,7 +103,7 @@ function subscriptionPurchase(invoice: Stripe.Invoice): string | null {
   return purchaseName({ subscriptionDescription: subscription.description });
 }
 
-/** The decline facts of an invoice's latest charge, its current status and its subscription's name. Each is null on any failure (logged): intake is never blocked by a read. */
+/** Each fact is null on failure (logged): intake is never blocked by a read. */
 export async function resolveFailureFacts(
   env: Env,
   connectionId: string,
@@ -130,7 +129,7 @@ export async function resolveFailureFacts(
   return { decline: await readDeclineFacts(stripe, invoiceId), invoiceStatus, purchase };
 }
 
-/** What a declined charge and its PaymentIntent say about the decline. Pure. */
+/** Pure. */
 export function declineFactsOf(
   paymentIntent: Stripe.PaymentIntent,
   charge: Stripe.Charge,
@@ -162,7 +161,7 @@ async function readDeclineFacts(stripe: Stripe, invoiceId: string): Promise<Decl
   }
 }
 
-/** The fee and net of a charge whose balance transaction was expanded, null while Stripe has not created it. Pure. */
+/** Null while Stripe has not created the expanded balance transaction. Pure. */
 export function chargeFeeOf(charge: Stripe.Charge): RecoveredChargeFee | null {
   const bt = charge.balance_transaction;
   if (!bt || typeof bt === "string") return null;
@@ -174,7 +173,7 @@ export function chargeFeeOf(charge: Stripe.Charge): RecoveredChargeFee | null {
   };
 }
 
-/** The fee and net of a paid invoice's charge. Null on any failure or while Stripe has no balance transaction: the recovery never waits on this read. */
+/** Null on any failure: the recovery never waits on this read. */
 export async function resolveRecoveredChargeFee(
   env: Env,
   connectionId: string,

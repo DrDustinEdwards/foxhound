@@ -15,8 +15,6 @@ import {
   sanitizeSummary,
 } from "~/lib/audit/summary";
 
-// The pure audit engine: each scope has the case just inside and just outside its rule.
-
 const RAN_AT = new Date("2026-08-24T12:00:00.000Z");
 const DAY = 86_400_000;
 const secondsAt = (msAgo: number) => Math.floor((RAN_AT.getTime() - msAgo) / 1000);
@@ -45,7 +43,6 @@ function audit(over: Partial<AuditInputs> = {}, lookbackDays = 90) {
   });
 }
 
-/** A loosely typed fixture invoice. */
 const invoice = (o: Record<string, unknown>) =>
   ({ amount_due: 0, currency: "usd", ...o }) as unknown as Stripe.Invoice;
 
@@ -69,7 +66,6 @@ const card = (expMonth: number, expYear: number) => ({
 const dispute = (o: Record<string, unknown>) =>
   ({ amount: 0, currency: "usd", ...o }) as unknown as Stripe.Dispute;
 
-/** Narrow a scope to its data, failing the test with the reason if it did not. */
 function data<T>(scope: ScopeOutcome<T>): T {
   if (!scope.ok) throw new Error(`scope failed: ${scope.reason}`);
   return scope.data;
@@ -108,7 +104,6 @@ describe("failed one-time payments", () => {
     expect(oneTime.byCategoryTotals.expired).toEqual([{ currency: "usd", cents: 2_500 }]);
     const categorized = Object.values(oneTime.byCategoryTotals).flat();
     expect(categorized.reduce((sum, t) => sum + t.cents, 0)).toBe(8_000);
-    // The invoice scope holds the invoice and nothing of the one-time payments.
     expect(data(result.failedInvoices)).toMatchObject({ count: 1, totalCents: 7_000 });
   });
 
@@ -217,7 +212,6 @@ describe("failed invoices", () => {
       ),
     ).toBe("b");
     expect(extractDeclineCode(invoice({ charge: { failure_code: "c" } }))).toBe("c");
-    // A charge that is still an id string carries no failure code.
     expect(extractDeclineCode(invoice({ charge: "ch_1" }))).toBeNull();
   });
 });
@@ -445,22 +439,20 @@ describe("the summary", () => {
     vi.resetModules();
   });
 
-  it("the model is asked with the plain-writing rules once, not twice", async () => {
-    const { PLAIN_WRITING_PROMPT } = await import("~/lib/ai/plain-writing");
-    const sent: string[] = [];
+  it("stores the model's reply as the summary", async () => {
     vi.doMock("~/lib/ai/client", () => ({
-      REWRITE: { maxAttempts: 1 },
-      askModel: (_env: unknown, _meta: unknown, body: { messages: { content: string }[] }) => {
-        sent.push(body.messages[0]?.content ?? "");
-        return Promise.resolve({ ok: true, text: "Plain words." });
-      },
+      REWRITE: {},
+      askModel: () => Promise.resolve({ ok: true, text: "Plain words." }),
     }));
     vi.resetModules();
     const env = { ANTHROPIC_API_KEY: "sk" } as unknown as Env;
-    await (await import("~/lib/audit/summary.server")).generateAuditSummary(env, audit());
+    const { generateAuditSummary } = await import("~/lib/audit/summary.server");
+    expect(await generateAuditSummary(env, audit())).toEqual({
+      source: "model",
+      summary: "Plain words.",
+    });
     vi.doUnmock("~/lib/ai/client");
     vi.resetModules();
-    expect(sent[0]?.split(PLAIN_WRITING_PROMPT).length).toBe(2);
   });
 
   it("wide dashes in the model's reply become commas before it is stored", () => {

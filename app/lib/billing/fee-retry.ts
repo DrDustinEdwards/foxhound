@@ -14,35 +14,18 @@ type FeeRetryAction = "pay" | "sync_paid" | "give_up";
 
 export interface FeeRetryDecision {
   action: FeeRetryAction;
-  /**
-   * Stable machine-readable reason, logged with the run so a give_up is
-   * attributable to a specific branch rather than "it stopped".
-   */
+  /** Logged with the run, so a give_up names its branch. */
   reason: string;
 }
 
 export interface FeeRetryInput {
-  /**
-   * The LIVE Stripe invoice status, not our billing_invoices.status. The
-   * decision has to be made against what Stripe currently believes, which is
-   * also how a locally-stale row gets corrected (see sync_paid).
-   */
+  /** The LIVE Stripe invoice status, not ours, which may be stale. */
   invoiceStatus: string;
   attemptCount: number;
-  /** When the Stripe invoice was created, in ms. */
   invoiceCreatedMs: number;
   nowMs: number;
 }
 
-/**
- * Decide what to do with one unpaid fee invoice.
- *
- *   paid                  -> sync_paid  (Stripe collected; our row is stale)
- *   void | uncollectible  -> give_up    (terminal at Stripe, never re-charge)
- *   age  > FEE_INVOICE_MAX_RETRY_AGE_DAYS -> give_up
- *   attempts >= FEE_INVOICE_MAX_RETRY_ATTEMPTS -> give_up
- *   otherwise             -> pay
- */
 export function decideFeeRetryAction(input: FeeRetryInput): FeeRetryDecision {
   const { invoiceStatus, attemptCount, invoiceCreatedMs, nowMs } = input;
 
@@ -64,11 +47,7 @@ export function decideFeeRetryAction(input: FeeRetryInput): FeeRetryDecision {
   return { action: "pay", reason: "retry" };
 }
 
-/**
- * Our billing_invoices.status for a Stripe status, when the sweep syncs a row
- * it found already settled. Only the settled states appear here; an invoice
- * still open keeps whatever status the retry path gives it.
- */
+/** Our status for a Stripe status that is settled, or null. */
 export function billingStatusForSettledStripeStatus(stripeStatus: string): string | null {
   return STRIPE_SETTLED_STATUSES.includes(stripeStatus) ? stripeStatus : null;
 }

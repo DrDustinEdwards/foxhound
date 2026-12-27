@@ -2,6 +2,7 @@ import { BUSINESS_ADDRESS as ADDRESS } from "@dustinedwards/site-runtime/busines
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 interface SentMessage {
@@ -179,7 +180,6 @@ describe("cached copy must carry a valid update link for its own step and paymen
   });
 });
 
-// One violating sample per rule class; the generated copy is replaced by the template.
 const VIOLATIONS: { name: string; copy: EmailCopy; expect: string }[] = [
   {
     name: "em_dash in body",
@@ -221,7 +221,6 @@ describe("the brand-voice gate is wired into the send path", () => {
     expect(result.usedTemplate).toBe(true);
     expect(result.templateReason).toBe("quality_gate");
     expect(jobs[0].template).toBe(TEMPLATE_LABEL_FALLBACK);
-    // The violating text must not reach the customer.
     expect(jobs[0].bodyHtml).not.toContain("—");
     expect(jobs[0].bodyHtml).not.toContain("day 3");
   });
@@ -245,42 +244,26 @@ describe("the brand-voice gate is wired into the send path", () => {
 });
 
 describe("a due step sends through the real dispatch", () => {
-  beforeEach(async () => {
-    const { db } = createInMemoryDb();
-    harness.db = db;
+  let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
+
+  beforeEach(() => {
+    const made = createInMemoryDb();
+    sqlite = made.sqlite;
+    harness.db = made.db;
     harness.sent = [];
-    await db.insert(schema.accounts).values({
-      id: ACCOUNT,
-      name: "Teamflow Inc",
-      createdAt: T0,
-      liveSendsEnabled: true,
-    });
-    await db.insert(schema.stripeConnections).values({
-      id: "conn_1",
-      accountId: ACCOUNT,
-      stripeUserId: "acct_connected_1",
-      stripeAccessToken: "iv:cipher",
-      isPrimary: true,
-      senderName: "Teamflow",
-      createdAt: T0,
-    });
+    addAccount(sqlite, { id: ACCOUNT, name: "Teamflow Inc", liveSendsEnabled: true });
+    addConnection(sqlite, { accountId: ACCOUNT, senderName: "Teamflow" });
   });
 
   async function seedPayment(customerName: string | null) {
     const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
-    await db.insert(schema.failedPayments).values({
-      id: "fp_1",
+    addFailedPayment(sqlite, {
       accountId: ACCOUNT,
-      stripeConnectionId: "conn_1",
-      stripeEventId: "evt_1",
-      stripeInvoiceId: "in_1",
-      stripeCustomerId: "cus_1",
+      stripeConnectionId: `conn_${ACCOUNT}`,
       customerEmail: "jane@example.com",
       customerName,
       amountCents: 4900,
-      currency: "usd",
       declineCategory: "expired",
-      status: "active",
       detectedAt: T0,
     });
     const planned = planRecoverySteps({

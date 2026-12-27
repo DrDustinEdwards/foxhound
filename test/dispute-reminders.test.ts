@@ -2,10 +2,10 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
-// An open, unsubmitted dispute is reminded once in the 72 to 96 hour band before
-// its evidence deadline and once in the 24 to 48 hour band, skipping paused
-// accounts; each reminder is recorded as an outcome so it goes out once.
+// An open, unsubmitted dispute is reminded once in the 72 to 96 hour band before its evidence deadline and
+// once in the 24 to 48 hour band.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -52,21 +52,8 @@ beforeEach(() => {
   harness.sent = [];
 });
 
-function seedAccount(
-  id: string,
-  opts: { paused?: boolean; liveSends?: boolean; email?: string | null } = {},
-) {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, processing_paused, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?, ?)",
-    )
-    .run(
-      id,
-      opts.email === undefined ? `ops@${id}.test` : opts.email,
-      opts.paused ? 1 : 0,
-      opts.liveSends === false ? 0 : 1,
-    );
-}
+const seedAccount = (id: string) =>
+  addAccount(sqlite, { id, notificationEmail: `ops@${id}.test`, liveSendsEnabled: true });
 
 function seedDispute(
   id: string,
@@ -127,7 +114,6 @@ describe("who is reminded", () => {
       template: string;
     }[];
     expect(templates).toEqual([{ template: DISPUTE_REMINDER_TEMPLATE }]);
-    // The once-only marks.
     expect(outcomeRows()).toEqual([
       { type: "dispute_reminder_1d", outcome: "sent", product: "disputes" },
       { type: "dispute_reminder_3d", outcome: "sent", product: "disputes" },
@@ -151,9 +137,6 @@ describe("an approved dispute", () => {
 });
 
 describe("a refused reminder backs off instead of retrying every tick", () => {
-  function attempts(): number {
-    return harness.sent.length + refusals;
-  }
   let refusals = 0;
 
   beforeEach(() => {
@@ -185,14 +168,12 @@ describe("a refused reminder backs off instead of retrying every tick", () => {
     seedAccount("a1");
     seedDispute("d3", "a1", 90);
     expect(await tickAt(NOW, true)).toMatchObject({ considered: 1, failed: 1 });
-    // The next ticks inside the back-off select nothing and call nobody.
     for (const minutes of [5, 10, 30, 55]) {
       expect(await tickAt(new Date(NOW.getTime() + minutes * 60 * 1000), true)).toMatchObject({
         considered: 0,
       });
     }
-    expect(attempts()).toBe(1);
-    // Once it has passed, the reminder is tried again and goes out.
+    expect(harness.sent.length + refusals).toBe(1);
     expect(await tickAt(new Date(NOW.getTime() + REFUSED_NOTICE_BACKOFF_MS), false)).toMatchObject({
       considered: 1,
       sent: 1,

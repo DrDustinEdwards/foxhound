@@ -2,32 +2,29 @@ import { escapeHtml } from "@dustinedwards/site-runtime/html";
 
 import type { EmailCopy } from "./email-generation";
 
-// Deterministic dunning copy: the safe output when generation cannot be used. HARD REQUIREMENT: this copy must itself pass `passesQualityGate`.
+// Deterministic dunning copy, used when generation cannot be. It must itself pass `passesQualityGate`.
 
 export interface TemplateEmailInput {
   merchantName: string;
-  /** A DeclineCategory (~/lib/constants), or whatever category a stored row holds. */
+  /** A DeclineCategory, or whatever a stored row holds. */
   declineCategory: string;
-  /** Already formatted for display, e.g. "$49.00". */
+  /** E.g. "$49.00". */
   amountFormatted: string;
-  /** What was bought (failed_payments.plan_name), raw; null names the amount alone. */
+  /** failed_payments.plan_name, raw; null names the amount alone. */
   purchase?: string | null;
-  /** The click-tracked card-update URL, used as the single call to action. */
+  /** The click-tracked card-update URL. */
   updateUrl: string;
-  /** The recovery step being sent. */
   stepType?: string;
-  /** The failure's date, when the payment is older than the step's usual words say (schedule.ts unpaidSince). */
+  /** Set when the payment is older than the step's usual words say (schedule.ts unpaidSince). */
   unpaidSince?: Date | null;
-  /** failed_payments.customer_name, raw. */
+  /** Raw. */
   customerName?: string | null;
-  /** The merchant's sender_name, raw. */
+  /** Raw. */
   senderName?: string | null;
 }
 
-// No template says what happens to the customer's account or service: Foxhound does not know what the merchant does
-// about an unpaid payment, so a warning would be false for some of them.
-// Names are escaped, so a customer called "<b>" is text. Each of these passes the quality gate: no
-// dash, no AI tell, no schedule leak.
+// No template says what happens to the customer's account or service: Foxhound does not know, so a warning could
+// be false. Names are escaped, and each template passes the quality gate (no dash, AI tell or schedule leak).
 
 interface StepTemplateVars {
   customerName: string;
@@ -37,17 +34,15 @@ interface StepTemplateVars {
   updateUrl: string;
 }
 
-/** The copy category of an invoice the customer pays by hand (failed_payments.kind hand_paid_invoice). Not a decline category:
- *  it only chooses words, here and in the generator's prompt (email-generation.ts). */
+/** failed_payments.kind hand_paid_invoice. Not a decline category: it only chooses words, here and in
+ *  email-generation.ts. */
 export const HAND_PAID_COPY = "hand_paid";
-/** The copy category of a failed one-time payment (failed_payments.kind checkout or payment). Not a decline category
- *  either: the customer was buying something once, so the mail says only that the payment did not go through and
- *  where to finish it. Nothing about a subscription, a retry or a card on file. */
+/** failed_payments.kind checkout or payment. A one-time purchase, so nothing about a subscription, retry or card
+ *  on file. */
 export const ONE_TIME_COPY = "one_time";
 
 const button = (url: string): string => `<p><a href="${url}">Update Payment Method</a></p>`;
 
-/** "December 3": when a payment failed, for an email that names it. */
 export const failureDate = (at: Date): string =>
   at.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
@@ -95,7 +90,7 @@ const STEP_TEMPLATES: Record<string, { subject: string; body: (v: StepTemplateVa
         `<p>${v.senderName}</p>`,
       ].join("\n"),
   },
-  // Day 14 does not claim the update restores the account: finalizeCardUpdateSession only saves the new card as the default and charges nothing.
+  // Day 14 does not claim the update restores the account: finalizeCardUpdateSession charges nothing.
   email_day14: {
     subject: "Two weeks since your payment failed",
     body: (v) =>
@@ -131,11 +126,8 @@ function link(url: string, label: string): string {
   return `<a href="${url}">${label}</a>`;
 }
 
-/**
- * Per-category body copy. `revoked` is deliberately not a dunning message at all, matching the
- * generator's framing rule and the engine's revoked hard-stop: the customer told their bank to stop
- * paying, so the note offers a clean choice and does not ask for money.
- */
+/** `revoked` is not a dunning message: the customer told their bank to stop, so it offers a choice and asks for no
+ *  money. */
 function bodyFor(input: TemplateEmailInput): string {
   const { merchantName, amountFormatted, updateUrl } = input;
   const sign = `<p>Thanks,<br />${merchantName}</p>`;
@@ -162,7 +154,6 @@ function bodyFor(input: TemplateEmailInput): string {
         sign,
       ].join("");
 
-    // The customer revoked authorization. Not a dunning case.
     case "revoked":
       return [
         `<p>Your bank tells us the authorization for this payment has been withdrawn, so we will not attempt any further charges. The outstanding amount is ${amountFormatted}.</p>`,
@@ -170,8 +161,7 @@ function bodyFor(input: TemplateEmailInput): string {
         sign,
       ].join("");
 
-    // Unclassified decline: the engine will not guess a cause, so neither does
-    // the copy. It states what happened and asks for the one reliable action.
+    // The engine will not guess a cause, so neither does the copy.
     case "unknown":
       return [
         `<p>Your payment of ${amountFormatted} was declined. Your bank did not tell us why, so we cannot say whether it is worth retrying.</p>`,
@@ -179,8 +169,7 @@ function bodyFor(input: TemplateEmailInput): string {
         sign,
       ].join("");
 
-    // soft, and any category the engine adds later. A soft decline is usually a
-    // temporary hold rather than a problem with the account.
+    // soft, and any category added later.
     default:
       return [
         `<p>Your payment of ${amountFormatted} did not go through. Your bank declined it, which usually means a temporary hold rather than a problem with your account.</p>`,
@@ -190,7 +179,7 @@ function bodyFor(input: TemplateEmailInput): string {
   }
 }
 
-/** The amount and what it was for, as HTML: "$49.00 for Gold Plan". */
+/** As HTML. */
 function amountHtml(input: Pick<TemplateEmailInput, "amountFormatted" | "purchase">): string {
   const amount = escapeHtml(input.amountFormatted);
   return input.purchase ? `${amount} for ${escapeHtml(input.purchase)}` : amount;
@@ -211,7 +200,7 @@ function subjectFor(input: TemplateEmailInput): string {
   }
 }
 
-/** The one email for a payment Foxhound never retries: the greeting, these paragraphs (already HTML) and the sign-off. */
+/** The one email for a payment Foxhound never retries. `paragraphs` are already HTML. */
 function didNotGoThrough(input: TemplateEmailInput, paragraphs: string[]): EmailCopy {
   return {
     subject: `Your payment to ${input.merchantName} did not go through`,
@@ -225,13 +214,9 @@ function didNotGoThrough(input: TemplateEmailInput, paragraphs: string[]): Email
   };
 }
 
-/**
- * Build the deterministic fallback email. Pure: no env, no model, no clock, so the same input
- * always yields the same copy and it can never fail the way the thing it is backing up fails.
- */
+/** Pure, so it cannot fail the way the generation it backs up fails. */
 export function buildTemplateEmail(input: TemplateEmailInput): EmailCopy {
-  // An invoice the customer pays by hand: nothing is retried and no card is on file to update, so every step asks
-  // for the one thing that settles it, paying the invoice.
+  // Hand-paid: nothing is retried and no card is on file, so every step asks to pay the invoice.
   if (input.declineCategory === HAND_PAID_COPY) {
     return didNotGoThrough(input, [
       `The card you used to pay your invoice of ${amountHtml(input)} was declined, so the invoice is still open.`,

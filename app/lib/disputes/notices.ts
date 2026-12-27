@@ -40,8 +40,7 @@ export function reminderKey(eventType: ReminderBucket["eventType"], disputeId: s
 }
 
 /**
- * The monthly billing run's day and hour, read from its cron expression ("0 4 1
- * * *") so the date in the won notice cannot drift from the run.
+ * Read from the cron expression so the won notice's date cannot drift from the run.
  */
 function monthlyRunAt(): { day: number; hour: number; minute: number } {
   const [minute, hour, day] = CRON_SCHEDULE_MONTHLY.split(" ").map((p) => Number(p));
@@ -49,10 +48,7 @@ function monthlyRunAt(): { day: number; hour: number; minute: number } {
 }
 
 /**
- * When a dispute fee is invoiced: the first monthly billing run at or after the
- * resolution. PRICING.md: "Billed at the next monthly run after resolution",
- * and the billable predicate takes every win resolved before the run
- * (billableDisputeRowConditions, resolved_at <= asOf).
+ * The first monthly run at or after resolution (PRICING.md; billableDisputeRowConditions takes resolved_at <= asOf).
  */
 export function nextDisputeBillingRun(resolvedAt: Date): Date {
   const { day, hour, minute } = monthlyRunAt();
@@ -279,7 +275,7 @@ export function outcomeNotice(input: OutcomeNoticeInput): NoticeMail {
   }
 
   // A fee nobody will invoice is never announced: an exempt account, or a win
-  // whose cap could not be priced yet (resolved_fee_error), gets the win
+  // A fee nobody will invoice (exempt, or unpriced) is never announced.
   // without a fee sentence rather than a number that is not owed.
   const body = [`${amount} stays in your account. Reason: ${reason}.`];
   if (input.feeCents != null) {

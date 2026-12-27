@@ -6,12 +6,13 @@ import {
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { accounts, engagementEvents, failedPayments, recoverySteps } from "~/db/schema";
+import { engagementEvents, recoverySteps } from "~/db/schema";
 import { CLICK_SUSPECT_HONEYPOT, CLICK_SUSPECT_TOO_FAST } from "~/lib/email/constants";
 import { AUTOMATED_AGENT_TOKENS, isAutomatedUserAgent } from "~/lib/engagement/agents";
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // A click that feeds billing is a money write, so a fetch by anything that is not a person must not
 // write one; the guard sits at the write and the redirect is identical either way.
@@ -44,7 +45,6 @@ const HUMAN = { automated: false } as const;
 const CLICK = { stepId: STEP, accountId: ACCOUNT, kind: "click", url: DEST } as const;
 const OPEN = { stepId: STEP, accountId: ACCOUNT, kind: "open" } as const;
 
-/** A real Chrome UA, the control case. Contains none of the bot tokens. */
 const HUMAN_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
@@ -55,20 +55,8 @@ async function seed(executedAt: Date | null = SENT) {
   harness.db = db;
   harness.sqlite = sqlite;
   money.commits.length = 0;
-  await db.insert(accounts).values({ id: ACCOUNT, name: "Sample", createdAt: SENT });
-  await db.insert(failedPayments).values({
-    id: PAYMENT,
-    stripeEventId: "evt_sample",
-    stripeInvoiceId: "in_sample",
-    stripeCustomerId: "cus_sample",
-    customerEmail: "sam@example.com",
-    amountCents: 5000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
-    detectedAt: SENT,
-    accountId: ACCOUNT,
-  });
+  addAccount(sqlite, { id: ACCOUNT });
+  addFailedPayment(sqlite, { id: PAYMENT, accountId: ACCOUNT, detectedAt: SENT });
   await db.insert(recoverySteps).values({
     id: STEP,
     failedPaymentId: PAYMENT,
@@ -131,7 +119,6 @@ describe("which requests are automated", () => {
     for (const bot of [...SEARCH_ENGINE_BOTS, ...AI_SEARCH_BOTS, ...AI_TRAINING_BOTS]) {
       expect(isAutomatedUserAgent(bot), `${bot} may write engagement`).toBe(true);
     }
-    // Without a control, a guard that refuses everyone would pass every case here.
     expect(classifyEngagementRequest(request({ "user-agent": HUMAN_UA }), "click")).toEqual({
       automated: false,
     });

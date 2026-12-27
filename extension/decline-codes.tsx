@@ -15,7 +15,7 @@ import { dunningSequence } from "~/lib/tools/dunning-sequence";
 
 const CODES = listDeclineCodeViews();
 
-/** An email that asks for a new card, without a guess at the cause. A code that a new card does not fix has its own, or none. */
+/** Asks for a new card without guessing the cause. Null where a new card does not fix it and there is no other reply. */
 function replyFor({ code, category }: DeclineCodeView): string | null {
   if (code === "duplicate_transaction") return null;
   if (code === "call_issuer")
@@ -74,7 +74,6 @@ function DeclineCode({ view, alone }: { view: DeclineCodeView; alone: boolean })
   );
 }
 
-/** What each Stripe decline code means, what to do, and what to tell the customer. */
 export function DeclineCodes() {
   const [query, setQuery] = useState("");
   const found = CODES.filter((view) =>

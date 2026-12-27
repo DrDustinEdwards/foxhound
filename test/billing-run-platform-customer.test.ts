@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // These tests exercise charging itself, so the platform charges switch (PLATFORM_CHARGES_ENABLED, app/lib/billing/charges-switch.ts) is on here.
 vi.mock("~/lib/billing/charges-switch", () => ({
@@ -71,16 +72,10 @@ const schema = await import("~/db/schema");
 const { user } = await import("~/db/auth-schema");
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
   harness.calls = [];
-  await db.insert(schema.accounts).values({
-    id: ACCOUNT_ID,
-    name: "Example Co",
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
-    platformStripeCustomerId: null,
-    billingExempt: false,
-  });
+  addAccount(sqlite, { id: ACCOUNT_ID, platformStripeCustomerId: null });
   await db.insert(user).values({ id: "user_1", name: "Owner", email: "login@example.com" });
   await db.insert(schema.accountMembers).values({
     id: "mem_1",
@@ -89,26 +84,8 @@ async function seed() {
     role: "owner",
     status: "active",
   });
-  await db.insert(schema.stripeConnections).values({
-    id: "conn_1",
-    accountId: ACCOUNT_ID,
-    stripeUserId: "acct_merchant",
-    isPrimary: true,
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
-  });
-  await db.insert(schema.failedPayments).values({
-    id: "fp_1",
-    accountId: ACCOUNT_ID,
-    stripeEventId: "evt_1",
-    stripeInvoiceId: "in_merchant_1",
-    stripeCustomerId: "cus_payer",
-    customerEmail: "payer@example.com",
-    amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "recovered",
-    detectedAt: new Date("2026-06-01T00:00:00.000Z"),
-  });
+  addConnection(sqlite, { accountId: ACCOUNT_ID, stripeUserId: "acct_merchant" });
+  addFailedPayment(sqlite, { accountId: ACCOUNT_ID, amountCents: 10_000, status: "recovered" });
   await db.insert(schema.recoveredPayments).values({
     id: "rec_1",
     accountId: ACCOUNT_ID,

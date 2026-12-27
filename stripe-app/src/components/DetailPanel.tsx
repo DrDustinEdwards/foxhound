@@ -14,7 +14,7 @@ interface Props<T> extends FetchedProps<T> {
   title: string;
 }
 
-/** A detail page's Foxhound panel: the link state, then one read about the object the page is open on. */
+/** The link state, then one read about the open object. */
 export function DetailPanel<T>({ context, title, load, children }: Props<T>) {
   return (
     <LinkGate
@@ -33,7 +33,6 @@ export function DetailPanel<T>({ context, title, load, children }: Props<T>) {
   );
 }
 
-/** A titled list of panel lines, or "None." when it is empty. */
 export function Lines<T extends { id: string }>({
   title,
   items,
@@ -51,8 +50,7 @@ export function Lines<T extends { id: string }>({
   );
 }
 
-/** The disputes section, shared by the customer and payment panels: each line, and its response to review. A response
- *  submitted from here updates its line at once, with no reload. */
+/** A response submitted from here updates its line with no reload. */
 export function Disputes({
   context,
   disputes,

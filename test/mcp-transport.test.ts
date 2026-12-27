@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts, apiKeys } from "~/db/schema";
+import { apiKeys } from "~/db/schema";
 import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 import {
   DENIED_TOOL_FRAGMENTS,
@@ -11,10 +11,9 @@ import {
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { mcpEnv, mcpRequest, readMcp, type McpCallInit } from "./helpers/mcp-client";
+import { addAccount } from "./helpers/seed";
 
-// The transport, driven with one inert tool so every assertion is about the door and the protocol,
-// not a tool: origin, the byte-stable 401, the scope and demo refusals, the two rate-limit buckets,
-// the private cache policy and the registry's name rules. The protocol itself is the official SDK.
+// The transport, driven with one inert tool so every assertion is about the door and the protocol.
 
 const harness = vi.hoisted(() => ({ db: null as unknown, limiter: null as unknown }));
 
@@ -32,11 +31,9 @@ const NOW = new Date("2026-08-25T12:00:00.000Z");
 const ORIGIN = "https://foxhoundapp.test";
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-  for (const id of [ACCOUNT, DEMO_ACCOUNT]) {
-    await db.insert(accounts).values({ id, name: id, createdAt: NOW });
-  }
+  for (const id of [ACCOUNT, DEMO_ACCOUNT]) addAccount(sqlite, { id });
   const mint = async (accountId: string | null, scope: string, token: string, revoked = false) => {
     await db.insert(apiKeys).values({
       id: `key_${token}`,
@@ -56,11 +53,8 @@ async function seed() {
   await mint(ACCOUNT, MCP_TOKEN_SCOPE.MERCHANT, good);
   await mint(ACCOUNT, MCP_TOKEN_SCOPE.MERCHANT, revoked, true);
   await mint(null, MCP_TOKEN_SCOPE.ADMIN, admin);
-  // AN ADMIN KEY CARRYING AN ACCOUNT ID, which `issueMcpToken` cannot produce
-  // (it nulls the account for admin scope). Inserted directly, because it is the
-  // ONLY fixture that isolates the scope check: a normal admin key is refused by
-  // the null-account branch one line later, so neutering the scope check leaves
-  // every other assertion green. Found by mutation, not by reading.
+  // An admin key with an account id, which issueMcpToken cannot produce: the only fixture that isolates
+  // the scope check, since a normal admin key is already refused for having no account.
   await mint(ACCOUNT, MCP_TOKEN_SCOPE.ADMIN, adminWithAccount);
   await mint(DEMO_ACCOUNT, MCP_TOKEN_SCOPE.MERCHANT, demo);
   return { db, good, revoked, admin, adminWithAccount, demo };
@@ -79,8 +73,6 @@ async function call(opts: CallOptions = {}) {
   return readMcp(res);
 }
 
-/** A tool descriptor for the registry plants: everything but the name fixed.
- *  Hoisted as a function declaration, since PROBE below is built from it. */
 function tool(name: string): McpTool {
   return {
     name,
@@ -98,9 +90,7 @@ function tool(name: string): McpTool {
   };
 }
 
-/** ONE inert tool, so the SDK advertises a tools capability: a server with no
- *  tools at all has no tools/list to answer. It reads nothing, so every
- *  assertion below stays about the door and the protocol. */
+/** One tool, so the SDK advertises a tools capability and there is a tools/list to answer. */
 const PROBE = defineToolRegistry([tool("foxhound_get_probe")]);
 const PROBE_NAMES = ["foxhound_get_probe"];
 
@@ -115,9 +105,6 @@ describe("the endpoint's shape", () => {
   });
 
   it("a PRESENT foreign Origin is 403, an ABSENT one is fine", async () => {
-    // "Servers MUST validate the Origin header ... If the Origin header is
-    // present and invalid, servers MUST respond with HTTP 403 Forbidden." An
-    // agent sends none, so absence must NOT be treated as invalid.
     const { good } = await seed();
     // site-runtime's refusal (mcpOriginRefusal), plain text, never cached.
     const foreign = (await handleMcpRequest(
@@ -152,9 +139,7 @@ describe("both eras on one route, through the SDK", () => {
   });
 
   it("the list-only test key's tools/call is a 200 refusal in words, not the 403 step-up", async () => {
-    // The live check's conformance run (P4, run 55) calls the first listed
-    // tool with this key and wants a valid call accepted: the SDK's step-up
-    // 403 failed sep-2243-server-accepts-whitespace-header-value.
+    // The SDK conformance check calls a listed tool with this key and wants the call accepted.
     await seed();
     const probeKey = "p".repeat(43);
     const request = mcpRequest({
@@ -179,9 +164,7 @@ describe("both eras on one route, through the SDK", () => {
 
 describe("the 401 is byte-stable across every failure", () => {
   it("missing, malformed, unknown, revoked, admin and demo keys are indistinguishable", async () => {
-    // THE LEAK THIS CLOSES. A body that varied would tell an attacker which of
-    // their guesses was a real key that had been revoked, which is user
-    // enumeration wearing different clothes.
+    // A body that varied would tell an attacker which guess was once a real key.
     const { revoked, admin, adminWithAccount, demo } = await seed();
 
     const cases: (string | null)[] = [
@@ -205,7 +188,6 @@ describe("the 401 is byte-stable across every failure", () => {
       );
       seen.add(await res.clone().text());
     }
-    // ONE distinct body across all six.
     expect(seen.size).toBe(1);
     expect([...seen][0]).toContain("Unauthorized");
   });
@@ -243,10 +225,8 @@ describe("the registry can never hold a denied or unprefixed name", () => {
 describe("the posture", () => {
   it("the anonymous and authenticated rate-limit buckets each refuse with 429", async () => {
     const { good } = await seed();
-    // Over budget: an unauthenticated caller gets 429, not 401, once capped.
     const anon = await call({ token: null, allowed: false });
     expect(anon.status).toBe(429);
-    // And an authenticated caller over ITS budget gets 429 too.
     const authed = await call({ token: good, allowed: false });
     expect(authed.status).toBe(429);
   });

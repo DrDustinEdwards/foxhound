@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
+import { recoverySteps } from "~/db/schema";
 import {
   findAttributionSignals,
   isBillableAttribution,
@@ -9,11 +9,12 @@ import {
 } from "~/lib/recovery/attribution";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // A click faster than CLICK_SUSPECT_MIN_SECONDS after the send (a link scanner) is recorded but can never bill.
 
-const ACCOUNT = "acct_scan";
-const PAYMENT = "fp_scan";
+const ACCOUNT = "acct_1";
+const PAYMENT = "fp_1";
 const STEP = "step_scan";
 
 const SENT_AT = new Date("2026-08-20T12:00:00.000Z");
@@ -39,20 +40,8 @@ async function seed() {
   const { db, sqlite } = createInMemoryDb();
   harness.db = db;
   harness.sqlite = sqlite;
-  await db.insert(accounts).values({ id: ACCOUNT, name: "Scan Co", createdAt: SENT_AT });
-  await db.insert(failedPayments).values({
-    id: PAYMENT,
-    accountId: ACCOUNT,
-    stripeEventId: "evt_scan",
-    stripeInvoiceId: "in_scan",
-    stripeCustomerId: "cus_scan",
-    customerEmail: "payer@example.com",
-    amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
-    detectedAt: SENT_AT,
-  });
+  addAccount(sqlite);
+  addFailedPayment(sqlite, { amountCents: 10_000, detectedAt: SENT_AT });
   await db.insert(recoverySteps).values({
     id: STEP,
     failedPaymentId: PAYMENT,
@@ -100,10 +89,11 @@ async function attribution(db: Awaited<ReturnType<typeof seed>>) {
 }
 
 describe("a click too fast to be a person", () => {
-  it("and it cannot attribute the recovery, so it never bills", async () => {
+  it("is recorded but cannot attribute the recovery, so it never bills", async () => {
     const db = await seed();
     await clickAt(new Date(SENT_AT.getTime() + 2_000));
 
+    expect((await stepRow(db)).clickedAt).not.toBeNull();
     const result = await attribution(db);
     expect(result).toEqual({ kind: "stripe_baseline", ref: null });
     expect(isBillableAttribution(result.kind)).toBe(false);
@@ -112,6 +102,8 @@ describe("a click too fast to be a person", () => {
   it("exactly 60 seconds is not suspect", async () => {
     const db = await seed();
     await clickAt(new Date(SENT_AT.getTime() + 60_000));
-    expect((await stepRow(db)).clickSuspectReason).toBeNull();
+    const row = await stepRow(db);
+    expect(row.clickedAt).not.toBeNull();
+    expect(row.clickSuspectReason).toBeNull();
   });
 });

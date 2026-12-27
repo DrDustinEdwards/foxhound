@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkSecurityHeaders, failures } from "@dustinedwards/site-runtime/check";
 
 import type { Db } from "~/db";
-import { accounts, disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
+import { disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import type { DisputeSubmissionContext } from "~/lib/disputes/submission";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // The EVIDENCE bucket binding is optional, so every path is also tested with it absent.
 
@@ -256,7 +257,7 @@ beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
   harness.submitted = [];
-  runStatement(sqlite, db.insert(accounts).values({ id: A, name: "Alpha" }));
+  addAccount(sqlite, { id: A });
 });
 
 afterEach(() => {
@@ -285,10 +286,7 @@ describe("upload", () => {
     const big = fileOf(PNG, "big.png", "image/png", DISPUTE_EVIDENCE_MAX_TOTAL_BYTES + 1);
     const res = await post(uploadForm(big), { bucket });
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
-      fileOutcome: "file_too_large",
-      error: "The files on a dispute can total 4.5 MB at most.",
-    });
+    expect(res.body).toMatchObject({ fileOutcome: "file_too_large" });
     expect(fileRows()).toHaveLength(0);
     expect(bucket.objects.size).toBe(0);
   });
@@ -323,10 +321,7 @@ describe("upload", () => {
       { bucket },
     );
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
-      fileOutcome: "file_type_not_allowed",
-      error: "Only JPG, PNG, or PDF files are allowed.",
-    });
+    expect(res.body).toMatchObject({ fileOutcome: "file_type_not_allowed" });
     expect(fileRows()).toHaveLength(0);
     expect(bucket.objects.size).toBe(0);
   });

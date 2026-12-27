@@ -19,11 +19,11 @@ export const billingInvoices = sqliteTable(
     totalCents: integer("total_cents").notNull().default(0),
     stripeInvoiceId: text("stripe_invoice_id"),
     stripeInvoiceUrl: text("stripe_invoice_url"),
-    // two-layer idempotency (SCHEMA.md billing): unique per account/currency/period run
+    // two-layer idempotency: unique per account/currency/period run
     idempotencyKey: text("idempotency_key").notNull(),
     createdAt: ts("created_at").notNull(),
     finalizedAt: ts("finalized_at"),
-    // Charge-dispatch retry bookkeeping (app/lib/billing/fee-retry.ts): the state machine caps how many times Foxhound chases one fee invoice, and nothing else in the schema can derive an attempt count.
+    // Charge retry bookkeeping (lib/billing/fee-retry.ts caps the attempts); nothing else can derive the count.
     chargeAttemptCount: integer("charge_attempt_count").notNull().default(0),
     lastChargeAttemptAt: ts("last_charge_attempt_at"),
   },

@@ -22,19 +22,11 @@ import {
 import { buildFailure } from "./recovery-failure";
 import { buildExpiringCardAlerts, buildWinback } from "./recovery-winback";
 
-// Recovery seed: the day-walk
-// failed-payment simulator + win-back + expiring-card alerts. Pure: returns
-// plain insert-row arrays, no DB access, no I/O; app/lib/demo/seed.ts turns
-// these into db.insert(...) batches.
+// Pure: plain insert rows, no I/O.
 
 const WALK_DAYS = 90;
 
-/**
- * The business a seed is for: its account, the merchant name its emails sign
- * with, the prefix that keeps its row ids apart from the other business's, and
- * a salt for the day-walk's rolls so the two businesses do not fail on the same
- * days. Teamflow's salt is empty, so its data is what it always was.
- */
+/** `walkSalt` keeps the two businesses from failing on the same days; Teamflow's is empty so its data is stable. */
 export interface SeedBusiness {
   accountId: string;
   merchantName: string;
@@ -67,13 +59,6 @@ export interface RecoverySeedResult {
   winBackSteps: WinBackStepInsert[];
 }
 
-/**
- * Build the full recovery portfolio for one account: scripted narrative
- * failures placed exactly per their schedule, a day-walk of random failures
- * over the last WALK_DAYS days across every day-walk-eligible customer,
- * win-back sequences for a handful of recent churns, and a spread of
- * expiring-card alerts. Pure: returns plain insert rows.
- */
 export function buildRecoverySeed(
   accountId: string,
   customers: DemoCustomer[],
@@ -86,7 +71,7 @@ export function buildRecoverySeed(
   const recoveredPayments: RecoveredPaymentInsert[] = [];
   let idSeq = 0;
 
-  // Scripted narrative failures, placed exactly per their event list.
+  // Scripted failures, placed exactly per their event list.
   for (const c of customers) {
     if (!c.scripted) continue;
     for (const ev of c.scripted.failedPaymentEvents) {
@@ -124,7 +109,6 @@ export function buildRecoverySeed(
     }
   }
 
-  // Day-walk over every eligible customer.
   const eligible = customers.filter(isDayWalkEligible);
   const recentByCustomer = new Map<string, Date[]>();
   const placeWalkFailure = (
@@ -158,16 +142,12 @@ export function buildRecoverySeed(
     }
   }
 
-  // Coverage top-up. The weighted roll leaves a rare category (revoked and
-  // unknown sit at 4% each) with zero rows on a meaningful fraction of dates: a
-  // 30-day sweep found `revoked` absent on 11 of 30.
+  // A rare category (revoked and unknown are 4% each) can roll zero rows on many dates.
   const placedCategories = new Set(failedPayments.map((f) => f.declineCategory));
   let topUpIndex = 0;
   for (const category of DECLINE_CATEGORIES) {
     if (placedCategories.has(category)) continue;
-    // Spread the top-ups across distinct days so two missing categories never
-    // land on the same date, and keep them old enough that the sequence has
-    // actually executed rather than sitting entirely in the future.
+    // Distinct days, old enough that the sequence has actually run.
     const dayAgoVal = Math.min(WALK_DAYS, 10 + topUpIndex * 3);
     topUpIndex++;
     const day = daysAgo(now, dayAgoVal);

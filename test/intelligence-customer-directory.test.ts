@@ -14,8 +14,8 @@ import {
   listCustomerTiers,
 } from "~/lib/intelligence/directory.server";
 
-import { accounts, customerContext, failedPayments } from "~/db";
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer, addFailedPayment } from "./helpers/seed";
 
 const now = new Date("2026-07-21T00:00:00.000Z");
 
@@ -123,32 +123,22 @@ describe("listCustomerDirectory against the seeded demo account", () => {
 
 describe("customersWithActiveRecovery", () => {
   it("names only this account's customers with an undeleted active failed payment", async () => {
-    const { db } = createInMemoryDb();
-    for (const id of ["acct_a", "acct_b"]) {
-      await db.insert(accounts).values({ id, name: id, createdAt: now });
-    }
+    const { sqlite, db } = createInMemoryDb();
+    addAccount(sqlite, { id: "acct_a" });
+    addAccount(sqlite, { id: "acct_b" });
     let n = 0;
-    const fail = (accountId: string, customer: string, status: string, deleted = false) => {
-      n += 1;
-      return db.insert(failedPayments).values({
-        id: `fp_${n}`,
+    const fail = (accountId: string, customer: string, status: string, deleted = false) =>
+      addFailedPayment(sqlite, {
+        id: `fp_${++n}`,
         accountId,
-        stripeEventId: `evt_${n}`,
-        stripeInvoiceId: `in_${n}`,
         stripeCustomerId: customer,
-        customerEmail: "c@example.com",
-        amountCents: 1_000,
-        currency: "usd",
-        declineCategory: "soft",
         status,
-        detectedAt: now,
         deletedAt: deleted ? now : null,
       });
-    };
-    await fail("acct_a", "cus_active", "active");
-    await fail("acct_a", "cus_done", "recovered");
-    await fail("acct_a", "cus_deleted", "active", true);
-    await fail("acct_b", "cus_other", "active");
+    fail("acct_a", "cus_active", "active");
+    fail("acct_a", "cus_done", "recovered");
+    fail("acct_a", "cus_deleted", "active", true);
+    fail("acct_b", "cus_other", "active");
 
     const ids = ["cus_active", "cus_done", "cus_deleted", "cus_other", "cus_none"];
     expect([...(await customersWithActiveRecovery(db, "acct_a", ids))]).toEqual(["cus_active"]);
@@ -158,41 +148,31 @@ describe("customersWithActiveRecovery", () => {
 
 describe("listCustomerDirectory last seen", () => {
   it("is the customer's latest event on this account, never the sync's run time", async () => {
-    const { db } = createInMemoryDb();
+    const { sqlite, db } = createInMemoryDb();
     const DAY = 86_400_000;
     const sync = new Date(now.getTime() - 3_600_000);
-    for (const id of ["acct_a", "acct_b"]) {
-      await db.insert(accounts).values({ id, name: id, createdAt: now });
-    }
+    addAccount(sqlite, { id: "acct_a" });
+    addAccount(sqlite, { id: "acct_b" });
     for (const id of ["cus_busy", "cus_quiet"]) {
-      await db.insert(customerContext).values({
-        id: `ctx_${id}`,
+      addCustomer(sqlite, {
         accountId: "acct_a",
         stripeCustomerId: id,
-        customerEmail: `${id}@example.com`,
         lastSeenAt: sync,
-        createdAt: sync,
         updatedAt: sync,
       });
     }
     const failed = (id: string, accountId: string, daysAgo: number) =>
-      db.insert(failedPayments).values({
+      addFailedPayment(sqlite, {
         id,
         accountId,
-        stripeEventId: `evt_${id}`,
-        stripeInvoiceId: `in_${id}`,
         stripeCustomerId: "cus_busy",
-        customerEmail: "c@example.com",
-        amountCents: 1_000,
-        currency: "usd",
-        declineCategory: "soft",
         status: "failed_unrecovered",
         detectedAt: new Date(now.getTime() - daysAgo * DAY),
       });
-    await failed("fp_old", "acct_a", 20);
-    await failed("fp_recent", "acct_a", 9);
+    failed("fp_old", "acct_a", 20);
+    failed("fp_recent", "acct_a", 9);
     // The same Stripe id on another account is another customer.
-    await failed("fp_other", "acct_b", 1);
+    failed("fp_other", "acct_b", 1);
 
     const { customers } = await listCustomerDirectory(db, "acct_a", query());
     const seen = Object.fromEntries(customers.map((c) => [c.stripeCustomerId, c.lastSeenAt]));

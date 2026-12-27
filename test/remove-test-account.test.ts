@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 // Removing one test account: only its owner, only an account a test install made (billing exempt, every Stripe
@@ -26,21 +27,17 @@ function seedAccount(
   id: string,
   opts: { exempt: boolean; connections: Array<{ livemode: boolean; kind: "app" | "oauth" }> },
 ) {
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at, billing_exempt) VALUES (?, ?, 0, ?)")
-    .run(id, `${id} name`, opts.exempt ? 1 : 0);
+  addAccount(sqlite, { id, billingExempt: opts.exempt, createdAt: new Date(0) });
   opts.connections.forEach((c, i) =>
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, stripe_access_token, is_primary, connected_at, created_at) VALUES (?, ?, ?, ?, ?, 'sealed', 1, 0, 0)",
-      )
-      .run(`c_${id}_${i}`, id, `acct_stripe_${id}_${i}`, c.kind, c.livemode ? 1 : 0),
+    addConnection(sqlite, {
+      id: `c_${id}_${i}`,
+      accountId: id,
+      stripeUserId: `acct_stripe_${id}_${i}`,
+      connectedAt: new Date(0),
+      ...c,
+    }),
   );
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, ?, 'in_1', 'cus_1', ?, 1000, 'usd', 'soft', 'pending', 0)",
-    )
-    .run(`fp_${id}`, id, `evt_${id}`, `customer@${id}.test`);
+  addFailedPayment(sqlite, { id: `fp_${id}`, accountId: id, status: "pending" });
 }
 
 function member(accountId: string, userId: string, role: "owner" | "member") {
@@ -164,11 +161,12 @@ describe("removing a test account", () => {
         ...writer.binding,
         get: (partition: string) => {
           // A live install lands on the account between the check and the write.
-          sqlite
-            .prepare(
-              "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, stripe_access_token, is_primary, connected_at, created_at) VALUES ('c_late', 'test_a', 'acct_late', 'app', 1, 'sealed', 0, 0, 0)",
-            )
-            .run();
+          addConnection(sqlite, {
+            id: "c_late",
+            accountId: "test_a",
+            kind: "app",
+            isPrimary: false,
+          });
           return writer.binding.get(partition);
         },
       },

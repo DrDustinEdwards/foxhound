@@ -1,5 +1,3 @@
-// A failed payment's recovery_steps sequence summed up: how many steps ran, and which is next. Pure.
-
 export interface SequenceStepInput {
   stepNumber: number | null;
   stepType: string;
@@ -10,8 +8,7 @@ export interface SequenceStepInput {
 export interface SequenceSummary {
   completedCount: number;
   totalCount: number;
-  /** The earliest not-yet-executed step in schedule order, or null when the
-   *  sequence has run every step. */
+  /** Null when every step has run. */
   nextStep: SequenceStepInput | null;
 }
 

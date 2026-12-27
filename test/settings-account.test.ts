@@ -7,6 +7,7 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { merchantContext } from "./helpers/merchant-context";
+import { addAccount, addConnection } from "./helpers/seed";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({
@@ -174,14 +175,14 @@ describe("account: the profile form", () => {
       const made = createInMemoryDb();
       sqlite = made.sqlite;
       harness.db = made.db;
-      sqlite
-        .prepare(
-          "INSERT INTO accounts (id, name, merchant_industry, primary_customer_type, merchant_mrr_self_reported, created_at, billing_exempt) VALUES (?, ?, ?, ?, ?, 0, 0)",
-        )
-        .run(ACTIVE, "Old Name", "Finance", "B2C", 100);
-      sqlite
-        .prepare("INSERT INTO accounts (id, name, created_at, billing_exempt) VALUES (?, ?, 0, 0)")
-        .run("acct_other", "Other Co");
+      addAccount(sqlite, {
+        id: ACTIVE,
+        name: "Old Name",
+        merchantIndustry: "Finance",
+        primaryCustomerType: "B2C",
+        merchantMrrSelfReported: 100,
+      });
+      addAccount(sqlite, { id: "acct_other", name: "Other Co" });
     });
 
     const row = (id = ACTIVE) =>
@@ -270,9 +271,7 @@ describe("account: cancel and delete", () => {
       [EARLIEST, "Earliest Co", 1_000, "m1"],
       [ACTIVE, "Acme Inc", 2_000, "m2"],
     ] as const) {
-      sqlite
-        .prepare("INSERT INTO accounts (id, name, created_at, billing_exempt) VALUES (?, ?, ?, 0)")
-        .run(id, name, createdAt);
+      addAccount(sqlite, { id, name, createdAt: new Date(createdAt) });
       sqlite
         .prepare(
           "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES (?, ?, 'user_1', 'owner', 'active', ?)",
@@ -288,16 +287,13 @@ describe("account: cancel and delete", () => {
       user: { id: "user_1", name: "Owner", email: "owner@acme.test" },
       session: { id: "sess_1", activeAccountId: ACTIVE },
     };
-    for (const [id, stripeUserId, primary] of [
-      ["c_a", "acct_a", 1],
-      ["c_b", "acct_b", 0],
-    ] as const) {
-      sqlite
-        .prepare(
-          "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, disconnected_at, created_at) VALUES (?, ?, ?, ?, 1000, NULL, 1000)",
-        )
-        .run(id, ACTIVE, stripeUserId, primary);
-    }
+    addConnection(sqlite, { id: "c_a", accountId: ACTIVE, stripeUserId: "acct_a" });
+    addConnection(sqlite, {
+      id: "c_b",
+      accountId: ACTIVE,
+      stripeUserId: "acct_b",
+      isPrimary: false,
+    });
   });
 
   const state = () => ({
@@ -325,7 +321,6 @@ describe("account: cancel and delete", () => {
     expect(state().cancelledAt).not.toBeNull();
     expect(state().disconnected).toEqual([true, true]);
     expect([...harness.deauthorizeCalls].sort()).toEqual(["acct_a", "acct_b"]);
-    // The caller still holds the earliest account, so the session lands there.
     expect(marker()).toBe(EARLIEST);
   });
 

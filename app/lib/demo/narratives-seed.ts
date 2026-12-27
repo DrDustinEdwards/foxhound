@@ -2,11 +2,8 @@ import type { customerContext, intelligenceReports, mrrSnapshots } from "~/db";
 import { narrativeFactsFor, writeIntelligenceNarrative } from "~/lib/intelligence/narrative";
 import type { HealthFactor } from "~/lib/intelligence/risk";
 
-// Narratives seed: the demo
-// business's Intelligence report and its at-risk customers' assessments,
-// written by the same template real merchants get (narrative.ts) from the
-// seeded scores and the latest seeded MRR snapshot. The demo account is
-// firewalled out of the nightly run, so this is the only narrative it gets.
+// Written by the same template real merchants get (narrative.ts). The demo account is firewalled out of the nightly
+// run, so this is the only narrative it gets.
 
 type IntelligenceReportInsert = typeof intelligenceReports.$inferInsert;
 type CustomerContextInsert = typeof customerContext.$inferInsert;
@@ -14,10 +11,7 @@ type MrrSnapshotInsert = typeof mrrSnapshots.$inferInsert;
 
 export interface NarrativeSeed {
   report: IntelligenceReportInsert;
-  /**
-   * The assessment for each at-risk customer the narrative names, by
-   * customer_context id.
-   */
+  /** By customer_context id, for each at-risk customer the narrative names. */
   assessments: Map<string, string>;
 }
 

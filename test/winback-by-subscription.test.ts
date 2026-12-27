@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // A subscription that ends stops its own failed payment, and nothing else of the customer's.
 
@@ -78,16 +79,10 @@ const ended = (subscription: string, overrides: object = {}) =>
   );
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { sqlite, db } = createInMemoryDb();
   harness.db = db;
-  await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme", createdAt: NOW });
-  await db.insert(schema.stripeConnections).values({
-    id: "conn_1",
-    accountId: "acc_1",
-    stripeUserId: "acct_1",
-    stripeAccessToken: "cipher",
-    createdAt: NOW,
-  });
+  addAccount(sqlite, { id: "acc_1" });
+  addConnection(sqlite, { accountId: "acc_1", stripeUserId: "acct_1" });
   return db;
 }
 const send = (e: Stripe.Event) => processConnectedWebhook({} as Env, e, NOW);

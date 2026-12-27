@@ -1,10 +1,5 @@
-// Summary stats for the /disputes stat cards. Pure: /disputes hands it the
-// account's disputes grouped in SQL (disputeStatGroups), the preview and the
-// audit figures their own rows.
-//
-// Money is returned as per-currency parts, never summed here: a total across
-// currencies is meaningless, and every money total goes through
-// groupSumByCurrency, which the loader applies.
+// Pure stats for the /disputes stat cards. Money is returned as per-currency parts, never summed here: totals go
+// through groupSumByCurrency.
 
 import type { CurrencyAmount } from "~/lib/money/totals";
 import { SUBMITTED_EXTERNALLY, isDisputeResolved } from "./labels";
@@ -26,16 +21,12 @@ export interface DisputeStats {
   submittedByFoxhoundCount: number;
   wonCount: number;
   lostCount: number;
-  /**
-   * Won as a share of resolved disputes, or null when nothing has resolved: a
-   * 0% win rate and "nothing resolved yet" are different claims.
-   */
+  /** Null when nothing has resolved: a 0% win rate is a different claim. */
   winRatePct: number | null;
 }
 
 /**
- * Disputes alike for every card: one state and currency, submitted by Foxhound
- * or not, with how many there are and their total amount.
+ * One state, currency and submitter, with count and total amount.
  */
 export interface DisputeStatGroup {
   state: string;
@@ -46,9 +37,8 @@ export interface DisputeStatGroup {
 }
 
 /**
- * Whether Foxhound sent the evidence. submitted_at is written only once Stripe
- * has accepted a Foxhound submission (approval.server.ts), and a stored
- * submitted_by of merchant_or_stripe says someone else sent it.
+ * submitted_at is written only once Stripe accepts a Foxhound submission; submitted_by merchant_or_stripe says
+ * someone else sent it.
  */
 export function submittedByFoxhound(row: Pick<DisputeStatsInput, "submittedAt" | "submittedBy">) {
   return row.submittedAt !== null && row.submittedBy !== SUBMITTED_EXTERNALLY;
@@ -97,9 +87,7 @@ export function computeDisputeStatsFromGroups(groups: DisputeStatGroup[]): Dispu
 }
 
 /**
- * The Win rate card's figure and line, as /disputes shows them (and the
- * /product/disputes preview of that page): a dash and "No disputes resolved
- * yet" until something resolves, never a 0%.
+ * Shared with the /product/disputes preview: a dash until something resolves, never a 0%.
  */
 export function winRateCard(stats: Pick<DisputeStats, "wonCount" | "lostCount" | "winRatePct">): {
   value: string;

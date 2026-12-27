@@ -10,15 +10,11 @@ import { securitySection } from "~/lib/marketing/features-security";
 import { platformSection } from "~/lib/marketing/features-platform";
 import { featureCadence } from "~/lib/marketing/features-cadence";
 
-// /features content. Each feature is kept where Foxhound ships it and the words are true, rewritten to Foxhound's own fact where
-// it ships the thing differently, and left out where it has not built it. Every number is read from the engine, never typed:
-// cadences from the cron schedule constants, the fee and maturity from the pricing constants, the bands from the functions that
-// color them. One count lives only on the server (the MCP tool list); the route's loader passes it in as FeatureFacts.
-
+// /features content: only what Foxhound ships, in its own words. Every number is read from the engine, never
+// typed. The one server-only count (MCP tools) comes in from the loader as FeatureFacts.
 const FEATURE_PRODUCTS = ["Platform", "Audit", "Recovery", "Disputes", "Intelligence"] as const;
 type FeatureProduct = (typeof FEATURE_PRODUCTS)[number];
 
-/** All first, then the five products. */
 export const FEATURE_FILTERS = ["All", ...FEATURE_PRODUCTS] as const;
 export type FeatureFilterValue = (typeof FEATURE_FILTERS)[number];
 
@@ -26,7 +22,7 @@ export interface Feature {
   name: string;
   description: string;
   product: FeatureProduct;
-  /** How it runs or is protected, not something a customer does or gets: listed on /admin/features only. */
+  /** Listed on /admin/features only. */
   internal?: true;
 }
 
@@ -37,7 +33,6 @@ export interface FeatureSection {
   features: Feature[];
 }
 
-/** A count that only the server can read (the merchant MCP tool list). */
 export interface FeatureFacts {
   merchantMcpToolCount: number;
 }
@@ -45,8 +40,8 @@ export interface FeatureFacts {
 export const FEATURES_META_DESCRIPTION =
   "Features across automation, intelligence, email, visibility, control, integration, and security. Built for businesses that take payments on Stripe.";
 
-/** The three example scores beside the health-band sentence, one per band. Each default (20, 50, 82) is kept while it lands in
- *  its band under Foxhound's thresholds, else becomes the band's midpoint, so a badge never shows a score in the wrong band. */
+/** Each default example is kept while it lands in its band, else becomes the midpoint, so no badge shows a score
+ *  in the wrong band. */
 export function healthBandExampleScores(): [number, number, number] {
   const bands: [number, number, number][] = [
     [20, 0, HEALTH_SCORE_AT_RISK_THRESHOLD - 1],
@@ -59,12 +54,11 @@ export function healthBandExampleScores(): [number, number, number] {
   return [a, b, c];
 }
 
-/** Foxhound's health bands, as the intelligence section's example states them. */
 export function healthBandSentence(): string {
   return `Red is below ${HEALTH_SCORE_AT_RISK_THRESHOLD}. Orange is ${HEALTH_SCORE_AT_RISK_THRESHOLD} to ${WATCH_CEILING - 1}. Green is ${WATCH_CEILING} or above.`;
 }
 
-/** Every feature, for /admin/features. /features shows publicSections. */
+/** For /admin/features; /features shows publicSections. */
 export function featureSections(facts: FeatureFacts): FeatureSection[] {
   const c = featureCadence();
   return [

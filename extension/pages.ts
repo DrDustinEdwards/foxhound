@@ -2,8 +2,6 @@ import { evidenceKindLabel } from "~/lib/disputes/evidence-files";
 import { pdfOfPages } from "./pdf";
 import type { Capture } from "./store";
 
-// A capture as a printed page: what it shows, where and when it was taken, the merchant's note, and the picture.
-
 /** US Letter at 200 dots an inch. */
 const WIDTH = 1700;
 const HEIGHT = 2200;
@@ -18,7 +16,7 @@ const MAX_PAGES = 49;
 /** Some disputes have a lower limit, which Stripe tells only once the files are there (docs.stripe.com/disputes/best-practices). Its own example is 17. */
 export const MANY_PAGES = 15;
 
-/** The time zone is named, because a bank reads the page somewhere else. */
+/** Named, because a bank reads the page somewhere else. */
 const TAKEN: Intl.DateTimeFormatOptions = {
   year: "numeric",
   month: "long",
@@ -28,7 +26,6 @@ const TAKEN: Intl.DateTimeFormatOptions = {
   timeZoneName: "short",
 };
 
-/** An empty page, written from the top down. */
 function newPage() {
   const canvas = new OffscreenCanvas(WIDTH, HEIGHT);
   const context = canvas.getContext("2d")!;
@@ -38,7 +35,7 @@ function newPage() {
   context.textBaseline = "top";
   let y = MARGIN;
 
-  /** Text over as many lines as it needs, a long address broken inside a word. Past `most` lines it ends in an ellipsis. */
+  /** Breaks a long address inside a word; past `most` lines it ends in an ellipsis. */
   function write(text: string, most: number, font = `${TEXT}px Arial, sans-serif`) {
     context.font = font;
     const fits = (line: string) => context.measureText(line).width <= WIDTH - 2 * MARGIN;
@@ -67,7 +64,7 @@ function newPage() {
     }
   }
 
-  /** Leaves a space, and returns where the next line goes. */
+  /** Returns where the next line goes. */
   function skip(space: number) {
     return (y += space);
   }
@@ -114,7 +111,7 @@ function drawLetter(letter: string, quality: number) {
   return print(quality);
 }
 
-/** One PDF for each group of captures, the letter first, at the best picture quality that keeps them all within `room`, the bytes Stripe's limit has left. Throws the line to show when they cannot fit. */
+/** One PDF per group, the letter first, at the best quality that keeps them all within `room` bytes. Throws the line to show when they cannot fit. */
 export async function buildPdfs(
   groups: Capture[][],
   room: number,

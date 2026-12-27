@@ -14,17 +14,13 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 import { maskEmailsInText } from "./redact";
 
-// The call log: one append-only row per tool call with the caller, arguments and result, written at the door from the
-// request and response so it holds every call past authentication, including one the SDK refused at its schema check and
-// one naming a nonexistent tool (the probes worth seeing; logging inside a tool would miss them). The result is an
-// OUTCOME, never the data: a read's answer is the merchant's customers, so this table would become an unredacted copy;
-// what is kept is whether the call worked and the error text the agent got, emails masked. Each row is also written to
-// site-runtime's append-only, hash-chained ToolCallLog Durable Object (TOOL_CALL_LOG), with the same redacted arguments:
-// `finished` for a call that ran, `refused` for one that never reached a tool; mcp_calls stays as the table Foxhound's
-// pages read. The caller is the key, never the token, and each row names the OAuth client. A `started` row goes first
-// (startToolCalls throws when it cannot, so the door refuses): a call that left no trace is not reachable.
+// The call log: one append-only row per tool call, written at the door so it holds every call past
+// authentication, including ones the SDK refused and nonexistent tools. It keeps the OUTCOME, never the data (a
+// read's answer is the merchant's customers): whether it worked and the error text, emails masked. Each row also
+// goes to site-runtime's hash-chained ToolCallLog (TOOL_CALL_LOG); mcp_calls is what Foxhound's pages read. A
+// `started` row goes first, and a call that cannot be traced is refused.
 
-/** Arguments that are credentials: kept as "[redacted]". A confirm code approves one exact call (./confirm.server.ts). */
+/** Kept as "[redacted]". A confirm code approves one exact call (./confirm.server.ts). */
 const CREDENTIAL_ARGUMENTS = new Set(["slack_webhook_url", "confirm"]);
 
 type McpCallOutcome = "ok" | "tool_error" | "protocol_error";
@@ -64,7 +60,7 @@ function messages(raw: unknown): JsonRpcMessage[] {
   return list.filter((m): m is JsonRpcMessage => !!m && typeof m === "object");
 }
 
-/** The tools/call requests in a request body. A notification (no id) is not a call: there is no result to log. */
+/** A notification (no id) is not a call: there is no result to log. */
 export function toolCallsIn(body: unknown): McpToolCallRequest[] {
   return messages(body).flatMap((m) => {
     if (m.method !== "tools/call" || m.id === undefined || m.id === null) return [];
@@ -134,7 +130,7 @@ function logName(caller: McpCaller): string {
   return callerName({ kind: "agent", principal: `key_${caller.apiKeyId}`, scopes: [] });
 }
 
-/** Write each call's `started` row to the shared log before anything runs; throws when one cannot be written. */
+/** Throws when a row cannot be written. */
 export async function startToolCalls(
   env: Env,
   server: { name: string; version: string },
@@ -158,8 +154,7 @@ export async function startToolCalls(
   return started;
 }
 
-/** Append one row per call, after it ran. A failed write is REPORTED, never swallowed, and never turns the call into a
- *  failure: it already happened, and telling the agent it failed would be false. */
+/** A failed write is reported, never turned into a call failure: the call already happened. */
 export async function recordToolCalls(
   env: Env,
   server: { name: string; version: string },
@@ -201,7 +196,7 @@ export async function recordToolCalls(
     });
   }
   try {
-    // Nine columns, so rowsPerInsert(9) rows a statement; one db.batch keeps the log all-or-nothing.
+    // rowsPerInsert(9) for nine columns; one db.batch keeps the log all-or-nothing.
     const [first, ...rest] = chunked(rows, rowsPerInsert(9)).map((part) =>
       db.insert(mcpCalls).values(part),
     );

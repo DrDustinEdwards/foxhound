@@ -8,9 +8,7 @@ import { postSourceOf, type Post } from "./post-model.server";
 const REVISION_PREFIX = "rev-";
 
 /**
- * The posts that link to this one, by a further-reading link or by its
- * address in their text, so a trash or a delete warns first (a delete
- * drops the further-reading links).
+ * By a further-reading link or by address in their text, so a trash or delete warns first.
  */
 export async function findBacklinks(db: Db, id: string, slug: string) {
   const linked = await db

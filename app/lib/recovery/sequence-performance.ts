@@ -4,8 +4,6 @@ import { isEmailStep, isRetryStep, RECOVERY_SCHEDULES } from "./schedule";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { percent } from "capsomer/behavior/meter";
 
-// No DB access; takes whatever rows the caller already fetched (listExecutedRecoverySteps).
-
 export interface StepPerformanceInput {
   stepType: string;
   result: string | null;
@@ -38,10 +36,8 @@ export interface StepPerformanceSummary {
 
 const MIN_SENT_FOR_BEST_STEP = 3;
 
-// Where a step type sits in the pooled chart's order: its EARLIEST offset in any schedule. Ordering
-// only, never shown as a timing. The day emails come first, Day 1 to Day 30; an email outside that
-// cadence (the revocation email, sent once, hours after the failure) follows them, so it does not
-// break the run of days.
+// Chart order only, never shown as a timing: each type's earliest offset in any schedule. Day emails come first;
+// the revocation email follows, so it does not break the run of days.
 const DAY_EMAIL = /^email_day(\d+)$/;
 const STEP_ORDER_HOURS: Record<string, number> = {};
 for (const schedule of Object.values(RECOVERY_SCHEDULES)) {
@@ -52,16 +48,13 @@ for (const schedule of Object.values(RECOVERY_SCHEDULES)) {
   }
 }
 
-/** "1" -> "1 hour after failure"; "72" -> "3 days after failure": whole days from the second day on. */
+/** 1 -> "1 hour after failure"; 72 -> "3 days after failure". */
 function formatStepTiming(hours: number): string {
   const after = hours >= 48 && hours % 24 === 0 ? plural(hours / 24, "day") : plural(hours, "hour");
   return `${after} after failure`;
 }
 
-/**
- * An email is named by its step type. A step with no offset falls back to the shared label
- * (formatStepType); none is invented.
- */
+/** A step with no offset falls back to formatStepType; none is invented. */
 export function sequenceStepLabel(stepType: string, offsetHours: number | null): string {
   if (stepType === "email_revoked") return "Revocation email";
   const emailDay = DAY_EMAIL.exec(stepType);
@@ -130,8 +123,7 @@ interface EmailStepCard {
   openRatePct: number | null;
   clickRatePct: number | null;
   latestSubject: string | null;
-  /** Already-sanitized HTML (see email-preview.server.ts), or null when the
-   *  most recent send has no stored body. */
+  /** Already sanitized (email-preview.server.ts); null when the latest send has no stored body. */
   latestBodyHtml: string | null;
 }
 
@@ -153,17 +145,11 @@ export interface StepCardRow {
   openedAt: Date | null;
   clickedAt: Date | null;
   aiSubject: string | null;
-  /** Pre-sanitized by the caller (email-preview.server.ts); this module never
-   *  touches raw AI HTML. */
+  /** Pre-sanitized by the caller; this module never touches raw AI HTML. */
   aiBodyHtml: string | null;
 }
 
-/**
- * One per-step card for a category section: a silent-retry card (no email stats, a
- * recovered-of-attempted ratio) when the step is a retry, otherwise an email card
- * (sent/opened/clicked, latest subject, sanitized body for the preview expander). `rows` must
- * already be filtered to this exact stepType.
- */
+/** `rows` must already be filtered to this stepType. */
 export function buildStepCard(
   stepType: string,
   rows: StepCardRow[],
@@ -173,9 +159,7 @@ export function buildStepCard(
   const timingLabel = offsetHours === null ? null : formatStepTiming(offsetHours);
 
   if (isRetryStep(stepType)) {
-    // An expired card's guarded retry that was skipped made no charge
-    // (card-change.ts), so it is not an attempt: counting it would show
-    // charges that never happened and drag the rate down with them.
+    // A skipped retry made no charge, so it is not an attempt.
     const charged = rows.filter((r) => !r.result?.startsWith("retry_skipped_"));
     const attempted = charged.length;
     const recovered = charged.filter((r) => r.result === "retry_succeeded").length;

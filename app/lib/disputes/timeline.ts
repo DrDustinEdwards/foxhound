@@ -1,5 +1,3 @@
-// The dispute timeline: what happened to this chargeback, in order.
-
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import {
   humanizeDisputeReason,
@@ -9,8 +7,7 @@ import {
 } from "./labels";
 
 /**
- * One balance transaction Stripe recorded for the dispute
- * (dispute_balance_transactions), signed as Stripe signs it.
+ * A dispute balance transaction, signed as Stripe signs it.
  */
 export interface DisputeFundsEntry {
   kind: string;
@@ -51,8 +48,7 @@ function submitterPhrase(submittedBy: string | null): string {
 }
 
 /**
- * A funds entry in words: the amount moved and Stripe's own dispute fee, each
- * in the balance transaction's currency. A fee Stripe returned is negative.
+ * A fee Stripe returned is negative.
  */
 function fundsLabel(f: DisputeFundsEntry): string {
   const amount = formatMoney(Math.abs(f.amountCents), f.currency);
@@ -69,8 +65,7 @@ function fundsLabel(f: DisputeFundsEntry): string {
 }
 
 /**
- * The ordered event list for one dispute. Events with a timestamp sort by it;
- * an event whose timestamp is null follows the event built just before it.
+ * Events sort by timestamp; an undated one follows the event built just before it.
  */
 export function buildDisputeTimeline(d: DisputeTimelineInput): DisputeTimelineItem[] {
   const inquiry = d.state === "inquiry_closed" || isInquiryStatus(d.status);
@@ -100,8 +95,7 @@ export function buildDisputeTimeline(d: DisputeTimelineInput): DisputeTimelineIt
     items.push({ at: d.outcomeNotifiedAt, label: "Outcome notification sent." });
   }
 
-  // The ruling is anchored to resolved_at, not to the notification timestamp,
-  // so the two events do not print the same time.
+  // The ruling is anchored to resolved_at so it does not print the notification's time.
   if (d.state === "resolved_won") {
     items.push({ at: d.resolvedAt, label: "Bank ruled: WON. Funds retained." });
   } else if (d.state === "resolved_lost") {
@@ -110,8 +104,7 @@ export function buildDisputeTimeline(d: DisputeTimelineInput): DisputeTimelineIt
     items.push({ at: d.resolvedAt, label: "Inquiry closed with no chargeback ruling." });
   }
 
-  // Dated events sort by time (stable); an undated one is placed after the event that preceded it in the
-  // order built above, so a null timestamp never makes the comparator inconsistent.
+  // Undated events are placed after their predecessor, so a null never makes the comparator inconsistent.
   const out = items.filter((i) => i.at).sort((a, b) => a.at!.getTime() - b.at!.getTime());
   items.forEach((item, index) => {
     if (item.at) return;

@@ -25,7 +25,7 @@ export function pageHref(filters: PaymentFilterState, bounds: AmountBounds, page
   return hrefWith(filters, bounds, { page: page > 1 ? String(page) : "" });
 }
 
-/** Export CSV writes the rows on screen, so the link carries this page and this page size as well as the filters. */
+/** Export writes the rows on screen, so it carries the page and page size too. */
 export function exportHref(
   filters: PaymentFilterState,
   bounds: AmountBounds,
@@ -45,7 +45,7 @@ export function paramsFor(filters: PaymentFilterState, bounds: AmountBounds) {
   return buildPaymentParams(filters, { bounds, defaultPageSize: PAYMENTS_DEFAULT_PAGE_SIZE });
 }
 
-/** Clear filters keeps the sort and the page size and drops the rest. The currency is which amounts the range shows, not a filter, so it stays too. */
+/** Keeps sort, page size and currency (which amounts the range shows, not a filter). */
 export function clearHref(filters: PaymentFilterState, bounds: AmountBounds): string {
   return clearedHref(BASE, paramsFor(filters, bounds), ["sort", "perPage", "currency"]);
 }
@@ -58,7 +58,7 @@ export const STATUS_PILLS = [
   { value: "failed_unrecovered", label: "Failed" },
 ] as const;
 
-/** The count for a status filter value; every payment for "" or a value that is not a status. */
+/** Every payment for "" or a value that is not a status. */
 export function countFor(counts: PaymentStatusCounts, status: string): number {
   if (status === "active") return counts.active;
   if (status === "recovered") return counts.recovered;

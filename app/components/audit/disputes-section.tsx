@@ -7,7 +7,6 @@ import { Headline, StatRow, Unread, type CtaState } from "~/components/audit/sec
 
 type Disputes = NonNullable<AuditRunView["disputes"]>;
 
-/** Any open, forfeited, won or lost dispute. */
 function hasDisputeSignal(data: Disputes): boolean {
   return (
     data.open.count > 0 ||

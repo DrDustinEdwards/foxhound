@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 
-import { accounts, stripeConnections } from "~/db";
+import { stripeConnections } from "~/db";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 const runs = vi.hoisted(() => ({
   sync: null as unknown[] | null,
@@ -77,18 +78,10 @@ it("intelligence throws when a sync or AI account failed, and succeeds when none
 it("the sync disconnects a connection Stripe no longer grants, and fails on other errors", async () => {
   runs.sync = null;
   const now = new Date("2026-12-03T03:00:00.000Z");
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   runs.db = db;
-  await db.insert(accounts).values({ id: "acc_a", name: "A", createdAt: now, currency: "usd" });
-  await db.insert(stripeConnections).values({
-    id: "sc_a",
-    accountId: "acc_a",
-    stripeUserId: "acct_gone",
-    stripeAccessToken: "enc",
-    isPrimary: true,
-    connectedAt: now,
-    createdAt: now,
-  });
+  addAccount(sqlite, { id: "acc_a", currency: "usd" });
+  addConnection(sqlite, { id: "sc_a", accountId: "acc_a", stripeUserId: "acct_gone" });
   const disconnectedAt = async () =>
     (await db.select().from(stripeConnections).where(eq(stripeConnections.id, "sc_a")))[0]
       .disconnectedAt;

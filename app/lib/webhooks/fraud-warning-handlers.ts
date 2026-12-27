@@ -1,6 +1,3 @@
-// Early fraud warning intents of the connected-account webhook
-// (radar.early_fraud_warning.created and .updated). Dispatched from process.ts.
-
 import { and, eq } from "drizzle-orm";
 import { earlyFraudWarnings, getDb } from "~/db";
 import {
@@ -19,11 +16,7 @@ import {
 } from "./handler-context";
 import { resolveDisputedRecovery } from "./lookups";
 
-/**
- * Record the warning, one row per Stripe warning per account, claimed in the same atomic batch as
- * every other webhook side effect. A known warning only has its `actionable` flag moved (by
- * .updated; a late .created changes nothing).
- */
+/** One row per Stripe warning per account. A known warning only has `actionable` moved, by .updated. */
 export async function handleEarlyFraudWarning(
   ctx: WebhookContext,
   intent: IntentOf<"early_fraud_warning">,
@@ -85,8 +78,7 @@ export async function handleEarlyFraudWarning(
     ]);
   }
 
-  // A failed lookup after the commit must not read as done: the merchant's notice would be lost,
-  // since a 200 means Stripe never redelivers.
+  // A failed lookup after the commit must be an error: a 200 means no redelivery, and the notice would be lost.
   let warningId = existing;
   if (!warningId) {
     try {

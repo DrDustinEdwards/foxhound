@@ -25,7 +25,7 @@ vi.mock("~/lib/ai/client", () => ({
 }));
 
 const { createInMemoryDb } = await import("./helpers/inmemory-db");
-const { accounts, stripeConnections } = await import("~/db");
+const { addAccount, addConnection, addFailedPayment } = await import("./helpers/seed");
 const { applyBrandVoice } = await import("~/lib/settings/apply-sender-voice.server");
 const { getPrimaryBrandVoices } = await import("~/lib/settings/queries.server");
 const { readVoiceSamples } = await import("~/lib/recovery/voice-samples");
@@ -56,16 +56,9 @@ beforeEach(() => {
 
 describe("sample emails", () => {
   it("saves the pasted emails, leaves them alone when a caller omits them, and clears them when emptied", async () => {
-    const { db } = createInMemoryDb();
-    const createdAt = new Date("2026-10-01T00:00:00Z");
-    await db.insert(accounts).values({ id: "acct_a", name: "Sample A", createdAt });
-    await db.insert(stripeConnections).values({
-      id: "sc_a",
-      accountId: "acct_a",
-      stripeUserId: "acct_1Sample",
-      isPrimary: true,
-      createdAt,
-    });
+    const { db, sqlite } = createInMemoryDb();
+    addAccount(sqlite, { id: "acct_a" });
+    addConnection(sqlite, { id: "sc_a", accountId: "acct_a" });
 
     const saved = await applyBrandVoice(db, "acct_a", {
       connectionId: "sc_a",
@@ -86,21 +79,20 @@ describe("sample emails", () => {
 
   it("reach a payment on any of the account's connections, read from the primary one they are saved on", async () => {
     const { db, sqlite } = createInMemoryDb();
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES ('acct_a', 'Sample A', 1000, 1)",
-      )
-      .run();
-    const connect = sqlite.prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, brand_voice_samples, connected_at, created_at) VALUES (?, 'acct_a', ?, ?, 'cipher', 'Acme', ?, 1000, 1000)",
-    );
-    connect.run("sc_primary", "acct_1Primary", 1, JSON.stringify([SAMPLE]));
-    connect.run("sc_second", "acct_1Second", 0, null);
-    sqlite
-      .prepare(
-        "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, customer_name, amount_cents, currency, decline_category, status, detected_at, stripe_connection_id) VALUES ('fp_1', 'acct_a', 'evt', 'in_1', 'cus_1', 'buyer@example.com', 'Sam', 4900, 'usd', 'soft', 'active', 1000, 'sc_second')",
-      )
-      .run();
+    addAccount(sqlite, { id: "acct_a", liveSendsEnabled: true });
+    const connection = { accountId: "acct_a", senderName: "Acme" };
+    addConnection(sqlite, {
+      ...connection,
+      id: "sc_primary",
+      brandVoiceSamples: JSON.stringify([SAMPLE]),
+    });
+    addConnection(sqlite, {
+      ...connection,
+      id: "sc_second",
+      stripeUserId: "acct_1Second",
+      isPrimary: false,
+    });
+    addFailedPayment(sqlite, { accountId: "acct_a", stripeConnectionId: "sc_second" });
     sqlite
       .prepare(
         "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, attempt_count) VALUES ('step_1', 'acct_a', 'fp_1', 'email_day1', 1, 1000, 0)",

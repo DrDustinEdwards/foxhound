@@ -1,7 +1,5 @@
-// The markdown "source" Carrel reads and writes for one blog post. Carrel sees
-// one markdown document per post, so the post's non-body fields travel as a
-// small front matter block. Every value is a JSON literal on one line, so the
-// round trip is lossless and needs no YAML parser.
+// The markdown source Carrel reads and writes for one post: front matter whose values are one-line JSON literals, so
+// the round trip is lossless without a YAML parser.
 
 import { jsonSource, JsonSourceError } from "@dustinedwards/site-api/frontmatter";
 
@@ -39,8 +37,7 @@ const FIELDS = {
 } as const;
 const SOURCE = jsonSource(FIELDS, { required: ["title"] });
 /**
- * A preview reads a draft that may have no title, or no front matter at all,
- * yet.
+ * A preview may read a draft with no title or front matter yet.
  */
 const PREVIEW_SOURCE = jsonSource(FIELDS);
 
@@ -70,10 +67,7 @@ export function serializePostSource({
   );
 }
 
-/**
- * With `preview`, a missing title reads as "Untitled"; a save still refuses a
- * source without one.
- */
+/** With `preview`, a missing title reads as "Untitled"; a save still refuses it. */
 export function parsePostSource(
   source: string,
   defaults: { author: string },

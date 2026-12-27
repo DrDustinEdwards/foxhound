@@ -8,9 +8,10 @@ import "~/error-page.css";
 
 import { headerLogo } from "./header-logo";
 
-// The pieces of the root ErrorBoundary that Capsomer's ErrorPage does not draw: Foxhound's wordmark bar and footer, its words and extra ways out (`actions`), and where a 410 page sends the reader (`gone`). It lives here because root.tsx cannot be imported in the test environment: it pulls app.css, two `?url` font assets and lib/theme.server, which reaches D1.
+// Kept out of root.tsx, which tests cannot import (app.css, ?url font assets, D1 through lib/theme.server).
 
-// The bar carries only the wordmark linking home. It is drawn here rather than by Capsomer's SiteHeader: with no sections, switchers or account, SiteHeader still renders its phone Menu button, a control that does nothing. So the bar takes the header's look by tokens: Foxhound's dark chrome band in both themes, 56px, 24px sides, and the header's wordmark (headerLogo) with the x in the band's amber. It reads no loader data, so ErrorPage can take it as siteHeader.
+// Not Capsomer's SiteHeader: with nothing to hold, it still renders a phone Menu button that does nothing.
+// Reads no loader data, so ErrorPage can take it as siteHeader.
 export function ErrorBar() {
   const logo = headerLogo();
   return (
@@ -30,8 +31,7 @@ export function ErrorFooter() {
   );
 }
 
-// Anything but a 404 shows the message a route threw with data() (the demo's read-only 405), else
-// the status text, else a generic line (lib/errors/boundary-message).
+// A non-404 shows the message a route threw with data() (the demo's read-only 405), else the status text.
 export const HOME_LABEL = "Go home";
 export function errorWords(error: unknown, isDev: boolean): { title: string; text: string } {
   if (isRouteErrorResponse(error) && error.status === 404) {
@@ -43,8 +43,7 @@ export function errorWords(error: unknown, isDev: boolean): { title: string; tex
   return { title: "Something Went Wrong", text: errorDetails(error, isDev) };
 }
 
-// The way out beyond home on a server error: the dashboard, in ErrorPage's own row after Go home
-// (its `actions`). A 404 is the family's: title, one line and Go home.
+// A server error also offers the dashboard; a 404 offers only Go home.
 export function errorActions() {
   return <ButtonLink href="/recovery/dashboard">Go to dashboard</ButtonLink>;
 }

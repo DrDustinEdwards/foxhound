@@ -1,5 +1,4 @@
-// The canonical blog tags. Every place a tag list or label map appears (tag archive page,
-// sitemap, llms.txt) reads from here, not a re-typed literal.
+// The canonical blog tags, read by the archive page, sitemap and llms.txt.
 export const CANONICAL_TAGS = [
   "payment-recovery",
   "disputes",

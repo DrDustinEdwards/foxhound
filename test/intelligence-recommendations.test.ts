@@ -5,6 +5,7 @@ import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer, addFailedPayment } from "./helpers/seed";
 
 // The nightly batch writes customer_context.recommended_action; the page reads it.
 
@@ -49,31 +50,32 @@ beforeEach(() => {
   const made = createInMemoryDb();
   sqlite = made.sqlite;
   harness.db = made.db;
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-    .run(ACCOUNT);
-  const customer = sqlite.prepare(
-    "INSERT INTO customer_context (id, account_id, stripe_customer_id, customer_name, current_plan_name, mrr_contribution_cents, currency, recovery_signals, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'usd', ?, 1000, 1000)",
-  );
-  const oneFailure = JSON.stringify({
-    failedPaymentCount: 1,
-    recoveredCount: 0,
-    avgDaysToRecover: null,
-  });
-  // cus_big: the top of the account by MRR, three recovery emails this month
-  // and no tracked open: reach out personally.
-  customer.run("cc_big", ACCOUNT, "cus_big", "Big Co", "Scale plan", 50_000, oneFailure);
+  addAccount(sqlite, { id: ACCOUNT });
+  const oneFailure = { failedPaymentCount: 1, recoveredCount: 0, avgDaysToRecover: null };
+  const customer = (id: string, name: string, plan: string | null, mrr: number, signals = false) =>
+    addCustomer(sqlite, {
+      accountId: ACCOUNT,
+      stripeCustomerId: id,
+      customerName: name,
+      currentPlanName: plan,
+      mrrContributionCents: mrr,
+      currency: "usd",
+      recoverySignals: signals ? oneFailure : null,
+    });
+  // cus_big: top MRR, three recovery emails and no tracked open: reach out personally.
+  customer("cus_big", "Big Co", "Scale plan", 50_000, true);
   // cus_mid: 75th percentile with no email history: watch closely.
-  customer.run("cc_mid", ACCOUNT, "cus_mid", "Mid Co", "Growth plan", 3_000, null);
+  customer("cus_mid", "Mid Co", "Growth plan", 3_000);
   // cus_small: low value, no history: the automated flow, not on the page.
-  customer.run("cc_small", ACCOUNT, "cus_small", "Small Co", null, 1_000, null);
-  customer.run("cc_two", ACCOUNT, "cus_two", "Two Co", null, 2_000, null);
-
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES ('fp_big', ?, 'evt_1', 'in_1', 'cus_big', 'buyer@example.com', 50000, 'usd', 'soft', 'active', ?)",
-    )
-    .run(ACCOUNT, NOW - 20 * DAY);
+  customer("cus_small", "Small Co", null, 1_000);
+  customer("cus_two", "Two Co", null, 2_000);
+  addFailedPayment(sqlite, {
+    id: "fp_big",
+    accountId: ACCOUNT,
+    stripeCustomerId: "cus_big",
+    amountCents: 50_000,
+    detectedAt: new Date(NOW - 20 * DAY),
+  });
   const step = sqlite.prepare(
     "INSERT INTO recovery_steps (id, failed_payment_id, step_type, step_number, scheduled_at, executed_at, result, account_id) VALUES (?, 'fp_big', 'email', ?, ?, ?, 'email_sent', ?)",
   );

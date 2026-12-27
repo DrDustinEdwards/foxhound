@@ -5,10 +5,8 @@ import { emailSends, emailSuppressions } from "~/db";
 
 import { isOptOutRow } from "./suppression";
 
-// Bounce/complaint handling: hard bounces and spam complaints add the recipient to email_suppressions so
-// the gate never sends to them again; a redelivered event is a no-op on the unique address. An event is
-// attributed to its merchant by `payload.messageId` -> email_sends.provider_message_id -> account_id; no
-// match keeps account_id null.
+// Hard bounces and spam complaints suppress the recipient; a redelivered event is a no-op on the unique
+// address. The merchant is found by messageId -> email_sends.provider_message_id, else account_id stays null.
 
 export interface EmailServiceEvent {
   type: string;
@@ -101,7 +99,7 @@ function normalizeEmailEvent(body: unknown): EmailServiceEvent | null {
   };
 }
 
-/** The suppression reasons written: a hard bounce and a spam complaint. The deliverability panel counts by them. */
+/** The suppression reasons written. The deliverability panel counts by them. */
 export const SUPPRESSION_REASON = { bounce: "hard_bounce", complaint: "complaint" } as const;
 const SUPPRESSING_TYPES = new Set<string>(Object.values(SUPPRESSION_REASON));
 
@@ -120,9 +118,8 @@ async function resolveEventAccountId(db: Db, event: EmailServiceEvent): Promise<
 }
 
 /**
- * The suppression upsert, the address stored lowercase. A duplicate address is a no-op via the unique
- * index, except two rows that do not stop every account, which this turns into one that does: a migrated
- * row with suppressed_at NULL, and one account's old opt-out.
+ * The address is stored lowercase. A duplicate is a no-op, except over a row that does not stop every
+ * account (suppressed_at NULL, or one account's old opt-out), which becomes one that does.
  */
 export function buildSuppressionInsert(
   db: Db,

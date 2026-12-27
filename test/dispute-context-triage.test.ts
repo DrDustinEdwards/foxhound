@@ -10,8 +10,6 @@ import {
   humanCardCheck,
 } from "~/lib/disputes/triage";
 
-// Intake reads the charge, prior charges and subscription from a fake connected-account client and triages.
-
 const day = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
 
 function pages<T>(items: T[]) {
@@ -77,7 +75,6 @@ function fakeStripe(
           },
         };
       },
-      // Auto-paginated, as Stripe's list is when walked with for await.
       list: () =>
         pages([
           {
@@ -162,7 +159,6 @@ describe("dispute context and triage from Stripe", () => {
       priorChargesCount: 3,
       priorChargesTotal: 15000,
     });
-    // The disputed payment's own, read through its invoice.
     expect(context.subscriptionJson?.id).toBe("sub_disputed");
     expect(context.purchase).toBe("Gold");
     expect(context.stagedEvidence).toEqual([

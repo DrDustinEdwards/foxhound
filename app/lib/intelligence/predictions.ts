@@ -1,5 +1,4 @@
-// Churn predictions: the nightly run logs one per paying customer with a horizon (ai-run.server.ts), and
-// gradeDuePredictions fills in what happened once that horizon has passed (realizedOutcome and gradedAt stay null until then).
+// The nightly run logs a prediction per paying customer; grading fills the outcome once the horizon has passed.
 
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "~/db";
@@ -8,7 +7,7 @@ import { DAY_MS } from "~/lib/constants";
 
 type PredictionOutcome = "retained" | "churned";
 
-/** Grade this account's due predictions in one UPDATE: "churned" once the customer's MRR (or the customer) is gone. */
+/** "churned" once the customer's MRR (or the customer) is gone. */
 export async function gradeDuePredictions(
   db: Db,
   accountId: string,

@@ -8,7 +8,7 @@ import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 import type { Route } from "./+types/privacy";
 
-// The network's one privacy page (Prelum's privacyPolicy); Foxhound's facts are in ~/lib/privacy-policy.
+// The network's one privacy page (Prelum's privacyPolicy).
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {

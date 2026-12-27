@@ -47,7 +47,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { status, staleMarkers };
 }
 
-/** Two independent stops, both typed and audited: the brake pauses accounts (the tick still runs and finds nothing to do for them); disabling recovery-tick stops the loop for everyone, including accounts the brake skips. */
+/** The brake pauses accounts; disabling recovery-tick stops the loop for everyone, including accounts the brake skips. */
 export async function action({ context, request }: Route.ActionArgs) {
   const { auth, db, form } = await readAdminPost({ context, request });
   const intent = String(form.get("intent") ?? "");
@@ -60,8 +60,7 @@ export async function action({ context, request }: Route.ActionArgs) {
     );
   }
 
-  // Validated BEFORE any write and before any audit row, so a mistyped
-  // confirmation never records an attempt that did not happen.
+  // Validated BEFORE any write or audit row, so a mistyped confirmation records nothing.
   if (!isConfirmPhraseValid(intent, confirm)) {
     return data<AdminActionResult>(
       {
@@ -75,9 +74,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   if (intent === "engage") {
     const result = await engageBrake(db, { actorEmail: auth.email });
     if (result.error) {
-      // Partial, not failed. The committed accounts are paused AND marked, so a
-      // release will clean them up; say so rather than leaving the operator to
-      // guess whether re-engaging is safe (it is: engage skips paused rows).
+      // Partial: the paused accounts are marked, so Release cleans them up, and re-engaging is safe.
       return data<AdminActionResult>({
         ok: false,
         error:
@@ -103,7 +100,8 @@ export async function action({ context, request }: Route.ActionArgs) {
   }
 
   const nextEnabled = intent === "tick-enable";
-  // The change and its audit row commit in one batch: a failed audit write leaves the tick as it was.
+  // One batch: a failed audit write leaves the tick as it was.
+
   await setCronEnabled(db, RECOVERY_TICK_CRON_NAME, nextEnabled, {
     actorEmail: auth.email,
     action: nextEnabled ? "cron.enable" : "cron.disable",

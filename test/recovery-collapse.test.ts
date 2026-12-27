@@ -8,6 +8,7 @@ import {
 import type { ResolvedAttribution } from "~/lib/recovery/attribution";
 import { buildRecoverBatch } from "~/lib/webhooks/batches";
 
+import { addAccount, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb, inMemoryMoneyWriter, runStatement } from "./helpers/inmemory-db";
 
 const realDb = vi.hoisted(() => ({ db: null as unknown }));
@@ -33,23 +34,13 @@ afterEach(() => {
 function seed() {
   const { sqlite, db } = createInMemoryDb();
   realDb.db = db;
-  runStatement(sqlite, db.insert(schema.accounts).values({ id: "acc_1", name: "Acme" }));
-  runStatement(
-    sqlite,
-    db.insert(schema.failedPayments).values({
-      id: "fp_1",
-      accountId: "acc_1",
-      stripeEventId: "evt_intake",
-      stripeInvoiceId: "in_1",
-      stripeCustomerId: "cus_1",
-      customerEmail: "c@example.com",
-      amountCents: 4200,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "active",
-      detectedAt: new Date(now.getTime() - 60_000),
-    }),
-  );
+  addAccount(sqlite, { id: "acc_1" });
+  addFailedPayment(sqlite, {
+    accountId: "acc_1",
+    stripeEventId: "evt_intake",
+    amountCents: 4200,
+    detectedAt: new Date(now.getTime() - 60_000),
+  });
   runStatement(
     sqlite,
     db.insert(schema.recoverySteps).values({

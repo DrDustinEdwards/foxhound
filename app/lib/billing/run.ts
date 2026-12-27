@@ -32,30 +32,21 @@ import {
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 
-// The monthly billing run (PRICING.md billing mechanics).
-// One invoice per account per currency, its line items FK-linked to their
-// evidence (recovered payment / dispute), committed as ONE atomic money-write
-// batch through the per-account Durable Object.
+// The monthly billing run: one invoice per account per currency, committed as one atomic money-write batch.
 //
-// Two-layer idempotency:
-//   1. billing_invoices.idempotency_key is unique and deterministic per
-//      (account, currency, period). A concurrent or repeated run collides on it
-//      and the whole batch rolls back (applied=false). The DO storage fast path
-//      short-circuits the common repeat before any SQL runs.
-//   2. billing_line_items has a unique index per recovered_payment and per
-//      dispute, so a recovery/dispute can never be billed twice even across
-//      differently-keyed invoices. The billable queries also exclude
-//      already-billed rows, so a second run's set is empty by construction.
+// Two layers of idempotency: a deterministic unique billing_invoices.idempotency_key per (account, currency, period),
+// and unique indexes per recovered_payment and per dispute on billing_line_items, so nothing is billed twice even
+// across differently keyed invoices.
 
 export interface BillingPeriod {
   periodStart: Date;
   /** Exclusive: the first instant of the current month. */
   periodEnd: Date;
-  /** YYYY-MM of the prior calendar month; drives the idempotency key. */
+  /** YYYY-MM of the prior month. */
   periodKey: string;
 }
 
-/** The prior calendar month relative to `nowMs` (UTC). Pure. */
+/** The prior UTC calendar month. */
 export function computeBillingPeriod(nowMs: number): BillingPeriod {
   const now = new Date(nowMs);
   const y = now.getUTCFullYear();
@@ -70,11 +61,7 @@ export function computeBillingPeriod(nowMs: number): BillingPeriod {
   };
 }
 
-/**
- * Whether the billing run may attempt a platform charge: a stored platform
- * customer id and at least one Stripe-chargeable line. createPlatformInvoice
- * also throws on either; this skips the network call for the common case. Pure.
- */
+/** createPlatformInvoice also throws on either; this skips the network call. */
 export function shouldAttemptPlatformCharge(
   platformCustomerId: string | null,
   lines: PlatformInvoiceLineInput[],
@@ -89,9 +76,7 @@ interface InvoiceRunResult {
   totalCents: number;
   lineItemCount: number;
   invoiceId: string;
-  /**
-   * True only when a platform Stripe invoice was actually created for this run.
-   */
+  /** True only when a Stripe invoice was actually created. */
   charged: boolean;
 }
 export interface AccountBillingResult {
@@ -103,22 +88,12 @@ export interface AccountBillingResult {
 
 type SweepRunStatus = "completed" | "aborted";
 
-/**
- * What the charge-retry sweep did, in a shape the cron message can name.
- *
- * A failed invoice is a per-invoice outcome and the sweep carried on to the
- * next one; an abort means the sweep stopped early because it could not read
- * the billing gate, so an unknown number of stranded invoices were never looked
- * at at all.
- */
+/** A failed invoice does not stop the sweep; an abort does, leaving an unknown number never looked at. */
 export interface SweepRunSummary {
   status: SweepRunStatus;
-  /**
-   * Per-outcome counts of the results the sweep produced. Empty on an abort,
-   * which discards its partial results by design.
-   */
+  /** Empty on an abort. */
   tally: Record<string, number>;
-  /** Why the sweep stopped. Present only when status is "aborted". */
+  /** Set only when aborted. */
   abortReason?: string;
 }
 
@@ -127,11 +102,7 @@ export interface MonthlyBillingResult {
   sweep: SweepRunSummary;
 }
 
-/**
- * The sweep clause of the cron_run_log message. Pure. ABORTED is shouted
- * because it is the one value that means a silence is not evidence of nothing
- * to do.
- */
+/** ABORTED is shouted: then silence is not evidence of nothing to do. */
 export function describeSweepRun(sweep: SweepRunSummary): string {
   if (sweep.status === "aborted") {
     return `sweep ABORTED (${sweep.abortReason ?? "unknown"})`;
@@ -142,15 +113,8 @@ export function describeSweepRun(sweep: SweepRunSummary): string {
 }
 
 /**
- * Bills one account for the prior period: reads the billable recoveries + won
- * disputes, groups by currency, and commits one atomic invoice per currency.
- * Returns per-currency results (applied=false means an idempotent no-op).
- *
- * Once an invoice is newly applied, the run attempts a platform Stripe charge
- * only when the account has a platform customer (shouldAttemptPlatformCharge).
- * The charge is a separate try/catch and a separate follow-up write
- * (buildInvoiceStripeRefUpdate), so a Stripe failure never rolls back or reruns
- * the committed ledger.
+ * applied=false is an idempotent no-op. The platform charge is a separate try/catch and write after the ledger
+ * commits, so a Stripe failure never rolls back or reruns it.
  */
 export async function runAccountBilling(
   env: Env,
@@ -169,8 +133,7 @@ export async function runAccountBilling(
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .limit(1);
-  // Not const: an account billed before it has a platform customer gets one
-  // below, and every later currency in this run uses it.
+  // Not const: a customer created below serves every later currency.
   let platformCustomerId = account?.platformStripeCustomerId ?? null;
 
   const recoveries = await getBillableRecoveries(db, accountId, nowMs);
@@ -189,9 +152,7 @@ export async function runAccountBilling(
         amountCents: r.amountCents,
         refundedCents: r.refundedCents,
       }));
-    // The billable query already leaves out an unpriced win; this filter is the
-    // same rule restated where the fee is read, so a null can never become a
-    // computed number on an invoice.
+    // Restated where the fee is read, so a null can never become a computed number on an invoice.
     const cd: BillableDisputeLite[] = disputes.flatMap((d) =>
       d.currency === currency && d.resolvedFeeCents != null
         ? [
@@ -238,8 +199,7 @@ export async function runAccountBilling(
       },
     });
 
-    // Stripe bills what committed, not what was planned: a guarded line can
-    // withdraw itself as it writes, so the committed rows are re-read.
+    // A guarded line can withdraw itself as it writes, so bill what committed.
     if (applied) {
       summary = await readCommittedInvoice(db, {
         invoiceId,
@@ -250,8 +210,7 @@ export async function runAccountBilling(
     }
 
     let charged = false;
-    // No brake re-check here, unlike the sweep: refusing the charge now would not
-    // un-bill anything, it would only strand the invoice the ledger just committed.
+    // No brake re-check, unlike the sweep: refusing now would only strand the invoice just committed.
     if (PLATFORM_CHARGES_ENABLED && applied && chargeableLines(summary.lines).length > 0) {
       try {
         if (!platformCustomerId) {
@@ -276,7 +235,6 @@ export async function runAccountBilling(
       shouldAttemptPlatformCharge(platformCustomerId, summary.lines)
     ) {
       try {
-        // platformCustomerId is non-null here (the guard above requires it).
         const result = await createPlatformInvoice(env, {
           platformCustomerId: platformCustomerId as string,
           currency,
@@ -299,8 +257,7 @@ export async function runAccountBilling(
         });
         charged = true;
       } catch (err) {
-        // The ledger already committed; a Stripe-side failure here never reruns
-        // or rolls back the invoice, it stays 'draft' for retry.
+        // The invoice stays 'draft' for retry.
         console.error(
           `platform charge failed for account ${accountId} invoice ${invoiceId}:`,
           stripeErrorSummary(err),
@@ -323,14 +280,8 @@ export async function runAccountBilling(
 }
 
 /**
- * The full monthly run: every billing-eligible account (not exempt, not paused,
- * not a demo account) billed for the prior period. The Cron Trigger's entry point.
- *
- * The charge-dispatch retry sweep runs FIRST, before any new invoice is raised.
- * A committed invoice whose charge never landed is otherwise stranded forever
- * (its own idempotency key blocks re-billing the period), and settling last
- * period's outstanding fee before raising this period's is the order a merchant
- * would expect.
+ * The Cron Trigger's entry point. The retry sweep runs first: an invoice whose charge never landed is otherwise
+ * stranded (its idempotency key blocks re-billing), and last period's fee should settle before this one is raised.
  */
 export async function runMonthlyBilling(
   env: Env,
@@ -352,9 +303,8 @@ export async function runMonthlyBilling(
       }, {}),
     };
   } catch (err) {
-    // An unreadable guard stops the sweep only. The loop below is still safe: every
-    // billable query joins accountBillingEligibleCondition, so a braked account
-    // bills nothing, and an unreadable D1 throws into the per-account catch.
+    // Stops the sweep only. The loop is still safe: billable queries join accountBillingEligibleCondition, so a braked
+    // account bills nothing.
     sweep = {
       status: "aborted",
       tally: {},

@@ -6,11 +6,9 @@ import { getDb, pageDateRows, type Db } from "~/db";
 import type { CronHandler } from "~/lib/cron/run";
 import { siteUrl } from "~/lib/seo/jsonld";
 
-// The day each code-written page of /sitemap.xml last changed. No row dates these pages (marketing, docs, decline codes,
-// comparisons), so the daily page-dates job reads each as Markdown, the way the Markdown copies are made, with Prelum's
-// trackPageDates, and keeps the day its text last changed in page_dates. The sitemap reads it back with loadPageDates.
+// Code-written sitemap pages have no row to date them, so a daily job hashes each page's Markdown and keeps the
+// day it last changed in page_dates.
 
-/** Every row of page_dates as the record Prelum's trackPageDates and pageDates take. */
 export async function loadPageDates(db: Db): Promise<PageRecord> {
   const rows = await db.select().from(pageDateRows);
   return Object.fromEntries(rows.map((r) => [r.path, { hash: r.hash, lastmod: r.lastmod }]));
@@ -21,7 +19,7 @@ async function savePageDates(db: Db, record: PageRecord): Promise<void> {
   const changed = Object.entries(record).filter(
     ([path, entry]) => previous[path]?.hash !== entry.hash,
   );
-  // D1 takes 100 bound variables a statement: three columns, so rowsPerInsert(3) rows at a time.
+  // D1 takes 100 bound variables a statement; three columns a row.
   for (const part of chunked(changed, rowsPerInsert(3))) {
     await db
       .insert(pageDateRows)
@@ -37,7 +35,6 @@ async function savePageDates(db: Db, record: PageRecord): Promise<void> {
 
 const sqlExcluded = (column: string) => sql.raw(`excluded.${column}`);
 
-/** The daily job: date every code-written page of the sitemap. */
 export const runCodePageDates: CronHandler = async (env) => {
   const { codePagePaths } = await import("~/routes/files/sitemap");
   const db = getDb(env);

@@ -2,22 +2,15 @@ import { DAY_MS, HOUR_MS } from "~/lib/constants";
 import type { DeclineCategory } from "~/lib/constants";
 import { pick, seededFloat, seededInt, type DemoCustomer } from "./customer-base";
 
-// Decline-code sampling (weighted, real Stripe codes -> classifyDecline so the
-// seeded code/category pair can never drift out of sync with decline.ts). Every
-// code list here is a subset of decline.ts's own set for that category, so
-// classifyDecline(code) always lands back on the category it was sampled for -
-// both here (the weighted day-walk roll) and via sampleDeclineCodeFor- Category
-// (the scripted narrative's category is already fixed by the event, so the code
-// must be sampled FROM that category, never independently).
+// Every code list is a subset of decline.ts's set for its category, so classifyDecline lands back on the category
+// it was sampled for.
 
 const SOFT_CODES = ["insufficient_funds", "do_not_honor", "generic_decline"] as const;
 const EXPIRED_CODES = ["expired_card"] as const;
 const NETWORK_CODES = ["processing_error", "issuer_not_available", "try_again_later"] as const;
 const FRAUD_CODES = ["fraudulent", "lost_card", "stolen_card"] as const;
 const REVOKED_CODES = ["revocation_of_authorization"] as const;
-// Not present in any of decline.ts's category sets, so classifyDecline fails
-// closed to "unknown" - this is the only way to seed an "unknown" row without
-// lying about a code that actually belongs to a known category.
+// In none of decline.ts's sets, so it fails closed to "unknown".
 const UNKNOWN_CODES = ["unrecognized_decline"] as const;
 
 const CODES_BY_CATEGORY: Record<DeclineCategory, readonly string[]> = {
@@ -33,12 +26,7 @@ export function sampleDeclineCodeForCategory(seed: string, category: DeclineCate
   return pick(`${seed}:code`, CODES_BY_CATEGORY[category]);
 }
 
-// The category mix for a day-walk failure. Foxhound's engine classifies six,
-// and RECOVERY_SCHEDULES, DECLINE_CATEGORY_LABELS, and /recovery/sequence all
-// ship a section for each, so leaving revoked and unknown at zero left two
-// panels reading "No data yet" on every demo visit: the fail-closed classifier
-// and the revoked hard-stop, two deliberate engine behaviors, had no visible
-// evidence anywhere.
+// Revoked and unknown are non-zero so every category's demo panel has data.
 const CATEGORY_WEIGHTS: { category: DeclineCategory; upTo: number }[] = [
   { category: "soft", upTo: 46 },
   { category: "expired", upTo: 64 },
@@ -53,8 +41,6 @@ export function sampleDeclineCode(seed: string): string {
   const hit = CATEGORY_WEIGHTS.find((w) => r < w.upTo) ?? CATEGORY_WEIGHTS[0];
   return sampleDeclineCodeForCategory(seed, hit.category);
 }
-
-// Day-walk distribution (which day, how many failures, which customer)
 
 export function classifyDayIntensity(d: Date): "high" | "medium" | "low" {
   const dom = d.getUTCDate();
@@ -123,8 +109,7 @@ export function randomBusinessHour(day: Date, seed: string): Date {
   return d;
 }
 
-// Outcome sampling: how a failure resolves, reusing the real schedule so the
-// causing step is always a step the real engine would actually have run.
+// Reuses the real schedule, so the causing step is always one the engine would have run.
 
 export type ResolvedOutcome =
   | { kind: "recovered"; recoveredAt: Date; causeMode: "retry" | "click" | "baseline" }
@@ -146,10 +131,7 @@ function sampleRecoveryDelayDays(category: DeclineCategory, seed: string): numbe
   return 14 + seededInt(`${seed}:delay`, 17);
 }
 
-/**
- * The last scheduled step's offset for a category, so a failure old enough to
- * have exhausted its whole schedule (with no recovery) is terminal.
- */
+/** Older than this with no recovery is terminal. */
 function scheduleSpanHours(schedule: { offsetHours: number }[]): number {
   return schedule[schedule.length - 1]?.offsetHours ?? 0;
 }

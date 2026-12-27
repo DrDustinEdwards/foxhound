@@ -1,11 +1,9 @@
-// Pure presentation helpers for the Intelligence customer directory, separate from the query (views.server.ts) so
-// the formatting rules are unit-testable.
+// Presentation helpers for the customer directory, apart from the query so they are unit-testable.
 
 import { capitalize } from "@drdustinedwards/site-helpers/text";
 import { formatDate } from "capsomer/behavior/time";
 import { DAY_MS } from "~/lib/constants";
 
-/** "today" / "yesterday" / "Nd ago" (under 30 days) / "1mo ago" (30 to 59 days) / "Nmo ago". Lowercase. */
 export function formatRelativeLastSeen(date: Date | null, now: Date): string {
   if (!date) return "-";
   const days = Math.floor((now.getTime() - date.getTime()) / DAY_MS);
@@ -35,9 +33,7 @@ export function hasDisputeHistorySignal(disputeSignals: unknown): boolean {
 
 export type PlanPillTone = "info" | "nodata";
 
-/** Plan tier as a sentence-case outline pill: starter and hobby in the no-data tone's muted text, growth in the
- *  info tone's blue, scale, pro and anything else with no tone (the strongest text color). An unknown tier is
- *  capitalized, never shown raw. */
+/** An unknown tier is capitalized, never shown raw. */
 export function planTierPill(tier: string | null): { label: string; tone?: PlanPillTone } {
   // current_plan_tier is free text, so "Growth" and " pro " normalize.
   const key = tier?.trim().toLowerCase() ?? null;
@@ -53,9 +49,7 @@ export function planTierPill(tier: string | null): { label: string; tone?: PlanP
   }
 }
 
-/** "Scheduled to cancel on Jan 5, 2026" / "Scheduled to change on ...", from customer_context's
- *  scheduled_change_kind and _at. Null when nothing is scheduled or the date has passed and the next sync has not
- *  caught up, so a stale plan never reads as upcoming. */
+/** From scheduled_change_kind and _at. Null once the date passes, so a stale plan never reads as upcoming. */
 export function scheduledChangeLabel(
   kind: string | null,
   at: Date | null,

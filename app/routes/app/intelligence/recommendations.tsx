@@ -9,7 +9,7 @@ import "capsomer/pagination.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
 import "capsomer/table.css";
-// Capsomer's tokens and the amber family, which the components above read. The shell loads the same file through its header; importing it here keeps the page whole under any layout.
+// Capsomer's tokens, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import { accountScope } from "~/lib/auth/context";
@@ -25,7 +25,7 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/recommendations";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /intelligence/recommendations: the head, then a card per section with its title, its line and a table (Customer, Plan, MRR, Health, Recommendation), or a "No action needed right now." card, then the pager, in a 1280px column. Rows are the account's customers whose action asks for attention, highest MRR first, 50 to a page, grouped into sections within the page. The action is written by the nightly scoring batch from the rules in app/lib/intelligence/recommend.ts. Only the sections some rule produces are here; a section over data nothing writes is not built. The Plan column shows the plan's own name from Stripe, the product of the customer's largest subscription, as /intelligence/churn does (nothing in Foxhound writes current_plan_tier). No Foxhound class sits on a Capsomer element.
+// /intelligence/recommendations. Rows are paged highest MRR first and grouped into sections within the page. The action comes from the nightly scoring batch (app/lib/intelligence/recommend.ts); a section over data nothing writes is not built. No Foxhound class sits on a Capsomer element.
 
 export const meta = noindexMeta("Recommendations - Foxhound");
 
@@ -34,7 +34,7 @@ interface Section {
   actions: RecommendedAction[];
 }
 
-// The sections, less the actions nothing produces (see above).
+// Less the actions nothing produces.
 const SECTIONS: Section[] = [
   {
     title: "Reach Out Personally",

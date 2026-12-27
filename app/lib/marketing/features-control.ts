@@ -70,14 +70,14 @@ export function controlSection(): FeatureSection {
       },
       {
         name: "Email Settings",
-        // The notification email is the account's, on the notifications page, not the connection's.
+        // The notification email is the account's, not the connection's.
         description:
           "Set the sender name, reply-to address, and your own card page for each Stripe connection. Send a test email to your own address.",
         product: "Platform",
       },
       {
         name: "Merchant Context",
-        // Those two are kept in Dispute settings for evidence and triage; the recovery email context is industry, customer type and MRR.
+        // The last two live in Dispute settings, for evidence and triage.
         description:
           "Recovery emails use your industry, customer type, and MRR. Dispute evidence uses your product description and whether you ship physical goods.",
         product: "Platform",

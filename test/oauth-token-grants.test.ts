@@ -27,6 +27,23 @@ import {
   tokens,
 } from "./helpers/oauth-provider";
 
+/** A consented code and the token-endpoint fields that redeem it. */
+async function codeGrant(clientId?: string, allowWrite?: boolean) {
+  const client = clientId ?? (await registered());
+  const { verifier, challenge } = await pkcePair();
+  const back = await consent(client, challenge, "allow", allowWrite);
+  return {
+    grant_type: "authorization_code",
+    code: back.searchParams.get("code")!,
+    code_verifier: verifier,
+    client_id: client,
+    redirect_uri: CLAUDE_REDIRECT,
+  };
+}
+
+const refreshCall = (refresh: string, clientId: string) =>
+  tokenCall({ grant_type: "refresh_token", refresh_token: refresh, client_id: clientId });
+
 describe("the token endpoint", () => {
   it("issues a one-hour merchant key for the consenting account, which /mcp accepts", async () => {
     const { access, refresh } = await fullFlow();
@@ -65,19 +82,7 @@ describe("the token endpoint", () => {
   });
 
   it("answers the token response with no-store", async () => {
-    const clientId = await registered();
-    const { verifier, challenge } = await pkcePair();
-    const back = await consent(clientId, challenge);
-    const { status, body, res } = await tokenCall(
-      {
-        grant_type: "authorization_code",
-        code: back.searchParams.get("code")!,
-        code_verifier: verifier,
-        client_id: clientId,
-        redirect_uri: CLAUDE_REDIRECT,
-      },
-      true,
-    );
+    const { status, body, res } = await tokenCall(await codeGrant(), true);
     expect(status).toBe(200);
     expect(body).toMatchObject({ token_type: "Bearer", expires_in: 3600, scope: "merchant.read" });
     expect(res.headers.get("Cache-Control")).toBe("no-store");
@@ -147,16 +152,7 @@ describe("the token endpoint", () => {
   });
 
   it("a code used twice is refused and kills what the first use made", async () => {
-    const clientId = await registered();
-    const { verifier, challenge } = await pkcePair();
-    const code = (await consent(clientId, challenge)).searchParams.get("code")!;
-    const fields = {
-      grant_type: "authorization_code",
-      code,
-      code_verifier: verifier,
-      client_id: clientId,
-      redirect_uri: CLAUDE_REDIRECT,
-    };
+    const fields = await codeGrant();
     const first = await tokenCall(fields);
     expect(first.status).toBe(200);
     const second = await tokenCall(fields);
@@ -186,11 +182,7 @@ describe("the token endpoint", () => {
 describe("refresh: rotation in place, replay kills the grant", () => {
   it("rotates both tokens on the same key row, so Settings shows one connection", async () => {
     const { clientId, access, refresh } = await fullFlow();
-    const next = await tokenCall({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: clientId,
-    });
+    const next = await refreshCall(refresh, clientId);
     expect(next.status).toBe(200);
     expect(next.body.refresh_token).not.toBe(refresh);
     expect(await verifyMcpToken(db, access)).toBeNull();
@@ -202,45 +194,26 @@ describe("refresh: rotation in place, replay kills the grant", () => {
 
   it("presenting a replaced refresh token revokes the grant", async () => {
     const { clientId, refresh } = await fullFlow();
-    const next = await tokenCall({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: clientId,
-    });
-    const replay = await tokenCall({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: clientId,
-    });
+    const next = await refreshCall(refresh, clientId);
+    const replay = await refreshCall(refresh, clientId);
     expect(replay.status).toBe(400);
     expect(replay.body.error).toBe("invalid_grant");
     expect(await verifyMcpToken(db, next.body.access_token as string)).toBeNull();
-    const again = await tokenCall({
-      grant_type: "refresh_token",
-      refresh_token: next.body.refresh_token as string,
-      client_id: clientId,
-    });
+    const again = await refreshCall(next.body.refresh_token as string, clientId);
     expect(again.body.error).toBe("invalid_grant");
   });
 
   it("a key revoked in Settings cannot be refreshed back to life", async () => {
     const { clientId, refresh } = await fullFlow();
     await db.update(apiKeys).set({ revokedAt: new Date() });
-    const res = await tokenCall({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: clientId,
-    });
+    const res = await refreshCall(refresh, clientId);
     expect(res.body.error).toBe("invalid_grant");
   });
 
   it("refuses another client's refresh token", async () => {
     const { refresh } = await fullFlow();
     const other = await registered();
-    expect(
-      (await tokenCall({ grant_type: "refresh_token", refresh_token: refresh, client_id: other }))
-        .body.error,
-    ).toBe("invalid_grant");
+    expect((await refreshCall(refresh, other)).body.error).toBe("invalid_grant");
   });
 });
 
@@ -268,15 +241,7 @@ describe("expiry and revocation", () => {
     expect(await verifyMcpToken(db, one.access)).toBeNull();
     const two = await fullFlow();
     expect((await revoke(two.access)).status).toBe(200);
-    expect(
-      (
-        await tokenCall({
-          grant_type: "refresh_token",
-          refresh_token: two.refresh,
-          client_id: two.clientId,
-        })
-      ).body.error,
-    ).toBe("invalid_grant");
+    expect((await refreshCall(two.refresh, two.clientId)).body.error).toBe("invalid_grant");
   });
 });
 
@@ -287,18 +252,10 @@ async function makeMember(): Promise<void> {
 
 describe("a grant ends when the person who approved it leaves the account", () => {
   it("removed between consent and exchange: the code is refused and mints nothing", async () => {
-    const clientId = await registered();
-    const { verifier, challenge } = await pkcePair();
-    const code = (await consent(clientId, challenge)).searchParams.get("code")!;
+    const fields = await codeGrant();
     await makeMember();
     expect((await removeMember(db, ACCOUNT_B, `m_${ACCOUNT_B}`)).ok).toBe(true);
-    const res = await tokenCall({
-      grant_type: "authorization_code",
-      code,
-      code_verifier: verifier,
-      client_id: clientId,
-      redirect_uri: CLAUDE_REDIRECT,
-    });
+    const res = await tokenCall(fields);
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("invalid_grant");
     expect(await db.select().from(apiKeys)).toHaveLength(0);
@@ -312,11 +269,7 @@ describe("a grant ends when the person who approved it leaves the account", () =
     expect(await verifyMcpToken(db, access)).toBeNull();
     const [grant] = await db.select().from(oauthGrants);
     expect(grant.revokedAt).not.toBeNull();
-    const res = await tokenCall({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: clientId,
-    });
+    const res = await refreshCall(refresh, clientId);
     expect(res.body.error).toBe("invalid_grant");
   });
 
@@ -332,11 +285,7 @@ describe("a grant ends when the person who approved it leaves the account", () =
   it("a membership gone by any other path: the next refresh refuses and revokes", async () => {
     const { clientId, access, refresh } = await fullFlow();
     sqlite.prepare("DELETE FROM account_members WHERE id = ?").run(`m_${ACCOUNT_B}`);
-    const res = await tokenCall({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: clientId,
-    });
+    const res = await refreshCall(refresh, clientId);
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("invalid_grant");
     expect(await verifyMcpToken(db, access)).toBeNull();
@@ -367,15 +316,7 @@ describe("a grant ends when the person who approved it leaves the account", () =
     expect(result.status).toBe("deleted");
     expect(await verifyMcpToken(db, elis.access)).toBeNull();
     expect(await db.select().from(oauthGrants)).toHaveLength(0);
-    expect(
-      (
-        await tokenCall({
-          grant_type: "refresh_token",
-          refresh_token: elis.refresh,
-          client_id: elis.clientId,
-        })
-      ).body.error,
-    ).toBe("invalid_grant");
+    expect((await refreshCall(elis.refresh, elis.clientId)).body.error).toBe("invalid_grant");
     expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 });
@@ -405,16 +346,7 @@ describe("least scope: read unless the owner allows changes", () => {
   ]);
 
   async function grant(allowWrite: boolean): Promise<{ access: string; scope: unknown }> {
-    const clientId = await registered();
-    const { verifier, challenge } = await pkcePair();
-    const back = await consent(clientId, challenge, "allow", allowWrite);
-    const { body } = await tokenCall({
-      grant_type: "authorization_code",
-      code: back.searchParams.get("code")!,
-      code_verifier: verifier,
-      client_id: clientId,
-      redirect_uri: CLAUDE_REDIRECT,
-    });
+    const { body } = await tokenCall(await codeGrant(undefined, allowWrite));
     return { access: body.access_token as string, scope: body.scope };
   }
 

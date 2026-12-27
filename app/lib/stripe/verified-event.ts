@@ -10,11 +10,8 @@ import { getStripe } from "~/lib/stripe/client";
 
 const SIGNATURE_REPORTS_PER_HOUR = 5;
 
-/**
- * A webhook whose signature failed. A secret-rotation slip stops payment ingestion, so make it
- * visible; but the endpoints are public and every junk POST lands here too. The rest go to the
- * Workers log only. The context carries no secret material.
- */
+/** The endpoints are public, so only a few reports an hour reach Sentry (a secret-rotation slip must be seen); the
+ *  rest go to the Workers log. */
 async function reportBadSignature(
   env: Env,
   endpoint: string,
@@ -36,7 +33,7 @@ async function reportBadSignature(
     // The limiter is unavailable: treat the cap as spent.
   }
   if (withinCap) {
-    // An error line is also a Sentry report (site-runtime ./log).
+    // An error line is also a Sentry report.
     logEvent(
       "stripe_webhook_signature_invalid",
       { endpoint, reported: true, has_signature: hasSignature, error: err },
@@ -48,10 +45,8 @@ async function reportBadSignature(
 }
 
 /**
- * The front of both Stripe webhook endpoints: a POST, a configured signing secret (a missing one
- * fails closed with a 500 so Stripe retries instead of dropping events), a bounded body, and a
- * signature verified against one of the endpoint's secrets. More than one secret means one URL serves
- * more than one Stripe endpoint, each signing with its own: an unset one is skipped.
+ * A missing signing secret fails closed with a 500, so Stripe retries instead of dropping events. Several secrets
+ * mean one URL serves several Stripe endpoints, each signing with its own.
  */
 async function verifyStripeRequest(
   request: Request,
@@ -77,9 +72,8 @@ async function verifyStripeRequest(
       failure = err;
       continue;
     }
-    // The mode follows the secret that signed the event, never the body: a test endpoint's secret
-    // may only produce a test event, so whoever holds it cannot sign a body with livemode true (or
-    // none, which the processor reads as live) and reach the live ledger.
+    // The mode follows the secret that signed, never the body: a test secret may only produce a test event, so its
+    // holder cannot reach the live ledger with livemode true or absent (read as live).
     if (testOnly && event.livemode !== false) {
       logEvent(
         "stripe_webhook_mode_mismatch",
@@ -94,11 +88,7 @@ async function verifyStripeRequest(
   return new Response("invalid signature", { status: 400 });
 }
 
-/**
- * A Stripe webhook route's loader and action. The loader answers a GET with a 405, since a GET never
- * reaches the action. `secretKey` names the signing secret in the environment, and `alsoSecretKeys`
- * other endpoints' secrets for the same URL; `endpoint` and `errorScope` name the endpoint in Sentry.
- */
+/** The loader answers GET with a 405, since a GET never reaches the action. */
 export function stripeWebhookRoute(options: {
   secretKey: "STRIPE_WEBHOOK_SECRET" | "STRIPE_PLATFORM_WEBHOOK_SECRET";
   alsoSecretKeys?: (

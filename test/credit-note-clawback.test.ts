@@ -2,12 +2,13 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // A refund or chargeback after the fee was invoiced is clawed back as a Stripe credit note; a refund before billing credits nothing.
 // Real SQL on the committed migrations and a fake Stripe that records its calls.
 
-const ACCOUNT = "acct_credit";
-const PAYMENT = "fp_credit";
+const ACCOUNT = "acct_1";
+const PAYMENT = "fp_1";
 const RECOVERY = "rp_credit";
 const DISPUTE = "dp_credit";
 const INVOICE = "binv_credit";
@@ -83,23 +84,11 @@ const schema = await import("~/db/schema");
 async function seed(opts: { invoiced?: boolean; kind?: "recovery" | "dispute" } = {}) {
   const invoiced = opts.invoiced ?? true;
   const kind = opts.kind ?? "recovery";
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
 
-  await db.insert(schema.accounts).values({ id: ACCOUNT, name: "Credit Co", createdAt: BILLED_AT });
-  await db.insert(schema.failedPayments).values({
-    id: PAYMENT,
-    accountId: ACCOUNT,
-    stripeEventId: "evt_credit",
-    stripeInvoiceId: "in_merchant",
-    stripeCustomerId: "cus_merchant",
-    customerEmail: "payer@example.com",
-    amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "recovered",
-    detectedAt: BILLED_AT,
-  });
+  addAccount(sqlite);
+  addFailedPayment(sqlite, { amountCents: 10_000, status: "recovered" });
   await db.insert(schema.recoveredPayments).values({
     id: RECOVERY,
     failedPaymentId: PAYMENT,
@@ -231,8 +220,6 @@ describe("the failure shape", () => {
 });
 
 describe("the daily credit-note-retry sweep", () => {
-  const stampRefund = (db: Awaited<ReturnType<typeof seed>>) => refund(db);
-
   it("credits a fee the webhook failed to credit, exactly once", async () => {
     const db = await seed();
     // Not refunded: nothing is owed, so the sweep must not touch it.
@@ -242,7 +229,7 @@ describe("the daily credit-note-retry sweep", () => {
       full: false,
     });
 
-    await stampRefund(db);
+    await refund(db);
     harness.failCreditNote = true;
     await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS);
     expect(await lines(db)).toHaveLength(0);
@@ -262,7 +249,7 @@ describe("the daily credit-note-retry sweep", () => {
 
     expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(1);
     // A refund on the same payment later is the same fee line: no second credit.
-    await stampRefund(db);
+    await refund(db);
     expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(0);
     expect(await lines(db)).toHaveLength(1);
   });
@@ -270,7 +257,7 @@ describe("the daily credit-note-retry sweep", () => {
   it("finds a note that reached Stripe without its ledger row instead of issuing a second", async () => {
     // Stripe prunes idempotency keys after 24 hours, so the key cannot be what stops a second note.
     const db = await seed();
-    await stampRefund(db);
+    await refund(db);
     harness.stripeNotes.push({
       id: "cn_earlier",
       invoice: "in_platform_1",
@@ -288,7 +275,7 @@ describe("the daily credit-note-retry sweep", () => {
 
   it("never reissues a note someone voided, and reports it", async () => {
     const db = await seed();
-    await stampRefund(db);
+    await refund(db);
     harness.stripeNotes.push({
       id: "cn_voided",
       invoice: "in_platform_1",

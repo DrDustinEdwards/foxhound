@@ -9,7 +9,7 @@ import "capsomer/button.css";
 import "capsomer/field.css";
 import "capsomer/panel.css";
 import "capsomer/consent.css";
-// Capsomer's tokens and the amber family (capbase layer). This page has no site header to load them, so it imports them itself, as auth-card.tsx does.
+// Capsomer's tokens and the amber family: this page has no site header to load them.
 import "~/site-header.css";
 
 import { Wordmark } from "~/components/wordmark";
@@ -35,18 +35,17 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import "~/auth.css";
 
-// /oauth/authorize: a signed-in merchant lets an external agent connect to one Foxhound account. The engine is app/lib/oauth/provider.server.ts.
-// - The signed-out round trip keeps EVERY query parameter, iterated rather than picked, so none (RFC 8707's resource included) is lost. /login honors it through safeNextPath, whose checks are anchored.
-// - A React Router loader runs on every request, this page is private, no-store (its `headers` below), and the login action answers with a server redirect that carries the session cookie, so no cached signed-out render can be served.
-// - The scope a URL asks for can never raise what is granted. Every grant holds merchant.read; merchant.write only when the owner ticks "Allow changes", which starts ticked when the client asked for it (least scope first).
-// The account is the session's active one, resolved again in the action from the session. The form posts back the id the card showed only so that a switch in another tab is refused rather than silently approved.
+// /oauth/authorize: a signed-in merchant lets an external agent connect to one Foxhound account.
+// - The signed-out round trip keeps EVERY query parameter (RFC 8707's resource included).
+// - The scope a URL asks for can never raise what is granted: every grant holds merchant.read, merchant.write only when the owner ticks "Allow changes".
+// - The account is the session's active one, resolved again in the action.
 
-// Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
+// Hydrates: root.tsx renders <Scripts/> only for a route that says so.
 export const handle = { hydrate: true, privatePage: true };
 
 export const meta = noindexMeta("Authorize access - Foxhound");
 
-// Drawn for one reader: kept out of caches and Web Analytics (site-runtime PRIVATE_PAGE_HEADERS).
+// Kept out of caches and Web Analytics.
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
 export const middleware: Route.MiddlewareFunction[] = [noindexHeader];
@@ -59,22 +58,19 @@ type Consent = {
   redirectUri: string;
   state: string | null;
   codeChallenge: string;
-  /** Whether "Allow changes" starts ticked: the client asked for merchant.write. */
+  /** The client asked for merchant.write. */
   wantsWrite: boolean;
-  /** The host publishing a metadata-document client's name, or null for a
-   *  registered client, whose name is its own claim. */
+  /** The publishing host of a metadata-document client; null for a registered client, whose name is its own claim. */
   publishedBy: string | null;
-  /** Where the code goes, and whether that is an app on this computer. */
   redirectHost: string;
-  /** site-runtime's words when the access goes to an app on this computer, else null. */
+  /** Non-null when the access goes to an app on this computer. */
   redirectWarning: string | null;
-  /** Posted back as a consistency check only, never as the authority. */
+  /** A consistency check only, never the authority. */
   accountId: string;
   accountName: string;
   email: string;
 };
 
-/** /login?next= carrying this request's whole query, every parameter kept. */
 function loginRedirect(params: URLSearchParams): Response {
   const search = new URLSearchParams();
   for (const [k, v] of params) if (k !== "intent") search.append(k, v);
@@ -87,7 +83,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams;
   const db = getDb(env);
 
-  // Checked before the session: a malformed or unknown-client request is refused with a 400, without a sign-in detour.
+  // Before the session: a bad or unknown-client request is a 400 with no sign-in detour.
   const check = await checkAuthorizeRequest(db, params, new URL(request.url).origin);
   if (!check.ok)
     return data<Refusal>(
@@ -104,7 +100,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     session.session.activeAccountId ?? null,
   );
   if (!membership) throw redirect("/connect");
-  // The grant carries write tools, so only the account owner approves one, as only an owner creates an API key (/settings/api-keys).
+  // The grant carries write tools, so only the account owner approves one.
   if (!isOwner(membership)) {
     return data<Refusal>(
       { ok: false, title: "Owner approval needed", message: OWNER_ONLY },
@@ -131,7 +127,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return consent;
 }
 
-/** The words for a refusal on the card; never a raw error code (authorize_failed, unknown_client). */
+/** Never a raw error code on the card. */
 const EXPIRED_REQUEST =
   "This request is no longer valid. Start again from the app you are connecting.";
 const TOO_MANY = "Too many attempts. Wait a minute and try again.";
@@ -154,12 +150,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!session) throw loginRedirect(params);
 
   const db = getDb(env);
-  // Re-checked from the posted fields: nothing carried in a hidden input is
-  // trusted, so a tampered redirect URI is refused here, never followed.
+  // Re-checked: no hidden input is trusted, so a tampered redirect URI is never followed.
   const check = await checkAuthorizeRequest(db, params, self);
   if (!check.ok) return data({ error: EXPIRED_REQUEST }, { status: 400 });
 
-  // This origin is the issuer the metadata names, sent back as iss (RFC 9207).
+  // This origin is the issuer, sent back as iss (RFC 9207).
   if (params.get("intent") === "deny") {
     return redirect(denyRedirect(check.redirectUri, check.state, self));
   }
@@ -181,7 +176,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!membership) throw redirect("/connect");
   if (!isOwner(membership)) return data({ error: OWNER_ONLY }, { status: 403 });
 
-  // THE ACCOUNT THE CARD SHOWED MUST BE THE ONE APPROVED. The session's active account is the only authority; the posted id can only refuse, never choose, so a switch in another tab after the card rendered is stopped here.
+  // The account the card showed must be the one approved: the posted id can only refuse, never choose (a switch in another tab).
   if (params.get("account_id") !== membership.accountId) {
     return data({ error: ACCOUNT_CHANGED }, { status: 409 });
   }
@@ -205,7 +200,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   return redirect(target);
 }
 
-// Capsomer's consent screen in its amber family with Foxhound's neutrals (.fh-cap). Its words are site-runtime's MCP consent page's (mcp-login.mjs): a metadata-document client's name is vouched for by the host that publishes it, a registered client's is only its own claim.
+// The words are site-runtime's MCP consent page's (mcp-login.mjs).
 function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="fh-auth-screen-left fh-cap" data-cap-site="foxhound" data-family="amber">
@@ -214,7 +209,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-// React Router's Form, for its pending state. Its props are narrower than a form's, so the screen's post goes through this wrapper.
+// React Router's Form, for its pending state; its props are narrower than the screen expects.
 function PostForm({ className, children }: FormHTMLAttributes<HTMLFormElement>) {
   return (
     <Form method="post" className={className}>

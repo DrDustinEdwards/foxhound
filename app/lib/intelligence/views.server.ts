@@ -22,8 +22,7 @@ import { healthScoreBand } from "./health-band";
 import { narrativeWithCustomerIds } from "./narrative";
 import type { HealthFactor } from "./risk";
 
-// Read models for the Intelligence surfaces. Every query is account-scoped. Intelligence is free on every
-// account, so there is no entitlement gate.
+// Read models for Intelligence, all account-scoped. Intelligence is free, so there is no entitlement gate.
 
 const OVERVIEW_CUSTOMER_LIMIT = 25;
 
@@ -40,13 +39,12 @@ export interface IntelligenceOverview {
   scoreDistribution: { healthy: number; watch: number; atRisk: number };
   mrrAtRiskCents: number;
   atRiskCustomerCount: number;
-  /** Worst-scoring customers first, bounded. */
+  /** Worst first, bounded. */
   topAtRisk: OverviewCustomerRow[];
   narrative: string | null;
   narrativeGeneratedAt: Date | null;
 }
 
-/** The /intelligence overview: score distribution, MRR-at-risk exposure and this month's narrative. */
 export async function getIntelligenceOverview(
   db: Db,
   accountId: string,
@@ -77,8 +75,7 @@ export async function getIntelligenceOverview(
   const scored = customers.filter(
     (c): c is OverviewCustomerRow & { healthScore: number } => c.healthScore !== null,
   );
-  // The bands count customers who pay today, as the churn view's do (trends.server.ts): a canceled customer
-  // keeps its score and has no MRR left to lose.
+  // Bands count paying customers only, as the churn view's do (trends.server.ts).
   const paying = scored.filter((c) => (c.mrrContributionCents ?? 0) > 0);
   const distribution = { healthy: 0, watch: 0, atRisk: 0 };
   let mrrAtRiskCents = 0;
@@ -121,7 +118,6 @@ export async function getIntelligenceOverview(
   };
 }
 
-/** The customer page reads the last 30 readings. */
 const HEALTH_SCORE_HISTORY_LIMIT = 30;
 const PREDICTION_HISTORY_LIMIT = 12;
 
@@ -137,7 +133,7 @@ export interface CustomerHealthDetail {
   /** Null until something computes lifetime value; nothing does yet. */
   ltvCents: number | null;
   currency: string;
-  /** The nightly sync's earliest planned change or cancellation ("change" | "cancel") and its date; both null when none. */
+  /** The nightly sync's earliest planned change or cancellation ("change" | "cancel"); both null when none. */
   scheduledChangeKind: string | null;
   scheduledChangeAt: Date | null;
   healthScore: number | null;
@@ -154,8 +150,8 @@ export interface CustomerHealthDetail {
   }[];
 }
 
-/** Per-customer health detail, account-scoped by construction (the id + account_id predicate is one query, never
- *  a lookup followed by a separate ownership check). Null when the customer is not on this account, for a clean 404. */
+/** The id and account_id predicate is one query, never a lookup then an ownership check. Null (a 404) when the
+ *  customer is not on this account. */
 export async function getCustomerHealthDetail(
   db: Db,
   accountId: string,
@@ -247,11 +243,9 @@ export async function getCustomerHealthDetail(
 const latest = (dates: readonly (Date | null)[]): Date | null =>
   dates.reduce<Date | null>((max, d) => (d && (!max || d > max) ? d : max), null);
 
-/** What Foxhound has on record for one customer: the detail page's three signal cards. Read from Foxhound's own
- *  tables (customer_context's JSON holds only counts), every query carrying both the account and the Stripe
- *  customer id so another account's rows under the same Stripe id are never read. Failed payments and recoveries
- *  skip soft-deleted rows. lastActivityAt is the latest dated row above, not customer_context.last_seen_at,
- *  which the nightly sync sets to its own run time for every customer. */
+/** Read from Foxhound's own tables, every query carrying both account and Stripe customer id so another account's
+ *  rows under the same Stripe id are never read. Soft-deleted rows are skipped. lastActivityAt is not
+ *  customer_context.last_seen_at, which the nightly sync sets to its own run time. */
 export async function getCustomerActivity(
   db: Db,
   accountId: string,
@@ -424,8 +418,7 @@ export interface ReportArchiveRow {
 
 const REPORTS_ARCHIVE_LIMIT = 24;
 
-/** The narrative archive, most recent report month first. Account-scoped. For an agent, every narrative reads with
- *  Stripe customer ids in place of names. */
+/** For an agent, names are replaced with Stripe customer ids. */
 export async function getReportsArchive(
   db: Db,
   accountId: string,

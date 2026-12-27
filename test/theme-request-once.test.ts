@@ -4,9 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContext, type AuthContext } from "~/lib/auth/context";
 import { resolveThemePreference } from "~/lib/theme";
 
-// The app shell's pages ask for the theme from three loaders (root, layout, page). Under the shell
-// the account is already resolved, so the theme must come from that membership with no session or
-// database read, and one request must work it out once.
+// The app shell's three loaders each ask for the theme: it must come from the resolved membership with
+// no session or database read, worked out once per request.
 
 const harness = vi.hoisted(() => ({ sessionReads: 0 }));
 
@@ -97,12 +96,9 @@ describe("resolveThemeForRequest under the app shell", () => {
 });
 
 describe("resolveThemePreference", () => {
-  it("falls back to the cookie without an account theme, and ignores an empty one", () => {
+  it("falls back to the cookie without an account theme, ignoring an empty one, else answers null", () => {
     expect(resolveThemePreference({ accountTheme: null, cookieTheme: "light" })).toBe("light");
     expect(resolveThemePreference({ accountTheme: "", cookieTheme: "light" })).toBeNull();
-  });
-
-  it("answers null with no account and no cookie, so the page is written dark", () => {
     expect(resolveThemePreference({ accountTheme: null, cookieTheme: null })).toBeNull();
   });
 });

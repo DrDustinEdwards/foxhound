@@ -8,7 +8,7 @@ import { getStripe } from "~/lib/stripe/client";
 import { PLATFORM_CHARGES_ENABLED, PLATFORM_TAX_ENABLED } from "./charges-switch";
 import { INVOICE_DAYS_UNTIL_DUE } from "~/lib/constants";
 
-// Turn a billing_invoices row into a Stripe invoice on Foxhound's OWN account. Only fee lines are charged; adjustment lines never touch Stripe (PRICING.md).
+// Turns a billing_invoices row into a Stripe invoice on Foxhound's own account. Adjustment lines never touch Stripe.
 
 export interface PlatformInvoiceLineInput {
   /** billing_line_items.type */
@@ -42,7 +42,7 @@ export interface PlatformInvoiceResult {
 /** Line-item types charged through Stripe. */
 export const STRIPE_CHARGEABLE_TYPES = new Set(["recovery_fee", "dispute_fee"]);
 
-/** Line items that become Stripe invoice items (chargeable, positive). Pure. */
+/** The lines that become Stripe invoice items. */
 export function chargeableLines(lines: PlatformInvoiceLineInput[]): PlatformInvoiceLineInput[] {
   return lines.filter((l) => STRIPE_CHARGEABLE_TYPES.has(l.type) && l.amountCents > 0);
 }
@@ -86,7 +86,7 @@ export function lineItemIdempotencyKey(
   return `line_item_${row.id}`;
 }
 
-/** A Stripe error as type and code only: its message can repeat the billing email and these strings reach logs. Pure. */
+/** Type and code only: Stripe's message can repeat the billing email, and these strings reach logs. */
 export function stripeErrorSummary(err: unknown): string {
   const e = (err ?? {}) as { type?: unknown; code?: unknown };
   const type = typeof e.type === "string" ? e.type : "error";
@@ -114,7 +114,7 @@ function platformInvoiceDescription(periodStart: Date): string {
 /** Stripe's "Software as a service (SaaS) - business use" product tax code (docs.stripe.com/tax/tax-codes). Texas taxes data processing at 80% of the charge; Stripe Tax applies that share from the code and the registration. */
 export const PLATFORM_TAX_CODE = "txcd_10103001";
 
-/** Whether Stripe Tax can place a customer, read from the customer's expanded `tax.automatic_tax` (docs.stripe.com/tax/invoicing). Stripe looks at shipping, billing address, then the card's billing details, so this does not read `address` itself. Pure. */
+/** Whether Stripe Tax can place a customer, from the expanded `tax.automatic_tax` (docs.stripe.com/tax/invoicing). Stripe also uses shipping and card billing details, so `address` alone is not enough. */
 export function hasTaxLocation(customer: { tax?: { automatic_tax?: string } | null }): boolean {
   const status = customer.tax?.automatic_tax;
   return status === "supported" || status === "not_collecting";
@@ -249,7 +249,7 @@ export async function payPlatformInvoice(
   );
 }
 
-/** Statuses Stripe settled; only the platform webhook moves an invoice out of one. */
+/** Only the platform webhook moves an invoice out of one of these. */
 export const STRIPE_SETTLED_STATUSES = ["paid", "void", "uncollectible"];
 
 export function buildInvoiceStripeRefUpdate(
@@ -280,7 +280,7 @@ export function buildInvoiceStripeRefUpdate(
   ];
 }
 
-/** Key for the credit note bringing ONE fee line's credit up to `creditedTotalCents`; a larger later refund is a new total, so a new note. */
+/** Keyed by the credit total, so a larger later refund gets a new note. */
 export function creditNoteIdempotencyKey(lineItemId: string, creditedTotalCents: number): string {
   return `credit-note:${lineItemId}:${creditedTotalCents}`;
 }

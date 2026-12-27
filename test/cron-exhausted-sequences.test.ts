@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // Exhausted sequences flip to failed_unrecovered, and a late payment on a flipped row must still record the recovery.
 
@@ -42,34 +43,23 @@ interface StepSpec {
 }
 
 async function seed(opts: { payments?: { id: string; invoiceId: string; steps: StepSpec[] }[] }) {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
 
-  await db
-    .insert(schema.accounts)
-    .values({ id: ACCOUNT_ID, name: "Tick Co", createdAt: DETECTED_AT });
-  await db.insert(schema.stripeConnections).values({
+  addAccount(sqlite, { id: ACCOUNT_ID });
+  addConnection(sqlite, {
     id: CONNECTION_ID,
     accountId: ACCOUNT_ID,
     stripeUserId: "acct_connected_1",
-    stripeAccessToken: "encrypted:token",
-    isPrimary: true,
-    createdAt: DETECTED_AT,
   });
 
   for (const p of opts.payments ?? []) {
-    await db.insert(schema.failedPayments).values({
+    addFailedPayment(sqlite, {
       id: p.id,
       accountId: ACCOUNT_ID,
       stripeConnectionId: CONNECTION_ID,
-      stripeEventId: `evt_intake_${p.id}`,
       stripeInvoiceId: p.invoiceId,
-      stripeCustomerId: "cus_1",
-      customerEmail: "payer@example.com",
       amountCents: 10_000,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "active",
       detectedAt: DETECTED_AT,
     });
     for (const s of p.steps) {
@@ -117,7 +107,7 @@ describe("the flip itself", () => {
     const later = new Date(NOW.getTime() + 5 * 60 * 1000);
     expect((await flipExhaustedSequences({} as Env, later)).length).toBe(0);
     const [afterSecond] = await db.select().from(schema.failedPayments);
-    expect(afterSecond.resolvedAt).toEqual(NOW); // not overwritten
+    expect(afterSecond.resolvedAt).toEqual(NOW);
   });
 
   it("a sweep failure is reported without being counted as a step failure", async () => {

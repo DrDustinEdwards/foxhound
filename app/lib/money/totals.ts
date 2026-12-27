@@ -1,5 +1,4 @@
-// The one money-total path: sum per currency, never across currencies, or yen is added to dollars under the first
-// row's label. Client-safe: no server imports.
+// Totals are per currency, never across, or yen is added to dollars. Client-safe.
 
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
@@ -16,8 +15,7 @@ export function groupSumByCurrency(rows: readonly CurrencyAmount[]): CurrencyAmo
   return [...totals.entries()].map(([currency, cents]) => ({ currency, cents }));
 }
 
-/** Per-currency totals side by side, each in its own currency, never added together; a zero line is left out. With
- *  nothing left it is `none`, else zero in `currency` (or the first row's). */
+/** A zero line is left out; with nothing left it is `none`, else zero in `currency` (or the first row's). */
 export function formatAmounts(
   rows: readonly CurrencyAmount[],
   options: { currency?: string; none?: string; short?: boolean } = {},
@@ -29,24 +27,24 @@ export function formatAmounts(
   return shown.map((r) => format(r.cents, r.currency)).join(" · ");
 }
 
-/** Per-currency totals ordered by currency code (as /intelligence does), so a figure's lines do not move with Stripe's row order. */
+/** So a figure's lines do not move with Stripe's row order. */
 export function byCurrencyCode(a: { currency: string }, b: { currency: string }): number {
   return a.currency.localeCompare(b.currency);
 }
 
-/** Totals per currency in currency-code order, a zero total left out. Empty when there is no money at all. */
+/** Currency-code order, zero totals left out. */
 export function nonZeroTotals(rows: readonly CurrencyAmount[]): CurrencyAmount[] {
   return groupSumByCurrency(rows)
     .filter((t) => t.cents !== 0)
     .sort(byCurrencyCode);
 }
 
-/** The currency an account's own money is in: accounts.currency, then USD for an account that never recorded one. */
+/** accounts.currency, then USD. */
 export function accountCurrencyOf(stored: string | null | undefined): string {
   return (stored ?? "usd").toLowerCase();
 }
 
-/** A currency's own sign for an amount box ("$", "¥", "€"); a code Intl refuses reads as itself, as formatMoney prints it. */
+/** A code Intl refuses reads as itself. */
 export function currencySign(currency: string): string {
   const code = currency.toUpperCase();
   try {

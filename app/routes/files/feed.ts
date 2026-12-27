@@ -8,8 +8,6 @@ import { SUPPORT_EMAIL } from "~/lib/constants";
 
 import type { Route } from "./+types/feed";
 
-// Every URL is built from siteUrl(env). The canonical feed path is /feed.rss. The XML is Prelum's rssDocument.
-
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const url = siteUrl(env);
@@ -17,7 +15,8 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   const posts = await getAllPublishedPosts(db);
 
-  // lastBuildDate is "the last time the content of the channel changed" (RSS 2.0): when a post last published, never this request's time. Posts come newest first, so the first with a date is the newest.
+  // lastBuildDate is when a post last published, never this request's time. Posts come newest first.
+
   const newestPublishedAt = posts.find((post) => post.publishedAt)?.publishedAt;
 
   const rss = rssDocument({

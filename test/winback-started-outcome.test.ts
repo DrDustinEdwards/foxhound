@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // Creating a win-back sequence records one winback_sequence_started outcome, never a billing row.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  moneyWrites: 0,
   /** Runs just before a batch commits: what a concurrent write landed in between. */
   beforeCommit: null as null | (() => void),
 }));
@@ -18,19 +18,15 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (_env: Env, write: { build: (db: unknown) => unknown[] }) => {
-    harness.moneyWrites += 1;
-    harness.beforeCommit?.();
-    const batch = write.build(harness.db);
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(batch);
-      return { applied: true };
-    } catch {
-      return { applied: false };
-    }
-  },
-}));
+vi.mock("~/lib/money/execute", async () => {
+  const commit = (await import("./helpers/inmemory-db")).moneyWriteOn(() => harness.db);
+  return {
+    executeMoneyWrite: (...args: Parameters<typeof commit>) => {
+      harness.beforeCommit?.();
+      return commit(...args);
+    },
+  };
+});
 
 vi.mock("~/lib/stripe/encryption", () => ({
   decryptToken: async (_e: unknown, c: string) => `plain:${c}`,
@@ -55,16 +51,9 @@ let db: ReturnType<typeof createInMemoryDb>["db"];
 beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
-  harness.moneyWrites = 0;
   harness.beforeCommit = null;
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES ('c1', ?, 'acct_stripe', 1, 'cipher', 1000, 1000)",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT });
+  addConnection(sqlite, { id: "c1", accountId: ACCOUNT, stripeUserId: "acct_stripe" });
 });
 
 function deletedEvent(id = "evt_1", subscriptionId = "sub_1") {
@@ -92,6 +81,7 @@ describe("a started sequence records exactly one started outcome", () => {
 
     expect(result).toEqual({ status: "applied" });
     expect(sqlite.prepare("SELECT id FROM win_back_sequences").all()).toHaveLength(1);
+    expect(sqlite.prepare("SELECT id FROM win_back_steps").all()).toHaveLength(3);
 
     const rows = outcomeRows();
     expect(rows).toHaveLength(1);

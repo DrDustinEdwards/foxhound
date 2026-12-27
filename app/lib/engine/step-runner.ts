@@ -14,11 +14,9 @@ import {
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
 
-// Step-run deciders: given a step's side-effect outcome, decide the recovery_steps patch and whether a recovery
-// must be recorded. executeRetryStep and executeEmailStep wrap these with the live Stripe and email calls and
-// persistence, and both post to Slack through notifySlack.
+// Pure step deciders, plus the claim-on-write update and Slack post that both executors share.
 
-/** Claim-on-write: the update lands only while the step has not executed, so no second caller can redo it. Plain db, not the money DO. */
+/** Lands only while the step has not executed, so no second caller can redo it. */
 export function updateUnexecutedStep(
   db: Db,
   stepId: string,
@@ -59,7 +57,7 @@ export interface RetryStepDecision {
   recovered: boolean;
 }
 
-/** Decide a retry step's outcome. A failed retry is not rescheduled with backoff; it resolves the step and the sequence moves on. */
+/** A failed retry is not rescheduled; it resolves the step and the sequence moves on. */
 export function decideRetryStep(attempt: RetryAttempt, now: Date): RetryStepDecision {
   const retryResult: RetryResult = attempt.threw
     ? classifyRetryError(attempt.error)
@@ -78,8 +76,7 @@ export interface SendAttempt {
   error?: string;
 }
 
-/** Decide the patch after an email send attempt: success marks the step sent; a transient failure runs the
- *  backoff (up to SEND_MAX_ATTEMPTS, then terminal email_failed); a permanent failure is terminal. */
+/** A transient failure backs off up to SEND_MAX_ATTEMPTS, then is terminal email_failed. */
 export function decideEmailStep(
   step: { attemptCount: number },
   attempt: SendAttempt,
@@ -100,8 +97,7 @@ export function decideEmailStep(
     : afterTransientFailure(step.attemptCount, error, now);
 }
 
-/** Post a step's Slack event. The gate runs first (demo account, toggle off, no webhook), so the customer is read
- *  only for an account that will receive a post. Never throws. */
+/** The gate runs first, so the customer is read only for an account that will receive a post. Never throws. */
 export async function notifySlack(
   env: Env,
   ctx: { accountId: string; failedPaymentId: string; amountCents: number; currency: string },

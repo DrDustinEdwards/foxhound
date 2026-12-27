@@ -36,21 +36,19 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 export const meta = noindexMeta("Team - Foxhound");
 
-// This page is scoped to ONE account, the active one: invites add a member to the account the caller is currently looking at. Member removal DELETES the row (there is no removal status). The confirm is inline and two-step, the settings section's house pattern; the confirming id rides the URL rather than useState so the form post carries it, as the Stripe disconnect does. Role change is not built.
+// Scoped to the ACTIVE account. Member removal DELETES the row. The confirming id rides the URL so it works without script.
 export async function loader({ context }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
   const { membership } = auth;
   const members = await listAccountMembers(db, accountId);
   const owner = isOwner(membership);
-  // No account name: the heading is "Team" alone, and the header's business tile already names the account this page is scoped to.
   return {
     isOwner: owner,
-    // THE THREE REFUSALS, RESOLVED HERE rather than in the render: owners only, never yourself, never another owner. It is a plain boolean on purpose: deciding it in the component would mean importing `isOwner`, and `~/lib/auth` is a server module the build refuses in client code. The server enforces all three again inside removeMember; this only decides what to draw.
-    // OWNER FIRST; everyone else keeps the order they were added (listAccountMembers' order). Array sort is stable.
+    // `removable` is a plain boolean because `~/lib/auth` is a server module; removeMember enforces the same rules again.
     members: members
       .map((m) => ({
         ...m,
-        // Your own row names you from the session when your user row has no name or email: the demo's member has no user row (guards.ts names the demo session from its business), so its row would be blank.
+        // Your own row names you from the session: the demo's member has no user row.
         ...(m.userId === auth.userId
           ? { userName: m.userName || auth.userName, userEmail: m.userEmail || auth.email }
           : {}),
@@ -69,10 +67,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   } = accountScope(context);
 
   const form = await readForm(request, BODY_MAX_BYTES);
-  // No `_action` is an invite, so a plain post keeps working.
+  // No `_action` is an invite.
   const intent = String(form.get("_action") ?? "invite") === "remove" ? "remove" : "invite";
 
-  // Every result says which form it answers (`action`), and a remove result names its row (`memberId`), so each form reads only its own result.
+  // Each form reads only its own result: `action` names the form, `memberId` the row.
   if (intent === "remove") {
     const memberId = String(form.get("memberId") ?? "").trim() || null;
     const refuse = (error: string, status: number) =>
@@ -81,13 +79,12 @@ export async function action({ request, context }: Route.ActionArgs) {
         { status },
       );
 
-    // The actor's role, checked on the server before anything else.
+    // The role is checked on the server first.
     if (!isOwner(membership)) {
       return refuse("Only the account owner can remove members.", 403);
     }
     if (!memberId) return refuse("Select a member to remove.", 400);
-    // Scoped to the ACTIVE account inside removeMember, so a member id from
-    // another account is refused exactly like one that does not exist.
+    // Scoped to the ACTIVE account inside removeMember.
     const result = await removeMember(db, membership.accountId, memberId);
     if (!result.ok) {
       return refuse(
@@ -116,16 +113,13 @@ export async function action({ request, context }: Route.ActionArgs) {
     return refuse("Only the account owner can invite teammates.", 403);
   }
 
-  // REFUSALS, in order and before anything is written: the IP rate limit (429), a malformed address (400), and a pending or active membership (409). The limit is the shared limiter at the RATE_LIMIT_INVITE numbers (5 per hour) on `invite:{ip}`, failing open like every other caller, and is spent on every invite attempt.
+  // Refusals come before anything is written. The IP limit fails open and is spent on every attempt.
   if (!(await isIpWithinRateLimit(env, request, "invite", RATE_LIMIT_INVITE))) {
     return refuse("Too many requests. Try again later.", 429);
   }
   const email = String(form.get("email") ?? "").trim();
   if (!email) return refuse("Enter an email address to invite.", 400);
-  // One address: no whitespace or control characters (so no line break and no
-  // second address after a space), no comma, semicolon or angle brackets, and
-  // a dot in the domain. The address becomes the To of the invite email, so
-  // the reply-to field's server check is the right one, reused as is.
+  // The address becomes the To of the invite email, so the reply-to server check (no line breaks, no second address) is reused.
   if (!isValidReplyToEmail(email)) return refuse("Invalid email address", 400);
   if (await hasOpenInviteForEmail(db, membership.accountId, email)) {
     return refuse("This email already has a pending or active membership", 409);
@@ -134,7 +128,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { token, memberId } = await createInvite(db, membership.accountId, email);
   const url = new URL(request.url);
   const inviteUrl = `${url.origin}/invite/${token}`;
-  // The invitee is emailed here, after the pending row is written. The link stays on the page as well, and when the email did not go the page says so rather than reporting success.
+  // When the email did not go, the page says so; the link is shown either way.
   const sent = await sendTeamInviteEmail(env, {
     accountId: membership.accountId,
     to: email,
@@ -156,7 +150,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   });
 }
 
-/** The row's name: full name, else email, else the invited address. `||` so an empty name falls through. */
+/** `||` so an empty name falls through. */
 function displayName(m: {
   userId: string | null;
   userName: string | null;
@@ -166,22 +160,18 @@ function displayName(m: {
   return (m.userId ? m.userName || m.userEmail : null) || m.invitedEmail || "";
 }
 
-// The team page, top to bottom: the phone-only Settings link, the page head "Team" with its line, then ONE card: the member rows, owner first, a rule between them, and for an owner the invite form under a rule, its input and button on one row and the result line under them. No column of its own: the settings layout gives the 800px column and padding (app/layouts/settings.tsx).
-// The heading is composed on the five sizes (Capsomer's page head computes 22px, off them). The row buttons are Capsomer's sm size (13px, text-label), because xs computes 12px, also off them.
-// The card is Capsomer's panel through its HTML contract, body only, because the React Panel always draws a header band. The member list is composed inside it: Capsomer's row list is for rows that open a detail, and these open nothing. The amber comes from the app shell's family wrapper.
-// The role pill says "Owner" or "Member", never the raw database value. The success line keeps Foxhound's share link beside the invite email, and when the email did not go an alert says so.
+// The card is Capsomer's panel by its HTML contract because the React Panel always draws a header band.
 export default function Team({ loaderData, actionData }: Route.ComponentProps) {
   const confirmForm = useDemoConfirmForm();
   const navigation = useNavigation();
-  // Pending belongs to the form that was sent: a remove marks its row, an invite the invite button.
+  // Pending belongs to the form that was sent.
   const pending = pendingState(navigation.state === "idle" ? undefined : navigation.formData);
   const confirmingId = useSearchParams()[0].get("confirm");
 
-  // Results belong to the form they answer.
   const removeResult = actionData?.action === "remove" ? actionData : null;
   const inviteResult = actionData?.action === "invite" ? actionData : null;
 
-  // Clear the field only after an invite that worked; a remove result or a refused invite leaves a half-typed address alone.
+  // Only a successful invite clears the field.
   const inviteForm = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (shouldClearInvite(actionData)) inviteForm.current?.reset();
@@ -196,12 +186,7 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
               Member removed.
             </p>
           ) : null}
-          {/* Each row wraps the same way at any width: the name first,
-              breaking a long address anywhere rather than overflowing, then
-              the action and pills together, pushed right by ml-auto so a
-              wrapped line lines up with the rows that fit. A confirming row
-              puts the question and its two buttons before the pills, and
-              wraps them under the name when the card is too narrow. */}
+          {/* The name breaks anywhere rather than overflowing; actions and pills wrap together, pushed right. */}
           <ul className="fh-team-list" aria-label="Members">
             {loaderData.members.map((m) => {
               const name = displayName(m);
@@ -209,7 +194,7 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
               return (
                 <li key={m.id} className="fh-team-member">
                   <span className="fh-team-name fh-small fh-text">{name}</span>
-                  {/* `removable` is resolved in the loader and enforced again by the server. The two steps work without script: the first is a link to ?confirm=<id>. */}
+                  {/* Works without script: the first step is a link to ?confirm=<id>. */}
                   <span className="fh-team-actions">
                     {m.removable ? (
                       <InlineConfirm
@@ -232,7 +217,7 @@ export default function Team({ loaderData, actionData }: Route.ComponentProps) {
                     <Pill variant={m.isOwnerRole ? "default" : "secondary"}>
                       {m.isOwnerRole ? "Owner" : "Member"}
                     </Pill>
-                    {/* A pill only when pending, never "active" beside every member. */}
+                    {/* A pill only when pending. */}
                     {m.status === "active" ? null : <Pill variant="secondary">Pending</Pill>}
                   </span>
                 </li>

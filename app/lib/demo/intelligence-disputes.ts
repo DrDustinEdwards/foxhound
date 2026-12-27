@@ -2,14 +2,11 @@ import type { DisputeInsert } from "./disputes-seed";
 import { seededInt, type TrajectoryPoint } from "./customer-base";
 import { DAY_MS } from "~/lib/constants";
 
-// Dispute-only customers (net-new: a demo business's disputes mostly belong to
-// customers not otherwise in its 200-customer base. A disputed customer who IS
-// in the base, Teamflow's Harborline Group, just gets its dispute_signals
-// merged in.)
+// Customers who appear only as dispute counterparties. One already in the base (Harborline Group) just gets its
+// dispute_signals merged.
 
 /**
- * The plan a net-new dispute-only customer is on, read off the disputed charge.
- * Teamflow's rule by default; Bolt Analytics sells Pro only.
+ * Read off the disputed charge. Teamflow's rule by default; Bolt Analytics sells Pro only.
  */
 export interface DisputeOnlyPlan {
   tier: string;

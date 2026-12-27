@@ -26,10 +26,10 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 const HEADING_ID = "admin-users-heading";
-// A link in a table cell is given a 24 px target (WCAG 2.2, 2.5.8).
+// A 24 px target (WCAG 2.2, 2.5.8).
 const LINK = "fh-row-link";
 
-// One person per row; a person may belong to several accounts, so every account shows, pending invites marked.
+// A person may belong to several accounts, so every account shows, pending invites marked.
 export default function AdminUsers({ loaderData }: Route.ComponentProps) {
   const { users } = loaderData;
   const pending = usePagePending("/admin/users");

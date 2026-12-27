@@ -14,19 +14,14 @@ import {
 
 describe("resolveAttribution", () => {
   it("every attribution kind is CONSCIOUSLY classified billable or free", () => {
-    // The two sets partition ATTRIBUTION_KINDS, so a new kind cannot ship unclassified.
+    // Equal as sorted lists: every kind is in exactly one of the two sets.
     const FREE_ATTRIBUTION_KINDS = ["stripe_baseline", MANUAL_ATTRIBUTION_KIND];
     expect([...BILLABLE_ATTRIBUTION_KINDS, ...FREE_ATTRIBUTION_KINDS].sort()).toEqual(
       [...ATTRIBUTION_KINDS].sort(),
     );
-    // Disjoint, so a kind cannot be quietly counted as both.
-    for (const kind of FREE_ATTRIBUTION_KINDS) {
-      expect([...BILLABLE_ATTRIBUTION_KINDS]).not.toContain(kind);
-    }
   });
 });
 
-// The recovery instant the signals are resolved against, inside the engagement window.
 const RECOVERED_AT = new Date("2026-07-05T00:00:00.000Z");
 
 describe("findAttributionSignals (webhooks/process.ts's read of recovery_steps)", () => {
@@ -85,7 +80,6 @@ describe("findAttributionSignals (webhooks/process.ts's read of recovery_steps)"
 
   it("an incomplete card_update step (no result yet) is not a signal", () => {
     const steps = [step({ id: "step_1", stepType: "card_update", result: null })];
-    expect(findAttributionSignals(steps, RECOVERED_AT).cardUpdateRef).toBeNull();
     expect(resolveAttribution(findAttributionSignals(steps, RECOVERED_AT))).toEqual({
       kind: "stripe_baseline",
       ref: null,

@@ -64,7 +64,7 @@ export function loader({ context }: Route.LoaderArgs) {
 
 const icon = (d: string) => <Icon d={d} className="cap-admin-icon" />;
 
-// The admin's pages, grouped as the menu shows them. The shell marks the current one from the address (the longest href winning). The phone's tab bar takes the first five; the header's menu button opens the full list.
+// Grouped as the menu shows them. The phone's tab bar takes the first five.
 const ENTRIES: AdminEntry[] = [
   {
     id: "overview",
@@ -155,7 +155,7 @@ const STRIP_APPS: AdminApp[] = FAMILY_APPS.map(({ id, label, href, logo }) => ({
   current: id === "foxhound",
 }));
 
-// Capsomer's tokens are keyed on data-cap-theme. It follows the site's own theme, which the root loader already resolved for <html data-theme>, so the server render has the right palette and nothing flashes; with no choice it is left off and the tokens follow the system. The header's theme button sets <html data-theme>, saves the choice to the fh_theme cookie (themeMemory) and announces a "cap-theme" event; this keeps the admin's palette in step.
+// Capsomer's tokens are keyed on data-cap-theme: it follows the site's theme from the root loader (no flash; off with no choice, so the system decides). The header's theme button announces "cap-theme", which keeps the admin's palette in step.
 function useAdminTheme(): { served: Theme | null; showing: Theme | null } {
   const rootData = useRouteLoaderData<typeof rootLoader>("root");
   const initial = rootData?.theme ?? null;
@@ -180,7 +180,7 @@ export default function AdminShellLayout({ loaderData }: Route.ComponentProps) {
   const page = adminPageName(matches) ?? "Foxhound admin";
   const { email } = loaderData;
 
-  // Capsomer's owner variant: the strip of the family's apps (STRIP_APPS), then the grouped menu. The header is the family letterhead: the mark and names, the theme button and the avatar menu last. No Search or Inbox: the Foxhound admin has neither, and a control that does nothing is worse than none.
+  // The header is the family letterhead. No Search or Inbox: the admin has neither.
   return (
     <div data-cap-theme={theme ?? undefined} data-family="amber" className="fh-admin">
       <AdminShell
@@ -213,9 +213,7 @@ export default function AdminShellLayout({ loaderData }: Route.ComponentProps) {
           accessLogout: true,
         }}
       >
-        {/* The one page frame (Capsomer's .cap-admin-page): every admin page
-            starts at the same left edge with the same width and padding. No
-            page sets its own column. */}
+        {/* The one page frame: no admin page sets its own column. */}
         <div className="cap-admin-page">
           <Outlet />
         </div>

@@ -1,26 +1,23 @@
 import type Stripe from "stripe";
 
-// Where a customer whose one-time Checkout or Payment Link payment failed goes to pay it, on the merchant's own
-// Stripe account (failed_payments.kind "checkout"; failed_payments.stripe_invoice_id holds the PaymentIntent id).
-// Foxhound charges nothing here: the customer pays on Stripe's page or the merchant's, and Stripe's own
+// Where a customer whose one-time Checkout or Payment Link payment failed goes to pay, on the merchant's own Stripe
+// account (failed_payments.stripe_invoice_id holds the PaymentIntent id). Foxhound charges nothing:
 // payment_intent.succeeded records the recovery.
 
 export type CheckoutDestination =
-  /** Nothing to do: the PaymentIntent has succeeded or its session is complete. */
+  /** The PaymentIntent succeeded or its session is complete. */
   | { kind: "paid" }
-  /** Send the customer to `url`; `via` says which of the four ways was open. `total` is what the session asks for
-   *  now, when Stripe gives it. */
+  /** `total` is what the session asks for now, when Stripe gives it. */
   | {
       kind: "redirect";
       url: string;
       via: "session" | "recovery" | "payment_link" | "cancel_url";
       total?: { amountCents: number; currency: string };
     }
-  /** No way back to a payment from here: the page says to contact the merchant. */
+  /** The page says to contact the merchant. */
   | { kind: "unavailable" };
 
-/** A URL the customer may be sent to: https only, so a merchant's cancel_url cannot make this page redirect to a
- *  script or a plain-text page. */
+/** https only, so a merchant's cancel_url cannot redirect to a script or a plain-text page. */
 function httpsUrl(value: string | null | undefined): URL | null {
   if (!value) return null;
   try {
@@ -32,8 +29,7 @@ function httpsUrl(value: string | null | undefined): URL | null {
 }
 
 /**
- * The Payment Link's own page, with the customer's email prefilled when it is known (`prefilled_email`, which the
- * customer can still edit; docs.stripe.com/payment-links/customize, "Customize checkout with URL parameters").
+ * With the email prefilled when known (`prefilled_email`; docs.stripe.com/payment-links/customize).
  * Null when the link is gone or deactivated, which Stripe answers with an expiry page.
  */
 async function paymentLinkUrl(
@@ -50,11 +46,9 @@ async function paymentLinkUrl(
 }
 
 /**
- * Resolve where to send the customer, in this order: the same open session (same PaymentIntent), the session's
- * recovery URL while it has not expired, the Payment Link it came from, the merchant's cancel_url, else nothing.
- * A succeeded PaymentIntent or a complete session is "paid" before any of them.
- *
- * `now` is epoch milliseconds. Stripe errors propagate; the caller shows its own message and never logs them.
+ * In order: the open session, its unexpired recovery URL, its Payment Link, the merchant's cancel_url, else nothing.
+ * A succeeded PaymentIntent or complete session is "paid" first. `now` is epoch ms. Stripe errors propagate; never log
+ * them.
  */
 export async function resolveCheckoutDestination(input: {
   /** The connected account's client (reachConnection). */

@@ -43,8 +43,7 @@ export default function ExpiringCards({ loaderData }: Route.ComponentProps) {
           </thead>
           <tbody>
             {alerts.map((alert) => {
-              // A trial with nothing to charge: its month and year are the
-              // trial end, so the row says so rather than naming a card.
+              // With nothing to charge, month and year are the trial end.
               const noPaymentMethod = alert.reason === "no_payment_method";
               const expired = isCardExpired(alert.expiresYear, alert.expiresMonth, now);
               const expiringSoon = isCardExpiringSoon(alert.expiresYear, alert.expiresMonth, now);

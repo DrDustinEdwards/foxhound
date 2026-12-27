@@ -9,17 +9,12 @@ interface DisputeRecoveryEmail {
   id: string;
   label: string;
   executedAt: Date;
-  /**
-   * Opens counted by Foxhound's engagement recorder; null when never counted.
-   */
+  /** Null when never counted. */
   openedCount: number | null;
 }
 
 export interface DisputeFindings {
-  /**
-   * Lifetime won and lost disputes for this customer; null when both are zero
-   * or the customer has no Intelligence row.
-   */
+  /** Null when both are zero or there is no Intelligence row. */
   disputeHistory: { won: number; lost: number } | null;
   /** The customer's most recent fraud-class decline, or null when none. */
   fraudDecline: { code: string | null } | null;

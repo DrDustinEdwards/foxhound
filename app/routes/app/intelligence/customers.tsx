@@ -16,7 +16,7 @@ import "capsomer/pagination.css";
 import "capsomer/select.css";
 import "capsomer/status.css";
 import "capsomer/table.css";
-// Capsomer's tokens and the amber family, which the components above read. The shell loads the same file through its header; importing it here keeps the page whole under any layout.
+// Capsomer's tokens, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import { accountScope } from "~/lib/auth/context";
@@ -43,7 +43,7 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/customers";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /intelligence/customers: the head (the account's name, the count line, the lead), then the table or a "No customer data yet" card, then the pager, in a 1280px column. No Foxhound class sits on a Capsomer element: where the page needs mono figures, a label size or spacing, the class goes on an element of the page's own inside or around the Capsomer part. The filter bar is an approved addition; the recommended-action chip after the name reads the action the nightly scoring stores.
+// /intelligence/customers. No Foxhound class sits on a Capsomer element: page classes go on elements of its own around or inside the part. The filter bar is an approved addition.
 
 export const meta = noindexMeta("Customers - Foxhound");
 
@@ -82,10 +82,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   );
 
   return {
-    // Only what the page shows reaches the browser: no email, and the two
-    // signals as booleans rather than their JSON (recovery ids, dispute
-    // counts). The shared query keeps both for its other caller (the MCP
-    // tool, which masks them).
+    // Only what the page shows reaches the browser: no email, and the two signals as booleans, not their JSON. The query's other caller (the MCP tool) keeps both and masks them.
     result: {
       ...result,
       customers: result.customers.map((c) => ({
@@ -108,10 +105,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     },
     tiers,
     filters: { search: search ?? "", tier: tier ?? "", healthBand: healthBand ?? "", sort },
-    // Already resolved on every authenticated request, so the H1 costs no
-    // extra query (app/lib/auth/account.ts Membership).
+    // Already resolved per request, so the H1 costs no query.
     accountName: auth.membership.accountName,
-    // In the demo, the other demo business, for the footer pointing at the switcher.
+    // The other demo business, for the footer pointing at the switcher.
     otherDemoName: auth.isDemo
       ? (DEMO_BUSINESSES.find((b) => b.accountId !== accountId)?.name ?? null)
       : null,
@@ -119,7 +115,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 }
 
-/** Every current filter, defaults left out, so paging never drops one. */
+/** Defaults left out; paging never drops a filter. */
 function customersHref(filters: Filters, page: number): string {
   return pageHref(
     "/intelligence/customers",
@@ -135,8 +131,7 @@ function customersHref(filters: Filters, page: number): string {
 
 type Filters = { search: string; tier: string; healthBand: string; sort: CustomerDirectorySort };
 
-/** True when any filter narrows the list, so an empty list means "nothing
- *  matched" rather than "nothing yet". The sort narrows nothing. */
+/** An empty list then means "nothing matched", not "nothing yet". The sort narrows nothing. */
 function isFiltered(filters: Filters): boolean {
   return Boolean(filters.search || filters.tier || filters.healthBand);
 }
@@ -145,10 +140,9 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
   const { result, tiers, filters, accountName, otherDemoName, nowMs } = loaderData;
   const now = new Date(nowMs);
   const filtered = isFiltered(filters);
-  // The empty card stands in for the table only when the account has no customers at all. Under a filter the bar stays, so the filter can be changed, and the table's place says nothing matched.
+  // The empty card replaces the table only when the account has no customers at all; under a filter the bar stays.
   const noData = result.totalCount === 0 && !filtered;
 
-  // The H1 is `{accountName} customers`; with no name the heading is "Customers" (not "Customers customers").
   const heading = accountName ? `${accountName} Customers` : "Customers";
 
   return (
@@ -211,9 +205,7 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
                             <span className="fh-line fh-mono fh-tiny fh-quiet">
                               {c.stripeCustomerId}
                             </span>
-                            {/* A planned change or cancellation from the
-                                  customer's Stripe subscription schedule or
-                                  cancel_at, under the id. */}
+                            {/* From the Stripe subscription schedule or cancel_at. */}
                             {c.scheduled ? (
                               <span className="fh-line fh-tiny fh-regular fh-soft">
                                 {c.scheduled}
@@ -221,9 +213,7 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
                             ) : null}
                           </th>
                           <td data-label="Plan">
-                            {/* Capsomer's pill markup rather than its Pill
-                                  component, which adds a status glyph to any
-                                  toned pill; a plan is not a status. */}
+                            {/* Pill markup, not Pill, which adds a status glyph; a plan is not a status. */}
                             <span className="cap-pill" data-tone={pill.tone} data-variant="outline">
                               {pill.label}
                             </span>
@@ -292,14 +282,12 @@ export default function IntelligenceCustomersPage({ loaderData }: Route.Componen
   );
 }
 
-/** The filter bar: Capsomer's filter bar on its field labels, input and native selects, in a body-only panel. A GET form, so it works with no script. */
+/** A GET form, so it works with no script. */
 function CustomerFilters({ filters, tiers }: { filters: Filters; tiers: string[] }) {
   return (
     <div className="cap-panel">
       <div className="cap-panel-body">
-        {/* The bar's layout and its text at the label size (RULES 5.2) on a
-            wrapper of the page's own: Capsomer's field label has no size of its
-            own, and its base.css is not loaded in the app. */}
+        {/* The label size goes on a wrapper: Capsomer's field label sets none, and its base.css is not loaded. */}
         <div className="fh-small">
           <FilterBar
             label="Filter customers"
@@ -348,7 +336,8 @@ function CustomerFilters({ filters, tiers }: { filters: Filters; tiers: string[]
   );
 }
 
-/** One native select of the bar, its name the query parameter it filters on. */
+/** Its name is the query parameter it filters on. */
+
 function FilterSelect({
   id,
   label,

@@ -1,5 +1,4 @@
-// Pure: no env, no database, no clock, built on Capsomer's blocks. Its link is a digest token:
-// following it switches off this account's digest and suppresses no address.
+// Its link is a digest token: it switches off this account's digest and suppresses no address.
 
 import { formatDate } from "capsomer/behavior/time";
 import { plural } from "@drdustinedwards/site-helpers/text";
@@ -15,7 +14,7 @@ export const DIGEST_TEMPLATE = "weekly_digest";
 export interface DigestNumbers {
   totalFailed: number;
   totalRecovered: number;
-  /** Per currency: a merchant paid in two currencies sees both. */
+  /** Per currency. */
   recoveredRevenue: CurrencyAmount[];
   atRiskRevenue: CurrencyAmount[];
   activeCount: number;
@@ -24,7 +23,7 @@ export interface DigestNumbers {
   expiringCardCount: number;
   openDisputeCount: number;
   openDisputeAmounts: CurrencyAmount[];
-  /** The account's currency: an empty total reads as zero in it, and a high-risk customer's MRR is in it. */
+  /** An empty total reads as zero in it; a high-risk customer's MRR is in it. */
   currency: string;
 }
 
@@ -32,11 +31,10 @@ export interface DigestInput extends DigestNumbers {
   senderName: string | null;
   disputesActive: boolean;
   highRiskCustomers: { name: string; mrrCents: number | null; currency: string | null }[];
-  /** Customers the nightly scoring flagged for personal outreach. */
+  /** Flagged by the nightly scoring. */
   personalOutreachCount: number;
-  /** The digest's own clock, so the header line and subject agree. */
+  /** So the header line and subject agree. */
   now: Date;
-  /** The app's origin. Passed in so this module stays free of env. */
   baseUrl: string;
 }
 
@@ -128,7 +126,6 @@ function buildDigestBlocks(input: DigestInput): Block[] {
   ];
 }
 
-/** Everything the digest says and carries, from its numbers. */
 export function digestContent(input: DigestInput): {
   fromName: string;
   subject: string;

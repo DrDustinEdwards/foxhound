@@ -18,8 +18,7 @@ export interface DisputeSubscription {
 }
 
 /**
- * What Stripe says about the disputed charge and its customer. Every field is
- * null (or zero) when Stripe could not be read, so intake never waits on it.
+ * Every field is null (or zero) when Stripe could not be read, so intake never waits on it.
  */
 export interface DisputeContext {
   customerId: string | null;
@@ -82,7 +81,7 @@ export function calculateTriage(
   { amountCents, currency, reason }: { amountCents: number; currency: string; reason: string },
   shipsPhysical: boolean,
 ): TriageResult {
-  // Ahead of every other rule: no reason for a dispute makes a small one worth more than answering it costs.
+  // Ahead of every other rule.
   if (amountCents < SMALL_DISPUTE_MINOR_UNITS) {
     return {
       recommendation: "accept",
@@ -233,7 +232,7 @@ export function radarWords(score: number | null, level: string | null): string |
 }
 
 /**
- * The prior-charge and subscription columns are JSON; read them defensively.
+ * JSON columns, read defensively.
  */
 export function readPriorCharges(raw: unknown): PriorCharge[] {
   if (!Array.isArray(raw)) return [];

@@ -18,10 +18,9 @@ import type {
 } from "./signals";
 import type { ScheduledChange } from "./subscription-terms";
 
-// The sync's D1 side: Foxhound's own history read once per run, and the customer_context upsert (see sync.server.ts).
+// The sync's D1 side: Foxhound's history read once per run, and the customer_context upsert.
 
-/** Foxhound's own recovery/dispute/engagement history, read once per run and grouped by stripeCustomerId
- *  in memory (avoids an N+1 query per customer). */
+/** Grouped by stripeCustomerId in memory, avoiding a query per customer. */
 export async function fetchFoxhoundHistoryByCustomer(db: Db, accountId: string) {
   const [recoveryRows, disputeRows, engagementRows] = await Promise.all([
     db
@@ -108,9 +107,8 @@ export function buildCustomerContextUpsert(
     scheduledChangeAt: input.scheduledChange ? new Date(input.scheduledChange.atMs) : null,
     updatedAt: input.now,
   };
-  // onConflictDoUpdate's `set` omits healthScore / healthFactors / aiAssessment / aiAssessmentGeneratedAt /
-  // aiRecommendedActions / currentPlanTier so a re-run never clobbers what the AI half wrote; currency and
-  // ltvCents are omitted because nothing sources them (see signals.ts buildCustomerContextFields).
+  // `set` omits the score and ai* columns and currentPlanTier so a re-run never clobbers the AI half; currency
+  // and ltvCents have no source.
   return db
     .insert(customerContext)
     .values({

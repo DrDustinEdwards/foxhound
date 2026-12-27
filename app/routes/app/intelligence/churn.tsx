@@ -23,7 +23,7 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/churn";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /intelligence/churn: the head, the churn-rate chart (Enarratio), the three band cards (each with how often its graded predictions churned), then the high-risk customers table; or, when nobody is scored yet, a "being calculated" card in place of the bands and table. Band cutoffs are Foxhound's engine (40/70), derived from the constants below.
+// /intelligence/churn. Band cutoffs are Foxhound's engine, derived from the constants below.
 
 export const meta = noindexMeta("Churn Risk - Foxhound");
 
@@ -35,8 +35,7 @@ const BAND_LABEL: Record<HealthScoreBand, string> = {
   healthy: "Healthy",
 };
 
-// Derived from the real thresholds rather than written out, so a threshold
-// change cannot leave the card captions claiming the old bands.
+// Derived from the thresholds so captions cannot drift from them.
 const BAND_RANGE_LABEL: Record<HealthScoreBand, string> = {
   at_risk: `Health 0-${HEALTH_SCORE_AT_RISK_THRESHOLD - 1}`,
   watch: `Health ${HEALTH_SCORE_AT_RISK_THRESHOLD}-${WATCH_CEILING - 1}`,

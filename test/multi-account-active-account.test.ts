@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The /connect loader and the theme write must use the session's active account, not the earliest membership.
 // Two accounts per fixture, the active one second by createdAt, so the shim's ordering cannot pass by accident.
@@ -42,8 +43,8 @@ beforeEach(() => {
     )
     .run(USER, USER, "owner@acme.test");
   // A theme the theme write does not post, so a write to this row shows.
-  seedAccount(EARLIEST, "Earliest Ltd", 1_000, "system");
-  seedAccount(MARKED, "Marked Ltd", 2_000, "light");
+  addAccount(sqlite, { id: EARLIEST, name: "Earliest Ltd", theme: "system" });
+  addAccount(sqlite, { id: MARKED, name: "Marked Ltd", theme: "light" });
   seedMembership("m_1", EARLIEST, 1_000);
   seedMembership("m_2", MARKED, 2_000);
   seedSession(MARKED);
@@ -52,12 +53,6 @@ beforeEach(() => {
     session: { id: SESSION_ID, activeAccountId: MARKED },
   };
 });
-
-function seedAccount(id: string, name: string, createdAt: number, theme: string): void {
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, theme, created_at) VALUES (?, ?, ?, ?)")
-    .run(id, name, theme, createdAt);
-}
 
 function seedMembership(id: string, accountId: string, createdAt: number): void {
   sqlite
@@ -93,12 +88,6 @@ function signedInRequest(init?: RequestInit): Request {
 
 describe("/connect loader names the active account", () => {
   it("reports the MARKED account's name and connection state, not the earliest one's", async () => {
-    const connect = (id: string, accountId: string, stripeUserId: string) =>
-      sqlite
-        .prepare(
-          "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, connected_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        )
-        .run(id, accountId, stripeUserId, "enc", 1_000, 1_000);
     const load = async () =>
       (await connectLoader({
         request: signedInRequest(),
@@ -110,9 +99,9 @@ describe("/connect loader names the active account", () => {
       };
 
     expect((await load()).accountName).toBe("Marked Ltd");
-    connect("conn_earliest", EARLIEST, "acct_stripe_earliest");
+    addConnection(sqlite, { accountId: EARLIEST });
     expect((await load()).hasConnection).toBe(false);
-    connect("conn_marked", MARKED, "acct_stripe_marked");
+    addConnection(sqlite, { accountId: MARKED });
     expect((await load()).hasConnection).toBe(true);
   });
 });

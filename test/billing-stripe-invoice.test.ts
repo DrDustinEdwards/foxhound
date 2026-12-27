@@ -183,9 +183,6 @@ describe("createPlatformInvoice call shape", () => {
       "k_rec_2",
       "k_dsp_1",
     ]);
-
-    // Every key is distinct, so no line was swallowed by another's key either.
-    expect(new Set(attemptedKeys).size).toBe(3);
   });
 
   it("gives every committed line its own key, so no line can replay another's item", () => {

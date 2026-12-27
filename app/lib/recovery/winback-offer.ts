@@ -6,36 +6,33 @@ import { latestInvoiceCharge } from "~/lib/stripe/invoice-charge";
 
 import { WINBACK_METADATA_KEY } from "./winback-metadata";
 
-// Whether a canceled subscription may be offered again. A win-back button takes money, so it is offered only when
-// Stripe's own record shows that the customer chose to leave something the merchant still sells. Read three times: when
-// the subscription ends, before each email, and when the customer presses the button. Anything unclear is a no.
+// A win-back button takes money, so it is offered only when Stripe shows the customer chose to leave something the
+// merchant still sells. Read at subscription end, before each email and at the button press. Unclear is a no.
 
 export type WinbackRefusal =
   | "opted_out"
   /** A failed payment, a dispute, or no reason given. */
   | "not_the_customer"
-  /** Ended at once with no word from the customer, or before the date it was to end: the merchant's side ended it. */
+  /** Ended with no word from the customer, at once or early: the merchant's side ended it. */
   | "ended_by_merchant"
   /** Set to end when it was made, or on a date the merchant set. */
   | "fixed_term"
-  /** The price or product is archived, or was made for one purchase, which Stripe marks inactive. */
+  /** Archived, or made for one purchase (Stripe marks that inactive). */
   | "not_for_sale"
-  /** The last payment was given back or disputed. */
+  /** Or disputed. */
   | "refunded"
   | "customer_deleted"
-  /** The customer already has this again. */
   | "already_back";
 
-/** How close two of Stripe's times are when one request set both. */
+/** How close two Stripe times are when one request set both. */
 const SAME_TIME_S = HOUR_MS / 1000;
 
 const isOff = (object: { metadata?: Stripe.Metadata | null }) =>
   object.metadata?.[WINBACK_METADATA_KEY]?.trim().toLowerCase() === "off";
 
 /**
- * Why Stripe's record of the ending rules win-back out, or null. The event's request id is no help: a request ends a
- * subscription from the merchant's code, the Dashboard and the customer portal alike. What tells them apart is Stripe's
- * cancellation feedback, which only a customer gives, and a subscription left to run to the end of what was paid for.
+ * The event's request id cannot tell who ended it: merchant code, Dashboard and portal all send requests. Stripe's
+ * cancellation feedback (only a customer gives it) and a run to period end can.
  */
 function endingRefusal(sub: Stripe.Subscription): WinbackRefusal | null {
   const details = sub.cancellation_details;
@@ -45,12 +42,11 @@ function endingRefusal(sub: Stripe.Subscription): WinbackRefusal | null {
   if (details.feedback || details.feedback_option || details.comment) return null;
   if (!sub.cancel_at_period_end && !cancelAt) return "ended_by_merchant";
   if (sub.schedule || !canceledAt || canceledAt < sub.created + SAME_TIME_S) return "fixed_term";
-  // On flexible billing the portal's end of period is a cancel_at; on classic billing a bare date is the merchant's.
+  // On flexible billing the portal's period end is a cancel_at; on classic a bare date is the merchant's.
   return sub.cancel_at_period_end || sub.billing_mode?.type === "flexible" ? null : "fixed_term";
 }
 
-/** The refusal a subscription itself carries, or null. Pure. A product is checked only when it is expanded, which an
- *  event's is not. */
+/** Pure. A product is checked only when expanded, which an event's is not. */
 export function winbackRefusal(sub: Stripe.Subscription): WinbackRefusal | null {
   if (isOff(sub)) return "opted_out";
   const ending = endingRefusal(sub);
@@ -72,7 +68,7 @@ export interface WinbackOffer {
   description: string | null;
 }
 
-/** What may be offered again, read from Stripe now. Throws when Stripe cannot be read. */
+/** Read from Stripe now. Throws when Stripe cannot be read. */
 export async function readWinbackOffer(
   stripe: Stripe,
   subscriptionId: string,

@@ -1,12 +1,10 @@
-// Pure subscription-terms math for the Intelligence sync (sync.server.ts): what an item bills per period once
-// coupons apply, and what a schedule or cancel_at says happens next. Takes normalized shapes, never raw Stripe
-// objects, so it is testable without a connected account.
+// Pure subscription-terms math: what an item bills once coupons apply, and what happens next.
 
 type CouponDuration = "once" | "repeating" | "forever";
 
 export interface CouponTerms {
   percentOff: number | null;
-  /** amount_off in the subscription's currency (the coupon's own or its currency_options entry); null when none there. */
+  /** In the subscription's currency (the coupon's own or its currency_options entry); null when none there. */
   amountOffCents: number | null;
   duration: CouponDuration;
   appliesToProducts: string[] | null;
@@ -24,8 +22,7 @@ export interface ItemTerms {
   discounts: DiscountTerms[];
 }
 
-/** Whether a discount still lowers the recurring charge. `once` never recurs (not MRR); `repeating` counts until
- *  its end; `forever` always counts. */
+/** `once` never recurs, so it is not MRR. */
 function recurs(discount: DiscountTerms, nowMs: number): boolean {
   if (discount.coupon.duration === "once") return false;
   if (discount.coupon.duration === "repeating")
@@ -38,9 +35,8 @@ function appliesTo(coupon: CouponTerms, productId: string | null): boolean {
   return productId !== null && coupon.appliesToProducts.includes(productId);
 }
 
-/** Each item's charge per billing period after recurring discounts, in order. Item discounts apply first; then each
- *  subscription discount applies across the items its coupon covers: a percent off each, an amount off the covered
- *  total shared in proportion and never below zero, as Stripe applies them on the invoice. */
+/** Item discounts first, then each subscription discount over the items its coupon covers: a percent off each, an
+ *  amount off shared in proportion and never below zero, as Stripe applies them on the invoice. */
 export function discountedItemCents(
   items: readonly ItemTerms[],
   subscriptionDiscounts: readonly DiscountTerms[],
@@ -84,7 +80,7 @@ export interface ScheduledChange {
 interface SchedulePhaseTerms {
   startMs: number;
   endMs: number;
-  /** A stable key of what the phase bills (items' prices, quantities, discounts); equal keys bill the same. */
+  /** Equal keys bill the same. */
   billingKey: string;
 }
 
@@ -94,9 +90,8 @@ export interface ScheduleTerms {
   phases: SchedulePhaseTerms[];
 }
 
-/** What a schedule will next do after `nowMs`: the first upcoming phase that bills differently from the one before
- *  is a change on its start date; failing that, a schedule ending by canceling cancels on its last phase's end.
- *  A phase that only renews the same terms is not a change. Null when nothing is scheduled. */
+/** The first upcoming phase that bills differently is a change on its start; failing that, a schedule ending by
+ *  canceling cancels at its last phase's end. A renewal on the same terms is not a change. */
 export function nextScheduledChange(
   schedule: ScheduleTerms,
   nowMs: number,

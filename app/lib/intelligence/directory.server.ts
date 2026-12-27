@@ -1,5 +1,3 @@
-// The Intelligence customer directory: the paged, filtered customer list and the tier options its filter offers.
-
 import { likeContains } from "@dustinedwards/site-runtime/d1";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, max, or, sql } from "drizzle-orm";
 import {
@@ -16,7 +14,7 @@ import { accountEngagementEvents, customerCurrency } from "./recommendations.ser
 import { FAILED_PAYMENT_STATUS_ACTIVE, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { WATCH_CEILING, type HealthScoreBand } from "./health-band";
 
-// Every scored customer, not just the at-risk few. Every filter and the sort live in SQL, never a client-side filter.
+// Every scored customer; all filtering and sorting is in SQL.
 
 export type CustomerDirectorySort = "health_asc" | "mrr_desc";
 
@@ -44,10 +42,7 @@ interface CustomerDirectoryRow {
   scheduledChangeAt: Date | null;
 }
 
-/**
- * The currency a total over customer_context is in. The sync reports every customer's MRR in the account's
- * currency (signals.ts), so a sum across customers is one currency: the account's, then USD. Never a literal.
- */
+/** The sync stores every customer's MRR in the account's currency (signals.ts), so a sum is in the account's, then USD. */
 export async function accountMoneyCurrency(db: Db, accountId: string): Promise<string> {
   const [row] = await db
     .select({ currency: accounts.currency })
@@ -61,7 +56,6 @@ export interface CustomerDirectoryResult {
   customers: CustomerDirectoryRow[];
   totalCount: number;
   totalMrrCents: number;
-  /** What `totalMrrCents` is in. */
   currency: string;
   page: number;
   totalPages: number;
@@ -81,8 +75,7 @@ export function healthBandCondition(band: HealthScoreBand | null) {
   return undefined;
 }
 
-/** Every customer_context row for the account, filtered, sorted and paginated in SQL. Sort "health_asc" (the
- *  default) puts the lowest scores first, with null (not yet scored) always last regardless of direction. */
+/** "health_asc" puts unscored (null) customers last. */
 export async function listCustomerDirectory(
   db: Db,
   accountId: string,
@@ -163,7 +156,7 @@ export async function listCustomerDirectory(
   };
 }
 
-/** The distinct plan tiers on this account's customers, for the tier filter (current_plan_tier is free text, not an enum). */
+/** current_plan_tier is free text, not an enum. */
 export async function listCustomerTiers(db: Db, accountId: string): Promise<string[]> {
   const rows = await db
     .selectDistinct({ tier: customerContext.currentPlanTier })
@@ -175,9 +168,8 @@ export async function listCustomerTiers(db: Db, accountId: string): Promise<stri
     .sort();
 }
 
-/** Each customer's latest event on Foxhound's own tables: a failed payment, a recovery, a dispute or an email
- *  open or click, the same events as the customer page's Last seen. Not customer_context.last_seen_at, which the
- *  nightly sync sets to its own run time for every customer. A customer with no event is left out. */
+/** The same events as the customer page's Last seen. Not customer_context.last_seen_at, which the nightly sync
+ *  sets to its own run time. A customer with no event is left out. */
 async function customersLastActivity(
   db: Db,
   accountId: string,
@@ -235,9 +227,7 @@ async function customersLastActivity(
   return out;
 }
 
-/**
- * Which of these customers have a recovery in progress now: an active failed payment. Read live from failed_payments, the same rule the customer page uses, because the customer_context sync writes no in-progress signal.
- */
+/** Read live from failed_payments, as the customer page does: the sync writes no in-progress signal. */
 export async function customersWithActiveRecovery(
   db: Db,
   accountId: string,

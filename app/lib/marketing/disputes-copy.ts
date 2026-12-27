@@ -1,15 +1,11 @@
 import { DISPUTE_FEE_PERCENT, DISPUTE_FEE_CAP_LABEL } from "~/lib/billing/page";
 import { DEADLINE_SOON_DAYS, DEADLINE_URGENT_DAYS } from "~/lib/disputes/labels";
 
-// The /product/disputes copy. Every product fact is read from the engine, never typed: the fee from DISPUTE_FEE_PERCENT, the
-// cap from DISPUTE_FEE_CAP_LABEL, the deadline bands from DEADLINE_SOON_DAYS and DEADLINE_URGENT_DAYS. Where a sentence would
-// claim more than Foxhound does, the reason is beside the string. Recurring: every submission stands on a person's approval,
-// enforced by the schema (Approve and submit, or auto-submit, which is off by default; app/lib/cron/dispute-auto-submit.ts);
-// triage and the Stripe context are read at intake (app/lib/disputes/triage.ts, context.server.ts); the fee is capped.
+// /product/disputes copy. Facts are read from the engine, never typed. Every submission stands on a person's
+// approval, enforced by the schema (auto-submit is off by default).
 
 const pct = `${DISPUTE_FEE_PERCENT}%`;
 
-// Submission waits for an approval, and the fee is capped.
 export const DISPUTES_META_DESCRIPTION = `Foxhound drafts dispute evidence and sends it to Stripe after you approve. You pay ${pct} of a win, capped at ${DISPUTE_FEE_CAP_LABEL}.`;
 
 export const DISPUTES_HERO = {
@@ -39,12 +35,10 @@ export const DISPUTES_STEPS = [
 export const DISPUTES_BLOCKS = {
   dashboard: {
     title: "The Disputes Dashboard",
-    // A deadline inside the soon band is amber, as the dashboard draws it (deadlineClassName, the caution token). The Mode column
-    // is not drawn on the dashboard or this preview.
+    // Amber inside the soon band, as the dashboard draws it. The dashboard and this preview draw no Mode column.
     body: `The dashboard lists every open and closed dispute. Each row shows the customer, amount, reason, status, and deadline. A deadline inside ${DEADLINE_SOON_DAYS} days shows in amber. A deadline inside ${DEADLINE_URGENT_DAYS} days shows in red.`,
   },
   evidence: {
-    // The Stripe Radar link is plain text here, as the block body is a string.
     title: "Evidence for Each Dispute",
     body: "Each dispute comes with prior charges, recovery email history, AVS and CVV results, the Stripe Radar score, and 3D Secure authentication. All of it is ready before you open the dispute. The triage table shows the recommendation and its confidence.",
   },
@@ -61,7 +55,7 @@ export const DISPUTES_PRICING = {
     "Auto-submit 24 hours before the deadline (off until you turn it on)",
     // app/lib/cron/dispute-reminders.ts sends both.
     "Deadline reminder emails at 3 days and 1 day",
-    // Won and lost counts go on the customer's Intelligence profile (buildDisputeSignals); the score counts disputes, not outcomes (risk.ts).
+    // Outcome counts go on the Intelligence profile; the health score counts disputes, not outcomes (risk.ts).
     "Outcomes show on the customer profile in Intelligence",
   ],
 };
@@ -69,7 +63,7 @@ export const DISPUTES_PRICING = {
 export const DISPUTES_FAQS = [
   {
     question: "Does Foxhound Handle All Dispute Types?",
-    // Foxhound takes in every reason Stripe sends and drafts the subscription record and the recovery email log.
+    // Every reason Stripe sends is taken in.
     answer:
       "Yes. Foxhound drafts evidence for every dispute reason Stripe sends. A canceled-subscription dispute depends on the subscription record and email history.",
   },

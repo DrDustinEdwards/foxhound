@@ -1,21 +1,19 @@
 import { isEmail } from "@dustinedwards/site-runtime/email";
 
-// The words and rules of a merchant's own sending address, client-safe; sender-domain.server.ts claims and checks it.
+// Client-safe; sender-domain.server.ts claims and checks.
 
 export type SenderDomainStatus = "pending" | "proven" | "verified" | "lost";
 
-/** What /settings/email shows of a claim. */
 export interface SenderDomainView {
   address: string;
   status: SenderDomainStatus;
-  /** The one DNS record to publish, a TXT. */
+  /** A TXT record. */
   recordName: string;
   recordValue: string;
 }
 
 export const SENDER_DOMAIN_UNAVAILABLE = "Sending from your own domain is not available yet.";
 
-/** A connection row's columns with no claim on them. */
 export const NO_SENDER_DOMAIN = {
   senderDomain: null,
   senderAddress: null,
@@ -28,7 +26,7 @@ export const NO_SENDER_DOMAIN = {
 
 const FOXHOUND_DOMAIN = "foxhoundapp.com";
 
-/** Mailbox providers whose DNS no merchant can edit, so the claim could never verify. */
+/** No merchant can edit their DNS, so the claim could never verify. */
 const MAILBOX_PROVIDERS = new Set([
   "gmail.com",
   "googlemail.com",

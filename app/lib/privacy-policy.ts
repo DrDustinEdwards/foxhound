@@ -14,9 +14,8 @@ import { SUBPROCESSORS, STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/market
 import { THEME_COOKIE } from "~/lib/theme";
 import stripeApp from "../../stripe-app/stripe-app.json";
 
-// The network's one privacy page (Prelum's privacyPolicy) with Foxhound's facts. Stripe requires it to cover the Stripe
-// App too (docs.stripe.com/stripe-apps/publish-app); the app's permissions are read from its manifest, so they cannot
-// drift.
+// Stripe requires the privacy page to cover the Stripe App (docs.stripe.com/stripe-apps/publish-app); the app's
+// permissions are read from its manifest so they cannot drift.
 
 export const policy = privacyPolicy({
   site: "Foxhound",

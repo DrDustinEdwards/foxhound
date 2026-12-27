@@ -26,11 +26,7 @@ import {
 } from "./handler-context";
 import { findDisputeByStripeId } from "./lookups";
 
-/**
- * The stamp is its own small batch through the money-write Durable Object, keyed on the dispute and
- * guarded on the column still being empty, so it is written once and never moves; the notice module
- * itself writes nothing. Never throws.
- */
+/** The stamp is written once, guarded on the column being empty. Never throws. */
 async function notifyDisputeOutcome(env: Env, accountId: string, disputeId: string): Promise<void> {
   const notice = await sendDisputeOutcomeNotice(env, { accountId, disputeId });
   if (notice.kind !== "sent" || notice.result.status !== "sent") return;
@@ -102,8 +98,7 @@ export async function handleStampDispute(
       ...intake,
     }),
   );
-  // THE NEW-DISPUTE NOTICE, after the intake has committed and changing nothing about it; on a
-  // redelivery, for the row the first delivery wrote.
+  // After the intake commits; on a redelivery, for the row the first delivery wrote.
   const noticeFor = applied
     ? disputeId
     : await findDisputeByStripeId(env, accountId, intent.stripeDisputeId).then(
@@ -116,10 +111,8 @@ export async function handleStampDispute(
   if (noticeFor) {
     await sendDisputeCreatedNotice(env, { accountId, disputeId: noticeFor });
   }
-  // A CHARGEBACK ON A RECOVERED PAYMENT credits that recovery's fee if it was already invoiced,
-  // keyed on the fee line exactly as a refund is, so a refund and a dispute on the same payment
-  // still credit it once. Only on `applied`, as the refund path: a failure here is picked up by the
-  // daily credit-note-retry sweep, which reads the same disputed_at stamp.
+  // A CHARGEBACK ON A RECOVERED PAYMENT credits an already-invoiced fee, keyed on the fee line as a refund is, so the
+  // two credit it once. A failure is picked up by the daily credit-note-retry sweep.
   if (applied && intake.linkedFailedPaymentId) {
     for (const recoveredPaymentId of await disputedRecoveryIdsFor(
       env,
@@ -146,9 +139,8 @@ export async function handleDisputeResolved(
     if (!(await readDisputesEnabled(getDb(env), accountId))) {
       return claimOnly(ctx, "disputes_disabled");
     }
-    // The created event may never have reached this account (it went to an install that was since
-    // removed or relinked), and a retry would wait for it for good. So read the dispute from the
-    // connected Stripe account and intake it the way the created event would, then resolve it.
+    // The created event may never have reached this account (an install since removed or relinked), so read the
+    // dispute from Stripe, intake it, then resolve it.
     const imported = await importDisputeFromStripe(
       env,
       accountId,
@@ -158,9 +150,8 @@ export async function handleDisputeResolved(
     if (imported.status === "imported" || imported.status === "already_imported") {
       dispute = await findDisputeByStripeId(env, accountId, intent.stripeDisputeId);
     }
-    // Still no row (Stripe cannot find it, no usable connection, or the created event is in flight):
-    // leave the event unclaimed, so Stripe's retry and the missed-event sweep pick it up. Claiming
-    // would mark it handled and the dispute would stay open for good.
+    // Still no row: leave the event unclaimed, so Stripe's retry and the missed-event sweep pick it up. Claiming it
+    // would leave the dispute open for good.
     if (!dispute) return { status: "error", message: "dispute_not_found" };
   }
   if (isDisputeResolved(dispute.state)) {
@@ -169,9 +160,8 @@ export async function handleDisputeResolved(
     if (outcome.status !== "duplicate") await notifyDisputeOutcome(env, accountId, dispute.id);
     return outcome;
   }
-  // THE CAP IS CONVERTED HERE, BEFORE THE BATCH: it needs a Stripe FX quote, and an external call
-  // cannot ride the money batch. A failed quote is recorded and the fee is left unsnapshotted, so
-  // the dispute resolves either way and an unpriced win is not billable until it can be priced.
+  // THE CAP IS CONVERTED BEFORE THE BATCH: an external FX quote cannot ride the money batch. A failed quote is
+  // recorded and the dispute resolves anyway; an unpriced win is not billable.
   let cap: ResolvedDisputeCap | null = null;
   let capError: string | null = null;
   if (intent.won && dispute.submittedAt != null) {
@@ -197,9 +187,7 @@ export async function handleDisputeResolved(
     }),
   );
 
-  // A lost dispute credits any fee line it carries, after the commit, never unwinding it, keyed on
-  // the fee line. So a fee is billed only on a won dispute, and this credit finds nothing to credit
-  // on a dispute that reaches here unresolved.
+  // A lost dispute credits any fee line it carries, after the commit and never unwinding it.
   if (applied && !intent.won) {
     await issueCreditNoteForEvidence(
       env,
@@ -207,7 +195,6 @@ export async function handleDisputeResolved(
       { now: receivedAt, description: DISPUTE_CREDIT_DESCRIPTION },
     );
   }
-  // THE WON OR LOST NOTICE, after the resolution has committed.
   if (applied) await notifyDisputeOutcome(env, accountId, dispute.id);
   return writeOutcome(applied);
 }

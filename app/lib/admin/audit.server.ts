@@ -1,6 +1,4 @@
-// Operator audit trail (SCHEMA.md admin_audit_log: global, permanent
-// retention). Every admin action that changes runtime behavior writes one row
-// here so /admin/platform/audit-log has something real to show.
+// Operator audit trail (admin_audit_log: global, permanent retention). Every admin action that changes runtime behavior writes one row.
 
 import type { Db } from "~/db";
 import { adminAuditLog } from "~/db";

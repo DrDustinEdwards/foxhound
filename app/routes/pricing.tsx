@@ -19,17 +19,17 @@ import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import "capsomer/panel.css";
 import "capsomer/button.css";
 import "capsomer/price-card.css";
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the button, the accent text and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/pricing";
 import "~/pricing.css";
 import "~/products.css";
 
-// /pricing. Card names and FAQ questions are h2 and h3 (not plain divs), so a screen reader can move between the plans and the questions; the page keeps one h1 and never skips a level. Copy, and every number in it, read from the engine constants, are in lib/marketing/pricing-copy.ts.
+// /pricing. Card names and FAQ questions are h2 and h3 so a screen reader can move between them. Copy, and every number in it, is in lib/marketing/pricing-copy.ts.
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  // JSON-LD: a WebPage whose SpeakableSpecification points at the cards and FAQ sections by the classes on them. Every URL comes from the loader's siteUrl.
+  // The Speakable selectors are classes on the card and FAQ sections.
   return pageMeta(
     loaderData,
     {
@@ -50,7 +50,6 @@ export const loader = siteUrlLoader;
 
 export default function PricingPage() {
   return (
-    // Capsomer's amber family with Foxhound's neutrals.
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
       <MarketingPageHeader title="Pricing" />
 
@@ -68,7 +67,6 @@ export default function PricingPage() {
                 text={card.description}
                 points={card.features}
                 action={
-                  // The destination is products.ts's.
                   <Link
                     to={PRODUCTS[card.id].href}
                     className="fh-mk-fade-link fh-pricing-link fh-hover-group fh-small fh-brand"

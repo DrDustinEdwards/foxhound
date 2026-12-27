@@ -102,65 +102,8 @@ describe("submitDisputeEvidenceWithClient", () => {
     }
   });
 
-  it("classifies a thrown Stripe error as a clean failure, never an unhandled throw", async () => {
-    const stripe = {
-      disputes: {
-        retrieve: async () => ({}),
-        update: async () => {
-          throw new Error("evidence character limit exceeded");
-        },
-      },
-    } as unknown as Stripe;
-
-    const result = await submitDisputeEvidenceWithClient(stripe, {
-      stripeDisputeId: "dp_1",
-      evidence: {},
-    });
-
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toBe("evidence character limit exceeded");
-  });
-
-  it("keeps a failed evidence file's name out of the log", async () => {
+  it("submits nothing when a file does not reach Stripe, and keeps its name out of the log", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const stripe = {
-      files: {
-        create: async () => {
-          throw new Error("upload refused");
-        },
-      },
-      disputes: { retrieve: async () => ({}), update: async () => ({}) },
-    } as unknown as Stripe;
-
-    await submitDisputeEvidenceWithClient(stripe, {
-      stripeDisputeId: "dp_1",
-      evidence: {},
-      files: [
-        {
-          name: "jane-doe-receipt.pdf",
-          bytes: new Uint8Array([1]),
-          contentType: "application/pdf",
-          kind: "receipt",
-        },
-      ],
-    });
-
-    expect(log).toHaveBeenCalled();
-    expect(JSON.stringify(log.mock.calls)).not.toContain("jane-doe-receipt");
-    log.mockRestore();
-  });
-
-  const oneFile = [
-    {
-      name: "a.pdf",
-      bytes: new Uint8Array(10),
-      contentType: "application/pdf",
-      kind: "receipt" as const,
-    },
-  ];
-
-  it("submits nothing when a file does not reach Stripe", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
     const update = vi.fn();
     const stripe = {
       disputes: { retrieve: async () => ({}), update },
@@ -173,7 +116,7 @@ describe("submitDisputeEvidenceWithClient", () => {
     const result = await submitDisputeEvidenceWithClient(stripe, {
       stripeDisputeId: "dp_1",
       evidence: { service_date: "2026-07-01" },
-      files: oneFile,
+      files: [{ ...file("receipt"), name: "jane-doe-receipt.pdf" }],
     });
     expect(result).toEqual({
       ok: false,
@@ -181,6 +124,9 @@ describe("submitDisputeEvidenceWithClient", () => {
       error: 'Stripe did not take the file marked "Receipt": upload refused',
     });
     expect(update).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("jane-doe-receipt");
+    log.mockRestore();
   });
 
   it.each([

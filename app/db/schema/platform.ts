@@ -15,7 +15,7 @@ export const outcomes = sqliteTable(
     outcome: text("outcome"),
     outcomeAt: ts("outcome_at"),
     createdAt: ts("created_at"),
-    // idempotency key (SCHEMA.md spine #4); nullable for carried rows, required in app writes
+    // idempotency key; nullable for carried rows, required in app writes
     idempotencyKey: text("idempotency_key"),
     attributionKind: text("attribution_kind"),
     attributedRef: text("attributed_ref"),
@@ -108,21 +108,18 @@ export const adminImpersonations = sqliteTable(
 );
 
 /**
- * The write trace for the merchant MCP: which key wrote what.
- * A separate table from `admin_audit_log`, which is PLATFORM-scoped: its actor is an admin email, it has no `account_id` and no column for a key, and an agent write has no admin or email.
- * FIELD NAMES, NEVER VALUES: `fields` records WHICH columns a tool touched, not what it wrote, so the trace is not a second copy of merchant content with different retention and readers.
- * `api_key_id` IS A SOFT REF, deliberately (as `email_sends.cron_run_id`): a revoked or reaped key must not take its own history with it. A trace that can be deleted by the party it traces is not a trace.
+ * Which merchant MCP key wrote what. Not admin_audit_log, which is platform-scoped, with no account or key.
+ * FIELD NAMES, NEVER VALUES, so it is not a second copy of merchant content.
+ * api_key_id is a SOFT REF: a revoked or reaped key must not take its history with it.
  */
 export const mcpWrites = sqliteTable(
   "mcp_writes",
   {
     id: id(),
     accountId: accountRef(),
-    /** api_keys.id. Soft ref; see the header. */
+    /** api_keys.id */
     apiKeyId: text("api_key_id").notNull(),
-    /** The MCP tool name that performed the write. */
     tool: text("tool").notNull(),
-    /** The column names touched. Names only, never values. */
     fields: json<string[]>("fields"),
     createdAt: ts("created_at").notNull(),
   },
@@ -130,18 +127,16 @@ export const mcpWrites = sqliteTable(
 );
 
 /**
- * Every MCP tool call, one row each: the caller, the arguments and the result.
- * WRITTEN AT THE DOOR, not in a tool (app/lib/mcp/call-log.server.ts), so a call the SDK refused at its schema check or one naming a tool that does not exist is logged as surely as a call that ran. `mcp_writes` stays the field-level trace that commits in the same batch as a write.
- * APPEND-ONLY IN THE SCHEMA: triggers abort any UPDATE or DELETE, so no code path can rewrite what a key did.
- * THE RESULT IS KEPT AS AN OUTCOME, never as the data a read returned, so the log is not a second copy of the merchant's customers. `arguments` has the Slack webhook URL replaced and `error` has email addresses masked.
- * `api_key_id` IS A SOFT REF, as on `mcp_writes`.
+ * Every MCP tool call, written at the door (lib/mcp/call-log.server.ts), so refused and unknown-tool calls are
+ * logged too. APPEND-ONLY: triggers abort UPDATE and DELETE. The result is kept as an outcome, never the data read;
+ * the Slack webhook URL is replaced in `arguments` and emails are masked in `error`.
  */
 export const mcpCalls = sqliteTable(
   "mcp_calls",
   {
     id: id(),
     accountId: accountRef(),
-    /** api_keys.id. Soft ref; see the header. */
+    /** api_keys.id, a soft ref as on mcp_writes. */
     apiKeyId: text("api_key_id").notNull(),
     /** oauth_clients.id (or a metadata-document URL) the key was issued to; null for a key made in Settings. */
     clientId: text("client_id"),
@@ -157,14 +152,16 @@ export const mcpCalls = sqliteTable(
   },
   (t) => [
     index("mcp_calls_account_idx").on(t.accountId, t.createdAt),
-    // /admin/mcps: the newest calls, and the last day's calls and failures.
+    // /admin/operations: the newest calls, and the last day's calls and failures.
     index("mcp_calls_created_idx").on(t.createdAt, t.outcome),
   ],
 );
 
 /**
- * Changes an admin AI asked for that start or change money, waiting for a person. The Foxhound Admin API may pause directly, because pausing stops money moving. Resuming a merchant, releasing the brake, re-enabling a cron, exempting an account from billing and granting a plan all start or change money, so the API only STAGES them here. Nothing is applied until an admin confirms the row in /admin/staged, signed in, and the confirmation runs the same helper the matching /admin screen runs.
- * `status` is pending, confirmed, rejected or failed. A pending row older than seven days can no longer be confirmed (app/lib/admin/staged.server.ts). Every transition writes an admin_audit_log row naming the admin who made it.
+ * Changes an admin AI asked for that start or change money. The Admin API may pause directly; resume, brake release,
+ * cron enable, billing exemption and plan grant are only STAGED here until an admin confirms in /admin/staged,
+ * which runs the same helper as the matching /admin screen. A pending row older than seven days cannot be confirmed,
+ * and every transition writes admin_audit_log.
  */
 export const stagedChanges = sqliteTable(
   "staged_changes",

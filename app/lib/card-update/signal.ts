@@ -3,11 +3,9 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "~/db";
 import { recoverySteps } from "~/db";
 
-// The card_update attribution signal: a recovery_steps row (stepType "card_update", result "card_updated") written
-// on /p/:token once a customer updates their payment method, which findAttributionSignals (attribution.ts) reads. An
-// operational write, not a money one, so a plain insert.
+// The card_update attribution signal (read by attribution.ts). An operational write, not a money one.
 
-/** True if a card_update signal already exists for this failed payment. A double submit can race past it harmlessly. */
+/** A double submit can race past this harmlessly. */
 export async function hasCardUpdateSignal(db: Db, failedPaymentId: string): Promise<boolean> {
   const rows = await db
     .select({ id: recoverySteps.id })

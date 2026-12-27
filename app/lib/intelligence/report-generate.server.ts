@@ -12,12 +12,8 @@ import { monthKey } from "@dustinedwards/site-runtime/time";
 import { narrativeFactsFor, writeIntelligenceNarrative, type NarrativeCustomer } from "./narrative";
 import type { HealthFactor } from "./risk";
 
-// The dashboard's "Generate report" / "Regenerate report" button: the same facts and writer the nightly run uses
-// (ai-run.server.ts), with the scores customer_context already holds rather than a fresh scoring pass. A
-// "YYYY-MM" month, five generations per account per hour, and error codes the page turns into sentences. Only the
-// current month (the facts are today's; a past month's report would describe this month under its name).
-// The limit is the RATE_LIMITER Durable Object keyed per account, failing open like its
-// other callers: the report is a template and costs nothing to write.
+// The dashboard's "Generate report" button: the nightly run's facts and writer (ai-run.server.ts) over the stored
+// scores. Only the current month (the facts are today's). The rate limit fails open: the report costs nothing.
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const RATE_LIMIT_BUCKET = "intelligence-report";

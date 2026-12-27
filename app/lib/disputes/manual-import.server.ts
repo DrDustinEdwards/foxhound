@@ -10,17 +10,11 @@ import { findActiveConnection } from "~/lib/stripe/connections.server";
 import { readDisputeIntake } from "./context.server";
 import { buildDisputeIntakeBatch } from "~/lib/webhooks/dispute-batches";
 
-// Importing one dispute by its Stripe id, for a dispute the webhook missed.
-//   1. The claim key is `manual_dispute:{stripeDisputeId}`: stable however many
-//      times the merchant clicks, so two clicks collapse in the per-account
-//      money DO, whose seen-set and webhook_events unique index both key on it.
-//   2. The write goes through buildDisputeIntakeBatch, the same builder the
-//      charge.dispute.created webhook uses, so an imported dispute is
-//      indistinguishable downstream from a webhook-imported one.
-//   3. `disputes_account_stripe_dispute_uq` is the backstop when the two paths race:
-//      their claim keys differ, so the dispute INSERT collides instead, the
-//      batch rolls back, and SerialMoneyCommitter reads it as applied=false.
-//      Either order converges on one row.
+// Importing one dispute by Stripe id, for one the webhook missed.
+//   1. The claim key `manual_dispute:{stripeDisputeId}` is stable, so repeat clicks collapse in the money DO.
+//   2. It writes through buildDisputeIntakeBatch, the webhook's builder, so the row is indistinguishable.
+//   3. `disputes_account_stripe_dispute_uq` is the backstop when the two paths race: the INSERT collides, the batch
+//      rolls back and applied=false.
 
 /**
  * The webhook_events.event_type recorded for a manual import, so the claim row
@@ -29,10 +23,7 @@ import { buildDisputeIntakeBatch } from "~/lib/webhooks/dispute-batches";
 export const MANUAL_CLAIM_EVENT_TYPE = "foxhound.dispute.manual_import";
 
 /**
- * The money-DO idempotency key AND the webhook_events claim id for importing
- * one dispute. Derived from the dispute id ALONE: no clock, no randomness, no
- * account, so two clicks in the same second and two clicks a week apart produce
- * the same key and collapse to one row.
+ * Money-DO idempotency key and webhook_events claim id. Derived from the dispute id alone.
  */
 export function manualImportClaimKey(stripeDisputeId: string): string {
   return `manual_dispute:${stripeDisputeId}`;
@@ -49,9 +40,8 @@ export type ManualImportResult =
 /**
  * Import one dispute by its Stripe id into `accountId`.
  *
- * The connected account's OAuth access token IS an API key for that account, so
- * retrieving a dispute belonging to somebody else's Stripe account fails at
- * Stripe with a not-found and never reaches a write.
+ * The connected account's token is scoped to it, so another account's dispute is a Stripe not-found and never
+ * reaches a write.
  */
 export async function importDisputeFromStripe(
   env: Env,
@@ -77,18 +67,14 @@ export async function importDisputeFromStripe(
     const dispute = await stripe.disputes.retrieve(stripeDisputeId);
     fields = disputeIntakeFields(dispute, now);
   } catch (err) {
-    // Stripe's 404 (resource_missing): a dispute on another account, a typo, or
-    // a deleted object. The same answer to the merchant and the same non-event
-    // to the ledger: nothing is written.
+    // Another account's dispute, a typo or a deleted object: nothing is written.
     if (isStripeNotFound(err)) return { status: "not_found" };
     throw err;
   }
-  // A dispute carrying no charge is the webhook parser's own `no_charge`
-  // ignore. There is nothing to attach evidence or a recovery link to.
+  // No charge: nothing to attach evidence or a recovery link to.
   if (!fields) return { status: "not_found" };
 
-  // The same enrichment the webhook runs, so the imported row carries the recovery link and the grounded
-  // evidence a webhook-imported one would.
+  // The same enrichment the webhook runs.
   const intake = await readDisputeIntake(env, {
     accountId,
     connectionId: connection.id,
@@ -131,9 +117,7 @@ export async function importDisputeFromStripe(
       }),
   });
 
-  // applied=false is the convergence, not a failure: either this exact import
-  // already ran (the claim key collided) or the dispute is already on the books
-  // from the webhook (the unique index collided and rolled the batch back).
+  // applied=false is convergence, not failure: this import already ran, or the webhook's row exists.
   return applied ? { status: "imported", disputeId } : { status: "already_imported" };
 }
 

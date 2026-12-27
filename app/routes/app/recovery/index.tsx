@@ -60,9 +60,8 @@ import {
 import { PaymentsTable } from "~/components/recovery-dashboard-payments";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /recovery/dashboard: the connect or the watching banner, the head, the primary stats, the ROI widget, the two time-series panels, decline analysis, timing beside win-back, the queue, the secondary stats, then the failed-payments table. Every chart is Enarratio's; components/charts.css hides Enarratio's gridlines and the frame's title under a Panel heading.
-// No benchmark card: nothing writes a recovery-rate benchmark, so it could never render (the docs say the dashboard shows no outside benchmark). No open-disputes card: it shows only when the Disputes product is inactive, which cannot happen here (app/lib/nav/manifest.ts).
-// The deliverability panel: sends from email_sends, bounces and spam complaints from the suppressions the Email Service events consumer writes. Foxhound stores no delivered event, so no delivered rate or alert. The consumer does not yet know which account an event belongs to (it writes account_id null), so until it maps an event back through email_sends the panel shows its empty state, worded to promise nothing.
+// /recovery/dashboard. No benchmark card: nothing writes a recovery-rate benchmark. No open-disputes card: it shows only when Disputes is inactive, which cannot happen here (app/lib/nav/manifest.ts).
+// Foxhound stores no delivered event, so no delivered rate. The events consumer writes suppressions with account_id null until it maps an event back through email_sends, so the panel shows an empty state that promises nothing.
 
 export const meta = noindexMeta("Recovery - Foxhound");
 
@@ -77,7 +76,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const nowMs = Date.now();
   const range = parseRange(new URL(request.url).searchParams.get("range"));
 
-  // `data` follows the range selector; `data30d` is always 30 days, for the stat cards and the timing chart, and is the same read when the range is already 30d.
+  // `data30d` is for the stat cards and timing chart, which are always 30 days.
   const [data, data30dRaw, lifetimeStats, recovery] = await Promise.all([
     getRecoveryDashboardWindow(db, accountId, range, nowMs),
     range === "30d"
@@ -92,7 +91,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   if (data.connection) {
     const now = new Date(nowMs);
     const firstOfMonthUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-    // This month is every attributed recovery since the 1st, matured or not; all time is what Foxhound bills (matured).
+    // This month counts every attributed recovery, matured or not; all time is what Foxhound bills (matured).
     const [thisMonth, allTime] = await Promise.all([
       listAttributedRecoveredSince(db, accountId, firstOfMonthUtc),
       listBillableRecoveredForRoi(db, accountId, nowMs, null),
@@ -117,7 +116,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     };
   }
 
-  // Connected, and no failed payment ever recorded (renewal noise excluded).
+  // totalFailedCount excludes renewal noise.
   const watchingForFailures = data.connection !== null && lifetimeStats.totalFailedCount === 0;
 
   return {
@@ -192,25 +191,21 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
         </div>
       ) : null}
 
-      {/* ROW 1: primary stat cards, always 30 days. */}
       <div className="fh-mb-5-5">
         <StatCardsPrimary w={data30d} />
       </div>
 
-      {/* ROW 2: ROI widget. */}
       {roi ? (
         <div className="fh-mb-5-5">
           <RoiWidget roi={roi} currency={data.currency} />
         </div>
       ) : null}
 
-      {/* ROW 3: the time series, on the selected range. */}
       <div className="fh-recovery-pair">
         <RecoveryRateChart w={data} />
         <RevenueChart w={data} nowMs={nowMs} />
       </div>
 
-      {/* ROW 4: decline analysis, 3/2. */}
       <div className="fh-mb-5-5">
         <p className="fh-mb-4 fh-tiny fh-medium fh-quiet fh-caps">Decline analysis</p>
         <div className="fh-recovery-declines">
@@ -223,26 +218,21 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
         </div>
       </div>
 
-      {/* ROW 5: timing (always 30 days) beside win-back (the range). */}
       <div className="fh-recovery-charts">
         <RecoveryTimingChart w={data30d} />
         <WinBackCard w={data} />
       </div>
 
-      {/* ROW 6: the recovery queue. */}
       <div className="fh-mb-5-5">
         <RecoveryQueue w={data} nowMs={nowMs} hours={queueHours} />
       </div>
 
-      {/* ROW 7: secondary stat cards, always 30 days. */}
       <div className="fh-mb-5-5">
         <StatCardsSecondary w={data30d} />
       </div>
 
-      {/* ROW 8: email deliverability (range-controlled). */}
       <DeliverabilityPanel counts={deliverability} rangeLabel={data.rangeLabel} />
 
-      {/* ROW 9: failed payments. */}
       <PaymentsTable w={data} steps={paymentSteps} nowMs={nowMs} />
       <div className="fh-mt-4 fh-right">
         <Link

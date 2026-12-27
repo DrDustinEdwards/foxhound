@@ -1,8 +1,5 @@
-// The rest of the dispute lifecycle on the connected-account webhook, after intake and resolution
-// (dispute-handlers.ts): charge.dispute.updated keeps the stored row current,
-// charge.dispute.funds_withdrawn and funds_reinstated record the money Stripe moved, and
-// charge.dispute.closed as warning_closed closes an inquiry. Only charge.dispute.closed with won or
-// lost resolves a dispute and snapshots a fee (buildDisputeResolutionUpdate).
+// The dispute lifecycle between intake and resolution. Only charge.dispute.closed with won or lost resolves a dispute
+// and snapshots a fee (buildDisputeResolutionUpdate); warning_closed only closes an inquiry.
 
 import { and, eq, isNull, lt, notInArray, or } from "drizzle-orm";
 
@@ -23,10 +20,8 @@ import {
 
 const OPEN_ONLY = notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]);
 
-/** One insert per balance transaction, a redelivery or a later event carrying
- *  the same transaction adding nothing (the unique index on its Stripe id). No
- *  conflict target, so it holds whether that index is on the id alone or, from
- *  migration 0110, on the account and the id. */
+/** A redelivery adds nothing (unique index on the Stripe id). No conflict target, so it holds with that index on the
+ *  id alone or, from migration 0110, on the account and the id. */
 function buildFundsInserts(
   db: Db,
   input: {
@@ -54,12 +49,8 @@ function buildFundsInserts(
   );
 }
 
-/**
- * charge.dispute.updated: Stripe's status (needs_response, under_review and the inquiry statuses),
- * the evidence deadline, has_evidence and submission_count, and the amount and reason. Only an open
- * row is touched, and only by an event newer than the last one applied. Before anything is submitted, the evidence the
- * dispute holds at Stripe is kept too; after that it is what was submitted.
- */
+/** Only an open row, and only by an event newer than the last applied. Staged evidence is kept only until something is
+ *  submitted; after that it is what was submitted. */
 function buildDisputeUpdatedBatch(
   db: Db,
   input: {
@@ -107,9 +98,7 @@ function buildDisputeUpdatedBatch(
   ];
 }
 
-/** charge.dispute.funds_withdrawn and funds_reinstated: the balance transactions
- *  the dispute carries. Keyed on the Stripe dispute id, so it records whether or
- *  not intake has written the dispute row yet. */
+/** Keyed on the Stripe dispute id, so it records before intake has written the dispute row. */
 function buildDisputeFundsBatch(
   db: Db,
   input: {
@@ -129,10 +118,8 @@ function buildDisputeFundsBatch(
   ];
 }
 
-/**
- * No fee, no credit note and no won or lost notice, because nothing was won or lost; it only stops
- * counting as open.
- */
+/** No fee, credit note or notice: nothing was won or lost. */
+
 function buildInquiryClosedBatch(
   db: Db,
   input: { claim: WebhookClaimInput; accountId: string; stripeDisputeId: string; closedAt: Date },

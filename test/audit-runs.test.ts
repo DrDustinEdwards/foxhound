@@ -10,6 +10,7 @@ import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // Saved audit runs, through the real loaders with two accounts in every fixture.
 // A scope that could not be read is stored as NULL and must never render as a zero.
@@ -60,9 +61,7 @@ let db: ReturnType<typeof createInMemoryDb>["db"];
 beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
-  for (const id of [ACCOUNT_A, ACCOUNT_B]) {
-    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, 1000)").run(id, id);
-  }
+  for (const id of [ACCOUNT_A, ACCOUNT_B]) addAccount(sqlite, { id });
 });
 
 function contextFor(accountId: string): unknown {
@@ -346,12 +345,7 @@ describe("failed one-time payments in a saved run", () => {
 
 describe("the saved run's live figures, scoped to the account", () => {
   const failed = (accountId: string, id: string, status: string) =>
-    sqlite
-      .prepare(
-        `INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at)
-         VALUES (?, ?, ?, ?, 'cus_1', 'c@example.com', 1000, 'usd', 'soft', ?, 1000)`,
-      )
-      .run(id, accountId, `evt_${id}`, `in_${id}`, status);
+    addFailedPayment(sqlite, { id, accountId, status });
 
   const disputeRow = (accountId: string, id: string, state: string, submittedBy: string | null) =>
     sqlite

@@ -15,11 +15,9 @@ import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { formatAmounts } from "~/lib/money/totals";
 import type { AttentionRow, ConsoleHero, ConsoleTiles } from "~/lib/dashboard/console.server";
 
-// The console's three parts: the hero row of three platform figures, the four product tiles, then
-// the needs-attention rows. Every number arrives computed by app/lib/dashboard/console.server.ts;
-// its imports here are type-only, so no server code reaches the client bundle.
+// Every number arrives computed by lib/dashboard/console.server.ts; the imports from it are type-only,
+// so no server code reaches the client bundle.
 
-/** A hero card: a label, one large figure and a line beneath. */
 function HeroCard({
   label,
   value,

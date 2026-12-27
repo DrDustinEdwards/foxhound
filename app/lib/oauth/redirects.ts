@@ -1,9 +1,8 @@
-// Redirect URI rules for the OAuth provider. Pure, so the page, the
-// endpoints and the tests share one copy.
+// Redirect URI rules, shared by the page, endpoints and tests.
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-/** Everything else must match exactly. */
+/** Loopback ports are ignored; everything else must match exactly. */
 function normalizeForMatch(uri: string): string {
   try {
     const u = new URL(uri);
@@ -23,17 +22,12 @@ export function isRegisteredRedirect(provided: string, registered: readonly stri
   return registered.some((r) => normalizeForMatch(r) === normalized);
 }
 
-/**
- * The token exchange's redirect_uri must be the one the code was issued for, loopback ports aside.
- */
+/** The one the code was issued for, loopback ports aside. */
 export function redirectUriMatchesCode(provided: string, stored: string): boolean {
   return provided === stored || normalizeForMatch(provided) === normalizeForMatch(stored);
 }
 
-/**
- * Schemes a redirect may never use. The person still has to approve first, but a consent page is no
- * place to launch a system tool.
- */
+/** Never allowed: a consent page is no place to launch a system tool. */
 const REFUSED_SCHEMES = new Set([
   "javascript:",
   "data:",
@@ -61,11 +55,9 @@ const REFUSED_SCHEMES = new Set([
   "sms:",
 ]);
 
-/** Every Windows protocol handler shares this prefix (ms-msdt, ms-settings,
- *  ms-officecmd, ms-word and the rest); no agent client uses it. */
+/** Windows protocol handlers (ms-msdt, ms-settings, ...). */
 const REFUSED_SCHEME_PREFIX = "ms-";
 
-/** May a client register this redirect URI? */
 export function isAcceptableRedirectUri(uri: string): boolean {
   if (uri.length > 2000) return false;
   let u: URL;
@@ -78,15 +70,13 @@ export function isAcceptableRedirectUri(uri: string): boolean {
   if (REFUSED_SCHEMES.has(u.protocol) || u.protocol.startsWith(REFUSED_SCHEME_PREFIX)) return false;
   if (u.protocol === "https:") return u.hostname.length > 0;
   if (u.protocol === "http:") return LOOPBACK_HOSTS.has(u.hostname);
-  // A private-use scheme (RFC 8252 section 7.1): a letter, then letters, digits, plus, dot or
-  // hyphen.
+  // A private-use scheme (RFC 8252 section 7.1).
   return /^[a-z][a-z0-9+.-]*:$/.test(u.protocol);
 }
 
 /**
- * ONLY THIS ORIGIN MAY APPROVE a code. A page elsewhere that posted to an approve form with a signed-in person's
- * cookie would get a code for a challenge of its own choosing. The session cookie's SameSite=Lax already stops that
- * in every current browser; this check does not rely on it. Used by /oauth/authorize and /stripe-app/authorize.
+ * ONLY THIS ORIGIN MAY APPROVE a code: a cross-site post with a signed-in cookie would get a code for the
+ * attacker's challenge. Does not rely on SameSite=Lax alone.
  */
 export function isSameOriginPost(request: Request): boolean {
   const self = new URL(request.url).origin;

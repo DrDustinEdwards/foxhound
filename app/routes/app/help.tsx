@@ -10,7 +10,7 @@ import "capsomer/panel.css";
 import "capsomer/row-list.css";
 import "capsomer/table.css";
 import "capsomer/status.css";
-// Capsomer's tokens and the amber family, which the components above read. The shell loads the same file through its header; importing it here keeps the page whole under any layout.
+// Capsomer's tokens, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import { getDb } from "~/db";
@@ -28,11 +28,11 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/help";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /help: the H1, then Common questions, Guides, Platform status and Contact, in the narrow console column. The parts are Capsomer's with no Foxhound CSS over them: ConsolePage's PageHead for the H1, a Panel titled by its link for each guide card and for the contact block (so every description shows in full; row-list's detail line would cut it), Panel around each status list, Capsomer's table for the job and connector rows, and Status for each cron's state as a glyph, a word and a color. The page renders no second <main> inside the shell's.
+// /help, built from Capsomer's parts with no Foxhound CSS over them. Guides and contact are Panels so descriptions are never cut (row-list's detail line would). No second <main> inside the shell's.
 
 export const meta = noindexMeta("Help - Foxhound");
 
-/** The seven quick answers, each checked against what Foxhound actually does. Two differ from the obvious wording: (1) recovery is SILENT-RETRY-FIRST, so a soft or network decline leads with a quiet retry before the customer is emailed at all (app/lib/recovery/schedule.ts RECOVERY_SCHEDULES), which "the first email sends within an hour" would misdescribe; (6) there is no per-step body editor, so only the brand voice half of that answer is kept, including per-category tone (app/routes/app/settings/brand-voice.tsx). The recovery-rate bands are DESIGN.md's 0-20 red / 21-35 caution (orange) / 36+ green; the payments list labels a running sequence "Active" (app/lib/recovery/labels.ts); fraud schedules carry no retry step; and the payment detail renders a sent step's subject and body with per-step open and click counts. */
+/** Keep each checked against what Foxhound does: recovery retries a soft or network decline quietly before emailing (RECOVERY_SCHEDULES), there is no per-step body editor, and fraud schedules carry no retry. */
 const QUICK_ANSWERS = [
   {
     q: "Why Hasn't My Payment Recovered Yet?",
@@ -64,7 +64,7 @@ const QUICK_ANSWERS = [
   },
 ];
 
-// Platform first, then the products in the docs index's order: Audit first because it is the lowest-friction surface. Slugs are Foxhound's own /docs routes.
+// Audit first: the lowest-friction surface. Slugs are Foxhound's /docs routes.
 const GUIDES = [
   { href: "/docs/platform", title: "Platform" },
   { href: "/docs/audit", title: "Audit" },
@@ -73,15 +73,15 @@ const GUIDES = [
   { href: "/docs/intelligence", title: "Intelligence" },
 ];
 
-/** Foxhound's real MCP surface is ONE endpoint: workers/app.ts matches the single pathname `/mcp` and no `/mcp/admin` exists, so a second row would name an endpoint that is not there. The tool counts come from the registry in the loader. The note says what the endpoint is for, never an AI vendor's name (capsid/conventions.md). */
+/** One endpoint: workers/app.ts matches only `/mcp`. The note never names an AI vendor. */
 const MCP_CONNECTOR = { name: "Foxhound Merchant", url: "foxhoundapp.com/mcp" };
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const nowMs = Date.now();
-  // Cron status is platform-wide, not per-account, so no account scope filter.
+  // Cron status is platform-wide, so there is no account filter.
   const crons = await getVisibleCronStatus(getDb(env), nowMs);
-  // Imported here, as /features does, so the MCP graph stays off every other page.
+  // Imported here so the MCP graph stays off every other page.
   const { MERCHANT_TOOL_NAMES, MERCHANT_WRITE_TOOL_NAMES } = await import("~/lib/mcp/tools.server");
   const writes = MERCHANT_WRITE_TOOL_NAMES.length;
   return {
@@ -96,8 +96,6 @@ export default function Help({ loaderData }: Route.ComponentProps) {
 
   return (
     <ConsolePage title="Help" width="narrow">
-      {/* Section 1: Quick answers. Prose, so no shared component: a heading and
-          its answer on the five text sizes. */}
       <section className="fh-mb-8">
         <h2 className={SECTION_LABEL}>Common Questions</h2>
         <div className="fh-help-faq">
@@ -110,7 +108,6 @@ export default function Help({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {/* Section 2: Docs by product, one row per guide. */}
       <section className="fh-mb-8">
         <h2 className={SECTION_LABEL}>Guides</h2>
         <RowList label="Guides" gap="xs">
@@ -127,10 +124,7 @@ export default function Help({ loaderData }: Route.ComponentProps) {
         </RowList>
       </section>
 
-      {/* Section 3: Platform status. Two Capsomer panels, each holding a
-          Capsomer table in its named scroll region, flush to the panel's
-          edges. Each cron's name is its row header, so a screen reader hears
-          the job with its time and its status. */}
+      {/* Each cron's name is its row header, so a screen reader hears it with its time and status. */}
       <section className="fh-mb-8">
         <h2 className={SECTION_LABEL}>Platform Status</h2>
 
@@ -177,7 +171,6 @@ export default function Help({ loaderData }: Route.ComponentProps) {
         </StatusTable>
       </section>
 
-      {/* Section 4: Contact. A Capsomer panel with the mailto link in its body. */}
       <section>
         <h2 className={SECTION_LABEL}>Contact</h2>
         <Panel title="Support" level={3}>
@@ -188,10 +181,9 @@ export default function Help({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** The micro uppercase section label, on the five text sizes. A page heading style, not a shared component. */
 const SECTION_LABEL = "fh-mb-6 fh-tiny fh-medium fh-caps-wide fh-quiet";
 
-/** The four cron states on Capsomer's status tones. Capsomer's Status says it as a glyph, a word and a color together: the word is the accessible text and color is never the only cue. Pending is Capsomer's neutral no-data tone, for a cron that has never run (a sentinel, not a level). */
+/** Pending is for a cron that has never run. */
 const CRON_TONE: Record<CronDisplayStatus, { tone: StatusTone; word: string }> = {
   ok: { tone: "ok", word: "OK" },
   stale: { tone: "warn", word: "Stale" },
@@ -199,7 +191,7 @@ const CRON_TONE: Record<CronDisplayStatus, { tone: StatusTone; word: string }> =
   pending: { tone: "nodata", word: "Pending" },
 };
 
-/** A Capsomer Panel holding a Capsomer table, flush to the panel's edges, in a focusable scroll region named by the panel's heading (table.md). The column headers are for assistive tech only (sr-only; Capsomer's base.css, which defines cap-sr-only, is not loaded in the app): each cell still needs its column's name read out. */
+/** The column headers are sr-only so each cell still has its column's name read out (the app does not load Capsomer's base.css). */
 function StatusTable({
   title,
   headingId,

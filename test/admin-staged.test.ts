@@ -5,6 +5,7 @@ import { adminContext } from "~/lib/admin/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -35,11 +36,9 @@ function post(fields: Record<string, string>) {
 }
 
 async function seedPausedMerchant() {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-  await db
-    .insert(schema.accounts)
-    .values({ id: "acct_a", name: "A", createdAt: NOW, processingPaused: true });
+  addAccount(sqlite, { id: "acct_a", processingPaused: true });
   const staged = await stageChange(db, {
     kind: "resume_account",
     accountId: "acct_a",

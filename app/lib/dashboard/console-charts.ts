@@ -6,12 +6,9 @@ import { formatMoneyShort, fromMajorUnits } from "@dustinedwards/site-runtime/mo
 
 import { mrrMovementAlt, mrrMovementBars, type MovementTotals } from "./console";
 
-// The console's MRR analytics charts, drawn by Enarratio. The MRR trend reuses
-// the Intelligence dashboard's drawMrrTrend; these two are the console's own
-// figures: the latest month's five movements, and the share of each customer
-// cohort still paying.
+// The console's two own MRR charts, drawn by Enarratio.
 
-/** The movement colors the Intelligence dashboard uses for the same series. */
+/** As the Intelligence dashboard colors the same series. */
 const MOVEMENT_COLORS: Record<string, string> = {
   New: "var(--green)",
   Expand: "var(--blue)",
@@ -48,13 +45,11 @@ export function drawLatestMovement(
   });
 }
 
-/** The cohort chart's text equivalent, every cohort with its share. */
 function cohortAlt(rows: readonly CohortRow[]): string {
   const parts = rows.map((r) => `${r.label} ${r.values[0] ?? 0}%`);
   return `Share of each customer cohort still paying: ${parts.join(", ")}.`;
 }
 
-/** About 22px a cohort, never shorter than an axis. */
 function cohortChartHeight(count: number): number {
   return Math.max(140, 64 + count * 22);
 }
@@ -68,8 +63,7 @@ export function drawCohorts(rows: readonly CohortRow[], width: number, fit: Char
     x: "Cohort",
     xDomain: rows.map((r) => r.label),
     y: "share",
-    // One bar per cohort, read across: a year of monthly cohorts does not fit
-    // under a vertical axis at any width without the labels running together.
+    // Horizontal: a year of monthly cohort labels runs together under a vertical axis.
     orientation: "horizontal",
     xLabel: null,
     yLabel,

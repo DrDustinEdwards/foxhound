@@ -6,8 +6,7 @@ import { getDisputeDetail } from "~/lib/disputes/queries.server";
 import { buildDisputeTimeline } from "~/lib/disputes/timeline";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
-
-// Dispute updated, funds moved and warning_closed through processConnectedWebhook on the real schema.
+import { addAccount, addConnection } from "./helpers/seed";
 
 const ACCOUNT_ID = "acc_lifecycle";
 const CONNECTION_ID = "conn_lifecycle";
@@ -52,33 +51,35 @@ function disputeEvent(
 }
 
 async function seed(opts: { withDispute: boolean; status?: string }) {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-  await db.insert(schema.accounts).values({ id: ACCOUNT_ID, name: "Lifecycle Co", createdAt: NOW });
-  await db.insert(schema.stripeConnections).values({
+  addAccount(sqlite, { id: ACCOUNT_ID });
+  addConnection(sqlite, {
     id: CONNECTION_ID,
     accountId: ACCOUNT_ID,
     stripeUserId: "acct_connected_lifecycle",
-    stripeAccessToken: "encrypted:token",
-    isPrimary: true,
-    createdAt: NOW,
   });
-  if (opts.withDispute) {
-    await db.insert(schema.disputes).values({
-      id: "dsp_1",
-      accountId: ACCOUNT_ID,
-      stripeDisputeId: "dp_1",
-      stripeChargeId: "ch_1",
-      amountCents: 5000,
-      currency: "usd",
-      reason: "general",
-      status: opts.status ?? "needs_response",
-      evidenceDeadline: new Date(NOW.getTime() + 7 * DAY),
-      createdAt: NOW,
-      state: "pending_review",
-    });
-  }
+  if (opts.withDispute) await insertDispute(db, opts.status);
   return db;
+}
+
+async function insertDispute(
+  db: ReturnType<typeof createInMemoryDb>["db"],
+  status = "needs_response",
+) {
+  await db.insert(schema.disputes).values({
+    id: "dsp_1",
+    accountId: ACCOUNT_ID,
+    stripeDisputeId: "dp_1",
+    stripeChargeId: "ch_1",
+    amountCents: 5000,
+    currency: "usd",
+    reason: "general",
+    status,
+    evidenceDeadline: new Date(NOW.getTime() + 7 * DAY),
+    createdAt: NOW,
+    state: "pending_review",
+  });
 }
 
 async function readDispute(db: Awaited<ReturnType<typeof seed>>) {
@@ -285,19 +286,7 @@ describe("charge.dispute.closed whose created event never reached this account",
   it("reads the dispute from Stripe, creates the row and resolves it in the same delivery", async () => {
     const db = await seed({ withDispute: false });
     importDispute.mockReset().mockImplementation(async () => {
-      await db.insert(schema.disputes).values({
-        id: "dsp_1",
-        accountId: ACCOUNT_ID,
-        stripeDisputeId: "dp_1",
-        stripeChargeId: "ch_1",
-        amountCents: 5000,
-        currency: "usd",
-        reason: "general",
-        status: "needs_response",
-        evidenceDeadline: new Date(NOW.getTime() + 7 * DAY),
-        createdAt: NOW,
-        state: "pending_review",
-      });
+      await insertDispute(db);
       return { status: "imported", disputeId: "dsp_1" };
     });
     const closed = disputeEvent("evt_lost_created", "charge.dispute.closed", NOW, {

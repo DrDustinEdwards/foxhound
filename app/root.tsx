@@ -1,5 +1,5 @@
-// First, before any module that builds a Zod schema: React Router evaluates the route modules ahead of entry.client's
-// startPage(), and Zod's caught new Function("") probe is a Trusted Types violation under the enforced policy.
+// Must be first: React Router evaluates route modules before entry.client's startPage(), and Zod's new Function("")
+// probe would then be a Trusted Types violation.
 import "@dustinedwards/site-runtime/zod-jitless";
 import {
   isRouteErrorResponse,
@@ -43,20 +43,17 @@ export function meta({ error }: Route.MetaArgs) {
   return [{ title: error ? `${errorWords(error, false).title} | Foxhound` : "Foxhound" }];
 }
 
-// The font preloads, also sent as the Early Hints `Link` header (lib/preloads.ts).
+// Also sent as the Early Hints `Link` header (lib/preloads.ts).
 export const links: Route.LinksFunction = () => [...iconLinks(), ...PRELOADS.links];
 
-// Theme read once at the root so <html data-theme> is right on the first byte; with no stored choice (null) the page is written dark. resolveThemeForRequest, not the cookie reader: a signed-in merchant's stored accounts.theme must win here, or a new device would flash the default. Anonymous requests touch no DB.
+// Read once at the root so <html data-theme> is right on the first byte and a signed-in merchant's stored theme never flashes the default. Anonymous requests touch no DB.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   return { theme: await resolveThemeForRequest(env, request, context) };
 }
 
-// Paths that act on a GET, so a hovered link never prefetches them (a prefetch runs the loader),
-// beyond the family's NEVER_PREFETCH that capsomer/react/link already skips: the demo entries
-// seed the demo and set its cookie, /demo/exit clears it, the token routes unsubscribe, finish a
-// card update, record an engagement or accept an invite, and the OAuth returns exchange a code.
-// /admin/view-as/stop ends a view-as session.
+// Paths that act on a GET (a prefetch runs the loader), beyond Capsomer's NEVER_PREFETCH: demo entry and exit, token
+// routes, OAuth returns and /admin/view-as/stop.
 const NO_PREFETCH = [
   "/demos/:product",
   "/demo/exit",
@@ -70,23 +67,18 @@ const NO_PREFETCH = [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  // useRouteLoaderData (not useLoaderData) so an error boundary rendered
-  // before the root loader resolves still gets a safe default instead of
-  // throwing.
+  // useRouteLoaderData so an error boundary rendered before the root loader resolves gets a default, not a throw.
   const data = useRouteLoaderData<typeof loader>("root");
   const theme = data?.theme ?? null;
-  // The render's nonce (site-runtime ./nonce, from ./react-entry), the one the policy names: never loader data, where a
-  // stored page would hand every reader the value it was rendered with.
+  // The render's nonce, never loader data: a stored page would hand every reader the value it was rendered with.
   const nonce = useNonce();
 
   const hydrates = usePageHydrates();
   const privatePage = usePrivatePage();
   const { pathname } = useLocation();
 
-  // data-family="amber" and data-cap-site="foxhound" put Capsomer's Foxhound entry (the amber accents
-  // and its links' line on hover) in Capsomer's lowest layer (capbase) for the whole page, so a link
-  // outside a .fh-cap wrapper is Foxhound's link. Foxhound's own unlayered :root tokens still win where
-  // they share a name. The admin has its own look (app/admin.css), so it takes no site.
+  // data-family and data-cap-site put Capsomer's Foxhound accents and links in its lowest layer for the whole page, so
+  // links outside .fh-cap are Foxhound's too. The admin has its own look.
   const admin = isAdminPath(pathname);
   return (
     <html
@@ -102,16 +94,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="text-scale" content="scale" />
         {/* The canvas the browser paints before the CSS arrives, in the same theme. */}
         <meta name="color-scheme" content={colorSchemeContent(theme ?? DEFAULT_THEME)} />
-        {/* DEV ONLY. style-src has no 'unsafe-inline' for elements, and Vite's dev client injects every
-            stylesheet as an inline style element; it copies the nonce from this meta onto each. Production
-            serves CSS as <link> files. */}
+        {/* DEV ONLY: Vite's dev client injects inline style elements and copies the nonce from this meta onto each. */}
         {import.meta.env.DEV ? <meta property="csp-nonce" nonce={nonce} /> : null}
-        {/* The feed, advertised site-wide. Relative, since this element has no env access; it resolves the same for every feed reader. */}
+        {/* Relative: this element has no env access. */}
         <link rel="alternate" type="application/rss+xml" href="/feed.rss" />
         <Meta />
         <Links />
-        {/* Every page leaves with no-transform (workers/app.ts), so Cloudflare adds neither of these and a public page
-            writes them itself: the Search for Agents lines and the Web Analytics beacon. A private page has neither. */}
+        {/* Every page leaves with no-transform (workers/app.ts), so a public page writes these itself. */}
         {privatePage ? null : AGENT_SEARCH_META.map((line) => <meta key={line.name} {...line} />)}
         {privatePage ? null : <script {...BEACON_SCRIPT} nonce={nonce} suppressHydrationWarning />}
       </head>
@@ -124,7 +113,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Scripts nonce={nonce} />
           </>
         ) : (
-          // Same-origin, so script-src 'self' allows it; the nonce is renewed per reader like every other.
+          // Same-origin, so script-src 'self' allows it.
           <script {...SITE_SCRIPT} defer nonce={nonce} />
         )}
       </body>
@@ -136,7 +125,7 @@ export default function App() {
   return <Outlet />;
 }
 
-// Capsomer's error page under Foxhound's wordmark bar (components/error-view.tsx), with dashboard and demo links under its message. A missed address and the blog's 410 never reach here: the marketing layout's catch-all and the blog post route answer them (MarketingError).
+// Capsomer's error page under Foxhound's wordmark bar. A missed address and the blog's 410 never reach here: MarketingError answers them.
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const routeError = isRouteErrorResponse(error) ? error : null;
   const { title, text } = errorWords(error, import.meta.env.DEV);

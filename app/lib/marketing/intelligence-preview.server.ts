@@ -24,12 +24,8 @@ import type { RouterContextProvider } from "react-router";
 
 import type { IntelligencePreview, PreviewBand, PreviewCustomerRow } from "./intelligence-preview";
 
-// The data behind the /product/intelligence previews: the demo account's seed, never a merchant's rows. Foxhound builds the Teamflow
-// account its demo runs on (app/lib/demo/, pure builders) and reads it the way the merchant Intelligence pages do: Dashboard from
-// the latest MRR snapshot (as the StatCards write it), planBreakdownRows and the month's report (buildNarrativeSeed's);
-// Customers from listCustomerDirectory's default order (health ascending) with planTierPill and an MRR cell ("-" with none);
-// Bands from getChurnBands per healthScoreBand, totaled with groupSumByCurrency. Strings are formatted here,
-// on the server, so server and browser render the same text.
+// /product/intelligence preview data: the demo account's seed, never a merchant's rows, computed the way the
+// merchant pages do it. Formatted on the server so server and browser render the same text.
 
 const PREVIEW_CUSTOMER_ROWS = 5;
 const BAND_ORDER: HealthScoreBand[] = ["at_risk", "watch", "healthy"];
@@ -75,7 +71,7 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
     currency: c.currency ?? "usd",
   }));
 
-  // listCustomerDirectory: unscored last, then health ascending. Array sort is stable, so ties keep the seed's order.
+  // As listCustomerDirectory orders it; the sort is stable, so ties keep the seed's order.
   const directory = scored
     .filter((c): c is typeof c & { healthScore: number } => c.healthScore !== null)
     .sort((a, b) => a.healthScore - b.healthScore);
@@ -93,11 +89,11 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
   });
 
   const bands = BAND_ORDER.map((band): PreviewBand => {
-    // Customers who pay today, as the churn view counts them: a canceled customer has no MRR left to lose.
+    // Paying customers only, as the churn view counts.
     const members = directory.filter(
       (c) => c.mrrCents > 0 && healthScoreBand(c.healthScore) === band,
     );
-    // The demo bills in one currency; a second would be a seed change.
+    // The demo bills in one currency.
     const [total] = groupSumByCurrency(
       members.map((c) => ({ currency: c.currency, cents: c.mrrCents })),
     );
@@ -117,7 +113,7 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
       dayOverDaySign: delta ? (delta > 0 ? 1 : -1) : 0,
       newMrrMtd: formatMoneyShort(newMrrMonthToDateCents(daily, now.getTime()), currency),
       currency,
-      // The preview draws the eight largest plans; the dashboard draws them all.
+      // Eight largest; the dashboard draws them all.
       plans: planBreakdownRows(latest?.perPlanBreakdown ?? null).slice(0, 8),
       narrativeMonth: monthLabel(monthKey(report.reportMonth)),
       narrative: report.narrative,
@@ -129,7 +125,7 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
 
 export const getIntelligencePreview = demoPreview(buildIntelligencePreview);
 
-/** The loader of a public page that draws the Intelligence preview: `export const loader = intelligencePreviewLoader;`. */
+/** For a public page that draws the preview. */
 export async function intelligencePreviewLoader({
   context,
 }: {

@@ -42,18 +42,13 @@ import {
 } from "~/lib/disputes/submission";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 
-// Disputes read models + the plain (non-money) evidence-edit write. Every
-// query is account-scoped.
+// Disputes read models and the plain (non-money) evidence-edit write. Every query is account-scoped.
 
 export type DisputeRow = typeof disputes.$inferSelect;
 export type DisputeEvidenceRow = typeof disputeEvidence.$inferSelect;
 type DisputeApprovalRow = typeof disputeApprovals.$inferSelect;
 
-/**
- * The account's disputes grouped for the /disputes stat cards
- * (computeDisputeStatsFromGroups), counted and summed in SQL so the page never
- * reads every row.
- */
+/** Grouped and summed in SQL so the /disputes stat cards never read every row. */
 export async function disputeStatGroups(db: Db, accountId: string): Promise<DisputeStatGroup[]> {
   const foxhoundSubmitted = sql<number>`(${disputes.submittedAt} is not null and coalesce(${disputes.submittedBy}, '') <> ${SUBMITTED_EXTERNALLY})`;
   const rows = await db
@@ -98,8 +93,7 @@ export interface DisputeDetail {
 }
 
 /**
- * The full review-and-sign view for one dispute, scoped to the account. Null
- * when the id does not exist or belongs to another account (the route 404s).
+ * Null when missing or another account's (the route 404s).
  */
 export async function getDisputeDetail(
   db: Db,
@@ -115,9 +109,8 @@ export async function getDisputeDetail(
   if (!dispute) return null;
 
   const [evidence, approvals, funds] = await Promise.all([
-    // Oldest first, then by id: a fixed order, so the page, the draft save and
-    // the Stripe payload all take the same row if a field ever has two. What
-    // Stripe already holds stands in for a row of ours on the same field.
+    // A fixed order, so page, draft save and Stripe payload take the same row if a field ever has two. A field
+    // Stripe already holds stands in for ours.
     db
       .select()
       .from(disputeEvidence)
@@ -225,10 +218,8 @@ export async function saveDisputeDraft(
 }
 
 /**
- * What reaching a dispute's connection takes, or null if the connection row
- * does not exist or cannot be reached. `connectionId` is never
- * client-supplied directly: the caller resolves it from an account-scoped
- * dispute row first (see getDisputeDetail).
+ * Null if the connection cannot be reached. `connectionId` is never client-supplied: the caller resolves it from
+ * an account-scoped dispute row.
  */
 export async function getConnectionCredential(
   db: Db,
@@ -243,7 +234,7 @@ export async function getConnectionCredential(
 }
 
 /**
- * submittedAt for a dispute, scoped to the account, or null if unset/missing.
+ * Account-scoped; null if unset or missing.
  */
 async function getDisputeSubmittedAt(
   db: Db,
@@ -267,17 +258,14 @@ export interface ApproveAndSubmitDisputeInput {
   approvedByEmail: string;
   approvedAt: Date;
   /**
-   * Set when the auto-submit job approves on the merchant's standing opt-in:
-   * when approvedBy* turned auto-submit on. Null for the merchant's own Approve
-   * and submit. It is stored on the approval row, and the submission is marked
-   * SUBMITTED_AUTOMATICALLY instead of with the approver's email.
+   * Set when the auto-submit job approves on the standing opt-in (when auto-submit was turned on); null for the
+   * merchant's own click. The submission is then marked SUBMITTED_AUTOMATICALLY.
    */
   standingOptInAt: Date | null;
 }
 
 /**
- * The whole approve-and-submit flow for one dispute. It builds the
- * approveAndSubmit() phases here, so no route constructs a closure over `db`.
+ * Builds the approveAndSubmit() phases here, so no route closes over `db`.
  */
 export async function approveAndSubmitDispute(
   db: Db,
@@ -304,8 +292,7 @@ export async function approveAndSubmitDispute(
         return "created";
       } catch (err) {
         if (!isUniqueConstraintError(err)) throw err;
-        // A row already exists: a confirmed submission (submitted_at set: reject) or an
-        // unconfirmed one (a failed attempt or a concurrent request: resume, reading Stripe first).
+        // A row exists: confirmed (submitted_at set: reject) or unconfirmed (resume, reading Stripe first).
         const submittedAt = await getDisputeSubmittedAt(db, input.accountId, input.disputeId);
         return submittedAt != null ? "already_submitted" : "resume";
       }
@@ -315,7 +302,6 @@ export async function approveAndSubmitDispute(
         stripeDisputeId: input.stripeDisputeId,
         connection: input.connection,
       }),
-    // Phase B.
     submit: async () => {
       let files;
       try {
@@ -341,8 +327,7 @@ export async function approveAndSubmitDispute(
           submittedAt: input.approvedAt,
         }),
       );
-      // Stripe has the evidence, so a zero-row write means billing will never
-      // see this submission. It cannot be retried from here; say so loudly.
+      // Stripe has the evidence, so a zero-row write means billing never sees it and it cannot be retried. Log loudly.
       if (changedRows(result) === 0) {
         console.error(
           `dispute submission not recorded: dispute ${input.disputeId} account ${input.accountId} was accepted by Stripe but already carried a submitted marker or no longer exists`,
@@ -353,9 +338,7 @@ export async function approveAndSubmitDispute(
 }
 
 /**
- * Intelligence health scores for the given Stripe customers, keyed by Stripe
- * customer id. Account-scoped; customers with no score yet are left out rather
- * than reported as zero.
+ * Keyed by Stripe customer id; customers with no score are left out, not reported as zero.
  */
 export async function getCustomerHealthScores(
   db: Db,
@@ -381,9 +364,7 @@ export async function getCustomerHealthScores(
 }
 
 /**
- * Which of the given disputes hold at least one non-blank evidence field in
- * Foxhound's draft. Account-scoped on the evidence rows themselves; the id list
- * is one bound parameter, like the health lookup.
+ * Which of the disputes hold a non-blank evidence field in Foxhound's draft.
  */
 export async function getDisputesWithEvidence(
   db: Db,
@@ -436,10 +417,8 @@ export async function readDisputeSettings(
 }
 
 /**
- * Who turned dispute auto-submit on and when: the merchant's standing approval
- * that every automatic submission's dispute_approvals row stands on. Read only;
- * the toggle is written by applyDisputeSettings from the signed-in settings
- * page and by nothing else (no agent tool turns it on).
+ * The merchant's standing approval behind every automatic submission. Only applyDisputeSettings, from the
+ * signed-in settings page, writes it (no agent tool turns it on).
  */
 export async function readDisputeAutoSubmit(
   db: Db,
@@ -462,9 +441,7 @@ export async function readDisputeAutoSubmit(
 }
 
 /**
- * The Disputes on/off switch, as dispute intake reads it. A read failure counts
- * as ON, so a database hiccup never drops a chargeback the merchant needs to
- * answer.
+ * A read failure counts as ON, so a database hiccup never drops a chargeback the merchant must answer.
  */
 export async function readDisputesEnabled(db: Db, accountId: string): Promise<boolean> {
   try {
@@ -476,8 +453,7 @@ export async function readDisputesEnabled(db: Db, accountId: string): Promise<bo
 }
 
 /**
- * The merchant's own product description for dispute evidence. A read failure
- * leaves it out rather than failing a dispute intake.
+ * A read failure leaves it out rather than failing the intake.
  */
 export async function readDisputeProductDescription(
   db: Db,

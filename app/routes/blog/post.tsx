@@ -41,15 +41,14 @@ import { POST_TOOL_NOTES } from "~/lib/tools/catalog";
 import { MarketingError } from "~/components/error-view";
 import { markup } from "capsomer/behavior/trusted-html";
 
-// Structure: cover image, tag chips, byline row, title/excerpt, share row, inline (mobile) + sidebar (desktop) TOC, rendered body, further-reading links (blog_post_links), author box, prev/next nav, closing audit CTA. The author avatar is /favicon.svg, the same Foxhound organization mark organizationJsonLd uses for its `logo`, not a Person image (every post's author column is "Foxhound").
+// The author avatar is /favicon.svg, the organization mark organizationJsonLd uses as `logo` (every post's author is "Foxhound"), not a Person image.
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { env, ctx } = context.get(cloudflareContext);
   const db = getDb(env);
   // Carrel's preview renders its draft here, in-process (workers/app.ts); no request from outside sets it.
   const post = context.get(draftPostContext) ?? (await getBlogPostBySlug(db, params.slug));
   if (!post) {
-    // A post Carrel renamed keeps its old address, permanently moved (blog_slug_redirects); site-runtime's renameRedirect
-    // keeps the query and answers a method other than GET with a 308.
+    // A post Carrel renamed keeps its old address (blog_slug_redirects).
     const moved = await renameRedirect(request, {
       prefix: "/blog/",
       renames: (slug) => getSlugRedirect(db, slug),
@@ -66,7 +65,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
           renderPostBody(db, post.body),
         ),
     coverPicture(db, post, "content"),
-    // The share image Carrel set (site-api's image and imageAlt search fields), read the way the cover is.
+    // The share image Carrel set, read the way the cover is.
     coverPicture(
       db,
       {
@@ -97,7 +96,6 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   };
 }
 
-// The post EXCERPT is the card's `description`.
 function ogImageUrl(url: string, title: string, description: string | undefined): string {
   const params = new URLSearchParams({ title });
   if (description) params.set("description", description);
@@ -109,8 +107,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   const { post, cover, share, siteUrl: url, canonical } = loaderData;
   const title = post.ogTitle ?? post.title;
   const description = post.ogDescription ?? post.excerpt;
-  // The share image Carrel set, else the cover, each at its real size (a
-  // library file's stored one), else the generated 1200x630 card.
+  // The share image, else the cover, each at its real size, else the generated 1200x630 card.
   const card = share ?? cover;
   const image = card
     ? { ...card.original, url: new URL(card.original.url, url).href }
@@ -122,7 +119,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
         alt: title,
       };
 
-  // JSON-LD goes through meta, which React Router escapes, because the title, excerpt and FAQ text come from Carrel and JSON.stringify leaves `</script>` as it is. organizationJsonLd renders the full node the Article's publisher/author @id references point at: Rich Results parsers combine every JSON-LD block on ONE page into a single graph but do NOT fetch other pages to resolve an @id, so a bare {"@id": ...} reference with no matching node on THIS page would not resolve.
+  // JSON-LD goes through meta, which React Router escapes: the text comes from Carrel and JSON.stringify leaves `</script>` as it is. organizationJsonLd is emitted in full because parsers do not fetch other pages to resolve an @id.
   return pageMeta(
     loaderData,
     {
@@ -167,9 +164,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
       <SectionTrail items={[{ label: "Blog", href: "/blog" }, { label: post.title }]} />
 
       <div className="fh-post-grid">
-        {/* h-entry and e-content name the post's own text for site-api's
-            webmention hook, which sends to the links inside it only (not the
-            share row's). No style reads either class. */}
+        {/* h-entry and e-content mark the post's own text for site-api's webmention hook, which sends only to links inside it. */}
         <article id="blog-post-article" className="h-entry" data-cap-reading>
           {cover ? (
             <div className="fh-post-block">
@@ -178,7 +173,6 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
           ) : null}
 
           {post.tags.length > 0 ? (
-            // Capsomer's outline pill as a link, as on /blog's cards, in the amber family.
             <div className="fh-post-row fh-cap" data-cap-site="foxhound" data-family="amber">
               {post.tags.map((t) => (
                 <Link
@@ -299,8 +293,7 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
   );
 }
 
-// A missing post's 404 or a failed read, inside the marketing layout's
-// header and footer rather than the root boundary's bar (components/error-view.tsx).
+// A 404 or failed read keeps the marketing header and footer.
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <MarketingError error={error} />;
 }

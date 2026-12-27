@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accounts, stripeConnections } from "~/db";
+import { stripeConnections } from "~/db";
 import { cancelMerchant, disconnectConnection } from "~/lib/admin/merchant-cancel.server";
 import {
   describeDeauthorizeRetry,
@@ -10,6 +10,7 @@ import {
 } from "~/lib/stripe/deauthorize-retry.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // A Stripe grant whose revoke failed is queued on its connection row and retried until Stripe accepts; never revoked once the account is live again.
 
@@ -20,20 +21,18 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const ENV = {} as Env;
+const SC_A = { id: "sc_a", stripeUserId: "acct_1Sample" };
 const CREATED = new Date("2026-10-01T00:00:00Z");
 const failing = async () => ({ ok: false, error: "stripe unavailable" });
 
 let db: ReturnType<typeof createInMemoryDb>["db"];
-beforeEach(async () => {
-  db = createInMemoryDb().db;
+let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
+beforeEach(() => {
+  ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
-  await db.insert(accounts).values([
-    { id: "acct_a", name: "Sample A", createdAt: CREATED },
-    { id: "acct_b", name: "Sample B", createdAt: CREATED },
-  ]);
-  await db
-    .insert(stripeConnections)
-    .values({ id: "sc_a", accountId: "acct_a", stripeUserId: "acct_1Sample", createdAt: CREATED });
+  addAccount(sqlite, { id: "acct_a" });
+  addAccount(sqlite, { id: "acct_b" });
+  addConnection(sqlite, { ...SC_A, accountId: "acct_a" });
 });
 
 const pendingOf = async (id: string) =>
@@ -42,12 +41,7 @@ const pendingOf = async (id: string) =>
 
 describe("the Stripe deauthorize retry", () => {
   it("queues a failed revoke, keeps it while Stripe fails, and clears it once Stripe accepts", async () => {
-    const out = await disconnectConnection(
-      ENV,
-      "acct_a",
-      { id: "sc_a", stripeUserId: "acct_1Sample" },
-      { deauthorize: failing },
-    );
+    const out = await disconnectConnection(ENV, "acct_a", SC_A, { deauthorize: failing });
     expect(out.deauthorizeError).toBe("stripe unavailable");
     expect(await pendingOf("sc_a")).not.toBeNull();
 
@@ -66,18 +60,8 @@ describe("the Stripe deauthorize retry", () => {
   });
 
   it("never revokes a Stripe account that is live on a Foxhound account again", async () => {
-    await disconnectConnection(
-      ENV,
-      "acct_a",
-      { id: "sc_a", stripeUserId: "acct_1Sample" },
-      { deauthorize: failing },
-    );
-    await db.insert(stripeConnections).values({
-      id: "sc_b",
-      accountId: "acct_b",
-      stripeUserId: "acct_1Sample",
-      createdAt: CREATED,
-    });
+    await disconnectConnection(ENV, "acct_a", SC_A, { deauthorize: failing });
+    addConnection(sqlite, { id: "sc_b", accountId: "acct_b", stripeUserId: "acct_1Sample" });
 
     const calls: string[] = [];
     const result = await retryFailedDeauthorizations(ENV, db, async (_env, stripeUserId) => {
@@ -99,12 +83,7 @@ describe("the Stripe deauthorize retry", () => {
       calls.push(stripeUserId);
       return { ok: false, error: "V2 Accounts cannot be disconnected via this endpoint." };
     };
-    const out = await disconnectConnection(
-      ENV,
-      "acct_a",
-      { id: "sc_a", stripeUserId: "acct_1Sample" },
-      { deauthorize: refuse },
-    );
+    const out = await disconnectConnection(ENV, "acct_a", SC_A, { deauthorize: refuse });
     expect(out.deauthorizeError).toBeUndefined();
     expect(await pendingOf("sc_a")).toBeNull();
 
@@ -129,25 +108,20 @@ describe("the Stripe deauthorize retry", () => {
       .update(stripeConnections)
       .set({ stripeAccessToken: "connect-token" })
       .where(eq(stripeConnections.id, "sc_a"));
-    await db.insert(stripeConnections).values(
-      ["sc_app", "sc_app_2"].map((id) => ({
+    for (const id of ["sc_app", "sc_app_2"]) {
+      addConnection(sqlite, {
         id,
         accountId: "acct_b",
         stripeUserId: `acct_${id}`,
-        kind: "app" as const,
+        kind: "app",
         stripeAccessToken: "sealed",
-        createdAt: CREATED,
-      })),
-    );
+        isPrimary: false,
+      });
+    }
 
-    await disconnectConnection(
-      ENV,
-      "acct_a",
-      { id: "sc_a", stripeUserId: "acct_1Sample" },
-      {
-        deauthorize: ok,
-      },
-    );
+    await disconnectConnection(ENV, "acct_a", SC_A, {
+      deauthorize: ok,
+    });
     expect(await tokenOf("sc_a")).toBe("connect-token");
 
     await disconnectConnection(
@@ -176,55 +150,23 @@ describe("the Stripe deauthorize retry", () => {
     expect(failure.error).toMatch(/not queued for retry/);
   });
 
-  it("another account cannot disconnect a live connection, and nothing is revoked", async () => {
-    const calls: string[] = [];
-    await expect(
-      disconnectConnection(
-        ENV,
-        "acct_b",
-        { id: "sc_a", stripeUserId: "acct_1Sample" },
-        {
-          deauthorize: async (_env: Env, stripeUserId: string) => {
-            calls.push(stripeUserId);
-            return { ok: true };
-          },
-        },
-      ),
-    ).rejects.toThrow();
-    expect(calls).toEqual([]);
-    expect((await db.select().from(stripeConnections))[0].disconnectedAt).toBeNull();
-  });
-
-  it("a connection already disconnected, or another account's, is refused before any revoke", async () => {
+  it("refuses another account's connection, or one already disconnected, before any revoke", async () => {
     const calls: string[] = [];
     const deauthorize = async (_env: Env, stripeUserId: string) => {
       calls.push(stripeUserId);
       return { ok: true };
     };
-    await disconnectConnection(
-      ENV,
-      "acct_a",
-      { id: "sc_a", stripeUserId: "acct_1Sample" },
-      { deauthorize },
-    );
-    const [first] = await db.select().from(stripeConnections);
+    const disconnect = (accountId: string) =>
+      disconnectConnection(ENV, accountId, SC_A, { deauthorize });
 
-    await expect(
-      disconnectConnection(
-        ENV,
-        "acct_a",
-        { id: "sc_a", stripeUserId: "acct_1Sample" },
-        { deauthorize },
-      ),
-    ).rejects.toThrow();
-    await expect(
-      disconnectConnection(
-        ENV,
-        "acct_b",
-        { id: "sc_a", stripeUserId: "acct_1Sample" },
-        { deauthorize },
-      ),
-    ).rejects.toThrow();
+    await expect(disconnect("acct_b")).rejects.toThrow();
+    expect(calls).toEqual([]);
+    expect((await db.select().from(stripeConnections))[0].disconnectedAt).toBeNull();
+
+    await disconnect("acct_a");
+    const [first] = await db.select().from(stripeConnections);
+    await expect(disconnect("acct_a")).rejects.toThrow();
+    await expect(disconnect("acct_b")).rejects.toThrow();
     expect(calls).toEqual(["acct_1Sample"]);
     expect((await db.select().from(stripeConnections))[0].disconnectedAt).toEqual(
       first.disconnectedAt,

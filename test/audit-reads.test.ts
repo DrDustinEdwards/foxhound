@@ -12,10 +12,6 @@ import {
   readFailedOneTimePayments,
 } from "~/lib/stripe/reads";
 
-// The audit's Stripe reads page to the end and are narrowed to what the engine reads.
-
-/** A fake Stripe list: an async iterable that yields `count` items across as
- *  many pages as the SDK would, which is exactly what `for await` consumes. */
 function fakeList<T>(items: T[]): AsyncIterable<T> {
   return {
     async *[Symbol.asyncIterator]() {
@@ -36,15 +32,9 @@ describe("paging and narrowing", () => {
   });
   afterEach(() => info.mockRestore());
 
-  it("stops a list at the row cap, says so, and the audit result names the list", async () => {
-    const items = Array.from({ length: AUDIT_READ_ROW_CAP + 10 }, (_, i) => ({
-      id: `dp_${i}`,
-    }));
+  const disputesUpTo = async (n: number) => {
+    const items = Array.from({ length: n }, (_, i) => ({ id: `dp_${i}` }));
     const outcome = await readDisputes(stripeWith({ disputes: { list: listOf(items) } }));
-    expect(outcome.ok && outcome.data.length).toBe(AUDIT_READ_ROW_CAP);
-    expect(outcome.ok && outcome.truncated).toBe(true);
-    expect(info).toHaveBeenCalledWith(expect.stringContaining("disputes: 2000 rows (truncated)"));
-
     const empty = ok<never>([]);
     const result = runAudit({
       stripeAccountId: "acct_x",
@@ -59,34 +49,21 @@ describe("paging and narrowing", () => {
         cardUpdaterEvents: empty,
       },
     });
+    expect(outcome.ok && outcome.data.length).toBe(AUDIT_READ_ROW_CAP);
+    return { outcome, result };
+  };
+
+  it("stops a list at the row cap, says so, and the audit result names the list", async () => {
+    const { outcome, result } = await disputesUpTo(AUDIT_READ_ROW_CAP + 10);
+    expect(outcome.ok && outcome.truncated).toBe(true);
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("disputes: 2000 rows (truncated)"));
     expect(result.meta.truncatedReads).toEqual(["disputes"]);
     expect(buildAuditSummaryPrompt(result)).toContain("lower bound");
   });
 
-  it("treats a list of exactly the cap as complete", async () => {
-    const items = Array.from({ length: AUDIT_READ_ROW_CAP }, (_, i) => ({
-      id: `dp_${i}`,
-    }));
-    const outcome = await readDisputes(stripeWith({ disputes: { list: listOf(items) } }));
-    expect(outcome.ok && outcome.data.length).toBe(AUDIT_READ_ROW_CAP);
+  it("treats a list of exactly the cap as complete, with no caveat in the prompt", async () => {
+    const { outcome, result } = await disputesUpTo(AUDIT_READ_ROW_CAP);
     expect(outcome.ok && outcome.truncated).toBeUndefined();
-  });
-
-  it("an untruncated audit lists no truncated reads and the prompt carries no caveat", () => {
-    const empty = ok<never>([]);
-    const result = runAudit({
-      stripeAccountId: "acct_x",
-      lookbackDays: 90,
-      ranAt: RAN_AT,
-      reads: {
-        uncollectibleInvoices: empty,
-        openInvoices: empty,
-        failedOneTimePayments: empty,
-        subscriptions: empty,
-        disputes: empty,
-        cardUpdaterEvents: empty,
-      },
-    });
     expect(result.meta.truncatedReads).toEqual([]);
     expect(buildAuditSummaryPrompt(result)).not.toContain("lower bound");
   });

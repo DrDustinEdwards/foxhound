@@ -122,8 +122,7 @@ export function shouldRevalidate({
   return currentUrl.pathname !== nextUrl.pathname || defaultShouldRevalidate;
 }
 
-// The three-level nav model (product switcher, contextual primary links, utility cluster) is rendered once here, with ZERO extra DB queries in the nav components: resolveNavContext and listSwitcherAccounts run ONCE here and the components only read their props. No admin-bypass hack: the real role guard governs /admin visibility.
-// `auth.memberships` comes off the chokepoint; the stripe_connections lookup that turns it into switcher rows happens here, in the nav's own loader, never in resolveAccount.
+// The nav model is resolved once here (resolveNavContext, listSwitcherAccounts); the nav components only read props and query nothing. The stripe_connections lookup for switcher rows lives in this loader, never in resolveAccount.
 /** What every page says while Foxhound is not working for the account: an unpaid bill past its due date first, because it
  *  stops new work even with recovery on, then recovery being off. */
 function shellNotice(
@@ -445,11 +444,10 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   );
 }
 
-// This does NOT catch appShellMiddleware's own throws (the demo read-only guard's 405): middleware runs before this layout's loader, so there is no rendered layout to attach to and root.tsx's ErrorBoundary (no header at all) catches it. It DOES catch an error thrown in a child route's loader or action after the middleware succeeded, which root.tsx's bare boundary would render for, discarding the account name, nav and context this layout resolved. Renders a minimal, self-contained header with no loaderData dependency, since the layout's own loader may or may not have succeeded. Same message selection as root.tsx, so a thrown data(message, {status}) still reads as its own message.
+// Does not catch appShellMiddleware's own throws (the demo read-only 405); root.tsx's boundary does. It catches child loader and action errors, keeping a self-contained header that needs no loaderData. Same message selection as root.tsx.
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const rootTheme = useRouteLoaderData<typeof rootLoader>("root")?.theme ?? null;
 
-  // Capsomer's error page (its failed Empty), as the root boundary draws it (app/root.tsx), under the shell's header.
   return (
     <div className="fh-cap fh-error-page" data-cap-site="foxhound" data-family="amber">
       <ErrorPage

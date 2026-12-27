@@ -1,7 +1,6 @@
-/* The public pages' own looks (legal pages, heroes, closing bands), on Capsomer's legal page, hero and CTA band.
-   Loaded by the marketing layout only, so the merchant app and admin do not carry them. */
+/* The public pages' own looks, on Capsomer's legal page, hero and CTA band. Loaded by the marketing layout only. */
 
-/* The legal pages (privacy, terms, security, accessibility): Capsomer's legal page at a 0.9375rem body, 1.25rem section heads and a mono micro contents heading. Links are the network's (capsomer/links.css). */
+/* The legal pages: Capsomer's legal page with smaller type. Links are the network's (capsomer/links.css). */
 .fh-legal {
   padding-block-start: var(--space-9);
 }
@@ -12,7 +11,7 @@
 .fh-legal .cap-legal-title {
   font-size: var(--display-5);
 }
-/* The page title's look, where another part draws the title. */
+/* Where another part draws the title. */
 .fh-legal .cap-legal-title,
 .fh-product-hero .cap-hero-title {
   font-weight: var(--weight-semibold);
@@ -37,7 +36,7 @@
   font-weight: var(--weight-medium);
   color: var(--text);
 }
-/* A heading inside the intro (the terms' and the accessibility statement's), spaced like a section's. */
+/* A heading inside the intro, spaced like a section's. */
 .fh-legal .cap-legal-intro h2:not([class]) {
   margin-block: var(--space-7) var(--space-4);
 }
@@ -60,7 +59,7 @@
   font-size: var(--fs-detail);
 }
 
-/* From 64rem the contents hold beside the page as it scrolls, as a guide's do (docs.css). */
+/* The contents stick beside the page, as in docs.css. */
 @media (width >= 64rem) {
   .fh-mk-body.fh-legal > .cap-legal {
     max-inline-size: none;
@@ -87,7 +86,7 @@
   }
 }
 
-/* Capsomer's hero at Foxhound's two heroes (home and product spokes), sized through the hero's tokens. */
+/* Capsomer's hero at the home and product heroes, sized through its tokens. */
 .fh-home-hero,
 .fh-product-hero {
   margin: 0;
@@ -129,7 +128,7 @@
   align-items: center;
   gap: var(--space-5);
 }
-/* The home hero's two buttons are one size: each as wide as the longer one, stacked on a phone and side by side from 40rem. */
+/* Both buttons as wide as the longer one, stacked on a phone. */
 .fh-home-hero .cap-hero-actions {
   display: grid;
   grid-auto-columns: 1fr;
@@ -155,7 +154,7 @@
     display: block;
   }
 }
-/* Side by side, the hero's two halves are one width and one height: the panel's box grows to the text's foot. */
+/* Two halves of one width and height: the panel's box grows to the text's foot. */
 @media (min-width: 56rem) {
   .fh-home-hero[data-aside] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -217,7 +216,7 @@
   max-inline-size: none;
   margin: 0 0 var(--space-7);
 }
-/* The hero's picture: centered in its half, the app's panel at its own width. */
+/* The hero's picture, centered in its half. */
 .fh-product-hero .cap-hero-aside {
   display: grid;
   justify-items: center;
@@ -226,12 +225,12 @@
   inline-size: 100%;
 }
 
-/* A box that only carries the comfortable density to the buttons in a hero's or closing band's actions. */
+/* Only carries the comfortable density to the buttons in hero and band actions. */
 .fh-density {
   display: contents;
 }
 
-/* One color for each decline type, wherever it is drawn: the schedules, the sample email's buttons and the category pills. */
+/* One color for each decline type, wherever it is drawn. */
 [data-decline="soft"],
 .fh-mail label:has([value="soft"]) {
   --decline: var(--blue);

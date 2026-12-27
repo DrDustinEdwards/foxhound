@@ -1,11 +1,9 @@
 import { defineHead, type HeadImage } from "@drdustinedwards/site-helpers/head";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 
-// Shared meta-tag builder, so every marketing route emits the same tag set. /og/default (app/routes/files/og.ts) is the shared fallback card image, a
-// real 1200x630; callers with per-entity art (blog posts) pass `image` with that picture's own
-// size, or none where it is not known.
+// Every marketing route's tags come from here. /og/default is the fallback card (1200x630); per-entity art passes
+// its own size, or none when unknown.
 
-/** The section pages a breadcrumb trail passes through, by path. */
 const SECTIONS = {
   "/blog": "Blog",
   "/docs": "Docs",
@@ -15,25 +13,20 @@ const SECTIONS = {
 };
 
 export interface MarketingMetaInput {
-  /** The page's own title, without the site's suffix, unless `fullTitle`. */
+  /** Without the site's suffix, unless `fullTitle`. */
   title: string;
-  /** The site's suffix, " - Foxhound" unless given, such as " - Foxhound Blog". A title too long for a
-   *  search result drops it and is cut at a word (Prelum's searchTitle); the
-   *  share card keeps the whole title. */
+  /** A title too long for search drops it and is cut at a word (searchTitle); the share card keeps it whole. */
   suffix?: string;
-  /** `title` is already the whole `<title>` (the home page's). */
+  /** `title` is already the whole `<title>`. */
   fullTitle?: boolean;
   description: string;
   path: string;
   siteUrl: string;
-  /** Overrides the default `${siteUrl}${path}` (blog posts have their own
-   *  canonicalUrl column). */
+  /** Default `${siteUrl}${path}`. */
   canonical?: string;
-  /** Overrides the default `${siteUrl}/og/default` (blog posts have their
-   *  own cover image or generated per-post card). */
+  /** Default `${siteUrl}/og/default`. */
   image?: HeadImage;
-  /** Overrides `title` for og:title/twitter:title (blog posts use the clean
-   *  headline, not the "- Foxhound Blog"-suffixed <title> string). */
+  /** For og:title/twitter:title, without the <title> suffix. */
   ogTitle?: string;
   ogType?: "website" | "article";
   /** The WebPage subtype: `CollectionPage` for an index. */
@@ -42,7 +35,6 @@ export interface MarketingMetaInput {
   noindex?: boolean;
 }
 
-/** Prelum's head: the tags, and the page's WebPage and BreadcrumbList (from `SECTIONS`) joined to the site's WebSite node. */
 function marketingMeta({
   title,
   suffix = " - Foxhound",
@@ -83,7 +75,7 @@ function marketingMeta({
   });
 }
 
-/** A public page's `meta` from its loader's `siteUrl`: marketingMeta's tags, then each JSON-LD node `nodes` builds, which waits for the loader (an error page has no origin to put in them). */
+/** JSON-LD `nodes` wait for the loader: an error page has no origin to put in them. */
 export function pageMeta(
   loaderData: { siteUrl: string } | undefined,
   page: Omit<MarketingMetaInput, "siteUrl">,
@@ -97,9 +89,8 @@ export function pageMeta(
 }
 
 /**
- * A canonical URL a page may emit: an absolute https URL with no credentials, else null (the caller falls back to
- * the page's own URL). A post's `canonicalUrl` is text a writer typed, so it is checked before it reaches a
- * `<link rel="canonical">` or the share row.
+ * Absolute https with no credentials, else null. A post's `canonicalUrl` is typed by a writer, so it is checked
+ * before it reaches `<link rel="canonical">` or the share row.
  */
 export function safeCanonicalUrl(value: string | null | undefined): string | null {
   if (!value) return null;

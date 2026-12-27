@@ -8,7 +8,6 @@ import type {
 import { FOXHOUND_ORIGIN } from "../lib/foxhound";
 import { formatAmount, formatDate, plural } from "./figures";
 
-/** One recovery: what failed and when, where it stands, and the way to it in Foxhound. */
 export function RecoveryLine({
   recovery: r,
   locale,
@@ -39,7 +38,7 @@ export function RecoveryLine({
   );
 }
 
-/** A recovery's sequence, one line per step in date order: when, what, and how it went. */
+/** One line per step in date order. */
 function StepList({ steps }: { steps: PanelStep[] }) {
   if (steps.length === 0) return null;
   return (
@@ -56,7 +55,6 @@ function StepList({ steps }: { steps: PanelStep[] }) {
   );
 }
 
-/** One dispute: its amount and reason, where it stands, its deadline, and the way to it in Foxhound. */
 export function DisputeLine({ dispute: d, locale }: { dispute: PanelDispute; locale?: string }) {
   const amount = formatAmount({ currency: d.currency, cents: d.amountCents }, locale);
   return (
@@ -74,7 +72,6 @@ export function DisputeLine({ dispute: d, locale }: { dispute: PanelDispute; loc
   );
 }
 
-/** One recovery with its steps: what the invoice and payment panels both show. */
 export const Recovery = ({ recovery, locale }: { recovery: PanelRecovery; locale?: string }) => (
   <Box css={{ stack: "y", rowGap: "large" }}>
     <RecoveryLine recovery={recovery} locale={locale} />

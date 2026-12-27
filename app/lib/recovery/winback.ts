@@ -1,8 +1,7 @@
 import { WIN_BACK_SCHEDULE } from "./schedule";
 import { HOUR_MS } from "~/lib/constants";
 
-// Win-back sequence state machine. One-sequence-per-subscription is enforced structurally by
-// win_back_sequences_account_subscription_uq (schema), so this owns only the status transitions.
+// One sequence per subscription is enforced by win_back_sequences_account_subscription_uq.
 
 export const WINBACK_STATUS = {
   ACTIVE: "active",
@@ -15,16 +14,13 @@ export type WinbackStatus = (typeof WINBACK_STATUS)[keyof typeof WINBACK_STATUS]
 export interface WinbackTransitionInput {
   /** The subscription reactivated (the win we bill/celebrate). */
   reactivated: boolean;
-  /** The subscription was hard-canceled / resolved outside the sequence. */
+  /** Hard-canceled or resolved outside the sequence. */
   resolvedElsewhere: boolean;
   /** This was the final scheduled step. */
   isLastStep: boolean;
 }
 
-/**
- * Decide the sequence status after a step runs. Terminal by construction: once the last step has
- * run with no reactivation, the sequence is `exhausted` - it can never be left `active`.
- */
+/** Once the last step runs with no reactivation the sequence is `exhausted`, never left `active`. */
 export function nextWinbackStatus(input: WinbackTransitionInput): WinbackStatus {
   if (input.reactivated) return WINBACK_STATUS.REACTIVATED;
   if (input.resolvedElsewhere) return WINBACK_STATUS.RESOLVED;
@@ -39,10 +35,7 @@ export interface PlannedWinbackStep {
   scheduledAt: Date;
 }
 
-/**
- * Plan the win-back steps for a sequence, scheduled off the cancellation time. Omitted, the
- * schedule is used as written.
- */
+/** Scheduled off the cancellation time; step1OffsetHours overrides the first step. */
 export function planWinbackSteps(input: {
   winBackSequenceId: string;
   accountId: string;
@@ -63,15 +56,11 @@ export function planWinbackSteps(input: {
   });
 }
 
-/** True when `stepNumber` is the last scheduled win-back step. */
 export function isLastWinbackStep(stepNumber: number): boolean {
   return stepNumber >= WIN_BACK_SCHEDULE.length;
 }
 
-/**
- * May this sequence still be resubscribed from its email's button? ONLY `reactivated` AND
- * `resolved` REFUSE, and `exhausted` deliberately does NOT.
- */
+/** ONLY `reactivated` AND `resolved` refuse the email's button; `exhausted` deliberately does not. */
 export function isWinbackResubscribable(status: string): boolean {
   return status !== WINBACK_STATUS.REACTIVATED && status !== WINBACK_STATUS.RESOLVED;
 }

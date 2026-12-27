@@ -1,7 +1,6 @@
-// /settings/team: the page's client-side decisions, kept pure so they can be tested without a
-// browser.
+// /settings/team's client-side decisions, pure so they test without a browser.
 
-/** What the team action returns. `action` says which form it answers. */
+/** `action` says which form it answers. */
 export type TeamActionData =
   | { action: "invite"; error: string; invited: null; inviteUrl: null; memberId: null }
   | {
@@ -10,24 +9,19 @@ export type TeamActionData =
       invited: string;
       inviteUrl: string;
       memberId: null;
-      /** How the invite email went, and the line the page shows when it did not. */
+      /** The line is set when the email did not go. */
       emailStatus: string;
       emailError: string | null;
     }
   | { action: "remove"; error: string; invited: null; inviteUrl: null; memberId: string | null }
   | { action: "remove"; error: null; invited: null; inviteUrl: null; memberId: string };
 
-/** Which form, and which row, a pending submission belongs to. */
 interface TeamPending {
   invite: boolean;
   removing: string | null;
 }
 
-/**
- * Pending state per form, read from the submission in flight (useNavigation().formData). A remove
- * marks only its own row and an invite only the invite button, so one form never shows the other's
- * "Sending".
- */
+/** Each form reads only its own pending state, so one never shows the other's "Sending". */
 export function pendingState(formData: FormData | undefined): TeamPending {
   if (!formData) return { invite: false, removing: null };
   const intent = String(formData.get("_action") ?? "invite");

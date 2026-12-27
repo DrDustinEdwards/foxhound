@@ -10,16 +10,15 @@ import {
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { STRIPE_APP_LISTING_URL, SUPPORT_EMAIL } from "~/lib/constants";
 
-// Every absolute URL (JSON-LD @id, canonical links) derives from siteUrl(env), never a hardcoded domain.
-/** The production origin, for code that has no Env to ask (and siteUrl's
- *  fallback). Anything that can read Env uses siteUrl(env). */
+// Absolute URLs derive from siteUrl(env), never a hardcoded domain.
+/** For code with no Env, and siteUrl's fallback. */
 export const SITE_ORIGIN = "https://foxhoundapp.com";
 
 export function siteUrl(env: Env): string {
   return env.BETTER_AUTH_URL || SITE_ORIGIN;
 }
 
-// Foxing LLC (a Texas company) operates Foxhound as its assumed name; Texas is its governing-law state.
+// Foxing LLC, a Texas company, operates Foxhound as an assumed name.
 export const GOVERNING_LAW_JURISDICTION = "Texas";
 export const LEGAL_NAME = "Foxing LLC";
 
@@ -54,12 +53,11 @@ export function softwareApplicationJsonLd(url: string) {
     url,
     description: `Recover failed Stripe subscription, invoice and one-time payments with silent retries and AI-drafted email sequences. ${RECOVERY_FEE_PERCENT}% of Foxhound-attributed recoveries only, nothing Stripe would have recovered anyway.`,
     publisher: { "@id": `${url}/#organization` },
-    // No `offers` block, deliberately: Recovery and Disputes are billed as a percentage of what they
-    // win, which an Offer cannot state, and a price of "0" would tell search engines there is no fee.
+    // No `offers`, deliberately: the fee is a percentage, and a price of "0" would say there is none.
   });
 }
 
-/** The speakable parts of a page, on Prelum's WebPage node (marketingMeta) by its `@id`, so the page is one node. */
+/** On Prelum's WebPage node by `@id`, so the page stays one node. */
 export function speakableWebPageJsonLd(url: string, opts: { path: string; selectors: string[] }) {
   return thing("WebPage", {
     "@id": `${url}${opts.path}#webpage`,
@@ -71,7 +69,7 @@ export function speakableWebPageJsonLd(url: string, opts: { path: string; select
   });
 }
 
-/** A page's questions and answers, as the page prints them. */
+/** As the page prints them. */
 export function faqPageJsonLd(
   url: string,
   path: string,
@@ -87,8 +85,7 @@ export function faqPageJsonLd(
   });
 }
 
-// No sitelinks-searchbox SearchAction, deliberately: it promises that a search URL template works,
-// and the site has no search.
+// No SearchAction, deliberately: the site has no search.
 export function websiteJsonLd(url: string) {
   return website({
     origin: url,
@@ -99,13 +96,7 @@ export function websiteJsonLd(url: string) {
   });
 }
 
-// Built for /blog/:slug. @type is BlogPosting (the Article family
-// member Google's Rich Results docs recommend for blog content specifically).
-// A stored author of "Foxhound" (the brand byline used on posts
-// with no named human author) resolves to the Organization node by @id
-// instead of an inline Person: Foxhound is a company, not a person, and
-// schema.org's `author` property accepts an Organization. Any other author
-// string falls back to an inline Person node.
+// A "Foxhound" byline resolves to the Organization by @id (a company, not a Person); any other author is a Person.
 export function blogPostJsonLd(
   url: string,
   opts: {
@@ -113,7 +104,7 @@ export function blogPostJsonLd(
     description: string;
     path: string;
     imageUrl: string;
-    /** The picture's Article crops, absolute, written in place of imageUrl where there are any. */
+    /** Article crops, absolute, written in place of imageUrl when present. */
     images?: Array<{ url: string; width: number; height: number }>;
     datePublished: string | null;
     dateModified: string;
@@ -138,10 +129,7 @@ export function blogPostJsonLd(
   });
 }
 
-/**
- * A documentation guide, as schema.org's own type for technical documentation. NO AUTHOR AND NO
- * dateModified.
- */
+/** NO AUTHOR AND NO dateModified. */
 export function techArticleJsonLd(
   url: string,
   opts: { headline: string; description: string; path: string; datePublished: string },
@@ -157,7 +145,7 @@ export function techArticleJsonLd(
   });
 }
 
-/** A free in-browser tool. No rating and no review: nothing on the page collects either. */
+/** No rating or review: the page collects neither. */
 export function webApplicationJsonLd(
   url: string,
   opts: { name: string; description: string; path: string },
@@ -175,7 +163,7 @@ export function webApplicationJsonLd(
   });
 }
 
-/** The /tools index as an ItemList, in the order the page renders the tools. */
+/** In the order the page renders them. */
 export function toolsItemListJsonLd(
   url: string,
   tools: { name: string; description: string; path: string }[],
@@ -183,8 +171,7 @@ export function toolsItemListJsonLd(
   return itemList(url, "Free Stripe tools", tools);
 }
 
-/** The docs index as an ItemList of its guides, in the order the page renders them, each with its description, so a
- *  crawler reading the hub gets the set rather than five unrelated pages it has to discover by link-following. */
+/** With descriptions, so a crawler on the hub gets the whole set. */
 export function docsItemListJsonLd(
   url: string,
   guides: { title: string; description: string; slug: string }[],

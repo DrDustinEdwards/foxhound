@@ -8,15 +8,10 @@ import type { DisputesPreview, PreviewDisputeRow } from "~/lib/marketing/dispute
 import "capsomer/table.css";
 import "capsomer/status.css";
 
-// The previews on /product/disputes: the disputes dashboard (five stat cards and the table) and the
-// dispute table. Every figure and row is the demo seed read through
-// Foxhound's own dispute code (app/lib/marketing/disputes-preview.server.ts), never a merchant's.
-// The dashboard table has no Fee column: a "fee owed" cell would be untrue beside a Fees owed card
-// that reads $0.00.
+// Every figure and row is the demo seed read through Foxhound's own dispute code, never a merchant's.
+// The dashboard table has no Fee column: a "fee owed" cell would be untrue beside a $0.00 Fees owed card.
 
-/** A dispute's status as Capsomer's badge: the dashboard's word
- *  (disputeListStatus), its tone's glyph and color. A status mid-review is
- *  neither a success nor a failure, so it is a plain label with no tone. */
+/** A status mid-review is neither a success nor a failure, so it takes no tone. */
 function StatePill({ row }: { row: PreviewDisputeRow }) {
   if (row.stateTone === "success") return <Pill tone="ok">{row.stateLabel}</Pill>;
   if (row.stateTone === "failure") return <Pill tone="crit">{row.stateLabel}</Pill>;
@@ -37,7 +32,6 @@ function TriagePill({ row }: { row: PreviewDisputeRow }) {
   return fight ? <Pill tone="ok">{text}</Pill> : <Pill variant="secondary">{text}</Pill>;
 }
 
-/** The dashboard's five cards. */
 function DisputeStatCards({ preview }: { preview: DisputesPreview }) {
   const { stats } = preview;
   return (
@@ -64,7 +58,6 @@ function DeadlineDays({ row }: { row: PreviewDisputeRow }) {
   );
 }
 
-/** Block 1: the disputes dashboard, the five cards over the table. */
 export function DashboardPreview({ preview }: { preview: DisputesPreview }) {
   return (
     <div className="fh-p-5-5">
@@ -116,7 +109,6 @@ export function DashboardPreview({ preview }: { preview: DisputesPreview }) {
   );
 }
 
-/** Block 3: the dispute table, with the deadline as a date. */
 export function DisputeTablePreview({ preview }: { preview: DisputesPreview }) {
   return (
     <div className="fh-p-5-5">

@@ -1,5 +1,4 @@
-// The nav as data: it renders from this, and test/nav-manifest.test.ts asserts every href/to exists
-// in app/routes.ts, so nav and routes cannot drift.
+// test/nav-manifest.test.ts asserts every href/to exists in app/routes.ts.
 
 export type ProductKey = "dashboard" | "recovery" | "disputes" | "intelligence";
 
@@ -64,9 +63,7 @@ export const PRODUCT_MANIFEST: Record<ProductKey, ProductManifestEntry> = {
   },
 };
 
-// Utility (non-product) destinations, rendered in the gear dropdown, never in the product switcher.
-// The avatar menu shows only Settings and Billing (site-header.tsx); the settings sidebar reaches
-// the rest.
+// Utility destinations, in the gear dropdown, never the product switcher.
 export const PLATFORM_LINKS: ProductNavLink[] = [
   { label: "Settings", to: "/settings" },
   { label: "Billing", to: "/billing", requiresAccount: true },
@@ -92,7 +89,7 @@ export const MARKETING_PILL_ITEMS: ProductNavLink[] = [
   { label: "Intelligence", to: PRODUCT_MANIFEST.intelligence.href },
 ];
 
-/** Which product a URL belongs to, or null for a platform/admin page. */
+/** Null for a platform or admin page. */
 export function resolveProductFromPath(pathname: string): ProductKey | null {
   for (const key of PRODUCT_ORDER) {
     const { href, prefix } = PRODUCT_MANIFEST[key];

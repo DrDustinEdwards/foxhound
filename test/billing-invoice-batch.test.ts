@@ -1,24 +1,18 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import {
-  accounts,
-  billingInvoices,
-  billingLineItems,
-  failedPayments,
-  recoveredPayments,
-} from "~/db/schema";
+import { billingInvoices, billingLineItems, recoveredPayments } from "~/db/schema";
 import { buildBillingInvoiceBatch } from "~/lib/billing/invoice-batch";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // The billable predicate is evaluated inside the invoice batch. The per-account Durable Object
 // serializes the writes, not the billable READ, so a refund landing between the two would be invoiced
 // (20% of money the merchant no longer has). The batch is built, the change is made in between, and
 // the statements then run against a real SQLite with the committed migrations.
 
-const ACCOUNT = "acct_billing";
-const PAYMENT = "fp_billing";
+const ACCOUNT = "acct_1";
 const RECOVERY = "rp_billing";
 const INVOICE = "inv_billing";
 
@@ -28,24 +22,12 @@ const NOW = new Date("2026-08-01T00:00:00.000Z");
 const AMOUNT_CENTS = 10_000;
 
 async function seedBillableRecovery() {
-  const { db } = createInMemoryDb();
-  await db.insert(accounts).values({ id: ACCOUNT, name: "Billing Co", createdAt: RECOVERED_AT });
-  await db.insert(failedPayments).values({
-    id: PAYMENT,
-    accountId: ACCOUNT,
-    stripeEventId: "evt_billing",
-    stripeInvoiceId: "in_billing",
-    stripeCustomerId: "cus_billing",
-    customerEmail: "payer@example.com",
-    amountCents: AMOUNT_CENTS,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "recovered",
-    detectedAt: RECOVERED_AT,
-  });
+  const { db, sqlite } = createInMemoryDb();
+  addAccount(sqlite);
+  addFailedPayment(sqlite, { amountCents: AMOUNT_CENTS, status: "recovered" });
   await db.insert(recoveredPayments).values({
     id: RECOVERY,
-    failedPaymentId: PAYMENT,
+    failedPaymentId: "fp_1",
     accountId: ACCOUNT,
     recoveredAt: RECOVERED_AT,
     amountCents: AMOUNT_CENTS,

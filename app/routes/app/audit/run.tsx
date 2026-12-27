@@ -23,10 +23,9 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/run";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /audit/results/:id, a saved run. The page: the banner (when the run was taken, what the data reflects, Back to history, Run new audit), then the AI summary, Revenue Leaking Now, Disputes when there is a dispute signal, and Business Snapshot, fading in one after another. The sections are the live page's (app/components/audit/sections.tsx).
-// PRIVATE: the run is read through getAuditRun, which pins the account in the predicate, so another account's id is a 404. "Copy link" opens only for members of the same account, so it is for sharing within a team.
-// THE LIVE FIGURES are failed payments in active recovery, the lifetime recovery rate, and the win rate on disputes Foxhound submitted, each read for this account now (app/lib/audit/live-figures.server.ts); every Foxhound account has Recovery and Disputes, so the calls to action are the signed-in ones.
-// EVERY FIGURE IS number OR null, NEVER COALESCED: `?? 0` would render a run whose disputes call failed as a merchant with no open disputes.
+// /audit/results/:id, a saved run, in the live page's sections.
+// PRIVATE: getAuditRun pins the account, so another account's id is a 404.
+// EVERY FIGURE IS number OR null, NEVER COALESCED: `?? 0` would render a failed disputes read as no open disputes.
 
 export const meta = noindexMeta("Audit Run - Foxhound");
 
@@ -34,7 +33,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const { env, db, accountId } = accountScope(context);
   const row = await getAuditRun(db, accountId, params.id);
   if (!row) throw new Response("Not Found", { status: 404 });
-  // THE RUN IS THE PAGE; THE LIVE FIGURES ARE EXTRAS. A failed read of them is logged whole and the run renders without them, rather than a saved run the merchant cannot open.
+  // The live figures are extras: a failed read must not stop a saved run opening.
   let live: {
     activeSequences: number | null;
     recoveryRatePct: number | null;
@@ -56,12 +55,12 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   };
 }
 
-/** Each section fades in as it scrolls into view, Capsomer's reveal (capsomer/reveal.css, CSS only), so the page reads whole without scripts. */
+/** CSS-only scroll reveal, so the page reads whole without scripts. */
 function Reveal({ children }: { children: ReactNode[] }) {
   return (
     <>
       {children.map((child, i) => (
-        // The sections are fixed in number and order for one render.
+        // Fixed in number and order for one render.
         <div key={i} className="cap-reveal">
           {child}
         </div>

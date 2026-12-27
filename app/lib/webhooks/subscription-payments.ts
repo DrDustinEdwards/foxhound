@@ -13,11 +13,9 @@ import { asId } from "~/lib/stripe/ids";
 
 import { requireConnectedStripe } from "./connected-reads";
 
-// The failed payments of a subscription that ended. The churn questions (was this cancellation involuntary, was it
-// chased a moment ago) are asked of that SUBSCRIPTION: a customer's other subscriptions, invoices and one-time payments
-// go on as they were.
+// The failed payments of a subscription that ended. Churn questions are asked of that SUBSCRIPTION: the customer's
+// other subscriptions, invoices and one-time payments go on.
 
-/** A subscription that ended, and where to read about it. */
 export interface EndedSubscription {
   accountId: string;
   connectionId: string;
@@ -25,16 +23,14 @@ export interface EndedSubscription {
   subscriptionId: string;
 }
 
-/** The subscription in the stored event a payment was taken in from; null once the event has gone. */
+/** Null once the event has gone. */
 const subscriptionInEvent = sql<
   string | null
 >`json_extract(${webhookEvents.payload}, '$.data.object.parent.subscription_details.subscription')`;
 
 /**
- * The subscription's failed payments matching every condition. A payment taken in before subscription_id was stored has
- * none, and neither has an invoice with no subscription, so for the customer's rows without one it is read from the
- * event the payment came in on, else from the invoice at Stripe. A row neither can place counts as this subscription's,
- * as every payment of the customer's did before the column was stored.
+ * A row may have no subscription_id (taken in before it was stored, or no subscription), so it is read from the intake
+ * event, else from Stripe. A row neither can place counts as this subscription's.
  */
 async function paymentsOfSubscription(
   env: Env,
@@ -81,7 +77,7 @@ async function paymentsOfSubscription(
   return ids;
 }
 
-/** The invoice's subscription at Stripe, null when it has none, or the ended one when it cannot be read. */
+/** Null when it has none; the ended one when it cannot be read. */
 async function subscriptionAtStripe(
   env: Env,
   ended: EndedSubscription,
@@ -111,9 +107,9 @@ const newCardChargeWaiting = and(
   isNull(recoverySteps.result),
 );
 
-/** End the new-card charges still waiting on the subscription's payments whose sequence ran out. The payments stay
- *  failed_unrecovered: one the customer still pays by themselves is a recovery. A later card is refused at the charge,
- *  which reads the subscription (engine/retry-step.ts). */
+/** The payments stay failed_unrecovered: one the customer still pays is a recovery. A later card is refused at the
+ *  charge (engine/retry-step.ts). */
+
 export async function cancelWaitingNewCardCharges(
   env: Env,
   ended: EndedSubscription,

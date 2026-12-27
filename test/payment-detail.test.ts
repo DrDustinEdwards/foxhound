@@ -4,14 +4,13 @@ import { Outlet, createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "~/db";
-import { accounts, failedPayments, recoverySteps, stripeConnections } from "~/db/schema";
+import { failedPayments, recoverySteps } from "~/db/schema";
 import { estimateCustomerLtvCents, getFailedPaymentDetail } from "~/lib/recovery/queries.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
 
 import { merchantContext } from "./helpers/merchant-context";
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
-
-// /recovery/payments/:id on Foxhound's engine.
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -52,28 +51,7 @@ let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
 let db: Db;
 
 function seedPayment(over: Partial<typeof failedPayments.$inferInsert> = {}): string {
-  const id = over.id ?? "fp_1";
-  runStatement(
-    sqlite,
-    db.insert(failedPayments).values({
-      id,
-      accountId: A,
-      stripeEventId: `evt_${id}`,
-      stripeInvoiceId: `in_${id}`,
-      stripeCustomerId: "cus_1",
-      customerEmail: "jordan@example.com",
-      customerName: "Jordan Lee",
-      planName: "Growth",
-      amountCents: 4999,
-      currency: "usd",
-      declineCategory: "soft",
-      declineCode: "insufficient_funds",
-      status: "active",
-      detectedAt: new Date(NOW - 3 * DAY),
-      ...over,
-    }),
-  );
-  return id;
+  return addFailedPayment(sqlite, { accountId: A, detectedAt: new Date(NOW - 3 * DAY), ...over });
 }
 
 function seedStep(over: Partial<typeof recoverySteps.$inferInsert> & { id: string }): void {
@@ -136,8 +114,8 @@ beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
   harness.dispatch = null;
-  runStatement(sqlite, db.insert(accounts).values({ id: A, name: "Alpha" }));
-  runStatement(sqlite, db.insert(accounts).values({ id: B, name: "Beta" }));
+  addAccount(sqlite, { id: A, name: "Alpha" });
+  addAccount(sqlite, { id: B, name: "Beta" });
 });
 
 afterEach(() => {
@@ -285,7 +263,6 @@ describe("the dispatcher logs the whole error on a failed resend", () => {
   });
 });
 
-// The estimated LTV is computed fresh from recovered payments.
 describe("estimateCustomerLtvCents", () => {
   it("averages and multiplies by twelve, and is null below two payments", () => {
     expect(estimateCustomerLtvCents([1000, 2000])).toBe(18000);
@@ -297,52 +274,25 @@ describe("estimateCustomerLtvCents", () => {
 
 describe("previous failures", () => {
   it("stay account-scoped: the same Stripe customer id on another account never appears", async () => {
-    const payment = (id: string, accountId: string, day: number) => ({
-      id,
-      accountId,
-      stripeEventId: `evt_${id}`,
-      stripeInvoiceId: `in_${id}`,
-      stripeCustomerId: "cus_shared",
-      customerEmail: "x@example.com",
-      amountCents: 4200,
-      currency: "usd",
-      declineCategory: "soft",
-      status: "active",
-      detectedAt: new Date(Date.UTC(2026, 9, day)),
-    });
-    runStatement(
-      sqlite,
-      db
-        .insert(failedPayments)
-        .values([payment("fp_now", A, 10), payment("fp_before", A, 5), payment("fp_other", B, 8)]),
-    );
+    for (const [id, accountId, day] of [
+      ["fp_now", A, 10],
+      ["fp_before", A, 5],
+      ["fp_other", B, 8],
+    ] as const) {
+      const detectedAt = new Date(Date.UTC(2026, 9, day));
+      addFailedPayment(sqlite, { id, accountId, stripeCustomerId: "cus_shared", detectedAt });
+    }
     const detail = await getFailedPaymentDetail(db, A, "fp_now");
     expect(detail?.previousFailures.map((p) => p.id)).toEqual(["fp_before"]);
   });
 });
 
 describe("a one-time payment's detail", () => {
-  const payment = (id: string, o: Record<string, unknown> = {}) => ({
-    id,
-    accountId: A,
-    stripeEventId: `evt_${id}`,
-    stripeInvoiceId: `pi_${id}`,
-    stripeCustomerId: "",
-    customerEmail: "",
-    kind: "payment",
-    amountCents: 4200,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
-    detectedAt: new Date(Date.UTC(2026, 9, 10)),
-    ...o,
-  });
+  const oneTime = (id: string, over: Partial<typeof failedPayments.$inferInsert> = {}) =>
+    seedPayment({ id, kind: "payment", stripeCustomerId: "", customerEmail: "", ...over });
 
   it("gives a guest no history, since every guest's customer id is the same empty string", async () => {
-    runStatement(
-      sqlite,
-      db.insert(failedPayments).values([payment("fp_g1"), payment("fp_g2"), payment("fp_g3")]),
-    );
+    for (const id of ["fp_g1", "fp_g2", "fp_g3"]) oneTime(id);
     const detail = await getFailedPaymentDetail(db, A, "fp_g1");
     expect(detail?.previousFailures).toEqual([]);
     expect(detail?.estimatedLtvCents).toBeNull();
@@ -350,32 +300,15 @@ describe("a one-time payment's detail", () => {
   });
 
   it("says whether its Stripe connection is live: a test one links to Stripe's /test/ pages", async () => {
-    const connection = (id: string, livemode: boolean) => ({
-      id,
-      accountId: A,
-      stripeUserId: `acct_${id}`,
-      stripeAccessToken: "tok",
-      livemode,
-      isPrimary: false,
-      connectedAt: new Date(Date.UTC(2026, 9, 1)),
-      createdAt: new Date(Date.UTC(2026, 9, 1)),
-    });
-    runStatement(
-      sqlite,
-      db
-        .insert(stripeConnections)
-        .values([connection("sc_test", false), connection("sc_live", true)]),
-    );
-    runStatement(
-      sqlite,
-      db
-        .insert(failedPayments)
-        .values([
-          payment("fp_t", { stripeConnectionId: "sc_test" }),
-          payment("fp_l", { stripeConnectionId: "sc_live" }),
-          payment("fp_n"),
-        ]),
-    );
+    for (const [id, livemode] of [
+      ["sc_test", false],
+      ["sc_live", true],
+    ] as const) {
+      addConnection(sqlite, { id, accountId: A, stripeUserId: id, livemode, isPrimary: false });
+    }
+    oneTime("fp_t", { stripeConnectionId: "sc_test" });
+    oneTime("fp_l", { stripeConnectionId: "sc_live" });
+    oneTime("fp_n");
     expect((await getFailedPaymentDetail(db, A, "fp_t"))?.livemode).toBe(false);
     expect((await getFailedPaymentDetail(db, A, "fp_l"))?.livemode).toBe(true);
     expect((await getFailedPaymentDetail(db, A, "fp_n"))?.livemode).toBe(true);

@@ -2,8 +2,6 @@ import type { DeclineCategory } from "~/lib/constants";
 
 import { RECOVERY_SCHEDULES } from "./schedule";
 
-// The /recovery/sequence page's own words for each category.
-
 export const SEQUENCE_CATEGORY_ORDER: readonly DeclineCategory[] = [
   "soft",
   "expired",
@@ -30,8 +28,7 @@ function stepOffset(category: DeclineCategory, stepType: string): number {
 
 export const SEQUENCE_CATEGORY_DESCRIPTIONS: Record<DeclineCategory, string> = {
   soft: `Insufficient funds and generic declines. Foxhound retries silently first, then sends an email and retries the payment again ${stepOffset("soft", "retry_day2")} hours after the failure.`,
-  // Foxhound keeps that retry and charges only a card updated since the decline (Dustin), so the
-  // sentence says what the engine does.
+  // Says what the engine does: that retry charges only a card updated since the decline.
   expired: `Expired card declines. Foxhound sends emails, and retries on day ${stepOffset("expired", "retry_day21") / 24} only if the card has been updated. Retrying an unchanged expired card never succeeds.`,
   network:
     "Processing errors and issuer timeouts. Foxhound retries first, then emails if retries fail.",

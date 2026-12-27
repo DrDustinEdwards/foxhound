@@ -3,12 +3,11 @@ import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 
 import type { Db, MoneyWriteBatch } from "~/db";
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
-import { MANUAL_ATTRIBUTION_KIND } from "~/lib/constants";
-import { SerialMoneyCommitter } from "~/lib/money/serializer";
+import { recoverySteps } from "~/db/schema";
 import { buildMarkRecoveredBatch } from "~/lib/recovery/manual-action-batches.server";
 
-import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { createInMemoryDb, inMemoryMoneyWriter, runStatement } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // Mark as recovered enters through the spine's own recorder; exactly-once is inherited from the outcomes
 // idempotency key. Real in-memory SQLite with the committed migrations.
@@ -17,23 +16,12 @@ const now = new Date("2026-08-13T00:00:00.000Z");
 
 function seed(opts: { status?: string; steps?: number } = {}) {
   const { sqlite, db } = createInMemoryDb();
-  runStatement(sqlite, db.insert(accounts).values({ id: "acc_1", name: "Acme" }));
-  runStatement(
-    sqlite,
-    db.insert(failedPayments).values({
-      id: "fp_1",
-      accountId: "acc_1",
-      stripeEventId: "evt_1",
-      stripeInvoiceId: "in_1",
-      stripeCustomerId: "cus_1",
-      customerEmail: "customer@example.com",
-      amountCents: 4200,
-      currency: "usd",
-      declineCategory: "soft",
-      status: opts.status ?? "active",
-      detectedAt: now,
-    }),
-  );
+  addAccount(sqlite, { id: "acc_1" });
+  addFailedPayment(sqlite, {
+    accountId: "acc_1",
+    amountCents: 4200,
+    status: opts.status ?? "active",
+  });
   for (let i = 0; i < (opts.steps ?? 0); i++) {
     runStatement(
       sqlite,
@@ -50,30 +38,15 @@ function seed(opts: { status?: string; steps?: number } = {}) {
   return { sqlite, db };
 }
 
-/** The real committer with in-memory deps, so the unique-constraint backstop is the production one. */
+/** The real committer over the in-memory database, so the unique-constraint backstop is the production one. */
 function committerFor(sqlite: Database.Database, db: Db) {
-  const seen = new Set<string>();
-  const committer = new SerialMoneyCommitter({
-    hasSeen: async (key) => seen.has(key),
-    markSeen: async (key) => {
-      seen.add(key);
-    },
-    runBatch: async (statements) => {
-      // One transaction, all or nothing, exactly as D1's batch() behaves.
-      sqlite.transaction(() => {
-        for (const s of statements) sqlite.prepare(s.sql).run(...(s.params as never[]));
-      })();
-    },
-  });
+  const account = inMemoryMoneyWriter(() => sqlite).binding.get("acc_1");
   return (key: string, build: (d: Db) => MoneyWriteBatch) =>
-    committer.commit({
+    account.commit({
       idempotencyKey: key,
-      statements: build(db).map((item) => {
-        const { sql, params } = (
-          item as unknown as { toSQL(): { sql: string; params: unknown[] } }
-        ).toSQL();
-        return { sql, params };
-      }),
+      statements: build(db).map((item) =>
+        (item as unknown as { toSQL(): { sql: string; params: unknown[] } }).toSQL(),
+      ),
     });
 }
 
@@ -211,12 +184,5 @@ describe("mark recovered: exactly once, inherited from the outcomes key", () => 
     // A manual click cannot downgrade a Foxhound-attributed recovery.
     expect(rows[0].attribution_kind).toBe("foxhound_retry");
     expect(rows[0].attributed_at).toBe(now.getTime());
-  });
-});
-
-describe("mark recovered: the dispatcher gates", () => {
-  it("the manual kind is absent from the billable allow-list", async () => {
-    const { BILLABLE_ATTRIBUTION_KINDS } = await import("~/lib/constants");
-    expect([...BILLABLE_ATTRIBUTION_KINDS]).not.toContain(MANUAL_ATTRIBUTION_KIND);
   });
 });

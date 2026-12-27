@@ -11,13 +11,13 @@ import { HUB_COPY } from "~/lib/marketing/products-hub";
 import { pageMeta } from "~/lib/seo/meta";
 
 import "capsomer/panel.css";
-// Capsomer's tokens and the amber family (capbase layer), which the panel, the accent text and the focus ring read. The site header loads the same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import type { Route } from "./+types/index";
 import "~/products.css";
 
-// The /products hub: four rows, each product's name, line, price and link beside a picture of it. Every number is read from Foxhound's pricing constants (lib/marketing/products-hub.ts). Spoke hrefs come from lib/marketing/products.ts (/product/*).
+// The /products hub. Every number is read from Foxhound's pricing constants (lib/marketing/products-hub.ts).
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
@@ -32,7 +32,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export const loader = intelligencePreviewLoader;
 
 export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) {
-  // Each product beside a picture of it: the app's panel in Stripe, or the product's own screen.
+  // Each product beside a picture of it.
   const pictures: Record<ProductKey, React.ReactNode> = {
     audit: <AuditSamplePicture />,
     recovery: <InvoicePanel caption="Sample data" />,
@@ -58,5 +58,5 @@ export default function ProductsIndexPage({ loaderData }: Route.ComponentProps) 
   );
 }
 
-// Five minutes at the edge and nothing stale after it: the Intelligence picture is the demo's figures, which move with the daily reseed.
+// The Intelligence picture is the demo's figures, which move with the daily reseed.
 export const headers = () => publicPageHeaders({ freshSeconds: 300, staleSeconds: 0 });

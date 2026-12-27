@@ -6,7 +6,7 @@ import { apiKeys, mcpCalls, oauthGrants } from "~/db";
 import { MCP_CALLS_SHOWN, maskSecretsInText } from "~/lib/admin/mcps";
 import { MCP_TOKEN_SCOPE, issueMcpToken, type IssuedMcpToken } from "~/lib/auth/mcp-tokens";
 
-// The API keys read model and its ACCOUNT-SCOPED writers. Plain account-state writes, not money writes.
+// Account-scoped. Plain account-state writes, not money writes.
 
 export interface ApiKeyRow {
   id: string;
@@ -16,8 +16,7 @@ export interface ApiKeyRow {
 }
 
 /**
- * Admin-scoped keys carry `account_id = null` by construction in `issueMcpToken`, so they cannot
- * appear in an account-scoped list on either side.
+ * Admin-scoped keys have `account_id = null` (issueMcpToken), so they never appear here.
  */
 export async function listAccountApiKeys(db: Db, accountId: string): Promise<ApiKeyRow[]> {
   const now = new Date();
@@ -34,8 +33,7 @@ export async function listAccountApiKeys(db: Db, accountId: string): Promise<Api
         eq(apiKeys.accountId, accountId),
         eq(apiKeys.scope, MCP_TOKEN_SCOPE.MERCHANT),
         isNull(apiKeys.revokedAt),
-        // An OAuth connection's key expires every hour and is renewed by a refresh, so a lapsed
-        // hour alone does not end it.
+        // An OAuth key lapses hourly and is renewed by refresh, so expiry alone does not end it.
         or(
           isNull(apiKeys.expiresAt),
           gt(apiKeys.expiresAt, now),
@@ -58,8 +56,7 @@ export async function listAccountApiKeys(db: Db, accountId: string): Promise<Api
 }
 
 /**
- * Issue one merchant key for this account. Settings never issues an Admin API key, whoever is
- * signed in: that is the admin area's, behind Cloudflare Access (issueAdminApiKey).
+ * Settings never issues an Admin API key, whoever is signed in: that is behind Cloudflare Access.
  */
 export async function createAccountApiKey(
   db: Db,
@@ -69,8 +66,7 @@ export async function createAccountApiKey(
   return issueMcpToken(db, { accountId, scope: MCP_TOKEN_SCOPE.MERCHANT, label });
 }
 
-/** Revoke one key, pinned to the account. Returns false when the id is not on
- *  this account, so the route can refuse instead of reporting a no-op success. */
+/** False when the id is not on this account, so the route refuses rather than reporting a no-op success. */
 export async function revokeAccountApiKey(
   db: Db,
   accountId: string,
@@ -94,17 +90,14 @@ export interface AccountMcpCallRow {
   id: string;
   tool: string;
   outcome: string;
-  /** The error the agent was given, masked for display; null when the call worked. */
+  /** Masked for display. */
   error: string | null;
-  /** Null when the key is gone: the log's api_key_id outlives the key. */
+  /** Null when the key is gone; the log outlives it. */
   keyLabel: string | null;
   createdAt: Date;
 }
 
-/**
- * The account's own MCP calls, newest first, MCP_CALLS_SHOWN a page. Only this account's rows (rule
- * 8: accountId first), the error masked as /admin/operations masks it.
- */
+/** Newest first; only this account's rows, errors masked. */
 export async function listAccountMcpCalls(
   db: Db,
   accountId: string,
@@ -120,9 +113,9 @@ export async function listAccountMcpCalls(
       createdAt: mcpCalls.createdAt,
     })
     .from(mcpCalls)
-    // The key must be this account's too, so a label is never read across accounts.
+    // This account's key only, so a label is never read across accounts.
     .leftJoin(apiKeys, and(eq(apiKeys.id, mcpCalls.apiKeyId), eq(apiKeys.accountId, accountId)))
-    // Keyset on (time, id), the order's own columns, so calls logged in the same millisecond are never skipped.
+    // Keyset on (time, id), so calls in the same millisecond are never skipped.
     .where(
       and(
         eq(mcpCalls.accountId, accountId),

@@ -1,6 +1,6 @@
-/* The parts only the decline-code pages use. In the site layer (app.css), after the public pages' shared parts (marketing.css). */
+/* Decline-code pages only. In the site layer (app.css), after marketing.css. */
 @layer site {
-  /* The codes of one group: plain links, two to a row on a phone, three from 64rem. */
+  /* Plain links, two to a row, three from 64rem. */
   .fh-codes-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -26,7 +26,7 @@
   .fh-code-title {
     margin-bottom: var(--space-4);
   }
-  /* A code's page: the text with the related codes beside it from 64rem, under it below. */
+  /* Related codes beside the text from 64rem, under it below. */
   @media (width >= 64rem) {
     .fh-code-layout {
       display: grid;

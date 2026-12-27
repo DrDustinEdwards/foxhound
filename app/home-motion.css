@@ -10,7 +10,6 @@
     .fh-calc-bar > span {
       transition: flex-grow var(--dur-base) var(--ease-out);
     }
-    /* The hero's panel settles in; a figure that just changed ticks up into place; the payment that came back glows once. */
     .fh-hero-panel {
       animation: fh-rise 320ms var(--ease-out) both;
     }
@@ -20,7 +19,6 @@
     .fh-hero-payments > [data-recovered] {
       animation: fh-glow 900ms ease-out;
     }
-    /* A new email fades in, and its text breathes while the AI writes. */
     .fh-mail-body,
     .fh-mail-body[data-flip] {
       animation: fh-mail-in var(--dur-base) var(--ease-out);
@@ -31,12 +29,10 @@
     .fh-mail:has([data-mail="generate"][aria-busy="true"]) .fh-mail-body {
       animation: fh-writing var(--dur-pulse) ease-in-out infinite;
     }
-    /* A button gives under the finger. */
     .fh-cap .cap-btn:active {
       scale: 0.98;
     }
     @supports (animation-timeline: view()) {
-      /* The three Stripe panels rise in as the section scrolls into view, one after another. */
       .fh-home-panels > .fh-home-panel {
         animation: fh-lift linear both;
         animation-timeline: view();
@@ -89,7 +85,7 @@
       }
     }
   }
-  /* The scroll-tied rise has no fade, for the reason the route stops have none. */
+  /* The scroll-tied rise has no fade: text a visitor reads never waits on an animation. */
   @keyframes fh-lift {
     from {
       translate: 0 12px;
