@@ -1,5 +1,6 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { Button } from "capsomer/react/button";
+import { ButtonLink } from "capsomer/react/link";
 import { data, Form, redirect, useNavigation } from "react-router";
 
 import { AuthHeading } from "~/components/auth-link";
@@ -32,7 +33,7 @@ const clearInviteCookie = () => setHostCookie(INVITE_COOKIE, "", 0);
 const readInviteCookie = (request: Request) => readCookie(request, bare(INVITE_COOKIE));
 
 // A signed-in caller under another address gets this same sentence, which does not name the invited address (that would tell anyone holding the link who it was for).
-const INVALID = "This invite link is invalid or has expired.";
+const INVALID = "The link is invalid or has expired. Ask the person who invited you for a new one.";
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
@@ -99,7 +100,10 @@ export default function Invite({ loaderData, actionData }: Route.ComponentProps)
     <ConnectFrame>
       {error ? (
         <div role="alert">
-          <AuthHeading title="Invite Invalid" subtitle={error} />
+          <AuthHeading title="This Invite Does Not Work" subtitle={error} />
+          <ButtonLink to="/login" variant="primary" block>
+            Sign in
+          </ButtonLink>
         </div>
       ) : (
         <>
