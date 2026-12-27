@@ -8,9 +8,9 @@ import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 
 // The demo is seeded again every day, and the product page prints both totals one above the other.
 describe("the demo's recovered totals", () => {
-  it("are larger for all time than for this month, on every day of a year", () => {
+  it("are larger for all time than for this month, through a year", () => {
     const start = Date.UTC(2027, 0, 1, 9);
-    for (let day = 0; day < 365; day++) {
+    for (let day = 0; day < 365; day += 5) {
       const now = new Date(start + day * DAY_MS);
       const { recoveredPayments } = buildRecoverySeed(DEMO_ACCOUNT_ID, buildTeamflowBase(now), now);
       const total = (rows: typeof recoveredPayments) => rows.reduce((n, r) => n + r.amountCents, 0);

@@ -39,8 +39,8 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     // Not "timed to card network retry windows": the engine times its steps by decline category.
     body: (
       <>
-        It retries the card and emails the customer. The{" "}
-        <Link to="/product/recovery">sequence</Link> depends on why the payment failed.
+        Each type of decline has its own <Link to="/product/recovery">sequence</Link>. It stops when
+        the payment goes through.
       </>
     ),
   },
@@ -48,8 +48,7 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     title: `You Pay ${RECOVERY_FEE} of What Comes Back`,
     body: (
       <>
-        Foxhound bills once a month. A payment that never comes back{" "}
-        <Link to="/pricing">costs nothing</Link>.
+        Foxhound bills <Link to="/pricing">once a month</Link>.
       </>
     ),
   },
@@ -162,7 +161,7 @@ export function SamplePicture({ children }: { children: React.ReactNode }) {
 }
 
 /** The app's panel on an invoice with a failed payment. */
-export function InvoicePanel({ caption = "On an invoice with a failed payment" }) {
+export function InvoicePanel({ caption = "On an invoice" }) {
   return (
     <StripePanel title="Foxhound Recovery" caption={caption}>
       <PanelLine status="Dec 12, 2026: Active" where="2 steps of 8 sent; next on Dec 14, 2026" />
@@ -202,8 +201,7 @@ export function HomeInsideStripe() {
   return (
     <section className="fh-mk-band-short">
       <div className="fh-mk-wrap">
-        <h2 className={`fh-mb-3 ${H2}`}>Inside Your Stripe Dashboard</h2>
-        <p className="fh-mb-7 fh-copy fh-soft">Sample data</p>
+        <h2 className={`fh-mb-7 ${H2}`}>Inside Your Stripe Dashboard</h2>
         <div className="fh-home-panels">
           <StripePanel title="Foxhound Failed Payments" caption="On the customer page">
             <PanelLine
@@ -269,7 +267,7 @@ const FREE_AUDIT = "Free failed-payment audit";
 /** Every public page's last section: what to do next, then the install and the free audit. */
 export function Closing({
   title = "Start With the Payments That Already Failed",
-  text = "Install Foxhound. It reads your last 30 days of failed payments and disputes.",
+  text = "Foxhound reads your last 30 days of failed payments and disputes.",
   lead = "install",
   actions,
 }: {

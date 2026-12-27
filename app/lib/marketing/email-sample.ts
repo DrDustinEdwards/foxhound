@@ -47,7 +47,7 @@ export function samplePrice(input: string): string {
   const price = input.trim();
   return /^[$€£]?\d{1,6}([.,]\d{2})?$/.test(price) ? price : SAMPLE_PRICE;
 }
-export const EXAMPLE_NOTE = "A sample for a fictional customer.";
+export const EXAMPLE_NOTE = "Sample email.";
 export const GENERATED_NOTE = "Written by AI just now, for a fictional customer.";
 export const FAILED_NOTE = "That one did not work. Try again.";
 

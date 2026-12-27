@@ -30,13 +30,12 @@ const LETTER: Record<DeclineCategory, string> = {
 };
 
 // Why each type's schedule looks the way it does, as the Recovery docs explain it (lib/marketing/docs-recovery.ts).
-const WHY: Record<DeclineCategory, string> = {
-  soft: "Retried first. The card may work later.",
-  network: "Retried twice before any email.",
-  expired: "Emails go first. A retry fails until the card changes.",
-  fraud: "Never retried. The emails ask the customer to act.",
-  revoked: "One email. The customer told the bank to stop the charges.",
-  unknown: "No retry on a code Foxhound has not classified.",
+const WHY: Partial<Record<DeclineCategory, string>> = {
+  soft: "The card may work later.",
+  network: "Most network errors clear within a few hours.",
+  expired: "A retry fails until the card changes.",
+  fraud: "A retry can draw more flags from the bank.",
+  revoked: "The customer told the bank to stop the charges.",
 };
 
 const tick = (hours: number) => (hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`);
@@ -110,7 +109,7 @@ export function ScheduleChart() {
           <i data-step="retry" aria-hidden="true" /> Card retry
         </span>
         <span>
-          <i data-step="email" aria-hidden="true" /> Email to the customer
+          <i data-step="email" aria-hidden="true" /> Email
         </span>
       </p>
       <div className="fh-route-row fh-route-head" aria-hidden="true">
@@ -133,7 +132,9 @@ export function ScheduleChart() {
                   .join(", ")}
                 .
               </span>
-              <span className="fh-route-why fh-caption fh-soft">{WHY[category]}</span>
+              {WHY[category] ? (
+                <span className="fh-route-why fh-caption fh-soft">{WHY[category]}</span>
+              ) : null}
             </span>
             <Track category={category} hours={HOURS} />
           </li>
@@ -218,7 +219,7 @@ export function PaymentLine() {
       rows={[
         {
           step: "retry",
-          what: `A sample ${usd(SAMPLE_CENTS)} payment fails`,
+          what: `A ${usd(SAMPLE_CENTS)} payment fails`,
           result: "Insufficient funds",
         },
         ...ran.map((s): LineRow => {
@@ -226,7 +227,7 @@ export function PaymentLine() {
           const retry = isRetryStep(s.stepType);
           return {
             step: retry ? "retry" : "email",
-            what: retry ? "Card retry" : "Email to the customer",
+            what: retry ? "Card retry" : "Email",
             when: spoken(s.offsetHours),
             result: won ? "Paid" : retry ? "Declined" : "Sent",
             won,
@@ -249,14 +250,14 @@ export function OneTimeLine() {
       rows={[
         {
           step: "retry",
-          what: `A sample ${usd(ONE_TIME_CENTS)} Checkout fails`,
+          what: `A ${usd(ONE_TIME_CENTS)} Checkout fails`,
           result: "Card declined",
         },
         ...ran.map((s, i): LineRow => {
           const won = i === ran.length - 1;
           return {
             step: "email",
-            what: "Email to the customer",
+            what: "Email",
             when: spoken(s.offsetHours),
             result: won ? "Paid" : "Sent",
             won,
@@ -279,7 +280,7 @@ export function DisputeLine() {
       rows={[
         {
           step: "retry",
-          what: `A customer disputes a sample ${usd(DISPUTE_CENTS)} charge`,
+          what: `A customer disputes a ${usd(DISPUTE_CENTS)} charge`,
           result: "Product not received",
         },
         { step: "email", what: "Foxhound drafts the response", result: "Pending review" },

@@ -35,7 +35,7 @@ export const FAQS: HomeFaq[] = [
   {
     question: "Does Foxhound Change My Stripe Billing Settings?",
     answer:
-      "No. Foxhound retries failed invoices. It changes nothing in your Stripe Billing settings. The security page lists every write it makes.",
+      "No. Foxhound changes nothing in your Stripe Billing settings. The security page lists every write it makes.",
   },
   {
     question: "Which Failed Payments Does It Work On?",
@@ -56,7 +56,7 @@ export const FAQS: HomeFaq[] = [
   {
     question: "What If a Customer Replies to an Email?",
     answer:
-      "The reply goes to the reply-to address you set in Settings under Email. Use an inbox somebody reads. A customer who replies is often trying to fix their payment. Until you set one, replies go to the address in the From line.",
+      "The reply goes to the reply-to address you set in Settings under Email. Until you set one, replies go to the address in the From line.",
   },
   {
     question: "Can I Read an Email Before It Goes Out?",
