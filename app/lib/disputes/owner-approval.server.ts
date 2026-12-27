@@ -44,7 +44,7 @@ export async function submitOwnerApproval(
   if (await readOverdueInvoice(db, accountId, detail.dispute.createdAt)) {
     return { ok: false, error: DISPUTE_BILL_OVERDUE, status: 409 };
   }
-  if (shown && shown !== (await hashEvidence(detail.evidence))) {
+  if (shown !== null && shown !== (await hashEvidence(detail.evidence))) {
     return { ok: false, error: EVIDENCE_CHANGED, status: 409 };
   }
   const connection = detail.dispute.stripeConnectionId

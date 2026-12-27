@@ -325,7 +325,7 @@ describe("sync and approve", () => {
       seen = args;
       return { status: "submitted" };
     };
-    const res = await act({ intent: "approve" });
+    const res = await act({ intent: "approve", evidenceHash: (await load()).evidenceHash });
     expect(res.status).toBe(200);
     expect(seen[2]).toMatchObject({ approvedByUserId: "u", accountId: A, disputeId: "dsp_1" });
   });
@@ -354,7 +354,7 @@ describe("sync and approve", () => {
       throw err;
     };
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await act({ intent: "approve" });
+    const res = await act({ intent: "approve", evidenceHash: (await load()).evidenceHash });
     expect(res.status).toBe(500);
     expect(res.body).toMatchObject({ intent: "approve", error: expect.stringContaining("Stripe") });
     expect(spy).toHaveBeenCalledWith(
