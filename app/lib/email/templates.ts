@@ -104,7 +104,7 @@ export function renderFoxhoundEmail(input: RenderInput): Rendered {
 
 /** The footer sentence, with the sender name falling back to 'Support'. Pure. */
 export function recoveryFooterNote(senderName: string | null | undefined, year: number): string {
-  return `You're receiving this from ${footerSenderName(senderName)} about a recent payment. \u00a9 ${year}`;
+  return `You're receiving this from ${footerSenderName(senderName)} about a payment. \u00a9 ${year}`;
 }
 
 /** The sender name a footer line shows: `sender_name || 'Support'`, trimmed. Pure. */

@@ -187,6 +187,14 @@ export const EXPIRING_CARD_DAYS_AHEAD = 30;
 /** Days a merchant has to pay a fee invoice. Past it, new work stops until it is paid (billing/overdue.ts). */
 export const INVOICE_DAYS_UNTIL_DUE = 7;
 
+/** The oldest an unpaid invoice's failure can be and still be chased when recovery is first turned on, and how long after
+ *  its failure a sequence that began late may still run. */
+export const RECOVERY_MAX_AGE_DAYS = 30;
+/** The same for a one-time payment, which a customer gives up on within days. */
+export const ONE_TIME_MAX_AGE_DAYS = 7;
+/** A sequence that begins longer than this after the failure is a late one: it is shortened (recovery/schedule.ts). */
+export const LATE_START_DAYS = 7;
+
 /** The Settings > Email master switch (accounts.live_sends_enabled): off, no email reaches a merchant's customer and no card is retried. The docs and the setup checklist name it the same way. */
 export const RECOVERY_SWITCH_LABEL = "Email customers and retry cards";
 /** The switch for emailing about a failed one-time payment (accounts.one_time_emails_enabled). It sits under the master switch, which still gates every send. */

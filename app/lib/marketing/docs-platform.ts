@@ -1,4 +1,8 @@
-import { OWN_DOMAIN_SENDING_OPEN } from "~/lib/constants";
+import {
+  OWN_DOMAIN_SENDING_OPEN,
+  ONE_TIME_MAX_AGE_DAYS,
+  RECOVERY_MAX_AGE_DAYS,
+} from "~/lib/constants";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
 import {
@@ -219,7 +223,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               RECOVERY_SWITCH_LABEL,
-              "The master switch for recovery. It is off by default. No customer is emailed and no card is retried while it is off.",
+              `The master switch for recovery. It is off by default. No customer is emailed and no card is retried while it is off. The first time you turn it on, recovery starts for unpaid invoices that failed in the last ${RECOVERY_MAX_AGE_DAYS} days and one-time payments that failed in the last ${ONE_TIME_MAX_AGE_DAYS}. If you turn it off later, emails and retries that come due are skipped for good.`,
             ],
             [
               ONE_TIME_EMAILS_TOGGLE_LABEL,

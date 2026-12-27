@@ -1,0 +1,210 @@
+import type Database from "better-sqlite3";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DAY_MS, HOUR_MS } from "~/lib/constants";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+
+// Failed payments wait, whole, until recovery is first turned on. Then they start from their first step, and the ones
+// that are too old to chase do not start at all.
+
+const harness = vi.hoisted(() => ({ db: null as unknown }));
+
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => harness.db,
+}));
+
+const { queryDueRecoverySteps, queryRunnableStep, toEmailContext } =
+  await import("~/lib/cron/due-steps");
+const { applyFeatureSettings } = await import("~/lib/settings/apply.server");
+const { heldReason } = await import("~/lib/recovery/held-reason.server");
+const { planRecoverySteps } = await import("~/lib/recovery/schedule");
+
+const NOW = new Date("2026-12-20T12:00:00Z");
+const day = (n: number) => NOW.getTime() + n * DAY_MS;
+const env = {} as Env;
+
+let sqlite: Database.Database;
+let db: ReturnType<typeof createInMemoryDb>["db"];
+
+beforeEach(() => {
+  ({ sqlite, db } = createInMemoryDb());
+  harness.db = db;
+  sqlite.exec("INSERT INTO accounts (id, name, created_at) VALUES ('a', 'Acme', 1), ('b', 'B', 1)");
+});
+
+/** A failed payment planned when Foxhound took it in, with the real schedule for a soft decline or a one-time payment. */
+function failedPayment(
+  id: string,
+  opts: { failed: number; takenIn?: number; account?: string; kind?: string; status?: string },
+) {
+  const { failed, takenIn = failed, account = "a", kind = "invoice", status = "active" } = opts;
+  sqlite
+    .prepare(
+      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at, kind) VALUES (?, ?, ?, ?, 'cus', ?, 4900, 'usd', 'soft', ?, ?, ?)",
+    )
+    .run(id, account, `evt_${id}`, `in_${id}`, `${id}@example.com`, status, day(failed), kind);
+  if (status !== "active") return;
+  const steps = planRecoverySteps({
+    failedPaymentId: id,
+    accountId: account,
+    declineCategory: "soft",
+    detectedAt: new Date(day(takenIn)),
+    failedAt: new Date(day(failed)),
+    kind,
+  });
+  for (const s of steps) {
+    sqlite
+      .prepare(
+        "INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, step_number, scheduled_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .run(`${id}:${s.stepType}`, id, account, s.stepType, s.stepNumber, s.scheduledAt.getTime());
+  }
+}
+
+const turn = (on: boolean, account = "a", at = NOW) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: at });
+  return applyFeatureSettings(db, account, {
+    winbackNotificationsEnabled: true,
+    expiringCardNotificationsEnabled: true,
+    liveSendsEnabled: on,
+  }).finally(() => vi.useRealTimers());
+};
+const due = async (at = NOW) => (await queryDueRecoverySteps(env, at)).map((r) => r.stepId).sort();
+const steps = (id: string) =>
+  sqlite
+    .prepare(
+      "SELECT step_type AS type, scheduled_at AS at, result FROM recovery_steps WHERE failed_payment_id = ? ORDER BY step_number",
+    )
+    .all(id) as { type: string; at: number; result: string | null }[];
+const status = (id: string) =>
+  (sqlite.prepare("SELECT status FROM failed_payments WHERE id = ?").get(id) as { status: string })
+    .status;
+
+describe("before recovery is first turned on", () => {
+  it("leaves due steps waiting, and only on accounts that never turned it on", async () => {
+    failedPayment("mine", { failed: -5 });
+    failedPayment("other", { failed: -1, account: "b" });
+    sqlite.exec("UPDATE accounts SET recovery_started_at = 1 WHERE id = 'b'");
+    expect(await due()).toEqual(["other:email_day1", "other:retry_early"]);
+    // The step can still be read, so pressing Trigger says that recovery is off.
+    expect(await queryRunnableStep(db, "a", "mine:retry_early")).not.toBeNull();
+  });
+
+  it("does not hold a test connection's steps", async () => {
+    failedPayment("test", { failed: -1 });
+    sqlite.exec(
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, livemode, created_at) VALUES ('c', 'a', 'acct', 1, 0, 1); UPDATE failed_payments SET stripe_connection_id = 'c'",
+    );
+    expect(await due()).toContain("test:retry_early");
+  });
+});
+
+describe("turning recovery on for the first time", () => {
+  it("starts a waiting sequence from its first step, its days between steps unchanged", async () => {
+    failedPayment("mine", { failed: -5 });
+    failedPayment("other", { failed: -5, account: "b" });
+    const before = steps("mine");
+    const others = steps("other");
+    await turn(true);
+    const shift = NOW.getTime() - before[0].at;
+    expect(steps("mine")).toEqual(before.map((s) => ({ ...s, at: s.at + shift })));
+    expect(steps("other")).toEqual(others);
+    expect(await due()).toEqual(["mine:retry_early"]);
+  });
+
+  it("shortens the plan of a payment that failed over a week ago", async () => {
+    failedPayment("old", { failed: -20 });
+    await turn(true);
+    const kept = steps("old");
+    expect(kept.map((s) => s.type)).toEqual([
+      "retry_early",
+      "email_day1",
+      "retry_day2",
+      "email_day3",
+      "email_day7",
+    ]);
+    expect(kept[0].at).toBe(NOW.getTime());
+  });
+
+  it("never starts an invoice over 30 days old or a one-time payment over 7, and says why", async () => {
+    failedPayment("invoice", { failed: -31, takenIn: -3 });
+    failedPayment("once", { failed: -8, kind: "payment" });
+    failedPayment("queued", { failed: -8, kind: "payment", status: "waiting" });
+    failedPayment("fresh", { failed: -6, kind: "payment" });
+    await turn(true);
+    for (const id of ["invoice", "once", "queued"])
+      expect(status(id), id).toBe("failed_unrecovered");
+    expect(status("fresh")).toBe("active");
+    expect(await due(new Date(day(60)))).toEqual([
+      "fresh:email_day1",
+      "fresh:email_day3",
+      "fresh:email_day7",
+    ]);
+    expect(
+      heldReason(
+        { status: status("invoice"), kind: "invoice", customerEmail: "c@example.com" },
+        steps("invoice").map((s) => ({ executedAt: null, result: s.result })),
+      ),
+    ).toMatch(/too old when you turned recovery on/);
+  });
+
+  it("happens once: off and on again moves nothing, and steps due while off are not held", async () => {
+    await turn(true);
+    await turn(false);
+    failedPayment("later", { failed: -5 });
+    expect(await due()).toContain("later:retry_early");
+    const before = steps("later");
+    await turn(true);
+    expect(steps("later")).toEqual(before);
+  });
+
+  it("counts an account that was on before the column existed as started", async () => {
+    sqlite.exec("UPDATE accounts SET live_sends_enabled = 1 WHERE id = 'a'");
+    await turn(false);
+    failedPayment("later", { failed: -5 });
+    expect(await due()).toContain("later:retry_early");
+  });
+
+  it("does nothing when saved with the switch still off", async () => {
+    failedPayment("mine", { failed: -40 });
+    const before = steps("mine");
+    await turn(false);
+    expect(steps("mine")).toEqual(before);
+    expect(await due()).toEqual([]);
+  });
+});
+
+describe("a payment older than its email's words", () => {
+  const planned = (failed: number) =>
+    planRecoverySteps({
+      failedPaymentId: "p",
+      accountId: "a",
+      declineCategory: "soft",
+      detectedAt: NOW,
+      failedAt: new Date(day(failed)),
+    });
+
+  it("gets a shorter plan when it is taken in late, and the full one otherwise", () => {
+    expect(planned(-0.1)).toHaveLength(8);
+    expect(
+      planned(-25)
+        .map((s) => s.stepType)
+        .at(-1),
+    ).toBe("email_day3");
+  });
+
+  it("is emailed with its date, never as recent", async () => {
+    failedPayment("old", { failed: -20, takenIn: -2 });
+    failedPayment("new", { failed: -2 });
+    await turn(true);
+    const at = new Date(NOW.getTime() + 30 * HOUR_MS);
+    vi.useFakeTimers({ toFake: ["Date"], now: at });
+    const rows = await queryDueRecoverySteps(env, at);
+    const since = (id: string) => toEmailContext(rows.find((r) => r.stepId === id)!).unpaidSince;
+    expect(since("old:email_day1")).toEqual(new Date(day(-20)));
+    expect(since("new:email_day1")).toBeNull();
+    vi.useRealTimers();
+  });
+});

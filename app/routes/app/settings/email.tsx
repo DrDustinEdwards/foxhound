@@ -13,6 +13,8 @@ import {
   WINBACK_TOGGLE_LABEL,
   EXPIRING_CARD_TOGGLE_LABEL,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
+  ONE_TIME_MAX_AGE_DAYS,
+  RECOVERY_MAX_AGE_DAYS,
 } from "~/lib/constants";
 import { eq } from "drizzle-orm";
 import { accountPost, accountScope } from "~/lib/auth/context";
@@ -52,8 +54,7 @@ export const meta = noindexMeta("Email Settings - Foxhound");
 
 const NULL_IS_ON = true;
 
-const RECOVERY_SWITCH_HELP =
-  "While this is off, Foxhound records failed payments but emails no customer and retries no card. Recovery emails and retries that come due while it is off are skipped, and turning it on later does not send or charge them.";
+const RECOVERY_SWITCH_HELP = `While this is off, Foxhound records failed payments but emails no customer and retries no card. The first time you turn it on, recovery starts for unpaid invoices that failed in the last ${RECOVERY_MAX_AGE_DAYS} days and one-time payments that failed in the last ${ONE_TIME_MAX_AGE_DAYS}. If you turn it off after that, emails and retries that come due while it is off are skipped for good.`;
 
 /** What the one-time switch does, and that it works inside the master switch: with that off nothing is sent at all. */
 const ONE_TIME_EMAILS_HELP = `When a one-time payment fails (Checkout, a Payment Link, your own checkout or a payment made in the Dashboard), Foxhound emails the customer a link to finish it. The first email waits an hour, and nothing is sent if they have already paid. Turn this off if you only want Foxhound to recover subscriptions and invoices. Turning it off also stops the emails still to come for one-time payments that have already failed. Failed one-time payments still show in your dashboard either way. Nothing is sent while "${RECOVERY_SWITCH_LABEL}" is off.`;

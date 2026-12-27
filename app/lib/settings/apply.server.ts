@@ -17,6 +17,7 @@ import {
 import { DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH } from "./dispute-description";
 import { asBoolean, asLabel, asNotificationEmail, asOptionalText } from "./setting-input";
 import { normalizeSlackWebhookUrl } from "./slack-webhook";
+import { buildFirstStart } from "./start-recovery.server";
 
 // THE ONE PLACE A SETTING IS VALIDATED AND WRITTEN, so the settings forms and the MCP write tools
 // agree exactly: same bounds, allowlist and refusal string. A refusal is an outcome, never a throw.
@@ -124,7 +125,17 @@ export async function applyFeatureSettings(
     state.oneTimeEmailsEnabled = asBoolean(input.oneTimeEmailsEnabled);
     fields.push("one_time_emails_enabled");
   }
-  await commit(db, accountId, fields, buildFeatureSettingsUpdate(db, accountId, state), trace);
+  const update = buildFeatureSettingsUpdate(db, accountId, state);
+  await commit(
+    db,
+    accountId,
+    fields,
+    // Before the switch: they apply only to an account whose recovery has never been on.
+    state.liveSendsEnabled
+      ? [...buildFirstStart(db, accountId, trace?.now ?? new Date()), update]
+      : update,
+    trace,
+  );
   return { ok: true, fields, state };
 }
 

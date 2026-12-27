@@ -48,6 +48,7 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   retry_skipped_subscription_ended: "Skipped: the subscription has ended",
   retry_skipped_stripe_retrying: "Skipped: Stripe is still retrying",
   retry_skipped_hand_paid: "Skipped: the customer pays this invoice by hand",
+  skipped_too_old: "Not started: the payment was too old when you turned recovery on",
   cancelled: "Canceled",
 };
 

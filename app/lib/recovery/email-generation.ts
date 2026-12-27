@@ -13,7 +13,7 @@ import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
 import { accountCurrencyOf } from "~/lib/money/totals";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
-import { HAND_PAID_COPY, ONE_TIME_COPY } from "./email-template";
+import { failureDate, HAND_PAID_COPY, ONE_TIME_COPY } from "./email-template";
 import { strayContent, voiceSampleLines } from "./voice-samples";
 
 // AI dunning copy in the MERCHANT's brand voice, with no AI tells and no em dashes. The Claude call (`generateDunningEmail`) is inert until ANTHROPIC_API_KEY is set; the rest is pure.
@@ -326,6 +326,8 @@ export interface GenerateEmailInput {
   amountFormatted: string;
   /** What was bought (failed_payments.plan_name), the merchant's own words from Stripe; null when Stripe has none. */
   purchase?: string | null;
+  /** The failure's date, for a payment older than an email of this step usually finds it. */
+  unpaidSince?: Date | null;
   /** Hosted card-update link the body must include as the primary call to action. */
   updateUrl: string;
 }
@@ -348,7 +350,8 @@ function buildSystemPrompt(brandVoice: string, samples: readonly string[]): stri
     UNTRUSTED_DATA_RULE,
     "Rules you must follow exactly:",
     "- Never mention how many days or hours it has been, or reference an internal",
-    "  schedule ('day 3', '72 hours ago'). Speak only to the present.",
+    "  schedule ('day 3', '72 hours ago'). Speak only to the present, except for a",
+    "  failure date the prompt gives you.",
     "- Never use timing words like 'today', 'tonight', 'yesterday', 'this morning',",
     "  'this afternoon', 'this evening', 'right now', 'immediately' or 'by end of day'",
     "  in the subject or the body. You do not know when the customer will read this.",
@@ -410,6 +413,9 @@ export function buildUserPrompt(input: GenerateEmailInput): string {
       input.purchase ? ` for ${untrusted("purchase", input.purchase)}` : ""
     } did not go through`,
     `(reason category: ${input.declineCategory}).`,
+    input.unpaidSince
+      ? `It failed on ${failureDate(input.unpaidSince)}. Name that date, and do not call the payment recent.`
+      : "",
     guidance ?? `Write a brief note asking them to fix it using this link: ${input.updateUrl}`,
     guidance ? `The link to add a new payment method is: ${input.updateUrl}` : "",
     "Return a subject line and an HTML body.",

@@ -91,12 +91,15 @@ export const EMAIL_SKIPPED_RECIPIENT_LIMIT = "email_skipped_recipient_limit";
 export const EMAIL_SKIPPED_ACCOUNT_LIMIT = "email_skipped_account_limit";
 /** The merchant's Foxhound bill was overdue when the payment failed (billing/overdue.ts). */
 export const EMAIL_SKIPPED_BILL_OVERDUE = "email_skipped_bill_overdue";
+/** The payment was already too old to chase when recovery was first turned on (settings/start-recovery.server.ts). */
+export const SKIPPED_TOO_OLD = "skipped_too_old";
 export const NOT_STARTED_RESULTS: string[] = [
   EMAIL_SKIPPED_BLOCKED,
   EMAIL_SKIPPED_FRAUD_DECLINE,
   EMAIL_SKIPPED_RECIPIENT_LIMIT,
   EMAIL_SKIPPED_ACCOUNT_LIMIT,
   EMAIL_SKIPPED_BILL_OVERDUE,
+  SKIPPED_TOO_OLD,
 ];
 
 /** What an executed step's result reads when it did nothing: it was canceled, its send failed, another email covered it, or it was held

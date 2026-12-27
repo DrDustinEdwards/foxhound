@@ -28,7 +28,12 @@ async function seed(mode: "null-token" | "no-connection") {
 
   await db
     .insert(schema.accounts)
-    .values({ id: ACCOUNT_ID, name: "No Token Co", createdAt: DETECTED_AT });
+    .values({
+      id: ACCOUNT_ID,
+      name: "No Token Co",
+      createdAt: DETECTED_AT,
+      liveSendsEnabled: true,
+    });
   await db.insert(schema.stripeConnections).values({
     id: "conn_1",
     accountId: ACCOUNT_ID,

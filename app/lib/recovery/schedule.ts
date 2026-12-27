@@ -1,8 +1,11 @@
 import {
+  DAY_MS,
   type DeclineCategory,
   HOUR_MS,
+  LATE_START_DAYS,
   MIN_FITTED_STEP_GAP_HOURS,
   PERIOD_END_MARGIN_HOURS,
+  RECOVERY_MAX_AGE_DAYS,
   STEP_TIMING_EMAIL_DAY14_HOURS,
   STEP_TIMING_EMAIL_DAY1_HOURS,
   STEP_TIMING_EMAIL_DAY30_HOURS,
@@ -147,6 +150,9 @@ export interface PlanRecoveryInput {
   /** The schedule anchor, step scheduledAt = detectedAt + offset: when Foxhound took the failure in, or when Stripe
    *  gave up on it. Not when it failed (failed_payments.detected_at), which can be days earlier. */
   detectedAt: Date;
+  /** When the payment failed, for one that may have been taken in late (the history read when an account is linked):
+   *  a late start gets a shorter plan. */
+  failedAt?: Date;
   /** failed_payments.kind, an invoice Stripe charges itself when absent. A one-time payment gets its own schedule,
    *  and any kind Foxhound may not charge a stored card for gets the category's schedule without its retries. */
   kind?: string;
@@ -161,6 +167,20 @@ export interface PlannedRecoveryStep {
   stepType: string;
   stepNumber: number;
   scheduledAt: Date;
+}
+
+/** How long after the failure each email that says so in words goes out, in days. */
+const STATED_AGE_DAYS: Record<string, number> = { email_day1: 1, email_day7: 7, email_day14: 14 };
+/** How far past that age an email can go and its words still be true. */
+const STATED_AGE_SLACK_DAYS = 3;
+
+/** The failure's date for an email whose own words ("your recent payment", "it has been a week") no longer fit the
+ *  payment's age, or null when they do. The email names the date instead. */
+export function unpaidSince(stepType: string, failedAt: Date, now: Date): Date | null {
+  const stated = STATED_AGE_DAYS[stepType];
+  if (stated === undefined) return null;
+  const ageDays = (now.getTime() - failedAt.getTime()) / DAY_MS;
+  return ageDays > stated + STATED_AGE_SLACK_DAYS ? failedAt : null;
 }
 
 /** Plan the full recovery_steps sequence for a failed payment. */
@@ -178,7 +198,16 @@ export function planRecoverySteps(input: PlanRecoveryInput): PlannedRecoveryStep
         (nextPeriodEndMs(input.billingPeriod, anchor) - anchor.getTime()) / HOUR_MS,
       )
     : schedule;
-  return fitted.map((step, i) => ({
+  const ageHours = (anchor.getTime() - (input.failedAt ?? anchor).getTime()) / HOUR_MS;
+  const kept =
+    ageHours > LATE_START_DAYS * 24
+      ? fitted.filter(
+          (s) =>
+            s.offsetHours <= STEP_TIMING_EMAIL_DAY3_HOURS ||
+            ageHours + s.offsetHours <= RECOVERY_MAX_AGE_DAYS * 24,
+        )
+      : fitted;
+  return kept.map((step, i) => ({
     failedPaymentId: input.failedPaymentId,
     accountId: input.accountId,
     stepType: step.stepType,

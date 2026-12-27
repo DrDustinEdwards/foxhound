@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { accounts, stripeConnections } from "~/db";
@@ -48,7 +48,15 @@ export function buildFeatureSettingsUpdate(db: Db, accountId: string, input: Fea
     .set({
       winbackNotificationsEnabled: input.winbackNotificationsEnabled,
       expiringCardNotificationsEnabled: input.expiringCardNotificationsEnabled,
-      ...(input.liveSendsEnabled === undefined ? {} : { liveSendsEnabled: input.liveSendsEnabled }),
+      ...(input.liveSendsEnabled === undefined
+        ? {}
+        : {
+            liveSendsEnabled: input.liveSendsEnabled,
+            // Stamped once, the first time it is on; turning it off stamps an account that was on before this column.
+            recoveryStartedAt: input.liveSendsEnabled
+              ? sql`coalesce(${accounts.recoveryStartedAt}, ${Date.now()})`
+              : sql`case when ${accounts.liveSendsEnabled} then coalesce(${accounts.recoveryStartedAt}, ${Date.now()}) else ${accounts.recoveryStartedAt} end`,
+          }),
       ...(input.oneTimeEmailsEnabled === undefined
         ? {}
         : { oneTimeEmailsEnabled: input.oneTimeEmailsEnabled }),

@@ -93,6 +93,8 @@ async function seed(opts: { on?: boolean; livemode?: boolean; payment?: Payment 
     name: "Acme",
     createdAt: NOW,
     liveSendsEnabled: opts.on ?? true,
+    // On at some time before: a switch never yet on makes its steps wait (recovery-first-start.test.ts).
+    recoveryStartedAt: NOW,
   });
   await db.insert(schema.stripeConnections).values({
     id: "conn_1",

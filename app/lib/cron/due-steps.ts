@@ -42,6 +42,7 @@ import {
   KIND_HAND_PAID_INVOICE,
   KIND_INVOICE,
 } from "~/lib/recovery/payment-kind";
+import { unpaidSince } from "~/lib/recovery/schedule";
 import { readVoiceSamples } from "~/lib/recovery/voice-samples";
 
 // The recovery tick's sweep of due recovery_steps, run through runScheduledJobs (run.ts), which owns overlap, enabled and min-interval gating.
@@ -82,6 +83,19 @@ export function stepPendingCondition(): SQL {
   ) as SQL;
 }
 
+/** Recovery has never been on for this account, so its steps wait, untouched, until it first is
+ *  (settings/start-recovery.server.ts). Turned off after that, due steps end instead (recoveryOff). A test connection
+ *  never waits, as recoveryOff never applies to it. */
+export function neverStartedCondition(): SQL {
+  return sql`(exists (
+    select 1 from ${accounts} as never_on where never_on.id = ${failedPayments.accountId}
+    and never_on.live_sends_enabled = 0 and never_on.recovery_started_at is null
+  ) and not exists (
+    select 1 from ${stripeConnections} as test_connection
+    where test_connection.id = ${failedPayments.stripeConnectionId} and test_connection.livemode = 0
+  ))`;
+}
+
 /** The payment failed while the merchant's Foxhound bill was overdue and still is: its sequence waits for the bill. */
 function heldForBillCondition(): SQL {
   return and(
@@ -95,7 +109,12 @@ function heldForBillCondition(): SQL {
  * its days between steps unchanged. So once the bill is paid the sequence runs from its start, not all at once.
  */
 export async function postponeHeldSequences(env: Env, now: Date): Promise<void> {
-  const db = getDb(env);
+  await buildSequenceRestart(getDb(env), heldForBillCondition(), now);
+}
+
+/** Moves each active sequence that matches and whose first pending step is late so that step falls due now, its days
+ *  between steps unchanged. */
+export function buildSequenceRestart(db: Db, matches: SQL, now: Date) {
   // Read whole before any row is written, so every step of a sequence moves by the same amount.
   const held = db
     .select({
@@ -105,15 +124,11 @@ export async function postponeHeldSequences(env: Env, now: Date): Promise<void> 
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
     .where(
-      and(
-        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
-        stepPendingCondition(),
-        heldForBillCondition(),
-      ),
+      and(eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE), stepPendingCondition(), matches),
     )
     .groupBy(recoverySteps.failedPaymentId)
     .as("held");
-  await db
+  return db
     .update(recoverySteps)
     .set({
       scheduledAt: sql`${recoverySteps.scheduledAt} + ${now.getTime()} - ${held.firstAt}`,
@@ -321,7 +336,12 @@ function selectStepRows(db: Db) {
 export async function queryDueRecoverySteps(env: Env, now: Date): Promise<DueStepRow[]> {
   return selectStepRows(getDb(env))
     .where(
-      and(stepDueCondition(now), paymentRunnableCondition(), accountProcessingEligibleCondition()),
+      and(
+        stepDueCondition(now),
+        paymentRunnableCondition(),
+        not(neverStartedCondition()),
+        accountProcessingEligibleCondition(),
+      ),
     )
     .orderBy(asc(recoverySteps.scheduledAt))
     .limit(RECOVERY_TICK_LIMIT);
@@ -435,6 +455,9 @@ export function toEmailContext(row: DueStepRow): EmailStepContext {
     declineCategory: copyCategory(row),
     // A test install (test-mode connection) never mails a customer, whatever the account switch says.
     liveSendsEnabled: row.liveSendsEnabled && row.connection?.livemode !== false,
+    unpaidSince: isOneTimePayment(row.kind)
+      ? null
+      : unpaidSince(row.stepType, row.detectedAt, new Date()),
     oneTimeEmailsOff: isOneTimePayment(row.kind) && row.oneTimeEmailsEnabled === false,
     customerEmail: row.customerEmail,
     customerName: row.customerName,
