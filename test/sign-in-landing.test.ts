@@ -51,15 +51,17 @@ beforeEach(() => {
 });
 
 /** Where the landing goes: past the passkey offer, or through it (`offered`) once recovery has been on. */
-async function landing(next: string): Promise<{ next: string; offered: boolean }> {
+async function landing(
+  next: string,
+): Promise<{ next: string; offered: boolean; recoveryOn?: boolean }> {
   const ctx = { get: () => ({ env: {} as Env, ctx: {} as ExecutionContext }) };
   try {
     const shown = (await loader({
       request: new Request(`https://foxhoundapp.test/passkey?next=${encodeURIComponent(next)}`),
       context: ctx,
       params: {},
-    } as never)) as { next: string };
-    return { next: shown.next, offered: true };
+    } as never)) as { next: string; recoveryOn: boolean };
+    return { ...shown, offered: true };
   } catch (thrown) {
     return { next: (thrown as Response).headers.get("location") ?? "", offered: false };
   }
@@ -79,7 +81,20 @@ describe("the emailed sign-in link's landing", () => {
     sqlite.prepare("UPDATE accounts SET live_sends_enabled = 0").run();
     expect(await landing("/console")).toEqual({ next: "/setup", offered: false });
     sqlite.prepare("UPDATE accounts SET live_sends_enabled = 1, recovery_started_at = 2000").run();
-    expect(await landing("/console")).toEqual({ next: "/console", offered: true });
+    expect(await landing("/console")).toMatchObject({ next: "/console", offered: true });
+  });
+
+  it("says recovery is on only on the way back from turning it on", async () => {
+    connect(null);
+    const turn = (on: 0 | 1) =>
+      sqlite
+        .prepare("UPDATE accounts SET live_sends_enabled = ?, recovery_started_at = 2000")
+        .run(on);
+    turn(1);
+    expect((await landing("/setup")).recoveryOn).toBe(true);
+    expect((await landing("/console")).recoveryOn).toBe(false);
+    turn(0);
+    expect((await landing("/setup")).recoveryOn).toBe(false);
   });
 
   it("keeps an explicit next", async () => {

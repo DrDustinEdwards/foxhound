@@ -9,11 +9,12 @@ import { Button } from "capsomer/react/button";
 import { useEffect, useState } from "react";
 import { Form, redirect, useNavigation } from "react-router";
 
-import { AuthCard, AuthFootnote, AuthHeading } from "~/components/auth-card";
+import { AuthFootnote } from "~/components/auth-card";
+import { AuthCard, AuthHeading } from "~/components/auth-link";
 import { getBetterAuth } from "~/lib/auth";
 import { betterAuthClient, reauthHref } from "~/lib/auth/client.client";
 import { SETUP_PATH } from "~/lib/nav/paths";
-import { hasStartedRecovery, signedInLanding } from "~/lib/auth/landing.server";
+import { recoveryState, signedInLanding } from "~/lib/auth/landing.server";
 import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
 import { DEFAULT_NEXT_PATH } from "~/lib/auth/next-path";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
@@ -43,10 +44,12 @@ async function signedIn(request: Request, env: Env) {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { auth, session, next } = await signedIn(request, env);
-  if (!(await hasStartedRecovery(env, session))) throw redirect(next);
+  const recovery = await recoveryState(env, session);
+  if (recovery === "never") throw redirect(next);
   const passkeys = await auth.api.listPasskeys({ headers: request.headers });
   if (!(await shouldOfferPasskey(env.DB, session.user.id, passkeys))) throw redirect(next);
-  return { next };
+  // Straight from the button that turned it on, this page is the first to say so.
+  return { next, recoveryOn: recovery === "on" && next === SETUP_PATH };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -57,7 +60,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
-  const { next } = loaderData;
+  const { next, recoveryOn } = loaderData;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigation = useNavigation();
@@ -72,12 +75,8 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
   return (
     <AuthCard>
       <AuthHeading
-        title="Add a Passkey"
-        subtitle={
-          next === SETUP_PATH
-            ? "Recovery is on. A passkey lets you sign in next time without waiting for an email."
-            : "Sign in next time without waiting for an email."
-        }
+        title={recoveryOn ? "Recovery Is On" : "You Are Signed In"}
+        subtitle="Add a passkey to skip the email next time."
       />
       <div className="fh-auth-form">
         <Button

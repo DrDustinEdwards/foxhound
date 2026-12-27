@@ -51,6 +51,7 @@ const EXCLUDED_PREFIXES = [
   "/feed.rss",
   "/og/",
   "/og",
+  "/product/audit",
   "/user-guides",
   "/sitemap_index.xml",
   "/health",

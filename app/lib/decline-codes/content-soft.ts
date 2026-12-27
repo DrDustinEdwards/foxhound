@@ -108,7 +108,7 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
       {
         question: "Will I Get an Email Every Time a Retry Fails?",
         answer:
-          "No. The first Foxhound retry runs silently. The customer hears from the merchant only once it fails. Emails and retries then follow one fixed schedule.",
+          "No. The first Foxhound retry runs silently. The customer hears from the merchant only once it fails. Emails and retries then follow one fixed sequence.",
       },
     ],
   },

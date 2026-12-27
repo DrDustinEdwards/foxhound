@@ -41,7 +41,7 @@ export const RECOVERY_META_DESCRIPTION = `Foxhound retries failed Stripe payment
 export const RECOVERY_HERO = {
   // Foxhound bills only the recoveries it attributes to its own action; Stripe-baseline recoveries are free (PRICING.md; app/lib/billing/billable-predicates.ts).
   headline: "Recover Failed Stripe Payments",
-  sub: `Foxhound retries the card and sends AI-written emails for up to ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories run on ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} schedules. You pay only when Foxhound recovers a payment.`,
+  sub: `Foxhound retries the card and sends AI-written emails for up to ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories run on ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} sequences. You pay only when Foxhound recovers a payment.`,
   pricing: `${pct} of what Foxhound recovers · No monthly fee · Invoiced monthly`,
 };
 
@@ -65,12 +65,12 @@ export const RECOVERY_STEPS = [
 
 export const RECOVERY_BLOCKS = {
   categories: {
-    title: "Recovery Schedules",
+    title: "Recovery Sequences",
     bodyBefore: "Stripe runs",
     linkText: "Smart Retries",
     linkHref: "https://docs.stripe.com/billing/revenue-recovery/smart-retries",
     // A soft decline's retries are not timed to card network windows, so no line says they are.
-    bodyAfter: `on failed subscription payments. Foxhound sorts every decline code into a category and runs the schedule for that category. A fraud decline gets no retries. An expired card gets emails about updating the card. A soft decline gets a silent retry first and then emails and more retries.`,
+    bodyAfter: `on failed subscription payments. Foxhound sorts every decline code into a category and runs the sequence for that category. A fraud decline gets no retries. An expired card gets emails about updating the card. A soft decline gets a silent retry first and then emails and more retries.`,
   },
   dashboard: {
     title: "The Recovery Dashboard",
@@ -129,5 +129,5 @@ export const RECOVERY_FAQS = [
 
 export const RECOVERY_BOTTOM_CTA = {
   title: "Start With the Payments That Already Failed",
-  sub: `Install Foxhound. It reads in your last 30 days of failed payments and disputes.`,
+  sub: `Install Foxhound. It reads your last 30 days of failed payments and disputes.`,
 };

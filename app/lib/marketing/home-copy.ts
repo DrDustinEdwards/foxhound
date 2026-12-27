@@ -77,7 +77,7 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   ` are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. `,
   { to: "/product/intelligence", label: "Intelligence" },
   " and ",
-  { to: "/product/audit", label: "Audit" },
+  { to: "/audit", label: "Audit" },
   " are always free. You owe nothing for sequences that do not recover.",
 ];
 

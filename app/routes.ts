@@ -6,7 +6,6 @@ export default [
     route("pricing", "./routes/pricing.tsx"),
     route("products", "./routes/products/index.tsx"),
     ...prefix("product", [
-      route("audit", "./routes/products/audit.tsx"),
       route("recovery", "./routes/products/recovery.tsx"),
       route("disputes", "./routes/products/disputes.tsx"),
       route("intelligence", "./routes/products/intelligence.tsx"),
@@ -51,7 +50,6 @@ export default [
     route("stripe-app/installed", "./routes/stripe-app/installed.tsx"),
     // Where the Stripe app's Confirm sends the person who asked, to approve the link (app/routes/stripe-app/authorize.tsx).
     route("stripe-app/authorize", "./routes/stripe-app/authorize.tsx"),
-    route("invite/:token", "./routes/auth/invite.tsx"),
 
     // Google or Apple start (POST /auth/google, /auth/apple): builds the
     // provider URL + CSRF state cookie. Google's callback is the resource route
@@ -72,6 +70,7 @@ export default [
     route("sign-in/confirm", "./routes/auth/sign-in-confirm.tsx"),
     // Both email-change links' page (send-auth-email.ts).
     route("email/confirm", "./routes/auth/email-confirm.tsx"),
+    route("invite/:token", "./routes/auth/invite.tsx"),
   ]),
 
   // The console is /console and each product's overview is /<product>/dashboard.
@@ -138,6 +137,7 @@ export default [
   route("admin/access-drift", "./routes/access-drift.ts"),
 
   // A product's bare path goes to its dashboard (routes/product-home.ts).
+  route("product/audit", "./routes/product-home.ts", { id: "audit-old-path" }),
   route("disputes", "./routes/product-home.ts", { id: "disputes-home" }),
   route("recovery", "./routes/product-home.ts", { id: "recovery-home" }),
   route("intelligence", "./routes/product-home.ts", { id: "intelligence-home" }),

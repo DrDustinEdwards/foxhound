@@ -46,7 +46,7 @@ Contact: ${SUPPORT_EMAIL}
 
 A Stripe diagnostic that starts without creating an account. The free estimate connects to Stripe not at all: it runs on figures the merchant enters. The full report against a real Stripe account needs no Foxhound account either. ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} The grant is held in a short-lived cookie rather than stored. It produces a structured report: failed invoices, failed one-time payments, expiring cards, open disputes, and business health signals, split into what Stripe's own tools already recovered, what is still failing, and what Foxhound would add.
 
-URL: ${url}/product/audit
+URL: ${url}/audit
 Docs: ${url}/docs/audit
 Pricing: Free.
 

@@ -43,9 +43,9 @@ export default function AboutPage() {
             .
           </p>
           <p>
-            When a payment fails, Foxhound retries the card and emails the customer on a schedule
-            set by why the payment failed. When a chargeback comes in, Foxhound drafts a response.
-            Nothing goes to the bank without your approval unless you turn on auto-submit.
+            When a payment fails, Foxhound retries the card and emails the customer. The sequence
+            depends on why the payment failed. When a chargeback comes in, Foxhound drafts a
+            response. Nothing goes to the bank without your approval unless you turn on auto-submit.
           </p>
           <p>
             Foxhound charges {RECOVERY_FEE} of what it recovers or wins and nothing otherwise. If

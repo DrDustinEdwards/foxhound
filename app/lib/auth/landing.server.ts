@@ -33,8 +33,8 @@ export async function signedInLanding(env: Env, session: Session, next: string):
   return recovery.neverOn ? SETUP_PATH : next;
 }
 
-/** Whether the signed-in person's active account has ever had recovery on. */
-export async function hasStartedRecovery(env: Env, session: Session): Promise<boolean> {
+/** Whether the signed-in person's active account has recovery on, had it on once, or never has. */
+export async function recoveryState(env: Env, session: Session): Promise<"on" | "off" | "never"> {
   const db = getDb(env);
   const membership = await resolveActiveMembership(
     db,
@@ -42,5 +42,6 @@ export async function hasStartedRecovery(env: Env, session: Session): Promise<bo
     session.session.activeAccountId ?? null,
   );
   const account = membership && (await getAccount(db, membership.accountId));
-  return Boolean(account && (account.liveSendsEnabled || account.recoveryStartedAt));
+  if (account?.liveSendsEnabled) return "on";
+  return account?.recoveryStartedAt ? "off" : "never";
 }

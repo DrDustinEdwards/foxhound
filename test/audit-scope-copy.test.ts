@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AUDIT_PRICING, AUDIT_SCOPES, AUDIT_STEPS } from "~/lib/marketing/audit-copy";
+import { AUDIT_SCOPES, AUDIT_STEPS } from "~/lib/marketing/audit-copy";
 import { AUDIT_GUIDE } from "~/lib/marketing/docs-audit";
 
 // The audit's copy names every scope it reads, and any count of scopes it states is the count it lists.
@@ -15,13 +15,7 @@ describe("the audit's scopes in the copy", () => {
       "Open Disputes",
       "Business Health",
     ]);
-    expect(AUDIT_STEPS[1].body).toMatch(/^Foxhound reads five scopes: /);
-    expect(AUDIT_PRICING.included[0]).toMatch(/^Five diagnostic scopes: /);
-    for (const title of titles) {
-      const words = title.replace(/^Open /, "").toLowerCase();
-      expect(AUDIT_STEPS[1].body).toContain(words);
-      expect(AUDIT_PRICING.included[0]).toContain(words);
-    }
+    expect(AUDIT_STEPS[1].body).toMatch(/^It reads five parts of your account\./);
     // The guide says the same number and has one heading per scope, in the same order.
     const [intro, scopes] = AUDIT_GUIDE.sections;
     expect(JSON.stringify(intro.body)).toContain("It reads five scopes");

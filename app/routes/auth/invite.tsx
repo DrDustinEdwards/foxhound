@@ -1,8 +1,9 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { Button } from "capsomer/react/button";
+import { ButtonLink } from "capsomer/react/link";
 import { data, Form, redirect, useNavigation } from "react-router";
 
-import { AuthCard, AuthHeading } from "~/components/auth-card";
+import { AuthCard, AuthHeading } from "~/components/auth-link";
 import { getDb } from "~/db";
 import { acceptInvite, getInviteByToken, getSession, setSessionActiveAccount } from "~/lib/auth";
 import type { Db } from "~/db";
@@ -31,7 +32,7 @@ const clearInviteCookie = () => setHostCookie(INVITE_COOKIE, "", 0);
 const readInviteCookie = (request: Request) => readCookie(request, bare(INVITE_COOKIE));
 
 // A signed-in caller under another address gets this same sentence, which does not name the invited address (that would tell anyone holding the link who it was for).
-const INVALID = "This invite link is invalid or has expired.";
+const INVALID = "The link is invalid or has expired. Ask the person who invited you for a new one.";
 
 type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
@@ -96,30 +97,26 @@ export default function Invite({ loaderData, actionData }: Route.ComponentProps)
 
   return (
     <AuthCard>
-      <div className="fh-center">
-        {error ? (
-          <div role="alert">
-            <h1 className="fh-mb-3 fh-subsection fh-semibold fh-text">Invite Invalid</h1>
-            <p className="fh-copy fh-quiet">{error}</p>
-          </div>
-        ) : (
-          <>
-            <AuthHeading
-              title="You've Been Invited"
-              subtitle={
-                <>
-                  Join <strong className="fh-text">{loaderData.accountName ?? "a team"}</strong>
-                </>
-              }
-            />
-            <Form method="post" className="fh-invite-actions">
-              <Button type="submit" variant="primary" size="lg" pending={busy}>
-                {busy ? "Accepting..." : "Accept invite"}
-              </Button>
-            </Form>
-          </>
-        )}
-      </div>
+      {error ? (
+        <div role="alert">
+          <AuthHeading title="This Invite Does Not Work" subtitle={error} />
+          <ButtonLink to="/login" variant="primary" size="lg" block>
+            Sign in
+          </ButtonLink>
+        </div>
+      ) : (
+        <>
+          <AuthHeading
+            title={`Join ${loaderData.accountName ?? "the Team"}`}
+            subtitle="You were invited to this Foxhound account."
+          />
+          <Form method="post" className="fh-auth-form">
+            <Button type="submit" variant="primary" size="lg" pending={busy}>
+              {busy ? "Accepting..." : "Accept invite"}
+            </Button>
+          </Form>
+        </>
+      )}
     </AuthCard>
   );
 }
