@@ -59,7 +59,7 @@ export const PRICING_CARDS: PricingCard[] = [
     id: "disputes",
     name: "Disputes",
     price: `${DISPUTE_FEE_PERCENT}%`,
-    priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL}`,
+    priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each`,
     description: HUB_COPY.disputes.description,
     features: [
       "Evidence drafted from your Stripe history",

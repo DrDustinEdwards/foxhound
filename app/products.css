@@ -89,10 +89,6 @@
   :is(.fh-product-band, .fh-products-picture) .cap-table > tbody > tr:nth-child(n + 6) {
     display: none;
   }
-  /* A lone last box takes the whole row. */
-  .fh-product-band .fh-mk-doc-cards > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
   @media (width < 48rem) {
     .fh-dispprev-tiles-5 .cap-tiles-list > :last-child {
       grid-column: 1 / -1;

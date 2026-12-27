@@ -23,7 +23,6 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: 1.0 },
   { path: "/pricing", changefreq: "monthly", priority: 0.8 },
   { path: "/products", changefreq: "monthly", priority: 0.9 },
-  { path: "/product/audit", changefreq: "monthly", priority: 0.9 },
   { path: "/product/recovery", changefreq: "monthly", priority: 0.9 },
   { path: "/product/disputes", changefreq: "monthly", priority: 0.9 },
   { path: "/product/intelligence", changefreq: "monthly", priority: 0.9 },

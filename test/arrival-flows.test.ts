@@ -125,7 +125,9 @@ describe("accepting an invite before signing in", () => {
       context: context(),
     } as never)) as unknown as { data: { error: string }; init: { status: number } };
     expect(res.init.status).toBe(403);
-    expect(res.data.error).toBe("This invite link is invalid or has expired.");
+    expect(res.data.error).toBe(
+      "The link is invalid or has expired. Ask the person who invited you for a new one.",
+    );
     expect(res.data.error).not.toContain("mate@acme.test");
     expect(
       sqlite.prepare("SELECT status AS s FROM account_members WHERE id = 'm_1'").get(),

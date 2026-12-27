@@ -177,10 +177,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {/* The schedules as lines with stops */}
       <section className="fh-mk-band-short">
         <div className="fh-mk-wrap">
-          <h2 className={`fh-mb-6 ${H2}`}>Recovery Schedules</h2>
+          <h2 className={`fh-mb-6 ${H2}`}>Recovery Sequences</h2>
           <ScheduleChart />
           <p className="fh-home-note fh-copy fh-soft">
-            Every Stripe decline code fits one of these six schedules.{" "}
+            Every Stripe decline code fits one of these six sequences.{" "}
             <Link to="/decline-codes">Look up a decline code</Link>.
           </p>
         </div>

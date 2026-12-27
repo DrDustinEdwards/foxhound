@@ -180,7 +180,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Recovery Sequences",
       body: [
         { kind: "h3", text: "How Sequences Are Built by Decline Type" },
-        "Declines are sorted into six categories: soft, network, expired, fraud, revoked, and unknown. Each category has its own schedule of up to thirty days. The schedule fits what is wrong with the payment. Foxhound first retries a payment that can be retried. The customer sees no email before that retry. The first email goes out after it and carries a hosted card-update link.",
+        "Declines are sorted into six categories: soft, network, expired, fraud, revoked, and unknown. Each category has its own sequence of up to thirty days. The sequence fits what is wrong with the payment. Foxhound first retries a payment that can be retried. The customer sees no email before that retry. The first email goes out after it and carries a hosted card-update link.",
         { kind: "widget", name: "decline-categories" },
         "This is the sequence for a subscription or invoice that Stripe charges automatically. Invoices paid by hand, Checkout payments, and one-time payments follow their own rules. Those rules are under What Foxhound recovers. The steps for each category are shown below in order. They come from the schedule table the engine runs.",
         { kind: "widget", name: "sequence-timelines" },
@@ -224,7 +224,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
         {
           kind: "p",
           body: [
-            { strong: "What else changes the schedule?" },
+            { strong: "What else changes the sequence?" },
             ` The sequence for a subscription ends a day before the next invoice. On a monthly plan the last steps come sooner or are left out. One card is tried at most ${MAX_CARD_ATTEMPTS_PER_INVOICE} times on an invoice. That count includes the attempts Stripe makes. A customer with an open or lost dispute is not charged.`,
           ],
         },

@@ -36,7 +36,7 @@ export const PUBLIC_TOOLS: PublicTool[] = [
     title: "Dunning Email Sequence Generator",
     nav: "Dunning emails",
     heading: "Dunning Email Sequence",
-    description: "Draft the emails for one kind of decline. The days match the Foxhound schedule.",
+    description: "Draft the emails for one kind of decline. The days match the Foxhound sequence.",
   },
   {
     path: "/decline-codes",

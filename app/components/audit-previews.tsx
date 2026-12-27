@@ -2,39 +2,10 @@ import { StripePanel } from "~/components/home-parts";
 import {
   AUDIT_SAMPLE_FIGURES,
   AUDIT_HISTORY_EXAMPLE,
-  AUDIT_SCOPES,
   AUDIT_SUMMARY_EXAMPLE,
 } from "~/lib/marketing/audit-copy";
 
-// The previews on /product/audit: the scope card and two hand-written examples (the audit is a one-off diagnostic of the merchant's own Stripe account, and the demo seed carries no audit run to draw from). The copy module says where each example differs and why.
-
-/** Scope card: five bordered cards, two columns from the small breakpoint, each a glyph beside a title and its line. */
-export function AuditScopeCard() {
-  return (
-    <div className="fh-p-5-5">
-      <ul className="fh-mk-doc-cards">
-        {AUDIT_SCOPES.map((s) => (
-          <li key={s.title} className="cap-panel">
-            <div className="cap-panel-body">
-              <div className="fh-mk-point-wide">
-                <span
-                  aria-hidden="true"
-                  className="fh-mt-1 fh-mono fh-card-title fh-tight fh-brand"
-                >
-                  {s.icon}
-                </span>
-                <div>
-                  <div className="fh-mb-2 fh-copy fh-medium fh-text">{s.title}</div>
-                  <div className="fh-small fh-relaxed fh-soft">{s.desc}</div>
-                </div>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+// The previews on /audit: two hand-written examples (the audit is a one-off diagnostic of the merchant's own Stripe account, and the demo seed carries no audit run to draw from). The copy module says where each example differs and why.
 
 /** AI summary preview: a micro label over the summary, figures in mono. */
 function AISummaryPreview() {
@@ -56,12 +27,12 @@ function AISummaryPreview() {
   );
 }
 
-/** Audit history preview: a header strip, then one row per run. */
+/** Audit history preview: a header strip, then one row per run. The section heading above it names it. */
 export function AuditHistoryPreview() {
   return (
     <div className="fh-auditprev-block-4">
       <div className="fh-auditprev-row">
-        <span className="fh-tiny fh-medium fh-quiet fh-caps-wide">Audit History</span>
+        <span className="fh-tiny fh-medium fh-quiet fh-caps-wide">Sample data</span>
         <span className="fh-mono fh-tiny fh-brand">Monthly auto-run on</span>
       </div>
       <ul className="fh-mk-rules">

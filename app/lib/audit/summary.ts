@@ -29,7 +29,7 @@ function line<T>(scope: ScopeOutcome<T>, render: (data: T) => string): string {
 
 /**
  * The summary's sentence plan, in the prompt's order. Exported so the
- * /product/audit page describes the summary the model is asked for.
+ * /audit page describes the summary the model is asked for.
  */
 export const AUDIT_SUMMARY_STRUCTURE = [
   "The biggest revenue leak and its amount.",

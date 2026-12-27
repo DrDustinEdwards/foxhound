@@ -591,7 +591,7 @@ describe("approving the link at /stripe-app/authorize", () => {
     await waiting();
     signIn("u_owner", "a1");
     expect(page(view(await call("loader", ask())))).toContain(
-      "If that isn&#x27;t acct_x, switch to it in Stripe and press Confirm again.",
+      "If that is not acct_x, switch to it in Stripe and press Confirm again.",
     );
     signIn("u_member", "a1");
     expect(page(view(await call("loader", ask())))).toContain('href="/connect"');

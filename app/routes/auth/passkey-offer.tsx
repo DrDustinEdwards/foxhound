@@ -9,7 +9,8 @@ import { Button } from "capsomer/react/button";
 import { useEffect, useState } from "react";
 import { Form, redirect, useNavigation } from "react-router";
 
-import { AuthCard, AuthFootnote, AuthHeading } from "~/components/auth-card";
+import { AuthFootnote } from "~/components/auth-card";
+import { AuthCard, AuthHeading } from "~/components/auth-link";
 import { getBetterAuth } from "~/lib/auth";
 import { betterAuthClient, reauthHref } from "~/lib/auth/client.client";
 import { signedInLanding } from "~/lib/auth/landing.server";
@@ -69,7 +70,10 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
 
   return (
     <AuthCard>
-      <AuthHeading title="You're Signed In" subtitle="Add a passkey to skip the email next time." />
+      <AuthHeading
+        title="You Are Signed In"
+        subtitle="Add a passkey to skip the email next time."
+      />
       <div className="fh-auth-form">
         <Button
           type="button"

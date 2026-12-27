@@ -39,8 +39,8 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     // Not "timed to card network retry windows": the engine times its steps by decline category.
     body: (
       <>
-        It retries the card and emails the customer on a{" "}
-        <Link to="/product/recovery">schedule</Link> set by why the payment failed.
+        It retries the card and emails the customer. The{" "}
+        <Link to="/product/recovery">sequence</Link> depends on why the payment failed.
       </>
     ),
   },
@@ -269,7 +269,7 @@ const FREE_AUDIT = "Free failed-payment audit";
 /** Every public page's last section: what to do next, then the install and the free audit. */
 export function Closing({
   title = "Start With the Payments That Already Failed",
-  text = "Install Foxhound. It reads in your last 30 days of failed payments and disputes.",
+  text = "Install Foxhound. It reads your last 30 days of failed payments and disputes.",
   lead = "install",
   actions,
 }: {

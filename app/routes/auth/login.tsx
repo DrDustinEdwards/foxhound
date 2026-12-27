@@ -2,15 +2,13 @@ import { signInMethods } from "@dustinedwards/site-runtime/sign-in";
 import { redirect, useNavigation } from "react-router";
 
 import {
-  AuthCard,
   AuthFootnote,
-  AuthHeading,
   PasskeyContinue,
   SignInLinkForm,
   SignInLinkSent,
   SocialContinue,
 } from "~/components/auth-card";
-import { AuthLink } from "~/components/auth-link";
+import { AuthCard, AuthHeading, AuthLink } from "~/components/auth-link";
 import { checkAuthLimit, limitedData, SIGN_IN_LIMITED } from "~/lib/auth/rate-limit.server";
 import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
 import {
@@ -69,7 +67,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
   return (
     <AuthCard>
       <AuthHeading
-        title={loaderData.reauth ? "Sign in Again" : "Welcome Back"}
+        title={loaderData.reauth ? "Sign In Again" : "Sign In"}
         subtitle={loaderData.next === HELD_INSTALL_PATH ? HELD_INSTALL_NOTE : undefined}
       />
 
@@ -97,9 +95,9 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
       )}
 
       <AuthFootnote>
-        Don&apos;t have an account?{" "}
+        New to Foxhound?{" "}
         <AuthLink to={carriedNext ? `/signup?next=${encodeURIComponent(carriedNext)}` : "/signup"}>
-          Create one
+          Create an account
         </AuthLink>
       </AuthFootnote>
     </AuthCard>
