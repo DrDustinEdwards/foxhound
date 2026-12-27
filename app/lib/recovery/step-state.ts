@@ -6,10 +6,12 @@ import {
 import { applyNetworkAdvice, classifyDecline, pickDeclineCode } from "~/lib/recovery/decline";
 import { isEmailStep } from "~/lib/recovery/schedule";
 
-// The recovery_steps send-attempt state machine.
+// The recovery_steps send-attempt state machine (SCHEMA.md: attempt_count, last_attempt_error,
+// next_retry_at folded into the design).
 
 const MIN_MS = 60_000;
 
+/** The columns a state transition sets on a recovery_steps row. */
 export interface StepStatePatch {
   attemptCount: number;
   lastAttemptError: string | null;
@@ -18,15 +20,17 @@ export interface StepStatePatch {
   result: string | null;
 }
 
-/** How many attempts before a step goes terminal, and the result it lands on. */
+/** How a transient failure is bounded: how many attempts before the step goes
+ *  terminal, and what result it lands on when it does. */
 interface TransientFailurePolicy {
   maxAttempts: number;
   terminalResult: string;
 }
 
 /**
- * Left unexecuted so stepDueCondition picks it up again, and so the exhausted-sequence sweep never flips a
- * sequence still waiting on a backoff.
+ * The generic bounded-retry transition. Leaving it unexecuted is what makes stepDueCondition pick
+ * it up again, and what keeps it "pending" for the exhausted-sequence sweep so a sequence still
+ * waiting on a backoff is never flipped.
  */
 export function afterTransientFailureWith(
   attemptCount: number,
@@ -55,6 +59,7 @@ export function afterTransientFailureWith(
   };
 }
 
+/** Next state after a TRANSIENT send failure (retryable). */
 export function afterTransientFailure(
   attemptCount: number,
   error: string,
@@ -69,24 +74,24 @@ export function afterTransientFailure(
 export const EMAIL_SKIPPED_SENDS_OFF = "email_skipped_sends_off";
 /** The merchant turned one-time payment emails off after this payment's emails were planned. */
 export const EMAIL_SKIPPED_ONE_TIME_OFF = "email_skipped_one_time_off";
-/** A one-time payment's email given up on: Stripe could not confirm in time that it was still owed. */
+/** A one-time payment's email given up on: Stripe could not confirm, over a bounded wait, that it was still owed. */
 export const EMAIL_SKIPPED_UNCONFIRMED = "email_skipped_unconfirmed";
-/** The checkout expired, so there is nothing to send the customer back to. */
+/** A Checkout payment's emails ended: the checkout expired and nothing is left to send the customer back to. */
 export const EMAIL_SKIPPED_CHECKOUT_CLOSED = "email_skipped_checkout_closed";
 
-/** The customer was asked for this payment in another payment's email (cron/due-together.ts), which counts as the
- *  send; its opens and clicks are stamped here too. */
+/** Not sent, because the customer was asked for this payment in another payment's email (cron/due-together.ts). That
+ *  email is the one counted as sent; its opens and clicks are stamped on this step too. */
 export const EMAIL_COVERED = "email_covered";
 
-/** Why a one-time payment's emails never started. The recipient is whatever the payer typed, so these guard
- *  against mailing a stranger. */
+/** Why a failed one-time payment's emails never started, kept as the result of the steps it would have had. Its
+ *  recipient is whatever the payer typed, so these are the guards against mailing a stranger. */
 export const EMAIL_SKIPPED_BLOCKED = "email_skipped_blocked";
 export const EMAIL_SKIPPED_FRAUD_DECLINE = "email_skipped_fraud_decline";
 export const EMAIL_SKIPPED_RECIPIENT_LIMIT = "email_skipped_recipient_limit";
 export const EMAIL_SKIPPED_ACCOUNT_LIMIT = "email_skipped_account_limit";
-/** The Foxhound bill was overdue when the payment failed. */
+/** The merchant's Foxhound bill was overdue when the payment failed (billing/overdue.ts). */
 export const EMAIL_SKIPPED_BILL_OVERDUE = "email_skipped_bill_overdue";
-/** Already too old to chase when recovery was first turned on. */
+/** The payment was already too old to chase when recovery was first turned on (settings/start-recovery.server.ts). */
 export const SKIPPED_TOO_OLD = "skipped_too_old";
 export const NOT_STARTED_RESULTS: string[] = [
   EMAIL_SKIPPED_BLOCKED,
@@ -97,7 +102,9 @@ export const NOT_STARTED_RESULTS: string[] = [
   SKIPPED_TOO_OLD,
 ];
 
-/** Results of an executed step that did nothing. No count of emails sent includes one. */
+/** What an executed step's result reads when it did nothing: it was canceled, its send failed, another email covered it, or it was held
+ *  because the account's customer emails are off (every test account's are) or because of a one-time payment guard.
+ *  No count of emails sent includes one. */
 export const NO_EFFECT_RESULTS: string[] = [
   "cancelled",
   "email_failed",
@@ -109,11 +116,13 @@ export const NO_EFFECT_RESULTS: string[] = [
   ...NOT_STARTED_RESULTS,
 ];
 
-/** For an email, it mailed the customer. A step with no result yet counts. */
+/** Whether a step ran and took effect: for an email, it mailed the customer. A step that ran and has no result yet
+ *  counts. */
 export function stepTookEffect(step: { executedAt: unknown; result: string | null }): boolean {
   return step.executedAt !== null && !NO_EFFECT_RESULTS.includes(step.result ?? "");
 }
 
+/** Next state after a PERMANENT send failure: terminal immediately. */
 export function afterPermanentFailure(
   attemptCount: number,
   error: string,
@@ -128,51 +137,60 @@ export function afterPermanentFailure(
   };
 }
 
-/** The retry_skipped_* results are terminal: no charge was made. */
+/** What a retry step ended as. The retry_skipped_* results are terminal: no charge was made (engine/retry-step.ts, card-change.ts). */
 export type RetryResult =
   | "retry_succeeded"
   | "retry_card_declined"
   | "retry_error"
   | "retry_failed"
-  /** No usable connected-account token, so never attempted. */
+  /** The account has no usable connected-account token, so the charge was never attempted. */
   | "retry_no_connection"
-  /** An expired card unchanged since the decline, or whose change could not be checked. */
+  /** An expired card that has not changed since the decline, or whose change could not be checked. */
   | "retry_skipped_card_unchanged"
   | "retry_skipped_unverified"
+  /** The customer has a lost dispute with this account, or one still open. */
   | "retry_skipped_dispute_lost"
   | "retry_skipped_dispute_open"
-  /** accounts.live_sends_enabled is off. */
+  /** The account's recovery switch is off (accounts.live_sends_enabled), as email_skipped_sends_off. */
   | "retry_skipped_recovery_off"
-  /** Card network retry limit. */
+  /** The card has been tried on this invoice as often as the card networks allow. */
   | "retry_skipped_attempt_limit"
-  /** Network advice code. */
+  /** The declined charge carried the network advice code do_not_try_again. */
   | "retry_skipped_do_not_try_again"
-  /** No retry can fix it (fraud, revoked, unknown). */
+  /** The row's decline is one no retry can fix (fraud, revoked, unknown). */
   | "retry_skipped_hard_decline"
-  /** Not payable when read just before the charge. */
+  /** Stripe reported the invoice paid, void or otherwise not payable when read just before the charge. */
   | "retry_skipped_invoice_closed"
+  /** The invoice's subscription has ended. */
   | "retry_skipped_subscription_ended"
-  /** Stripe still has its own attempt scheduled. */
+  /** Stripe still has its own attempt scheduled on the invoice. */
   | "retry_skipped_stripe_retrying"
-  /** collection_method send_invoice. */
+  /** The customer pays the invoice by hand (collection_method send_invoice). */
   | "retry_skipped_hand_paid";
 
+/** Classify a completed invoices.pay call by the resulting invoice status. */
 export function classifyRetryStatus(invoiceStatus: string | null | undefined): RetryResult {
   return invoiceStatus === "paid" ? "retry_succeeded" : "retry_failed";
 }
 
+/** Classify a thrown Stripe error: card errors are declines, others are errors. */
 export function classifyRetryError(err: unknown): RetryResult {
   const type = (err as { type?: string } | null)?.type;
   return type === "StripeCardError" ? "retry_card_declined" : "retry_error";
 }
 
-/** Another request with the same idempotency key is in flight. */
+/**
+ * Stripe refused the charge request because another request with the same idempotency key is in
+ * flight (or was sent with other parameters, which a retry step never does).
+ */
 export function isIdempotencyConflict(err: unknown): boolean {
   const e = err as { type?: string; code?: string } | null;
   return e?.type === "StripeIdempotencyError" || e?.code === "idempotency_key_in_use";
 }
 
-/** Classified as intake classifies a charge: specific decline code over generic, then network advice over that. */
+/** What a declined retry's card error says, classified as intake classifies a
+ *  charge: the specific decline code over the generic one, then the network
+ *  advice over the code (decline.ts). */
 export interface RetryDeclineReading {
   declineCode: string | null;
   declineCategory: DeclineCategory;
@@ -180,7 +198,7 @@ export interface RetryDeclineReading {
   networkDeclineCode: string | null;
 }
 
-/** Null unless a card error. */
+/** The decline a thrown card error carries, or null for any other error. */
 export function readRetryDecline(err: unknown): RetryDeclineReading | null {
   const e = err as {
     type?: string;
@@ -200,9 +218,12 @@ export function readRetryDecline(err: unknown): RetryDeclineReading | null {
   };
 }
 
-// Shared gates: which buttons render, and the server's refusal of a hand-crafted POST.
+// Foxhound has to apply the same two gates in two places: the route component, to decide which
+// buttons render, and the server dispatcher, to refuse a hand-crafted POST that the button would
+// not have offered.
 
-/** Structural, so loader rows, demo rows and test fixtures all satisfy it. */
+/** The step-row fields the two selectors read. Structural rather than the schema
+ *  row type, so a loader row, a demo row and a test fixture all satisfy it. */
 interface ManualActionStepRow {
   executedAt: Date | null;
   result: string | null;
@@ -211,11 +232,12 @@ interface ManualActionStepRow {
   aiBodyHtml: string | null;
 }
 
-/** Deliberately not filtered by due time. */
+/** The first step not yet run. Deliberately not filtered by due time. */
 export function nextPendingStep<T extends ManualActionStepRow>(steps: readonly T[]): T | null {
   return steps.find((s) => s.executedAt === null && s.result === null) ?? null;
 }
 
+/** The last executed email step that has a stored subject and body, for "Resend last email". */
 export function lastResendableEmailStep<T extends ManualActionStepRow>(
   steps: readonly T[],
 ): T | null {

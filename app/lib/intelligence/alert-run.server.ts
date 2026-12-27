@@ -57,7 +57,7 @@ import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 // Each account's enabled alerts, then the always-on critical customers check. Runs on the five-minute recovery
-// tick (lib/cron/registry.ts); the 24 hour cooldown keeps the mail to one a day.
+// tick (app/lib/cron/registry.ts); the 24 hour cooldown keeps the mail to one a day.
 
 /** Reuses Foxhound's existing definitions (recovery rate, open dispute, high-risk band). Amounts are in the
  *  account's currency, the one its money thresholds are in. */

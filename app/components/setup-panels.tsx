@@ -26,6 +26,8 @@ import type { StartCheck } from "~/lib/settings/start-check.server";
 import type { StartField } from "~/lib/settings/start-form.server";
 import type { loader } from "~/routes/app/setup";
 
+// The panels of /setup (routes/app/setup.tsx).
+
 export type SetupData = Awaited<ReturnType<typeof loader>>;
 
 /** Stripe's own switch for the emails that would double Foxhound's (docs.stripe.com/billing/revenue-recovery/customer-emails). */

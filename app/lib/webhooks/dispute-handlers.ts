@@ -187,7 +187,7 @@ export async function handleDisputeResolved(
     }),
   );
 
-  // A lost dispute credits any fee line it carries, after the commit and never unwinding it.
+  // A fee is billed only on a won dispute: a lost one credits any fee line, after the commit and never unwinding it.
   if (applied && !intent.won) {
     await issueCreditNoteForEvidence(
       env,

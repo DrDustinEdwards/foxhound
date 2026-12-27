@@ -54,12 +54,15 @@ describe("buildPendingApprovalBatch", () => {
       approvedAt: now,
       standingOptInAt: null,
     });
-    // A Stripe failure must leave a retriable dispute, never a false `submitted`.
+    // Just the approval insert: the state is NOT advanced pre-Stripe, so a
+    // Stripe failure leaves a retriable dispute, never a false `submitted`.
     expect(batch.length).toBe(1);
     const approvalInsert = sqlOf(batch[0]);
     expect(approvalInsert.sql).toMatch(/insert into .*dispute_approvals/i);
     expect(approvalInsert.params).toContain("abc123");
     expect(approvalInsert.params).toContain("dsp_1");
+    // Nothing in this batch touches the disputes table / the submitted marker.
+    expect(approvalInsert.sql).not.toMatch(/update .*disputes/i);
   });
 });
 
@@ -84,8 +87,8 @@ describe("buildSubmissionConfirmationBatch", () => {
     const update = sqlOf(batch[0]);
     expect(update.sql).toMatch(/update .*disputes/i);
     expect(update.sql).toMatch(/submitted_at/i);
-    expect(update.sql).toMatch(/"submitted_at" is null/i);
-    expect(update.sql).toMatch(/case when/i);
+    expect(update.sql).toMatch(/"submitted_at" is null/i); // written once
+    expect(update.sql).toMatch(/case when/i); // a resolved state is kept
     expect(update.params).toContain("submitted");
     expect(update.params).toContain("dsp_1");
   });
@@ -159,6 +162,7 @@ describe("approveAndSubmit", () => {
     const { calls, deps } = harness({ pending: "already_submitted" });
     const result = await approveAndSubmit(deps);
     expect(result.status).toBe("error");
+    // Neither submit nor confirm runs: no re-submission of an already-submitted dispute.
     expect(calls).toEqual(["pending"]);
   });
 });

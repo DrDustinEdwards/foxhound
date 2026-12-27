@@ -101,7 +101,6 @@ export async function action({ context, request }: Route.ActionArgs) {
 
   const nextEnabled = intent === "tick-enable";
   // One batch: a failed audit write leaves the tick as it was.
-
   await setCronEnabled(db, RECOVERY_TICK_CRON_NAME, nextEnabled, {
     actorEmail: auth.email,
     action: nextEnabled ? "cron.enable" : "cron.disable",

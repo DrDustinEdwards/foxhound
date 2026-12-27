@@ -324,6 +324,7 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   await larger.close();
   await panel.bringToFront();
   await panel.getByRole("heading", { name: "Kept for every dispute" }).waitFor();
+  await panel.getByRole("heading", { name: "Kept for every dispute" }).waitFor();
 
   // It is removed from its own list, not from inside one dispute.
   expect(await panel.getByRole("button", { name: /^Remove (?!dispute)/ }).count()).toBe(1);
