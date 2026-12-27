@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// The emailed link's landing: an account with no live Stripe connection goes on to /connect.
+// The emailed link's landing: /connect with no live Stripe connection, /setup until recovery has been on.
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 
@@ -50,35 +50,44 @@ beforeEach(() => {
     .run();
 });
 
-async function landing(next: string): Promise<string> {
+/** Where the landing goes: past the passkey offer, or through it (`offered`) once recovery has been on. */
+async function landing(next: string): Promise<{ next: string; offered: boolean }> {
   const ctx = { get: () => ({ env: {} as Env, ctx: {} as ExecutionContext }) };
-  const result = (await loader({
-    request: new Request(`https://foxhoundapp.test/passkey?next=${encodeURIComponent(next)}`),
-    context: ctx,
-    params: {},
-  } as never)) as { next: string };
-  return result.next;
+  try {
+    const shown = (await loader({
+      request: new Request(`https://foxhoundapp.test/passkey?next=${encodeURIComponent(next)}`),
+      context: ctx,
+      params: {},
+    } as never)) as { next: string };
+    return { next: shown.next, offered: true };
+  } catch (thrown) {
+    return { next: (thrown as Response).headers.get("location") ?? "", offered: false };
+  }
 }
 
-describe("the emailed sign-in link's landing", () => {
-  it("sends an account with no live Stripe connection to /connect, a connected one to /console, and keeps an explicit next", async () => {
-    expect(await landing("/console")).toBe("/connect");
-    expect(await landing("/invite/tok_1")).toBe("/invite/tok_1");
+const connect = (disconnectedAt: number | null) =>
+  sqlite
+    .prepare(
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, livemode, connected_at, disconnected_at, created_at) VALUES ('c_1', 'acct_1', 'acct_stripe_1', 'enc', 1, 1000, ?, 1000)",
+    )
+    .run(disconnectedAt);
 
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, connected_at, created_at) VALUES ('c_1', 'acct_1', 'acct_stripe_1', 'enc', 1000, 1000)",
-      )
-      .run();
-    expect(await landing("/console")).toBe("/console");
+describe("the emailed sign-in link's landing", () => {
+  it("goes to /connect, then /setup until recovery has been on, then /console with the passkey offer", async () => {
+    expect(await landing("/console")).toEqual({ next: "/connect", offered: false });
+    connect(null);
+    sqlite.prepare("UPDATE accounts SET live_sends_enabled = 0").run();
+    expect(await landing("/console")).toEqual({ next: "/setup", offered: false });
+    sqlite.prepare("UPDATE accounts SET live_sends_enabled = 1, recovery_started_at = 2000").run();
+    expect(await landing("/console")).toEqual({ next: "/console", offered: true });
+  });
+
+  it("keeps an explicit next", async () => {
+    expect((await landing("/invite/tok_1")).next).toBe("/invite/tok_1");
   });
 
   it("sends an account whose only connection was disconnected back to /connect", async () => {
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, connected_at, disconnected_at, created_at) VALUES ('c_1', 'acct_1', 'acct_stripe_1', 'enc', 1000, 2000, 1000)",
-      )
-      .run();
-    expect(await landing("/console")).toBe("/connect");
+    connect(2000);
+    expect((await landing("/console")).next).toBe("/connect");
   });
 });

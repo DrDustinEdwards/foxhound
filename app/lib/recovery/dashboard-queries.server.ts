@@ -1,4 +1,4 @@
-// Dashboard read models: recent failures and their outcomes, win-back counts, onboarding and connection summaries,
+// Dashboard read models: recent failures and their outcomes, win-back counts, the connection summary,
 // ROI, deliverability and upcoming steps. Account-scoped and read-only. A windowed query takes a cutoff (null is
 // all time), so the same functions serve the range the dashboard follows and its fixed 30 days
 // (app/lib/dashboard/recovery-window.server.ts composes them).
@@ -13,6 +13,7 @@ import {
   gte,
   isNull,
   lte,
+  not,
   notInArray,
   or,
   sql,
@@ -20,7 +21,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { inList, likeStartsWith } from "@dustinedwards/site-runtime/d1";
-import { stepPendingCondition } from "~/lib/cron/due-steps";
+import { neverStartedCondition, stepPendingCondition } from "~/lib/cron/due-steps";
 import { NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
 import { activePrimaryConnectionWhere } from "~/lib/stripe/connections.server";
 import {
@@ -250,42 +251,6 @@ export interface ConnectionSummary {
   mrrEstimateCents: number | null;
 }
 
-export interface DashboardOnboardingProfile {
-  notificationEmail: string | null;
-  onboardingCompleted: boolean;
-  liveSendsEnabled: boolean;
-  /** The sender name on the primary, still-connected Stripe connection. */
-  senderName: string | null;
-}
-
-export async function getDashboardOnboardingProfile(
-  db: Db,
-  accountId: string,
-): Promise<DashboardOnboardingProfile> {
-  const [[account], [connection]] = await Promise.all([
-    db
-      .select({
-        notificationEmail: accounts.notificationEmail,
-        onboardingCompleted: accounts.onboardingCompleted,
-        liveSendsEnabled: accounts.liveSendsEnabled,
-      })
-      .from(accounts)
-      .where(eq(accounts.id, accountId))
-      .limit(1),
-    db
-      .select({ senderName: stripeConnections.senderName })
-      .from(stripeConnections)
-      .where(activePrimaryConnectionWhere(accountId))
-      .limit(1),
-  ]);
-  return {
-    notificationEmail: account?.notificationEmail ?? null,
-    onboardingCompleted: account?.onboardingCompleted ?? false,
-    liveSendsEnabled: account?.liveSendsEnabled ?? false,
-    senderName: connection?.senderName ?? null,
-  };
-}
-
 /** The account's primary, still-connected Stripe connection plus the account fields the dashboard header needs. Null when nothing is connected. */
 export async function getConnectionSummary(
   db: Db,
@@ -476,6 +441,7 @@ export async function listUpcomingSteps(
         isNull(failedPayments.deletedAt),
         gte(recoverySteps.scheduledAt, now),
         lte(recoverySteps.scheduledAt, until),
+        not(neverStartedCondition()),
       ),
     )
     .orderBy(asc(recoverySteps.scheduledAt))

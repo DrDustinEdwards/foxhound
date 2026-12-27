@@ -72,6 +72,8 @@ import { authContext } from "~/lib/auth/context";
 import { adminPageName as routePageName } from "~/lib/admin/page";
 import { getDb } from "~/db";
 import { readOverdueInvoice } from "~/lib/billing/overdue";
+import { readRecoverySwitch } from "~/lib/settings/queries.server";
+import { SETUP_PATH } from "~/lib/nav/paths";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { errorDetails } from "~/lib/errors/boundary-message";
 import { resolveNavContext } from "~/lib/nav/context";
@@ -130,10 +132,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const pathname = pagePathname(new URL(request.url).pathname);
   const nav = resolveNavContext(pathname);
 
-  const [accounts, theme, overdueInvoice] = await Promise.all([
+  const [accounts, theme, overdueInvoice, recovery] = await Promise.all([
     listSwitcherAccounts(db, auth.memberships),
     resolveThemeForRequest(env, request, context),
     auth.isDemo ? null : readOverdueInvoice(db, auth.activeAccountId, new Date()),
+    auth.isDemo ? null : readRecoverySwitch(db, auth.activeAccountId),
   ]);
 
   return {
@@ -148,6 +151,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     viewingAs: auth.viewingAs ? { stopHref: IMPERSONATION_STOP_PATH } : null,
     // An unpaid Foxhound bill past its due date: new work has stopped, so every page says so.
     overdueInvoice,
+    // Said on every page but the one that turns it on.
+    recoveryOff: recovery !== null && recovery.off && pathname !== SETUP_PATH,
     theme,
     nav,
     userName: auth.userName,
@@ -196,6 +201,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
     demoSignedIn,
     viewingAs,
     overdueInvoice,
+    recoveryOff,
     theme,
     nav,
     userName,
@@ -409,6 +415,20 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                     size="sm"
                   >
                     Pay bill
+                  </ButtonLink>
+                }
+              />
+            </div>
+          ) : null}
+          {recoveryOff ? (
+            <div className="fh-bill-notice">
+              <Banner
+                tone="warn"
+                title="Recovery is off"
+                body="No customer is emailed and no card is retried."
+                actions={
+                  <ButtonLink to={SETUP_PATH} variant="primary" size="sm">
+                    Set up recovery
                   </ButtonLink>
                 }
               />

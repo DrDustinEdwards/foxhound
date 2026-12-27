@@ -249,7 +249,7 @@ export const RETENTION_DISPUTE_FILES_DAYS = 90;
 /** Max raw rows swept per table per tick. */
 export const RETENTION_SWEEP_LIMIT = 5_000;
 
-/** Trailing window the audit scans for failed/recovered invoices. */
+/** Trailing window the audit scans for failed/recovered invoices: the free audit's, and an account's until it picks another (settings/audit-settings.ts). */
 export const AUDIT_LOOKBACK_DAYS = 90;
 /** The audit's "Recoverable estimate" share: an assumption, not a measured rate; the results page says so. */
 export const AUDIT_RECOVERY_ESTIMATE_PCT = 30;

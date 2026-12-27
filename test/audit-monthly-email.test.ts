@@ -286,7 +286,7 @@ describe("the demo firewall", () => {
     expect(await db.select().from(emailSends)).toHaveLength(0);
   });
 
-  it('only the monthly audit and the team invite skip the live-send gate: liveSendGate: "skip" appears nowhere else under app/', () => {
+  it('only the monthly audit, the setup notices and the team invite skip the live-send gate: liveSendGate: "skip" appears nowhere else under app/', () => {
     const root = fileURLToPath(new URL("../app", import.meta.url));
     const hits: string[] = [];
     const walk = (dir: string) => {
@@ -304,6 +304,7 @@ describe("the demo firewall", () => {
     walk(root);
     expect(hits.sort()).toEqual([
       "app/lib/audit/monthly.server.ts",
+      "app/lib/cron/setup-notices.ts",
       "app/lib/settings/team-invite-email.server.ts",
     ]);
   });

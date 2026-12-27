@@ -17,11 +17,14 @@ export function RecoveryTimeline({
   steps,
   nowMs,
   settled,
+  held,
 }: {
   steps: Steps;
   nowMs: number;
   /** The payment is no longer open, so a step that has not run will not. */
   settled: boolean;
+  /** Recovery has never been on, so a step that has not run has no date yet. */
+  held: boolean;
 }) {
   const [expandedStepId, setExpandedStepId] = useState<string | null>(null);
   const executedSteps = steps.filter((s) => s.executedAt !== null);
@@ -65,7 +68,7 @@ export function RecoveryTimeline({
                       <span className="fh-nowrap fh-mono fh-tiny fh-quiet">
                         {executed
                           ? relative(toMs(step.executedAt), nowMs, "UTC")
-                          : pending
+                          : pending && !held
                             ? until(toMs(step.scheduledAt), nowMs)
                             : ""}
                       </span>
@@ -74,9 +77,11 @@ export function RecoveryTimeline({
                       <p className="fh-mb-2 fh-tiny fh-quiet">&quot;{step.aiSubject}&quot;</p>
                     ) : null}
                     <p className="fh-tiny fh-quiet">
-                      {executed
-                        ? `Executed ${formatDate(step.executedAt, { style: "medium" }) ?? ""}`
-                        : `${pending ? "Scheduled" : "Was scheduled for"} ${formatDate(step.scheduledAt, { style: "medium" }) ?? ""}`}
+                      {pending && held
+                        ? "Starts when recovery is on"
+                        : executed
+                          ? `Executed ${formatDate(step.executedAt, { style: "medium" }) ?? ""}`
+                          : `${pending ? "Scheduled" : "Was scheduled for"} ${formatDate(step.scheduledAt, { style: "medium" }) ?? ""}`}
                     </p>
 
                     {showEngagement || showExpander ? (

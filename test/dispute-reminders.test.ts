@@ -26,8 +26,8 @@ vi.mock("~/lib/money/execute", async () => ({
 }));
 
 const { DISPUTE_REMINDER_TEMPLATE } = await import("~/lib/disputes/notices");
-const { runDisputeReminders, REFUSED_REMINDER_BACKOFF_MS } =
-  await import("~/lib/cron/dispute-reminders");
+const { runDisputeReminders } = await import("~/lib/cron/dispute-reminders");
+const { REFUSED_NOTICE_BACKOFF_MS } = await import("~/lib/email/claims");
 
 const NOW = new Date("2026-11-10T12:00:00Z");
 const HOUR = 60 * 60 * 1000;
@@ -193,9 +193,7 @@ describe("a refused reminder backs off instead of retrying every tick", () => {
     }
     expect(attempts()).toBe(1);
     // Once it has passed, the reminder is tried again and goes out.
-    expect(
-      await tickAt(new Date(NOW.getTime() + REFUSED_REMINDER_BACKOFF_MS), false),
-    ).toMatchObject({
+    expect(await tickAt(new Date(NOW.getTime() + REFUSED_NOTICE_BACKOFF_MS), false)).toMatchObject({
       considered: 1,
       sent: 1,
     });

@@ -1,6 +1,7 @@
 import { appOrigin } from "~/lib/app-origin";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { DAY_MS } from "~/lib/constants";
+import { setupNoticeContent } from "~/lib/cron/setup-notices";
 import {
   compareTotals,
   buildMonthlyAuditEmail,
@@ -116,6 +117,17 @@ export async function prepareMerchantEmail(
   if (type.type === "recovery_notification") {
     return merchantJob(
       recoveryNotifyContent({ ...sample, declineCategory: "soft" }, paymentUrl, now),
+    );
+  }
+  if (type.type === "setup_connected" || type.type === "setup_reminder") {
+    return merchantJob(
+      setupNoticeContent(
+        type.type === "setup_connected" ? "connected" : "reminder",
+        false,
+        { payments: 12, totals: [{ currency: SAMPLE_CURRENCY, cents: 118800 }], disputes: 1 },
+        baseUrl,
+        now,
+      ),
     );
   }
   if (type.type === "sequence_complete") {

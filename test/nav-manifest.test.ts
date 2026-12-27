@@ -12,6 +12,7 @@ import { findByFile, routePaths, ROUTES } from "./helpers/route-paths";
 // Routes intentionally absent from the nav manifest: reached by redirect or
 // one-time flow, never a persistent switcher/platform-link destination.
 const NAV_EXCLUDED_ROUTES = new Set([
+  "/setup", // reached from the "Recovery is off" bar until recovery is on
   "/open", // where a link about one account lands; it redirects or offers the account switch
   "/recovery/payments/export.csv", // CSV download resource route, not a nav destination
 ]);

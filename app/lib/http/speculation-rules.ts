@@ -7,6 +7,7 @@ import type { SpeculationOptions } from "@dustinedwards/site-runtime/prefetch";
 export const SPECULATION_OPTIONS: SpeculationOptions = {
   exclude: [
     "/console",
+    "/setup",
     "/recovery",
     "/disputes",
     "/intelligence",

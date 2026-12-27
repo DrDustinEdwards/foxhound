@@ -122,6 +122,7 @@ describe("who is never emailed about a failed one-time payment", () => {
       const reason = heldReason(
         row,
         allSteps.filter((s) => s.failedPaymentId === row.id),
+        false,
       );
       const pill = renderToStaticMarkup(
         createElement(FailedPaymentStatusPill, { status: row.status, held: Boolean(reason) }),

@@ -2,12 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { emailSends, emailSuppressions } from "~/db/schema";
-import {
-  atRiskPctOfMrr,
-  dailyRecoveredRows,
-  onboardingNeeded,
-  roiColumn,
-} from "~/lib/dashboard/recovery-dashboard";
+import { atRiskPctOfMrr, dailyRecoveredRows, roiColumn } from "~/lib/dashboard/recovery-dashboard";
 import { getRecoveryDashboardWindow } from "~/lib/dashboard/recovery-window.server";
 import { DEMO_ACCOUNT_ID } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
@@ -78,36 +73,6 @@ describe("dashboard arithmetic", () => {
     expect(rows.at(-1)).toEqual({ Day: day(0), currency: "EUR", amount: 20 });
     // With nothing recovered, the one empty series is the account's currency.
     expect(dailyRecoveredRows([], 7, NOW, "jpy").currencies).toEqual(["JPY"]);
-  });
-
-  it("onboarding gate", () => {
-    expect(
-      onboardingNeeded({
-        connected: false,
-        senderName: null,
-        notificationEmail: null,
-        onboardingCompleted: false,
-        liveSendsEnabled: true,
-      }),
-    ).toBe(true);
-    expect(
-      onboardingNeeded({
-        connected: true,
-        senderName: "A",
-        notificationEmail: "a@example.com",
-        onboardingCompleted: false,
-        liveSendsEnabled: true,
-      }),
-    ).toBe(false);
-    expect(
-      onboardingNeeded({
-        connected: false,
-        senderName: null,
-        notificationEmail: null,
-        onboardingCompleted: true,
-        liveSendsEnabled: true,
-      }),
-    ).toBe(false);
   });
 });
 

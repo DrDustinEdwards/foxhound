@@ -10,6 +10,7 @@ import { routePaths } from "./helpers/route-paths";
 const EXCLUDED_PREFIXES = [
   // The authenticated app and admin.
   "/console",
+  "/setup",
   "/audit/dashboard",
   "/audit/connect",
   "/audit/callback",

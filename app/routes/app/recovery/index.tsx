@@ -8,10 +8,9 @@ import "capsomer/row-list.css";
 import "capsomer/status.css";
 import "capsomer/table.css";
 import "capsomer/tabs.css";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { Banner } from "capsomer/react/banner";
 import { Status } from "capsomer/react/status";
-import { SetupChecklist } from "capsomer/react/setup-checklist";
 import { accountScope } from "~/lib/auth/context";
 import { getRecoveryStats } from "~/lib/dashboard/stats.server";
 import {
@@ -25,7 +24,6 @@ import {
 } from "~/lib/dashboard/recovery-window";
 import {
   hoursFromMs,
-  onboardingChecklistState,
   paymentStepSummary,
   roiColumn,
   type PaymentStepSummary,
@@ -33,13 +31,13 @@ import {
 } from "~/lib/dashboard/recovery-dashboard";
 import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import {
-  getDashboardOnboardingProfile,
   getDeliverabilityCounts,
   listAttributedRecoveredSince,
   listBillableRecoveredForRoi,
 } from "~/lib/recovery/dashboard-queries.server";
 import { formatStepType } from "~/lib/recovery/labels";
 import { heldReason } from "~/lib/recovery/held-reason.server";
+import { readRecoverySwitch } from "~/lib/settings/queries.server";
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import {
@@ -52,8 +50,6 @@ import {
 import {
   WEBHOOK_TONE,
   RangeSelector,
-  onboardingSteps,
-  ONBOARDING_READY,
   StatCardsPrimary,
   StatCardsSecondary,
   RoiWidget,
@@ -64,10 +60,9 @@ import {
 import { PaymentsTable } from "~/components/recovery-dashboard-payments";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /recovery/dashboard: the getting-started checklist or the watching banner, the head, the primary stats, the ROI widget, the two time-series panels, decline analysis, timing beside win-back, the queue, the secondary stats, then the failed-payments table. Every chart is Enarratio's; components/charts.css hides Enarratio's gridlines and the frame's title under a Panel heading.
+// /recovery/dashboard: the connect or the watching banner, the head, the primary stats, the ROI widget, the two time-series panels, decline analysis, timing beside win-back, the queue, the secondary stats, then the failed-payments table. Every chart is Enarratio's; components/charts.css hides Enarratio's gridlines and the frame's title under a Panel heading.
 // No benchmark card: nothing writes a recovery-rate benchmark, so it could never render (the docs say the dashboard shows no outside benchmark). No open-disputes card: it shows only when the Disputes product is inactive, which cannot happen here (app/lib/nav/manifest.ts).
 // The deliverability panel: sends from email_sends, bounces and spam complaints from the suppressions the Email Service events consumer writes. Foxhound stores no delivered event, so no delivered rate or alert. The consumer does not yet know which account an event belongs to (it writes account_id null), so until it maps an event back through email_sends the panel shows its empty state, worded to promise nothing.
-// The checklist is recomputed on every load (not latched by accounts.onboarding_completed), so clearing the sender name brings it back.
 
 export const meta = noindexMeta("Recovery - Foxhound");
 
@@ -83,13 +78,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const range = parseRange(new URL(request.url).searchParams.get("range"));
 
   // `data` follows the range selector; `data30d` is always 30 days, for the stat cards and the timing chart, and is the same read when the range is already 30d.
-  const [data, data30dRaw, lifetimeStats, profile] = await Promise.all([
+  const [data, data30dRaw, lifetimeStats, recovery] = await Promise.all([
     getRecoveryDashboardWindow(db, accountId, range, nowMs),
     range === "30d"
       ? Promise.resolve(null)
       : getRecoveryDashboardWindow(db, accountId, "30d", nowMs),
     getRecoveryStats(db, accountId, nowMs),
-    getDashboardOnboardingProfile(db, accountId),
+    readRecoverySwitch(db, accountId),
   ]);
   const data30d = data30dRaw ?? data;
 
@@ -118,20 +113,17 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     const stepsOf = stepRows.filter((s) => s.failedPaymentId === p.id);
     paymentSteps[p.id] = {
       ...paymentStepSummary(stepsOf, formatStepType),
-      heldNote: heldReason(p, stepsOf),
+      heldNote: heldReason(p, stepsOf, recovery.neverOn),
     };
   }
 
-  const onboarding = onboardingChecklistState(profile, Boolean(data.connection));
-  // The banner: connected, onboarding out of the way, and no failed payment ever recorded (renewal noise excluded).
-  const watchingForFailures =
-    onboarding.connected && !onboarding.needed && lifetimeStats.totalFailedCount === 0;
+  // Connected, and no failed payment ever recorded (renewal noise excluded).
+  const watchingForFailures = data.connection !== null && lifetimeStats.totalFailedCount === 0;
 
   return {
     data,
     data30d,
     roi,
-    onboarding,
     watchingForFailures,
     range,
     nowMs,
@@ -146,7 +138,6 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
     data,
     data30d,
     roi,
-    onboarding,
     watchingForFailures,
     range,
     nowMs,
@@ -154,7 +145,6 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
     paymentSteps,
     deliverability,
   } = loaderData;
-  const hasBanners = onboarding.needed || watchingForFailures;
 
   return (
     <ConsolePage
@@ -180,21 +170,25 @@ export default function RecoveryDashboard({ loaderData }: Route.ComponentProps) 
         ) : null
       }
     >
-      {hasBanners ? (
+      {data.connection === null || watchingForFailures ? (
         <div className="fh-mb-5-5">
-          {onboarding.needed ? (
-            <SetupChecklist
-              title="Getting Started"
-              steps={onboardingSteps(onboarding)}
-              ready={ONBOARDING_READY}
-            />
-          ) : null}
-          {watchingForFailures ? (
+          {data.connection === null ? (
+            <Banner
+              tone="neutral"
+              actions={
+                <ButtonLink to="/connect" variant="primary" size="sm">
+                  Connect Stripe
+                </ButtonLink>
+              }
+            >
+              Foxhound finds failed payments once your Stripe account is connected.
+            </Banner>
+          ) : (
             <Banner tone="neutral">
               No failed payments yet. Foxhound reads your last 30 days when you connect, then
               watches for new ones.
             </Banner>
-          ) : null}
+          )}
         </div>
       ) : null}
 

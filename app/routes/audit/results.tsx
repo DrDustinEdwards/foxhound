@@ -1,7 +1,6 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { redirect } from "react-router";
-import { ButtonLink, Link } from "capsomer/react/link";
-import "capsomer/link.css";
+import { ButtonLink } from "capsomer/react/link";
 import { PageHead } from "capsomer/react/page-head";
 import { Time } from "capsomer/react/time";
 import { Panel } from "capsomer/react/panel";
@@ -157,7 +156,7 @@ function WhatsNext({
       </p>
       <div>
         <ButtonLink to="/signup" variant="primary">
-          Create an account
+          Recover These Payments
         </ButtonLink>
       </div>
     </div>
@@ -216,13 +215,7 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
         <PageHead title={`Your Last ${run.lookbackDays} Days in Stripe`} />
         <p className="fh-mt-3 fh-small fh-soft">
           Run <Time at={run.runAt} tip />.
-          {signedIn ? null : (
-            <>
-              {" "}
-              These results last {AUDIT_GRANT_MINUTES} minutes.{" "}
-              <Link to="/signup">Create an account</Link> to save them.
-            </>
-          )}
+          {signedIn ? null : <> These results last {AUDIT_GRANT_MINUTES} minutes.</>}
         </p>
       </div>
 

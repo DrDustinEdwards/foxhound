@@ -192,7 +192,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     createdAt: new Date(now.getTime() - DEMO_ACCOUNT_AGE_MS),
     billingExempt: true,
     processingPaused: true,
-    onboardingCompleted: true,
+    recoveryStartedAt: new Date(now.getTime() - DEMO_ACCOUNT_AGE_MS),
     theme: "dark",
     mrrEstimateCents: latestMrr?.totalMrrCents ?? 0,
     notificationEmail: DEMO_MEMBER_EMAIL,

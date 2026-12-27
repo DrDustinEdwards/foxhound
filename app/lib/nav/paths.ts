@@ -5,6 +5,9 @@
  *  Stripe App install. */
 export const ADD_ACCOUNT_PATH = "/connect?add=1";
 
+/** The page that starts recovery on a new account (routes/app/setup.tsx). */
+export const SETUP_PATH = "/setup";
+
 /** The page a request is for: a client navigation's single-fetch request is `<pathname>.data`. */
 export function pagePathname(pathname: string): string {
   return pathname.endsWith(".data") ? pathname.slice(0, -".data".length) : pathname;

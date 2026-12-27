@@ -45,9 +45,9 @@ describe("cron registry", () => {
     ["billing on the monthly schedule", CRON_SCHEDULE_MONTHLY, ["billing-monthly"]],
     ["the monthly audit alone on its schedule", CRON_SCHEDULE_MONTHLY_AUDIT, ["monthly-audit"]],
     [
-      "the recovery tick, the win-back send, alerts and the dispute reminder on the high-cadence schedule",
+      "the recovery tick, the win-back send, alerts, the dispute reminder and the setup notices on the high-cadence schedule",
       CRON_SCHEDULE_RECOVERY_TICK,
-      ["recovery-tick", "winback-send", "dispute-reminders", "alerts-evaluate"],
+      ["recovery-tick", "winback-send", "dispute-reminders", "setup-notices", "alerts-evaluate"],
     ],
   ])("dispatches %s", (_name, schedule, jobs) => {
     expect(jobsForSchedule(schedule).map((j) => j.name)).toEqual(jobs);

@@ -1,24 +1,11 @@
-import {
-  and,
-  asc,
-  eq,
-  gt,
-  gte,
-  isNotNull,
-  isNull,
-  lt,
-  not,
-  notExists,
-  notInArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt, not, notInArray, sql } from "drizzle-orm";
 
-import { accounts, disputes, emailSends, getDb } from "~/db";
+import { accounts, disputes, getDb } from "~/db";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 import { REMINDER_BANDS, reminderKey, type ReminderBucket } from "~/lib/disputes/notices";
 import { sendDisputeReminderNotice } from "~/lib/disputes/notices.server";
 import { recordOutcome } from "~/lib/engine/outcomes";
+import { noticeUnsent } from "~/lib/email/claims";
 import { addressBlocked } from "~/lib/email/suppression";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { HOUR_MS } from "~/lib/constants";
@@ -33,9 +20,6 @@ import { HOUR_MS } from "~/lib/constants";
 export const DISPUTE_REMINDERS_CRON_NAME = "dispute-reminders";
 
 const DISPUTE_REMINDER_BATCH_LIMIT = 100;
-
-/** How long a refused reminder send waits before it is tried again. */
-export const REFUSED_REMINDER_BACKOFF_MS = HOUR_MS;
 
 export interface DisputeReminderRun {
   considered: number;
@@ -67,25 +51,8 @@ async function dueInBand(env: Env, now: Date, band: (typeof REMINDER_BANDS)[numb
         accountProcessingEligibleCondition(),
         isNotNull(accounts.notificationEmail),
         eq(accounts.liveSendsEnabled, true),
-        notExists(
-          db
-            .select({ one: sql`1` })
-            .from(emailSends)
-            .where(
-              and(
-                // reminderKey(band.eventType, disputes.id), in SQL.
-                eq(
-                  emailSends.idempotencyKey,
-                  sql`${reminderKey(band.eventType, "")} || ${disputes.id}`,
-                ),
-                // Sent or in flight, or refused inside the back-off.
-                or(
-                  isNull(emailSends.error),
-                  gt(emailSends.createdAt, new Date(now.getTime() - REFUSED_REMINDER_BACKOFF_MS)),
-                ),
-              ),
-            ),
-        ),
+        // reminderKey(band.eventType, disputes.id), in SQL.
+        noticeUnsent(db, sql`${reminderKey(band.eventType, "")} || ${disputes.id}`, now),
         not(addressBlocked(db, accounts.notificationEmail, accounts.id)),
       ),
     )

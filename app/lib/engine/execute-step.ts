@@ -18,7 +18,7 @@ import {
   type GenerateEmailInput,
 } from "~/lib/recovery/email-generation";
 import { KIND_INVOICE } from "~/lib/recovery/payment-kind";
-import { buildTemplateEmail } from "~/lib/recovery/email-template";
+import { buildTemplateEmail, type TemplateEmailInput } from "~/lib/recovery/email-template";
 import { linksTo, storedCopyCarriesRecoveryLink } from "~/lib/recovery/update-link";
 import {
   EMAIL_SKIPPED_ONE_TIME_OFF,
@@ -246,26 +246,28 @@ export interface EmailStepResult {
   coveredStepIds: string[];
 }
 
+/** What this step's template is built from. The setup page shows a first email with it before any is sent. */
+export function templateInputFor(ctx: EmailStepContext, updateUrl: string): TemplateEmailInput {
+  return {
+    merchantName: ctx.merchantName,
+    declineCategory: ctx.declineCategory,
+    amountFormatted: formatMoney(ctx.amountCents, ctx.currency),
+    purchase: purchaseForEmail(ctx.purchase),
+    updateUrl,
+    stepType: ctx.stepType,
+    unpaidSince: ctx.unpaidSince,
+    customerName: ctx.customerName ?? null,
+    senderName: ctx.senderName,
+  };
+}
+
 /** Build the deterministic fallback for this step, honoring a merchant custom body. */
 function templateCopyFor(
   ctx: EmailStepContext,
   updateUrl: string,
   customBody: string | null,
 ): EmailCopy {
-  return applyCustomBody(
-    buildTemplateEmail({
-      merchantName: ctx.merchantName,
-      declineCategory: ctx.declineCategory,
-      amountFormatted: formatMoney(ctx.amountCents, ctx.currency),
-      purchase: purchaseForEmail(ctx.purchase),
-      updateUrl,
-      stepType: ctx.stepType,
-      unpaidSince: ctx.unpaidSince,
-      customerName: ctx.customerName ?? null,
-      senderName: ctx.senderName,
-    }),
-    customBody,
-  );
+  return applyCustomBody(buildTemplateEmail(templateInputFor(ctx, updateUrl)), customBody);
 }
 
 /** Why the deterministic template was used. `missing_update_link`: the copy did not link the update page. */

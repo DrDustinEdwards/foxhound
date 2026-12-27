@@ -58,6 +58,7 @@ const settingsBrandVoice = await import("~/routes/app/settings/brand-voice");
 const settingsEmail = await import("~/routes/app/settings/email");
 const settingsAccount = await import("~/routes/app/settings/account");
 const settingsAudit = await import("~/routes/app/settings/audit");
+const setup = await import("~/routes/app/setup");
 const settingsStripe = await import("~/routes/app/settings/stripe");
 const intelligenceIndex = await import("~/routes/app/intelligence/index");
 const intelligenceCustomers = await import("~/routes/app/intelligence/customers");
@@ -116,6 +117,7 @@ const SURFACES: {
   { name: "settings/email", run: (c) => call(settingsEmail.loader, c, "/settings/email") },
   { name: "settings/account", run: (c) => call(settingsAccount.loader, c, "/settings/account") },
   { name: "settings/audit", run: (c) => call(settingsAudit.loader, c, "/settings/audit") },
+  { name: "setup", run: (c) => call(setup.loader, c, "/setup") },
   { name: "settings/stripe", run: (c) => call(settingsStripe.loader, c, "/settings/stripe") },
   { name: "intelligence/index", run: (c) => call(intelligenceIndex.loader, c, "/intelligence") },
   {

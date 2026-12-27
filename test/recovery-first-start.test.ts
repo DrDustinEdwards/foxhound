@@ -15,9 +15,24 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
+// Stripe, as one status per invoice or PaymentIntent; an invoice with none cannot be read.
+const stripeStatus: Record<string, string> = {};
+vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/stripe/connection-client")>()),
+  reachConnection: async () => ({
+    invoices: {
+      retrieve: async (id: string) => {
+        if (!stripeStatus[id]) throw new Error("no such invoice");
+        return { id, status: stripeStatus[id] };
+      },
+    },
+  }),
+}));
+
 const { queryDueRecoverySteps, queryRunnableStep, toEmailContext } =
   await import("~/lib/cron/due-steps");
 const { applyFeatureSettings } = await import("~/lib/settings/apply.server");
+const { readStartCheck } = await import("~/lib/settings/start-check.server");
 const { heldReason } = await import("~/lib/recovery/held-reason.server");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 
@@ -146,6 +161,7 @@ describe("turning recovery on for the first time", () => {
       heldReason(
         { status: status("invoice"), kind: "invoice", customerEmail: "c@example.com" },
         steps("invoice").map((s) => ({ executedAt: null, result: s.result })),
+        false,
       ),
     ).toMatch(/too old when you turned recovery on/);
   });
@@ -173,6 +189,66 @@ describe("turning recovery on for the first time", () => {
     await turn(false);
     expect(steps("mine")).toEqual(before);
     expect(await due()).toEqual([]);
+  });
+});
+
+describe("what /setup says turning it on will start", () => {
+  beforeEach(() => {
+    sqlite.exec(
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, stripe_access_token, is_primary, livemode, connected_at, created_at) VALUES ('c', 'a', 'acct', 'enc', 1, 1, 1, 1)",
+    );
+  });
+  const taken = (id: string, failed: number, inStripe: string | null, status?: string) => {
+    failedPayment(id, { failed, takenIn: Math.max(failed, -2), status });
+    if (inStripe) stripeStatus[`in_${id}`] = inStripe;
+    sqlite.exec("UPDATE failed_payments SET stripe_connection_id = 'c'");
+  };
+
+  it("is what then starts, at the times it gave, and names what is left out", async () => {
+    taken("recent", -1, "open");
+    taken("older", -20, "open");
+    taken("paid", -3, "paid");
+    taken("void", -3, "void");
+    taken("unread", -3, null);
+    taken("ancient", -45, "open");
+    taken("retrying", -1, "open", "stripe_retrying");
+
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const check = await readStartCheck(env, db, "a", NOW).finally(() => vi.useRealTimers());
+    expect(check.starting).toEqual({
+      count: 2,
+      totals: [{ currency: "usd", cents: 9800 }],
+      emailOnly: 0,
+    });
+    expect(check.left.map((g) => [g.reason.split(/[:,]/)[0], g.count])).toEqual([
+      ["Already paid or void", 2],
+      ["Stripe is still retrying", 1],
+      ["Failed too long ago", 1],
+      ["Could not be checked", 1],
+    ]);
+    // One email for a recent failure and one for an older one, with nobody named.
+    expect(check.emails.map((e) => [Boolean(e.unpaidSince), e.customerName])).toEqual([
+      [false, null],
+      [true, null],
+    ]);
+
+    await turn(true);
+    const pending = ["recent", "older"].flatMap(steps).filter((s) => s.result === null);
+    const first = (kind: string) =>
+      Math.min(...pending.filter((s) => s.type.startsWith(kind)).map((s) => s.at));
+    expect(check.firstRetryAt?.getTime()).toBe(first("retry"));
+    expect(check.firstEmailAt?.getTime()).toBe(first("email"));
+    expect(status("ancient")).toBe("failed_unrecovered");
+  });
+
+  it("has nothing to start when nothing has failed", async () => {
+    const check = await readStartCheck(env, db, "a", NOW);
+    expect(check).toMatchObject({
+      starting: { count: 0 },
+      firstRetryAt: null,
+      left: [],
+      emails: [],
+    });
   });
 });
 
