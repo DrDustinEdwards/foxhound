@@ -21,7 +21,7 @@ import "~/products.css";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
-    title: "Recovery, Disputes and Churn Tools for Stripe",
+    title: "Recovery, Disputes, and Churn Tools for Stripe",
     description:
       "Audit, Recovery, Disputes, and Intelligence recover failed Stripe payments, fight chargebacks, and predict customer churn.",
     path: "/products",
