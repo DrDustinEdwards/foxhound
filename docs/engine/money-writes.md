@@ -82,3 +82,8 @@ UNIQUE violations become idempotent no-ops, other failures propagate without
 marking seen, and the chain survives a failed commit. There is no staging
 environment; the real DO's D1 batch + storage adapters run in production on
 every money write, the Stripe Connect write path included.
+
+## Stripe App token refreshes
+
+Each refresh rolls the refresh token, so the same Durable Object class also runs an install's refreshes one at a
+time (`idFromName("app-token:<account>:<livemode>")`, `refreshAppToken`). A call that waited reads the stored set.

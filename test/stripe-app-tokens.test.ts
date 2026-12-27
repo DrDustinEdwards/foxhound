@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createInMemoryDb } from "./helpers/inmemory-db";
+import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 import { addAccount, addConnection } from "./helpers/seed";
 
 // A Stripe App install is reached with the tokens its OAuth grant gave: an hour-long access token, refreshed with a
-// refresh token that every refresh rolls. The pair is stored sealed in one column, and a refresh is written only
-// where the row still holds what the caller read.
+// refresh token that every refresh rolls. The pair is stored sealed in one column, and refreshes run one at a time.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -36,6 +35,10 @@ const { exchangeAppCode, currentAccessToken, openTokens, refreshPublishableKey, 
 const { stripeForConnection } = await import("~/lib/stripe/connection-client");
 
 const env = {
+  MONEY_WRITER: inMemoryMoneyWriter(
+    () => null as never,
+    () => env,
+  ).binding,
   ENCRYPTION_KEY: "b".repeat(64),
   ENCRYPTION_KEY_ID: "k1",
   STRIPE_APP_LIVE_SECRET_KEY: "sk_live_pub",
@@ -214,15 +217,15 @@ describe("the access token to act with", () => {
 
   it("takes the winner's tokens when another call refreshed first, and fails when none did", async () => {
     const { mem, sealed, cred } = await connect({ expiresAt: NOW - 1 });
-    // The other call's refresh already rolled the stored pair; this call's refresh token is dead.
+    // The other call's refresh already rolled the stored pair, so this one takes it and asks Stripe nothing.
     const winner = await sealTokens(env, {
       access: "at_won",
       refresh: "rt_won",
       expiresAt: NOW + 3_000_000,
     });
     mem.sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = ?").run(winner);
-    harness.answers["sk_live_pub"] = [new Error("refresh token already used")];
     expect(await currentAccessToken(env, cred, NOW)).toBe("at_won");
+    expect(harness.calls).toEqual([]);
 
     // Nothing rolled it and the refresh failed: the caller learns it cannot act.
     mem.sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = ?").run(sealed);
@@ -245,6 +248,19 @@ describe("the access token to act with", () => {
     // A connection that was disconnected has nothing to refresh or read back.
     mem.sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 1").run();
     await expect(currentAccessToken(env, cred, NOW)).rejects.toThrow("refresh failed");
+  });
+
+  it("gives both calls a token when two need the same refresh at once", async () => {
+    const { cred } = await connect({ expiresAt: NOW - 1 });
+    // Stripe takes the first use of the refresh token and refuses the second, before the first is stored.
+    harness.answers["sk_live_pub"] = [
+      granted({ access_token: "at_new", refresh_token: "rt_new" }),
+      new Error("refresh token already used"),
+    ];
+    expect(
+      await Promise.all([currentAccessToken(env, cred, NOW), currentAccessToken(env, cred, NOW)]),
+    ).toEqual(["at_new", "at_new"]);
+    expect(harness.calls).toHaveLength(1);
   });
 
   it("gives a client for an app install by its token, and none for no connection", async () => {
@@ -305,12 +321,12 @@ describe("the publishable key on a refresh", () => {
 
   it("reads what the call that refreshed first wrote, and answers null when Stripe sends no key", async () => {
     const raced = await connect({ expiresAt: NOW + 10 * 60_000 });
+    const rolled = await sealTokens(env, { access: "w", refresh: "w", expiresAt: NOW + 3_000_000 });
     raced.mem.sqlite
       .prepare(
-        "UPDATE stripe_connections SET stripe_access_token = 'rolled', stripe_publishable_key = 'pk_live_w'",
+        "UPDATE stripe_connections SET stripe_access_token = ?, stripe_publishable_key = 'pk_live_w'",
       )
-      .run();
-    harness.answers["sk_live_pub"] = [new Error("refresh token already used")];
+      .run(rolled);
     expect(await refreshPublishableKey(env, raced.cred, NOW)).toBe("pk_live_w");
 
     const keyless = await connect({ expiresAt: NOW + 10 * 60_000 });
