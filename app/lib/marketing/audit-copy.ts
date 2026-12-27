@@ -90,7 +90,7 @@ export const AUDIT_BLOCKS = {
   history: {
     title: "Audit History",
     // An anonymous run is not saved; a signed-in run is saved only when the audited Stripe account is connected to the account.
-    body: `Results are not saved without an account. They show while the ${AUDIT_GRANT_MINUTES}-minute session lasts. A Foxhound account saves every audit of your connected Stripe account. Turn on monthly auto-run and Foxhound runs the audit on the ${autoRunDay} of each month and emails you the results.`,
+    body: `Results are not saved without an account. They show while the ${AUDIT_GRANT_MINUTES}-minute session lasts. A Foxhound account saves every audit of your connected Stripe account. Turn on monthly auto-run. Foxhound then runs the audit on the ${autoRunDay} of each month and emails you the results.`,
   },
 };
 
