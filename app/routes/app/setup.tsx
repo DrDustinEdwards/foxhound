@@ -63,6 +63,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     auditSinceConnecting(db, accountId, connection),
     nextEvidenceDeadline(db, accountId, new Date()),
   ]);
+  const connected = new URL(request.url).searchParams.get("connected");
   return {
     accountName: account?.name ?? "",
     senderName: connection.senderName ?? "",
@@ -73,9 +74,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     next: recovery.off ? null : { ...(await nextRuns(db, accountId)), from: new Date() },
     state: !connection.livemode ? "test" : !recovery.off ? "on" : recovery.neverOn ? "new" : "off",
     historyRead: connection.historyReadAt !== null,
-    // Came from the app in the Dashboard (routes/stripe-app/installed.tsx), which shows the account linked by now.
+    // Just connected (routes/stripe-app/installed.tsx). Someone who came from the app in the Dashboard can go back to
+    // it: it shows the account linked by now.
+    justConnected: connected !== null,
     stripeUrl:
-      new URL(request.url).searchParams.get("from") === "stripe"
+      connected === "stripe"
         ? appOnboardingUrl(connection.stripeUserId, connection.livemode)
         : null,
     audit,
@@ -189,7 +192,7 @@ function StartForm({
 }
 
 export default function Setup({ loaderData, actionData }: Route.ComponentProps) {
-  const { state, stripeUrl, next, audit, evidenceDue, historyRead } = loaderData;
+  const { state, justConnected, stripeUrl, next, audit, evidenceDue, historyRead } = loaderData;
   const { check, failed, reading, readNext } = useSetupRead(
     state === "new" || !historyRead || !audit,
   );
@@ -230,13 +233,15 @@ export default function Setup({ loaderData, actionData }: Route.ComponentProps) 
             Foxhound retries test cards here and never emails a customer.
           </Banner>
         ) : null}
-        {stripeUrl ? (
+        {justConnected ? (
           <Banner
             tone="ok"
             actions={
-              <ButtonLink href={stripeUrl} size="sm">
-                Return to Stripe
-              </ButtonLink>
+              stripeUrl ? (
+                <ButtonLink href={stripeUrl} size="sm">
+                  Return to Stripe
+                </ButtonLink>
+              ) : undefined
             }
           >
             Your Stripe account is connected.

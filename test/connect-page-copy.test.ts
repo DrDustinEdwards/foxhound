@@ -52,16 +52,16 @@ describe("/connect", () => {
     for (const [error, title, to] of [
       ["denied", "Stripe Is Not Connected", "/connect"],
       ["install_expired", "That Approval Expired", "/connect"],
-      ["stripe_account_already_connected", "That Stripe Account Is Taken", "/connect"],
+      ["stripe_account_already_connected", "Connected to Another Business", "/connect"],
       ["owner_required", "Ask the Owner to Connect", "/console"],
-      ["test_account", "This Is a Test Account", "/console"],
-      ["has_stripe", "This Account Already Has Stripe", "/connect?add=1"],
+      ["test_account", "This Is a Test Account", "/connect?add=1"],
+      ["has_stripe", "This Business Already Has Stripe", "/connect?add=1"],
       ["anything_else", "Stripe Did Not Connect", "/connect"],
       ["constructor", "Stripe Did Not Connect", "/connect"],
     ]) {
       const html = renderConnect({ error });
       expect(html).toContain(title);
-      expect(html.match(/<a [^>]*href="([^"]+)"/g)).toHaveLength(1);
+      expect(html.match(/<a [^>]*href="\/[^"]*"/g)).toHaveLength(1);
       expect(html).toContain(`href="${to}"`);
       expect(html).not.toContain("<button");
     }

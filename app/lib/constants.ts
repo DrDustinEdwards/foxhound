@@ -3,6 +3,8 @@
 /** Foxhound's page on the Stripe App Marketplace, published 2026-12-22. Every link to it on the site reads this. */
 export const STRIPE_APP_LISTING_URL = "https://marketplace.stripe.com/apps/foxhound";
 
+export const SUPPORT_EMAIL = "support@foxhoundapp.com";
+
 /** Recovery fee: 20% of Foxhound-attributed recoveries (pay-on-lift). */
 export const RECOVERY_FEE_BPS = 2000;
 /** Dispute fee: 20% of won disputes... */

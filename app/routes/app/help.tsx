@@ -16,9 +16,12 @@ import "~/site-header.css";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { RECOVERY_RATE_CAUTION_MAX, RECOVERY_RATE_RED_MAX } from "~/lib/dashboard/recovery-rate";
-import { RECOVERY_SWITCH_LABEL, ONE_TIME_EMAILS_TOGGLE_LABEL } from "~/lib/constants";
+import {
+  RECOVERY_SWITCH_LABEL,
+  ONE_TIME_EMAILS_TOGGLE_LABEL,
+  SUPPORT_EMAIL,
+} from "~/lib/constants";
 import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
-import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
 import { getVisibleCronStatus, type CronDisplayStatus } from "~/lib/help/platform-status.server";
 
 import { ConsolePage } from "~/components/console-page";

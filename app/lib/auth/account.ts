@@ -164,7 +164,7 @@ export async function createAccountForUser(
 }
 
 /**
- * Another account for a person who already has one ("+ Add account"), owned by them, as one atomic batch keyed on
+ * Another account for a person who already has one ("+ Add a business"), owned by them, as one atomic batch keyed on
  * the new account's id. Its Stripe account is connected after, from /connect, through the Stripe App install.
  */
 export async function createAdditionalAccount(

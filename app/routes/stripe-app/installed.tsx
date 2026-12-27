@@ -234,7 +234,7 @@ async function forPerson(
     if (renewed.length === 0) return bounce("already_connected");
     if (started) await setSessionActiveAccount(getDb(env), sessionId, plan.accountId);
   }
-  if (started) return leave(started.fromStripe ? `${SETUP_PATH}?from=stripe` : SETUP_PATH);
+  if (started) return leave(`${SETUP_PATH}?connected=${started.fromStripe ? "stripe" : "here"}`);
   // Back to the app in that Stripe account and mode, as after any install
   // (docs.stripe.com/stripe-apps/patterns/onboarding-experience), where Confirm finishes a new link.
   return leave(appOnboardingUrl(install.stripeAccountId, install.livemode));

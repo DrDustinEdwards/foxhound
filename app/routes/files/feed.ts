@@ -3,7 +3,8 @@ import { rssDocument } from "@drdustinedwards/site-helpers/feeds";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { getAllPublishedPosts } from "~/lib/blog/queries.server";
-import { siteUrl, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { siteUrl } from "~/lib/seo/jsonld";
+import { SUPPORT_EMAIL } from "~/lib/constants";
 
 import type { Route } from "./+types/feed";
 

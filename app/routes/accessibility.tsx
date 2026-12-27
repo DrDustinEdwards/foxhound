@@ -8,7 +8,7 @@ import { LegalDoc } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 
 import { LegalBody } from "~/components/legal-page";
-import { SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { SUPPORT_EMAIL } from "~/lib/constants";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 

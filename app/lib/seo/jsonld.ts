@@ -8,7 +8,7 @@ import {
 } from "@drdustinedwards/site-helpers/schema";
 
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
-import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { STRIPE_APP_LISTING_URL, SUPPORT_EMAIL } from "~/lib/constants";
 
 // Every absolute URL (JSON-LD @id, canonical links) derives from siteUrl(env), never a hardcoded domain.
 /** The production origin, for code that has no Env to ask (and siteUrl's
@@ -18,8 +18,6 @@ export const SITE_ORIGIN = "https://foxhoundapp.com";
 export function siteUrl(env: Env): string {
   return env.BETTER_AUTH_URL || SITE_ORIGIN;
 }
-
-export const SUPPORT_EMAIL = "support@foxhoundapp.com";
 
 // Foxing LLC (a Texas company) operates Foxhound as its assumed name; Texas is its governing-law state.
 export const GOVERNING_LAW_JURISDICTION = "Texas";

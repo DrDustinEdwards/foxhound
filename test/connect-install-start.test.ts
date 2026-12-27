@@ -269,7 +269,7 @@ describe("the connect page", () => {
       parseConnectState(new URL(res.headers.get("location")!).searchParams.get("state")!),
     ).toMatchObject({ userId: "u_none", accountId: made.id, fromStripe: true });
 
-    // "+ Add account": the state names the new account, not the one that was active.
+    // "+ Add a business": the state names the new account, not the one that was active.
     signIn("u_owner");
     const added = (await press({ name: "Other Co", intent: "add-account" })) as Response;
     const other = sqlite.prepare("SELECT id FROM accounts WHERE name = 'Other Co'").get() as {

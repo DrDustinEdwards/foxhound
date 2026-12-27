@@ -4,7 +4,8 @@ import "capsomer/copy.css";
 import { Link } from "capsomer/react/link";
 
 import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { organizationJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { organizationJsonLd } from "~/lib/seo/jsonld";
+import { SUPPORT_EMAIL } from "~/lib/constants";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 

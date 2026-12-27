@@ -19,7 +19,7 @@ describe("the account switcher's rows", () => {
       "Sandbox · acct_one",
       "Sandbox · not connected · c3333333",
       "Sandbox · not connected · d4444444",
-      "+ Add account",
+      "+ Add a business",
     ]);
   });
 });

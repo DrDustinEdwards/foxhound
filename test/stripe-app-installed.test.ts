@@ -218,7 +218,7 @@ describe("finishing a Stripe App install started on /connect", () => {
     );
     sqlite.prepare("UPDATE stripe_app_link_claims SET livemode = 1").run();
     const res = await installed();
-    expect(where(res)).toBe("/setup");
+    expect(where(res)).toBe("/setup?connected=here");
     // The state is spent.
     expect(res.headers.getSetCookie().join()).toMatch(/__Host-stripe_oauth_state=;[^,]*Max-Age=0/);
     expect(harness.exchanges).toEqual(["ac_1"]);
@@ -231,7 +231,7 @@ describe("finishing a Stripe App install started on /connect", () => {
   it("renews the one connection when the same person's two tabs finish at once, and refuses a second live Stripe account", async () => {
     signIn("u_owner", "a1");
     const both = await Promise.all([installed(), installed()]);
-    expect(both.map(where)).toEqual(["/setup", "/setup"]);
+    expect(both.map(where)).toEqual(["/setup?connected=here", "/setup?connected=here"]);
     expect(connections()).toHaveLength(1);
     harness.grant = { ...(harness.grant as object), stripeUserId: "acct_second" };
     expect(where(await installed())).toBe("/connect?error=has_stripe");
@@ -240,7 +240,7 @@ describe("finishing a Stripe App install started on /connect", () => {
 
   it("offers the way back to someone who started from the app in Stripe", async () => {
     signIn("u_owner", "a1");
-    expect(where(await installed({ fromStripe: true }))).toBe("/setup?from=stripe");
+    expect(where(await installed({ fromStripe: true }))).toBe("/setup?connected=stripe");
   });
 
   it("asks which account is meant when another became active since Connect was pressed, and attaches nothing", async () => {
@@ -266,7 +266,7 @@ describe("finishing a Stripe App install started on /connect", () => {
       tokens: { access: "a", refresh: "r", expiresAt: 1 },
     };
     signIn("u_owner", "a1");
-    expect(where(await installed())).toBe("/setup");
+    expect(where(await installed())).toBe("/setup?connected=here");
     const [made] = connections() as { a: string }[];
     expect(made).toMatchObject({ u: "acct_t", l: 0 });
     expect(made.a).not.toBe("a1");
@@ -392,7 +392,7 @@ describe("finishing a Stripe App install started on /connect", () => {
         }
       ).k;
 
-    expect(where(await installed())).toBe("/setup");
+    expect(where(await installed())).toBe("/setup?connected=here");
     expect(token()).toBe("sealed-new");
     expect(claims()).toEqual([]);
     // A grant without a publishable key leaves the known one.
@@ -403,7 +403,7 @@ describe("finishing a Stripe App install started on /connect", () => {
       livemode: true,
       tokens: { access: "at", refresh: "rt", expiresAt: 1, publishableKey: "pk_live_new" },
     };
-    expect(where(await installed())).toBe("/setup");
+    expect(where(await installed())).toBe("/setup?connected=here");
     expect(key()).toBe("pk_live_new");
   });
 });

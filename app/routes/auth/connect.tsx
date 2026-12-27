@@ -3,10 +3,12 @@ import { Button } from "capsomer/react/button";
 import { ButtonLink } from "capsomer/react/link";
 import { TextField } from "capsomer/react/field";
 import { PermissionList } from "capsomer/react/consent";
+import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { AuthHeading, AuthLink } from "~/components/auth-link";
 import { ConnectFrame } from "~/components/connect-frame";
 import { ADD_ACCOUNT_PATH } from "~/lib/nav/paths";
+import { SUPPORT_EMAIL } from "~/lib/constants";
 
 import "capsomer/banner.css";
 import "capsomer/button.css";
@@ -79,7 +81,7 @@ export async function loader(args: Route.LoaderArgs) {
   const place = params.get("place");
   return {
     hasAccount: Boolean(membership),
-    // "+ Add account": name another account before connecting it.
+    // "+ Add a business": name another account before connecting it.
     adding: Boolean(membership) && params.get("add") === "1",
     accountName: membership?.accountName ?? null,
     email: session.user.email,
@@ -106,7 +108,7 @@ export async function action(args: Route.ActionArgs) {
   const place = isInstallPlace(chosen) ? chosen : "live";
   let activeAccountId = session.session.activeAccountId ?? null;
 
-  // A live install joins an account, so the first one, or "+ Add account"'s, is made here from the business name. A
+  // A live install joins an account, so the first one, or "+ Add a business"'s, is made here from the business name. A
   // test install gets an account of its own. A double-submit's second create of a first account is a no-op under
   // createAccountForUser's idempotency key.
   if (place === "live") {
@@ -164,11 +166,11 @@ const CONNECTION_CAN = [
   "Submit dispute evidence after someone on your team approves it, or before the deadline if you turn on auto-submit (off by default)",
   "Complete a failed one-time payment when the customer pays it on Foxhound's payment page",
   "Close a dispute at Stripe, only when you choose to accept it",
-  "Refund a charge, only when you choose to refund it after an early fraud warning",
+  "Refund a charge after an early fraud warning, only if you choose",
 ];
 
 const CONNECTION_CANNOT = [
-  "Charge a customer except by retrying a failed invoice or through a payment page they complete",
+  "Start a new charge on its own. It only retries a payment that failed, or takes one the customer makes.",
   "Access your payouts or bank account",
   "Store raw card data",
 ];
@@ -194,11 +196,13 @@ function AccessDisclosure() {
 }
 
 const OWNER_REQUIRED_MESSAGE =
-  "Only an account owner can connect live Stripe to this account. Ask the owner to connect it.";
+  "Only an owner can connect live Stripe to this business. Ask the owner to connect it.";
 
 const TEST_ACCOUNT_MESSAGE =
-  "This is your test account. It only works with Stripe test data. To connect live Stripe, switch to your live Foxhound account and connect again.";
+  "This is your test account. It only works with Stripe test data. To connect live Stripe, switch to your business in the menu at the top, or add one.";
 
+const SUPPORT = <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
+const ADD_BUSINESS = { label: "Add a business", to: ADD_ACCOUNT_PATH };
 const CONNECT_AGAIN = { label: "Connect again", to: "/connect" };
 const TO_CONSOLE = { label: "Go to console", to: "/console" };
 
@@ -206,7 +210,7 @@ const TO_CONSOLE = { label: "Go to console", to: "/console" };
 // stripe_account_already_connected names no account, so it tells nobody whose ledger holds it.
 const REFUSALS: Record<
   string,
-  { title: string; body: string; next: { label: string; to: string } }
+  { title: string; body: ReactNode; next: { label: string; to: string } }
 > = {
   denied: {
     title: "Stripe Is Not Connected",
@@ -219,29 +223,34 @@ const REFUSALS: Record<
     next: CONNECT_AGAIN,
   },
   install_not_here: {
-    title: "Finish in the Other Browser",
-    body: "No Stripe approval is waiting in this browser. If you approved Foxhound in another one, sign in there. You can also connect again here.",
+    title: "No Approval Waiting Here",
+    body: "If you approved Foxhound in another browser, sign in there. You can also connect again here.",
     next: CONNECT_AGAIN,
   },
   token_exchange_failed: {
     title: "Stripe Did Not Connect",
-    body: "Stripe could not complete the connection. If it happens again, email support@foxhoundapp.com.",
+    body: <>Stripe could not complete the connection. If it happens again, email {SUPPORT}.</>,
     next: CONNECT_AGAIN,
   },
   stripe_account_already_connected: {
-    title: "That Stripe Account Is Taken",
-    body: "It is already connected to another Foxhound account. If you did not connect it, email support@foxhoundapp.com.",
-    next: { label: "Connect a different account", to: "/connect" },
+    title: "Connected to Another Business",
+    body: (
+      <>
+        This Stripe account is already connected to another business on Foxhound. If you did not
+        connect it, email {SUPPORT} with your business name.
+      </>
+    ),
+    next: { label: "Connect a different Stripe account", to: "/connect" },
   },
   already_connected: {
     title: "Already Connected",
-    body: "This Stripe account is already connected to your Foxhound account. Nothing changed.",
+    body: "This Stripe account is already connected to your business. Nothing changed.",
     next: TO_CONSOLE,
   },
   has_stripe: {
-    title: "This Account Already Has Stripe",
-    body: "Each Foxhound account holds one live Stripe account. Add an account for this one.",
-    next: { label: "Add an account", to: ADD_ACCOUNT_PATH },
+    title: "This Business Already Has Stripe",
+    body: "Each business on Foxhound has one live Stripe account. Add another business for this one.",
+    next: ADD_BUSINESS,
   },
   owner_required: {
     title: "Ask the Owner to Connect",
@@ -251,7 +260,7 @@ const REFUSALS: Record<
   test_account: {
     title: "This Is a Test Account",
     body: TEST_ACCOUNT_MESSAGE,
-    next: TO_CONSOLE,
+    next: ADD_BUSINESS,
   },
 };
 const REFUSAL_FALLBACK = REFUSALS.token_exchange_failed;
@@ -313,7 +322,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
         <OtherPlaces places={testPlaces} />
         {loaderData.isOwner && !loaderData.testAccount ? (
           <p className="fh-connect-fine fh-tiny fh-quiet">
-            Another live Stripe account? <AuthLink to={ADD_ACCOUNT_PATH}>Add an account</AuthLink>
+            Another live Stripe account? <AuthLink to={ADD_ACCOUNT_PATH}>Add a business</AuthLink>
           </p>
         ) : null}
       </ConnectFrame>
@@ -332,7 +341,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   return (
     <ConnectFrame>
       <AuthHeading
-        title={adding ? "Add an Account" : "Connect Stripe"}
+        title={adding ? "Add a Business" : "Connect Stripe"}
         subtitle="You approve Foxhound on Stripe and come right back. Nothing is sent to a customer until you turn recovery on."
       />
       {why ? (
@@ -349,6 +358,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
             <TextField
               id="connect-account-name"
               label="Business name"
+              help="Your customers see it as the sender of each email."
               name="name"
               autoComplete="organization"
               required
@@ -371,9 +381,11 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
       </p>
       <AccessDisclosure />
       <OtherPlaces places={others} />
-      <p className="fh-auth-after fh-tiny fh-quiet">
-        Not ready? <AuthLink to="/demos/recovery">See a demo first</AuthLink>
-      </p>
+      {hasAccount ? null : (
+        <p className="fh-auth-after fh-tiny fh-quiet">
+          Not ready? <AuthLink to="/demos/recovery">See a demo first</AuthLink>
+        </p>
+      )}
     </ConnectFrame>
   );
 }

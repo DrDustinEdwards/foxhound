@@ -1,8 +1,8 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
-import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { STRIPE_APP_LISTING_URL, SUPPORT_EMAIL } from "~/lib/constants";
 import { RECOVERY_FEE } from "~/lib/marketing/home-copy";
-import { organizationJsonLd, SUPPORT_EMAIL } from "~/lib/seo/jsonld";
+import { organizationJsonLd } from "~/lib/seo/jsonld";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { pageMeta } from "~/lib/seo/meta";
 

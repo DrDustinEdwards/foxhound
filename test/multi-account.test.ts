@@ -305,7 +305,7 @@ describe("the switcher", () => {
   });
 });
 
-describe("+ Add account", () => {
+describe("+ Add a business", () => {
   const context = {
     get(key: unknown) {
       if (key === cloudflareContext) {
