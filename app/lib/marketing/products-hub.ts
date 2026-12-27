@@ -29,7 +29,7 @@ export const HUB_COPY: Record<ProductKey, HubCardCopy> = {
   },
   disputes: {
     description: "Foxhound drafts your chargeback response for you to approve.",
-    price: `${DISPUTE_FEE_PERCENT}% on wins, capped at ${DISPUTE_FEE_CAP_LABEL}`,
+    price: `${DISPUTE_FEE_PERCENT}% of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each`,
   },
   intelligence: {
     description: "Each customer gets a health score from 0 to 100.",

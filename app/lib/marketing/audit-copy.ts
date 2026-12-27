@@ -14,11 +14,10 @@ import {
   AUDIT_SCOPE_WORDS,
 } from "~/lib/marketing/audit-access";
 import { countWord } from "~/lib/marketing/decline-categories";
-import { listText } from "capsomer/behavior/hooks";
 
 // The /audit copy. Every product fact is read from Foxhound's engine, never typed: the lookback from
 // AUDIT_LOOKBACK_DAYS, the scope and anonymous window from audit-access.ts, the auto-run day from CRON_SCHEDULE_MONTHLY_AUDIT,
-// the summary's sentences from AUDIT_SUMMARY_STRUCTURE. Where a sentence would claim more than the audit does, the reason is
+// the summary's sentence count from AUDIT_SUMMARY_STRUCTURE. Where a sentence would claim more than the audit does, the reason is
 // beside the string. The recurring ones: the 30% recovery estimate is an assumption (AUDIT_RECOVERY_ESTIMATE_PCT) and no
 // platform rate is shown; no dispute deadlines (narrowDispute keeps status, amount, currency, submissions); the expiring-card
 // window is this month and next, expired included; no work on past failures (a sequence starts only from a later
@@ -30,13 +29,6 @@ const AUDIT_AUTO_RUN_DAY = Number(CRON_SCHEDULE_MONTHLY_AUDIT.trim().split(/\s+/
 const autoRunDay = ordinal(AUDIT_AUTO_RUN_DAY);
 
 const summarySentences = countWord(AUDIT_SUMMARY_STRUCTURE.length).toLowerCase();
-const summaryPlan = listText(
-  AUDIT_SUMMARY_STRUCTURE.map((s) => {
-    const bare = s.replace(/\.$/, "");
-    return bare.charAt(0).toLowerCase() + bare.slice(1);
-  }),
-);
-
 /** What the audit reads, a title and one line each. Past-due subscriptions and the Card Updater advisory render on the results page, not here. */
 export const AUDIT_SCOPES = [
   {
@@ -75,12 +67,12 @@ export const AUDIT_HERO = {
 export const AUDIT_STEPS = [
   {
     title: "Authorize the Audit",
-    body: `Stripe asks for ${AUDIT_SCOPE_WORDS} access. Foxhound only reads during the audit. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes. The grant takes 30 seconds.`,
+    body: `Stripe asks for ${AUDIT_SCOPE_WORDS} access. It has no read-only option for platforms. Foxhound only reads. It disconnects itself after ${AUDIT_GRANT_MINUTES} minutes.`,
   },
   {
-    title: "Foxhound Runs the Diagnostic",
+    title: "Foxhound Reads Your Account",
     // The five are listed under the steps, with which of them the lookback bounds.
-    body: `Foxhound reads ${AUDIT_SCOPE_COUNT_WORD.toLowerCase()} parts of your account. AI writes a plain-English summary of what it finds.`,
+    body: `It reads ${AUDIT_SCOPE_COUNT_WORD.toLowerCase()} parts of your account. AI writes a plain-English summary of what it finds.`,
   },
   {
     title: "See Your Results",
@@ -93,7 +85,7 @@ export const AUDIT_BLOCKS = {
     title: "AI Summary",
     // The prompt asks for three sentences in a fixed plan and says nothing about a clean account; a static note stands in when
     // the model cannot answer (AUDIT_SUMMARY_FALLBACK).
-    body: `Every audit result opens with an AI summary of ${summarySentences} sentences: ${summaryPlan}. A general note stands in if the summary cannot be written.`,
+    body: `The summary is ${summarySentences} sentences at the top of your results. It starts with your biggest loss and the amount. Then it says what Foxhound can fix and names one thing to watch. If the AI cannot write a summary, you see a standard note instead.`,
   },
   history: {
     title: "Audit History",
@@ -122,7 +114,7 @@ export const AUDIT_FAQS = [
 
 export const AUDIT_BOTTOM_CTA = {
   title: "Run the Audit on Your Stripe Account",
-  sub: "It is free and takes 30 seconds.",
+  sub: "It is free and needs no Foxhound account.",
 };
 
 /** The Plain English preview: an example summary in the prompt's plan. Each figure is a separate part so it can be set in
@@ -136,12 +128,12 @@ export const AUDIT_SAMPLE_FIGURES = [
 
 export const AUDIT_SUMMARY_EXAMPLE: Array<string | { figure: string }> = [
   "Your account has ",
-  { figure: AUDIT_SAMPLE_FIGURES[0]!.figure },
-  " in unrecovered failed invoices across ",
   { figure: AUDIT_SAMPLE_FIGURES[1]!.figure },
-  " invoices in the last ",
+  " failed invoices from the last ",
   { figure: String(AUDIT_LOOKBACK_DAYS) },
-  " days. Foxhound recovers payments like these as they fail and bills only on what it recovers. Three cards expire by the end of next month. That puts ",
+  " days that are still unpaid. They add up to ",
+  { figure: AUDIT_SAMPLE_FIGURES[0]!.figure },
+  ". Foxhound recovers payments like these as they fail and bills only on what it recovers. Three cards expire by the end of next month. That puts ",
   { figure: AUDIT_SAMPLE_FIGURES[2]!.figure },
   " of MRR at risk.",
 ];

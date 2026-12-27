@@ -8,8 +8,8 @@ import { Alert } from "capsomer/react/banner";
 import { useEffect } from "react";
 import { data } from "react-router";
 
-import { AuthCard, AuthFootnote, ConfirmForm } from "~/components/auth-card";
-import { AuthHeading, AuthLink } from "~/components/auth-link";
+import { AuthFootnote, ConfirmForm } from "~/components/auth-card";
+import { AuthCard, AuthHeading, AuthLink } from "~/components/auth-link";
 import { getBetterAuth } from "~/lib/auth";
 import { EMAIL_CHANGE_EXPIRES_IN_WORDS } from "@dustinedwards/site-runtime/sign-in-words";
 import { getSession } from "~/lib/auth/session";

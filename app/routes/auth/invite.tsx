@@ -3,8 +3,7 @@ import { Button } from "capsomer/react/button";
 import { ButtonLink } from "capsomer/react/link";
 import { data, Form, redirect, useNavigation } from "react-router";
 
-import { AuthHeading } from "~/components/auth-link";
-import { ConnectFrame } from "~/components/connect-frame";
+import { AuthCard, AuthHeading } from "~/components/auth-link";
 import { getDb } from "~/db";
 import { acceptInvite, getInviteByToken, getSession, setSessionActiveAccount } from "~/lib/auth";
 import type { Db } from "~/db";
@@ -97,11 +96,11 @@ export default function Invite({ loaderData, actionData }: Route.ComponentProps)
   const error = actionData?.error ?? loaderData.error;
 
   return (
-    <ConnectFrame>
+    <AuthCard>
       {error ? (
         <div role="alert">
           <AuthHeading title="This Invite Does Not Work" subtitle={error} />
-          <ButtonLink to="/login" variant="primary" block>
+          <ButtonLink to="/login" variant="primary" size="lg" block>
             Sign in
           </ButtonLink>
         </div>
@@ -118,6 +117,6 @@ export default function Invite({ loaderData, actionData }: Route.ComponentProps)
           </Form>
         </>
       )}
-    </ConnectFrame>
+    </AuthCard>
   );
 }
