@@ -166,7 +166,7 @@ describe("Connect Stripe", () => {
       data: { error: string };
     };
     expect(refused.init.status).toBe(409);
-    expect(refused.data.error).toContain("This is your test account");
+    expect(refused.data.error).toContain("Your test account only works");
     const test = (await call(action, env, "", "test")) as Response;
     expect(new URL(test.headers.get("location")!).searchParams.get("mode")).toBe("test");
     expect(await call(loader, env)).toMatchObject({ testAccount: true });

@@ -195,13 +195,16 @@ function AccessDisclosure() {
   );
 }
 
-const OWNER_REQUIRED_MESSAGE =
-  "Only an owner can connect live Stripe to this business. Ask the owner to connect it.";
+const OWNER_REQUIRED_MESSAGE = "Only an owner can connect live Stripe to this business.";
 
 const TEST_ACCOUNT_MESSAGE =
-  "This is your test account. It only works with Stripe test data. To connect live Stripe, switch to your business in the menu at the top, or add one.";
+  "Your test account only works with Stripe test data. To connect live Stripe, switch to your business from the menu, or add one.";
 
-const SUPPORT = <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
+const SUPPORT = (
+  <a className="fh-nowrap" href={`mailto:${SUPPORT_EMAIL}`}>
+    {SUPPORT_EMAIL}
+  </a>
+);
 const ADD_BUSINESS = { label: "Add a business", to: ADD_ACCOUNT_PATH };
 const CONNECT_AGAIN = { label: "Connect again", to: "/connect" };
 const TO_CONSOLE = { label: "Go to console", to: "/console" };

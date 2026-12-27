@@ -160,13 +160,11 @@ function StartForm({
           <p className="fh-body fh-text">Foxhound continues with the steps still to come.</p>
         ) : check ? (
           <WhatWillStart check={check} />
-        ) : (
+        ) : failed ? (
           <p role="status" className="fh-small fh-soft">
-            {failed
-              ? "Foxhound could not count what would start."
-              : "Counting the payments that would start."}
+            Foxhound could not count what would start.
           </p>
-        )}
+        ) : null}
         <WhatElse saved={saved} />
         <AlertsField saved={saved} error={fieldError("notificationEmail")} />
         <p className="fh-mt-5 fh-small fh-soft">

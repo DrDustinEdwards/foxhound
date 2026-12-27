@@ -41,11 +41,11 @@ describe("/connect", () => {
 
     const test = renderConnect({ testAccount: true });
     expect(test).not.toContain('value="live"');
-    expect(test).toContain("This is your test account.");
+    expect(test).toContain("Your test account only works with Stripe test data.");
     expect(test).toContain(">Connect Stripe test mode<");
     const member = renderConnect({ isOwner: false });
     expect(member).not.toContain('value="live"');
-    expect(member).toContain("Ask the owner to connect it.");
+    expect(member).toContain("Only an owner can connect live Stripe to this business.");
   });
 
   it("gives each refusal a page of its own with one next step", () => {
