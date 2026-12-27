@@ -13,7 +13,7 @@ const Onboarding = (context: ExtensionContextValue) => {
   return (
     <OnboardingView
       title="Link Foxhound"
-      description="Foxhound recovers failed payments and drafts dispute responses for you to approve."
+      description="Foxhound recovers failed payments and answers disputes."
       completed={linked}
       pending={state.kind === "loading"}
       error={state.kind === "failed" ? refusalMessage(state.error) : undefined}
