@@ -162,6 +162,13 @@ function stitchDiagramFigures(html: string, slugs: string[]): string {
   }, html);
 }
 
+// A long code name (revocation_of_authorization) wraps after an underscore, never inside a word. Code blocks keep their lines.
+function breakCodeNames(html: string): string {
+  return html.replace(/<pre[\s\S]*?<\/pre>|<code>[^<]*<\/code>/g, (part) =>
+    part.startsWith("<pre") ? part : part.replaceAll("_", "_<wbr>"),
+  );
+}
+
 export async function renderPostBody(
   db: Db,
   body: string,
@@ -184,7 +191,7 @@ export async function renderPostBody(
     resolveImage,
     options: { media, postLink },
   });
-  const html = stitchDiagramFigures(rendered.html, diagrams.slugs);
+  const html = stitchDiagramFigures(breakCodeNames(rendered.html), diagrams.slugs);
   const { toc } = rendered;
   // version goes on the body's wrapper (data-render-version), so prelum-content
   // can see a page rendered by an older pipeline, such as one the edge cache

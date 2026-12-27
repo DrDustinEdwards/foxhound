@@ -16,7 +16,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "No. The classifier does not name this code and Foxhound treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
       {
-        question: 'What does "velocity exceeded" actually mean?',
+        question: 'What Does "Velocity Exceeded" Actually Mean?',
         answer:
           "Stripe uses it when a card exceeds its balance or its credit limit. It also covers a charge over the transaction amount limit. It covers more than too many transactions.",
       },
@@ -270,7 +270,7 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "Call the bank. The issuer has placed a hold. The cardholder typically must verify something with the issuer before the charge will go through.",
       },
       {
-        question: 'Will a generic "update your card" email fix this?',
+        question: 'Will a Generic "Update Your Card" Email Fix This?',
         answer:
           "Usually not. The same kind of hold can reappear on a new card if the customer does not call the bank. The issue is a verification hold at the bank and not the card number.",
       },

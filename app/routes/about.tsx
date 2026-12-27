@@ -56,7 +56,11 @@ export default function AboutPage() {
             card numbers.
           </p>
           <p>
-            If you have questions, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+            If you have questions, email{" "}
+            <a className="fh-nowrap" href={`mailto:${SUPPORT_EMAIL}`}>
+              {SUPPORT_EMAIL}
+            </a>
+            .
           </p>
         </div>
       </div>

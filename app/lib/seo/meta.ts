@@ -9,7 +9,7 @@ import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 const SECTIONS = {
   "/blog": "Blog",
   "/docs": "Docs",
-  "/decline-codes": "Decline codes",
+  "/decline-codes": "Decline Codes",
   "/products": "Products",
   "/tools": "Tools",
 };

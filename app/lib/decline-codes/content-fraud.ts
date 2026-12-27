@@ -220,7 +220,7 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
           "Often yes. The customer can contact the bank directly. You have no way to clear the block from the outside.",
       },
       {
-        question: 'Is it safe to send the customer a normal "update your card" email?',
+        question: 'Is It Safe to Send the Customer a Normal "Update Your Card" Email?',
         answer:
           "Yes. This code does not carry the same account fraud risk as a stolen or restricted card. A plain request to verify or update the payment method is reasonable.",
       },

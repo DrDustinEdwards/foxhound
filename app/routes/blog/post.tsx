@@ -1,5 +1,6 @@
 import { Icon, iconArrowLeft, iconArrowRight } from "capsomer/react/icons";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
+import { BreakableCode } from "~/components/code-text";
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { CARD_MD, CTA_BUTTON } from "~/components/marketing-card";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -196,7 +197,9 @@ export default function BlogPostPage({ loaderData }: Route.ComponentProps) {
             <span>{post.author}</span>
           </div>
 
-          <h1 className="fh-post-title fh-page-title fh-semibold fh-text">{post.title}</h1>
+          <h1 className="fh-post-title fh-page-title fh-semibold fh-text">
+            <BreakableCode text={post.title} />
+          </h1>
           <p className="fh-post-text fh-product-sub fh-relaxed fh-soft">{post.excerpt}</p>
 
           <ShareRow url={canonical} title={post.title}>

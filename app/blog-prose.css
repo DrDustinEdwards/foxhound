@@ -124,6 +124,10 @@
   margin-block: 0 var(--space-6);
   font-size: var(--fs-body);
 }
+/* A column is never narrower than the longest part of a code name, so a name breaks only at its underscores. */
+.blog-prose :where(td, th) code {
+  overflow-wrap: break-word;
+}
 .blog-prose :where(th, td) {
   padding: var(--space-3) var(--space-4);
   text-align: left;

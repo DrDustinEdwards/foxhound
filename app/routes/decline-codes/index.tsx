@@ -1,4 +1,4 @@
-import { Fragment, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { Pill } from "capsomer/react/status";
 import "capsomer/status.css";
@@ -7,6 +7,7 @@ import "capsomer/panel.css";
 import "capsomer/field.css";
 
 import { BADGE_PILL } from "~/lib/recovery/labels";
+import { BreakableCode } from "~/components/code-text";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { ToolReading } from "~/components/tools/tool-parts";
 import {
@@ -143,16 +144,7 @@ export default function DeclineCodesIndex() {
                   >
                     <span className="fh-body fh-medium fh-text">{code.displayName}</span>
                     <span className="fh-mono fh-tiny fh-regular fh-quiet">
-                      {code.code.split("_").map((part, i) => (
-                        <Fragment key={i}>
-                          {i > 0 ? (
-                            <>
-                              _<wbr />
-                            </>
-                          ) : null}
-                          {part}
-                        </Fragment>
-                      ))}
+                      <BreakableCode text={code.code} />
                     </span>
                   </Link>
                 ))}

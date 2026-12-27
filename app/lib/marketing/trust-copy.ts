@@ -20,7 +20,7 @@ export const STRIPE_WRITE_LIST = [
 export const STRIPE_WRITES = `${STRIPE_WRITE_LIST.slice(0, -1).join(", ")}, and, ${STRIPE_WRITE_LIST.at(-1)}`;
 
 export const STRIPE_WRITES_LIMITS =
-  "never changes prices, products or subscription plans, never charges a customer except by retrying a failed invoice or through a checkout or payment form the customer completes, and never reaches payouts or bank accounts";
+  "never changes prices, products, or subscription plans, never charges a customer except by retrying a failed invoice or through a checkout or payment form the customer completes, and never reaches payouts or bank accounts";
 
 // Rendered as a list by /privacy and as a table by /security.
 export const SUBPROCESSORS = [
@@ -35,5 +35,5 @@ export const SUBPROCESSORS = [
     role: "Off-site backup storage, and email delivery (Amazon SES) for merchants who send from their own domain",
     name: "Amazon Web Services",
   },
-  { role: "Sign-in, if you choose it", name: "Google and Apple" },
+  { role: "Sign-in, if you choose it", name: "Google" },
 ] as const;

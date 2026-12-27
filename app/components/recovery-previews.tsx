@@ -7,7 +7,7 @@ import "capsomer/step-indicator.css";
 
 import { FailedPaymentsHead } from "~/components/recovery-dashboard-payments";
 import { CategoryPill, StepChip } from "~/components/tone-pills";
-import type { DeclineCategory } from "~/lib/constants";
+import { type DeclineCategory, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import type { RecoveryRateTone } from "~/lib/dashboard/recovery-rate";
 import type { PreviewPaymentRow, RecoveryPreview } from "~/lib/marketing/recovery-preview";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
@@ -149,17 +149,21 @@ export function DashboardPreview({ preview }: { preview: RecoveryPreview }) {
                 heading="This Month"
                 rows={[
                   ["Recovered by Foxhound", month.recovered, "plain"],
-                  [`Foxhound fee (${roi.feePct}%)`, month.fee, "fee"],
-                  ["You kept", month.kept, "net"],
+                  [
+                    `Foxhound fee (${roi.feePct}%, billed after ${RECOVERY_MATURITY_DAYS} days)`,
+                    month.fee,
+                    "fee",
+                  ],
+                  ["You keep", month.kept, "net"],
                 ]}
               />
             </div>
             <div className="fh-recprev-block-6">
               <RoiRows
-                heading="All Time"
+                heading={`All Time, Past the ${RECOVERY_MATURITY_DAYS}-Day Hold`}
                 rows={[
-                  ["Total recovered by Foxhound", all.recovered, "plain"],
-                  ["Total fees paid", all.fee, "fee"],
+                  ["Total recovered", all.recovered, "plain"],
+                  ["Total fees", all.fee, "fee"],
                   ["Net to you", all.kept, "net"],
                 ]}
               />

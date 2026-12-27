@@ -38,7 +38,7 @@ export function intelligenceSection({ nightly, Nightly }: FeatureCadence): Featu
       {
         name: "AI Recovery Email Generation",
         description:
-          "Claude writes each email in your brand voice. Your own email is used when you have written one. A template replaces any copy that reveals the schedule.",
+          "AI writes each email in your brand voice. Your own email is used when you have written one. A template replaces any copy that reveals the schedule.",
         product: "Recovery",
       },
       {
