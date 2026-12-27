@@ -345,7 +345,7 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
             <a href="https://foxhoundapp.com/product/disputes" target="_blank" rel="noreferrer">
               Foxhound
             </a>{" "}
-            drafts dispute responses for you to approve.
+            recovers failed payments and answers disputes.
           </p>
         </>
       )}
