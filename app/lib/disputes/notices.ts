@@ -183,7 +183,7 @@ export function autoSubmittedNotice(input: AutoSubmittedNoticeInput): NoticeMail
       title: "Dispute response submitted.",
       body: [
         `We submitted evidence to Stripe for the ${amount} dispute from ${input.customerLabel} (reason: ${titleCase(input.reason)}).`,
-        "What we included: transaction context, card verification (AVS, CVV, 3DS, Radar), prior charge history, subscription tenure where applicable, and recovery email engagement.",
+        "The dispute page shows the evidence we sent.",
         "The cardholder bank now has 60 to 75 days to decide. No action needed from you.",
       ],
       action: { label: "View submission", url: input.disputeUrl },
