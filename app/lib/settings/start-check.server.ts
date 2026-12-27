@@ -41,12 +41,12 @@ const CHECKS_AT_ONCE = 10;
 const LEFT_REASONS = {
   paid: "Already paid or void",
   ended: "The subscription has ended",
-  retrying: "Stripe is still retrying: these start when Stripe gives up",
+  retrying: "Stripe is still retrying. Foxhound starts if Stripe gives up.",
   queued: "Waiting behind the same customer's other payment",
   too_old: "Failed too long ago",
   closed: "The checkout has closed",
   one_time_off: "One-time payment emails are off",
-  unconfirmed: "Could not be checked: these start only if they are still owed",
+  unconfirmed: "Could not be checked in Stripe. Foxhound checks again before each email.",
 };
 type LeftReason = keyof typeof LEFT_REASONS;
 

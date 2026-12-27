@@ -165,6 +165,9 @@
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
   }
+  .fh-setup-email p {
+    margin-top: var(--space-4);
+  }
   .fh-setup-list {
     margin-top: var(--space-2);
   }

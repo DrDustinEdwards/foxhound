@@ -33,7 +33,8 @@ export type SetupData = Awaited<ReturnType<typeof loader>>;
 /** Stripe's own switch for the emails that would double Foxhound's (docs.stripe.com/billing/revenue-recovery/customer-emails). */
 const STRIPE_EMAILS_URL = "https://dashboard.stripe.com/revenue_recovery/emails";
 
-const dayOf = (at: Date) => formatDate(at, { style: "monthDay" }) ?? "";
+/** Stripe's evidence deadlines are UTC days. */
+const dayOf = (at: Date) => formatDate(at, { style: "monthDay", zone: "UTC" }) ?? "";
 
 export function WhatWeFound({
   audit,
@@ -78,23 +79,6 @@ export function WhatWeFound({
                       failures.reduce((n, f) => n + f.count, 0),
                       "payment",
                       "payments",
-                    ),
-                  }
-                : unread)}
-            />
-            <StaticStatTile
-              label="Past-due subscriptions"
-              {...(audit.pastDueSubscriptions
-                ? {
-                    figure: (
-                      <Lines
-                        lines={formatTotals(audit.pastDueSubscriptions.totals, audit.currency)}
-                      />
-                    ),
-                    detail: count(
-                      audit.pastDueSubscriptions.count,
-                      "subscription",
-                      "subscriptions",
                     ),
                   }
                 : unread)}
@@ -173,10 +157,10 @@ function EmailPreview({
     <figure>
       <figcaption className="fh-small fh-medium fh-text">{heading}</figcaption>
       <div className="fh-box fh-payment-preview fh-small fh-text">
-        <p className="fh-tiny fh-quiet">From {sender}</p>
+        <p className="fh-tiny fh-quiet">From: {sender}</p>
         <p className="fh-medium">{subject}</p>
         {/* The template escapes every value. Its links lead nowhere here, so the copy is inert. */}
-        <div inert dangerouslySetInnerHTML={markup(bodyHtml)} />
+        <div inert className="fh-setup-email" dangerouslySetInnerHTML={markup(bodyHtml)} />
       </div>
     </figure>
   );
@@ -260,11 +244,18 @@ export function WhatCustomersSee({
   );
 }
 
+/** A moment in the merchant's own time zone. Only drawn once the page has read Stripe, so in their browser. */
+const localTime = (at: Date) =>
+  formatDate(at, {
+    style: "medium",
+    time: true,
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    zoneName: true,
+  });
+
 /** When something first runs: the engine runs every five minutes, so a time already here is minutes away. */
 const firstRun = (at: Date, from: Date) =>
-  at.getTime() - from.getTime() < 60_000
-    ? "within minutes"
-    : (formatDate(at, { style: "medium", time: true }) ?? "");
+  at.getTime() - from.getTime() < 60_000 ? "within minutes" : (localTime(at) ?? "");
 
 export function WhatWillStart({ check }: { check: StartCheck }) {
   const { starting, left } = check;
@@ -299,15 +290,13 @@ export function WhatWillStart({ check }: { check: StartCheck }) {
           <ul className="fh-setup-list fh-small fh-soft">
             {left.map((g) => (
               <li key={g.reason}>
-                {g.reason}: {payments(g.count)}, {formatAmounts(g.totals)}
+                {payments(g.count)}, {formatAmounts(g.totals)}: {g.reason}
               </li>
             ))}
           </ul>
         </>
       ) : null}
-      <p className="fh-mt-4 fh-tiny fh-quiet">
-        Checked in Stripe {formatDate(check.checkedAt, { style: "medium", time: true })}.
-      </p>
+      <p className="fh-mt-4 fh-tiny fh-quiet">Checked in Stripe {localTime(check.checkedAt)}.</p>
     </>
   );
 }
