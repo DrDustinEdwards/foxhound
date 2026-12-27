@@ -4,12 +4,6 @@
     margin-bottom: var(--space-6);
     display: grid;
     gap: var(--space-5);
-    border-radius: var(--radius-m-5);
-    border-style: solid;
-    border-width: var(--line-w);
-    border-color: var(--line);
-    background-color: var(--ground);
-    padding: var(--space-5);
   }
   .fh-connect-page {
     display: flex;

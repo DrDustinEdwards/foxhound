@@ -1,5 +1,6 @@
 import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
+import { ButtonLink } from "capsomer/react/link";
 import { TextField } from "capsomer/react/field";
 import { PermissionList } from "capsomer/react/consent";
 import type { ReactNode } from "react";
@@ -231,15 +232,23 @@ const PLACE_LABELS: Record<InstallPlace, string> = {
   sandbox: "Connect a Stripe sandbox",
 };
 
-/** One button per place, in one form; the first is the primary one. */
-function PlaceButtons({ places, busy }: { places: InstallPlace[]; busy: boolean }) {
+/** One button per place, in one form; the first is the primary one where connecting is what the page is for. */
+function PlaceButtons({
+  places,
+  busy,
+  main = false,
+}: {
+  places: InstallPlace[];
+  busy: boolean;
+  main?: boolean;
+}) {
   return (
     <Form method="post" className="fh-connect-try">
       {places.map((place, i) => (
         <Button
           key={place}
           type="submit"
-          variant={i === 0 ? "primary" : "secondary"}
+          variant={main && i === 0 ? "primary" : "secondary"}
           pending={busy && i === 0}
           block
           name="place"
@@ -345,9 +354,9 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
       <ConnectFrame>
         <AuthHeading title="Stripe Connected" subtitle={loaderData.accountName ?? undefined} />
         {refusalAlert}
-        <p className="fh-auth-after fh-small">
-          <AuthLink to="/console">Go to dashboard</AuthLink>
-        </p>
+        <ButtonLink to="/console" variant="primary" block>
+          Go to dashboard
+        </ButtonLink>
         <TestPlaces places={testPlaces} hint={loaderData.hint} busy={busy}>
           Installed Foxhound in Stripe test mode or a sandbox too? Connect it here. Each one gets a
           test account of its own that sends no emails and bills nothing.
@@ -388,7 +397,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
             <p className="fh-connect-try fh-small fh-quiet">{whichPlace(offered)}</p>
           ) : null}
           {offered.length > 0 ? (
-            <PlaceButtons places={ordered(offered, loaderData.hint)} busy={busy} />
+            <PlaceButtons main places={ordered(offered, loaderData.hint)} busy={busy} />
           ) : null}
         </>
       )}

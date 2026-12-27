@@ -39,8 +39,8 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     // Not "timed to card network retry windows": the engine times its steps by decline category.
     body: (
       <>
-        It retries the card and emails the customer on a{" "}
-        <Link to="/product/recovery">schedule</Link> set by why the payment failed.
+        It retries the card and emails the customer. The{" "}
+        <Link to="/product/recovery">sequence</Link> depends on why the payment failed.
       </>
     ),
   },

@@ -36,7 +36,7 @@ export const PRODUCTS: Record<ProductKey, ProductDef> = {
   recovery: {
     key: "recovery",
     name: "Recovery",
-    description: `AI-written emails and silent retries for up to ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories run on ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} schedules.`,
+    description: `AI-written emails and silent retries for up to ${RECOVERY_SEQUENCE_DAYS} days. ${DECLINE_CATEGORY_COUNT_WORD} decline categories run on ${countWord(DISTINCT_SEQUENCE_COUNT).toLowerCase()} sequences.`,
     price: `${RECOVERY_FEE_PERCENT}%`,
     priceLabel: "of what Foxhound recovers",
     href: "/product/recovery",
