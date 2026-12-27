@@ -16,6 +16,8 @@ export interface TemplateEmailInput {
   updateUrl: string;
   /** The recovery step being sent. */
   stepType?: string;
+  /** The failure's date, when the payment is older than the step's usual words say (schedule.ts unpaidSince). */
+  unpaidSince?: Date | null;
   /** failed_payments.customer_name, raw. */
   customerName?: string | null;
   /** The merchant's sender_name, raw. */
@@ -44,6 +46,22 @@ export const HAND_PAID_COPY = "hand_paid";
 export const ONE_TIME_COPY = "one_time";
 
 const button = (url: string): string => `<p><a href="${url}">Update Payment Method</a></p>`;
+
+/** "December 3": when a payment failed, for an email that names it. */
+export const failureDate = (at: Date): string =>
+  at.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+
+/** In place of a step's own words when they would misstate how old the payment is. */
+const STILL_UNPAID = {
+  subject: "Your payment is still unpaid",
+  body: (v: StepTemplateVars, since: Date) =>
+    [
+      `<p>Hi ${v.customerName},</p>`,
+      `<p>Your payment of ${v.amount} did not go through on ${failureDate(since)} and is still unpaid. You can settle it by updating your payment method.</p>`,
+      button(v.updateUrl),
+      `<p>${v.senderName}</p>`,
+    ].join("\n"),
+};
 
 const STEP_TEMPLATES: Record<string, { subject: string; body: (v: StepTemplateVars) => string }> = {
   email_day1: {
@@ -228,15 +246,15 @@ export function buildTemplateEmail(input: TemplateEmailInput): EmailCopy {
   }
   if (hasStepTemplate(input.stepType)) {
     const template = STEP_TEMPLATES[input.stepType as string];
-    return {
-      subject: template.subject,
-      bodyHtml: template.body({
-        customerName: escapeHtml(orFallback(input.customerName, "there")),
-        amount: amountHtml(input),
-        senderName: escapeHtml(orFallback(input.senderName, "Support")),
-        updateUrl: input.updateUrl,
-      }),
+    const vars: StepTemplateVars = {
+      customerName: escapeHtml(orFallback(input.customerName, "there")),
+      amount: amountHtml(input),
+      senderName: escapeHtml(orFallback(input.senderName, "Support")),
+      updateUrl: input.updateUrl,
     };
+    return input.unpaidSince
+      ? { subject: STILL_UNPAID.subject, bodyHtml: STILL_UNPAID.body(vars, input.unpaidSince) }
+      : { subject: template.subject, bodyHtml: template.body(vars) };
   }
   return {
     subject: subjectFor(input),

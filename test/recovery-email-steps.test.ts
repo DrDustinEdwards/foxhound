@@ -343,7 +343,7 @@ describe("a due step sends through the real dispatch", () => {
   it("customer emails off: the step is skipped, with no copy written and nothing sent", async () => {
     await seedPayment("Jane Buyer");
     const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
-    await db.update(schema.accounts).set({ liveSendsEnabled: false });
+    await db.update(schema.accounts).set({ liveSendsEnabled: false, recoveryStartedAt: T0 });
     const row = (await queryDueRecoverySteps(env, new Date(T0.getTime() + 24 * HOUR))).find(
       (r) => r.stepType === "email_day1",
     );

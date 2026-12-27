@@ -42,7 +42,9 @@ interface Voices {
 /** One account, one connection carrying the voices, one due step in `category`. */
 function seed(category: string, v: Voices): void {
   sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
+    .prepare(
+      "INSERT INTO accounts (id, name, created_at, live_sends_enabled) VALUES (?, 'Acme', 1000, 1)",
+    )
     .run(ACCOUNT);
   sqlite
     .prepare(

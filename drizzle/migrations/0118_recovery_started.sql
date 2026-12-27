@@ -1,0 +1,1 @@
+ALTER TABLE `accounts` ADD `recovery_started_at` integer;

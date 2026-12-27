@@ -37,7 +37,7 @@ function seedAccount(opts: {
 }): void {
   sqlite
     .prepare(
-      "INSERT INTO accounts (id, name, created_at, merchant_industry, primary_customer_type, merchant_mrr_self_reported, currency) VALUES (?, 'Acme', 1000, ?, ?, ?, ?)",
+      "INSERT INTO accounts (id, name, created_at, merchant_industry, primary_customer_type, merchant_mrr_self_reported, currency, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?, ?, ?, 1)",
     )
     .run(
       ACCOUNT,

@@ -43,3 +43,18 @@ describe("the merchant's name is words, never markup", () => {
     }
   });
 });
+
+describe("a payment older than the step's words", () => {
+  it("names the date it failed on, in copy the gate passes", () => {
+    for (const stepType of ["email_day1", "email_day7", "email_day14"]) {
+      const copy = buildTemplateEmail({
+        ...base,
+        stepType,
+        unpaidSince: new Date("2026-12-03T23:30:00Z"),
+      });
+      expect(copy.bodyHtml).toContain("did not go through on December 3 and is still unpaid");
+      expect(copy.bodyHtml).not.toMatch(/recent|week/);
+      expect(passesQualityGate(copy)).toBe(true);
+    }
+  });
+});

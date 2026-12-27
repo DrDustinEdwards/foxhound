@@ -141,10 +141,10 @@ function expectInOrder(part: string, sentences: string[]): void {
  *  own address-wide customer token (never a digest token, which suppresses nothing), the same one as
  *  the List-Unsubscribe header. */
 async function expectFooter(m: SentMessage, senderName: string): Promise<void> {
-  const sentence = `You're receiving this from ${senderName} about a recent payment. © ${YEAR}`;
+  const sentence = `You're receiving this from ${senderName} about a payment. © ${YEAR}`;
   expectInOrder(m.text ?? "", [sentence, "Unsubscribe", ADDRESS]);
   expectInOrder(m.html, [
-    `You&#39;re receiving this from ${senderName} about a recent payment.`,
+    `You&#39;re receiving this from ${senderName} about a payment.`,
     "Unsubscribe",
     ADDRESS,
   ]);
