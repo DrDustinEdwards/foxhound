@@ -229,6 +229,36 @@ describe("mode 1: the create threw, Stripe has nothing", () => {
   });
 });
 
+describe("a fee whose recovery was given back before Stripe had the invoice", () => {
+  const reversed = async (set: Partial<typeof schema.recoveredPayments.$inferInsert>) => {
+    const db = await seed();
+    await db.update(schema.recoveredPayments).set(set);
+    const { calls, deps } = stripeDeps(null);
+    const [invoice] = await queryStrandedInvoices({} as Env, 100);
+    const result = await retryInvoiceCharge({} as Env, invoice, NOW_MS, deps);
+    const [row] = await db.select().from(schema.billingInvoices);
+    return {
+      calls,
+      result,
+      total: row.totalCents,
+      lines: await db.$count(schema.billingLineItems),
+    };
+  };
+
+  it("is never charged when it was refunded, charged back, or part refunded", async () => {
+    for (const set of [{ refundedAt: NOW }, { disputedAt: NOW }, { refundedCents: 5_000 }]) {
+      expect(await reversed(set)).toEqual({
+        calls: ["findExisting"],
+        result: { invoiceId: "binv_1", outcome: "skipped", reason: "no_line_items" },
+        total: 0,
+        lines: 0,
+      });
+      // Nothing is left to sweep.
+      expect(await queryStrandedInvoices({} as Env, 100)).toEqual([]);
+    }
+  });
+});
+
 describe("mode 2: Stripe charged, our ref write failed", () => {
   it("adopts the existing paid invoice instead of creating a second one", async () => {
     const db = await seed({ status: "draft", stripeInvoiceId: null });

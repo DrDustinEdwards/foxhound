@@ -361,6 +361,9 @@ describe("+ Add a business", () => {
       ["Globex", "owner"],
     ]);
     expect(markerOf("sess_1")).toBe(memberships[1].accountId);
+    // Back from Stripe, and Connect again: the business just made, not a second one.
+    await run("action", { intent: "add-account", name: "Globex" });
+    expect(await listMemberships(db, USER)).toHaveLength(2);
     const refused = (await run("action", { intent: "add-account", name: " " })) as {
       init: { status: number };
     };

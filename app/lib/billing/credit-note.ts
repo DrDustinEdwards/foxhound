@@ -3,12 +3,14 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import type { Db, MoneyWriteBatch } from "~/db";
 import { billingInvoices, billingLineItems, disputes, getDb, recoveredPayments } from "~/db";
+import { buildInvoiceTotalFromLines } from "~/db/billable";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { feeForCurrency, recoveryFeeCents, unrefundedCents } from "./fees";
 import { createCreditNote, creditNoteIdempotencyKey } from "./stripe-invoice";
 
+import { inList } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 // Credit notes for fees already charged. A recovery is billed only once it matures, and the billable
@@ -154,6 +156,42 @@ export async function findCreditableFeeLine(
     .where(and(evidenceMatch, isNotNull(billingInvoices.stripeInvoiceId)))
     .limit(1);
   return rows[0] ? toCreditable(rows[0]) : null;
+}
+
+/**
+ * Take back the fee lines of an invoice Stripe never received whose money has gone back since: refunded, charged back,
+ * or a win the bank reversed. Nothing was charged, so there is nothing to credit; a part-refunded recovery is billed
+ * again on what is left by the next run, which finds it unbilled.
+ */
+export async function dropReversedFeeLines(
+  env: Env,
+  invoice: { id: string; accountId: string },
+): Promise<void> {
+  const rows = await feeLineQuery(getDb(env))
+    .leftJoin(disputes, eq(disputes.id, billingLineItems.disputeId))
+    .where(
+      and(
+        eq(billingLineItems.invoiceId, invoice.id),
+        isNull(billingInvoices.stripeInvoiceId),
+        or(
+          eq(billingLineItems.type, "recovery_fee"),
+          and(eq(billingLineItems.type, "dispute_fee"), eq(disputes.state, "resolved_lost")),
+        ),
+      ),
+    );
+  const ids = rows
+    .filter((row) => owedCreditCents({ ...row, feeCents: row.amountCents }) > 0)
+    .map((row) => row.lineItemId)
+    .sort();
+  if (ids.length === 0) return;
+  await executeMoneyWrite(env, {
+    accountId: invoice.accountId,
+    idempotencyKey: `fee-lines-dropped:${ids[0]}`,
+    build: (db) => [
+      db.delete(billingLineItems).where(inList(billingLineItems.id, ids)),
+      buildInvoiceTotalFromLines(db, invoice.id),
+    ],
+  });
 }
 
 interface CreditLineInput {

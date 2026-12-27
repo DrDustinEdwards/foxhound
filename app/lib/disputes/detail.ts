@@ -8,6 +8,10 @@ export const BACK_LINK_REAL = { href: "/disputes/dashboard", label: "Back to dis
 export const BACK_LINK_DEMO = { href: "/disputes/dashboard", label: "All disputes" };
 
 export const NARRATIVE_FIELD = "uncategorized_text";
+
+/** Whether the written response has been drafted. */
+export const hasNarrative = (evidence: { fieldName: string; fieldValue: string }[]): boolean =>
+  evidence.some((e) => e.fieldName === NARRATIVE_FIELD && e.fieldValue.trim() !== "");
 export const CUSTOMER_IP_FIELD = "customer_purchase_ip";
 
 export const SHIPPING_TRACKING_FIELD = "shipping_tracking_number";

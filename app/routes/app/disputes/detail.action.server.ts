@@ -260,10 +260,14 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
   }
 
   if (intent === "approve") {
-    const result = await submitOwnerApproval(db, env, accountId, detail, {
-      userId: auth.userId,
-      email: auth.email,
-    });
+    const result = await submitOwnerApproval(
+      db,
+      env,
+      accountId,
+      detail,
+      { userId: auth.userId, email: auth.email },
+      String(form.get("evidenceHash") ?? ""),
+    );
     return result.ok
       ? data({ ok: true, intent: "approve" as const })
       : data({ error: result.error, intent: "approve" as const }, { status: result.status });

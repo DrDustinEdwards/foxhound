@@ -62,7 +62,7 @@ describe("reviewing a dispute response in Stripe", () => {
     button(wrapper, "Submit to Stripe")!.trigger("onPress");
     await settle(update);
     expect(calls.map((c) => c.path)).toEqual(["status", "payment", "dispute", "approve"]);
-    expect(calls[3]).toMatchObject({ body: { dispute_id: "d_1" } });
+    expect(calls[3]).toMatchObject({ body: { dispute_id: "d_1", evidence_hash: "h_1" } });
     expect(drawer()).toContainText("Submitted");
     expect(button(wrapper, "Approve and submit")).toBeNull();
     // The line in the panel says so too, without a reload.

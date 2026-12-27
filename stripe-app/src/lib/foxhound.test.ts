@@ -1,7 +1,7 @@
 import fetchStripeSignature from "@stripe/ui-extension-sdk/signature";
 import { getMockContextProps } from "@stripe/ui-extension-sdk/testing";
 
-import { mockBackend, unlinked } from "../test-helpers";
+import { mockBackend, review, unlinked } from "../test-helpers";
 import {
   approveDispute,
   authorizeUrl,
@@ -39,7 +39,7 @@ describe("the backend client", () => {
     });
     await fetchStatus(onInvoice);
     await fetchInvoice(onInvoice);
-    await approveDispute(onInvoice, "d_1");
+    await approveDispute(onInvoice, review);
     expect(sign.mock.calls.map(([payload]) => payload)).toEqual([
       { livemode: true, route: "status", object: "" },
       { livemode: true, route: "invoice", object: "in_1" },

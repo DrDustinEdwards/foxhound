@@ -18,7 +18,7 @@ import { templateInputFor } from "~/lib/engine/execute-step";
 import { type CurrencyAmount, groupSumByCurrency } from "~/lib/money/totals";
 import type { TemplateEmailInput } from "~/lib/recovery/email-template";
 import { isOneTimePayment } from "~/lib/recovery/payment-kind";
-import { isEmailStep, isRetryStep, unpaidSince } from "~/lib/recovery/schedule";
+import { isEmailStep, isRetryStep, planRecoverySteps, unpaidSince } from "~/lib/recovery/schedule";
 import {
   type ConnectionCredential,
   canReachConnection,
@@ -79,7 +79,11 @@ function readHeldPayments(db: Db, accountId: string, now: Date) {
       stripeCustomerId: failedPayments.stripeCustomerId,
       detectedAt: failedPayments.detectedAt,
       oneTimeEmailsEnabled: accounts.oneTimeEmailsEnabled,
-      tooOld: sql`${tooOldCondition(now)}`.mapWith(Boolean),
+      // Stripe still has one it is retrying, and its age is not counted until Stripe gives up.
+      tooOld:
+        sql`${failedPayments.status} <> ${FAILED_PAYMENT_STATUS_STRIPE_RETRYING} and ${tooOldCondition(now)}`.mapWith(
+          Boolean,
+        ),
       connection: connectionCredentialColumns,
     })
     .from(failedPayments)
@@ -102,6 +106,12 @@ function readHeldPayments(db: Db, accountId: string, now: Date) {
 }
 type HeldPayment = Awaited<ReturnType<typeof readHeldPayments>>[number];
 
+interface PlannedStep {
+  id: string;
+  stepType: string;
+  at: Date;
+}
+
 /** Each payment's pending steps that a start keeps, with when each would run if it began at `now`. */
 async function stepsIfStarted(db: Db, payments: HeldPayment[], now: Date) {
   const failedAt = new Map(payments.map((p) => [p.id, p.detectedAt]));
@@ -110,14 +120,23 @@ async function stepsIfStarted(db: Db, payments: HeldPayment[], now: Date) {
       id: recoverySteps.id,
       failedPaymentId: recoverySteps.failedPaymentId,
       stepType: recoverySteps.stepType,
+      paymentMethodId: recoverySteps.paymentMethodId,
       scheduledAt: recoverySteps.scheduledAt,
     })
     .from(recoverySteps)
     .where(and(inList(recoverySteps.failedPaymentId, [...failedAt.keys()]), stepPendingCondition()))
     .orderBy(asc(recoverySteps.scheduledAt));
-  const plans = new Map<string, { id: string; stepType: string; at: Date }[]>();
+  const plans = new Map<string, PlannedStep[]>();
   const firstAt = new Map<string, number>();
   for (const step of pending) {
+    // A card saved while the payment waited is charged at once, apart from the plan.
+    if (step.paymentMethodId) {
+      plans.set(step.failedPaymentId, [
+        { id: step.id, stepType: step.stepType, at: now },
+        ...(plans.get(step.failedPaymentId) ?? []),
+      ]);
+      continue;
+    }
     const first = firstAt.get(step.failedPaymentId) ?? step.scheduledAt.getTime();
     firstAt.set(step.failedPaymentId, first);
     const offset = step.scheduledAt.getTime() - first;
@@ -159,14 +178,47 @@ async function readVerdicts(env: Env, payments: HeldPayment[], now: Date) {
   return verdicts;
 }
 
+/** The waiting one-time payments whose turn comes at once, because none ahead of them starts: each customer's oldest
+ *  (cron/one-time-waiting.ts), with the plan it then gets. */
+function nextInLine(accountId: string, fresh: HeldPayment[], now: Date) {
+  const customer = (p: HeldPayment) => p.customerEmail.trim().toLowerCase();
+  const busy = new Set(
+    fresh
+      .filter((p) => p.status === FAILED_PAYMENT_STATUS_ACTIVE && isOneTimePayment(p.kind))
+      .map(customer),
+  );
+  const next = new Map<string, PlannedStep[]>();
+  for (const payment of [...fresh].reverse()) {
+    if (payment.status !== FAILED_PAYMENT_STATUS_WAITING || busy.has(customer(payment))) continue;
+    busy.add(customer(payment));
+    const plan = planRecoverySteps({
+      failedPaymentId: payment.id,
+      accountId,
+      declineCategory: "unknown",
+      detectedAt: now,
+      kind: payment.kind,
+    });
+    // Not written yet, so there is no email of it to show.
+    next.set(
+      payment.id,
+      plan.map((s) => ({ id: "", stepType: s.stepType, at: s.scheduledAt })),
+    );
+  }
+  return next;
+}
+
 /** Why an owed or unread payment is still not started, or null when it is. */
-function leftReason(payment: HeldPayment, verdict: Verdict | undefined): LeftReason | null {
+function leftReason(
+  payment: HeldPayment,
+  verdict: Verdict | undefined,
+  next: ReadonlySet<string>,
+): LeftReason | null {
   if (verdict?.is === "paid" || verdict?.is === "canceled") return "paid";
   if (verdict?.is === "ended") return "ended";
   if (verdict?.is === "closed") return "closed";
   if (payment.status === FAILED_PAYMENT_STATUS_STRIPE_RETRYING) return "retrying";
   if (isOneTimePayment(payment.kind) && !payment.oneTimeEmailsEnabled) return "one_time_off";
-  if (payment.status === FAILED_PAYMENT_STATUS_WAITING) return "queued";
+  if (payment.status === FAILED_PAYMENT_STATUS_WAITING && !next.has(payment.id)) return "queued";
   return verdict?.is === "owed" ? null : "unconfirmed";
 }
 
@@ -200,11 +252,13 @@ export async function readStartCheck(
     readVerdicts(env, fresh, now),
     stepsIfStarted(db, fresh, now),
   ]);
+  const next = nextInLine(accountId, fresh, now);
+  for (const [id, plan] of next) plans.set(id, plan);
 
   const starting: HeldPayment[] = [];
   const left = new Map<LeftReason, HeldPayment[]>([["too_old", held.filter((p) => p.tooOld)]]);
   for (const payment of fresh) {
-    const reason = leftReason(payment, verdicts.get(payment.id));
+    const reason = leftReason(payment, verdicts.get(payment.id), new Set(next.keys()));
     if (reason === null) starting.push(payment);
     else left.set(reason, [...(left.get(reason) ?? []), payment]);
   }
@@ -219,7 +273,8 @@ export async function readStartCheck(
     return [{ ...step, late: Boolean(late) }];
   });
   const firstRetries = starting.flatMap((p) => firstOf(p, isRetryStep) ?? []);
-  const shown = [firstEmails.find((s) => !s.late), firstEmails.find((s) => s.late)];
+  const written = firstEmails.filter((s) => s.id !== "");
+  const shown = [written.find((s) => !s.late), written.find((s) => s.late)];
   const emails = await Promise.all(
     shown.flatMap((s) => (s ? [firstEmail(db, accountId, s.id)] : [])),
   );

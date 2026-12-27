@@ -39,6 +39,7 @@ import {
 import { appOnboardingUrl } from "~/lib/stripe-app/install";
 import type { AppInstall } from "~/lib/stripe-app/claims.server";
 import { linkNow, planLink, requestLink } from "~/lib/stripe-app/link.server";
+import { readHistory } from "~/lib/webhooks/missed-events.server";
 import { exchangeAppCode, openTokens, sealTokens } from "~/lib/stripe-app/tokens.server";
 import { CONNECT_ACTION, type ConnectState, verifyConnectState } from "~/lib/stripe/connect-state";
 import { clearOAuthStateCookie, readOAuthStateCookie } from "~/lib/stripe/state-cookie";
@@ -79,7 +80,7 @@ type Confirm = {
 const EXPIRED_FORM = "This page has expired. Open it again from the link Stripe sent you to.";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
+  const { env, ctx } = context.get(cloudflareContext);
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
@@ -104,7 +105,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
   const install = { stripeAccountId: grant.stripeUserId, livemode: grant.livemode };
   if (session && startedHere) {
-    return forPerson(env, session, install, sealed, grant.tokens.publishableKey, minted);
+    return forPerson(env, session, install, sealed, grant.tokens.publishableKey, {
+      ...minted,
+      // /setup reads the account's history as the person watches; this reads it for one who leaves first.
+      linked: () =>
+        ctx.waitUntil(readHistory(env, install.stripeAccountId, install.livemode, new Date())),
+    });
   }
   return leave(session ? HELD_INSTALL_PATH : SIGN_IN, await holdInstall(env, install, sealed));
 }
@@ -181,7 +187,7 @@ async function forPerson(
   install: AppInstall,
   sealed: string,
   publishableKey: string | undefined,
-  started?: ConnectState,
+  started?: ConnectState & { linked: () => void },
 ): Promise<Response> {
   const memberships = await listMemberships(getDb(env), session.user.id);
   const activeAccountId = session.session.activeAccountId ?? null;
@@ -208,7 +214,8 @@ async function forPerson(
       sessionId,
       stripeToken: sealed,
     });
-    if (!linked.ok) {
+    if (linked.ok) started.linked();
+    else {
       // The plan changed under it: refused now, or their own other tab attached it first and these tokens are newer.
       plan = linked.plan;
       const late = refusalOf(plan, await listMemberships(getDb(env), userId));

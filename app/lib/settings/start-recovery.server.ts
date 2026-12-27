@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { type Db, failedPayments, recoverySteps } from "~/db";
@@ -51,6 +51,7 @@ export function keepsStep(failedAt: Date, offsetMs: number, now: Date): boolean 
  * an account whose recovery was ever on.
  *   1. A payment that failed too long ago is recorded as not started.
  *   2. One that failed over a week ago loses the steps past its age limit, as a late intake does (planRecoverySteps).
+ *      The charge of a card saved while it waited is no step of the plan, and stays.
  *   3. Every sequence whose first step is late starts from it now, its days between steps unchanged.
  */
 export function buildFirstStart(
@@ -69,6 +70,7 @@ export function buildFirstStart(
     select min(planned.scheduled_at) from ${recoverySteps} as planned
     where planned.failed_payment_id = ${recoverySteps.failedPaymentId}
     and planned.executed_at is null and planned.result is null and planned.deleted_at is null
+    and planned.payment_method_id is null
   )`;
   const failedAt = sql`(
     select late.detected_at from ${failedPayments} as late where late.id = ${recoverySteps.failedPaymentId}
@@ -93,6 +95,7 @@ export function buildFirstStart(
     db.delete(recoverySteps).where(
       and(
         stepPendingCondition(),
+        isNull(recoverySteps.paymentMethodId),
         inArray(
           recoverySteps.failedPaymentId,
           db

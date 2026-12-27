@@ -13,6 +13,10 @@ const harness = vi.hoisted(() => ({
   seen: new Set<string>(),
   sent: [] as { to: string; subject: string; html: string }[],
   submitted: [] as unknown[],
+  /** What reaching the connection does before Stripe can be asked, and what Stripe already holds. */
+  submitError: null as Error | null,
+  atStripe: false,
+  drafts: 0,
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -31,8 +35,18 @@ vi.mock("~/lib/money/execute", async () => ({
 vi.mock("~/lib/disputes/submission", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/disputes/submission")>()),
   submitDisputeEvidence: async (_env: Env, ctx: DisputeSubmissionContext) => {
+    if (harness.submitError) throw harness.submitError;
     harness.submitted.push(ctx);
     return { ok: true };
+  },
+  disputeSubmittedAtStripe: async () => harness.atStripe,
+}));
+
+// Drafting reads Stripe and asks the model; here it always comes to nothing.
+vi.mock("~/lib/disputes/redraft.server", () => ({
+  redraftDisputeEvidence: async () => {
+    harness.drafts++;
+    return "nothing_new";
   },
 }));
 
@@ -63,6 +77,9 @@ beforeEach(() => {
   harness.seen = new Set();
   harness.sent = [];
   harness.submitted = [];
+  harness.submitError = null;
+  harness.atStripe = false;
+  harness.drafts = 0;
 });
 
 /** An account with a connection, auto-submit set through the settings writer
@@ -99,9 +116,9 @@ function seedDispute(id: string, accountId: string, hoursLeft: number) {
     .run(`ev_${id}`, id, accountId);
 }
 
-async function tick() {
+async function tick(at = NOW) {
   const job = CRON_JOBS.find((j) => j.name === DISPUTE_REMINDERS_CRON_NAME)!;
-  vi.setSystemTime(NOW);
+  vi.useFakeTimers({ toFake: ["Date"], now: at });
   try {
     return await job.handler(env, { runId: null } as never);
   } finally {
@@ -226,5 +243,58 @@ describe("auto-submit fires inside 24 hours, only on a standing opt-in, through 
     const failed = harness.sent.filter((m) => m.subject.includes("not submitted"));
     expect(failed).toHaveLength(1);
     expect(failed[0]!.html).toContain("Nothing was submitted.");
+  });
+
+  const MINUTES_LATER = new Date(NOW.getTime() + HOUR / 2);
+
+  it("emails the merchant when the run dies part way, and a later run finishes the submission", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await seedAccount("on", { autoSubmit: true });
+    seedDispute("due", "on", 10);
+    harness.submitError = new Error("the network went away");
+    await tick();
+    expect(sqlite.prepare("SELECT count(*) AS n FROM dispute_approvals").get()).toEqual({ n: 1 });
+    expect(harness.sent.filter((m) => m.subject.includes("not submitted"))).toHaveLength(1);
+
+    harness.submitError = null;
+    // Seconds later it could still be on its way to Stripe, so it is left alone.
+    await tick();
+    expect(harness.submitted).toEqual([]);
+    await tick(MINUTES_LATER);
+    expect(harness.submitted).toHaveLength(1);
+    expect(sqlite.prepare("SELECT state FROM disputes").get()).toEqual({ state: "submitted" });
+  });
+
+  it("records a submission Stripe took but Foxhound did not write down, without sending it twice", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await seedAccount("on", { autoSubmit: true });
+    seedDispute("due", "on", 10);
+    harness.submitError = new Error("timed out");
+    await tick();
+    harness.atStripe = true;
+    await tick(MINUTES_LATER);
+    expect(harness.submitted).toEqual([]);
+    expect(sqlite.prepare("SELECT state FROM disputes").get()).toEqual({ state: "submitted" });
+  });
+
+  it("emails the merchant when the Stripe account is gone", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await seedAccount("on", { autoSubmit: true });
+    seedDispute("due", "on", 10);
+    sqlite.exec("UPDATE stripe_connections SET stripe_access_token = NULL");
+    await tick();
+    const [mail] = harness.sent.filter((m) => m.subject.includes("not submitted"));
+    expect(mail?.html).toContain("No connected Stripe account");
+  });
+
+  it("waits two hours for a written response, then submits what there is", async () => {
+    await seedAccount("on", { autoSubmit: true });
+    seedDispute("due", "on", 23);
+    sqlite.exec("UPDATE dispute_evidence SET field_name = 'customer_name'");
+    await tick();
+    expect(harness.submitted).toEqual([]);
+    await tick(new Date(NOW.getTime() + 2 * HOUR));
+    expect(harness.drafts).toBe(2);
+    expect(harness.submitted).toHaveLength(1);
   });
 });

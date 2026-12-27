@@ -200,6 +200,11 @@ export async function submitDisputeEvidence(
   env: Env,
   ctx: DisputeSubmissionContext,
 ): Promise<DisputeSubmissionResult> {
-  const stripe = await reachConnection(env, ctx.connection);
+  let stripe: Stripe;
+  try {
+    stripe = await reachConnection(env, ctx.connection);
+  } catch (error) {
+    return { ok: false, error: errorText(error), refused: true };
+  }
   return submitDisputeEvidenceWithClient(stripe, ctx);
 }

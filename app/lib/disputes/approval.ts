@@ -109,6 +109,12 @@ export async function approveAndSubmit(
  */
 export const DISPUTE_AUTO_SUBMIT_HOURS = 24;
 
+export const NO_DISPUTE_CONNECTION = "No connected Stripe account for this dispute.";
+
+/** The approver read other evidence than is saved now: Stripe takes a response once, so nothing is sent. */
+export const EVIDENCE_CHANGED =
+  "The evidence changed after you opened it, so nothing was submitted. Open the dispute again, read it, and then submit.";
+
 /** Why Foxhound neither drafts nor submits a dispute opened while the merchant's bill was overdue (billing/overdue.ts). */
 export const DISPUTE_BILL_OVERDUE =
   "Your Foxhound bill is overdue, so Foxhound is not working on this dispute. Pay the bill to restart, or respond in Stripe before the deadline.";

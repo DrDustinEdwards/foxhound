@@ -13,7 +13,7 @@ import { byAccountActive, countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
 import { recoveryFunnel } from "~/lib/dashboard/stats.server";
-import { canApproveDispute } from "~/lib/disputes/approval";
+import { canApproveDispute, hashEvidence } from "~/lib/disputes/approval";
 import { NARRATIVE_FIELD, evidenceFieldLabel, evidenceFieldText } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
@@ -390,6 +390,7 @@ export async function disputeReview(
     files: filled
       .filter((e) => e.fieldName === EVIDENCE_FILE_FIELD)
       .map((e) => fileNameFromPath(e.fieldValue)),
+    evidenceHash: await hashEvidence(detail.evidence),
     approvable,
     canApprove: approvable && canApprove,
   };

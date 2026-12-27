@@ -70,13 +70,13 @@ function seed(category: string, v: Voices): void {
     .run(ACCOUNT);
 }
 
-/** The whole path, ending at the SYSTEM string the model receives. */
-async function systemPromptFor(category: string, v: Voices): Promise<string> {
+/** The whole path, ending at the two strings the model receives. */
+async function promptsFor(category: string, v: Voices) {
   seed(category, v);
   const rows = await queryDueRecoverySteps({} as Env, NOW);
   expect(rows).toHaveLength(1);
   const ctx = toEmailContext(rows[0]);
-  return buildPrompts(buildGenerateEmailInput("https://foxhoundapp.test/u/1", ctx)).system;
+  return buildPrompts(buildGenerateEmailInput("https://foxhoundapp.test/u/1", ctx));
 }
 
 describe("the category's own voice reaches the prompt for that category", () => {
@@ -90,10 +90,16 @@ describe("the category's own voice reaches the prompt for that category", () => 
     for (const [category, voices, expected] of cases) {
       ({ sqlite, db } = createInMemoryDb());
       harness.db = db;
-      const prompt = await systemPromptFor(category, { general: "general house voice", ...voices });
-      expect(prompt).toContain(expected);
-      expect(prompt).not.toContain("general house voice");
+      const { system } = await promptsFor(category, { general: "general house voice", ...voices });
+      expect(system).toContain(expected);
+      expect(system).not.toContain("general house voice");
     }
+  });
+
+  it("never tells the model a decline was fraud, so no customer can be told", async () => {
+    const { system, user } = await promptsFor("fraud", { general: "Warm." });
+    expect(system + user).not.toMatch(/fraud/i);
+    expect(user).toContain("never say or guess why");
   });
 });
 

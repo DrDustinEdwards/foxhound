@@ -30,8 +30,12 @@ import { runFullAudit } from "~/lib/audit/run.server";
 import { getConnectedStripe } from "~/lib/stripe/client";
 import { getSession, resolveActiveMembership } from "~/lib/auth";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
-import { AUDIT_LOOKBACK_DAYS } from "~/lib/constants";
+import {
+  DISPUTE_FEE_CAP_LABEL,
+  DISPUTE_FEE_PERCENT,
+  RECOVERY_FEE_PERCENT,
+} from "~/lib/billing/page";
+import { AUDIT_LOOKBACK_DAYS, RECOVERY_MAX_AGE_DAYS } from "~/lib/constants";
 import { AUDIT_GRANT_MINUTES } from "~/lib/marketing/audit-access";
 import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 import { findLiveAttachment } from "~/lib/stripe/connections.server";
@@ -123,11 +127,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 function WhatsNext({
   signedIn,
   notSaved,
-  heading,
+  anyFailed,
 }: {
   signedIn: boolean;
   notSaved: NotSavedReason | null;
-  heading: string;
+  anyFailed: boolean;
 }) {
   if (signedIn) {
     return (
@@ -149,14 +153,20 @@ function WhatsNext({
   // Signed out: the way on is /signup, the page's one button.
   return (
     <div className="cap-stack" data-gap="4">
-      <h2 className="fh-section fh-semibold fh-text">{heading}</h2>
+      <h2 className="fh-section fh-semibold fh-text">
+        {anyFailed ? "Start Recovering These Payments" : "Start With Foxhound"}
+      </h2>
       <p className="fh-body fh-relaxed fh-soft">
-        Foxhound is free until it recovers a payment. You pay {RECOVERY_FEE_PERCENT}% of what it
-        recovers.
+        Foxhound is free until it recovers a payment or wins a dispute. You pay{" "}
+        {RECOVERY_FEE_PERCENT}% of what it recovers, and {DISPUTE_FEE_PERCENT}% of a dispute it
+        wins, up to {DISPUTE_FEE_CAP_LABEL}.
+        {anyFailed
+          ? ` It starts on payments that failed in the last ${RECOVERY_MAX_AGE_DAYS} days.`
+          : null}
       </p>
       <div>
         <ButtonLink to="/signup" variant="primary">
-          Recover These Payments
+          {anyFailed ? "Recover These Payments" : "Create your account"}
         </ButtonLink>
       </div>
     </div>
@@ -229,11 +239,7 @@ export default function AuditResults({ loaderData }: Route.ComponentProps) {
       <WhatsNext
         signedIn={signedIn}
         notSaved={notSaved}
-        heading={
-          anyAbove(failedPaymentTotals(run))
-            ? "Start Recovering These Payments"
-            : "Start With Foxhound"
-        }
+        anyFailed={anyAbove(failedPaymentTotals(run))}
       />
     </div>
   );

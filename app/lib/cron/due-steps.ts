@@ -112,7 +112,7 @@ export async function postponeHeldSequences(env: Env, now: Date): Promise<void> 
   await buildSequenceRestart(getDb(env), heldForBillCondition(), now);
 }
 
-/** Moves each active sequence that matches and whose first pending step is late so that step falls due now, its days
+/** Moves each active sequence that matches and whose first planned step is late so that step falls due now, its days
  *  between steps unchanged. */
 export function buildSequenceRestart(db: Db, matches: SQL, now: Date) {
   // Read whole before any row is written, so every step of a sequence moves by the same amount.
@@ -124,7 +124,12 @@ export function buildSequenceRestart(db: Db, matches: SQL, now: Date) {
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
     .where(
-      and(eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE), stepPendingCondition(), matches),
+      and(
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+        stepPendingCondition(),
+        isNull(recoverySteps.paymentMethodId),
+        matches,
+      ),
     )
     .groupBy(recoverySteps.failedPaymentId)
     .as("held");
@@ -368,11 +373,12 @@ export function chooseStepsPerPayment(rows: DueStepRow[]): DueStepRow[] {
   return [...best.values()];
 }
 
-/** The joined row queryDueRecoverySteps builds, for ONE step run before its time: one a merchant chose, or a new card's charge. The caller knows it is unexecuted. */
+/** The joined row queryDueRecoverySteps builds, for ONE step run before its time: one a merchant chose, or a new card's charge. The caller knows it is unexecuted, and may narrow it. */
 export async function queryRunnableStep(
   db: Db,
   accountId: string,
   stepId: string,
+  when?: SQL,
 ): Promise<DueStepRow | null> {
   const rows = await selectStepRows(db)
     .where(
@@ -381,6 +387,7 @@ export async function queryRunnableStep(
         eq(recoverySteps.accountId, accountId),
         paymentRunnableCondition(),
         accountProcessingEligibleCondition(),
+        when,
       ),
     )
     .limit(1);

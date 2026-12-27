@@ -60,7 +60,7 @@ function ReviewBody({
     setStep("submitting");
     setError(null);
     try {
-      const done = await approveDispute(context, review.dispute.id);
+      const done = await approveDispute(context, review);
       setReview(done);
       onSubmitted(done.dispute);
     } catch (err) {

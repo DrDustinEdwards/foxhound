@@ -85,7 +85,9 @@ const declinedOn = (id: string, card: Card) => ({
   payment_method_details: { card },
 });
 
-async function seed(opts: { on?: boolean; livemode?: boolean; payment?: Payment } = {}) {
+async function seed(
+  opts: { on?: boolean; everOn?: boolean; livemode?: boolean; payment?: Payment } = {},
+) {
   const { db } = createInMemoryDb();
   stripe.db = db;
   await db.insert(schema.accounts).values({
@@ -94,7 +96,7 @@ async function seed(opts: { on?: boolean; livemode?: boolean; payment?: Payment 
     createdAt: NOW,
     liveSendsEnabled: opts.on ?? true,
     // On at some time before: a switch never yet on makes its steps wait (recovery-first-start.test.ts).
-    recoveryStartedAt: NOW,
+    recoveryStartedAt: opts.everOn === false ? null : NOW,
   });
   await db.insert(schema.stripeConnections).values({
     id: "conn_1",
@@ -425,6 +427,14 @@ describe("the recovery switch covers charges", () => {
     await send(defaultCardChanged());
     expect(await result(db)).toBe("retry_skipped_recovery_off");
     expect(await dueRetry(db)).toBe("retry_skipped_recovery_off");
+    expect(stripe.paid).toEqual([]);
+  });
+
+  it("never yet on: a new card waits for it", async () => {
+    const db = await seed({ on: false, everOn: false });
+    await send(defaultCardChanged());
+    expect(await db.$count(schema.recoverySteps)).toBe(1);
+    expect(await result(db)).toBeNull();
     expect(stripe.paid).toEqual([]);
   });
 

@@ -5,6 +5,7 @@ import { accounts, getDb } from "~/db";
 import { accountBillingEligibleCondition } from "~/db/billable";
 import { settleEmailedInvoice, writeAttempt } from "./charge-attempt";
 import { PLATFORM_CHARGES_ENABLED } from "./charges-switch";
+import { dropReversedFeeLines } from "./credit-note";
 import { decideFeeRetryAction, billingStatusForSettledStripeStatus } from "./fee-retry";
 import {
   ensurePlatformCustomer,
@@ -179,6 +180,7 @@ export async function retryInvoiceCharge(
       return { invoiceId: invoice.id, outcome: "gave_up", reason: decision.reason };
     }
 
+    await dropReversedFeeLines(env, invoice);
     const { lines, periodStart } = await loadLines(env, invoice.id);
     if (lines.length === 0 || !periodStart) {
       return { invoiceId: invoice.id, outcome: "skipped", reason: "no_line_items" };
