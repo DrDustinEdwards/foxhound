@@ -136,7 +136,7 @@ function ReviewBody({
         </Box>
       ) : null}
       <Link href={open} target="_blank" external>
-        Edit in Foxhound
+        {review.approvable ? "Edit in Foxhound" : "Open in Foxhound"}
       </Link>
     </Box>
   );

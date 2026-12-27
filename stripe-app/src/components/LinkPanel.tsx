@@ -156,18 +156,20 @@ export function LinkGate({
   if (state.status.linked) {
     return frame(
       <ApproveUrl.Provider value={link.approveUrl}>
-        {link.confirmError ? (
-          <Banner type="critical" title={refusalMessage(link.confirmError)} />
-        ) : link.confirming ? (
-          <Spinner />
-        ) : link.confirmed ? (
-          <Banner
-            type="default"
-            title="Confirmed"
-            description="An owner can now approve disputes here."
-          />
-        ) : null}
-        {linked(state.status)}
+        <Box css={{ stack: "y", rowGap: "medium" }}>
+          {link.confirmError ? (
+            <Banner type="critical" title={refusalMessage(link.confirmError)} />
+          ) : link.confirming ? (
+            <Spinner />
+          ) : link.confirmed ? (
+            <Banner
+              type="default"
+              title="Confirmed"
+              description="An owner can now approve disputes here."
+            />
+          ) : null}
+          {linked(state.status)}
+        </Box>
       </ApproveUrl.Provider>,
       state.status,
     );
