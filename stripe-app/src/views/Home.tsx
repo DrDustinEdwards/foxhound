@@ -33,7 +33,7 @@ const Home = (context: ExtensionContextValue) => (
             ? `This Stripe account is linked to the Foxhound account “${status.accountName}”.`
             : "This Stripe account is linked to your Foxhound account."}
         </Box>
-        <Summary context={context} />
+        <Summary context={context} accountId={status.accountId} />
       </Box>
     )}
   />

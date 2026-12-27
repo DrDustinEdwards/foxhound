@@ -33,15 +33,9 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
 }));
 
 const link = await import("~/lib/stripe-app/link.server");
-const {
-  CLAIM_CODE_MAX_ATTEMPTS,
-  deleteStaleClaims,
-  issueClaimCode,
-  owningCaller,
-  pendingClaim,
-  planLink,
-  requestLink,
-} = link;
+const { owningCaller, planLink, requestLink, requestOwnerClaim } = link;
+const { CLAIM_CODE_MAX_ATTEMPTS, deleteStaleClaims, issueClaimCode, pendingClaim } =
+  await import("~/lib/stripe-app/claims.server");
 const CONFIRMER = { stripeUserId: "usr_1", accountName: "Acme Co" };
 /** The app's PKCE pair, as createOAuthState makes one. */
 const VERIFIER = "v".repeat(43);
@@ -74,6 +68,17 @@ async function linkInstall(
   await requestLink(env, userId, active, install, SEALED, sessionId);
   return confirmLink(env, install, CONFIRMER);
 }
+
+/** A live session for this person; answers its id. */
+const signedIn = (userId: string) => {
+  const id = crypto.randomUUID();
+  sqlite
+    .prepare(
+      "INSERT INTO session (id, user_id, token, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)",
+    )
+    .run(id, userId, id, Date.now() + 3_600_000);
+  return id;
+};
 
 beforeEach(() => {
   let db;
@@ -432,5 +437,34 @@ describe("the Stripe user who confirmed", () => {
     expect(await owningCaller(env, "a1", { ...caller, livemode: false })).toBeNull();
     sqlite.prepare("UPDATE account_members SET role = 'member' WHERE id = 'm1'").run();
     expect(await owningCaller(env, "a1", caller)).toBeNull();
+  });
+
+  it("is recorded for an owner of a linked install, and for no one else", async () => {
+    const asks = (userId: string) =>
+      requestOwnerClaim(env, live, { userId, sessionId: signedIn(userId) });
+    // Not linked yet: there is nothing to own.
+    expect(await asks("u_owner")).toBe(false);
+    await linkInstall("u_owner", "a1", live);
+    sqlite.prepare("DELETE FROM stripe_app_users").run();
+    expect(await asks("u_member")).toBe(false);
+    expect(await asks("u_stranger")).toBe(false);
+    expect(await pendingClaim(env, live)).toBeNull();
+
+    expect(await asks("u_owner")).toBe(true);
+    expect(await confirmLink(env, live, CONFIRMER)).toEqual({ ok: true, accountId: "a1" });
+    expect(await owningCaller(env, "a1", caller)).toMatchObject({ userId: "u_owner" });
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 1 });
+  });
+
+  it("attaches nothing when the install was disconnected before the owner confirmed", async () => {
+    await linkInstall("u_owner", "a1", live);
+    await requestOwnerClaim(env, live, { userId: "u_owner", sessionId: signedIn("u_owner") });
+    sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 2000").run();
+    expect(await confirmLink(env, live, CONFIRMER)).toMatchObject({ ok: false });
+    expect(
+      sqlite
+        .prepare("SELECT count(*) AS n FROM stripe_connections WHERE disconnected_at IS NULL")
+        .get(),
+    ).toEqual({ n: 0 });
   });
 });

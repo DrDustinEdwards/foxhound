@@ -38,6 +38,7 @@ export const linked = { linked: true, livemode: true, accountName: "Acme", accou
 
 export const summary = {
   livemode: true,
+  recoveryOff: false,
   recoveredThisMonth: [
     { currency: "usd", cents: 125_000 },
     { currency: "jpy", cents: 5_000 },
@@ -146,17 +147,19 @@ type RemoteNode = {
   children?: RemoteNode[];
 };
 
-/** A SignInView's footer: the Dashboard gets it as a fragment of remote components, outside the view's tree, so it is
- *  walked here. Its text, and its first component of a type ("Banner", "Link", "Spinner"). */
-export function footer(view: ReturnType<typeof signInView>) {
+/** Components given to a view as a prop (a SignInView's footer, a Banner's actions): the Dashboard gets them as a
+ *  fragment outside the view's tree, so it is walked here. Its text, and its first component of a type ("Banner", "Link", "Spinner"). */
+export function slot(content: unknown) {
   const nodes: RemoteNode[] = [];
   const walk = (node: RemoteNode) => {
     nodes.push(node);
     node.children?.forEach(walk);
   };
-  walk(view.props.footerContent as RemoteNode);
+  walk(content as RemoteNode);
   return {
     text: nodes.map((n) => n.text ?? "").join(""),
     find: (type: string) => nodes.find((n) => n.type === type) ?? null,
   };
 }
+
+export const footer = (view: ReturnType<typeof signInView>) => slot(view.props.footerContent);

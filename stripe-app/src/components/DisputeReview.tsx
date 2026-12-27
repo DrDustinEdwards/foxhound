@@ -1,6 +1,6 @@
 import type { ExtensionContextValue } from "@stripe/ui-extension-sdk/context";
-import { Banner, Box, Button, FocusView, Inline, Link } from "@stripe/ui-extension-sdk/ui";
-import { useState } from "react";
+import { Banner, Box, Button, FocusView, Inline, Link, Spinner } from "@stripe/ui-extension-sdk/ui";
+import { useContext, useState } from "react";
 
 import {
   FOXHOUND_ORIGIN,
@@ -11,7 +11,7 @@ import {
 } from "../lib/foxhound";
 import type { PanelDispute, PanelDisputeReview } from "../../../app/lib/stripe-app/panel-types";
 import { Fetched } from "./Fetched";
-import { OWNER_ONLY, refusalMessage } from "./LinkPanel";
+import { ApproveUrl, refusalMessage } from "./LinkPanel";
 
 /** A dispute's "Review response" button, opening its saved evidence in a focused drawer where the owner approves it. */
 export function DisputeReview({
@@ -68,6 +68,7 @@ function ReviewBody({
     }
     setStep("review");
   };
+  const approveUrl = useContext(ApproveUrl);
   const open = `${FOXHOUND_ORIGIN}${review.dispute.path}`;
   return (
     <Box css={{ stack: "y", rowGap: "large" }}>
@@ -120,7 +121,19 @@ function ReviewBody({
           </Box>
         )
       ) : review.approvable ? (
-        <Box css={{ color: "secondary" }}>{OWNER_ONLY}</Box>
+        <Box css={{ stack: "y", rowGap: "small" }}>
+          <Box>
+            To approve dispute responses here, confirm once on foxhoundapp.com that you are an owner
+            of this Foxhound account. Then open this response again.
+          </Box>
+          {approveUrl ? (
+            <Button type="primary" href={approveUrl} target="_blank">
+              Confirm
+            </Button>
+          ) : (
+            <Spinner />
+          )}
+        </Box>
       ) : null}
       <Link href={open} target="_blank" external>
         Edit in Foxhound

@@ -36,7 +36,8 @@ vi.mock("~/lib/stripe-app/tokens.server", () => ({
 const { loader, action } = await import("~/routes/stripe-app/installed");
 const { appOnboardingUrl } = await import("~/lib/stripe-app/install");
 const authorize = await import("~/routes/stripe-app/authorize");
-const { pendingClaim, requestLink } = await import("~/lib/stripe-app/link.server");
+const { pendingClaim } = await import("~/lib/stripe-app/claims.server");
+const { requestLink } = await import("~/lib/stripe-app/link.server");
 const { buildConnectState, AUDIT_ACTION, CONNECT_ACTION } =
   await import("~/lib/stripe/connect-state");
 const { STRIPE_OAUTH_STATE_COOKIE } = await import("~/lib/stripe/constants");
@@ -651,6 +652,7 @@ describe("approving the link at /stripe-app/authorize", () => {
     signIn("u_owner", "a1");
     expect(view(await call("loader", ask()))).toEqual({
       ok: true,
+      linked: null,
       email: "u_owner@test.test",
       stripeAccountId: "acct_x",
       livemode: true,
@@ -658,7 +660,28 @@ describe("approving the link at /stripe-app/authorize", () => {
     signIn("u_member", "a1");
     const member = await call("loader", ask());
     expect(status(member)).toBe(404);
-    expect(view(member)).toMatchObject({ ok: false, message: expect.stringContaining("no link") });
+    expect(view(member)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("It may have expired"),
+    });
+  });
+
+  it("asks the owner of a linked account whether they are approving its disputes in Stripe", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_x', 'a1', 'acct_x', 'app', 1, 1, 1000, 1000)",
+      )
+      .run();
+    signIn("u_owner", "a1");
+    expect(view(await call("loader", ask()))).toHaveProperty("linked.name");
+    const back = new URL(where((await call("action", ask())) as Response)!);
+    expect(back.searchParams.get("code")).toBeTruthy();
+    // It carries no tokens, so it can attach nothing.
+    const token = sqlite.prepare("SELECT stripe_token FROM stripe_app_link_claims").pluck().get();
+    expect(token).toBe("");
+    signIn("u_member", "a1");
+    expect(status(await call("loader", ask()))).toBe(404);
+    expect(status(await call("action", ask()))).toBe(404);
   });
 
   it("says where Stripe returns the person, and offers Connect again when nothing is waiting", async () => {
@@ -675,7 +698,7 @@ describe("approving the link at /stripe-app/authorize", () => {
     await waiting();
     signIn("u_owner", "a1");
     expect(page(view(await call("loader", ask())))).toContain(
-      "If that is not acct_x, switch to it in Stripe and press Confirm again.",
+      "If that is not account ID acct_x, switch to it in Stripe and press Confirm again.",
     );
     signIn("u_member", "a1");
     expect(page(view(await call("loader", ask())))).toContain('href="/connect"');

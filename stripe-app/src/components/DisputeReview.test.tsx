@@ -1,8 +1,10 @@
+import { createOAuthState } from "@stripe/ui-extension-sdk/oauth";
 import { getMockContextProps, render } from "@stripe/ui-extension-sdk/testing";
-import { Banner, FocusView } from "@stripe/ui-extension-sdk/ui";
+import { Banner, FocusView, Spinner } from "@stripe/ui-extension-sdk/ui";
 
 import PaymentDetail from "../views/PaymentDetail";
 import {
+  APPROVE_URL,
   bannerWords,
   button,
   dispute,
@@ -91,7 +93,9 @@ describe("reviewing a dispute response in Stripe", () => {
       "Stripe did not accept the submission: late",
     );
     await attempt();
-    expect(bannerWords(wrapper.find(Banner))).toContain("Only the account's owner can approve");
+    expect(bannerWords(wrapper.find(Banner))).toContain(
+      "Only an owner of the Foxhound account can approve",
+    );
     await attempt();
     expect(bannerWords(wrapper.find(Banner))).toContain("Foxhound couldn't submit this response.");
     // Nothing answers at all.
@@ -99,7 +103,7 @@ describe("reviewing a dispute response in Stripe", () => {
     expect(bannerWords(wrapper.find(Banner))).toContain("Foxhound couldn't be reached");
   });
 
-  it("tells anyone but the linked owner who can approve, and offers nothing to press", async () => {
+  it("sends an owner Stripe does not know yet to confirm it on foxhoundapp.com, and offers no approval", async () => {
     const { wrapper, drawer } = await opened({
       ...review,
       narrative: "",
@@ -108,13 +112,24 @@ describe("reviewing a dispute response in Stripe", () => {
       canApprove: false,
     });
     expect(drawer()).toContainText("No written response saved yet.");
-    expect(drawer()).toContainText("Only the account's owner can approve");
+    expect(drawer()).toContainText("confirm once on foxhoundapp.com that you are an owner");
+    expect(button(wrapper, "Confirm")!.props).toMatchObject({
+      href: APPROVE_URL,
+      target: "_blank",
+    });
     expect(button(wrapper, "Approve and submit")).toBeNull();
+  });
+
+  it("holds Confirm until Stripe has made the link's PKCE pair", async () => {
+    vi.mocked(createOAuthState).mockReturnValueOnce(new Promise(() => {}));
+    const { wrapper } = await opened({ ...review, canApprove: false });
+    expect(button(wrapper, "Confirm")).toBeNull();
+    expect(wrapper.find(Spinner)).not.toBeNull();
   });
 
   it("closes when the drawer asks to", async () => {
     const { update, drawer } = await opened({ ...review, approvable: false, canApprove: false });
-    expect(drawer()).not.toContainText("Only the account's owner");
+    expect(drawer()).not.toContainText("confirm once");
     drawer().props.setShown!(false);
     await settle(update);
     expect(drawer().props.shown).toBe(false);

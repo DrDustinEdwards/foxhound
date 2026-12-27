@@ -231,7 +231,7 @@ export const stripeAppLinkClaims = sqliteTable(
     // (docs.stripe.com/stripe-apps/pkce-oauth-flow). Null until they approve.
     code: text("code"),
     codeChallenge: text("code_challenge"),
-    // Confirms tried against the code. The claim is deleted at CLAIM_CODE_MAX_ATTEMPTS (link.server.ts).
+    // Confirms tried against the code. The claim is deleted at CLAIM_CODE_MAX_ATTEMPTS (claims.server.ts).
     codeAttempts: integer("code_attempts").notNull().default(0),
     createdAt: ts("created_at").notNull(),
   },

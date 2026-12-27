@@ -39,7 +39,7 @@ import {
 } from "~/lib/stripe/deauthorize-retry.server";
 import { checkSenderDomains } from "~/lib/settings/sender-domain.server";
 import { deleteStaleHeldInstalls } from "~/lib/stripe-app/held-install.server";
-import { deleteStaleClaims } from "~/lib/stripe-app/link.server";
+import { deleteStaleClaims } from "~/lib/stripe-app/claims.server";
 import {
   describeDisputeReminderRun,
   DISPUTE_REMINDERS_CRON_NAME,

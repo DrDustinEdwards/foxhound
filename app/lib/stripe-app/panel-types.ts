@@ -15,6 +15,8 @@ export type PanelStatus =
 /** What /api/stripe-app/summary answers: the linked connection's headline figures, as the console counts them. */
 export interface PanelSummary {
   livemode: boolean;
+  /** Recovery is off with live Stripe connected: no customer is emailed and no card is retried. */
+  recoveryOff: boolean;
   recoveredThisMonth: Amount[];
   recoveryRatePct: number | null;
   atRisk: Amount[];
@@ -104,6 +106,6 @@ export interface PanelDisputeReview {
   files: string[];
   /** Whether the dispute can still be approved: not yet approved, submitted or resolved. */
   approvable: boolean;
-  /** Whether this Stripe user may approve it: the sign-in they linked as owns the account. */
+  /** Whether this Stripe user may approve it: the sign-in they confirmed as owns the account. */
   canApprove: boolean;
 }
