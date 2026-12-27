@@ -61,13 +61,21 @@ function seedMembership(opts: {
   accountId: string;
   userId: string | null;
   status?: string;
+  role?: string;
   createdAt?: number;
 }): void {
   sqlite
     .prepare(
-      "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES (?, ?, ?, 'owner', ?, ?)",
+      "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .run(opts.id, opts.accountId, opts.userId, opts.status ?? "active", opts.createdAt ?? 1_000);
+    .run(
+      opts.id,
+      opts.accountId,
+      opts.userId,
+      opts.role ?? "owner",
+      opts.status ?? "active",
+      opts.createdAt ?? 1_000,
+    );
 }
 
 function seedSession(id: string, userId: string, activeAccountId: string | null = null): void {
@@ -225,7 +233,7 @@ describe("active-account resolution", () => {
     expect(resolveActiveMembershipFrom(memberships, "acct_other")?.accountId).toBe("acct_a");
   });
 
-  it("a new sign-in starts on the account the person last linked from the Stripe app, while they belong to it", async () => {
+  it("a new sign-in starts on the account they own whose Stripe was connected last", async () => {
     seedAccount("acct_a", "Empty");
     seedAccount("acct_b", "Linked (test)");
     seedAccount("acct_c", "Older link");
@@ -238,12 +246,15 @@ describe("active-account resolution", () => {
     expect(await before(row)).toBeUndefined();
 
     const link = sqlite.prepare(
-      "INSERT INTO stripe_app_users (id, account_id, stripe_user_id, stripe_account_id, livemode, user_id, created_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
+      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at, disconnected_at) VALUES (?, ?, ?, 'app', 0, 1, ?, 1000, ?)",
     );
-    link.run("l1", "acct_c", "usr_1", "acct_s1", USER, 1_000);
-    link.run("l2", "acct_b", "usr_1", "acct_s2", USER, 2_000);
-    // Someone else's link to an account of theirs says nothing about this person.
-    link.run("l3", "acct_a", "usr_2", "acct_s3", OTHER_USER, 3_000);
+    link.run("l1", "acct_c", "acct_s1", 1_000, null);
+    link.run("l2", "acct_b", "acct_s2", 2_000, null);
+    // A disconnected one, and one on an account of somebody else's, say nothing.
+    link.run("l3", "acct_a", "acct_s3", 3_000, 4_000);
+    seedAccount("acct_d", "Not theirs");
+    seedMembership({ id: "m4", accountId: "acct_d", userId: USER, role: "member" });
+    link.run("l4", "acct_d", "acct_s4", 5_000, null);
     expect(await before(row)).toEqual({ data: { ...row, activeAccountId: "acct_b" } });
 
     // Gone from that account: the link before it.
@@ -299,7 +310,10 @@ describe("+ Add account", () => {
     get(key: unknown) {
       if (key === cloudflareContext) {
         return {
-          env: { MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding } as unknown as Env,
+          env: {
+            MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding,
+            STRIPE_APP_INSTALL_URL: "https://marketplace.stripe.com/oauth/v2/authorize",
+          } as unknown as Env,
           ctx: {} as ExecutionContext,
         };
       }
@@ -337,8 +351,10 @@ describe("+ Add account", () => {
     expect(await run("loader")).toMatchObject({ adding: true, accountName: "Acme" });
 
     const res = (await run("action", { intent: "add-account", name: "Globex" })) as Response;
-    // /connect then offers the Stripe App install for it; Connect onboarding is never started.
-    expect(res.headers.get("location")).toBe("/connect");
+    // Straight on to the Stripe App install for it; Connect onboarding is never started.
+    expect(res.headers.get("location")).toContain(
+      "https://marketplace.stripe.com/oauth/v2/authorize",
+    );
     const memberships = await listMemberships(db, USER);
     expect(memberships.map((m) => [m.accountName, m.role])).toEqual([
       ["Acme", "owner"],

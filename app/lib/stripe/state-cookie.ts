@@ -5,7 +5,7 @@ import {
   STRIPE_OAUTH_STATE_COOKIE,
   STRIPE_OAUTH_STATE_TTL_SECONDS,
 } from "~/lib/stripe/constants";
-import { hostCookie, readCookie } from "@dustinedwards/site-runtime/headers";
+import { cookiePairs, hostCookie, readCookie } from "@dustinedwards/site-runtime/headers";
 import { bare, setHostCookie } from "~/lib/http/cookies";
 import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
@@ -23,12 +23,14 @@ export function clearOAuthStateCookie(name: string = STRIPE_OAUTH_STATE_COOKIE):
   return setHostCookie(name, "", 0);
 }
 
+/** From the __Host- cookie only: a __Secure- one, which readCookie would also accept, could have been set by a sibling
+ *  subdomain, and the state is what proves this browser started the flow. */
 export function readOAuthStateCookie(
   request: Request,
   name: string = STRIPE_OAUTH_STATE_COOKIE,
 ): string | null {
-  const raw = readCookie(request, bare(name));
-  if (raw === null) return null;
+  const raw = cookiePairs(request).find(([key]) => key === name)?.[1];
+  if (!raw) return null;
   try {
     return decodeURIComponent(raw);
   } catch {

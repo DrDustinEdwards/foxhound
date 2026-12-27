@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
-import { createInMemoryDb } from "./helpers/inmemory-db";
+import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 
 // The Connect Stripe button sends an account owner to Foxhound's Stripe App install link, carrying a state that is
 // also in an HttpOnly cookie, and shows the loader's flags for the page around it.
@@ -109,7 +109,12 @@ describe("Connect Stripe", () => {
       "https://marketplace.stripe.com/oauth/v2/authorize",
     );
     const state = target.searchParams.get("state")!;
-    expect(parseConnectState(state)).toMatchObject({ action: CONNECT_ACTION, userId: "u_owner" });
+    expect(parseConnectState(state)).toMatchObject({
+      action: CONNECT_ACTION,
+      userId: "u_owner",
+      accountId: "a1",
+      fromStripe: false,
+    });
     expect(res.headers.get("set-cookie")).toContain(encodeURIComponent(state));
   });
 
@@ -203,7 +208,7 @@ async function page(query = "") {
 
 /** The install buttons' places, in the order shown; the first is the primary one. */
 const buttons = (html: string) =>
-  [...html.matchAll(/<button value="(\w+)"[^>]*name="place"/g)].map((m) => m[1]);
+  [...html.matchAll(/<button (?=[^>]*name="place")[^>]*value="(\w+)"/g)].map((m) => m[1]);
 
 describe("the connect page", () => {
   it("still offers test mode and a sandbox once the account holds a connection", async () => {
@@ -224,12 +229,10 @@ describe("the connect page", () => {
     expect(test).not.toContain("/connect?add=1");
   });
 
-  it("puts the place the visitor came for first, and says which to choose", async () => {
+  it("puts the place the visitor came for first, and the rest under it", async () => {
     signIn("u_owner");
     expect(buttons(await page())).toEqual(["live", "test", "sandbox"]);
-    const html = await page("?place=sandbox");
-    expect(buttons(html)).toEqual(["sandbox", "live", "test"]);
-    expect(html).toMatch(/Installed it in test mode or a sandbox\? Choose that one/);
+    expect(buttons(await page("?place=sandbox"))).toEqual(["sandbox", "live", "test"]);
     expect(buttons(await page("?place=elsewhere"))).toEqual(["live", "test", "sandbox"]);
   });
 
@@ -238,10 +241,42 @@ describe("the connect page", () => {
     expect(buttons(await page())).toEqual(["test", "sandbox"]);
     signIn("u_none");
     const html = await page("?place=test");
-    expect(html).toContain("Name Your Account");
     expect(buttons(html)).toEqual(["test", "sandbox"]);
     const started = (await call(action, ALL_PLACES, "", "test")) as Response;
     expect(new URL(started.headers.get("location")!).searchParams.get("mode")).toBe("test");
     expect(sqlite.prepare("SELECT count(*) AS n FROM accounts").get()).toEqual({ n: 1 });
+  });
+
+  it("makes the account from the business name and goes on to Stripe for it, in one press", async () => {
+    signIn("u_none");
+    expect(await page()).toContain("Business name");
+    const env = { ...ALL_PLACES, MONEY_WRITER: inMemoryMoneyWriter(() => sqlite).binding } as never;
+    const press = (fields: Record<string, string>, query = "") =>
+      action({
+        request: new Request(`https://foxhoundapp.test/connect${query}`, {
+          method: "POST",
+          body: new URLSearchParams({ place: "live", ...fields }),
+        }),
+        context: context(env),
+        params: {},
+      } as never);
+    expect((await press({ name: " " })) as unknown).toMatchObject({ init: { status: 400 } });
+    const res = (await press({ name: "New Co" }, "?place=live")) as Response;
+    const made = sqlite.prepare("SELECT id FROM accounts WHERE name = 'New Co'").get() as {
+      id: string;
+    };
+    expect(
+      parseConnectState(new URL(res.headers.get("location")!).searchParams.get("state")!),
+    ).toMatchObject({ userId: "u_none", accountId: made.id, fromStripe: true });
+
+    // "+ Add account": the state names the new account, not the one that was active.
+    signIn("u_owner");
+    const added = (await press({ name: "Other Co", intent: "add-account" })) as Response;
+    const other = sqlite.prepare("SELECT id FROM accounts WHERE name = 'Other Co'").get() as {
+      id: string;
+    };
+    expect(
+      parseConnectState(new URL(added.headers.get("location")!).searchParams.get("state")!),
+    ).toMatchObject({ accountId: other.id });
   });
 });

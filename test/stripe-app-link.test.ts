@@ -372,6 +372,9 @@ describe("linking", () => {
         "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c_legacy', 'a1', 'acct_legacy', 'oauth', 1, 1, 1000, 1000)",
       )
       .run();
+    // One live Stripe account at a time: the other one is disconnected first.
+    expect(await planLink(env, "u_owner", "a1", live)).toEqual({ kind: "has_stripe" });
+    sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 2000").run();
     expect(await linkInstall("u_owner", "a1", live)).toEqual({ ok: true, accountId: "a1" });
   });
 

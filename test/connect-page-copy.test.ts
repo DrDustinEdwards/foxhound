@@ -13,7 +13,7 @@ function renderConnect(page: Partial<Loader>): string {
     hasAccount: true,
     adding: false,
     accountName: "Foxhound Test Merchant (test)",
-    userName: "Reviewer",
+    email: "reviewer@example.test",
     hasConnection: false,
     isOwner: true,
     testAccount: false,
@@ -32,20 +32,38 @@ function renderConnect(page: Partial<Loader>): string {
   return renderToStaticMarkup(createElement(Stub, { initialEntries: ["/connect"] }));
 }
 
-describe("/connect: which place to choose", () => {
-  it("names the Connect Stripe button only where it is offered", () => {
-    const live = renderConnect({});
-    expect(live).toContain(">Connect Stripe<");
-    expect(live).toContain("not Connect Stripe");
+describe("/connect", () => {
+  it("offers live Stripe first with the test places as links under it, and never on a test account", () => {
+    const live = renderConnect({ accountName: "Acme" });
+    expect(live).toContain('value="live"');
+    // Someone signed in as another person, or on another account, sees it before they approve.
+    expect(live).toContain("Signed in as reviewer@example.test. Stripe connects to Acme.");
 
-    // A test account is offered test mode and a sandbox alone (the reviewer's G2 view).
     const test = renderConnect({ testAccount: true });
-    expect(test).not.toContain(">Connect Stripe<");
+    expect(test).not.toContain('value="live"');
+    expect(test).toContain("This is your test account.");
     expect(test).toContain(">Connect Stripe test mode<");
-    expect(test).not.toContain("Connect Stripe:");
-    expect(test).not.toContain("not Connect Stripe");
-    expect(test).toContain(
-      "Choose where you installed Foxhound in Stripe: test mode or a sandbox.",
-    );
+    const member = renderConnect({ isOwner: false });
+    expect(member).not.toContain('value="live"');
+    expect(member).toContain("Ask the owner to connect it.");
+  });
+
+  it("gives each refusal a page of its own with one next step", () => {
+    for (const [error, title, to] of [
+      ["denied", "Stripe Is Not Connected", "/connect"],
+      ["install_expired", "That Approval Expired", "/connect"],
+      ["stripe_account_already_connected", "That Stripe Account Is Taken", "/connect"],
+      ["owner_required", "Ask the Owner to Connect", "/console"],
+      ["test_account", "This Is a Test Account", "/console"],
+      ["has_stripe", "This Account Already Has Stripe", "/connect?add=1"],
+      ["anything_else", "Stripe Did Not Connect", "/connect"],
+      ["constructor", "Stripe Did Not Connect", "/connect"],
+    ]) {
+      const html = renderConnect({ error });
+      expect(html).toContain(title);
+      expect(html.match(/<a [^>]*href="([^"]+)"/g)).toHaveLength(1);
+      expect(html).toContain(`href="${to}"`);
+      expect(html).not.toContain("<button");
+    }
   });
 });

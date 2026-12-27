@@ -21,6 +21,10 @@ export interface ConnectState {
   /** The signed-in user who started a merchant flow; null for the anonymous
    *  audit, which has no user. */
   userId: string | null;
+  /** The Foxhound account an install was started for, so a switch of account in another tab cannot redirect it. */
+  accountId: string | null;
+  /** Started from the app in the Stripe Dashboard, so the way back there is offered. */
+  fromStripe: boolean;
 }
 
 function isConnectAction(value: unknown): value is ConnectAction {
@@ -31,9 +35,18 @@ function isConnectAction(value: unknown): value is ConnectAction {
  * A fresh state payload for one OAuth flow. The caller puts the returned string in BOTH the `state`
  * query parameter and the state cookie.
  */
-export function buildConnectState(action: ConnectAction, userId: string | null = null): string {
-  const nonce = crypto.randomUUID();
-  return JSON.stringify(userId === null ? { nonce, action } : { nonce, action, uid: userId });
+export function buildConnectState(
+  action: ConnectAction,
+  userId: string | null = null,
+  start: { accountId?: string | null; fromStripe?: boolean } = {},
+): string {
+  return JSON.stringify({
+    nonce: crypto.randomUUID(),
+    action,
+    uid: userId ?? undefined,
+    acct: start.accountId ?? undefined,
+    dash: start.fromStripe || undefined,
+  });
 }
 
 /**
@@ -50,11 +63,18 @@ export function parseConnectState(raw: string): ConnectState | null {
     return null;
   }
   if (!parsed || typeof parsed !== "object") return null;
-  const { nonce, action, uid } = parsed as { nonce?: unknown; action?: unknown; uid?: unknown };
+  const { nonce, action, uid, acct, dash } = parsed as Record<string, unknown>;
   if (typeof nonce !== "string" || nonce.length === 0) return null;
   if (!isConnectAction(action)) return null;
   if (uid !== undefined && (typeof uid !== "string" || uid.length === 0)) return null;
-  return { nonce, action, userId: uid ?? null };
+  if (acct !== undefined && (typeof acct !== "string" || acct.length === 0)) return null;
+  return {
+    nonce,
+    action,
+    userId: uid ?? null,
+    accountId: acct ?? null,
+    fromStripe: dash === true,
+  };
 }
 
 /**

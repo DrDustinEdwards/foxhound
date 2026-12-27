@@ -40,6 +40,7 @@ import {
 } from "~/lib/settings/setup-read.server";
 import type { StartCheck } from "~/lib/settings/start-check.server";
 import { startRecovery, type StartField } from "~/lib/settings/start-form.server";
+import { appOnboardingUrl } from "~/lib/stripe-app/install";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 
@@ -51,7 +52,7 @@ import type { Route } from "./+types/setup";
 export const handle = { page: "Recovery" };
 export const meta = noindexMeta("Set Up Recovery - Foxhound");
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
   if (auth.isDemo) throw redirect("/recovery/dashboard");
   const connection = await getPrimarySenderConnection(db, accountId);
@@ -72,6 +73,11 @@ export async function loader({ context }: Route.LoaderArgs) {
     next: recovery.off ? null : { ...(await nextRuns(db, accountId)), from: new Date() },
     state: !connection.livemode ? "test" : !recovery.off ? "on" : recovery.neverOn ? "new" : "off",
     historyRead: connection.historyReadAt !== null,
+    // Came from the app in the Dashboard (routes/stripe-app/installed.tsx), which shows the account linked by now.
+    stripeUrl:
+      new URL(request.url).searchParams.get("from") === "stripe"
+        ? appOnboardingUrl(connection.stripeUserId, connection.livemode)
+        : null,
     audit,
     evidenceDue,
   } as const;
@@ -183,7 +189,7 @@ function StartForm({
 }
 
 export default function Setup({ loaderData, actionData }: Route.ComponentProps) {
-  const { state, next, audit, evidenceDue, historyRead } = loaderData;
+  const { state, stripeUrl, next, audit, evidenceDue, historyRead } = loaderData;
   const { check, failed, reading, readNext } = useSetupRead(
     state === "new" || !historyRead || !audit,
   );
@@ -222,6 +228,18 @@ export default function Setup({ loaderData, actionData }: Route.ComponentProps) 
         {state === "test" ? (
           <Banner tone="neutral" title="This is a test account">
             Foxhound retries test cards here and never emails a customer.
+          </Banner>
+        ) : null}
+        {stripeUrl ? (
+          <Banner
+            tone="ok"
+            actions={
+              <ButtonLink href={stripeUrl} size="sm">
+                Return to Stripe
+              </ButtonLink>
+            }
+          >
+            Your Stripe account is connected.
           </Banner>
         ) : null}
         <WhatWeFound {...{ audit, evidenceDue, historyRead, failed, reading, readNext }} />
