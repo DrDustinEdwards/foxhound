@@ -30,7 +30,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: "Security",
     description:
-      "How Foxhound handles Stripe access, encryption, data retention, subprocessors and vulnerability reports.",
+      "How Foxhound handles Stripe access, encryption, data retention, subprocessors, and vulnerability reports.",
     path: "/security",
   });
 }

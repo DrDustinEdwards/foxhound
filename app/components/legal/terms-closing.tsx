@@ -25,10 +25,10 @@ export const TERMS_CLOSING: LegalSection[] = [
         WARRANTIES, EXPRESS OR IMPLIED, IN CONNECTION WITH THE SERVICES AND YOUR USE THEREOF,
         INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
         PARTICULAR PURPOSE, AND NON-INFRINGEMENT. WE MAKE NO WARRANTIES OR REPRESENTATIONS ABOUT THE
-        ACCURACY OR COMPLETENESS OF THE SERVICES&apos; CONTENT OR THE CONTENT OF ANY WEBSITES OR
-        MOBILE APPLICATIONS LINKED TO THE SERVICES AND WE WILL ASSUME NO LIABILITY OR RESPONSIBILITY
-        FOR ANY (1) ERRORS, MISTAKES, OR INACCURACIES OF CONTENT AND MATERIALS, (2) PERSONAL INJURY
-        OR PROPERTY DAMAGE, OF ANY NATURE WHATSOEVER, RESULTING FROM YOUR ACCESS TO AND USE OF THE
+        ACCURACY OR COMPLETENESS OF THE SERVICES’ CONTENT OR THE CONTENT OF ANY WEBSITES OR MOBILE
+        APPLICATIONS LINKED TO THE SERVICES AND WE WILL ASSUME NO LIABILITY OR RESPONSIBILITY FOR
+        ANY (1) ERRORS, MISTAKES, OR INACCURACIES OF CONTENT AND MATERIALS, (2) PERSONAL INJURY OR
+        PROPERTY DAMAGE, OF ANY NATURE WHATSOEVER, RESULTING FROM YOUR ACCESS TO AND USE OF THE
         SERVICES, (3) ANY UNAUTHORIZED ACCESS TO OR USE OF OUR SECURE SERVERS AND/OR ANY AND ALL
         PERSONAL INFORMATION AND/OR FINANCIAL INFORMATION STORED THEREIN, (4) ANY INTERRUPTION OR
         CESSATION OF TRANSMISSION TO OR FROM THE SERVICES, (5) ANY BUGS, VIRUSES, TROJAN HORSES, OR
@@ -65,12 +65,12 @@ export const TERMS_CLOSING: LegalSection[] = [
       <p>
         You agree to defend, indemnify, and hold us harmless, including our subsidiaries,
         affiliates, and all of our respective officers, agents, partners, and employees, from and
-        against any loss, damage, liability, claim, or demand, including reasonable attorneys&apos;
-        fees and expenses, made by any third party due to or arising out of: (1) use of the
-        Services; (2) breach of these Legal Terms; (3) any breach of your representations and
-        warranties set forth in these Legal Terms; (4) your violation of the rights of a third
-        party, including but not limited to intellectual property rights; or (5) any overt harmful
-        act toward any other user of the Services with whom you connected via the Services.
+        against any loss, damage, liability, claim, or demand, including reasonable attorneys’ fees
+        and expenses, made by any third party due to or arising out of: (1) use of the Services; (2)
+        breach of these Legal Terms; (3) any breach of your representations and warranties set forth
+        in these Legal Terms; (4) your violation of the rights of a third party, including but not
+        limited to intellectual property rights; or (5) any overt harmful act toward any other user
+        of the Services with whom you connected via the Services.
       </p>
     ),
   },
@@ -141,12 +141,12 @@ export const TERMS_CLOSING: LegalSection[] = [
     title: "DATA PROCESSING",
     body: (
       <p>
-        Merchants using Foxhound are the data controllers for their end-users&apos;
-        (customers&apos;) personal information. Foxhound acts solely as a data processor on behalf
-        of the merchant. Merchants are solely responsible for ensuring they have appropriate legal
-        bases and privacy notices in place for their own customers. Foxhound processes customer data
-        only as directed by the merchant and as necessary to provide the recovery, disputes,
-        intelligence, and audit services.
+        Merchants using Foxhound are the data controllers for their end-users’ (customers’) personal
+        information. Foxhound acts solely as a data processor on behalf of the merchant. Merchants
+        are solely responsible for ensuring they have appropriate legal bases and privacy notices in
+        place for their own customers. Foxhound processes customer data only as directed by the
+        merchant and as necessary to provide the recovery, disputes, intelligence, and audit
+        services.
       </p>
     ),
   },

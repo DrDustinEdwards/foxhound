@@ -27,7 +27,8 @@ import { buildExpiringCardAlerts, buildWinback } from "./recovery-winback";
 // plain insert-row arrays, no DB access, no I/O; app/lib/demo/seed.ts turns
 // these into db.insert(...) batches.
 
-const WALK_DAYS = 90;
+// A year of failures, so what the demo shows for all time is larger than what it shows for this month.
+const WALK_DAYS = 365;
 
 /**
  * The business a seed is for: its account, the merchant name its emails sign
