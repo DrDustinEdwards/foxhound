@@ -36,11 +36,15 @@ const DISPUTE_PAGE = `<title>Dispute</title><button>Capture evidence</button><sc
 
 const POLICY_PAGE = `<title>Cancellation policy</title><body style="margin:0;background:#fff">Cancel at any time.`;
 
+/** A page shows nothing until its stylesheet lands. */
+const LOADING_PAGE = `<title>Refund policy</title><link rel="stylesheet" href="/late.css"><body>Refunds in 30 days.`;
+
 const out = mkdtempSync(join(tmpdir(), "extension-"));
 /** Chrome puts off a page's picture work on a busy machine: 7 seconds were measured with eight of these runs at once. */
 const SLOWEST = { timeout: 20_000 };
 
 let server: Server;
+let sendStyles: () => void;
 let origin: string;
 let context: BrowserContext;
 let cdp: CDPSession;
@@ -48,8 +52,14 @@ let cdp: CDPSession;
 beforeAll(async () => {
   execFileSync(process.execPath, ["scripts/build-extension.mjs", "--dev", "--out", out]);
   server = createServer((request, response) => {
+    if (request.url === "/late.css") {
+      response.setHeader("content-type", "text/css");
+      sendStyles = () => response.end();
+      return;
+    }
     response.setHeader("content-type", "text/html");
-    response.end(request.url?.startsWith("/disputes/") ? DISPUTE_PAGE : POLICY_PAGE);
+    if (request.url === "/loading") response.end(LOADING_PAGE);
+    else response.end(request.url?.startsWith("/disputes/") ? DISPUTE_PAGE : POLICY_PAGE);
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   origin = `http://localhost:${(server.address() as AddressInfo).port}`;
@@ -75,8 +85,20 @@ afterAll(async () => {
   rmSync(out, { recursive: true, force: true });
 });
 
-/** Clicks the toolbar icon on `page` and waits for its picture to reach the panel. */
-async function capture(page: Page, panel: Page, shows = "What this shows") {
+/** How many pictures the extension holds. */
+const pictures = (panel: Page) =>
+  panel.evaluate(async () => {
+    const open = indexedDB.open("foxhound-evidence");
+    await new Promise((done) => (open.onsuccess = done));
+    const count = open.result.transaction("captures").objectStore("captures").count();
+    await new Promise((done) => (count.onsuccess = done));
+    open.result.close();
+    return count.result;
+  });
+
+/** Clicks the toolbar icon on `page` and waits for what the panel then shows: its picture, or `notice`. */
+async function capture(page: Page, panel: Page, shows = "What this shows", notice = false) {
+  const before = await pictures(panel);
   await page.bringToFront();
   const { targetInfos } = await cdp.send("Target.getTargets", { filter: [{ type: "tab" }] });
   const tab = targetInfos.find((t) => t.url === page.url());
@@ -84,9 +106,22 @@ async function capture(page: Page, panel: Page, shows = "What this shows") {
     "Extensions.triggerAction" as never,
     { id: EXTENSION, targetId: tab!.targetId } as never,
   );
+  // An earlier picture may show the same words, and leaving the page would stop this one.
+  if (!notice) await expect.poll(() => pictures(panel), SLOWEST).toBe(before + 1);
   await panel.getByText(shows, { exact: true }).waitFor();
+  if (notice) expect(await pictures(panel)).toBe(before);
   await panel.bringToFront();
 }
+
+/** Discards the capture, and waits until it is gone: one left behind takes the next panel. */
+async function discard(panel: Page) {
+  await panel.getByRole("button", { name: "Discard" }).click();
+  await panel.getByLabel("What this shows").waitFor({ state: "detached" });
+}
+
+/** The dispute open in the panel. */
+const chosen = (panel: Page) =>
+  panel.getByLabel("Dispute", { exact: true }).locator("option:checked").textContent();
 
 async function openPanel(): Promise<Page> {
   const panel = await context.newPage();
@@ -112,10 +147,11 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   await dispute.goto(`${origin}/disputes/d1`);
   await dispute.getByRole("button").click();
   const panel = await openPanel();
+  await expect.poll(() => chosen(panel), SLOWEST).toBe("Hannah Cole");
   // The notice about a page Chrome does not allow goes once the merchant moves on.
   const settings = await context.newPage();
   await settings.goto("chrome://version");
-  await capture(settings, panel, "Chrome does not allow a picture of this page.");
+  await capture(settings, panel, "Chrome does not allow a picture of this page.", true);
   await dispute.getByRole("button").click();
   await panel.getByRole("alert").waitFor({ state: "detached" });
   const policy = await context.newPage();
@@ -150,6 +186,46 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   expect(atob(files[0]!.base64).slice(0, 8)).toBe("%PDF-1.4");
   await panel.close();
   await dispute.close();
+}, 90_000);
+
+it("asks for another click on a page that shows nothing yet", async () => {
+  const panel = await openPanel();
+  const loading = await context.newPage();
+  await loading.goto(`${origin}/loading`, { waitUntil: "commit" });
+  await loading.getByText("Refunds in 30 days.").waitFor({ state: "attached" });
+  await capture(
+    loading,
+    panel,
+    "This page is still loading. Once you can see it, click the Foxhound icon again.",
+    true,
+  );
+  expect(await shown(panel, "What this shows")).toBe(0);
+  sendStyles();
+  await loading.waitForLoadState();
+  await capture(loading, panel);
+  await discard(panel);
+  await panel.close();
+  await loading.close();
+}, 90_000);
+
+it("tries again when the page has not reached the screen", async () => {
+  // Chrome's own refusal, which it gives now and then on a busy machine.
+  await context.serviceWorkers()[0]!.evaluate(() => {
+    const real = chrome.tabs.captureVisibleTab;
+    let refusals = 2;
+    chrome.tabs.captureVisibleTab = ((...args: Parameters<typeof real>) =>
+      refusals--
+        ? Promise.reject(new Error("Failed to capture tab: image readback failed"))
+        : ((chrome.tabs.captureVisibleTab = real), real(...args))) as typeof real;
+  });
+  const panel = await openPanel();
+  const policy = await context.newPage();
+  await policy.goto(`${origin}/cancel`);
+  await capture(policy, panel);
+  expect(await panel.getByRole("alert").count()).toBe(0);
+  await discard(panel);
+  await panel.close();
+  await policy.close();
 }, 90_000);
 
 it("opens the dispute again when its page is closed, and shows why a file was refused", async () => {
@@ -190,6 +266,7 @@ it("opens the dispute again when its page is closed, and shows why a file was re
   // A page that never answers: the merchant can take the files back.
   const silent = await context.newPage();
   await silent.goto(`${origin}/disputes/d1?silent`);
+  await expect.poll(() => shown(panel, "In Foxhound"), SLOWEST).toBe(0);
   await panel.bringToFront();
   await panel.getByRole("button", { name: "Add to dispute" }).click();
   await expect.poll(async () => (await received(silent)).length, SLOWEST).toBe(2);
@@ -268,10 +345,12 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   await panel.getByRole("button", { name: "Add a Stripe dispute" }).click();
   await panel.getByLabel("Customer or amount").fill("Ada");
   await panel.getByRole("button", { name: "Add dispute" }).click();
+  await expect.poll(() => chosen(panel), SLOWEST).toBe("Ada");
   await panel.getByRole("heading", { name: "Refund policy" }).waitFor();
 
   // With no dispute open, a page is for none until the merchant says which.
   await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Choose one" });
+  await expect.poll(() => chosen(panel), SLOWEST).toBe("Choose one");
   await capture(policy, panel, "Which dispute is this page for?");
   await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Ada" });
   await panel.getByLabel("What this shows").selectOption("customer_communication");
