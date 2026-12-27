@@ -7,7 +7,7 @@
   "permissions": [
     {
       "permission": "event_read",
-      "purpose": "Learn when the app is installed or removed, and when a payment fails, a dispute opens or a card is updated"
+      "purpose": "Learn when the app is installed or removed, and when a payment fails, a dispute opens, or a card is updated"
     },
     {
       "permission": "invoice_write",
@@ -83,7 +83,7 @@
     ],
     "content_security_policy": {
       "connect-src": ["https://foxhoundapp.com/api/stripe-app/"],
-      "purpose": "Foxhound's own backend: whether this account is linked, confirming the link, and what Foxhound knows about the account, an invoice, a customer or a payment, and submitting a dispute response the owner approved"
+      "purpose": "Foxhound's own backend: whether this account is linked, confirming the link, and what Foxhound knows about the account, an invoice, a customer, or a payment, and submitting a dispute response the owner approved"
     }
   },
   "sandbox_install_compatible": true,

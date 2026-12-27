@@ -401,6 +401,12 @@
     line-height: var(--leading-tight-5);
     letter-spacing: var(--tracking-tight);
   }
+  /* A size at which most code names fit on one line of a phone. */
+  @media (width < 40rem) {
+    .fh-post-title:has(.fh-code-name) {
+      font-size: var(--title-2);
+    }
+  }
   .fh-chrome-text {
     color: var(--chrome-text);
   }

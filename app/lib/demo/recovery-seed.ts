@@ -24,7 +24,8 @@ import { buildExpiringCardAlerts, buildWinback } from "./recovery-winback";
 
 // Pure: plain insert rows, no I/O.
 
-const WALK_DAYS = 90;
+// A year of failures, so what the demo shows for all time is larger than what it shows for this month.
+const WALK_DAYS = 365;
 
 /** `walkSalt` keeps the two businesses from failing on the same days; Teamflow's is empty so its data is stable. */
 export interface SeedBusiness {

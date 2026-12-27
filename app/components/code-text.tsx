@@ -13,16 +13,28 @@ export function CodeText({ text }: { text: string }) {
   );
 }
 
-/** The text with a place to wrap after each underscore, so a long code name breaks there on a phone. */
+/** The text with each code name kept whole: it moves to the next line, and wraps after an underscore only where a whole line is too short
+ *  for it. */
 export function BreakableCode({ text }: { text: string }) {
-  return text.split("_").map((part, i) => (
+  return text.split(" ").map((word, i) => (
     <Fragment key={i}>
-      {i > 0 ? (
-        <>
-          _<wbr />
-        </>
-      ) : null}
-      {part}
+      {i > 0 ? " " : null}
+      {word.includes("_") ? (
+        <span className="fh-code-name">
+          {word.split("_").map((part, j) => (
+            <Fragment key={j}>
+              {j > 0 ? (
+                <>
+                  _<wbr />
+                </>
+              ) : null}
+              {part}
+            </Fragment>
+          ))}
+        </span>
+      ) : (
+        word
+      )}
     </Fragment>
   ));
 }

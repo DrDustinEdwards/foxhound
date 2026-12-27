@@ -106,7 +106,7 @@ export const TERMS_USE: LegalSection[] = [
         <p>
           You are solely responsible for your Submissions and you expressly agree to reimburse us
           for any and all losses that we may suffer because of your breach of (a) this section, (b)
-          any third party&apos;s intellectual property rights, or (c) applicable law.
+          any third party’s intellectual property rights, or (c) applicable law.
         </p>
       </>
     ),
@@ -160,8 +160,8 @@ export const TERMS_USE: LegalSection[] = [
     body: (
       <p>
         You may be required to register to use the Services. You agree to keep the ways you sign in
-        (your email inbox, your passkeys, and any Google or Apple account you sign in with) secure,
-        and will be responsible for all use of your account.
+        (your email inbox, your passkeys, and any Google account you sign in with) secure, and will
+        be responsible for all use of your account.
       </p>
     ),
   },
@@ -210,14 +210,14 @@ export const TERMS_USE: LegalSection[] = [
           payments recovered by Foxhound, and {DISPUTE_FEE_PERCENT}% of disputes won by Foxhound,
           invoiced at the start of the following month. A payment counts as recovered by Foxhound
           only when a Foxhound retry, a click in a Foxhound email, or a card update through a
-          Foxhound link came before it; recoveries Stripe&apos;s own tools would have produced are
-          shown to you for free and never billed. A recovery is billed only once you have held the
-          money for {RECOVERY_MATURITY_DAYS} days. A dispute is billed only when Foxhound drafted
-          and submitted its evidence, and the fee on one dispute is capped at{" "}
-          {DISPUTE_FEE_CAP_LABEL}, converted at Stripe&apos;s rate on the day the dispute resolves.
-          Intelligence and Audit are free with no billing. You will be charged only for results that
-          became billable in the prior billing period. There is no subscription and no fixed charge:
-          a month with no billable result has no invoice.
+          Foxhound link came before it; recoveries Stripe’s own tools would have produced are shown
+          to you for free and never billed. A recovery is billed only once you have held the money
+          for {RECOVERY_MATURITY_DAYS} days. A dispute is billed only when Foxhound drafted and
+          submitted its evidence, and the fee on one dispute is capped at {DISPUTE_FEE_CAP_LABEL},
+          converted at Stripe’s rate on the day the dispute resolves. Intelligence and Audit are
+          free with no billing. You will be charged only for results that became billable in the
+          prior billing period. There is no subscription and no fixed charge: a month with no
+          billable result has no invoice.
         </p>
         <h3>Credits</h3>
         <p>
@@ -280,8 +280,8 @@ export const TERMS_USE: LegalSection[] = [
           <li>Engage in unauthorized framing of or linking to the Services.</li>
           <li>
             Upload or transmit (or attempt to upload or to transmit) viruses, Trojan horses, or
-            other material that interferes with any party&apos;s uninterrupted use and enjoyment of
-            the Services.
+            other material that interferes with any party’s uninterrupted use and enjoyment of the
+            Services.
           </li>
           <li>
             Engage in any automated use of the system, such as using scripts to send comments or
@@ -303,8 +303,7 @@ export const TERMS_USE: LegalSection[] = [
             the Services.
           </li>
           <li>
-            Copy or adapt the Services&apos; software, including its HTML, JavaScript, or other
-            code.
+            Copy or adapt the Services’ software, including its HTML, JavaScript, or other code.
           </li>
           <li>Use the Services as part of any effort to compete with us.</li>
         </ul>

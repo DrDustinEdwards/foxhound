@@ -40,7 +40,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: "Stripe Decline Code Library",
     description:
-      "Search Stripe decline codes in this library by the API name or a phrase. Underscores and hyphens both match. This is not Stripe's full list.",
+      "Search Stripe decline codes in this library by the API name or a phrase. Underscores and hyphens both match. This is not Stripe’s full list.",
     path: DECLINE_CODES_PATH,
     pageType: "CollectionPage",
   });
