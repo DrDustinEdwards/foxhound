@@ -129,5 +129,5 @@ export const RECOVERY_FAQS = [
 
 export const RECOVERY_BOTTOM_CTA = {
   title: "Start With the Payments That Already Failed",
-  sub: `Install Foxhound. It reads in your last 30 days of failed payments and disputes.`,
+  sub: `Install Foxhound. It reads your last 30 days of failed payments and disputes.`,
 };

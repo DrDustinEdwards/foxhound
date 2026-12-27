@@ -269,7 +269,7 @@ const FREE_AUDIT = "Free failed-payment audit";
 /** Every public page's last section: what to do next, then the install and the free audit. */
 export function Closing({
   title = "Start With the Payments That Already Failed",
-  text = "Install Foxhound. It reads in your last 30 days of failed payments and disputes.",
+  text = "Install Foxhound. It reads your last 30 days of failed payments and disputes.",
   lead = "install",
   actions,
 }: {
