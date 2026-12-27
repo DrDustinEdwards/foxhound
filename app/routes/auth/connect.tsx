@@ -4,8 +4,8 @@ import { TextField } from "capsomer/react/field";
 import { PermissionList } from "capsomer/react/consent";
 import type { ReactNode } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
-import { AuthLink } from "~/components/auth-link";
-import { ConnectFrame, ConnectHeading } from "~/components/connect-frame";
+import { AuthHeading, AuthLink } from "~/components/auth-link";
+import { ConnectFrame } from "~/components/connect-frame";
 import { ADD_ACCOUNT_PATH } from "~/lib/nav/paths";
 
 import "capsomer/banner.css";
@@ -212,11 +212,11 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   install_expired:
     "The Stripe install you approved waited more than 30 minutes, or was already used. Choose where you installed Foxhound below and connect again.",
   install_not_here:
-    "There's no Stripe install waiting in this browser. If you approved Foxhound in Stripe in another browser, sign in there to finish. Or connect again here: choose where you installed Foxhound below.",
+    "No Stripe install is waiting in this browser. If you approved Foxhound in Stripe in another browser, sign in there to finish. Or connect again here: choose where you installed Foxhound below.",
   token_exchange_failed:
     "Stripe could not complete the connection. Please try again, or email support@foxhoundapp.com.",
   stripe_account_already_connected:
-    "This Stripe account is already connected to a Foxhound account. If that isn't you, email support@foxhoundapp.com.",
+    "This Stripe account is already connected to a Foxhound account. If that is not you, email support@foxhoundapp.com.",
   already_connected:
     "This Stripe account is already connected to your Foxhound account. Nothing was changed.",
   owner_required: OWNER_REQUIRED_MESSAGE,
@@ -292,7 +292,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   if (!loaderData.hasAccount || loaderData.adding) {
     return (
       <ConnectFrame>
-        <ConnectHeading
+        <AuthHeading
           title={loaderData.adding ? "Add an Account" : "Name Your Account"}
           subtitle={
             loaderData.adding
@@ -343,7 +343,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   if (loaderData.hasConnection) {
     return (
       <ConnectFrame>
-        <ConnectHeading title="Stripe Connected" subtitle={loaderData.accountName ?? undefined} />
+        <AuthHeading title="Stripe Connected" subtitle={loaderData.accountName ?? undefined} />
         {refusalAlert}
         <p className="fh-auth-after fh-small">
           <AuthLink to="/console">Go to dashboard</AuthLink>
@@ -367,22 +367,22 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   );
   return (
     <ConnectFrame>
-      <ConnectHeading
+      <AuthHeading
         title="Connect Your Stripe Account"
         subtitle="Foxhound needs read/write access to retry failed invoices on your behalf. You can disconnect at any time."
       />
       {refusalAlert}
       <AccessDisclosure />
       {loaderData.places.length === 0 ? (
-        <p className="fh-center fh-small fh-quiet">
+        <p className="fh-small fh-quiet">
           The Stripe App is not configured in this environment yet.
         </p>
       ) : (
         <>
           {!loaderData.isOwner ? (
-            <p className="fh-center fh-small fh-quiet">{OWNER_REQUIRED_MESSAGE}</p>
+            <p className="fh-small fh-quiet">{OWNER_REQUIRED_MESSAGE}</p>
           ) : loaderData.testAccount && refusal !== TEST_ACCOUNT_MESSAGE ? (
-            <p className="fh-center fh-small fh-quiet">{TEST_ACCOUNT_MESSAGE}</p>
+            <p className="fh-small fh-quiet">{TEST_ACCOUNT_MESSAGE}</p>
           ) : null}
           {offered.length > 1 ? (
             <p className="fh-connect-try fh-small fh-quiet">{whichPlace(offered)}</p>

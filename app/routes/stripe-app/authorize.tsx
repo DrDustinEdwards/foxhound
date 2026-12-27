@@ -9,8 +9,8 @@ import "capsomer/panel.css";
 // Capsomer's tokens and the amber family (capbase layer), which the panel and the button read.
 import "~/site-header.css";
 
-import { AuthLink } from "~/components/auth-link";
-import { ConnectFrame, ConnectHeading } from "~/components/connect-frame";
+import { AuthHeading, AuthLink } from "~/components/auth-link";
+import { ConnectFrame } from "~/components/connect-frame";
 import { loginRedirectPath } from "~/lib/auth/next-path";
 import { getSession } from "~/lib/auth/session";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
@@ -125,7 +125,7 @@ export default function StripeAppAuthorize({ loaderData, actionData }: Route.Com
   if (!view.ok) {
     return (
       <ConnectFrame>
-        <ConnectHeading title="Can't Confirm This Link" subtitle={view.message} />
+        <AuthHeading title="Cannot Confirm This Link" subtitle={view.message} />
         {view.message === NOT_YOURS ? (
           <p className="fh-auth-after fh-small">
             <AuthLink to="/connect">Connect again</AuthLink>
@@ -136,9 +136,9 @@ export default function StripeAppAuthorize({ loaderData, actionData }: Route.Com
   }
   return (
     <ConnectFrame>
-      <ConnectHeading
+      <AuthHeading
         title="Link Foxhound to Stripe"
-        subtitle={`You're signed in as ${view.email}. Approve only if you started linking Stripe account ${view.stripeAccountId}${view.livemode ? "" : " (test data)"} to Foxhound.`}
+        subtitle={`You are signed in as ${view.email}. Approve only if you started linking Stripe account ${view.stripeAccountId}${view.livemode ? "" : " (test data)"} to Foxhound.`}
       />
       {/* A plain post to this same address, query string and all: the page needs no script. */}
       <form method="post" className="fh-connect-form">
@@ -152,7 +152,7 @@ export default function StripeAppAuthorize({ loaderData, actionData }: Route.Com
       {/* Stripe's return address for an app's OAuth names no account (docs.stripe.com/stripe-apps/pkce-oauth-flow:
           dashboard.stripe.com/[test/]apps-oauth/<app id>), so the Dashboard opens on the account it last showed. */}
       <p className="fh-auth-after fh-tiny fh-quiet">
-        Stripe returns you to the account you last used in the Dashboard. If that isn&apos;t{" "}
+        Stripe returns you to the account you last used in the Dashboard. If that is not{" "}
         {view.stripeAccountId}, switch to it in Stripe and press Confirm again.
       </p>
     </ConnectFrame>

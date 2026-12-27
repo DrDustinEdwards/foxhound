@@ -13,7 +13,8 @@ import "capsomer/panel.css";
 // Capsomer's tokens and the amber family (capbase layer), which the panel and the button read.
 import "~/site-header.css";
 
-import { ConnectFrame, ConnectHeading } from "~/components/connect-frame";
+import { AuthHeading } from "~/components/auth-link";
+import { ConnectFrame } from "~/components/connect-frame";
 import { getDb, stripeConnections } from "~/db";
 import { getSession, listMemberships, isOwner, resolveActiveMembershipFrom } from "~/lib/auth";
 import type { Membership } from "~/lib/auth/account";
@@ -235,7 +236,7 @@ export default function StripeAppInstalled({ loaderData, actionData }: Route.Com
       : "Foxhound makes a new test account for it, which sends no emails and bills nothing.";
   return (
     <ConnectFrame>
-      <ConnectHeading
+      <AuthHeading
         title="Link This Stripe Account?"
         subtitle={`You're signed in as ${view.email}. Stripe sent this browser an install of Foxhound for Stripe account ${view.stripeAccountId} (${mode}). ${joins}`}
       />

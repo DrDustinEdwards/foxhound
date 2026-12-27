@@ -3,22 +3,22 @@ import { signalPasskeys, signInWithPasskey } from "@dustinedwards/site-runtime/s
 import { mountTurnstile } from "@dustinedwards/site-runtime/turnstile";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
-import { Panel } from "capsomer/react/panel";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Form } from "react-router";
 
 import { betterAuthClient } from "~/lib/auth/client.client";
 
+import { Wordmark } from "./wordmark";
+
 import "capsomer/banner.css";
 import "capsomer/button.css";
 import "capsomer/field.css";
-import "capsomer/panel.css";
 import "~/site-header.css";
 import "~/auth.css";
 
 // The ways in are the family's one sign-in (site-runtime ./sign-in): a passkey first, Google and Apple, and an emailed link with Turnstile on it. No passwords.
 
-/** The frame: Capsomer's panel with no title, so it draws no h2 header band, because these pages' one heading is their h1. */
+/** The frame: one plain column with the wordmark, linking home, over it. These pages have no site header. */
 export function AuthCard({ children }: { children: ReactNode }) {
   return (
     <div className="fh-auth-screen">
@@ -28,24 +28,14 @@ export function AuthCard({ children }: { children: ReactNode }) {
         data-family="amber"
         data-auth-card=""
       >
-        <Panel className="fh-auth-panel">
-          <div className="fh-auth-inset">{children}</div>
-        </Panel>
+        <a href="/" aria-label="Foxhound home" className="fh-auth-home">
+          <span aria-hidden>
+            <Wordmark />
+          </span>
+        </a>
+        {children}
       </div>
     </div>
-  );
-}
-
-export function AuthHeading({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
-  return (
-    <>
-      <h1
-        className={`${subtitle ? "fh-auth-title-sub" : "fh-auth-title"} fh-subsection fh-semibold fh-text`}
-      >
-        {title}
-      </h1>
-      {subtitle ? <p className="fh-auth-lede fh-copy fh-quiet">{subtitle}</p> : null}
-    </>
   );
 }
 

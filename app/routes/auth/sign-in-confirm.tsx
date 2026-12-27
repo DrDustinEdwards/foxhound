@@ -6,8 +6,8 @@ import {
 import { Alert } from "capsomer/react/banner";
 import { data } from "react-router";
 
-import { AuthCard, AuthFootnote, AuthHeading, ConfirmForm } from "~/components/auth-card";
-import { AuthLink } from "~/components/auth-link";
+import { AuthCard, AuthFootnote, ConfirmForm } from "~/components/auth-card";
+import { AuthHeading, AuthLink } from "~/components/auth-link";
 import { getBetterAuth } from "~/lib/auth";
 import { getSession } from "~/lib/auth/session";
 import { DEFAULT_NEXT_PATH } from "~/lib/auth/next-path";
@@ -79,7 +79,7 @@ export default function SignInConfirm({ loaderData, actionData }: Route.Componen
 
   return (
     <AuthCard>
-      <AuthHeading title="Sign in to Foxhound" />
+      <AuthHeading title="Sign In to Foxhound" />
       <ConfirmForm limited={Boolean(actionData?.limited)} label="Sign in" />
     </AuthCard>
   );

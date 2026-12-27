@@ -4,13 +4,12 @@ import { redirect, useNavigation } from "react-router";
 import {
   AuthCard,
   AuthFootnote,
-  AuthHeading,
   SIGN_IN_CODE_QUERY,
   SignInLinkForm,
   SignInLinkSent,
   SocialContinue,
 } from "~/components/auth-card";
-import { AuthLink } from "~/components/auth-link";
+import { AuthHeading, AuthLink } from "~/components/auth-link";
 import {
   checkAuthLimit,
   limitedData,
@@ -73,7 +72,7 @@ export default function Signup({ loaderData, actionData }: Route.ComponentProps)
         subtitle={
           loaderData.next === HELD_INSTALL_PATH
             ? HELD_INSTALL_NOTE
-            : `Next you connect Stripe. You pay ${RECOVERY_FEE_PERCENT}% of what we recover, nothing until then.`
+            : `You connect Stripe next. You pay ${RECOVERY_FEE_PERCENT}% of what Foxhound recovers.`
         }
       />
 

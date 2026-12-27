@@ -2,7 +2,8 @@ import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { Button } from "capsomer/react/button";
 import { data, Form, redirect, useNavigation } from "react-router";
 
-import { AuthCard, AuthHeading } from "~/components/auth-card";
+import { AuthHeading } from "~/components/auth-link";
+import { ConnectFrame } from "~/components/connect-frame";
 import { getDb } from "~/db";
 import { acceptInvite, getInviteByToken, getSession, setSessionActiveAccount } from "~/lib/auth";
 import type { Db } from "~/db";
@@ -95,31 +96,24 @@ export default function Invite({ loaderData, actionData }: Route.ComponentProps)
   const error = actionData?.error ?? loaderData.error;
 
   return (
-    <AuthCard>
-      <div className="fh-center">
-        {error ? (
-          <div role="alert">
-            <h1 className="fh-mb-3 fh-subsection fh-semibold fh-text">Invite Invalid</h1>
-            <p className="fh-copy fh-quiet">{error}</p>
-          </div>
-        ) : (
-          <>
-            <AuthHeading
-              title="You've Been Invited"
-              subtitle={
-                <>
-                  Join <strong className="fh-text">{loaderData.accountName ?? "a team"}</strong>
-                </>
-              }
-            />
-            <Form method="post" className="fh-invite-actions">
-              <Button type="submit" variant="primary" size="lg" pending={busy}>
-                {busy ? "Accepting..." : "Accept invite"}
-              </Button>
-            </Form>
-          </>
-        )}
-      </div>
-    </AuthCard>
+    <ConnectFrame>
+      {error ? (
+        <div role="alert">
+          <AuthHeading title="Invite Invalid" subtitle={error} />
+        </div>
+      ) : (
+        <>
+          <AuthHeading
+            title={`Join ${loaderData.accountName ?? "the Team"}`}
+            subtitle="You were invited to this Foxhound account."
+          />
+          <Form method="post" className="fh-auth-form">
+            <Button type="submit" variant="primary" size="lg" pending={busy}>
+              {busy ? "Accepting..." : "Accept invite"}
+            </Button>
+          </Form>
+        </>
+      )}
+    </ConnectFrame>
   );
 }
