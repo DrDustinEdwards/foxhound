@@ -73,7 +73,10 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
 
   // As listCustomerDirectory orders it; the sort is stable, so ties keep the seed's order.
   const directory = scored
-    .filter((c): c is typeof c & { healthScore: number } => c.healthScore !== null)
+    // Customers who pay today, as the churn view and the narrative count them: a canceled customer has no MRR left to lose.
+    .filter(
+      (c): c is typeof c & { healthScore: number } => c.healthScore !== null && c.mrrCents > 0,
+    )
     .sort((a, b) => a.healthScore - b.healthScore);
   const rows = directory.slice(0, PREVIEW_CUSTOMER_ROWS).map((c): PreviewCustomerRow => {
     const pill = planTierPill(c.tier);
@@ -84,16 +87,13 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
       planTone: pill.tone ?? null,
       healthScore: c.healthScore,
       band: healthScoreBand(c.healthScore),
-      mrr: c.mrrCents > 0 ? formatMoney(c.mrrCents, c.currency) : "-",
+      mrr: formatMoney(c.mrrCents, c.currency),
     };
   });
 
   const bands = BAND_ORDER.map((band): PreviewBand => {
-    // Paying customers only, as the churn view counts.
-    const members = directory.filter(
-      (c) => c.mrrCents > 0 && healthScoreBand(c.healthScore) === band,
-    );
-    // The demo bills in one currency.
+    const members = directory.filter((c) => healthScoreBand(c.healthScore) === band);
+    // The demo bills in one currency; a second would be a seed change.
     const [total] = groupSumByCurrency(
       members.map((c) => ({ currency: c.currency, cents: c.mrrCents })),
     );

@@ -7,12 +7,10 @@ import {
 } from "~/lib/intelligence/risk";
 import { countWord } from "~/lib/marketing/decline-categories";
 import { INTELLIGENCE_FREE_SENTENCE } from "~/lib/marketing/pricing-copy";
-import { INTELLIGENCE_WINBACK_SENTENCE } from "~/lib/marketing/winback-copy";
 import { listText } from "capsomer/behavior/hooks";
 
 // /product/intelligence copy. Facts are read from the engine, never typed, and no line may claim more than it does:
-// four recommended actions from rules, none changing a sequence's timing; data is daily; no failed-payment retry,
-// email or dispute triage is affected, though the first win-back email is delayed (winback-copy.ts); the narrative
+// four recommended actions from rules; data is daily; no retry, email or dispute triage is affected; the narrative
 // is a template with no model call, so no line says AI.
 
 const customerCap = formatCount(INTELLIGENCE_MAX_CUSTOMERS_SCANNED);
@@ -49,7 +47,7 @@ export const INTELLIGENCE_STEPS = [
   {
     title: "Intelligence Scores Every Customer Nightly",
     // A sync reads up to the customer cap; the narrative assesses the top N most at risk.
-    body: `${signalCount} signals combine into a health score from 0 to 100: ${signalList}. Every customer Foxhound reads from Stripe gets one, up to ${customerCap} per account. Each night Foxhound writes a plain-English assessment for the ${INTELLIGENCE_NARRATIVE_TOP_N} customers most at risk.`,
+    body: `Every customer Foxhound reads from Stripe gets a score, up to ${customerCap} per account. Each night Foxhound writes a plain-English assessment for the ${INTELLIGENCE_NARRATIVE_TOP_N} customers most at risk.`,
   },
   {
     // The two that ask for you are the Recommendations page's sections.
@@ -62,20 +60,19 @@ export const INTELLIGENCE_STEPS = [
   },
 ];
 
-/** Takes the preview's active-customer figure. */
-export function intelligenceBlocks(activeCustomers: string) {
-  return {
-    dashboard: {
-      title: "MRR Trends and Plan Breakdown",
-      // The narrative is on the dashboard, not the weekly digest; merchants' plan names are their own, so none is named.
-      body: `MRR is tracked across ${activeCustomers} active customers and broken down by plan. A monthly narrative on the dashboard says what happened and what to watch. The change in MRR since yesterday shows on every load.`,
-    },
-    score: {
-      title: "Customer Health Scores",
-      body: `The health score comes from ${signalCount.toLowerCase()} signals: ${signalList}. Every signal that moved the score is shown with its points. Customers are sorted with the lowest score first.`,
-    },
-  };
-}
+export const INTELLIGENCE_BLOCKS = {
+  dashboard: {
+    title: "MRR Trends and Plan Breakdown",
+    // The narrative is on the dashboard, not the weekly digest.
+    body: "A monthly narrative on the dashboard says what happened and what to watch.",
+  },
+  score: {
+    // The score ranks; the recommended action comes from the recommend.ts rules, not from the score.
+    title: "Customer Health Scores",
+    // On the customer page each signal that moved the score is listed with its points (customer.tsx).
+    body: "Every signal that moved the score is shown with its points. Customers are sorted with the lowest score first.",
+  },
+};
 
 export const INTELLIGENCE_PRICING = {
   price: "Free",
@@ -98,7 +95,7 @@ export const INTELLIGENCE_FAQS = [
   {
     question: "How Is At-Risk MRR Shown?",
     answer:
-      "The Churn page splits your MRR across three health bands. High-risk customers are sorted by MRR with the largest first.",
+      "The Churn page splits your MRR across three health bands. At-risk customers are sorted by MRR with the largest first.",
   },
   {
     question: "How Is the Health Score Calculated?",
@@ -106,8 +103,10 @@ export const INTELLIGENCE_FAQS = [
   },
   {
     question: "Does Intelligence Affect My Recovery Sequences?",
-    // Win-back step 1 is delayed for customers not flagged winback_priority (resolveWinbackStep1Offset), so say so.
-    answer: `Not for failed payments. Retries and recovery emails follow the decline category alone. Intelligence scores no dispute. One timing does change. ${INTELLIGENCE_WINBACK_SENTENCE}`,
+    // RECOVERY_SCHEDULES are keyed on decline category alone. The win-back gate (resolveWinbackStep1Offset) would move step 1 only
+    // for a customer flagged winback_priority, and nothing writes that flag.
+    answer:
+      "No. Retries and recovery emails follow the decline category alone. Intelligence scores no dispute.",
   },
   {
     question: "What Is the Difference Between Intelligence and the Free Audit?",
@@ -118,5 +117,4 @@ export const INTELLIGENCE_FAQS = [
 
 export const INTELLIGENCE_BOTTOM_CTA = {
   title: "Find At-Risk Customers Before They Cancel",
-  sub: "Intelligence is free on every Foxhound account.",
 };

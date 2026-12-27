@@ -15,6 +15,7 @@ import {
   EXPIRING_CARD_DAYS_AHEAD,
   RECOVERY_SWITCH_LABEL,
   WINBACK_TOGGLE_LABEL,
+  WINBACK_UNFLAGGED_STEP1_HOURS,
   EXPIRING_CARD_TOGGLE_LABEL,
   ONE_TIME_EMAILS_TOGGLE_LABEL,
   INVOICE_DAYS_UNTIL_DUE,
@@ -22,7 +23,6 @@ import {
 } from "~/lib/constants";
 import { AUDIT_ACCESS_ASK, AUDIT_ACCESS_PROMISE } from "~/lib/marketing/audit-access";
 import { WINBACK_METADATA_KEY } from "~/lib/recovery/winback-metadata";
-import { INTELLIGENCE_WINBACK_SENTENCE } from "~/lib/marketing/winback-copy";
 import type { DocGuide } from "~/lib/marketing/docs-content";
 
 /** Stripe's own switch, under Email notifications and customer management. */
@@ -39,7 +39,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Getting Started",
       body: [
         { kind: "h3", text: "How Foxhound Works" },
-        "Foxhound watches your connected Stripe account for failed payments. Stripe sends a webhook within seconds of a failure. Foxhound reads the decline code and sorts the failure into a category. It then opens a recovery sequence. You do nothing.",
+        "Foxhound watches your connected Stripe account for failed payments. Stripe sends a webhook within seconds of a failure. Foxhound reads the decline code and sorts the failure into a category. It then opens a recovery sequence.",
         {
           kind: "p",
           body: [
@@ -48,8 +48,8 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
             " explains the other three.",
           ],
         },
-        "A sequence starts with a retry where the decline can be retried. The customer sees no email before it. AI-written emails and any further retries follow over up to thirty days. The timing fits what went wrong. The remaining steps are canceled when the payment comes back. A payment that does not come back by the end of the sequence is marked failed unrecovered. Foxhound tells you.",
-        "Foxhound works every failed payment automatically. You can step in on any payment from its page.",
+        "A sequence starts with a retry where the decline can be retried. The customer sees no email before it. AI-written emails and any further retries follow over up to thirty days. The remaining steps are canceled when the payment comes back. A payment that does not come back by the end of the sequence is marked failed unrecovered. Foxhound tells you.",
+        "You can step in on any payment from its page.",
         {
           kind: "note",
           body: "Foxhound starts after Stripe Smart Retries have finished. It does not interfere with Stripe recovery. A payment that Stripe brings back is recorded and never billed.",
@@ -90,7 +90,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "h3", text: "Sender Name" },
         "Settings and Email holds the sender name. Your customers see it in the From line of every recovery email. Recovery email goes out under your account name until you set it. Send test email delivers a sample to your own address through the real sending path. The From line you see is the one your customers get.",
         { kind: "h3", text: "Reply-To Email" },
-        "This is also in Settings and Email. Set the address your customers reach when they reply to a recovery email. Use an inbox that someone reads. A customer who replies is often trying to fix a payment. Replies go to the address in the From line until you set one.",
+        "This is also in Settings and Email. Set the address your customers reach when they reply to a recovery email. Replies go to the address in the From line until you set one.",
         { kind: "h3", text: "Update Payment Page" },
         "This is also in Settings and Email. It is optional. Set the https address of your own page for changing a card. Emails about a failed subscription payment or an expiring card then link to your page. Clicks are still counted. Foxhound charges the new card for the failed payment once it is saved in Stripe as the default for the customer or the subscription. Emails about one-time payments and invoices paid by hand still link to the page for that payment.",
         { kind: "h3", text: "Brand Voice" },
@@ -152,7 +152,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         "This alert is never billed. It prevents a failure. No payment is recovered and no fee applies.",
         `Stripe can send its own expiring-card email too. A customer may get both. To turn off the Foxhound email, switch off "${EXPIRING_CARD_TOGGLE_LABEL}" in Settings and Email. To turn off the Stripe email, switch off "${STRIPE_EXPIRING_CARD_SETTING}" in your Stripe Dashboard. The Foxhound email is on unless you turn it off.`,
         { kind: "h3", text: "Win-Back Sequences" },
-        `Foxhound starts a win-back sequence when a customer chooses to cancel a subscription. The sequence is three emails. The first goes out an hour after the cancellation. The second goes out at four days. The last goes out at fourteen days. ${INTELLIGENCE_WINBACK_SENTENCE} Each email is written in your brand voice for its step. The first is warmer and the last is lighter. Each links to a page where that customer can restart the same plan through Stripe.`,
+        `Foxhound starts a win-back sequence when a customer chooses to cancel a subscription. The sequence is three emails. The first goes out ${WINBACK_UNFLAGGED_STEP1_HOURS} hours after the cancellation. The second goes out at four days. The last goes out at fourteen days. Each email is written in your brand voice for its step. The first is warmer and the last is lighter. Each links to a page where that customer can restart the same plan through Stripe.`,
         "Win-back never offers something you may not deliver. It starts only when the Stripe record shows the customer chose to leave. That means the customer gave a cancellation reason or the subscription was left to run to the end of its period. It does not start when the subscription was ended at once with no reason from the customer. Your own system or someone in the Dashboard can end one that way. It does not start when the subscription was set to end from the start or on a fixed date. It does not start when the subscription ended over a failed payment or a dispute. It does not start when the price or product is archived. It does not start when the price was created for that one purchase. Foxhound checks again before each email and when the customer presses the button. It also stops if the last payment was refunded or the customer already has the plan again.",
         `To keep win-back away from one plan or one subscription, add the metadata ${WINBACK_METADATA_KEY} with the value off to the product, price, or subscription in Stripe. The new subscription carries the metadata and description of the old one. Your own system can tell what it is for.`,
         "It also does not start when a failed payment for that customer was resolved in the seven days before the cancellation. It stops as soon as the customer comes back.",
@@ -185,7 +185,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           body: [
             "The audit at ",
             { link: "/audit", to: "/audit" },
-            ` needs no Foxhound account. It connects to Stripe and reads the last ${AUDIT_LOOKBACK_DAYS} days. It shows what is failing and which cards are about to expire. It shows where your disputes and recurring revenue stand. It writes nothing back to Stripe.`,
+            ` needs no Foxhound account. It connects to Stripe and reads the last ${AUDIT_LOOKBACK_DAYS} days. It shows what is failing and which cards are about to expire. It shows where your disputes and recurring revenue stand.`,
           ],
         },
         `The audit uses its own connection. Your Foxhound Stripe connection is separate. ${AUDIT_ACCESS_ASK} ${AUDIT_ACCESS_PROMISE} You can share the link with colleagues. You can also use it to see what Foxhound would work on before you connect.`,
@@ -194,7 +194,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: "Settings Reference",
       body: [
-        "Settings has nine pages: Stripe connections, Email, Brand voice, Disputes, Audit, Notifications and alerts, Team, API keys, and My account. The menu down the side lists them.",
+        "Settings has nine pages: Stripe connections, Email, Brand voice, Disputes, Audit, Notifications and alerts, Team, API keys, and My account.",
         { kind: "h3", text: "Email Settings" },
         "Found in Settings and Email.",
         {
@@ -241,13 +241,13 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
           body: "Every account sends from the verified Foxhound address. It is not a setting.",
         },
         { kind: "h3", text: "Brand Voice" },
-        'An email uses the voice set for its decline category. It uses the main voice when the category has none. It uses the Foxhound default when neither is set. The page holds a voice for each category: soft declines, expired cards, network declines, and fraud or hard declines. A category left on "Same as main voice" falls back to the main one.',
+        "An email uses the voice set for its decline category. It uses the main voice when the category has none. It uses the Foxhound default when neither is set. The page holds a voice for each category: soft declines, expired cards, network declines, and fraud or hard declines.",
         {
           kind: "tip",
           body: "A fraud-flagged decline often reads better in a softer voice than an expired card does. The category fields let you set that.",
         },
         { kind: "h3", text: "Merchant Context" },
-        "The industry, customer type, and monthly revenue you enter under Settings and My account go to the AI with every recovery email. A message written for a B2B SaaS account reads differently from one written for a consumer store. The email leaves that context out when the fields are blank.",
+        "The industry, customer type, and monthly revenue you enter under Settings and My account go to the AI with every recovery email. The email leaves that context out when the fields are blank.",
         {
           kind: "table",
           label: "Merchant context fields",

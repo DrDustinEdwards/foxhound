@@ -4,9 +4,6 @@
     overflow: hidden;
   }
   .fh-auditprev-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     border-bottom: var(--line-w) solid var(--line);
     background-color: var(--raised);
     padding: var(--space-4) var(--space-5-5);
@@ -23,6 +20,10 @@
     flex-direction: column;
     gap: var(--space-5-5);
     padding: var(--space-5-5);
+  }
+  /* A chart drawn as a picture of the app has no controls. Important, because Enarratio's own stylesheet is outside the layers. */
+  .fh-intelprev-col .enarratio-controls {
+    display: none !important;
   }
   .fh-dispprev-block,
   .fh-intelprev-block {

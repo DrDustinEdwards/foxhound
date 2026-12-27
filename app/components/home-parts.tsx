@@ -37,8 +37,8 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     // Not "timed to card network retry windows": the engine times its steps by decline category.
     body: (
       <>
-        It retries the card and emails the customer. The{" "}
-        <Link to="/product/recovery">sequence</Link> depends on why the payment failed.
+        Each type of decline has its own <Link to="/product/recovery">sequence</Link>. It stops when
+        the payment goes through.
       </>
     ),
   },
@@ -46,8 +46,7 @@ export const HOW_IT_WORKS: { title: string; body: React.ReactNode }[] = [
     title: `You Pay ${RECOVERY_FEE} of What Comes Back`,
     body: (
       <>
-        Foxhound bills once a month. A payment that never comes back{" "}
-        <Link to="/pricing">costs nothing</Link>.
+        Foxhound bills <Link to="/pricing">once a month</Link>.
       </>
     ),
   },
@@ -110,6 +109,7 @@ export function StripePanel({
   children,
 }: {
   title?: string;
+  /** Empty draws none. */
   caption: string;
   /** Drawn under the panel's box, above its caption. */
   below?: React.ReactNode;
@@ -125,7 +125,7 @@ export function StripePanel({
         <div className="fh-home-panel-body">{children}</div>
       </div>
       {below}
-      <figcaption className="fh-caption fh-quiet">{caption}</figcaption>
+      {caption ? <figcaption className="fh-caption fh-quiet">{caption}</figcaption> : null}
     </figure>
   );
 }
@@ -148,17 +148,7 @@ function PanelLine({ status, where }: { status: string; where: string }) {
   );
 }
 
-/** One of the product's own screens as a picture, captioned as sample data like the app's panels. */
-export function SamplePicture({ children }: { children: React.ReactNode }) {
-  return (
-    <figure className="fh-sample">
-      {children}
-      <figcaption className="fh-caption fh-quiet">Sample data</figcaption>
-    </figure>
-  );
-}
-
-export function InvoicePanel({ caption = "On an invoice with a failed payment" }) {
+export function InvoicePanel({ caption = "On an invoice" }) {
   return (
     <StripePanel title="Foxhound Recovery" caption={caption}>
       <PanelLine status="Dec 12, 2026: Active" where="2 steps of 8 sent; next on Dec 14, 2026" />
@@ -197,8 +187,7 @@ export function HomeInsideStripe() {
   return (
     <section className="fh-mk-band-short">
       <div className="fh-mk-wrap">
-        <h2 className={`fh-mb-3 ${H2}`}>Inside Your Stripe Dashboard</h2>
-        <p className="fh-mb-7 fh-copy fh-soft">Sample data</p>
+        <h2 className={`fh-mb-7 ${H2}`}>Inside Your Stripe Dashboard</h2>
         <div className="fh-home-panels">
           <StripePanel title="Foxhound Failed Payments" caption="On the customer page">
             <PanelLine
@@ -263,7 +252,7 @@ const FREE_AUDIT = "Free failed-payment audit";
 /** Every public page's last section: what to do next, then the install and the free audit. */
 export function Closing({
   title = "Start With the Payments That Already Failed",
-  text = "Install Foxhound. It reads your last 30 days of failed payments and disputes.",
+  text = "Foxhound reads your last 30 days of failed payments and disputes.",
   lead = "install",
   actions,
 }: {
@@ -300,7 +289,7 @@ export function Closing({
       <div className="fh-mk-wrap fh-close-row">
         <div>
           <h2 className={`fh-mb-3 ${H2}`}>{title}</h2>
-          <p className="fh-copy fh-soft">{text}</p>
+          {text ? <p className="fh-copy fh-soft">{text}</p> : null}
         </div>
         <div className="fh-close-actions" data-density="comfortable">
           {actions ?? (lead === "install" ? [install, audit] : [audit, install])}

@@ -49,11 +49,13 @@ function checkRow(check: DescriptorCheck): HTMLLIElement {
   const label = document.createElement("div");
   label.className = "fh-small fh-medium fh-text";
   label.textContent = check.label;
-  const detail = document.createElement("div");
-  detail.className = "fh-small fh-soft";
-  detail.textContent = check.detail;
   body.insertAdjacentElement("beforeend", label);
-  body.insertAdjacentElement("beforeend", detail);
+  if (check.detail) {
+    const detail = document.createElement("div");
+    detail.className = "fh-small fh-soft";
+    detail.textContent = check.detail;
+    body.insertAdjacentElement("beforeend", detail);
+  }
   li.insertAdjacentElement("beforeend", status);
   li.insertAdjacentElement("beforeend", body);
   return li;

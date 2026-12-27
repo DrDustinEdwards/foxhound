@@ -18,8 +18,8 @@ import "capsomer/status.css";
 // under 30rem so a phone keeps 12px text.
 
 const BAND_LABEL: Record<HealthScoreBand, string> = {
-  at_risk: "High risk",
-  watch: "Medium",
+  at_risk: "At risk",
+  watch: "Watch",
   healthy: "Healthy",
 };
 
@@ -35,7 +35,9 @@ function planFrame(draw: (width: number) => string): string {
   const narrow = draw(NARROW_WIDTH);
   const start = narrow.indexOf('<div class="enarratio-frame');
   const end = narrow.indexOf("</svg></div>", start) + "</svg></div>".length;
-  return frameHtml(draw(480), {
+  // The highest and lowest value line is for screen readers only.
+  const wide = draw(480).replace('"enarratio-summary"', '"enarratio-visually-hidden"');
+  return frameHtml(wide, {
     gridlines: "none",
     ...(start >= 0 && end > start ? { redraw: { narrow: narrow.slice(start, end) } } : {}),
   });
@@ -44,13 +46,8 @@ function planFrame(draw: (width: number) => string): string {
 export function DashboardPreview({ preview }: { preview: IntelligencePreview }) {
   const { dashboard } = preview;
   const draw = (width: number) =>
-    drawPlans(
-      dashboard.plans,
-      dashboard.currency,
-      width,
-      {},
-      { name: "Foxhound demo account (sample data)" },
-    );
+    // No source line: the page says the figures are a sample account's.
+    drawPlans(dashboard.plans, dashboard.currency, width, {}, null);
   const chart = dashboard.plans.length > 0 ? planFrame(draw) : "";
   return (
     <div className="fh-intelprev-col">
@@ -133,9 +130,15 @@ export function CustomerTablePreview({ preview }: { preview: IntelligencePreview
   );
 }
 
-export function ChurnBandsPreview({ preview }: { preview: IntelligencePreview }) {
+export function ChurnBandsPreview({
+  preview,
+  caption = "Sample data",
+}: {
+  preview: IntelligencePreview;
+  caption?: string;
+}) {
   return (
-    <StripePanel title="Foxhound Intelligence" caption="Sample data">
+    <StripePanel title="Foxhound Intelligence" caption={caption}>
       <ul className="fh-intelprev-bands" aria-label="Customers and MRR by health band">
         {preview.bands.map((b) => (
           <li key={b.band}>

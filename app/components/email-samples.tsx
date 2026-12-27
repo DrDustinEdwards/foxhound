@@ -10,7 +10,6 @@ import {
   isEmailCategory,
   type MarketingEmailCategory,
   SAMPLE_COMPANY,
-  SAMPLE_CUSTOMER,
   SAMPLE_PRICE,
   type SampleMail,
   WRITING_NOTE,
@@ -66,7 +65,7 @@ export function EmailSamples({ botCheckKey }: { botCheckKey: string | null }) {
     >
       <form onSubmit={(e) => e.preventDefault()}>
         <Segmented
-          legend={<span className="fh-label">Why the payment failed</span>}
+          legend={<span className="cap-sr-only">Why the payment failed</span>}
           name="decline-type"
           layout="cards"
           value={type}
@@ -112,7 +111,6 @@ export function EmailSamples({ botCheckKey }: { botCheckKey: string | null }) {
             <p className="fh-small fh-semibold fh-text" data-mail="from">
               {mail.company} Billing
             </p>
-            <p className="fh-caption fh-soft">to {SAMPLE_CUSTOMER}</p>
           </div>
         </header>
         <h3 className="fh-body fh-semibold fh-text" data-mail="subject">

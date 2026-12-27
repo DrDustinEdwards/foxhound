@@ -145,12 +145,13 @@ export function drawPlans(
   currency: string,
   width: number,
   fit: ChartFit = {},
-  source: { name: string } = { name: "Stripe subscriptions" },
+  /** Null draws no source line. */
+  source: { name: string } | null = { name: "Stripe subscriptions" },
 ): string {
   const yLabel = `MRR (${unit(currency)})`;
   return barChart({
     title: "MRR by Plan",
-    source,
+    ...(source ? { source } : {}),
     data: rows.map((r) => ({ Plan: r.plan, mrr: whole(r.mrrCents, currency) })),
     x: "Plan",
     y: "mrr",
@@ -168,10 +169,10 @@ export function drawPlans(
   });
 }
 
-const HEALTH_SERIES = ["High risk", "Medium risk", "Healthy"] as const;
+const HEALTH_SERIES = ["At risk", "Watch", "Healthy"] as const;
 const HEALTH_COLORS: Record<(typeof HEALTH_SERIES)[number], string> = {
-  "High risk": "var(--red)",
-  "Medium risk": "var(--warn)",
+  "At risk": "var(--red)",
+  Watch: "var(--warn)",
   Healthy: "var(--green)",
 };
 
@@ -182,8 +183,8 @@ export function drawHealth(days: readonly HealthDay[], width: number, fit: Chart
     title: "Customer Health Distribution",
     source: { name: "Stripe subscriptions" },
     data: days.flatMap((d) => [
-      { Day: label(d), band: "High risk", count: d.atRisk },
-      { Day: label(d), band: "Medium risk", count: d.watch },
+      { Day: label(d), band: "At risk", count: d.atRisk },
+      { Day: label(d), band: "Watch", count: d.watch },
       { Day: label(d), band: "Healthy", count: d.healthy },
     ]),
     x: "Day",

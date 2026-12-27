@@ -3,7 +3,6 @@ import {
   HEALTH_SCORE_AT_RISK_THRESHOLD,
   INTELLIGENCE_REPORT_HOURLY_LIMIT,
 } from "~/lib/constants";
-import { WATCH_CEILING } from "~/lib/intelligence/health-band";
 import { HEALTH_SIGNAL_LABELS } from "~/lib/intelligence/risk";
 import { countWord } from "~/lib/marketing/decline-categories";
 import type { DocGuide } from "~/lib/marketing/docs-content";
@@ -22,7 +21,6 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
       body: [
         "Each night Intelligence scores the customers it has synced from your Stripe account. Every customer gets a health score from 0 to 100. The score puts the customer in one of three bands.",
         { kind: "widget", name: "health-bands" },
-        "The score sorts your customers. Use it to find the ones who need your attention before they leave.",
         {
           kind: "note",
           body: "Intelligence is free and on for every account. There is nothing to subscribe to and nothing to turn on.",
@@ -61,17 +59,6 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
         { kind: "widget", name: "customer-columns" },
         { kind: "h3", text: "Score Thresholds and Colors" },
         {
-          kind: "p",
-          body: [
-            { badge: 20 },
-            ` Below ${HEALTH_SCORE_AT_RISK_THRESHOLD}, at risk. `,
-            { badge: 50 },
-            ` ${HEALTH_SCORE_AT_RISK_THRESHOLD} to ${WATCH_CEILING - 1}, watch. `,
-            { badge: 82 },
-            ` ${WATCH_CEILING} and above, healthy.`,
-          ],
-        },
-        {
           kind: "note",
           body: `The bands are strict at the edges. Anything below ${HEALTH_SCORE_AT_RISK_THRESHOLD} is at risk. A score of ${HEALTH_SCORE_AT_RISK_THRESHOLD - 1} reads as at risk and ${HEALTH_SCORE_AT_RISK_THRESHOLD} reads as watch. The badges and bands above use the same number the engine scores with.`,
         },
@@ -87,12 +74,9 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
           items: [
             [
               { strong: "Personal outreach." },
-              " This is for a high-value customer who shows disengagement or a history of failures. It is also for a customer who used to recover well and has stopped opening emails. Reach out directly.",
+              " This is for a high-value customer who shows disengagement or a history of failures. It is also for a customer who used to recover well and has stopped opening emails.",
             ],
-            [
-              { strong: "Continue automated." },
-              " The automated flow is doing its job. You need to do nothing.",
-            ],
+            [{ strong: "Continue automated." }, " The automated flow is doing its job."],
             [
               { strong: "Continue automated (priority)." },
               " This is for a high-value customer without enough history to judge yet. Foxhound flags the customer for you to watch.",
@@ -103,21 +87,21 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
           ],
         },
-        "Customers who need action appear on the Recommendations page, grouped by action type. Personal outreach shows under Reach out personally. Priority shows under Watch closely. Each group lists the highest MRR first. Customers on continue automated or continue automated (deprioritize) are left off the page. They need nothing from you.",
+        "Customers who need action appear on the Recommendations page, grouped by action type. Personal outreach shows under Reach out personally. Priority shows under Watch closely. Each group lists the highest MRR first. Customers on continue automated or continue automated (deprioritize) are left off the page.",
       ],
     },
     {
       heading: "Churn Risk",
       body: [
         "The churn page splits your MRR across the three health bands. It shows how many customers are in each band. It tells you how much money sits with at-risk customers.",
-        "The high-risk customers are listed below that. The highest monthly contribution comes first.",
+        "The at-risk customers are listed below that. The highest monthly contribution comes first.",
       ],
     },
     {
       heading: "MRR Trends",
       body: [
         "The Intelligence dashboard charts total MRR and MRR by plan. It charts net revenue retention over the last 90 days. A figure above 100% means expansion outran churn. It also charts MRR movement by week as new, expansion, reactivation, contraction, and churn.",
-        "A week can gain and lose a lot of MRR while its total barely moves. The movement chart shows that. Customer data is synced from Stripe every day. It is also synced once right after you connect. Each bar is a week of those days.",
+        "A week can gain and lose a lot of MRR while its total barely moves. The movement chart shows that. Customer data is synced from Stripe every day. It is also synced once right after you connect.",
       ],
     },
     {
