@@ -170,7 +170,7 @@ export async function refreshStoredTokens(
   }
   const next = await refreshTokens(env, c.livemode, held, now).catch((cause: unknown) => {
     // Stripe's error type and code only: its message can quote the token.
-    const { type, code } = cause as { type?: string; code?: string };
+    const { type, code } = (cause ?? {}) as { type?: string; code?: string };
     logEvent("stripe_app_token_refresh_refused", { type, code }, { level: "warn" });
     throw new Error("app token refresh failed", { cause });
   });

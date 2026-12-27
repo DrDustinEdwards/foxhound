@@ -24,7 +24,7 @@ vi.mock("~/lib/stripe/client", async (importOriginal) => ({
         harness.calls.push({ key, params });
         const next = harness.answers[key]?.shift();
         if (next instanceof Error) throw next;
-        return next;
+        return typeof next === "function" ? next() : next;
       },
     },
   }),
@@ -261,6 +261,25 @@ describe("the access token to act with", () => {
       await Promise.all([currentAccessToken(env, cred, NOW), currentAccessToken(env, cred, NOW)]),
     ).toEqual(["at_new", "at_new"]);
     expect(harness.calls).toHaveLength(1);
+  });
+
+  it("keeps the grant a reinstall wrote while a refresh was under way", async () => {
+    const { mem, cred } = await connect({ expiresAt: NOW - 1 });
+    const reinstalled = await sealTokens(env, {
+      access: "at_re",
+      refresh: "rt_re",
+      expiresAt: NOW + 3_000_000,
+    });
+    harness.answers["sk_live_pub"] = [
+      () => {
+        mem.sqlite
+          .prepare("UPDATE stripe_connections SET stripe_access_token = ?")
+          .run(reinstalled);
+        return granted({ access_token: "at_new", refresh_token: "rt_new" });
+      },
+    ];
+    expect(await currentAccessToken(env, cred, NOW)).toBe("at_new");
+    expect(stored(mem)).toBe(reinstalled);
   });
 
   it("gives a client for an app install by its token, and none for no connection", async () => {
