@@ -80,10 +80,12 @@ describe("demo seeder -> real loaders render populated data", () => {
   });
 
   it("is deterministic + idempotent: re-seeding yields the same single portfolio", async () => {
+    const before = await getGlobalPaymentStatusCounts(db, DEMO_ACCOUNT_ID);
     await seedDemoAccount(db, now); // second run on top of the first
     const overview = await getIntelligenceOverview(db, DEMO_ACCOUNT_ID);
     expect(overview.scoredCustomerCount).toBe(207); // not 414
-    expect((await getGlobalPaymentStatusCounts(db, DEMO_ACCOUNT_ID)).all).toBe(76);
+    expect(before.all).toBe(282);
+    expect(await getGlobalPaymentStatusCounts(db, DEMO_ACCOUNT_ID)).toEqual(before);
   });
 });
 

@@ -361,6 +361,10 @@ body {
   .fh-brand {
     color: var(--accent-text);
   }
+  .fh-code-name {
+    display: inline-block;
+    max-width: 100%;
+  }
   .fh-mono {
     font-family: var(--mono);
   }
