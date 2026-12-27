@@ -160,7 +160,12 @@ function EmailPreview({
         <p className="fh-tiny fh-quiet">From: {sender}</p>
         <p className="fh-medium">{subject}</p>
         {/* The template escapes every value. Its links lead nowhere here, so the copy is inert. */}
-        <div inert className="fh-setup-email" dangerouslySetInnerHTML={markup(bodyHtml)} />
+        <div
+          inert
+          className="cap-stack fh-mt-3"
+          data-gap="4"
+          dangerouslySetInnerHTML={markup(bodyHtml)}
+        />
       </div>
     </figure>
   );
@@ -183,7 +188,7 @@ export function WhatCustomersSee({
       <p className="fh-mb-5-5 fh-small fh-soft">
         Nothing is sent from this page. Foxhound words each email for the payment it is about.
       </p>
-      <div className="fh-setup-pair">
+      <div className="fh-recpanel-pair">
         <div className="cap-stack" data-gap="5">
           <TextField
             announce
@@ -271,7 +276,7 @@ export function WhatWillStart({ check }: { check: StartCheck }) {
           <p className="fh-title fh-medium fh-text">
             {payments(starting.count)}, {formatAmounts(starting.totals)}
           </p>
-          <ul className="fh-setup-list fh-small fh-soft">
+          <ul className="fh-mt-2 fh-small fh-soft">
             {check.firstRetryAt ? (
               <li>First card retry: {firstRun(check.firstRetryAt, check.checkedAt)}</li>
             ) : null}
@@ -287,7 +292,7 @@ export function WhatWillStart({ check }: { check: StartCheck }) {
       {left.length > 0 ? (
         <>
           <p className="fh-mt-5 fh-small fh-medium fh-text">Not started</p>
-          <ul className="fh-setup-list fh-small fh-soft">
+          <ul className="fh-mt-2 fh-small fh-soft">
             {left.map((g) => (
               <li key={g.reason}>
                 {payments(g.count)}, {formatAmounts(g.totals)}: {g.reason}

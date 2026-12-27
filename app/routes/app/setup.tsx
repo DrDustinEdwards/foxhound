@@ -157,7 +157,7 @@ function StartForm({
           have held the money for {RECOVERY_MATURITY_DAYS} days.
         </p>
         {refusal && !refusal.field ? <Alert tone="crit">{refusal.error}</Alert> : null}
-        <div className="fh-setup-actions">
+        <div className="cap-cluster fh-mt-5" data-gap="4">
           <Button
             type="submit"
             variant="primary"

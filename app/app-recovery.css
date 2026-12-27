@@ -155,28 +155,6 @@
     margin-top: var(--space-4);
     background-color: var(--ground);
   }
-  /* /setup: the boxes beside the email they change. */
-  .fh-setup-pair {
-    display: grid;
-    gap: var(--space-6);
-  }
-  @media (width >= 64rem) {
-    .fh-setup-pair {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    }
-  }
-  .fh-setup-email p {
-    margin-top: var(--space-4);
-  }
-  .fh-setup-list {
-    margin-top: var(--space-2);
-  }
-  .fh-setup-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    margin-top: var(--space-5-5);
-  }
   .fh-payment-saved {
     display: inline-flex;
     align-items: center;

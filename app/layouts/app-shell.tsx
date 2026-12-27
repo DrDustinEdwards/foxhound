@@ -124,6 +124,31 @@ export function shouldRevalidate({
 
 // The three-level nav model (product switcher, contextual primary links, utility cluster) is rendered once here, with ZERO extra DB queries in the nav components: resolveNavContext and listSwitcherAccounts run ONCE here and the components only read their props. No admin-bypass hack: the real role guard governs /admin visibility.
 // `auth.memberships` comes off the chokepoint; the stripe_connections lookup that turns it into switcher rows happens here, in the nav's own loader, never in resolveAccount.
+/** What every page says while Foxhound is not working for the account: an unpaid bill past its due date first, because it
+ *  stops new work even with recovery on, then recovery being off. */
+function shellNotice(
+  overdue: Awaited<ReturnType<typeof readOverdueInvoice>>,
+  recoveryOff: boolean,
+) {
+  if (overdue) {
+    return {
+      tone: "crit",
+      title: "Your Foxhound bill is overdue",
+      body: "New recoveries and dispute work have stopped. They restart when the bill is paid.",
+      action: "Pay bill",
+      to: overdue.payUrl ?? "/billing",
+    } as const;
+  }
+  if (!recoveryOff) return null;
+  return {
+    tone: "warn",
+    title: "Recovery is off",
+    body: "No customer is emailed and no card is retried.",
+    action: "Set up recovery",
+    to: SETUP_PATH,
+  } as const;
+}
+
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const auth = context.get(authContext);
@@ -149,10 +174,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     demoSignedIn: auth.demoSignedIn,
     // An admin's read-only "View as merchant": the banner and its Stop.
     viewingAs: auth.viewingAs ? { stopHref: IMPERSONATION_STOP_PATH } : null,
-    // An unpaid Foxhound bill past its due date: new work has stopped, so every page says so.
-    overdueInvoice,
-    // Said on every page but the one that turns it on.
-    recoveryOff: recovery !== null && recovery.off && pathname !== SETUP_PATH,
+    notice: shellNotice(overdueInvoice, recovery?.off === true && pathname !== SETUP_PATH),
     theme,
     nav,
     userName: auth.userName,
@@ -200,8 +222,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
     isDemo,
     demoSignedIn,
     viewingAs,
-    overdueInvoice,
-    recoveryOff,
+    notice,
     theme,
     nav,
     userName,
@@ -402,33 +423,15 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         ) : null}
         {/* Exactly one <main> on every app page: the shell's own (#cap-main, the skip link's target). The splash replaces only the page, so the header, menu and footer stay put. */}
         <div className="fh-app-page">
-          {overdueInvoice ? (
+          {notice ? (
             <div className="fh-bill-notice">
               <Banner
-                tone="crit"
-                title="Your Foxhound bill is overdue"
-                body="New recoveries and dispute work have stopped. They restart when the bill is paid."
+                tone={notice.tone}
+                title={notice.title}
+                body={notice.body}
                 actions={
-                  <ButtonLink
-                    href={overdueInvoice.payUrl ?? "/billing"}
-                    variant="primary"
-                    size="sm"
-                  >
-                    Pay bill
-                  </ButtonLink>
-                }
-              />
-            </div>
-          ) : null}
-          {recoveryOff ? (
-            <div className="fh-bill-notice">
-              <Banner
-                tone="warn"
-                title="Recovery is off"
-                body="No customer is emailed and no card is retried."
-                actions={
-                  <ButtonLink to={SETUP_PATH} variant="primary" size="sm">
-                    Set up recovery
+                  <ButtonLink to={notice.to} variant="primary" size="sm">
+                    {notice.action}
                   </ButtonLink>
                 }
               />
