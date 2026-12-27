@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { DEMO_BUSINESSES } from "~/lib/demo/constants";
+import { setActiveDemoAccountCookieHeader } from "~/lib/demo/session";
+
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 import { findByFile, ROUTES, routePaths } from "./helpers/route-paths";
 import { addAccount, addConnection } from "./helpers/seed";
@@ -24,6 +27,7 @@ vi.mock("~/lib/auth/session", () => ({
 }));
 
 const { action } = await import("~/routes/api/account-switch");
+const { action: switchDemo } = await import("~/routes/api/demo-switch-account");
 const { safeReturnPath, signInSessionHooks } = await import("~/lib/auth/active-account");
 const { listMemberships, resolveActiveMembershipFrom } = await import("~/lib/auth/account");
 const { listSwitcherAccounts } = await import("~/lib/nav/accounts.server");
@@ -218,16 +222,34 @@ describe("safeReturnPath", () => {
     expect(safeReturnPath(SELF, SELF)).toBe("/");
   });
 
-  it("leaves every page about one record for a list, and stays on a list", () => {
-    const pages = [...routePaths([findByFile(ROUTES, "./layouts/app-shell.tsx")!])];
-    const records = pages.filter((p) => p.endsWith("/:id"));
+  it("leaves every page about one record for its list, and stays on a list", () => {
     const after = (path: string) => safeReturnPath(ORIGIN + path, SELF);
-    expect(records).toHaveLength(5);
-    for (const record of records)
-      expect(pages, record).toContain(after(record.replace(":id", "a1?tab=2")));
-    expect(after("/disputes/a1")).toBe("/disputes/dashboard");
+    const records = [...routePaths([findByFile(ROUTES, "./layouts/app-shell.tsx")!])]
+      .filter((p) => p.endsWith("/:id"))
+      .map((p) => [p, after(p.replace(":id", "a1?tab=2"))]);
+    expect(Object.fromEntries(records)).toEqual({
+      "/audit/results/:id": "/audit/dashboard",
+      "/billing/invoices/:id": "/billing",
+      "/disputes/:id": "/disputes/dashboard",
+      "/intelligence/customers/:id": "/intelligence/customers",
+      "/recovery/payments/:id": "/recovery/payments",
+    });
     expect(after("/disputes/dashboard?page=2")).toBe("/disputes/dashboard?page=2");
     expect(after("/recovery/payments?status=open")).toBe("/recovery/payments?status=open");
+  });
+
+  it("answers the demo's switch too, with the cookie for the business picked", async () => {
+    const business = DEMO_BUSINESSES[1]!;
+    const headers = { "content-type": "application/json", referer: `${ORIGIN}/disputes/a1` };
+    const body = JSON.stringify({ accountId: business.accountId });
+    const request = new Request(`${ORIGIN}/api/demo/switch-account`, {
+      method: "POST",
+      headers,
+      body,
+    });
+    const res = (await switchDemo({ request } as never)) as Response;
+    expect(await res.text()).toBe("/disputes/dashboard");
+    expect(res.headers.get("set-cookie")).toBe(setActiveDemoAccountCookieHeader(business));
   });
 });
 
